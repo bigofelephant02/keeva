@@ -1,0 +1,7 @@
+# Opt in per command. Keep normal crates.io as the default outside this override.
+# Example: cargo test --config config/cargo-china.toml --workspace --locked
+[source.crates-io]
+replace-with = "rsproxy"
+
+[source.rsproxy]
+registry = "sparse+https://rsproxy.cn/index/"

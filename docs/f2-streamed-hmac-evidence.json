@@ -1,0 +1,69 @@
+{
+  "date": "2026-10-22",
+  "synthetic_only": true,
+  "change": {
+    "scope": "limited save only; legacy framing retained",
+    "ciphertext": "borrowed; no full framed Vec",
+    "wire_format": "byte-identical single data block plus authenticated empty terminator; empty input uses only index0 terminator",
+    "largest_write_bytes": 65536,
+    "crypto_algorithms_changed": false,
+    "candidate_capacity": "amortized growth capped at32 MiB; actual capacity stays charged to SavePlan owner"
+  },
+  "tests": {
+    "default_application": 43,
+    "default_kdbx": 31,
+    "default_native": 1,
+    "default_total": 75,
+    "development_kdbx": 36,
+    "development_storage": 18,
+    "vendor_directed": 11,
+    "isolated_bridge": 2,
+    "core_native_cancel_points": 36,
+    "storage_sigkill_points": 32,
+    "fmt_clippy_release": "passed",
+    "static_dynamic_abi": 5,
+    "new_coverage": [
+      "exact legacy byte equality and reader authentication across boundary inputs",
+      "4 MiB discard sink max64 KiB write,totalN+72",
+      "short/Interrupted/WriteZero/PermissionDenied at data and terminator boundaries"
+    ]
+  },
+  "foundation": {
+    "status": "passed",
+    "exit_code": 0,
+    "log": "target/f2-streamed-hmac-foundation.log",
+    "log_sha256": "715a7354b5b4a91b917d46393246c2cd7623d593e50de8d7e2cf39057709a76f",
+    "earlier_failure": "manual_clamp lint, replaced with equivalent clamp; full rerun passed"
+  },
+  "independent_edit": {
+    "status": "passed",
+    "exit_code": 0,
+    "cases": 24,
+    "edited_candidate_sigkill_points": 32,
+    "evidence": "docs/f2-streamed-hmac-edited-preservation-evidence.json"
+  },
+  "source_sha256": {
+    "vendor/keepass/src/format/hmac_block_stream.rs": "440e8ae056cb4fcee5b5ab4078c8f33da4e831474eca74b36a3380f9aee92041",
+    "vendor/keepass/src/format/kdbx4/dump.rs": "cc9c9b0d1a681976c7e1f06ebbcfeca7068584eae2e56ad8fcd6b2532139f1a3",
+    "crates/vault_kdbx/src/synthetic_edit.rs": "684eb42185d4a845c48f4b27f9138573de1faca510e1038d456c4013584f8538",
+    "vendor/keepass/keeplune.patch": "b0a2f6c808d95400459b3b6b55063ebe8d46df3d714e301f8bbc790c95da44fd",
+    "vendor/keepass/UPSTREAM.json": "8fafa17ee39c47d5aa035858ab300c736fd63b1eaaf6670cb2215dc61305a850"
+  },
+  "performance_claim": "none; previous XML refusal profile does not reach HMAC stage",
+  "product": {
+    "native_abi": 5,
+    "developer_bridge_abi": 2,
+    "writer_in_default_graph": false,
+    "test_debug_entrypoints_added": false,
+    "real_user_vault_access": false,
+    "user_window_operated": false,
+    "actual_sandbox_this_slice": "not rerun"
+  },
+  "pending": [
+    "DTO/attachment copy/renumbering and parse scratch peak",
+    "unified scratch admission",
+    "worst-case device RSS/latency",
+    "OS permission changes and product recovery interaction",
+    "production qualification"
+  ]
+}

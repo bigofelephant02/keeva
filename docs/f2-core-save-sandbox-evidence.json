@@ -1,0 +1,48 @@
+{
+  "status": "passed",
+  "synthetic": true,
+  "signing": "ad-hoc App Sandbox; not Developer ID or Credential Provider",
+  "results": {
+    "select": {
+      "outside_write_denied_before_grant": true,
+      "passed": true,
+      "phase": "select",
+      "scoped_core_edit_commit_backup_reopen": true,
+      "synchronous_revoke_dirty_preserving_regrant": true
+    },
+    "restore": {
+      "outside_write_denied_before_grant": true,
+      "passed": true,
+      "phase": "restore",
+      "scoped_core_edit_commit_backup_reopen": true,
+      "synchronous_revoke_dirty_preserving_regrant": true
+    }
+  },
+  "source_sha256": "6311b141dcc8b9de1d652fba1dd08d721d3a43f6405247b2bb80b4c8c41c8df3",
+  "final_sha256": "684fb8bc92afcf35bdc6f94637f8fb26c5418a66170409c79f9dedb55bea3c1c",
+  "limits": [
+    "explicit registry revocation, not OS permission-removal detection",
+    "no physical power loss, full disk, hostile noncooperating writer or production save approval"
+  ],
+  "date": "2026-10-22",
+  "command_sequence": [
+    "KEEPLUNE_CARGO_ARGS=\"--config config/cargo-china.toml --offline\" python3 scripts/verify_mac_core_save.py prepare",
+    "python3 scripts/verify_mac_core_save.py select",
+    "python3 scripts/verify_mac_core_save.py restore",
+    "python3 scripts/verify_mac_core_save.py collect"
+  ],
+  "credential_scope": "fixed synthetic password only; not the four-credential rich matrix",
+  "source_sha256_by_file": {
+    "crates/vault_application/src/lib.rs": "09108729cdc200cea01c5bc68d766d4264e93e222bc53c598fa758cb7f1891de",
+    "crates/vault_application/src/admission.rs": "170a5c3bebf547bf903dc880b79cfc4c8cba7337fd296b747e2c7c93f0647973",
+    "native/apple/WriteDirectoryAccess.swift": "9883d285f056477812f17bd05b8b40ccc26fad0e7b275eba3fb9fa5399727cb9",
+    "foundation/fixture_bridge/src/core.rs": "7e4939062c832380db0491e40c71da655703c994594f88432ab82178a60876cb",
+    "foundation/fixture_bridge/WriteTransactionBinding.swift": "f352656cc79bc87bbe0f89370363538e95065ea5851f868b74216fc103e4404c",
+    "foundation/harness/core_save_grant_app.swift": "39b7e6a409f4aa0ba8d16698209ef4ef487dbd345159d02e8be32ca4c90f3820",
+    "scripts/verify_mac_core_save.py": "3c66a14705a02215189e768842073468c712fd81b3690ad433f142d104363d1a"
+  },
+  "helper_executable_sha256": "e9964569ac2cd1f090ee04040a8ff1c8cd4747471e3d81918fc1c8005936ac76",
+  "entitlements_sha256": "ca8927abc597916cf68d0936cac09b57090c0e9c144d3e0bb250fd9161674252",
+  "user_app_operated": false,
+  "bookmarks_exported": false
+}

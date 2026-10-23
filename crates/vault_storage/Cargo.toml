@@ -1,0 +1,48 @@
+[package]
+name = "vault_storage"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[features]
+# Formal borrowed-directory adapter. Opt-in only; no default/product ABI enables it.
+authorized-storage = ["dep:vault_application", "dep:sha2", "dep:rustix"]
+# Qualified create-only upgrade destination; not enabled by Native yet.
+copy-upgrade = ["authorized-storage", "vault_application/copy-upgrade", "dep:vault_domain", "vault_kdbx/copy-upgrade"]
+# Enables the independent formal-session codec in the synthetic CLI only.
+local-write = ["vault_kdbx/local-write", "vault_application/local-write"]
+# Durable encrypted edits in an explicitly authorized private app directory.
+recovery-store = ["authorized-storage", "local-write"]
+# Prototype only: no local writer is compiled into a default/product build.
+dev-fixtures = ["dep:vault_application", "dep:sha2", "dep:tempfile", "dep:libc", "dep:rustix", "vault_application/dev-fixtures", "vault_kdbx/dev-fixtures"]
+
+[dependencies]
+vault_domain = { workspace = true, optional = true }
+vault_application = { workspace = true, optional = true }
+sha2 = { version = "0.11", optional = true }
+tempfile = { version = "3", optional = true }
+libc = { version = "0.2", optional = true }
+
+rustix = { version = "=1.1.5", features = ["fs"], optional = true }
+
+[dev-dependencies]
+keepass = { workspace = true, features = ["save_kdbx4"] }
+tempfile = "3"
+vault_domain.workspace = true
+vault_kdbx.workspace = true
+
+[[example]]
+name = "storage_fault_harness"
+required-features = ["dev-fixtures"]
+
+[lints]
+workspace = true
+
+[[example]]
+name = "edit_synthetic_fixture"
+required-features = ["dev-fixtures"]
+
+[[example]]
+name = "create_upgrade_synthetic"
+required-features = ["dev-fixtures", "copy-upgrade"]

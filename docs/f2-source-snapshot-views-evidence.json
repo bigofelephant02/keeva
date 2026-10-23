@@ -1,0 +1,61 @@
+{
+  "date": "2026-10-22",
+  "synthetic_only": true,
+  "source_snapshot_ownership": {
+    "representation": "Arc of immutable owned ciphertext plus cache byte reservation",
+    "core_unlock": "borrow immutable slice; no full ciphertext Vec clone",
+    "drop_provider_before_codec": true,
+    "newer_provider_cache_not_pinned_by_old_decode": true,
+    "old_snapshot_budget_held_until_last_view_drops": true,
+    "mutex_during_codec": "none",
+    "late_delivery": "existing epoch/generation/source publication checks remain",
+    "general_owned_storage_port": "copy semantics unchanged; private source adapter not exposed to external product callers"
+  },
+  "tests": {
+    "new": [
+      "same Arc/buffer across borrowed views; old/new replacement and clear lifetime",
+      "four Core decoders use original buffer address; refresh and revoke complete while paused; newest cache frees while old views stay budgeted; late results stale; capacity returns after actual exit"
+    ],
+    "application": 40,
+    "default_rust_total": 69,
+    "development_storage": 18,
+    "development_kdbx": 29,
+    "vendor": 4,
+    "isolated_bridge": 2,
+    "storage_sigkill_points": 32,
+    "core_native_cancel_points": 36,
+    "static_dynamic_native_abi": 5,
+    "fmt_clippy_release": "passed"
+  },
+  "foundation": {
+    "status": "passed",
+    "command": "KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml --offline' python3 scripts/verify_foundation.py",
+    "log": "target/f2-source-snapshot-views-foundation.log",
+    "log_sha256": "1107daf1f4db35ded1d9531b14c5c0902a0bf4f895284968e18daa93c508122b"
+  },
+  "prior_evidence": {
+    "actual_sandbox": "docs/f2-core-save-sandbox-evidence.json",
+    "independent_edit": "docs/f2-edited-preservation-evidence.json",
+    "scope": "not rerun this slice; no changed OS authorization or disk serialization claimed"
+  },
+  "product": {
+    "writer_in_default_graph": false,
+    "developer_symbols_in_native_archive": false,
+    "debug_test_entrypoints_added": false,
+    "real_vaults_read": false,
+    "user_app_operated": false
+  },
+  "pending": [
+    "resident decrypted model/history and codec intermediate byte budgets",
+    "SavePlan, generic owned StorageProvider copies and external/Native input buffers",
+    "actual device RSS/latency and OS external permission-change detection",
+    "product dirty/conflict/recovery and production save qualification"
+  ],
+  "source_sha256": {
+    "crates/vault_application/src/lib.rs": "6ab12b839e6b6640556ca06bb35ff8203d29ec94bbd6714e7dc4abad0903d197",
+    "crates/vault_application/src/source.rs": "bfd55e5b4ec009d4c3bd28def420a423a9d57108c251c4f43cd86bd177828ec8",
+    "crates/vault_application/src/cache_budget.rs": "6309d93d953fd07d6e43a7c40c1ed24cdc44653e03ae93af50b25d934d8a986d",
+    "crates/vault_application/src/admission.rs": "170a5c3bebf547bf903dc880b79cfc4c8cba7337fd296b747e2c7c93f0647973",
+    "scripts/verify_foundation.py": "a4cb093f558ffec8ffce6717300a5132ddbdb08d0fa112ede71eddfb902d5432"
+  }
+}

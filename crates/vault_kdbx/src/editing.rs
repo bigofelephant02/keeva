@@ -1,0 +1,184 @@
+//! Shared model edit implementation, no fixture credentials or platform state.
+use super::*;
+pub(super) fn edit_title(
+    document: &mut KdbxDocument,
+    entry: &str,
+    title: &str,
+) -> Result<(), CoreError> {
+    if title.len() > MAX_SUMMARY_FIELD_BYTES || entry.len() > 256 {
+        return Err(CoreError::ResourceLimit);
+    }
+    let uuid = entry.parse().map_err(|_| CoreError::InvalidArgument)?;
+    let position = document
+        .order
+        .binary_search_by_key(&uuid, |id| id.uuid())
+        .map_err(|_| CoreError::NotFound)?;
+    let entry_id = document.order[position];
+    let additional = document
+        .database
+        .entry(entry_id)
+        .ok_or(CoreError::NotFound)?
+        .title_edit_allocation_charge(title.len())
+        .ok_or(CoreError::ResourceLimit)?;
+    document._resident.grow(additional)?;
+    let mut entry = document
+        .database
+        .entry_mut(entry_id)
+        .ok_or(CoreError::NotFound)?;
+    let protected = entry
+        .fields
+        .get(fields::TITLE)
+        .is_some_and(Value::is_protected);
+    // Snapshot the current entry once without cloning its entire history. The
+    // upstream track_changes API prepends; KeePass requires chronological append.
+    let had_history = entry.history.is_some();
+    let history = entry.history.take();
+    let previous = (*entry).clone();
+    entry.history = history;
+    if protected {
+        entry.set_protected(fields::TITLE, title);
+    } else {
+        entry.set_unprotected(fields::TITLE, title);
+    }
+    entry.times.last_modification = Some(keepass::db::Times::now());
+    entry.history.get_or_insert_default().append_entry(previous);
+    let actual = document_charge(document);
+    if actual
+        .as_ref()
+        .is_ok_and(|actual| *actual <= document._resident.charged())
+    {
+        document._resident.shrink(actual?)?;
+        return Ok(());
+    }
+    // A charging-invariant failure must not leave an untracked user edit. Restore
+    // the exact pre-edit fields/history before reporting failure to Core. The
+    // conservative reservation also pays for retained vector capacity on undo.
+    let mut entry = document
+        .database
+        .entry_mut(entry_id)
+        .ok_or(CoreError::Internal)?;
+    let mut previous = entry
+        .history
+        .as_mut()
+        .and_then(|history| history.pop_latest_entry())
+        .ok_or(CoreError::Internal)?;
+    previous.history = if had_history {
+        entry.history.take()
+    } else {
+        None
+    };
+    *entry = previous;
+    document._resident.shrink(document_charge(document)?)?;
+    Err(CoreError::Internal)
+}
+
+#[cfg(feature = "local-write")]
+pub(super) fn stage_fields(
+    document: &KdbxDocument,
+    id: &str,
+    changes: &[vault_domain::FieldEdit],
+) -> Result<vault_application::StagedEdit, CoreError> {
+    if document.session_key.is_none() {
+        return Err(CoreError::UnsupportedFormat);
+    }
+    if changes.is_empty() || changes.len() > 256 {
+        return Err(CoreError::InvalidArgument);
+    }
+    let mut names = std::collections::BTreeSet::new();
+    let mut bytes = 0usize;
+    for change in changes {
+        if change.name.is_empty() || change.name.len() > 4096 || change.value.len() > 1024 * 1024 {
+            return Err(CoreError::ResourceLimit);
+        }
+        if !names.insert(change.name.as_str()) {
+            return Err(CoreError::InvalidArgument);
+        }
+        bytes = bytes
+            .checked_add(change.name.len())
+            .and_then(|n| n.checked_add(change.value.len()))
+            .filter(|n| *n <= 4 * 1024 * 1024)
+            .ok_or(CoreError::ResourceLimit)?;
+    }
+    let uuid = id.parse().map_err(|_| CoreError::InvalidArgument)?;
+    let position = document
+        .order
+        .binary_search_by_key(&uuid, |id| id.uuid())
+        .map_err(|_| CoreError::NotFound)?;
+    let entry_id = document.order[position];
+    let entry = document
+        .database
+        .entry(entry_id)
+        .ok_or(CoreError::NotFound)?;
+    let additional_fields = changes
+        .iter()
+        .filter(|f| !entry.fields.contains_key(&f.name))
+        .count();
+    if entry.fields.len().saturating_add(additional_fields) > 256 {
+        return Err(CoreError::ResourceLimit);
+    }
+    let additional = entry
+        .field_edit_allocation_charge(bytes, changes.len())
+        .ok_or(CoreError::ResourceLimit)?;
+    // Pay the full model clone BEFORE cloning, in the original model's pool.
+    // Original and staged model own distinct leases; no cancellation returns
+    // credit while actual work or an older reader still owns either model.
+    let mut lease = document._resident.fork()?;
+    lease.grow(additional)?;
+    let mut staged = KdbxDocument {
+        database: document.database.clone(),
+        session_key: document.session_key.as_ref().map(|key| key.fork_for_edit()),
+        order: document.order.clone(),
+        restrictions: document.restrictions.clone(),
+        #[cfg(feature = "dev-fixtures")]
+        fixture_mode: None,
+        _resident: lease,
+    };
+    {
+        let defaults = staged
+            .database
+            .meta
+            .memory_protection
+            .clone()
+            .unwrap_or_default();
+        let mut entry = staged
+            .database
+            .entry_mut(entry_id)
+            .ok_or(CoreError::Internal)?;
+        let history = entry.history.take();
+        let previous = (*entry).clone();
+        entry.history = history;
+        for change in changes {
+            let protected = change.name == fields::PASSWORD
+                || change.protected.unwrap_or_else(|| {
+                    entry
+                        .fields
+                        .get(&change.name)
+                        .map(Value::is_protected)
+                        .unwrap_or(match change.name.as_str() {
+                            fields::TITLE => defaults.protect_title,
+                            fields::USERNAME => defaults.protect_username,
+                            fields::URL => defaults.protect_url,
+                            fields::NOTES => defaults.protect_notes,
+                            _ => false,
+                        })
+                });
+            if protected {
+                entry.set_protected(&change.name, &change.value);
+            } else {
+                entry.set_unprotected(&change.name, &change.value);
+            }
+        }
+        entry.times.last_modification = Some(keepass::db::Times::now());
+        entry.history.get_or_insert_default().append_entry(previous);
+    }
+    let actual = document_charge(&staged)?;
+    if actual > staged._resident.charged() {
+        return Err(CoreError::Internal);
+    }
+    staged._resident.shrink(actual)?;
+    let encrypted = session_codec::encode(&staged)?;
+    Ok(vault_application::StagedEdit {
+        document: Box::new(staged),
+        encrypted,
+    })
+}

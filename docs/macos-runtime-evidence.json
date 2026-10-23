@@ -1,0 +1,35 @@
+{
+  "date": "2026-10-21",
+  "scope": "isolated single macOS Flutter Engine, MethodChannel/Swift/ABI v4/Rust Core; generated packaged synthetic fixture only",
+  "status": "passed",
+  "command": "python3 scripts/verify_desktop.py",
+  "log": "target/macos-isolated-integration.log",
+  "log_sha256": "a3aba22bcde9b2f5cfb53787933a4d51e53ca51be28ebb07df02644f98795995",
+  "bundle_id": "dev.keeplune.integration",
+  "app": "target/desktop-integration-source/build/macos/Build/Products/Debug/KeepluneIntegration.app",
+  "sandbox_and_code_signature": "verified ad-hoc signature and App Sandbox/read-only selection/bookmark entitlements",
+  "input": "documented Flutter TestTextInput registered before tester.enterText; simulated keyboard, not OS IME acceptance",
+  "verified": [
+    "wrong password refused without entries",
+    "correct password shows two synthetic entry rows",
+    "current-page filter",
+    "lock removes projected entries",
+    "second open and unlock after Rust lock_all",
+    "isolated bundle/container/build path leaves user app instance alone"
+  ],
+  "tool_warning": "Flutter foreground returned 1; test still ran to successful termination",
+  "manual_test": "User independently reported success on 2026-10-21; not attributed to every untested workflow",
+  "fixture_sha256": "d357883229a8c44a286e6e1b7d468772f0b4ac5e6b20e96d7203c7261f97e6b5",
+  "not_claimed": [
+    "external system OpenPanel/keyfile UI or real-user credential testing",
+    "FRB/Riverpod or multiple Engine acceptance",
+    "production editing/saving/recovery",
+    "Developer ID/notarization/distribution"
+  ],
+  "source_sha256": {
+    "scripts/verify_desktop.py": "92e843f7e7ea9f49c2848cb94165ecdb3e59b1454f2f6f17d37bdd4658d70096",
+    "apps/desktop/integration_test/app_smoke_test.dart": "9765af256665ca9589a046513d298784475e6ef4cd5a05eb3098356bf47f7e77",
+    "apps/desktop/macos/Runner/CoreBridge.swift": "d0df41d6d7d231527467a65d8e3dce1a5bbe1f34c5b9eadfec4f96443950d0b0",
+    "apps/desktop/lib/main.dart": "61c0ae9281d3323665af3e8075eb9b46069dfc7e60de54d756f1d2a68b167fa7"
+  }
+}

@@ -1,0 +1,150 @@
+import Foundation
+import Darwin
+import CryptoKit
+
+private enum Failed: Error { case invariant(Int) }
+private func check(_ condition: Bool, line: Int = #line) throws { if !condition { throw Failed.invariant(line) } }
+private func refuses(_ body: () throws -> Void) throws {
+    do { try body() } catch is FileAccessFailure { return }
+    throw Failed.invariant(#line)
+}
+private let appID = "dev.keeplune.synthetic-workspace"
+private func workspace(_ root: URL) throws -> NativeRecoveryWorkspace {
+    try .open(applicationSupport: root, applicationIdentifier: appID)
+}
+private func records(_ root: URL) throws -> [URL] {
+    try FileManager.default.contentsOfDirectory(at: root.appendingPathComponent(appID + "/Sources"), includingPropertiesForKeys: nil).filter { $0.pathExtension == "source" }
+}
+@main
+struct RecoveryWorkspaceSmoke {
+    static func main() {
+        do {
+            if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "cold" {
+                let root = URL(fileURLWithPath: CommandLine.arguments[2])
+                try check(Data(contentsOf: root.appendingPathComponent(".synthetic-workspace")) == Data("synthetic-only\n".utf8))
+                let store = try workspace(root)
+                let id = try store.sourceIdentity(forVaultAt: root.appendingPathComponent("合成 密码🌙.kdbx"))
+                let location = try store.location(sourceID: id)
+                try check(location?.location.filename == "合成 密码🌙.kdbx" && location?.location.readBookmark == Data("synthetic-read-updated".utf8))
+                FileHandle.standardOutput.write(id)
+                return
+            }
+            let root = FileManager.default.temporaryDirectory.appendingPathComponent("keeplune-workspace-" + UUID().uuidString, isDirectory: true)
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+            defer { try? FileManager.default.removeItem(at: root) }
+            try Data("synthetic-only\n".utf8).write(to: root.appendingPathComponent(".synthetic-workspace"))
+            let vault = root.appendingPathComponent("合成 密码🌙.kdbx")
+            let store = try workspace(root), identity = try store.sourceIdentity(forVaultAt: vault)
+            try check(identity.count == 32)
+            try check(store.sourceIdentity(forVaultAt: root.appendingPathComponent("sub/../合成 密码🌙.kdbx")) == identity)
+            let other = try store.sourceIdentity(forVaultAt: root.appendingPathComponent("different.kdbx"))
+            try check(other != identity)
+            try Data("synthetic-cipher-before".utf8).write(to: vault)
+            try Data("synthetic-cipher-after".utf8).write(to: vault, options: .atomic)
+            try check(store.sourceIdentity(forVaultAt: vault) == identity)
+            try check(store.location(sourceID: identity) == nil)
+            let location = NativeRecoveryWorkspace.VaultLocation(sourceID: identity, filename: vault.lastPathComponent,
+                readBookmark: Data("synthetic-read".utf8), writeDirectoryBookmark: nil, lastOpened: Date())
+            let selected = try store.rememberSelection(location, replacing: nil)
+            try check(selected.location == location && selected.version.count == 32)
+            try refuses { _ = try store.rememberSelection(location, replacing: nil) }
+            let writeBookmark = try DirectoryWriteBookmark.restore(Data("keeplune-directory-write-v1\0synthetic-write".utf8))
+            let refreshed = NativeRecoveryWorkspace.VaultLocation(sourceID: identity, filename: vault.lastPathComponent,
+                readBookmark: Data("synthetic-read-updated".utf8), writeDirectoryBookmark: writeBookmark.storedData(), lastOpened: Date())
+            let updated = try store.rememberSelection(refreshed, replacing: selected.version)
+            try check(updated.version != selected.version && store.location(sourceID: identity)?.location == refreshed)
+            try refuses { _ = try store.rememberSelection(location, replacing: selected.version) }
+            try check(store.location(sourceID: identity)?.location == refreshed)
+            let locationPath = root.appendingPathComponent(appID + "/Sources/" + identity.map { String(format: "%02x", $0) }.joined() + ".location")
+            let validLocation = try Data(contentsOf: locationPath)
+            var damagedLocation = validLocation; damagedLocation[8] ^= 1; try damagedLocation.write(to: locationPath)
+            try refuses { _ = try store.location(sourceID: identity) }
+            try refuses { _ = try store.rememberSelection(location, replacing: updated.version) }
+            try check(Data(contentsOf: locationPath) == damagedLocation)
+            try validLocation.write(to: locationPath)
+            try check(chmod(locationPath.path, 0o600) == 0)
+            let oversize = Darwin.open(locationPath.path, O_WRONLY | O_CLOEXEC)
+            try check(oversize >= 0 && ftruncate(oversize, 3 * 1024 * 1024 + 1) == 0); Darwin.close(oversize)
+            try refuses { _ = try store.location(sourceID: identity) }
+            try validLocation.write(to: locationPath)
+            try check(chmod(locationPath.path, 0o600) == 0)
+            let copiedLocation = root.appendingPathComponent(appID + "/Sources/" + other.map { String(format: "%02x", $0) }.joined() + ".location")
+            try validLocation.write(to: copiedLocation)
+            try check(chmod(copiedLocation.path, 0o600) == 0)
+            try refuses { _ = try store.location(sourceID: other) }
+            try FileManager.default.removeItem(at: copiedLocation)
+            let children = try (0..<4).map { _ -> (Process, Pipe) in
+                let child = Process(), pipe = Pipe()
+                child.executableURL = URL(fileURLWithPath: CommandLine.arguments[0])
+                child.arguments = ["cold", root.path]; child.standardOutput = pipe; child.standardError = FileHandle.nullDevice
+                try child.run(); return (child, pipe)
+            }
+            var succeeded = 0
+            for (child, pipe) in children {
+                let data = try pipe.fileHandleForReading.readToEnd() ?? Data()
+                child.waitUntilExit()
+                if child.terminationStatus == 0 { try check(data == identity); succeeded += 1 }
+                else { try check(data.isEmpty) } // A nonblocking lock may refuse contention.
+            }
+            try check(succeeded > 0)
+            // Sequential fresh process must always reopen the same mapping.
+            let cold = Process(), output = Pipe()
+            cold.executableURL = URL(fileURLWithPath: CommandLine.arguments[0]); cold.arguments = ["cold", root.path]
+            cold.standardOutput = output; cold.standardError = FileHandle.nullDevice; try cold.run()
+            let reopened = try output.fileHandleForReading.readToEnd(); cold.waitUntilExit()
+            try check(cold.terminationStatus == 0 && reopened == identity)
+            let sources = root.appendingPathComponent(appID + "/Sources"), recovery = root.appendingPathComponent(appID + "/Recovery")
+            for folder in [root.appendingPathComponent(appID), sources, recovery] {
+                var info = stat(); try check(lstat(folder.path, &info) == 0 && info.st_mode & 0o077 == 0)
+            }
+            let lock = Darwin.open(sources.appendingPathComponent("source.lock").path, O_RDWR | O_CLOEXEC)
+            try check(lock >= 0 && flock(lock, LOCK_EX | LOCK_NB) == 0)
+            try refuses { _ = try store.sourceIdentity(forVaultAt: vault) }
+            _ = flock(lock, LOCK_UN); Darwin.close(lock)
+            let files = try records(root)
+            try check(files.count == 2)
+            let damaged = files[0], before = try Data(contentsOf: damaged)
+            var invalid = before; invalid[40] ^= 1; try invalid.write(to: damaged)
+            // Whichever mapping was damaged must not be replaced or regenerated.
+            let matching = before[8..<40] == Data(SHA256.hash(data: Data(vault.standardizedFileURL.absoluteString.utf8))) ? vault : root.appendingPathComponent("different.kdbx")
+            try refuses { _ = try store.sourceIdentity(forVaultAt: matching) }
+            try check(Data(contentsOf: damaged) == invalid)
+            try before.write(to: damaged)
+            try check(chmod(damaged.path, 0o644) == 0)
+            try refuses { _ = try store.sourceIdentity(forVaultAt: matching) }
+            try check(chmod(damaged.path, 0o600) == 0)
+            let outside = root.appendingPathComponent("outside-record")
+            try before.write(to: outside); try FileManager.default.removeItem(at: damaged)
+            try FileManager.default.createSymbolicLink(at: damaged, withDestinationURL: outside)
+            try refuses { _ = try store.sourceIdentity(forVaultAt: matching) }
+            try check(Data(contentsOf: outside) == before)
+            try FileManager.default.removeItem(at: damaged); try before.write(to: damaged)
+            try check(chmod(damaged.path, 0o600) == 0)
+            let alias = root.appendingPathComponent("record-alias")
+            try check(link(damaged.path, alias.path) == 0)
+            try refuses { _ = try store.sourceIdentity(forVaultAt: matching) }
+            try FileManager.default.removeItem(at: alias)
+            try check(chmod(recovery.path, 0o755) == 0)
+            try refuses { _ = try workspace(root) }
+            try refuses { try store.recoveryAccess.withDirectory(store.recovery) { _ in () } }
+            try check(chmod(recovery.path, 0o700) == 0)
+            // Replace directory: the old capability cannot follow it to a new inode.
+            let retained = root.appendingPathComponent(appID + "/RetainedRecovery")
+            try FileManager.default.moveItem(at: recovery, to: retained)
+            try FileManager.default.createDirectory(at: recovery, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+            try refuses { try store.recoveryAccess.withDirectory(store.recovery) { _ in () } }
+            let fresh = try workspace(root)
+            try check(fresh.sourceIdentity(forVaultAt: vault) == identity)
+            try fresh.recoveryAccess.withDirectory(fresh.recovery) { _ in () }
+            try FileManager.default.removeItem(at: recovery)
+            try FileManager.default.createSymbolicLink(at: recovery, withDestinationURL: retained)
+            try refuses { _ = try workspace(root) }
+            try refuses { _ = try NativeRecoveryWorkspace.open(applicationSupport: root, applicationIdentifier: "../escape") }
+            print("PASS: private workspace, durable source identity, fresh-process reuse, bounded bookmarks, stale-update/damage refusal and permission/link/replacement/lock refusal")
+        } catch {
+            if case Failed.invariant(let line) = error { fputs("Synthetic recovery workspace invariant at line \(line)\n", stderr) }
+            else { fputs("Synthetic recovery workspace refused\n", stderr) }
+            exit(1)
+        }
+    }
+}

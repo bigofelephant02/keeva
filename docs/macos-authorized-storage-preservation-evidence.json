@@ -1,0 +1,291 @@
+{
+  "encoder": "formal_authorized_directory",
+  "engine": {
+    "engine": "KeePassLib 2.61.1",
+    "sdk": "10.0.401",
+    "source_archive_sha256": "711bd9ec7076661678469e51bae876debac07a08c32f1b1c6b3b8fe5e761c13a",
+    "upstream_cs_sources": "verified unchanged",
+    "headless_adaptation": "see foundation/interop/keepass/README.md",
+    "synthetic_in_memory_4_1_save_load": "passed",
+    "comparator_negative_mutations": 9,
+    "packaged_client_or_full_interoperability_gate": "not performed"
+  },
+  "keepassxc_version": "2.7.12",
+  "synthetic": true,
+  "cases": [
+    {
+      "profile": "aes-aes",
+      "credentials": "password",
+      "source_sha256": "6f5e9614e096c73cf9709a5aaae0a254778fa4118b885632e5f0e56d3b881c69",
+      "edited_sha256": "ca26c81552ebd6ba2a63100381fcb389de0808c954478f4527f4496d2b8ed30e",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "aes-aes",
+      "credentials": "combo",
+      "source_sha256": "97c3d95262d18d954586a2a141414ea118470f051ebc5899f76a4ea132ccb929",
+      "edited_sha256": "8ab8aa339c5b565459c3f4ee1220cdafcb80de3aa7832f07e9beb2cd47ef6e3d",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "aes-aes",
+      "credentials": "keyfile",
+      "source_sha256": "cbb1f62bf2e2675a65586158e33735c9b8ca602be27cee21ae4719c0b2df1214",
+      "edited_sha256": "7c35f1c99b9cb39bac2a19277f8f2256a58115fcc34ffc9233e20a2406c5ac20",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "aes-aes",
+      "credentials": "empty-combo",
+      "source_sha256": "8b71c02fba0eed2dd6f5bb14dc283698b0a9f98ebaaf0a93f7a03d79aab60891",
+      "edited_sha256": "d80696339fd2eb6637d28131e5ef40bba1b10f37f6f6fdc22eaa8dbf3c3db7a2",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "aes-chacha",
+      "credentials": "password",
+      "source_sha256": "d4e002c90941176aa58a854aab213751a6d13daefd393d641df41656bb89b6e9",
+      "edited_sha256": "78a99fcb020af495877839da7dd89fbc34bda66faf2c92b650a6b1ef19d0459a",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "aes-chacha",
+      "credentials": "combo",
+      "source_sha256": "e8ce9948e9ad2fc6e415d853cc3f627744fbeff0753047b827e4ab02604581d8",
+      "edited_sha256": "db9e1777dc12d95055535e910bc3669ab261cadfe609f9bdb6af8816ba31e991",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "aes-chacha",
+      "credentials": "keyfile",
+      "source_sha256": "6817acde0dc1b289add64ebae3e094ed5d41dd342dcd51f3329c649c33f564a8",
+      "edited_sha256": "9b1eaa36bc0433f95d4ecfb6c584932d48037517e65b07f382f7af15d8cdf85a",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "aes-chacha",
+      "credentials": "empty-combo",
+      "source_sha256": "f6eb9f512823602e37f8eb04fd6d49e75aef4cfdd584e13b55e0afdb643848df",
+      "edited_sha256": "73e008e1b83bfcba295cbdb6c8247b3a5e0459b8e93a9ce19cb3e29afe9d9825",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "argon2d-aes",
+      "credentials": "password",
+      "source_sha256": "74d2abf23082d5b665e374fa0164061bc9936f3cacd2e46a3bd5ee497437e908",
+      "edited_sha256": "1b7f609c92da5e870ee62768b289f26de25db27507a02aff2ded7e75436e5e38",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "argon2d-aes",
+      "credentials": "combo",
+      "source_sha256": "40695e73f9b7f502084d5abe9b76f40fcb135f71ea3b528aed25a33aaa296165",
+      "edited_sha256": "88be65be6aae0d445e91d7aa167424b84deb5241dd3aa365b15df13ac71798e0",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "argon2d-aes",
+      "credentials": "keyfile",
+      "source_sha256": "67aa3d2a27c42a2e1cc263caf31d2b0d03b45e4f254e6991799bd82f7e28453a",
+      "edited_sha256": "067cd36e7e0c54012b21b97c98f45c2592eea27a71a6e116dc8c8cefbb4d3984",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "argon2d-aes",
+      "credentials": "empty-combo",
+      "source_sha256": "bdb51f49a2e9f8e0e40d16e1573609a78c0aa591f9fb912d8daf4df6d12ebaf4",
+      "edited_sha256": "64e9be977b43eb1922496f1ab1004d887bb6ad44b781725ff36be154d47b25c1",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "argon2d-chacha",
+      "credentials": "password",
+      "source_sha256": "dabd2a6ba2b67e70e934ef4699098d8a05fb3d3e25c9828af40ab16c3c57224b",
+      "edited_sha256": "11ef3683629096d5e1b8a32daf702ce5253f203ca51ff3dbfb06d6357ca92f31",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "argon2d-chacha",
+      "credentials": "combo",
+      "source_sha256": "9086a8fffa1b4785848a9dd10822077367f03759606c0ef03c3577f04cbd8f0f",
+      "edited_sha256": "f86bbfc07cb332076357eb386db11e1e564768c5004f3a2407a0895a86c23f6b",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "argon2d-chacha",
+      "credentials": "keyfile",
+      "source_sha256": "710ceb5e47c764fd9264ba9817b1f6c2378a89fee593de0f79f95447a4a0763d",
+      "edited_sha256": "e0583af03505ed98a1ea4c78086fd47b3f370946e42e6fc139209823e7b89892",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "argon2d-chacha",
+      "credentials": "empty-combo",
+      "source_sha256": "335fdad44e5ef7983a04db6daadc6a39319c73f27dff447fa2f2db4ee632ed06",
+      "edited_sha256": "9fd187d107940c56442881c403bd2fb4e7706a749aeacfd7cf01fb1aa368e3d8",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "argon2id-aes",
+      "credentials": "password",
+      "source_sha256": "9a64006e14ee1f0970dc139ce9cccf18b710c127058de2af7ce7d91bffb2386c",
+      "edited_sha256": "b07f81fa715d13e662b60bf3584ba237ff8182cf770cb8f335626e826f5ff474",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "argon2id-aes",
+      "credentials": "combo",
+      "source_sha256": "878aca9798baabac490dce640877e93cecdc3cac563c3d65974f1e1f21b77a78",
+      "edited_sha256": "901fb989dd2e6f336d829da185826bfd34137fbeae51058c9404115d699071a4",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "argon2id-aes",
+      "credentials": "keyfile",
+      "source_sha256": "d63562b564a48156a619448cc29300a2fdefb11c38c2e60dc6b6619d786e084e",
+      "edited_sha256": "e8b81e1fc3af7aaf59cb15f081e509715d54b67288d254d3bcd1d19bda2f2810",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "argon2id-aes",
+      "credentials": "empty-combo",
+      "source_sha256": "95df18220927bbf4c1c15b5da91374fad50521af1f79cedf3bfb2fe80999ff71",
+      "edited_sha256": "0a9d224da8b9f9c1dfddd34b437d02ff74092989cc727f10784b62f90d6d76aa",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "argon2id-chacha",
+      "credentials": "password",
+      "source_sha256": "c9b9f9e02770d2ddf4802b486e1959777d61718600c595a96427818abe79ceab",
+      "edited_sha256": "964b6e3da5a0a4de0e33a09fe7d8f9c518d7e53180f69d46d825df39d283ff20",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "argon2id-chacha",
+      "credentials": "combo",
+      "source_sha256": "5ba49c0a72038bf6c02ba62c85755e14c0e8d028b2f8c2a9558c4ae7d944dc33",
+      "edited_sha256": "0a94b7a2371b638dbf85832a8ef57364f6ea9ba13abd32449c89bd9957d7047a",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "argon2id-chacha",
+      "credentials": "keyfile",
+      "source_sha256": "200e7f2be757238c4b95ca4816f12d059cf9c4dd79ffc8e205dd7b291312fc76",
+      "edited_sha256": "efcf73ae421f41533bde94ad3f90ae57ea581c03ff0b995a7f44aae9f7a887f3",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "argon2id-chacha",
+      "credentials": "empty-combo",
+      "source_sha256": "4c9d405c9e770e55fe717566b90eae6b3135614b529cee6ac6e6060362e3d5a3",
+      "edited_sha256": "0d462d41793323e86415ff7ec26a584263b8660a2715fa45112483b0a007d8c9",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    }
+  ],
+  "case_count": 24,
+  "edited_candidate_sigkill_points": 48,
+  "edited_candidate_sigkill_scope": "storage path/FD/authorized create/replace; exact original/candidate bytes and bounded reopen, not persistent Core ledger",
+  "scope": "Core + formal filename-bound authorized-directory adapter with Core fence; no Native joint fence or actual sandbox proof",
+  "expected_edit": "first UUID six fields, password/custom protected, single appended pre-edit history",
+  "limits": [
+    "KeePass is unchanged official headless engine, not packaged GUI",
+    "XC reserved _LAST_MODIFIED normalization as separately scoped in its baseline probe",
+    "resource/security/performance/production writer gates pending"
+  ]
+}

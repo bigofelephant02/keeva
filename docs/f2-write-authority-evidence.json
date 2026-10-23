@@ -1,0 +1,88 @@
+{
+  "date": "2026-10-21",
+  "scope": "native directory write authority/publication fencing and actual synthetic App Sandbox bookmark intent/rights; not Rust save transaction integration",
+  "status": "passed within recorded scope",
+  "sandbox": {
+    "status": "passed",
+    "synthetic": true,
+    "signing": "ad-hoc App Sandbox, read-write user selection and app-scope bookmarks; not Developer ID/Credential Provider",
+    "marker_sha256": "0e1dcfe590c2c5180a5ff75a5f27435b704b980e1af9d77dc82e95a4e74f9db8",
+    "probe_files_cleaned": true,
+    "results": {
+      "select": {
+        "coordinated_scoped_directory_probe": true,
+        "outside_write_denied_before_grant": true,
+        "passed": true,
+        "phase": "select",
+        "revoked_capability_refused": true
+      },
+      "restore-readonly": {
+        "forged_intent_did_not_grant_write": true,
+        "os_denied_read_only_scope_write": true,
+        "outside_write_denied_before_grant": true,
+        "passed": true,
+        "phase": "restore-readonly",
+        "raw_read_bookmark_refused_by_write_intent": true
+      },
+      "restore-write": {
+        "coordinated_scoped_directory_probe": true,
+        "outside_write_denied_before_grant": true,
+        "passed": true,
+        "phase": "restore-write",
+        "revoked_capability_refused": true
+      }
+    }
+  },
+  "verified_entitlements": {
+    "com.apple.security.app-sandbox": true,
+    "com.apple.security.files.bookmarks.app-scope": true,
+    "com.apple.security.files.user-selected.read-write": true
+  },
+  "commands": [
+    "swiftc -swift-version 6 -warnings-as-errors -parse-as-library native/apple/FileAccess.swift native/apple/WriteDirectoryAccess.swift foundation/harness/write_directory_smoke.swift -o target/write-directory-smoke",
+    "target/write-directory-smoke",
+    "python3 scripts/verify_mac_write_grant.py prepare",
+    "python3 scripts/verify_mac_write_grant.py select",
+    "python3 scripts/verify_mac_write_grant.py restore-readonly",
+    "python3 scripts/verify_mac_write_grant.py restore-write",
+    "python3 scripts/verify_mac_write_grant.py collect",
+    "KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml --offline' python3 scripts/verify_foundation.py"
+  ],
+  "foundation": {
+    "default_rust_tests": 45,
+    "development_storage_tests": 9,
+    "vendor_tests": 3,
+    "sigkill_points": 16,
+    "fmt_clippy_release": "passed",
+    "swift_static_dynamic_abi_v5": "passed",
+    "swift6_file_access_and_directory_authority": "passed"
+  },
+  "native_checks": [
+    "independent read/write capability types and intent parsing",
+    "32 grants/4 resolving/4 active admission",
+    "scope pairing, stale/permission-denied injection and resolved grant publication revocation",
+    "regular-directory/no-follow/FD/named-path identity",
+    "bounded lifetime of borrowed FD and expired lease refusal",
+    "bulk staging revoke does not wait or allow later publication",
+    "short publication fence precedes concurrent revoke; earlier effects not rolled back",
+    "all-result revocation and actual cross-process directory coordinator wait/cancel"
+  ],
+  "remaining": [
+    "Core grant/epoch and borrowed-FD transaction binding",
+    "external file expected-version validation at save",
+    "complete writer eligibility and synthetic edit/atomic save/recovery closed loop",
+    "uncertain outcome reconciliation and dirty/recovery UI",
+    "process-wide budgets, namespace races/file providers and other gates"
+  ],
+  "unchanged_boundary": "no main app write integration or production overwrite path; user window/app not operated or replaced; ABI remains v5; goal active",
+  "source_sha256": {
+    "native/apple/WriteDirectoryAccess.swift": "1bb61fec38eefbb8bbd248980cbae80c204bbbb688b9de421325ca8cf60af9ed",
+    "native/apple/FileAccess.swift": "42d34d26edef46e5a60cafe071c7189c601b9c0996dee776bb2fcc5ae3a24787",
+    "foundation/harness/write_directory_smoke.swift": "930d39def130b83b8477fb00a3f2f64dcee4eb50e258b0f29c7e9796d8b3fd28",
+    "foundation/harness/write_grant_app.swift": "7c57ecb5e91c12771df97c58cfef4dec521fb73d65d74926a9cc6a4d1a492eff",
+    "scripts/verify_mac_write_grant.py": "5f42705a115da4f8396666bfdc00b1432fe7a6d837c9bb62de8048720dcf1017",
+    "scripts/verify_foundation.py": "56c7ee0d73876ccd86d07a49216c5ccd1e2f5c8022991b97a9bf4946fed725f9"
+  },
+  "foundation_log": "target/f2-write-authority-foundation.log",
+  "foundation_log_sha256": "0bbb9d5ae45633f88df166e4c11a1e0d0e119d7ae0996b061e3bc27f56fbdf1d"
+}

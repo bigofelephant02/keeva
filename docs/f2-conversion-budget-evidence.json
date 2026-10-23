@@ -1,0 +1,79 @@
+{
+  "date": "2026-10-22",
+  "synthetic_only": true,
+  "conversion_fee": {
+    "scope": "pinned opt-in XML save conversion; explicit synthetic adapter only",
+    "document_bytes": 134217728,
+    "image_bytes": 268435456,
+    "basis": "prospective fixed DTO capacity/layout and clone/growth/base64/formatter allowances, not allocator/RSS",
+    "admission": "after codec gate but before vendor header/KDF/DTO; limited API independently checks conversion_bytes",
+    "release": "after vendor conversion owners destroyed, before bounded candidate reader reentry; shutdown never returns still-active fee",
+    "borrowed_attachment_bytes": "excluded, only sorted metadata/references charged",
+    "not_covered": [
+      "reader parse transient including candidate reentry",
+      "KDF memory",
+      "XML/payload/compression/cipher/header stage buffers",
+      "allocator/RSS or cross-image/process budget"
+    ]
+  },
+  "tests": {
+    "default_application": 43,
+    "default_kdbx": 31,
+    "default_native": 1,
+    "default_total": 75,
+    "development_kdbx": 38,
+    "development_storage": 18,
+    "vendor_directed": 13,
+    "isolated_bridge": 2,
+    "core_native_cancel_points": 36,
+    "storage_sigkill_points": 32,
+    "fmt_clippy_release": "passed",
+    "static_dynamic_abi": 5,
+    "new_coverage": [
+      "conversion category growth,overflow and borrowed binary exclusion",
+      "fee-1 refuses with zero destination output; exact fee saves/reopens",
+      "real Core dirty/revision/attempt preserve and quota-release retry",
+      "real Core shutdown retains paused conversion fee until actual exit; stale output refused"
+    ]
+  },
+  "foundation": {
+    "status": "passed",
+    "exit_code": 0,
+    "log": "target/f2-conversion-budget-foundation.log",
+    "log_sha256": "49e441215a500ba2d689861b5559b21d8651d3c7daecfe513a90e93baed5a2c7"
+  },
+  "independent_edit": {
+    "status": "passed",
+    "exit_code": 0,
+    "cases": 24,
+    "edited_candidate_sigkill_points": 32,
+    "evidence": "docs/f2-conversion-budget-edited-preservation-evidence.json"
+  },
+  "source_sha256": {
+    "crates/vault_kdbx/src/lib.rs": "755851bf875823b5697eebc73ab86bd1115b60ad331a9384ca0794cf51489021",
+    "crates/vault_kdbx/src/conversion_budget.rs": "9eb999151da027d3929fd1167efd09a85a4098275247cd1b2dbf95d857fd2956",
+    "crates/vault_kdbx/src/synthetic_edit.rs": "c4a36599139f7b2f328ac63fe0e2bca824e12c8418916953d1f4e5cb51d829ee",
+    "vendor/keepass/src/format/xml_db/allocation_charge.rs": "6ba1b50529467a0fae087d1fa5d9d5bccf507c0a405c16f582a35cd9c40c3ecf",
+    "vendor/keepass/src/format/xml_db/mod.rs": "ab3ccf51bcfbbb9f288c34b148957c1d4ecac0025c89066c1fd94a0d4ebbe190",
+    "vendor/keepass/src/db/save.rs": "c2ede2e71f9bfa2bccc1f2ab3c9c9bef87973835da95a362376e3ff8861d942d",
+    "vendor/keepass/keeplune.patch": "3fa95e7e7cf4cef4d5daad45d51d69a5d110bb95eee880dda068525366be0251",
+    "vendor/keepass/UPSTREAM.json": "8fafa17ee39c47d5aa035858ab300c736fd63b1eaaf6670cb2215dc61305a850",
+    "scripts/verify_vendor.py": "cb6d99cf1f0d37ff5a24fd1a99a635ad47be73702da01954e7376e8b19cff76b"
+  },
+  "product": {
+    "native_abi": 5,
+    "developer_bridge_abi": 2,
+    "writer_in_default_graph": false,
+    "test_debug_entrypoints_added": false,
+    "real_user_vault_access": false,
+    "user_window_operated": false,
+    "actual_sandbox_this_slice": "not rerun"
+  },
+  "pending": [
+    "parse preallocation admission and temporary owners",
+    "KDF/header/stage buffer aggregate accounting",
+    "worst-case device RSS/latency",
+    "OS external permission changes and product recovery UX",
+    "production qualification"
+  ]
+}

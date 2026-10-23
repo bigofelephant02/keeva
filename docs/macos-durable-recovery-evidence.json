@@ -1,0 +1,115 @@
+{
+  "scope": "Stage A durable encrypted edit recovery and exact-candidate manual saving; product Native/UI not yet connected",
+  "full_product_complete": false,
+  "synthetic_only": true,
+  "native_abi": 6,
+  "native_default_writer_enabled": false,
+  "features": {
+    "formal_codec": "local-write",
+    "formal_recovery": "recovery-store",
+    "fixture": "dev-fixtures"
+  },
+  "format": {
+    "magic": "KLDRAFT1",
+    "header_bytes": 152,
+    "maximum_envelope_bytes": 33554432,
+    "maximum_candidate_bytes": 33554280,
+    "source_identifier": "stable random opaque32 supplied by Native; no path/key persisted",
+    "contents": "source ID,original/candidate SHA256,revision,length,damage checksum,full encrypted KDBX payload",
+    "authentication": "checksum detects damage only; fresh credentials and existing KDBX authentication required",
+    "pool_bytes": 134217728,
+    "read_write_verification": "prepay before allocation; verification read prepaid before commit; owner retains quota"
+  },
+  "workflow": [
+    "private validated candidate",
+    "durable recovery port commit and complete version/byte verification",
+    "final epoch/source/grant check and atomic Core model acceptance",
+    "lock immediately; encrypted candidate may remain for explicit recovery",
+    "new host/state and fresh credentials recover Dirty model against original observed bytes",
+    "manual save reuses exact accepted candidate; readonly codec and old/foreign drafts refused"
+  ],
+  "tests": {
+    "default_total": 84,
+    "application": 45,
+    "default_kdbx": 38,
+    "native": 1,
+    "fixture_storage": 18,
+    "formal_storage": 11,
+    "formal_storage_plus_recovery": 18,
+    "recovery_workflow_tests": 7,
+    "combined_storage": 36,
+    "development_kdbx": 46,
+    "local_write_kdbx": 45,
+    "vendor_directed": 15,
+    "isolated_bridge": 3,
+    "independent_cases": 24,
+    "foundation_storage_sigkill_points": 48,
+    "edited_candidate_sigkill_points": 48,
+    "recovery_envelope_sigkill_points": 48,
+    "core_native_cancel_points": 36,
+    "fmt_clippy_release": "passed",
+    "static_dynamic_abi": 6
+  },
+  "validation": {
+    "foundation": {
+      "exit_code": 0,
+      "log": "target/macos-durable-recovery-foundation-complete.log",
+      "sha256": "139f46ab1e8c172621f2e986517282fed1146e505f00e5e7d3dd7088be15d09c"
+    },
+    "combined_features": {
+      "exit_code": 0,
+      "log": "target/macos-durable-recovery-combined-final-clean.log",
+      "sha256": "33884e289f2f4705307af4d83158cf354e1fdbf188700022ec07c81a971dc36c"
+    },
+    "independent_matrix": {
+      "exit_code": 0,
+      "log": "target/macos-durable-recovery-preservation-verified.json",
+      "sha256": "f718b314934bd6769ed773d72bbd2a5343011fd21c2923dca72797c480955a1b"
+    }
+  },
+  "independent_preservation": "docs/macos-durable-recovery-preservation-evidence.json",
+  "source_sha256": {
+    "crates/vault_application/src/lib.rs": "3beafb609fb88f526eda1020166b95de9a6b5a5f95ab7b52f6f411720848fa45",
+    "crates/vault_application/src/save.rs": "f6d0862510907e6ffce6b9931576087a30263684126bdaf314ec6517f4c4cb17",
+    "crates/vault_application/src/save/binding.rs": "d677c1b896d4c4df11dc541dee02cbdb1f3ef73993f163ce92d6c084c6990f0b",
+    "crates/vault_application/src/save/workflow.rs": "d895abf10fb4eaf411255754db5d152b9b86637a4c4264e3b55aa99a276620cf",
+    "crates/vault_application/src/save/recovery.rs": "8bb69519260a2cf814d81f58c9d8f4bd074d9fb133c9637d05a3e74ba1ba2f8d",
+    "crates/vault_kdbx/src/lib.rs": "2a4532bd81e0538181350ed2834b093411f18e69db7ccfe7d62b97b309867800",
+    "crates/vault_storage/Cargo.toml": "93a3ee662e90ff624c2fa7d90448154a10ac628cf25311a9e2d7118afe4eb36e",
+    "crates/vault_storage/src/lib.rs": "87fa2ec9a11aa742e9a2c2c6c5abb269b360673ba2c8d3da4acf05a0ab9903d9",
+    "crates/vault_storage/src/recovery.rs": "cd4e82eec504357aa2988850c33ea8b7ad50eb9e9b9b6c935488f54594ad7037",
+    "crates/vault_storage/src/recovery/tests.rs": "33b2598bb52419f180c5bcbae4dfcb3d42376e95bc5a865955352cb2251255f0",
+    "crates/vault_storage/examples/edit_synthetic_fixture.rs": "a1d74a603ee6c91ac8cd293a3c49b6613d2699259c3062b4a6532277c50d87a6",
+    "crates/vault_storage/examples/storage_fault_harness.rs": "75fbcba42f9472a76baa1b8334b74e2df283953139c3d30c641e61da7f806791",
+    "scripts/verify_foundation.py": "d52e44b8fb1119a00fd950b8d4e804f401745ba7dbfdd4c167f13df0af03d152",
+    "scripts/verify_edited_preservation.py": "e7a58ec64a47bd342f8665c920c889d08bc8196546cae6ef14afc69f7e5e3843",
+    "Cargo.lock": "9be9950c7abb1a01b54a9840b77d2f42266cda79f16b3c8f08c768a188461908"
+  },
+  "resolved_issues": [
+    "test incorrectly treated shutdown unit return as Result",
+    "temporary Core mutex guard borrow fixed",
+    "removed explicit drop of non-Drop borrowed store rejected by Clippy",
+    "global recovery quota caused independent parallel workflow tests to interfere; workflows isolated and reserve/refusal/release independently tested",
+    "ordinary reader cannot gain byte-copy save via recovered ciphertext; adapter qualification explicit"
+  ],
+  "remaining": [
+    "Native stable source mapping and actual private app directory/grant integration",
+    "product draft discovery,recovery choice and explicit discard/cleanup",
+    "user-facing edit/manual save/conflict and reauthorization UI",
+    "new actual sandbox/GUI/OS events not validated this turn",
+    "envelope process exits are storage-stage checks,not all Core business stages or hardware power loss",
+    "prior ADR041 preliminary independent-resave failure remains unexplained; current matrix passes do not claim root cause resolved"
+  ],
+  "product_safety": {
+    "user_vault_read": false,
+    "user_window_operated": false,
+    "clipboard_operated": false,
+    "test_debug_ui_added": false,
+    "production_overwrite_enabled": false
+  },
+  "next": [
+    "formal Native recovery/write bridge",
+    "complete product editing/saving/recovery/conflict flow",
+    "B/C/D daily functions,Mac polish,and actual .app/DMG acceptance"
+  ]
+}

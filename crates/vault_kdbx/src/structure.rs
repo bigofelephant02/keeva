@@ -1,0 +1,438 @@
+//! Bounded group projections and private staged creation, no platform types.
+use super::*;
+use keepass::db::GroupId;
+fn group(document: &KdbxDocument, id: Option<&str>) -> Result<GroupId, CoreError> {
+    match id {
+        None => Ok(document.database.root().id()),
+        Some(value) => {
+            let id = GroupId::from_uuid(value.parse().map_err(|_| CoreError::InvalidArgument)?);
+            document
+                .database
+                .iter_all_groups()
+                .find(|g| g.id() == id)
+                .map(|g| g.id())
+                .ok_or(CoreError::NotFound)
+        }
+    }
+}
+pub(super) fn groups(
+    document: &KdbxDocument,
+    offset: u64,
+    limit: u32,
+) -> Result<(u64, Vec<vault_domain::GroupSummary>), CoreError> {
+    let mut stack = vec![(document.database.root().id(), 0u32)];
+    let mut total = 0u64;
+    let mut result = Vec::new();
+    while let Some((id, depth)) = stack.pop() {
+        if total >= 100_000 || depth > 64 {
+            return Err(CoreError::ResourceLimit);
+        }
+        let g = document.database.group(id).ok_or(CoreError::Internal)?;
+        if g.name.len() > 4096 {
+            return Err(CoreError::ResourceLimit);
+        }
+        if total >= offset && result.len() < limit as usize {
+            result.push(vault_domain::GroupSummary {
+                id: id.uuid().to_string(),
+                parent: g.parent().map(|p| p.id().uuid().to_string()),
+                name: g.name.clone(),
+                depth,
+                entries: g.entry_ids().count() as u64,
+            });
+        }
+        total += 1;
+        let start = stack.len();
+        stack.extend(g.group_ids().map(|id| (id, depth + 1)));
+        stack[start..].reverse();
+    }
+    Ok((total, result))
+}
+pub(super) fn page(
+    document: &KdbxDocument,
+    id: &str,
+    offset: u64,
+    limit: u32,
+) -> Result<(u64, Vec<EntrySummary>), CoreError> {
+    let group = group(document, Some(id))?;
+    let mut total = 0;
+    let mut entries = Vec::new();
+    for id in &document.order {
+        let entry = document.database.entry(*id).ok_or(CoreError::Internal)?;
+        if entry.parent().id() == group {
+            if total >= offset && entries.len() < limit as usize {
+                entries.push(EntrySummary {
+                    id: id.uuid().to_string(),
+                    title: summary_field(entry.fields.get(fields::TITLE)),
+                    username: summary_field(entry.fields.get(fields::USERNAME)),
+                });
+            }
+            total += 1;
+        }
+    }
+    Ok((total, entries))
+}
+#[cfg(feature = "local-write")]
+pub(super) fn stage(
+    document: &KdbxDocument,
+    mutation: vault_domain::VaultMutation<'_>,
+) -> Result<vault_application::StagedEdit, CoreError> {
+    use vault_domain::VaultMutation;
+    if document.session_key.is_none() {
+        return Err(CoreError::UnsupportedFormat);
+    }
+    let (target, input_bytes) = match &mutation {
+        VaultMutation::CreateGroup { parent, name } => {
+            (group(document, *parent)?, checked_name(name)?)
+        }
+        VaultMutation::RenameGroup { id, name } => {
+            (group(document, Some(id))?, checked_name(name)?)
+        }
+        VaultMutation::CreateEntry {
+            group: parent,
+            fields,
+        } => {
+            if fields.is_empty() || fields.len() > 256 {
+                return Err(CoreError::InvalidArgument);
+            }
+            let mut names = std::collections::BTreeSet::new();
+            let mut bytes = 0usize;
+            for field in *fields {
+                if field.name.is_empty()
+                    || field.name.len() > 4096
+                    || field.value.len() > 1024 * 1024
+                    || !names.insert(field.name.as_str())
+                {
+                    return Err(CoreError::InvalidArgument);
+                }
+                bytes = bytes
+                    .checked_add(field.name.len())
+                    .and_then(|b| b.checked_add(field.value.len()))
+                    .filter(|b| *b <= 4 * 1024 * 1024)
+                    .ok_or(CoreError::ResourceLimit)?;
+            }
+            (group(document, *parent)?, bytes)
+        }
+    };
+    let entries = document.database.iter_all_entries().count();
+    let groups = document.database.iter_all_groups().count();
+    if entries + groups >= 100_000 {
+        return Err(CoreError::ResourceLimit);
+    }
+    // Before cloning or growing any vendor map/set/index: reserve worst-case
+    // doubling of node-table and child-index buckets plus command text/objects.
+    // A factor4 covers load-factor/control bytes and simultaneous old/new tables.
+    let growth = entries
+        .checked_mul(std::mem::size_of::<keepass::db::Entry>() + 128)
+        .and_then(|n| {
+            groups
+                .checked_mul(std::mem::size_of::<keepass::db::Group>() + 128)
+                .and_then(|g| n.checked_add(g))
+        })
+        .and_then(|n| n.checked_mul(4))
+        .and_then(|n| input_bytes.checked_mul(8).and_then(|b| n.checked_add(b)))
+        .and_then(|n| n.checked_add(65536))
+        .ok_or(CoreError::ResourceLimit)?;
+    let mut lease = document._resident.fork()?;
+    lease.grow(growth)?;
+    let mut staged = KdbxDocument {
+        database: document.database.clone(),
+        session_key: document.session_key.as_ref().map(|k| k.fork_for_edit()),
+        order: document.order.clone(),
+        restrictions: document.restrictions.clone(),
+        #[cfg(feature = "dev-fixtures")]
+        fixture_mode: None,
+        _resident: lease,
+    };
+    match mutation {
+        VaultMutation::CreateGroup { name, .. } => {
+            staged
+                .database
+                .group_mut(target)
+                .ok_or(CoreError::NotFound)?
+                .add_group()
+                .name = name.to_owned();
+        }
+        VaultMutation::RenameGroup { name, .. } => {
+            let mut g = staged
+                .database
+                .group_mut(target)
+                .ok_or(CoreError::NotFound)?;
+            g.name = name.to_owned();
+            g.times.last_modification = Some(keepass::db::Times::now());
+        }
+        VaultMutation::CreateEntry {
+            fields: changes, ..
+        } => {
+            let defaults = staged
+                .database
+                .meta
+                .memory_protection
+                .clone()
+                .unwrap_or_default();
+            let mut g = staged
+                .database
+                .group_mut(target)
+                .ok_or(CoreError::NotFound)?;
+            let mut entry = g.add_entry();
+            for change in changes {
+                let protected = change.name == fields::PASSWORD
+                    || change.protected.unwrap_or(match change.name.as_str() {
+                        fields::TITLE => defaults.protect_title,
+                        fields::USERNAME => defaults.protect_username,
+                        fields::URL => defaults.protect_url,
+                        fields::NOTES => defaults.protect_notes,
+                        _ => false,
+                    });
+                if protected {
+                    entry.set_protected(&change.name, &change.value);
+                } else {
+                    entry.set_unprotected(&change.name, &change.value);
+                }
+            }
+        }
+    }
+    staged.order = staged
+        .database
+        .iter_all_entries()
+        .map(|entry| entry.id())
+        .collect();
+    staged.order.sort_unstable_by_key(|id| id.uuid());
+    let actual = document_charge(&staged)?;
+    if actual > staged._resident.charged() {
+        return Err(CoreError::Internal);
+    }
+    staged._resident.shrink(actual)?;
+    let encrypted = session_codec::encode(&staged)?;
+    Ok(vault_application::StagedEdit {
+        document: Box::new(staged),
+        encrypted,
+    })
+}
+#[cfg(feature = "local-write")]
+fn checked_name(name: &str) -> Result<usize, CoreError> {
+    if name.trim().is_empty() || name.len() > 4096 || name.contains('\0') {
+        Err(CoreError::InvalidArgument)
+    } else {
+        Ok(name.len())
+    }
+}
+
+#[cfg(all(test, feature = "local-write"))]
+mod tests {
+    use super::*;
+    use vault_domain::{FieldEdit, VaultMutation};
+    fn document() -> KdbxDocument {
+        let mut database = Database::new();
+        database.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
+        database.meta.memory_protection = Some(keepass::db::MemoryProtection {
+            protect_title: false,
+            protect_username: true,
+            protect_password: true,
+            protect_url: true,
+            protect_notes: true,
+        });
+        let mut bytes = Vec::new();
+        database
+            .save(
+                &mut bytes,
+                DatabaseKey::new().with_password("synthetic-structure-only"),
+            )
+            .unwrap();
+        let mut doc = decode_document(
+            &bytes,
+            UnlockCredentials {
+                password: Some("synthetic-structure-only"),
+                keyfile: None,
+            },
+        )
+        .unwrap();
+        doc.session_key = Some(
+            session_codec::SessionKey::new(&UnlockCredentials {
+                password: Some("synthetic-structure-only"),
+                keyfile: None,
+            })
+            .unwrap(),
+        );
+        doc
+    }
+    #[test]
+    fn creation_is_private_protected_by_policy_and_has_no_fake_history() {
+        let document = document();
+        let fields = [
+            FieldEdit {
+                name: "Title".into(),
+                value: "synthetic-new".into(),
+                protected: None,
+            },
+            FieldEdit {
+                name: "Password".into(),
+                value: "synthetic-secret".into(),
+                protected: Some(false),
+            },
+            FieldEdit {
+                name: "UserName".into(),
+                value: "synthetic-user".into(),
+                protected: None,
+            },
+        ];
+        let staged = stage(
+            &document,
+            VaultMutation::CreateEntry {
+                group: None,
+                fields: &fields,
+            },
+        )
+        .unwrap();
+        assert!(document.order.is_empty());
+        let page = staged.document.page(0, 100).unwrap();
+        assert_eq!(page.0, 1);
+        let id = &page.1[0].id;
+        let info = staged.document.entry_fields(id).unwrap();
+        assert!(info.iter().any(|f| f.name == "Password" && f.protected));
+        assert!(info.iter().any(|f| f.name == "UserName" && f.protected));
+        let reopened = document
+            .session_key
+            .as_ref()
+            .unwrap()
+            .decode(&staged.encrypted)
+            .unwrap();
+        let entry = reopened.selected_entry(id).unwrap();
+        assert_eq!(
+            entry
+                .history
+                .as_ref()
+                .map(|h| h.get_entries().len())
+                .unwrap_or(0),
+            0
+        );
+    }
+    #[test]
+    fn group_creation_rename_and_direct_page_survive_authenticated_reopen() {
+        let document = document();
+        let created = stage(
+            &document,
+            VaultMutation::CreateGroup {
+                parent: None,
+                name: "合成新分组",
+            },
+        )
+        .unwrap();
+        assert_eq!(groups(&document, 0, 100).unwrap().0, 1);
+        let g = created.document.groups(0, 100).unwrap();
+        assert_eq!(g.0, 2);
+        let id = &g.1[1].id;
+        let renamed = created
+            .document
+            .stage_mutation(VaultMutation::RenameGroup {
+                id,
+                name: "合成改名",
+            })
+            .unwrap();
+        assert_eq!(
+            renamed.document.groups(0, 100).unwrap().1[1].name,
+            "合成改名"
+        );
+        assert_eq!(renamed.document.page_in_group(id, 0, 100).unwrap().0, 0);
+        assert_eq!(
+            document
+                .session_key
+                .as_ref()
+                .unwrap()
+                .decode(&renamed.encrypted)
+                .unwrap()
+                .database
+                .iter_all_groups()
+                .count(),
+            2
+        );
+    }
+    #[test]
+    fn invalid_inputs_do_not_change_original_and_no_key_means_no_mutation() {
+        let mut document = document();
+        for name in ["", "  ", "bad\0name"] {
+            assert!(stage(&document, VaultMutation::CreateGroup { parent: None, name }).is_err());
+        }
+        let fields = [
+            FieldEdit {
+                name: "Title".into(),
+                value: "one".into(),
+                protected: None,
+            },
+            FieldEdit {
+                name: "Title".into(),
+                value: "two".into(),
+                protected: None,
+            },
+        ];
+        assert!(
+            stage(
+                &document,
+                VaultMutation::CreateEntry {
+                    group: None,
+                    fields: &fields
+                }
+            )
+            .is_err()
+        );
+        assert_eq!(groups(&document, 0, 100).unwrap().0, 1);
+        assert!(document.order.is_empty());
+        document.session_key = None;
+        assert!(matches!(
+            stage(
+                &document,
+                VaultMutation::CreateGroup {
+                    parent: None,
+                    name: "synthetic"
+                }
+            ),
+            Err(CoreError::UnsupportedFormat)
+        ));
+    }
+    #[test]
+    fn structure_clone_prepays_growth_and_refuses_original_budget_exhaustion() {
+        let database = document();
+        let bytes = session_codec::encode(&database).unwrap();
+        let pool = std::sync::Arc::new(resident::Budget::new(256 * 1024, 256 * 1024));
+        let mut document = decode_document_with_budget(
+            &bytes,
+            UnlockCredentials {
+                password: Some("synthetic-structure-only"),
+                keyfile: None,
+            },
+            pool.clone(),
+        )
+        .unwrap();
+        document.session_key = Some(
+            session_codec::SessionKey::new(&UnlockCredentials {
+                password: Some("synthetic-structure-only"),
+                keyfile: None,
+            })
+            .unwrap(),
+        );
+        let blocker = pool
+            .reserve(256 * 1024 - document._resident.charged())
+            .unwrap();
+        assert!(matches!(
+            stage(
+                &document,
+                VaultMutation::CreateGroup {
+                    parent: None,
+                    name: "synthetic"
+                }
+            ),
+            Err(CoreError::ResourceLimit)
+        ));
+        drop(blocker);
+        assert_eq!(groups(&document, 0, 100).unwrap().0, 1);
+        assert!(
+            stage(
+                &document,
+                VaultMutation::CreateGroup {
+                    parent: None,
+                    name: "synthetic"
+                }
+            )
+            .is_ok()
+        );
+    }
+}

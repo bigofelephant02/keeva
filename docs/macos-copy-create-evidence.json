@@ -1,0 +1,380 @@
+{
+  "date": "2026-10-23",
+  "goal_turn_classification": "progress",
+  "full_product_complete": false,
+  "scope": "Formal create-only upgrade destination, Core/platform namespace fence and exact candidate reconciliation; Native/GUI still pending",
+  "synthetic_only": true,
+  "current_user_trial_artifact_modified": false,
+  "native_abi_changed": false,
+  "native_copy_feature_enabled": false,
+  "validation": {
+    "independent_matrix": {
+      "synthetic_only": true,
+      "scope": "Formal create-only destination with combined Core/platform publication fence; no Native or GUI integration",
+      "full_product_complete": false,
+      "engine": {
+        "engine": "KeePassLib 2.61.1",
+        "sdk": "10.0.401",
+        "source_archive_sha256": "711bd9ec7076661678469e51bae876debac07a08c32f1b1c6b3b8fe5e761c13a",
+        "upstream_cs_sources": "verified unchanged",
+        "headless_adaptation": "see foundation/interop/keepass/README.md",
+        "synthetic_in_memory_4_1_save_load": "passed",
+        "comparator_negative_mutations": 9,
+        "packaged_client_or_full_interoperability_gate": "not performed"
+      },
+      "cases": [
+        {
+          "profile": "aes-aes",
+          "credentials": "password",
+          "source_sha256": "d363aca085fc60437075bede3fc526d5cdec7c872f89c9b07d459d27f41578ab",
+          "copy_sha256": "a9275993fb230bce59c806d434bae58b45ecbf4ba9302855d9f9bc8b1cf57d20",
+          "authenticated_4_0_source": true,
+          "qualified_4_1_reopen": true,
+          "keepass_exact_semantics_and_resave": "passed",
+          "keepassxc_semantics_and_attachments": "passed",
+          "source_unchanged": true,
+          "lock_revokes_candidate": true
+        },
+        {
+          "profile": "aes-aes",
+          "credentials": "combo",
+          "source_sha256": "d274d01c4eca5b2ce6c80a7e45becb36ee640495b7f5a164c6ae4ed9dea49ef1",
+          "copy_sha256": "c04075c0cb4404f0bc7c3c72e10f578e332c285ba0a91b085fa7972232662fb1",
+          "authenticated_4_0_source": true,
+          "qualified_4_1_reopen": true,
+          "keepass_exact_semantics_and_resave": "passed",
+          "keepassxc_semantics_and_attachments": "passed",
+          "source_unchanged": true,
+          "lock_revokes_candidate": true
+        },
+        {
+          "profile": "aes-aes",
+          "credentials": "keyfile",
+          "source_sha256": "66b83a59689fcb8938c7e03e7c2ad23cf57878c710db62f4327fc474cb3e519d",
+          "copy_sha256": "c6421e1ae40585f2033ac3f408ddfc4c0e8cff85f45035e3259cc5b949a59b09",
+          "authenticated_4_0_source": true,
+          "qualified_4_1_reopen": true,
+          "keepass_exact_semantics_and_resave": "passed",
+          "keepassxc_semantics_and_attachments": "passed",
+          "source_unchanged": true,
+          "lock_revokes_candidate": true
+        },
+        {
+          "profile": "aes-aes",
+          "credentials": "empty-combo",
+          "source_sha256": "af47e68f716a82f3774bfaeb2ac6ff9d2203df5facf0be8c41719e6d235fcdff",
+          "copy_sha256": "9aabf123f4644fbcfbddb1db82e9855670f64e1cae33b40e9ec63ef377837ef6",
+          "authenticated_4_0_source": true,
+          "qualified_4_1_reopen": true,
+          "keepass_exact_semantics_and_resave": "passed",
+          "keepassxc_semantics_and_attachments": "passed",
+          "source_unchanged": true,
+          "lock_revokes_candidate": true
+        },
+        {
+          "profile": "aes-chacha",
+          "credentials": "password",
+          "source_sha256": "95225d22a21e5f02b839e88656522fcb376c71cbf6aa72e4d6b0e3e4a49f78f8",
+          "copy_sha256": "7843b243ddff2da6acbca1c71cb400e818d4def30ac74b040507c1519cb078eb",
+          "authenticated_4_0_source": true,
+          "qualified_4_1_reopen": true,
+          "keepass_exact_semantics_and_resave": "passed",
+          "keepassxc_semantics_and_attachments": "passed",
+          "source_unchanged": true,
+          "lock_revokes_candidate": true
+        },
+        {
+          "profile": "aes-chacha",
+          "credentials": "combo",
+          "source_sha256": "83bb80983dc8eb8d3d6c9cd087a15c3ddb00a1d79aee1bab50e2a107fbfc254e",
+          "copy_sha256": "da37654542e4201dc3babe9fbe527b2b8b170a8c406d24a4dd6ffd147d44aedb",
+          "authenticated_4_0_source": true,
+          "qualified_4_1_reopen": true,
+          "keepass_exact_semantics_and_resave": "passed",
+          "keepassxc_semantics_and_attachments": "passed",
+          "source_unchanged": true,
+          "lock_revokes_candidate": true
+        },
+        {
+          "profile": "aes-chacha",
+          "credentials": "keyfile",
+          "source_sha256": "1bef427f58a337a7cc268eb1804d8792eacac49bf6d3026178072ce3a57f69c2",
+          "copy_sha256": "840e6bf7787611ed208b66e270fb0fc7f8d6c1b9c5132e6dc1322a2d657a6516",
+          "authenticated_4_0_source": true,
+          "qualified_4_1_reopen": true,
+          "keepass_exact_semantics_and_resave": "passed",
+          "keepassxc_semantics_and_attachments": "passed",
+          "source_unchanged": true,
+          "lock_revokes_candidate": true
+        },
+        {
+          "profile": "aes-chacha",
+          "credentials": "empty-combo",
+          "source_sha256": "805e7eaa717309d54199322480b15ea4c13b0e38ef2845ada851916fecf68ae2",
+          "copy_sha256": "75ca03f02b381909515550722a128b97408fd31be9bd037c6e614248a8531e1b",
+          "authenticated_4_0_source": true,
+          "qualified_4_1_reopen": true,
+          "keepass_exact_semantics_and_resave": "passed",
+          "keepassxc_semantics_and_attachments": "passed",
+          "source_unchanged": true,
+          "lock_revokes_candidate": true
+        },
+        {
+          "profile": "argon2d-aes",
+          "credentials": "password",
+          "source_sha256": "094d359bc1406fbc6740d4ade0211ac8a30be39f99766bc67afeffff6afd2a8f",
+          "copy_sha256": "6868a0797fdb04c0b0abb62418b5e27faa3e120e5d3d74b888a22fcf040dd141",
+          "authenticated_4_0_source": true,
+          "qualified_4_1_reopen": true,
+          "keepass_exact_semantics_and_resave": "passed",
+          "keepassxc_semantics_and_attachments": "passed",
+          "source_unchanged": true,
+          "lock_revokes_candidate": true
+        },
+        {
+          "profile": "argon2d-aes",
+          "credentials": "combo",
+          "source_sha256": "3bf32dfc4e58c2b5a7f8340eb36a087237fa907b35e957d6495139daf1b539cd",
+          "copy_sha256": "aaee900da3fe4ef764c09e2b02d618c585547a6b5820eb331893821213f09a87",
+          "authenticated_4_0_source": true,
+          "qualified_4_1_reopen": true,
+          "keepass_exact_semantics_and_resave": "passed",
+          "keepassxc_semantics_and_attachments": "passed",
+          "source_unchanged": true,
+          "lock_revokes_candidate": true
+        },
+        {
+          "profile": "argon2d-aes",
+          "credentials": "keyfile",
+          "source_sha256": "9fde96504ed6b70c1400bf00fe7ce6aa11cce83a4ae97aa30072408266a655ec",
+          "copy_sha256": "f8ba4913b3277273d2b4afa3db3753753f9c8cd4983983fc6c57407ed77f3f71",
+          "authenticated_4_0_source": true,
+          "qualified_4_1_reopen": true,
+          "keepass_exact_semantics_and_resave": "passed",
+          "keepassxc_semantics_and_attachments": "passed",
+          "source_unchanged": true,
+          "lock_revokes_candidate": true
+        },
+        {
+          "profile": "argon2d-aes",
+          "credentials": "empty-combo",
+          "source_sha256": "b33c1b3d6ffa7b797cc122aba975bdbe309f03a46275ad97dc493210b4cd693c",
+          "copy_sha256": "c5492698ea9468f4cb65164a36d12b9f493cd3a09a0e2434294e0e27f1f54961",
+          "authenticated_4_0_source": true,
+          "qualified_4_1_reopen": true,
+          "keepass_exact_semantics_and_resave": "passed",
+          "keepassxc_semantics_and_attachments": "passed",
+          "source_unchanged": true,
+          "lock_revokes_candidate": true
+        },
+        {
+          "profile": "argon2d-chacha",
+          "credentials": "password",
+          "source_sha256": "7377bdabd4446cfe0a2823f2402fa18faa1379a02fd028c876c7ac2f6c05d060",
+          "copy_sha256": "908407e36ac1ddbbfc4a847b74016de3ba3cb5bc3563b7a631605a619373e460",
+          "authenticated_4_0_source": true,
+          "qualified_4_1_reopen": true,
+          "keepass_exact_semantics_and_resave": "passed",
+          "keepassxc_semantics_and_attachments": "passed",
+          "source_unchanged": true,
+          "lock_revokes_candidate": true
+        },
+        {
+          "profile": "argon2d-chacha",
+          "credentials": "combo",
+          "source_sha256": "625fb296731183124970b9a4ae8b1f97443b68640e35b496ab348ee6f6307294",
+          "copy_sha256": "f6fff10cb6918c2eb34596666cb731b6fff90a6b7eafac08505444334b334744",
+          "authenticated_4_0_source": true,
+          "qualified_4_1_reopen": true,
+          "keepass_exact_semantics_and_resave": "passed",
+          "keepassxc_semantics_and_attachments": "passed",
+          "source_unchanged": true,
+          "lock_revokes_candidate": true
+        },
+        {
+          "profile": "argon2d-chacha",
+          "credentials": "keyfile",
+          "source_sha256": "f2e23e14af6c279decc3fd7fdcadd5681a73791420850692342548858cbf2dae",
+          "copy_sha256": "be7d487b237c7d4c8beb87074f6575358a50a3d3112f2c2e106a632545466664",
+          "authenticated_4_0_source": true,
+          "qualified_4_1_reopen": true,
+          "keepass_exact_semantics_and_resave": "passed",
+          "keepassxc_semantics_and_attachments": "passed",
+          "source_unchanged": true,
+          "lock_revokes_candidate": true
+        },
+        {
+          "profile": "argon2d-chacha",
+          "credentials": "empty-combo",
+          "source_sha256": "a62de7f8e5051bdec6c3094d103c7e1c2219279f3e6be00a7fecd73d1ceb437e",
+          "copy_sha256": "11f626c84ceb196e003f64bd331391074cced39e9d1ff67d71745df4fc58fba5",
+          "authenticated_4_0_source": true,
+          "qualified_4_1_reopen": true,
+          "keepass_exact_semantics_and_resave": "passed",
+          "keepassxc_semantics_and_attachments": "passed",
+          "source_unchanged": true,
+          "lock_revokes_candidate": true
+        },
+        {
+          "profile": "argon2id-aes",
+          "credentials": "password",
+          "source_sha256": "0458c4f45c31b1aeb78a4fa51e30de8cf0b1f0a84c1e9a4a7386c46ac892b825",
+          "copy_sha256": "39e9f89c06e1a9e18879c13abd5878422a4d46107094d650027e7810a746c61a",
+          "authenticated_4_0_source": true,
+          "qualified_4_1_reopen": true,
+          "keepass_exact_semantics_and_resave": "passed",
+          "keepassxc_semantics_and_attachments": "passed",
+          "source_unchanged": true,
+          "lock_revokes_candidate": true
+        },
+        {
+          "profile": "argon2id-aes",
+          "credentials": "combo",
+          "source_sha256": "cf65b1973c39998ebdbfbcc0a40c9a16b7d512dba9931c0c4acbf35f9cff23aa",
+          "copy_sha256": "01d59273f663a36169c02b73e3d0a547a74fd15923d3e692ace1229e452ef40d",
+          "authenticated_4_0_source": true,
+          "qualified_4_1_reopen": true,
+          "keepass_exact_semantics_and_resave": "passed",
+          "keepassxc_semantics_and_attachments": "passed",
+          "source_unchanged": true,
+          "lock_revokes_candidate": true
+        },
+        {
+          "profile": "argon2id-aes",
+          "credentials": "keyfile",
+          "source_sha256": "755381232151039a4aee136b5f0f191f09239ad1a78ede5debc857d8f96d819a",
+          "copy_sha256": "7f22733e707b44809add4887ec1458f73fe9f4a2633096bcba412d46cae13cb7",
+          "authenticated_4_0_source": true,
+          "qualified_4_1_reopen": true,
+          "keepass_exact_semantics_and_resave": "passed",
+          "keepassxc_semantics_and_attachments": "passed",
+          "source_unchanged": true,
+          "lock_revokes_candidate": true
+        },
+        {
+          "profile": "argon2id-aes",
+          "credentials": "empty-combo",
+          "source_sha256": "2f591bf653a6e3747bbb2839f70fe3fd70905ddd4d4d6803b070eaf308e9cb0d",
+          "copy_sha256": "7bfc8d1e0bf58bd8707e316adae90c9801ff2e10f0f89ca2e88aa54b737eceec",
+          "authenticated_4_0_source": true,
+          "qualified_4_1_reopen": true,
+          "keepass_exact_semantics_and_resave": "passed",
+          "keepassxc_semantics_and_attachments": "passed",
+          "source_unchanged": true,
+          "lock_revokes_candidate": true
+        },
+        {
+          "profile": "argon2id-chacha",
+          "credentials": "password",
+          "source_sha256": "11219f2b82319df9c9f8a84cb18ce214e1c4ec5c1ae62d482b9af24d2d437bdd",
+          "copy_sha256": "c09059430c1c1283b93b1c9a0b2e122244e4ea8b861572e87cfdbcb8f36a6805",
+          "authenticated_4_0_source": true,
+          "qualified_4_1_reopen": true,
+          "keepass_exact_semantics_and_resave": "passed",
+          "keepassxc_semantics_and_attachments": "passed",
+          "source_unchanged": true,
+          "lock_revokes_candidate": true
+        },
+        {
+          "profile": "argon2id-chacha",
+          "credentials": "combo",
+          "source_sha256": "7632967c0fc1fe7839695ec607871985fa2a75effd774dd55bdfd7cb3fee4665",
+          "copy_sha256": "5a8e9fb693632c15fdec7a19678f4d8a63c2d2d1ffe2da3ab03d8d9654aed689",
+          "authenticated_4_0_source": true,
+          "qualified_4_1_reopen": true,
+          "keepass_exact_semantics_and_resave": "passed",
+          "keepassxc_semantics_and_attachments": "passed",
+          "source_unchanged": true,
+          "lock_revokes_candidate": true
+        },
+        {
+          "profile": "argon2id-chacha",
+          "credentials": "keyfile",
+          "source_sha256": "f82cd0ca2c5e94bd6c210566934f3d905d6b70eef38b8001f98dfc7e3065e7fc",
+          "copy_sha256": "9d9f21adf18a9694e78118d2cc245aaca444faf9ea6f53e8619944c3a8e68d76",
+          "authenticated_4_0_source": true,
+          "qualified_4_1_reopen": true,
+          "keepass_exact_semantics_and_resave": "passed",
+          "keepassxc_semantics_and_attachments": "passed",
+          "source_unchanged": true,
+          "lock_revokes_candidate": true
+        },
+        {
+          "profile": "argon2id-chacha",
+          "credentials": "empty-combo",
+          "source_sha256": "55d5e29308baf965b531198f86600005bfdfbf3bf2690f104248a3e53cb62a39",
+          "copy_sha256": "7dffa95fdf0881b598f770bfcdd6b2f14b1e443f832b7d7aec0f05dfa6d8e94b",
+          "authenticated_4_0_source": true,
+          "qualified_4_1_reopen": true,
+          "keepass_exact_semantics_and_resave": "passed",
+          "keepassxc_semantics_and_attachments": "passed",
+          "source_unchanged": true,
+          "lock_revokes_candidate": true
+        }
+      ],
+      "case_count": 24,
+      "storage_sigkill_points": 48,
+      "storage_sigkill_scope": "storage path/FD/authorized create/replace using 4.0 original and actual 4.1 candidate; not Native or persistent Core copy ledger",
+      "limits": [
+        "Native scope and GUI integration remain pending; supplied validation fence is synthetic",
+        "No GUI copy upgrade acceptance",
+        "No Native or persistent Core copy-ledger interruption acceptance",
+        "4.1-only features cannot exist in authenticated 4.0 input; source comparator uses the actual 4.0 file"
+      ]
+    },
+    "tests": {
+      "target/copy-publication-storage-tests.log": [
+        18
+      ],
+      "target/copy-publication-core-final.log": [
+        53
+      ],
+      "target/copy-publication-clippy-final.log": [],
+      "target/macos-copy-create-foundation.log": [
+        45,
+        38,
+        2,
+        18,
+        11,
+        18,
+        23,
+        46,
+        45,
+        50,
+        46,
+        4,
+        15,
+        3
+      ]
+    },
+    "foundation": {
+      "status": "passed",
+      "exit_code": 0,
+      "latest_three_core_tests_run_separately_after_foundation": true
+    },
+    "clippy_all_targets_copy_and_fixture_features": "passed",
+    "publication_failure_scope": "errors after each namespace syscall, not Native scope callbacks",
+    "actual_staged_io_lock_does_not_wait": "passed",
+    "outer_accessor_uncertainty_and_same_target_reconciliation": "passed"
+  },
+  "fingerprints": {
+    "crates/vault_application/src/copy_upgrade.rs": "98de117e31710073b35952c85b8541cf0c793643dd58e746767a743677ffa1e4",
+    "crates/vault_storage/src/copy_upgrade.rs": "4796692c41b518a2ab68fd8b00defbf49fdb1c55fc78926396fec7f964c85be1",
+    "crates/vault_storage/src/copy_upgrade/tests.rs": "e893bd90fbccd5a3d75f5232520980d455fb6538abd6a74f2325a975857fb5cf",
+    "crates/vault_storage/examples/create_upgrade_synthetic.rs": "15b89e2c4b0939235e87e932124dd362aa981c16b393cfcc4244274861518721",
+    "scripts/verify_copy_upgrade.py": "93ae8efc5ad72bd7efa26865ef279eeb115acaf65cbcf4645bb26c61eef87b76",
+    "scripts/verify_foundation.py": "4ca9632df6ddd7269411e4983bc5f0b2eb868ef2bec7875e8ed5f593370716f3",
+    "target/copy-publication-storage-tests.log": "64662e6380541df2e7e7489d06513cd1d44f5c8847c2e73c34793e7ddbce53a2",
+    "target/copy-publication-core-final.log": "6d5f19de11a64a36ce04c39e8a170e86a82966b6708a1652a217f49e6a80561a",
+    "target/copy-publication-clippy-final.log": "4936a8c0f201b6dcc13fd7537515025db5af16c97fece4ecaada9e31e28f3fb4",
+    "target/macos-copy-create-foundation.log": "ca4bff79b98ff84d8ac6dc489c4e42409b259c20e78aff75bb4de7f271dbf290",
+    "target/macos-copy-create-matrix.json": "4f00b810947a4e8749112b56078a5854393d208869d7052fa165dbf49b38d3d9"
+  },
+  "limits": [
+    "No Native C header/Swift or GUI copy-upgrade integration",
+    "No actual App Sandbox copy destination validation",
+    "No persistent Core copy-operation ledger or business-point SIGKILL acceptance",
+    "No physical power-loss proof",
+    "4.0 product remains read-only; acceptance item 3 and full A/B/C/D incomplete"
+  ]
+}

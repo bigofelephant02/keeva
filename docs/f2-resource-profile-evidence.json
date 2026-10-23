@@ -1,0 +1,337 @@
+{
+  "date": "2026-10-22",
+  "started_at_utc": "2026-10-22T06:17:57.702568+00:00",
+  "status": "passed",
+  "synthetic_only": true,
+  "scope": "ordinary KdbxCodec in dev-enabled release CLI: unlock/page/lock/close; not shipped GUI/extension or concurrent-process qualification",
+  "tool": "macOS /usr/bin/time -l; compilation and fixture generation excluded",
+  "timing_resolution_seconds": 0.01,
+  "macos_version": "26.6.2",
+  "hardware": {
+    "hw.memsize": "17179869184",
+    "hw.physicalcpu": "8",
+    "hw.logicalcpu": "8",
+    "machdep.cpu.brand_string": "Apple M3"
+  },
+  "rustc": "rustc 1.92.0 (ded5c06cf 2025-12-08)",
+  "executables_sha256": {
+    "generator": "75231c1f72ac70efa0c04f3b116679758e0f880bc07626a3291cf70e00c908d1",
+    "reader": "c7f73964e1d9f9fcad2894df946df1edc7e75ca52230995ad867d3fcbfc1ecba"
+  },
+  "source_sha256": {
+    "Cargo.lock": "3a5722ec1d202a2daa054795b95a67ac0b9a24020a56fe79235d94639f723bae",
+    "crates/vault_application/src/admission.rs": "5dbc1bbb30819604a1f80838f34cd59a8965f5da7d0c6680a9767868b30afdd1",
+    "crates/vault_application/src/byte_budget.rs": "43a9db94ea68fa7d7a96459eea8a23939a945425be6077eb904fddb7a8dcfd47",
+    "crates/vault_application/src/cache_budget.rs": "b8ea218c124ac3433d04247427b2b0172abe3416c84d77bde3a59624c77a2952",
+    "crates/vault_application/src/events.rs": "4e3e1e6c44b58902baf85bc3727cc8154ca71e5dcb8c7dc629d330583ebf2fe4",
+    "crates/vault_application/src/lib.rs": "e6b5d3079f875f4f6b6a362ad6713dcc5a88f1613eadf807a09d9e1df13de31c",
+    "crates/vault_application/src/save/binding.rs": "83dea719638e475c35731c768067e80e660000da69bc63f201b5082979bffa8d",
+    "crates/vault_application/src/save/plan_budget.rs": "e8b6234227385967e35f33d6092bd6b1b500bc852cc4f6b343c618c7dece5ac3",
+    "crates/vault_application/src/save/tests.rs": "9d19d156a9de7c00842abebd18f2a9b6e570408170a8266ad5a4666590a12eda",
+    "crates/vault_application/src/save/workflow.rs": "9001af0a8905233f798dad2ca229977d30ae41b1302f9a52ab1ebf52b5ca7482",
+    "crates/vault_application/src/save.rs": "6cc15a865fb32ba364bfc02390e542df55e6d365e7420e66335fc30b9d9d32a0",
+    "crates/vault_application/src/source.rs": "bfd55e5b4ec009d4c3bd28def420a423a9d57108c251c4f43cd86bd177828ec8",
+    "crates/vault_application/src/storage.rs": "7cfce37046b0811de50ca2468b8dccdbbc4abe0a75708c74181a6d2a6677e4cf",
+    "crates/vault_domain/src/lib.rs": "67d94a2ed3c6ecd2d38caeaa02ba68a030612dce142a58fc6af9bbfe111a657a",
+    "crates/vault_kdbx/examples/check_synthetic_fixture.rs": "3ef04fa5ac5d111e644058ec0c19f074bd24699dc0d65b9c5ac0e108151dc804",
+    "crates/vault_kdbx/examples/make_resource_fixture.rs": "90428fe91f9951c8bc7135798ee7028c40e510573e647bf3781994a15f724fd5",
+    "crates/vault_kdbx/src/conversion_budget.rs": "9eb999151da027d3929fd1167efd09a85a4098275247cd1b2dbf95d857fd2956",
+    "crates/vault_kdbx/src/interop_fixture.rs": "d85ab19806b71f59560bb51e0b26f29539e4e18032a69bafd82a180b05387f64",
+    "crates/vault_kdbx/src/keyfile.rs": "0ada9a2de9f2e0e6b621f1dc129d38b8abe2ed5d4089f627adac9c621b3a1c79",
+    "crates/vault_kdbx/src/lib.rs": "e6be4a2758e1c408264ed15502d0e297635b092744ab60b54163f46645bdd467",
+    "crates/vault_kdbx/src/parse_budget.rs": "bf5c365721e005410b777e4c467c78216a4116bdb41c75088d66235198fb1062",
+    "crates/vault_kdbx/src/payload.rs": "c95ac976d54f88d700e90034dc98a8feb5daa7ab4d908247c29a73f8793455e4",
+    "crates/vault_kdbx/src/preflight.rs": "a310a394af59e83bb8a048c0e93b7e525ec8e775630529f6a4d0ef49c5f858da",
+    "crates/vault_kdbx/src/resident.rs": "6057f678950f7a5239e2c09d7029439b7ee138224c8f5265309d1bc19c58b983",
+    "crates/vault_kdbx/src/synthetic_edit.rs": "5c52470d31c54ab8450e4d51c363ec7eb85e61dd529da98bbe87f2d26db6cdeb",
+    "crates/vault_kdbx/src/work_budget.rs": "87ae60639ebcdeabc041342a3f7685f44a9128b657c7dab2dbd25f3d06f90231",
+    "crates/vault_kdbx/src/write_keys.rs": "8a7e42b3c78bbccdf5d83cb35ea128633d33222629720e3cd1d03ad13f26da97",
+    "crates/vault_kdbx/src/write_references.rs": "772d20fab1135eaaf03549272b822baaa83d0b2e7d78f953645607890c31bcdd",
+    "crates/vault_kdbx/src/write_safety.rs": "66b2f95bc1ba1a8ae52cc70a21b04470c5673e017b53c77f239da5219a23c50a",
+    "rust-toolchain.toml": "f48df2509f30edfa880e5472bfca61bfd884c7794aafcda44b5daf3cbfbe8d39",
+    "scripts/verify_resource_profile.py": "755d9333782f88760c85c8c2163af617dd920aa149ff0da58f516bf97280f590",
+    "vendor/keepass/UPSTREAM.json": "8fafa17ee39c47d5aa035858ab300c736fd63b1eaaf6670cb2215dc61305a850",
+    "vendor/keepass/keeplune.patch": "b41c3e95c54762a4791382078f8b344fdc8e218da440eb89560dfc444ffc8aa3"
+  },
+  "cases": [
+    {
+      "case": "small",
+      "entries": 2,
+      "kdf": {
+        "algorithm": "aes",
+        "rounds": 10
+      },
+      "synthetic": true,
+      "source_bytes": 915,
+      "source_sha256": "79e0ec4effda5284148578f3ce2762f9559ae3c1438d4da721d93d89e8f31707",
+      "samples": [
+        {
+          "index": 0,
+          "wall_seconds": 0.37,
+          "user_seconds": 0.0,
+          "system_seconds": 0.0,
+          "max_rss_bytes": 7061504,
+          "reader_passed": true
+        },
+        {
+          "index": 1,
+          "wall_seconds": 0.0,
+          "user_seconds": 0.0,
+          "system_seconds": 0.0,
+          "max_rss_bytes": 7061504,
+          "reader_passed": true
+        },
+        {
+          "index": 2,
+          "wall_seconds": 0.0,
+          "user_seconds": 0.0,
+          "system_seconds": 0.0,
+          "max_rss_bytes": 7045120,
+          "reader_passed": true
+        }
+      ],
+      "source_unchanged": true
+    },
+    {
+      "case": "nodes",
+      "entries": 3000,
+      "kdf": {
+        "algorithm": "aes",
+        "rounds": 10
+      },
+      "synthetic": true,
+      "source_bytes": 108915,
+      "source_sha256": "7c10453edb5f8bcd28e1a2796516175abdd07a6f4980be62d13924b192aee51d",
+      "samples": [
+        {
+          "index": 0,
+          "wall_seconds": 0.04,
+          "user_seconds": 0.04,
+          "system_seconds": 0.0,
+          "max_rss_bytes": 15810560,
+          "reader_passed": true
+        },
+        {
+          "index": 1,
+          "wall_seconds": 0.04,
+          "user_seconds": 0.04,
+          "system_seconds": 0.0,
+          "max_rss_bytes": 16400384,
+          "reader_passed": true
+        },
+        {
+          "index": 2,
+          "wall_seconds": 0.04,
+          "user_seconds": 0.04,
+          "system_seconds": 0.0,
+          "max_rss_bytes": 16515072,
+          "reader_passed": true
+        }
+      ],
+      "source_unchanged": true
+    },
+    {
+      "case": "text",
+      "entries": 22,
+      "kdf": {
+        "algorithm": "aes",
+        "rounds": 10
+      },
+      "synthetic": true,
+      "source_bytes": 29139,
+      "source_sha256": "d16dbaffb35edfd363012f19770710c1d9f828913a718ef52075eac22809aa61",
+      "samples": [
+        {
+          "index": 0,
+          "wall_seconds": 0.02,
+          "user_seconds": 0.01,
+          "system_seconds": 0.0,
+          "max_rss_bytes": 78774272,
+          "reader_passed": true
+        },
+        {
+          "index": 1,
+          "wall_seconds": 0.02,
+          "user_seconds": 0.01,
+          "system_seconds": 0.0,
+          "max_rss_bytes": 78725120,
+          "reader_passed": true
+        },
+        {
+          "index": 2,
+          "wall_seconds": 0.02,
+          "user_seconds": 0.01,
+          "system_seconds": 0.0,
+          "max_rss_bytes": 78757888,
+          "reader_passed": true
+        }
+      ],
+      "source_unchanged": true
+    },
+    {
+      "case": "binary",
+      "entries": 2,
+      "kdf": {
+        "algorithm": "aes",
+        "rounds": 10
+      },
+      "synthetic": true,
+      "source_bytes": 16778291,
+      "source_sha256": "07d0dc2133e821de7e438595677a22055dc9dbba407676f094e7a06758ef7e29",
+      "samples": [
+        {
+          "index": 0,
+          "wall_seconds": 0.03,
+          "user_seconds": 0.02,
+          "system_seconds": 0.0,
+          "max_rss_bytes": 59539456,
+          "reader_passed": true
+        },
+        {
+          "index": 1,
+          "wall_seconds": 0.03,
+          "user_seconds": 0.02,
+          "system_seconds": 0.0,
+          "max_rss_bytes": 59555840,
+          "reader_passed": true
+        },
+        {
+          "index": 2,
+          "wall_seconds": 0.03,
+          "user_seconds": 0.02,
+          "system_seconds": 0.0,
+          "max_rss_bytes": 59555840,
+          "reader_passed": true
+        }
+      ],
+      "source_unchanged": true
+    },
+    {
+      "case": "aes-limit",
+      "entries": 2,
+      "kdf": {
+        "algorithm": "aes",
+        "rounds": 10000000
+      },
+      "synthetic": true,
+      "source_bytes": 899,
+      "source_sha256": "184f750ed6fe407783935f3b2015be51fab1d3ffd36447dd0dd18aa4c5943769",
+      "samples": [
+        {
+          "index": 0,
+          "wall_seconds": 0.13,
+          "user_seconds": 0.1,
+          "system_seconds": 0.0,
+          "max_rss_bytes": 7028736,
+          "reader_passed": true
+        },
+        {
+          "index": 1,
+          "wall_seconds": 0.1,
+          "user_seconds": 0.1,
+          "system_seconds": 0.0,
+          "max_rss_bytes": 7061504,
+          "reader_passed": true
+        },
+        {
+          "index": 2,
+          "wall_seconds": 0.1,
+          "user_seconds": 0.1,
+          "system_seconds": 0.0,
+          "max_rss_bytes": 7061504,
+          "reader_passed": true
+        }
+      ],
+      "source_unchanged": true
+    },
+    {
+      "case": "argon-memory",
+      "entries": 2,
+      "kdf": {
+        "algorithm": "argon2id",
+        "iterations": 1,
+        "lanes": 8,
+        "memory_bytes": 268435456
+      },
+      "synthetic": true,
+      "source_bytes": 945,
+      "source_sha256": "4f1c976a4ea3520768a8c0d1b23290ca1e02399c1907d1e95716e2f43303bae6",
+      "samples": [
+        {
+          "index": 0,
+          "wall_seconds": 0.06,
+          "user_seconds": 0.18,
+          "system_seconds": 0.01,
+          "max_rss_bytes": 275644416,
+          "reader_passed": true
+        },
+        {
+          "index": 1,
+          "wall_seconds": 0.06,
+          "user_seconds": 0.17,
+          "system_seconds": 0.02,
+          "max_rss_bytes": 275660800,
+          "reader_passed": true
+        },
+        {
+          "index": 2,
+          "wall_seconds": 0.06,
+          "user_seconds": 0.18,
+          "system_seconds": 0.01,
+          "max_rss_bytes": 275628032,
+          "reader_passed": true
+        }
+      ],
+      "source_unchanged": true
+    },
+    {
+      "case": "argon-work",
+      "entries": 2,
+      "kdf": {
+        "algorithm": "argon2d",
+        "iterations": 32,
+        "lanes": 8,
+        "memory_bytes": 268435456
+      },
+      "synthetic": true,
+      "source_bytes": 961,
+      "source_sha256": "64f83f846cd4d3a511f9f7d7caba5d727095ee9b570f1e912fbeccd3bf957f01",
+      "samples": [
+        {
+          "index": 0,
+          "wall_seconds": 1.33,
+          "user_seconds": 6.07,
+          "system_seconds": 0.09,
+          "max_rss_bytes": 275693568,
+          "reader_passed": true
+        },
+        {
+          "index": 1,
+          "wall_seconds": 1.35,
+          "user_seconds": 6.04,
+          "system_seconds": 0.1,
+          "max_rss_bytes": 275693568,
+          "reader_passed": true
+        },
+        {
+          "index": 2,
+          "wall_seconds": 1.34,
+          "user_seconds": 6.07,
+          "system_seconds": 0.09,
+          "max_rss_bytes": 275644416,
+          "reader_passed": true
+        }
+      ],
+      "source_unchanged": true
+    }
+  ],
+  "current_case": null,
+  "finished_at_utc": "2026-10-22T06:18:05.375717+00:00",
+  "limits": [
+    "individual synthetic stress cases, not exhaustive combinations or process-wide RSS bound",
+    "AES10 is explicit fixture-only; separate AES10M and Argon256MiB/8GiB-work cases retained",
+    "single machine, ordered samples, wall time affected by scheduling; not signed GUI/extension certification",
+    "no claim all decrypted temporary buffers are zeroized"
+  ],
+  "raw_report_sha256": "25d1ba596f4af04f669e65248af2cded07d094f8c626e880fb119cf8e685e0c2"
+}

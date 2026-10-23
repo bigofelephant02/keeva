@@ -1,0 +1,190 @@
+//! Transport-independent errors and deliberately limited UI projections.
+#![forbid(unsafe_code)]
+
+use serde::Serialize;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CoreError {
+    InvalidArgument,
+    InvalidHandle,
+    Locked,
+    StaleEpoch,
+    AuthenticationFailed,
+    InvalidDatabase,
+    InvalidKeyFile,
+    UnsupportedFormat,
+    Conflict,
+    NotFound,
+    ResourceLimit,
+    Internal,
+}
+
+impl std::fmt::Display for CoreError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        // Never include library errors, file paths, or credential material.
+        write!(formatter, "{self:?}")
+    }
+}
+
+impl std::error::Error for CoreError {}
+
+pub const MAX_PAGE_SIZE: u32 = 100;
+
+/// Passwords, notes, OTP seeds, URLs, custom fields and attachments are excluded.
+/// Even titles/usernames are sensitive metadata: do not persist or log these DTOs.
+#[derive(Clone, PartialEq, Eq, Serialize)]
+pub struct EntrySummary {
+    pub id: String,
+    pub title: Option<String>,
+    pub username: Option<String>,
+}
+
+#[derive(Clone, Serialize)]
+pub struct EntryPage {
+    pub epoch: u64,
+    pub revision: u64,
+    pub offset: u64,
+    pub total: u64,
+    pub entries: Vec<EntrySummary>,
+}
+
+/// Process-local cursor; consumers must bind it to exactly one host stream.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct HostCursor {
+    pub stream: u64,
+    pub sequence: u64,
+}
+
+/// Invalidation hint only. Recover authoritative state with HostStateSnapshot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct HostEvent {
+    pub sequence: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct HostEventBatch {
+    pub cursor: HostCursor,
+    pub watermark: HostCursor,
+    pub resync_required: bool,
+    pub events: Vec<HostEvent>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct SessionState {
+    pub handle: u64,
+    pub epoch: u64,
+    pub unlocked: bool,
+    pub source: Option<u64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct SourceState {
+    pub handle: u64,
+    pub epoch: u64,
+    pub has_snapshot: bool,
+    pub read_pending: bool,
+}
+
+/// Lifecycle metadata only: no entries, paths, bookmarks, credentials or fields.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct HostStateSnapshot {
+    pub cursor: HostCursor,
+    pub generation: u64,
+    pub sessions: Vec<SessionState>,
+    pub sources: Vec<SourceState>,
+}
+
+/// Stable, non-sensitive reasons. Never includes XML names, dictionary keys or paths.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ReadOnlyReason {
+    WriterUnavailable,
+    FormatNotFullyValidated,
+    UnmodeledData,
+    AmbiguousKeys,
+    UnresolvedReferences,
+    NoStorageSource,
+    ReadOnlySource,
+    WritePermissionRequired,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct WriteStatus {
+    pub epoch: u64,
+    pub revision: u64,
+    pub can_save: bool,
+    pub read_only_reasons: Vec<ReadOnlyReason>,
+}
+
+/// Selected-entry field metadata only. Values require a separate explicit read.
+#[derive(Serialize)]
+pub struct EntryField {
+    pub name: String,
+    pub protected: bool,
+}
+#[derive(Serialize)]
+pub struct EntryDetail {
+    pub epoch: u64,
+    pub revision: u64,
+    pub id: String,
+    pub fields: Vec<EntryField>,
+}
+/// Sensitive caller-owned value: never Debug/log/cache. Best-effort Rust clearing
+/// does not erase serialized transport or caller copies.
+#[derive(Serialize)]
+pub struct FieldValue {
+    pub epoch: u64,
+    pub revision: u64,
+    pub value: String,
+}
+impl Drop for FieldValue {
+    fn drop(&mut self) {
+        use zeroize::Zeroize;
+        self.value.zeroize();
+    }
+}
+
+/// Explicit field replacement. None protection preserves an existing field's
+/// setting or database defaults for new fields; Password is always protected. Never log or persist these commands.
+pub struct FieldEdit {
+    pub name: String,
+    pub value: String,
+    pub protected: Option<bool>,
+}
+impl Drop for FieldEdit {
+    fn drop(&mut self) {
+        use zeroize::Zeroize;
+        self.value.zeroize();
+    }
+}
+
+/// User-requested structure changes. Borrowed input, never log commands.
+pub enum VaultMutation<'a> {
+    CreateGroup {
+        parent: Option<&'a str>,
+        name: &'a str,
+    },
+    RenameGroup {
+        id: &'a str,
+        name: &'a str,
+    },
+    CreateEntry {
+        group: Option<&'a str>,
+        fields: &'a [FieldEdit],
+    },
+}
+#[derive(Serialize)]
+pub struct GroupSummary {
+    pub id: String,
+    pub parent: Option<String>,
+    pub name: String,
+    pub depth: u32,
+    pub entries: u64,
+}
+#[derive(Serialize)]
+pub struct GroupPage {
+    pub epoch: u64,
+    pub revision: u64,
+    pub total: u64,
+    pub groups: Vec<GroupSummary>,
+}

@@ -1,0 +1,78 @@
+{
+  "date": "2026-10-22",
+  "synthetic_only": true,
+  "parse_fee": {
+    "scope": "Core normal/source/synthetic/candidate bounded reader,one codec image",
+    "image_and_work_bytes": 805306368,
+    "admission": "authenticated/decompressed validated scan,then reserve before inner-header/model/identity/assessment",
+    "basis": "per node4*max fixed DTO/model layout+1024; XML8x,binary4x,64 KiB root allowance; not allocator/RSS",
+    "legacy_binary": "16 MiB cumulative allowance if Binaries contains Binary; nested/name-prefix aware; actual decoder cap retained",
+    "handoff": "resident model/index lease minted before parse lease returns; failures destroy owners before returning fee",
+    "not_covered": [
+      "pre-authentication/KDF/header",
+      "HMAC concatenation/decrypt/decompress prior buffers",
+      "allocator/RSS or cross-image/process control"
+    ]
+  },
+  "earlier_owner_release": [
+    "verified ciphertext immediately after decrypt",
+    "compressed buffer immediately after decompression,before validation callback"
+  ],
+  "tests": {
+    "default_application": 43,
+    "default_kdbx": 34,
+    "default_native": 1,
+    "default_total": 78,
+    "development_kdbx": 41,
+    "development_storage": 18,
+    "vendor_directed": 14,
+    "isolated_bridge": 2,
+    "core_native_cancel_points": 36,
+    "storage_sigkill_points": 32,
+    "fmt_clippy_release": "passed",
+    "static_dynamic_abi": 5,
+    "new_coverage": [
+      "legacy/normal/empty/nested/namespaced binary fee and actual header bytes",
+      "current maximum structural limits fit pool; arithmetic overflow",
+      "real Core quota refusal before model work,retry,page and resident-rejection cleanup",
+      "real Core lock_all/shutdown retains paused parse fee and rejects old result"
+    ]
+  },
+  "foundation": {
+    "status": "passed",
+    "exit_code": 0,
+    "log": "target/f2-parse-budget-foundation.log",
+    "log_sha256": "03ac2f80f2708188ab48a4c7687a8b0b6f7c63b3cea74197865c00bbea634706"
+  },
+  "independent_edit": {
+    "status": "passed",
+    "exit_code": 0,
+    "cases": 24,
+    "edited_candidate_sigkill_points": 32,
+    "evidence": "docs/f2-parse-budget-edited-preservation-evidence.json"
+  },
+  "source_sha256": {
+    "crates/vault_kdbx/src/lib.rs": "3967c26c6779302c9e2227d8622400198c5269005fc52daf15c34d3113da3773",
+    "crates/vault_kdbx/src/parse_budget.rs": "bf5c365721e005410b777e4c467c78216a4116bdb41c75088d66235198fb1062",
+    "crates/vault_kdbx/src/payload.rs": "c95ac976d54f88d700e90034dc98a8feb5daa7ab4d908247c29a73f8793455e4",
+    "vendor/keepass/src/format/xml_db/mod.rs": "8e8696d332c9059631c62347bf2298274be78029c9a1177e6c2de54588ee6ad3",
+    "vendor/keepass/src/format/kdbx4/parse.rs": "5e4fb044cc5403b233d6be321519f0a2d2cbb142062bbf0eb6310c57a9b07602",
+    "vendor/keepass/keeplune.patch": "b41c3e95c54762a4791382078f8b344fdc8e218da440eb89560dfc444ffc8aa3",
+    "vendor/keepass/UPSTREAM.json": "8fafa17ee39c47d5aa035858ab300c736fd63b1eaaf6670cb2215dc61305a850"
+  },
+  "product": {
+    "native_abi": 5,
+    "developer_bridge_abi": 2,
+    "writer_in_default_graph": false,
+    "test_debug_entrypoints_added": false,
+    "real_user_vault_access": false,
+    "user_window_operated": false,
+    "actual_sandbox_this_slice": "not rerun"
+  },
+  "pending": [
+    "KDF/header/HMAC/decrypt/decompress prior admission/ownership",
+    "worst-case device RSS/latency",
+    "OS permission changes and product recovery UX",
+    "production qualification"
+  ]
+}

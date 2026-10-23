@@ -1,0 +1,1145 @@
+//! Formal local-product transport. No fixture APIs, credentials, debug hooks or paths.
+use super::*;
+#[cfg(feature = "copy-product")]
+mod copy;
+
+use serde::Deserialize;
+use std::{
+    ffi::c_void,
+    io,
+    os::fd::BorrowedFd,
+    sync::atomic::{AtomicU32, Ordering},
+};
+use vault_application::{
+    save::{
+        CommitOutcome, RecoveryDisposition, RecoveryDraft, RecoveryId, RecoveryPublication,
+        RecoveryStore, SavePhase, SaveStatus, SaveTicket,
+    },
+    storage::{StorageError, StorageProvider},
+};
+use vault_storage::{
+    authorized::{AuthorizedFileState, NamespaceFence, NamespaceMutation},
+    recovery::RecoveryFileState,
+};
+use zeroize::Zeroize;
+
+type Action = unsafe extern "C" fn(*mut c_void) -> u32;
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct KlLocalCallbacks {
+    context: *mut c_void,
+    check: Option<unsafe extern "C" fn(*mut c_void) -> u32>,
+    publish: Option<unsafe extern "C" fn(*mut c_void, Action, *mut c_void) -> u32>,
+    io_denied: Option<unsafe extern "C" fn(*mut c_void)>,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct KlLocalScope {
+    descriptor: i32,
+    reserved: u32,
+    callbacks: KlLocalCallbacks,
+}
+#[repr(C)]
+#[derive(Default, Clone, Copy)]
+pub struct KlLocalState {
+    pub phase: u32,
+    pub reserved: u32,
+    pub revision: u64,
+    pub saved_revision: u64,
+    pub authority: u64,
+}
+struct Context {
+    host_handle: u64,
+    host: Arc<CoreHost>,
+    token: SessionToken,
+    binding: u64,
+    file: AuthorizedFileState,
+    recovery: RecoveryFileState,
+    id: RecoveryId,
+    name: String,
+}
+static CONTEXTS: Mutex<BTreeMap<u64, Arc<Context>>> = Mutex::new(BTreeMap::new());
+pub(super) fn drain() {
+    #[cfg(feature = "copy-product")]
+    copy::drain();
+    CONTEXTS.lock().unwrap_or_else(|p| p.into_inner()).clear();
+}
+pub(super) fn remove_host(host: u64) {
+    #[cfg(feature = "copy-product")]
+    copy::remove_host(host);
+    CONTEXTS
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .retain(|_, c| c.host_handle != host);
+}
+fn context(host: u64, id: u64) -> Result<Arc<Context>, Status> {
+    CONTEXTS
+        .lock()
+        .map_err(|_| Status::Internal)?
+        .get(&id)
+        .filter(|c| c.host_handle == host)
+        .cloned()
+        .ok_or(Status::InvalidHandle)
+}
+fn storage(error: StorageError) -> Status {
+    match error {
+        StorageError::Conflict => Status::Conflict,
+        StorageError::ResourceLimit => Status::ResourceLimit,
+        StorageError::NotFound => Status::NotFound,
+        StorageError::InvalidLocator => Status::InvalidArgument,
+        StorageError::RecoveryRequired => Status::RecoveryRequired,
+        StorageError::CommitUncertain => Status::CommitUncertain,
+        _ => Status::StorageUnavailable,
+    }
+}
+fn phase(phase: SavePhase) -> u32 {
+    match phase {
+        SavePhase::Clean => 0,
+        SavePhase::Dirty => 1,
+        SavePhase::Encoding => 2,
+        SavePhase::Prepared => 3,
+        SavePhase::Saving => 4,
+        SavePhase::Conflict => 5,
+        SavePhase::RecoveryRequired => 6,
+        SavePhase::Uncertain => 7,
+        SavePhase::ReopenRequired => 8,
+    }
+}
+impl From<SaveStatus> for KlLocalState {
+    fn from(s: SaveStatus) -> Self {
+        Self {
+            phase: phase(s.phase),
+            reserved: 0,
+            revision: s.revision,
+            saved_revision: s.saved_revision,
+            authority: s.authority,
+        }
+    }
+}
+struct Fence {
+    callbacks: KlLocalCallbacks,
+    thread: std::thread::ThreadId,
+    refused: AtomicU32,
+    core: Option<(Arc<CoreHost>, SaveTicket)>,
+}
+// Callbacks borrow a stack owner on the originating synchronous thread only;
+// every invocation checks that thread. No context pointer is retained by Context.
+unsafe impl Send for Fence {}
+unsafe impl Sync for Fence {}
+struct Pending<'a> {
+    operation: Option<NamespaceMutation<'a>>,
+    outcome: Option<io::Result<()>>,
+    count: usize,
+}
+unsafe extern "C" fn execute(raw: *mut c_void) -> u32 {
+    // SAFETY: only the synchronous caller gets this live stack object.
+    let pending = unsafe { &mut *raw.cast::<Pending<'_>>() };
+    pending.count += 1;
+    let Some(operation) = pending.operation.take() else {
+        return 1;
+    };
+    let result = operation.execute();
+    let status = u32::from(result.is_err());
+    pending.outcome = Some(result);
+    status
+}
+impl Fence {
+    fn same_thread(&self) -> io::Result<()> {
+        if self.thread == std::thread::current().id() {
+            Ok(())
+        } else {
+            Err(io::Error::other("wrong callback thread"))
+        }
+    }
+    fn check_status(&self, status: u32) -> io::Result<()> {
+        if status == 0 {
+            Ok(())
+        } else {
+            self.refused.store(status, Ordering::Relaxed);
+            Err(io::Error::other("authority refused"))
+        }
+    }
+    fn publish_native(&self, operation: NamespaceMutation<'_>) -> io::Result<()> {
+        self.same_thread()?;
+        let mut pending = Pending {
+            operation: Some(operation),
+            outcome: None,
+            count: 0,
+        };
+        // SAFETY: validated synchronous callback and caller-owned context.
+        let status = unsafe {
+            self.callbacks.publish.expect("validated callback")(
+                self.callbacks.context,
+                execute,
+                (&mut pending as *mut Pending<'_>).cast(),
+            )
+        };
+        if let Some(Err(error)) = pending.outcome {
+            return Err(error);
+        }
+        self.check_status(status)?;
+        if pending.count != 1 || !matches!(pending.outcome, Some(Ok(()))) {
+            return Err(io::Error::other("invalid publication count"));
+        }
+        Ok(())
+    }
+    fn error(&self, status: Status) -> Status {
+        if matches!(status, Status::CommitUncertain) {
+            status
+        } else if self.refused.load(Ordering::Relaxed) != 0 {
+            Status::StaleEpoch
+        } else {
+            status
+        }
+    }
+}
+impl NamespaceFence for Fence {
+    fn check(&self) -> io::Result<()> {
+        self.same_thread()?;
+        if let Some((host, ticket)) = &self.core {
+            host.save_publication(*ticket, || ())
+                .map_err(|_| io::Error::other("revoked"))?;
+        }
+        self.check_status(unsafe {
+            self.callbacks.check.expect("validated callback")(self.callbacks.context)
+        })
+    }
+    fn publish(&self, operation: NamespaceMutation<'_>) -> io::Result<()> {
+        if let Some((host, ticket)) = &self.core {
+            host.save_publication(*ticket, || self.publish_native(operation))
+                .map_err(|_| io::Error::other("revoked"))?
+        } else {
+            self.publish_native(operation)
+        }
+    }
+    fn observe_io_error(&self, error: &io::Error) {
+        if self.same_thread().is_ok()
+            && (error.kind() == io::ErrorKind::PermissionDenied
+                || error.raw_os_error() == Some(libc::EROFS))
+            && let Some(notify) = self.callbacks.io_denied
+        {
+            // Latch only. Actual revoke must run after the complete accessor.
+            unsafe { notify(self.callbacks.context) };
+        }
+    }
+}
+unsafe fn scope<'a>(scope: KlLocalScope) -> Result<(BorrowedFd<'a>, Fence), Status> {
+    if scope.descriptor < 0
+        || scope.reserved != 0
+        || scope.callbacks.check.is_none()
+        || scope.callbacks.publish.is_none()
+    {
+        return Err(Status::InvalidArgument);
+    }
+    // SAFETY: caller borrows a live directory descriptor for this call only.
+    let fd = unsafe { BorrowedFd::borrow_raw(scope.descriptor) };
+    let fence = Fence {
+        callbacks: scope.callbacks,
+        thread: std::thread::current().id(),
+        refused: AtomicU32::new(0),
+        core: None,
+    };
+    fence.check().map_err(|_| Status::StaleEpoch)?;
+    Ok((fd, fence))
+}
+unsafe fn identity(pointer: *const u8) -> Result<RecoveryId, Status> {
+    let raw = unsafe { bytes(pointer, 32, 32)? };
+    RecoveryId::new(raw.try_into().map_err(|_| Status::InvalidArgument)?).map_err(Status::from)
+}
+unsafe fn text<'a>(pointer: *const u8, length: usize, maximum: usize) -> Result<&'a str, Status> {
+    std::str::from_utf8(unsafe { bytes(pointer, length, maximum)? })
+        .map_err(|_| Status::InvalidArgument)
+}
+unsafe fn credentials<'a>(
+    p: *const u8,
+    pl: usize,
+    k: *const u8,
+    kl: usize,
+    flags: u32,
+) -> Result<UnlockCredentials<'a>, Status> {
+    if flags == 0
+        || flags & !3 != 0
+        || (flags & 1 == 0 && (!p.is_null() || pl != 0))
+        || (flags & 2 == 0 && (!k.is_null() || kl != 0))
+    {
+        return Err(Status::InvalidArgument);
+    }
+    Ok(UnlockCredentials {
+        password: if flags & 1 != 0 {
+            Some(unsafe { text(p, pl, MAX_PASSWORD_BYTES)? })
+        } else {
+            None
+        },
+        keyfile: if flags & 2 != 0 {
+            Some(unsafe { bytes(k, kl, MAX_KEYFILE_BYTES)? })
+        } else {
+            None
+        },
+    })
+}
+fn register(c: Context) -> Result<(u64, u64), Status> {
+    let authority = c
+        .host
+        .save_status(c.binding)
+        .map_err(Status::from)?
+        .authority;
+    let hosts = hosts().lock().map_err(|_| Status::Internal)?;
+    if !hosts
+        .get(&c.host_handle)
+        .is_some_and(|host| Arc::ptr_eq(host, &c.host))
+    {
+        return Err(Status::InvalidHandle);
+    }
+    let mut states = CONTEXTS.lock().map_err(|_| Status::Internal)?;
+    if states.len() >= 64 {
+        return Err(Status::ResourceLimit);
+    }
+    let handle = allocate_handle().map_err(Status::from)?;
+    states.insert(handle, Arc::new(c));
+    Ok((handle, authority))
+}
+
+/// # Safety
+/// Same borrowed inputs and zeroed output contract as kl_source_unlock.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_local_source_unlock(
+    host_handle: u64,
+    source: u64,
+    p: *const u8,
+    pl: usize,
+    k: *const u8,
+    kl: usize,
+    flags: u32,
+    out: *mut KlSessionToken,
+) -> u32 {
+    guard(|| {
+        if out.is_null() {
+            return Err(Status::InvalidArgument);
+        }
+        unsafe {
+            out.write(KlSessionToken::default());
+        }
+        let creds = unsafe { credentials(p, pl, k, kl, flags)? };
+        let token = host(host_handle)?
+            .unlock_source(&vault_kdbx::EditableKdbxCodec, source, creds)
+            .map_err(Status::from)?;
+        unsafe {
+            out.write(KlSessionToken {
+                handle: token.handle,
+                epoch: token.epoch,
+            });
+        }
+        Ok(())
+    })
+}
+/// # Safety
+/// Scopes, UTF8 basename and source-ID32 are borrowed. Outputs must not alias.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_local_bind(
+    host_handle: u64,
+    token: KlSessionToken,
+    vault: KlLocalScope,
+    recovery: KlLocalScope,
+    name: *const u8,
+    len: usize,
+    id: *const u8,
+    out: *mut u64,
+    authority: *mut u64,
+) -> u32 {
+    guard(|| {
+        unsafe {
+            if !out.is_null() {
+                out.write(0);
+            }
+            if !authority.is_null() {
+                authority.write(0);
+            }
+        }
+        if out.is_null() || authority.is_null() {
+            return Err(Status::InvalidArgument);
+        }
+        let host = host(host_handle)?;
+        let token = SessionToken {
+            handle: token.handle,
+            epoch: token.epoch,
+        };
+        let name = unsafe { text(name, len, 255)? }.to_owned();
+        let id = unsafe { identity(id)? };
+        let (fd, fence) = unsafe { scope(vault)? };
+        let (rfd, rfence) = unsafe { scope(recovery)? };
+        let file = AuthorizedFileState::new(fd, &name, &fence).map_err(storage)?;
+        let observed = file
+            .bind(fd, &fence)
+            .map_err(storage)?
+            .read_snapshot(&name)
+            .map_err(storage)?;
+        let recovery = RecoveryFileState::new(rfd, id, &rfence).map_err(storage)?;
+        let binding = host
+            .save_attach_formal(token, &observed)
+            .map_err(Status::from)?;
+        let result = register(Context {
+            host_handle,
+            host: host.clone(),
+            token,
+            binding,
+            file,
+            recovery,
+            id,
+            name,
+        });
+        match result {
+            Ok((handle, cookie)) => unsafe {
+                out.write(handle);
+                authority.write(cookie);
+            },
+            Err(e) => {
+                let _ = host.save_detach(binding);
+                return Err(e);
+            }
+        }
+        Ok(())
+    })
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FieldInput {
+    name: String,
+    value: String,
+    protected: Option<bool>,
+}
+impl Drop for FieldInput {
+    fn drop(&mut self) {
+        self.value.zeroize();
+    }
+}
+struct FieldList(Vec<FieldInput>);
+impl<'de> Deserialize<'de> for FieldList {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Bounded;
+        impl<'de> serde::de::Visitor<'de> for Bounded {
+            type Value = FieldList;
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("bounded fields")
+            }
+            fn visit_seq<A: serde::de::SeqAccess<'de>>(
+                self,
+                mut seq: A,
+            ) -> Result<Self::Value, A::Error> {
+                let mut fields = Vec::new();
+                while let Some(field) = seq.next_element::<FieldInput>()? {
+                    if fields.len() == 256 {
+                        return Err(serde::de::Error::custom("field limit"));
+                    }
+                    fields.push(field);
+                }
+                Ok(FieldList(fields))
+            }
+        }
+        deserializer.deserialize_seq(Bounded)
+    }
+}
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+enum MutationInput {
+    CreateGroup {
+        parent: Option<String>,
+        name: String,
+    },
+    RenameGroup {
+        id: String,
+        name: String,
+    },
+    CreateEntry {
+        group: Option<String>,
+        fields: FieldList,
+    },
+}
+/// # Safety
+/// Bounded JSON<=5MiB; no values/IDs are returned. Every accepted mutation has
+/// already been durably encrypted and checked through the recovery port.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_local_mutate(
+    host_handle: u64,
+    handle: u64,
+    recovery: KlLocalScope,
+    input: *const u8,
+    len: usize,
+) -> u32 {
+    guard(|| {
+        let c = context(host_handle, handle)?;
+        let input = unsafe { bytes(input, len, 5 * 1024 * 1024)? };
+        let mut input: MutationInput =
+            serde_json::from_slice(input).map_err(|_| Status::InvalidArgument)?;
+        let edits: Vec<_> = match &mut input {
+            MutationInput::CreateEntry {
+                fields: FieldList(fields),
+                ..
+            } => fields
+                .iter_mut()
+                .map(|f| vault_domain::FieldEdit {
+                    name: std::mem::take(&mut f.name),
+                    value: std::mem::take(&mut f.value),
+                    protected: f.protected,
+                })
+                .collect(),
+            _ => Vec::new(),
+        };
+        let mutation = match &input {
+            MutationInput::CreateGroup { parent, name } => {
+                vault_domain::VaultMutation::CreateGroup {
+                    parent: parent.as_deref(),
+                    name,
+                }
+            }
+            MutationInput::RenameGroup { id, name } => {
+                vault_domain::VaultMutation::RenameGroup { id, name }
+            }
+            MutationInput::CreateEntry { group, .. } => vault_domain::VaultMutation::CreateEntry {
+                group: group.as_deref(),
+                fields: &edits,
+            },
+        };
+        let (fd, fence) = unsafe { scope(recovery)? };
+        let store = c.recovery.bind(fd, &fence).map_err(storage)?;
+        let tracked = Tracked {
+            inner: &store,
+            error: AtomicU32::new(0),
+        };
+        let plan = c
+            .host
+            .mutate_recoverable(c.token, c.binding, mutation, c.id, &tracked)
+            .map_err(|error| {
+                let io = tracked.error.load(Ordering::Relaxed);
+                if io == 0 {
+                    fence.error(error.into())
+                } else if io == 9 {
+                    Status::ResourceLimit
+                } else if io == 10 {
+                    Status::Conflict
+                } else {
+                    fence.error(Status::RecoveryRequired)
+                }
+            })?;
+        c.host
+            .save_cancel_prepared(plan.ticket)
+            .map_err(Status::from)
+    })
+}
+struct Tracked<'a> {
+    inner: &'a dyn RecoveryStore,
+    error: AtomicU32,
+}
+impl RecoveryStore for Tracked<'_> {
+    fn persist(
+        &self,
+        draft: RecoveryDraft<'_>,
+        publication: &RecoveryPublication<'_>,
+    ) -> Result<(), StorageError> {
+        self.inner.persist(draft, publication).inspect_err(|e| {
+            self.error.store(storage(*e) as u32, Ordering::Relaxed);
+        })
+    }
+}
+/// # Safety
+/// JSON is a bounded array of {name,value,protected:null|bool}; no output values.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_local_edit(
+    host_handle: u64,
+    handle: u64,
+    recovery: KlLocalScope,
+    entry: *const u8,
+    entry_len: usize,
+    json: *const u8,
+    json_len: usize,
+) -> u32 {
+    guard(|| {
+        let c = context(host_handle, handle)?;
+        let entry = unsafe { text(entry, entry_len, 256)? };
+        let input = unsafe { bytes(json, json_len, 5 * 1024 * 1024)? };
+        let FieldList(mut fields) =
+            serde_json::from_slice(input).map_err(|_| Status::InvalidArgument)?;
+        if fields.is_empty() || fields.len() > 256 {
+            return Err(Status::ResourceLimit);
+        }
+        let edits: Vec<_> = fields
+            .iter_mut()
+            .map(|f| vault_domain::FieldEdit {
+                name: std::mem::take(&mut f.name),
+                value: std::mem::take(&mut f.value),
+                protected: f.protected,
+            })
+            .collect();
+        let (fd, fence) = unsafe { scope(recovery)? };
+        let store = c.recovery.bind(fd, &fence).map_err(storage)?;
+        let tracked = Tracked {
+            inner: &store,
+            error: AtomicU32::new(0),
+        };
+        let plan = c
+            .host
+            .edit_prepare_recoverable(c.token, c.binding, entry, &edits, c.id, &tracked)
+            .map_err(|e| {
+                if tracked.error.load(Ordering::Relaxed) != 0 {
+                    match tracked.error.load(Ordering::Relaxed) {
+                        9 => Status::ResourceLimit,
+                        10 => Status::Conflict,
+                        _ => fence.error(Status::RecoveryRequired),
+                    }
+                } else {
+                    fence.error(Status::from(e))
+                }
+            })?;
+        c.host
+            .save_cancel_prepared(plan.ticket)
+            .map_err(Status::from)
+    })
+}
+/// # Safety
+/// Both scoped leases stay live for the call; callbacks never reenter registries.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_local_save(
+    host_handle: u64,
+    handle: u64,
+    vault: KlLocalScope,
+    recovery: KlLocalScope,
+) -> u32 {
+    guard(|| {
+        let c = context(host_handle, handle)?;
+        let (fd, mut fence) = unsafe { scope(vault)? };
+        let (rfd, rfence) = unsafe { scope(recovery)? };
+        let provider = c.file.bind(fd, &fence).map_err(storage)?;
+        let observed = provider.read_snapshot(&c.name).map_err(storage)?;
+        c.host
+            .save_check_base(c.binding, &observed)
+            .map_err(Status::from)?;
+        let blob = c
+            .recovery
+            .bind(rfd, &rfence)
+            .map_err(storage)?
+            .read()
+            .map_err(storage)?;
+        let plan = c
+            .host
+            .save_prepare_recovery(c.token, c.binding, &blob)
+            .map_err(Status::from)?;
+        c.host.save_begin(plan.ticket).map_err(Status::from)?;
+        drop(provider);
+        fence.core = Some((c.host.clone(), plan.ticket));
+        let outcome = (|| {
+            let p = c.file.bind(fd, &fence)?;
+            p.commit(&c.name, plan.encrypted(), Some(plan.expected))?;
+            p.read_snapshot(&c.name)
+        })();
+        let result = match outcome {
+            Ok(snapshot) => CommitOutcome::Committed(snapshot),
+            Err(error) => CommitOutcome::Failed(error),
+        };
+        let phase = c
+            .host
+            .save_complete(plan.ticket, result)
+            .map_err(|_| Status::CommitUncertain)?
+            .phase;
+        match phase {
+            SavePhase::Clean => Ok(()),
+            SavePhase::Uncertain => Err(Status::CommitUncertain),
+            SavePhase::Conflict => Err(Status::Conflict),
+            _ => Err(fence.error(Status::RecoveryRequired)),
+        }
+    })
+}
+/// # Safety
+/// out is nonaliasing writable state storage, cleared even on failure.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_local_state(
+    host_handle: u64,
+    handle: u64,
+    out: *mut KlLocalState,
+) -> u32 {
+    guard(|| {
+        if out.is_null() {
+            return Err(Status::InvalidArgument);
+        }
+        unsafe {
+            out.write(KlLocalState::default());
+        }
+        let c = context(host_handle, handle)?;
+        let state = c.host.save_status(c.binding).map_err(Status::from)?;
+        unsafe {
+            out.write(state.into());
+        }
+        Ok(())
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn kl_local_revoke(host: u64, handle: u64, authority: u64) -> u32 {
+    guard(|| {
+        let c = context(host, handle)?;
+        c.host
+            .save_revoke_authority(c.binding, authority)
+            .map_err(Status::from)
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn kl_local_close(host: u64, handle: u64) -> u32 {
+    guard(|| {
+        let c = context(host, handle)?;
+        CONTEXTS
+            .lock()
+            .map_err(|_| Status::Internal)?
+            .remove(&handle);
+        c.host.save_revoke(c.binding).map_err(Status::from)?;
+        c.host.save_abandon(c.binding).map_err(Status::from)
+    })
+}
+/// # Safety
+/// Live recovery lease and ID32; observed is borrowed encrypted bytes <=32MiB.
+/// out: 0 absent,1 unsaved,2 already saved,3 conflicting original. Zero on errors.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_local_recovery_probe(
+    recovery: KlLocalScope,
+    id: *const u8,
+    observed: *const u8,
+    len: usize,
+    out: *mut u32,
+) -> u32 {
+    guard(|| {
+        if out.is_null() {
+            return Err(Status::InvalidArgument);
+        }
+        unsafe {
+            out.write(0);
+        }
+        let info = unsafe { recovery_inspection(recovery, id, observed, len)? };
+        unsafe {
+            out.write(info.disposition);
+        }
+        Ok(())
+    })
+}
+
+#[repr(C)]
+#[derive(Default)]
+pub struct KlLocalRecoveryInfo {
+    pub disposition: u32,
+    pub reserved: u32,
+    pub fingerprint: [u8; 32],
+}
+unsafe fn recovery_inspection(
+    recovery: KlLocalScope,
+    id: *const u8,
+    observed: *const u8,
+    len: usize,
+) -> Result<KlLocalRecoveryInfo, Status> {
+    let id = unsafe { identity(id)? };
+    let bytes = unsafe { bytes(observed, len, MAX_DATABASE_BYTES)? };
+    let (fd, fence) = unsafe { scope(recovery)? };
+    let state = RecoveryFileState::new(fd, id, &fence).map_err(storage)?;
+    let blob = match state.bind(fd, &fence).map_err(storage)?.read() {
+        Ok(blob) => blob,
+        Err(StorageError::NotFound) => return Ok(KlLocalRecoveryInfo::default()),
+        Err(error) => return Err(storage(error)),
+    };
+    let disposition = match blob.disposition(id, bytes) {
+        Ok(RecoveryDisposition::Unsaved) => 1,
+        Ok(RecoveryDisposition::AlreadySaved) => 2,
+        Err(StorageError::Conflict) => 3,
+        Err(error) => return Err(storage(error)),
+    };
+    Ok(KlLocalRecoveryInfo {
+        disposition,
+        reserved: 0,
+        fingerprint: blob.fingerprint(),
+    })
+}
+
+/// # Safety
+/// Same scope/ID/observed contract as probe; out is writable, nonaliasing metadata.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_local_recovery_inspect(
+    recovery: KlLocalScope,
+    id: *const u8,
+    observed: *const u8,
+    len: usize,
+    out: *mut KlLocalRecoveryInfo,
+) -> u32 {
+    guard(|| {
+        if out.is_null() {
+            return Err(Status::InvalidArgument);
+        }
+        unsafe {
+            out.write(KlLocalRecoveryInfo::default());
+        }
+        let info = unsafe { recovery_inspection(recovery, id, observed, len)? };
+        unsafe {
+            out.write(info);
+        }
+        Ok(())
+    })
+}
+
+/// # Safety
+/// Live private scope and borrowed ID32/fingerprint32. Explicit discard only;
+/// caller must revoke its editing session first. Does not touch original vault.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_local_recovery_retire(
+    recovery: KlLocalScope,
+    id: *const u8,
+    expected: *const u8,
+) -> u32 {
+    guard(|| {
+        let id = unsafe { identity(id)? };
+        let expected: [u8; 32] = unsafe { bytes(expected, 32, 32)? }
+            .try_into()
+            .map_err(|_| Status::InvalidArgument)?;
+        let (fd, fence) = unsafe { scope(recovery)? };
+        let state = RecoveryFileState::new(fd, id, &fence).map_err(storage)?;
+        state
+            .bind(fd, &fence)
+            .map_err(storage)?
+            .retire(expected)
+            .map_err(|error| fence.error(storage(error)))
+    })
+}
+
+/// # Safety
+/// Same credential/borrowed scope contract as bind/unlock. All outputs cleared.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_local_restore(
+    host_handle: u64,
+    source: u64,
+    vault: KlLocalScope,
+    recovery: KlLocalScope,
+    name: *const u8,
+    len: usize,
+    id: *const u8,
+    p: *const u8,
+    pl: usize,
+    k: *const u8,
+    kl: usize,
+    flags: u32,
+    token_out: *mut KlSessionToken,
+    out: *mut u64,
+    authority: *mut u64,
+) -> u32 {
+    guard(|| {
+        unsafe {
+            if !token_out.is_null() {
+                token_out.write(KlSessionToken::default());
+            }
+            if !out.is_null() {
+                out.write(0);
+            }
+            if !authority.is_null() {
+                authority.write(0);
+            }
+        }
+        if token_out.is_null() || out.is_null() || authority.is_null() {
+            return Err(Status::InvalidArgument);
+        }
+        let creds = unsafe { credentials(p, pl, k, kl, flags)? };
+        let name = unsafe { text(name, len, 255)? }.to_owned();
+        let id = unsafe { identity(id)? };
+        let host = host(host_handle)?;
+        let (fd, fence) = unsafe { scope(vault)? };
+        let (rfd, rfence) = unsafe { scope(recovery)? };
+        let file = AuthorizedFileState::new(fd, &name, &fence).map_err(storage)?;
+        let observed = file
+            .bind(fd, &fence)
+            .map_err(storage)?
+            .read_snapshot(&name)
+            .map_err(storage)?;
+        let recovery = RecoveryFileState::new(rfd, id, &rfence).map_err(storage)?;
+        let blob = recovery
+            .bind(rfd, &rfence)
+            .map_err(storage)?
+            .read()
+            .map_err(storage)?;
+        let (token, binding) = host
+            .unlock_recovery_source(
+                &vault_kdbx::EditableKdbxCodec,
+                source,
+                id,
+                &blob,
+                &observed,
+                creds,
+            )
+            .map_err(Status::from)?;
+        match register(Context {
+            host_handle,
+            host: host.clone(),
+            token,
+            binding,
+            file,
+            recovery,
+            id,
+            name,
+        }) {
+            Ok((handle, cookie)) => unsafe {
+                token_out.write(KlSessionToken {
+                    handle: token.handle,
+                    epoch: token.epoch,
+                });
+                out.write(handle);
+                authority.write(cookie);
+            },
+            Err(error) => {
+                let _ = host.close(token.handle);
+                let _ = host.save_revoke(binding);
+                let _ = host.save_abandon(binding);
+                return Err(error);
+            }
+        }
+        Ok(())
+    })
+}
+/// # Safety
+/// Explicit IO recovery under a fresh scoped grant. Never uses an old save fence.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_local_reconcile(
+    host_handle: u64,
+    handle: u64,
+    vault: KlLocalScope,
+) -> u32 {
+    guard(|| {
+        let c = context(host_handle, handle)?;
+        let (fd, fence) = unsafe { scope(vault)? };
+        let provider = c.file.bind(fd, &fence).map_err(storage)?;
+        provider.recover(&c.name).map_err(storage)?;
+        let observed = provider.read_snapshot(&c.name).map_err(storage)?;
+        let status = c.host.save_status(c.binding).map_err(Status::from)?;
+        if let Some(attempt) = status.attempt {
+            c.host
+                .save_reconcile(c.binding, attempt, &observed)
+                .map_err(Status::from)?;
+        } else {
+            c.host
+                .save_check_base(c.binding, &observed)
+                .map_err(Status::from)?;
+        }
+        Ok(())
+    })
+}
+/// # Safety
+/// Fresh Native grant must cover the same directory; preserves all dirty state.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_local_reauthorize(
+    host_handle: u64,
+    handle: u64,
+    vault: KlLocalScope,
+    authority: *mut u64,
+) -> u32 {
+    guard(|| {
+        if authority.is_null() {
+            return Err(Status::InvalidArgument);
+        }
+        unsafe {
+            authority.write(0);
+        }
+        let c = context(host_handle, handle)?;
+        let (fd, fence) = unsafe { scope(vault)? };
+        let observed = c
+            .file
+            .bind(fd, &fence)
+            .map_err(storage)?
+            .read_snapshot(&c.name)
+            .map_err(storage)?;
+        c.host
+            .save_reauthorize(c.binding, c.token, &observed)
+            .map_err(Status::from)?;
+        let cookie = c
+            .host
+            .save_status(c.binding)
+            .map_err(Status::from)?
+            .authority;
+        unsafe {
+            authority.write(cookie);
+        }
+        Ok(())
+    })
+}
+/// # Safety
+/// Recover original sidecars before a new context/source is opened. Explicit user
+/// recovery only; fresh scope, exact basename, and no inference of save success.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_local_file_recover(
+    vault: KlLocalScope,
+    name: *const u8,
+    len: usize,
+) -> u32 {
+    guard(|| {
+        let name = unsafe { text(name, len, 255)? };
+        let (fd, fence) = unsafe { scope(vault)? };
+        let file = AuthorizedFileState::new(fd, name, &fence).map_err(storage)?;
+        file.bind(fd, &fence)
+            .map_err(storage)?
+            .recover(name)
+            .map_err(storage)?;
+        Ok(())
+    })
+}
+/// # Safety
+/// Explicit recovery of the encrypted draft's IO journal, never the original.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_local_draft_recover(recovery: KlLocalScope, id: *const u8) -> u32 {
+    guard(|| {
+        let id = unsafe { identity(id)? };
+        let (fd, fence) = unsafe { scope(recovery)? };
+        let state = RecoveryFileState::new(fd, id, &fence).map_err(storage)?;
+        state
+            .bind(fd, &fence)
+            .map_err(storage)?
+            .recover_transaction()
+            .map_err(storage)?;
+        Ok(())
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn invalid() -> KlLocalScope {
+        KlLocalScope {
+            descriptor: -1,
+            reserved: 0,
+            callbacks: KlLocalCallbacks {
+                context: std::ptr::null_mut(),
+                check: None,
+                publish: None,
+                io_denied: None,
+            },
+        }
+    }
+    #[test]
+    fn local_abi_zeroes_individual_outputs_and_refuses_invalid_scopes_credentials() {
+        let _gate = ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+        unsafe {
+            let mut output = 99;
+            assert_eq!(
+                kl_local_bind(
+                    0,
+                    KlSessionToken::default(),
+                    invalid(),
+                    invalid(),
+                    std::ptr::null(),
+                    0,
+                    std::ptr::null(),
+                    &mut output,
+                    std::ptr::null_mut()
+                ),
+                1
+            );
+            assert_eq!(output, 0);
+            let mut token = KlSessionToken {
+                handle: 99,
+                epoch: 99,
+            };
+            output = 99;
+            assert_eq!(
+                kl_local_restore(
+                    0,
+                    0,
+                    invalid(),
+                    invalid(),
+                    std::ptr::null(),
+                    0,
+                    std::ptr::null(),
+                    std::ptr::null(),
+                    0,
+                    std::ptr::null(),
+                    0,
+                    0,
+                    &mut token,
+                    &mut output,
+                    std::ptr::null_mut()
+                ),
+                1
+            );
+            assert_eq!((token.handle, token.epoch, output), (0, 0, 0));
+            let mut disposition = 99;
+            assert_eq!(
+                kl_local_recovery_probe(
+                    invalid(),
+                    std::ptr::null(),
+                    std::ptr::null(),
+                    0,
+                    &mut disposition
+                ),
+                1
+            );
+            assert_eq!(disposition, 0);
+            let mut info = KlLocalRecoveryInfo {
+                disposition: 99,
+                reserved: 99,
+                fingerprint: [99; 32],
+            };
+            assert_eq!(
+                kl_local_recovery_inspect(
+                    invalid(),
+                    std::ptr::null(),
+                    std::ptr::null(),
+                    0,
+                    &mut info
+                ),
+                1
+            );
+            assert_eq!(
+                (info.disposition, info.reserved, info.fingerprint),
+                (0, 0, [0; 32])
+            );
+            assert_eq!(
+                kl_local_recovery_retire(invalid(), std::ptr::null(), std::ptr::null()),
+                1
+            );
+            let mut host = 0;
+            assert_eq!(kl_host_create(&mut host), 0);
+            let mut state = KlLocalState {
+                phase: 99,
+                reserved: 99,
+                revision: 99,
+                saved_revision: 99,
+                authority: 99,
+            };
+            assert_eq!(kl_local_state(host, 999, &mut state), 2);
+            assert_eq!((state.phase, state.revision, state.authority), (0, 0, 0));
+            token = KlSessionToken {
+                handle: 99,
+                epoch: 99,
+            };
+            assert_eq!(
+                kl_local_source_unlock(
+                    host,
+                    0,
+                    std::ptr::null(),
+                    0,
+                    std::ptr::null(),
+                    0,
+                    0,
+                    &mut token
+                ),
+                1
+            );
+            assert_eq!((token.handle, token.epoch), (0, 0));
+            assert!(scope(invalid()).is_err());
+            assert_eq!(kl_host_destroy(host), 0);
+        }
+        assert_eq!(storage(StorageError::CommitUncertain) as u32, 15);
+        assert_eq!(storage(StorageError::RecoveryRequired) as u32, 14);
+        assert_eq!(storage(StorageError::Unavailable) as u32, 13);
+    }
+    #[test]
+    fn field_decoder_bounds_count_and_rejects_unknown_properties() {
+        let field = r#"{"name":"Title","value":"synthetic","protected":null}"#;
+        let input = format!("[{}]", vec![field; 256].join(","));
+        let FieldList(fields) = serde_json::from_str(&input).unwrap();
+        assert_eq!(fields.len(), 256);
+        let input = format!("[{}]", vec![field; 257].join(","));
+        assert!(serde_json::from_str::<FieldList>(&input).is_err());
+        assert!(
+            serde_json::from_str::<FieldList>(
+                r#"[{"name":"Title","value":"synthetic","future":true}]"#
+            )
+            .is_err()
+        );
+        assert!(serde_json::from_str::<FieldList>(r#"[{"name":"Title"}]"#).is_err());
+    }
+}

@@ -1,0 +1,17 @@
+# Keeplune 开发约定
+
+- 先阅读 `docs/development-plan.md`、`docs/progress.md` 及相关 ADR，按验收关卡推进，完成后更新实际进度。
+- Rust 为业务状态源。Domain/Application 不依赖 Flutter、FRB、Swift/Kotlin 或具体 KDBX 库。第三方类型在适配器内转换。
+- 只使用合成数据库和合成凭据验证，不读取真实用户密码库，不记录主密码、字段内容、解密模型或完整投影。
+- 未经 F2 独立客户端互操作与故障恢复验证，不增加真实用户数据库覆盖写入路径。测试低成本 KDF 只能存在于测试/显式开发 fixture 中。
+- ABI 变更同时维护 C header、Swift harness、错误映射和生命周期合同。任何 lock/shutdown 后的在途结果必须服从 epoch/generation 撤销。
+- 常规验证：`python3 scripts/verify_foundation.py`。中国网络可使用 `KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml'`；代理由进程环境传入，不提交本机地址/凭据。
+- Flutter 使用仓库固定版本和 `fvm flutter`。真实扩展、真机运行、独立 KDBX 客户端验证、性能与安全审计分别记录，不能由构建或单元测试代替。
+
+- 产品界面不得提供测试/示例密码库、测试密码、调试入口、内部诊断面板或工程验收信息（如 Foundation、Rust Core、ABI、epoch、写入资格码）。只展示用户任务、必要的只读状态和可操作的错误说明。自动化测试与合成 fixture 仅存在于内部开发验证，不打包进用户应用，也不通过隐藏开关暴露。
+
+## Git 提交约定
+
+- GitHub 远程仓库必须保持私有。后续开发按单个可验证功能或修复小步提交，不把多个无关功能积攒为大提交。
+- 每步先完成适用验证并更新实际进度，再提交；提交说明写清行为变化，未完成的阶段必须如实标注。用户已授权将完成的提交推送到其私有 origin，无须重复询问。
+- 不提交真实密码库、密钥文件、真实凭据、签名私钥、环境秘密、构建产物或本机缓存。合成验证代码仅在内部开发范围，不进入用户应用。

@@ -1,0 +1,86 @@
+{
+  "date": "2026-10-21",
+  "scope": "F2 native macOS read-only file capability and actual App Sandbox bookmark grant; not product writer or F3",
+  "platform": "Apple Silicon macOS, Swift 6.3.3",
+  "foundation_command": "KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml --offline' python3 scripts/verify_foundation.py",
+  "foundation_log": "target/f2-native-file-access.log",
+  "verified": [
+    "actual minimal bookmark creation/resolution on a synthetic file",
+    "NSFileCoordinator accessor URL used for bounded encrypted read",
+    "encrypted snapshot passed into Rust C ABI unlock/page/lock/close",
+    "revoke/revokeAll/shutdown invalidate capability",
+    "shutdown suppresses in-flight read publication and balances scopes",
+    "actual waiting coordination cancelled by revocation",
+    "other process coordinated writer blocks read until released",
+    "cancelling one reader does not release another coordinated reader",
+    "per-registry 64-grant and 4-in-flight admission limits",
+    "32 MiB snapshot and 1 MiB bookmark limits",
+    "existing symlink and FIFO refused before Foundation coordinator opens them",
+    "native file observation detects actual atomic replacement with identical encrypted bytes",
+    "native scope start/stop balanced on success/failure/cancellation"
+  ],
+  "foundation_scope_faults": "permission denial and stale bookmark are injected in the unsandboxed harness; not OS-revocation proof",
+  "sandbox_commands": [
+    "KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml --offline' python3 scripts/verify_mac_file_grant.py prepare",
+    "python3 scripts/verify_mac_file_grant.py select",
+    "python3 scripts/verify_mac_file_grant.py restore",
+    "python3 scripts/verify_mac_file_grant.py collect"
+  ],
+  "sandbox_result": {
+    "status": "passed",
+    "synthetic": true,
+    "fixture_sha256": "cac39b8c22ed24cb26a5cd4fcb408da393acbcfcbff27ef58168f3288724e26e",
+    "source_unchanged": true,
+    "signing": "ad-hoc signed App Sandbox acceptance app, not Developer ID or Credential Provider",
+    "results": {
+      "select": {
+        "outside_read_denied_before_grant": true,
+        "passed": true,
+        "phase": "select",
+        "revoked_capability_refused": true,
+        "security_scoped_native_read_and_rust_unlock": true
+      },
+      "restore": {
+        "outside_read_denied_before_grant": true,
+        "passed": true,
+        "phase": "restore",
+        "revoked_capability_refused": true,
+        "security_scoped_native_read_and_rust_unlock": true
+      }
+    }
+  },
+  "foundation_regression": {
+    "rust_default_tests": 30,
+    "development_storage_tests": 9,
+    "vendor_patch_tests": 3,
+    "fmt_clippy_release": "passed",
+    "sigkill_points": 16,
+    "swift_static_dynamic_native_abi_v2": "passed",
+    "swift6_file_access_warnings_as_errors": "passed"
+  },
+  "production_boundary": {
+    "new_native_abi": false,
+    "real_database_overwrite_api": false,
+    "native_urls": "retained only in Swift behind opaque capabilities",
+    "business_state": "Rust remains source; no vault/dirty/session state in Swift",
+    "sandbox_grant": "read-only, one SHA-256-pinned generated synthetic KDBX"
+  },
+  "remaining": [
+    "grant lifecycle integration with Rust StorageProvider/host events",
+    "read-write Save authorization and coordination/transaction integration",
+    "OS stale/permission removal and file-provider/network-volume scenarios",
+    "namespace race that replaces a regular file with a special file between preflight and Foundation access",
+    "product dirty/recovery workflows, resource/device measurements and security audit",
+    "F3 signed Credential Provider and F4 multi-engine Flutter integration"
+  ],
+  "actual_signed_entitlements": {
+    "com.apple.security.app-sandbox": true,
+    "com.apple.security.files.bookmarks.app-scope": true,
+    "com.apple.security.files.user-selected.read-only": true
+  },
+  "source_sha256": {
+    "native/apple/FileAccess.swift": "e01bf7a433e3dec55189f1310c079163a449b49375419410b73f22843f8e2f8d",
+    "foundation/harness/file_access_smoke.swift": "3418019dc185d59b521d31588fd3b795f877917e4af20b86f1e0ee1f65c6eff1",
+    "foundation/harness/file_grant_app.swift": "ecd867a5cbe2df8d9a97e22217cef952238c1f9c6d9622f9899410322708febd"
+  }
+}

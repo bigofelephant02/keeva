@@ -1,0 +1,62 @@
+{
+  "date": "2026-10-22",
+  "synthetic_only": true,
+  "foundation": {
+    "status": "passed",
+    "command": "KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml --offline' python3 scripts/verify_foundation.py",
+    "log": "target/f2-cross-host-admission-foundation.log",
+    "log_sha256": "c95c8f74f8685ae9757781d4fd77d7555e144e3848d8fa6a6b821f9b7ba5a809",
+    "default_rust": {
+      "application": 34,
+      "kdbx": 28,
+      "native": 1,
+      "total": 63
+    },
+    "development_storage": 18,
+    "development_kdbx": 29,
+    "vendor": 4,
+    "isolated_bridge": 2,
+    "fmt_clippy_release": "passed",
+    "swift_static_dynamic_abi": 5,
+    "production_graph_and_symbols_isolated": true,
+    "storage_sigkill_points": 32,
+    "core_native_cancel_points": 36
+  },
+  "unlock_budget": {
+    "scope": "one Application library image, not cross image/process",
+    "shared_default_hosts_limit": 16,
+    "per_host_limit": 4,
+    "session_capacity_reserved": 64,
+    "controls_release_running_permits": false,
+    "actual_return_releases_permits": true,
+    "new_test": "two hosts share an injected four-slot pool; direct/source mixed work; shutdown rejects old results without freeing running slots; other host remains usable; error paths return capacity; default constructors share Arc"
+  },
+  "actual_sandbox": {
+    "status": "passed",
+    "evidence": "docs/f2-core-save-sandbox-evidence.json",
+    "run_after_shared_pool_change": true
+  },
+  "source_sha256": {
+    "crates/vault_application/src/lib.rs": "09108729cdc200cea01c5bc68d766d4264e93e222bc53c598fa758cb7f1891de",
+    "crates/vault_application/src/admission.rs": "170a5c3bebf547bf903dc880b79cfc4c8cba7337fd296b747e2c7c93f0647973",
+    "native/apple/WriteDirectoryAccess.swift": "9883d285f056477812f17bd05b8b40ccc26fad0e7b275eba3fb9fa5399727cb9",
+    "foundation/fixture_bridge/src/core.rs": "7e4939062c832380db0491e40c71da655703c994594f88432ab82178a60876cb",
+    "foundation/fixture_bridge/WriteTransactionBinding.swift": "f352656cc79bc87bbe0f89370363538e95065ea5851f868b74216fc103e4404c",
+    "foundation/harness/core_save_grant_app.swift": "39b7e6a409f4aa0ba8d16698209ef4ef487dbd345159d02e8be32ca4c90f3820",
+    "scripts/verify_mac_core_save.py": "3c66a14705a02215189e768842073468c712fd81b3690ad433f142d104363d1a"
+  },
+  "product": {
+    "native_abi": 5,
+    "read_only": true,
+    "test_debug_entrypoints_added": false,
+    "user_vaults_read": false,
+    "user_app_operated": false
+  },
+  "pending": [
+    "resident/cache/history/encode intermediate byte budgets and performance measurements",
+    "OS external permission-change detection",
+    "physical power loss/full disk/network volume and noncooperating writer constraints",
+    "product dirty/conflict/recovery UX and production eligibility",
+    "signed extension and multi Engine"
+  ]
+}

@@ -1,0 +1,56 @@
+[package]
+name = "vault_kdbx"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+vault_domain.workspace = true
+vault_application.workspace = true
+keepass.workspace = true
+quick-xml.workspace = true
+base64 = "0.23"
+hex = "0.4"
+sha2 = "0.11"
+zeroize = "1"
+
+[features]
+# Not enabled in the product Native until write qualification and recovery UI.
+local-write = ["keepass/save_kdbx4", "vault_application/local-write"]
+# Explicit 4.0 -> 4.1 copy preparation; never an overwrite codec.
+copy-upgrade = ["local-write", "vault_application/copy-upgrade"]
+# Synthetic fixtures only. Product builds do not include a writer yet.
+dev-fixtures = ["keepass/save_kdbx4", "vault_application/dev-fixtures"]
+
+[[example]]
+name = "make_fixture"
+required-features = ["dev-fixtures"]
+
+[[example]]
+name = "check_synthetic_fixture"
+required-features = ["dev-fixtures"]
+
+[[example]]
+name = "roundtrip_synthetic_fixture"
+required-features = ["dev-fixtures"]
+
+[dev-dependencies]
+keepass = { workspace = true, features = ["save_kdbx4"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true
+
+
+[[example]]
+name = "inspect_synthetic_write_status"
+required-features = ["dev-fixtures"]
+
+[[example]]
+name = "make_resource_fixture"
+required-features = ["dev-fixtures"]
+
+[[example]]
+name = "upgrade_synthetic_fixture"
+required-features = ["dev-fixtures", "copy-upgrade"]

@@ -1,0 +1,677 @@
+{
+  "date": "2026-10-21",
+  "scope": "coarse authenticated per-session write restrictions, ABI v5 and single-engine isolated macOS display; no production writer enabled",
+  "status": "passed within recorded scope",
+  "abi_version": 5,
+  "all_current_can_save": false,
+  "format_assessment": "same authenticated bounded decode; lifetime-borrowed synchronous Fn + invocation-local Cell, no global/TLS/payload retention or second KDF",
+  "upstream_fingerprints": "unchanged, complete regenerated patch reverses successfully",
+  "readable_negative_case_count": 14,
+  "negative": {
+    "synthetic": true,
+    "fixture_mutation": "pinned KeePass crypto helpers; authenticated payload/header extension; no original source changes",
+    "cases": [
+      {
+        "variant": "element",
+        "sha256": "1aa43691220cbf7482e35631b9c85838204c1628e911603e697b6ffc0f4aa502",
+        "keepass_read": "accepted",
+        "keepassxc_read": "accepted",
+        "core_read": "accepted",
+        "write_status": {
+          "epoch": 1,
+          "revision": 0,
+          "can_save": false,
+          "read_only_reasons": [
+            "writer_unavailable",
+            "format_not_fully_validated",
+            "unmodeled_data",
+            "no_storage_source"
+          ]
+        },
+        "synthetic_write": "refused before output creation",
+        "sources_unchanged": true
+      },
+      {
+        "variant": "attribute",
+        "sha256": "afa20f98c57a5052ad2b9394cdc793ee4be7ec04fc111f2b853de6856acbd521",
+        "keepass_read": "accepted",
+        "keepassxc_read": "accepted",
+        "core_read": "accepted",
+        "write_status": {
+          "epoch": 1,
+          "revision": 0,
+          "can_save": false,
+          "read_only_reasons": [
+            "writer_unavailable",
+            "format_not_fully_validated",
+            "unmodeled_data",
+            "no_storage_source"
+          ]
+        },
+        "synthetic_write": "refused before output creation",
+        "sources_unchanged": true
+      },
+      {
+        "variant": "comment",
+        "sha256": "ec86f6a498d990f0c3ef1326d656ca86edc25d88c6ef9ab6ff2751ad6e7276e2",
+        "keepass_read": "accepted",
+        "keepassxc_read": "accepted",
+        "core_read": "accepted",
+        "write_status": {
+          "epoch": 1,
+          "revision": 0,
+          "can_save": false,
+          "read_only_reasons": [
+            "writer_unavailable",
+            "format_not_fully_validated",
+            "unmodeled_data",
+            "no_storage_source"
+          ]
+        },
+        "synthetic_write": "refused before output creation",
+        "sources_unchanged": true
+      },
+      {
+        "variant": "header-comment",
+        "sha256": "03e70a5af2b9144969ffa6a6065b9793323d296e1b25a579db191a451230f96d",
+        "keepass_read": "accepted",
+        "keepassxc_read": "accepted",
+        "core_read": "accepted",
+        "write_status": {
+          "epoch": 1,
+          "revision": 0,
+          "can_save": false,
+          "read_only_reasons": [
+            "writer_unavailable",
+            "format_not_fully_validated",
+            "unmodeled_data",
+            "no_storage_source"
+          ]
+        },
+        "synthetic_write": "refused before output creation",
+        "sources_unchanged": true
+      },
+      {
+        "variant": "duplicate-string",
+        "sha256": "1882069dcb430fea598212e47b8da0e64771cd2e5a7e261a9b5c8281cec1ee59",
+        "keepass_read": "accepted",
+        "keepassxc_read": "refused ambiguous or invalid semantics",
+        "core_read": "accepted",
+        "write_status": {
+          "epoch": 1,
+          "revision": 0,
+          "can_save": false,
+          "read_only_reasons": [
+            "writer_unavailable",
+            "format_not_fully_validated",
+            "ambiguous_keys",
+            "no_storage_source"
+          ]
+        },
+        "synthetic_write": "refused before output creation",
+        "sources_unchanged": true
+      },
+      {
+        "variant": "duplicate-escaped-string",
+        "sha256": "47bbf0858d912b2bf8407764fdc5a3666ed9643359cc26a68561dfe9833b41e1",
+        "keepass_read": "accepted",
+        "keepassxc_read": "refused ambiguous or invalid semantics",
+        "core_read": "accepted",
+        "write_status": {
+          "epoch": 1,
+          "revision": 0,
+          "can_save": false,
+          "read_only_reasons": [
+            "writer_unavailable",
+            "format_not_fully_validated",
+            "ambiguous_keys",
+            "no_storage_source"
+          ]
+        },
+        "synthetic_write": "refused before output creation",
+        "sources_unchanged": true
+      },
+      {
+        "variant": "duplicate-history-string",
+        "sha256": "ab293c142877f19869b42e31a42e214aad88a6a540f1348c71e1c5604bb76e44",
+        "keepass_read": "accepted",
+        "keepassxc_read": "refused ambiguous or invalid semantics",
+        "core_read": "accepted",
+        "write_status": {
+          "epoch": 1,
+          "revision": 0,
+          "can_save": false,
+          "read_only_reasons": [
+            "writer_unavailable",
+            "format_not_fully_validated",
+            "ambiguous_keys",
+            "no_storage_source"
+          ]
+        },
+        "synthetic_write": "refused before output creation",
+        "sources_unchanged": true
+      },
+      {
+        "variant": "duplicate-binary",
+        "sha256": "84372800e91999b500753c3068208c46f0044be19c3784c2bcdc06886f33e0a3",
+        "keepass_read": "accepted",
+        "keepassxc_read": "accepted",
+        "core_read": "accepted",
+        "write_status": {
+          "epoch": 1,
+          "revision": 0,
+          "can_save": false,
+          "read_only_reasons": [
+            "writer_unavailable",
+            "format_not_fully_validated",
+            "ambiguous_keys",
+            "no_storage_source"
+          ]
+        },
+        "synthetic_write": "refused before output creation",
+        "sources_unchanged": true
+      },
+      {
+        "variant": "duplicate-custom",
+        "sha256": "df6acb2825435f4255c77b86a62e1da76791ddc2bf2874bfb328409dd04dab68",
+        "keepass_read": "accepted",
+        "keepassxc_read": "accepted",
+        "core_read": "accepted",
+        "write_status": {
+          "epoch": 1,
+          "revision": 0,
+          "can_save": false,
+          "read_only_reasons": [
+            "writer_unavailable",
+            "format_not_fully_validated",
+            "ambiguous_keys",
+            "no_storage_source"
+          ]
+        },
+        "synthetic_write": "refused before output creation",
+        "sources_unchanged": true
+      },
+      {
+        "variant": "duplicate-meta-custom",
+        "sha256": "b03eef21e0bde7e21e1918c3b90f074071654cc19d9612ff9625be4aa92c67fe",
+        "keepass_read": "accepted",
+        "keepassxc_read": "accepted",
+        "core_read": "accepted",
+        "write_status": {
+          "epoch": 1,
+          "revision": 0,
+          "can_save": false,
+          "read_only_reasons": [
+            "writer_unavailable",
+            "format_not_fully_validated",
+            "ambiguous_keys",
+            "no_storage_source"
+          ]
+        },
+        "synthetic_write": "refused before output creation",
+        "sources_unchanged": true
+      },
+      {
+        "variant": "reference-duplicate-entry",
+        "sha256": "9410b2e1b8bafe94549619257dce670ad3d4f8987da1511c3bdc2bf60f1a65b3",
+        "keepass_read": "accepted",
+        "keepassxc_read": "accepted",
+        "core_read": "refused invalid references or changed entry cardinality: InvalidDatabase",
+        "write_status": null,
+        "synthetic_write": "refused before output creation",
+        "sources_unchanged": true
+      },
+      {
+        "variant": "reference-duplicate-group",
+        "sha256": "e21585babee01152257bde182b55f1b46992c5b44036380db517340a89c5e273",
+        "keepass_read": "accepted",
+        "keepassxc_read": "timed out and terminated after 5s",
+        "core_read": "refused invalid references or changed entry cardinality: InvalidDatabase",
+        "write_status": null,
+        "synthetic_write": "refused before output creation",
+        "sources_unchanged": true
+      },
+      {
+        "variant": "reference-current-binary",
+        "sha256": "b3c112caff70b953a47e7e13b6247f0b1cdd64088cba51862643877a8503fe6a",
+        "keepass_read": "accepted",
+        "keepassxc_read": "accepted",
+        "core_read": "accepted",
+        "write_status": {
+          "epoch": 1,
+          "revision": 0,
+          "can_save": false,
+          "read_only_reasons": [
+            "writer_unavailable",
+            "format_not_fully_validated",
+            "unresolved_references",
+            "no_storage_source"
+          ]
+        },
+        "synthetic_write": "refused before output creation",
+        "sources_unchanged": true
+      },
+      {
+        "variant": "reference-history-binary",
+        "sha256": "cee58222f68228134d17f6e96eea833b00831e6e07bebcde05c01c174053930d",
+        "keepass_read": "accepted",
+        "keepassxc_read": "accepted",
+        "core_read": "accepted",
+        "write_status": {
+          "epoch": 1,
+          "revision": 0,
+          "can_save": false,
+          "read_only_reasons": [
+            "writer_unavailable",
+            "format_not_fully_validated",
+            "unresolved_references",
+            "no_storage_source"
+          ]
+        },
+        "synthetic_write": "refused before output creation",
+        "sources_unchanged": true
+      },
+      {
+        "variant": "reference-history-uuid",
+        "sha256": "a251fdfa787a56c541c5f3d23f0841924ddf6622f6a833aff1a81a230c9074b1",
+        "keepass_read": "accepted",
+        "keepassxc_read": "accepted",
+        "core_read": "refused invalid references or changed entry cardinality: InvalidDatabase",
+        "write_status": null,
+        "synthetic_write": "refused before output creation",
+        "sources_unchanged": true
+      },
+      {
+        "variant": "reference-icon",
+        "sha256": "eb9854f71cd3a169db4a8f631eb0e8e81f9ba6be2f1abab0e03f5a511c9d350d",
+        "keepass_read": "accepted",
+        "keepassxc_read": "accepted",
+        "core_read": "accepted",
+        "write_status": {
+          "epoch": 1,
+          "revision": 0,
+          "can_save": false,
+          "read_only_reasons": [
+            "writer_unavailable",
+            "format_not_fully_validated",
+            "unresolved_references",
+            "no_storage_source"
+          ]
+        },
+        "synthetic_write": "refused before output creation",
+        "sources_unchanged": true
+      },
+      {
+        "variant": "reference-parent",
+        "sha256": "b2385b91806d28c630fdf7683a696330e7e4882a03241dbbd76a6277e736d7b9",
+        "keepass_read": "accepted",
+        "keepassxc_read": "accepted",
+        "core_read": "accepted",
+        "write_status": {
+          "epoch": 1,
+          "revision": 0,
+          "can_save": false,
+          "read_only_reasons": [
+            "writer_unavailable",
+            "format_not_fully_validated",
+            "unresolved_references",
+            "no_storage_source"
+          ]
+        },
+        "synthetic_write": "refused before output creation",
+        "sources_unchanged": true
+      }
+    ],
+    "product_writer": "absent",
+    "scope": "development write-admission regression, not production write approval"
+  },
+  "positive_keepass": {
+    "engine": {
+      "engine": "KeePassLib 2.61.1",
+      "sdk": "10.0.401",
+      "source_archive_sha256": "711bd9ec7076661678469e51bae876debac07a08c32f1b1c6b3b8fe5e761c13a",
+      "upstream_cs_sources": "verified unchanged",
+      "headless_adaptation": "see foundation/interop/keepass/README.md",
+      "synthetic_in_memory_4_1_save_load": "passed",
+      "comparator_negative_mutations": 9,
+      "packaged_client_or_full_interoperability_gate": "not performed"
+    },
+    "keepassxc_version": "2.7.12",
+    "synthetic": true,
+    "cases": [
+      {
+        "profile": "aes-aes",
+        "credentials": "password",
+        "source_sha256": "b5a5a3139c0ca19dfe212dcf59aa28104c454ac506a6c0de51119565ee089863",
+        "output_sha256": "c4eb68fc2d860d4e023da57f7dbca50e610a971862fba9504e4108de38858430",
+        "keepass_exact_semantics_and_history_bytes": "passed",
+        "keepass_resave_core_reopen": "passed",
+        "keepassxc_semantics_and_current_attachment_bytes": "passed",
+        "core_correct_wrong_credentials_page_lock": "passed",
+        "source_unchanged": true
+      },
+      {
+        "profile": "aes-aes",
+        "credentials": "combo",
+        "source_sha256": "012d6976be7df896803b007e14c4712d26d8d1f7f17a87e6cb683467eae0e80c",
+        "output_sha256": "736d7b456c89de888dc4c5daa88b2a5a78a853c599b49f617611509277cffb66",
+        "keepass_exact_semantics_and_history_bytes": "passed",
+        "keepass_resave_core_reopen": "passed",
+        "keepassxc_semantics_and_current_attachment_bytes": "passed",
+        "core_correct_wrong_credentials_page_lock": "passed",
+        "source_unchanged": true
+      },
+      {
+        "profile": "aes-aes",
+        "credentials": "keyfile",
+        "source_sha256": "515cdef78c9e86fcb9e513a01b17872a4751327089d8318e6342a3d7a4fd1c80",
+        "output_sha256": "12b56dd8937066c30cf88c9af56f5ef0c46b5581cd8daa2c604809450f28ce89",
+        "keepass_exact_semantics_and_history_bytes": "passed",
+        "keepass_resave_core_reopen": "passed",
+        "keepassxc_semantics_and_current_attachment_bytes": "passed",
+        "core_correct_wrong_credentials_page_lock": "passed",
+        "source_unchanged": true
+      },
+      {
+        "profile": "aes-aes",
+        "credentials": "empty-combo",
+        "source_sha256": "2bd3be9afb96f87792266b53c20b923a57469a922b096fdb97a5dc8c02d7851f",
+        "output_sha256": "e75f0df2274726d0a5fb6cc1c935f4e3bf9ce64d1fc59a2bb21cc272e679f0a0",
+        "keepass_exact_semantics_and_history_bytes": "passed",
+        "keepass_resave_core_reopen": "passed",
+        "keepassxc_semantics_and_current_attachment_bytes": "passed",
+        "core_correct_wrong_credentials_page_lock": "passed",
+        "source_unchanged": true
+      },
+      {
+        "profile": "aes-chacha",
+        "credentials": "password",
+        "source_sha256": "c79a876369eef2054303a531a39c7ea0600402464588c8f8290b6fe8010bdf01",
+        "output_sha256": "f80b6403131f28e2d869d56942d0a896c90d5d45b2009c9504d585152143b9a5",
+        "keepass_exact_semantics_and_history_bytes": "passed",
+        "keepass_resave_core_reopen": "passed",
+        "keepassxc_semantics_and_current_attachment_bytes": "passed",
+        "core_correct_wrong_credentials_page_lock": "passed",
+        "source_unchanged": true
+      },
+      {
+        "profile": "aes-chacha",
+        "credentials": "combo",
+        "source_sha256": "71805872bf9942e2b5578503827bb0c43e57a942ee97994976e560341e8b8d18",
+        "output_sha256": "75ea1f954c9e9dfba0abd16747c52c5286ef9c484ecec2a65344f895f9319f03",
+        "keepass_exact_semantics_and_history_bytes": "passed",
+        "keepass_resave_core_reopen": "passed",
+        "keepassxc_semantics_and_current_attachment_bytes": "passed",
+        "core_correct_wrong_credentials_page_lock": "passed",
+        "source_unchanged": true
+      },
+      {
+        "profile": "aes-chacha",
+        "credentials": "keyfile",
+        "source_sha256": "edbb479368d18a3d466ca9e0d61048cfafac26b7f6432a77e7f3750d329afca9",
+        "output_sha256": "9ecd1c74aa7511a41db72f22a01fc89e4f5fee2c4b07ac1ebb2f633bcf94d5ca",
+        "keepass_exact_semantics_and_history_bytes": "passed",
+        "keepass_resave_core_reopen": "passed",
+        "keepassxc_semantics_and_current_attachment_bytes": "passed",
+        "core_correct_wrong_credentials_page_lock": "passed",
+        "source_unchanged": true
+      },
+      {
+        "profile": "aes-chacha",
+        "credentials": "empty-combo",
+        "source_sha256": "6df31505e60526c44c867b729c57753b9421b31d08fe8a4f3f6765ebf5b18a18",
+        "output_sha256": "0486198d05a32f0388fb96c3862103eb5418799567b6b1eacaa9a75afad727a0",
+        "keepass_exact_semantics_and_history_bytes": "passed",
+        "keepass_resave_core_reopen": "passed",
+        "keepassxc_semantics_and_current_attachment_bytes": "passed",
+        "core_correct_wrong_credentials_page_lock": "passed",
+        "source_unchanged": true
+      },
+      {
+        "profile": "argon2d-aes",
+        "credentials": "password",
+        "source_sha256": "d7a44db48069a03a839fda6e4a54919f5542309827241f8c1fe5d503889578c0",
+        "output_sha256": "0753900ce0828faad9d377830580b838eb72d4afb903a47309fbba96ea80a3d6",
+        "keepass_exact_semantics_and_history_bytes": "passed",
+        "keepass_resave_core_reopen": "passed",
+        "keepassxc_semantics_and_current_attachment_bytes": "passed",
+        "core_correct_wrong_credentials_page_lock": "passed",
+        "source_unchanged": true
+      },
+      {
+        "profile": "argon2d-aes",
+        "credentials": "combo",
+        "source_sha256": "6ca736899d07241b833e88b6baeac8490fedafff0c1de6445cbdaa31099d0fcb",
+        "output_sha256": "a148a2980f3da9dfd0f844bcbbd3bc17fbda187c440b2e8a46f492b9a2dfb88d",
+        "keepass_exact_semantics_and_history_bytes": "passed",
+        "keepass_resave_core_reopen": "passed",
+        "keepassxc_semantics_and_current_attachment_bytes": "passed",
+        "core_correct_wrong_credentials_page_lock": "passed",
+        "source_unchanged": true
+      },
+      {
+        "profile": "argon2d-aes",
+        "credentials": "keyfile",
+        "source_sha256": "c75db626d7147402106cd55e5548286bb7e68ff0a0460907ee402a6743c619ca",
+        "output_sha256": "a4a1894da5c7818117ecfb8e64eb5551f7343b6124013fed7d00f09ce0f4e809",
+        "keepass_exact_semantics_and_history_bytes": "passed",
+        "keepass_resave_core_reopen": "passed",
+        "keepassxc_semantics_and_current_attachment_bytes": "passed",
+        "core_correct_wrong_credentials_page_lock": "passed",
+        "source_unchanged": true
+      },
+      {
+        "profile": "argon2d-aes",
+        "credentials": "empty-combo",
+        "source_sha256": "7bea46d5b73e42177efedce44145535d0225e3da4fd302a81f31776138040936",
+        "output_sha256": "2e5c967ab5b05ceda76a8eee9e39c9cb5bea9c79d61faffa6bbcdc84cbfe5263",
+        "keepass_exact_semantics_and_history_bytes": "passed",
+        "keepass_resave_core_reopen": "passed",
+        "keepassxc_semantics_and_current_attachment_bytes": "passed",
+        "core_correct_wrong_credentials_page_lock": "passed",
+        "source_unchanged": true
+      },
+      {
+        "profile": "argon2d-chacha",
+        "credentials": "password",
+        "source_sha256": "bf47544de1b9fe6fb48dde729402cffc6e03741d2d983342b3bd7fb66b6d0aa2",
+        "output_sha256": "c2f561b2150fa4d9ea5d9ce164bb60ce643ed511cc895e3985b7d528dbab84a4",
+        "keepass_exact_semantics_and_history_bytes": "passed",
+        "keepass_resave_core_reopen": "passed",
+        "keepassxc_semantics_and_current_attachment_bytes": "passed",
+        "core_correct_wrong_credentials_page_lock": "passed",
+        "source_unchanged": true
+      },
+      {
+        "profile": "argon2d-chacha",
+        "credentials": "combo",
+        "source_sha256": "62830918fd1ffeb1fe2064c1c47030211b4d7812de082e64f7873518b189967d",
+        "output_sha256": "8e0a6e4feef3923ea1e36a8b47c4df6cf712368afc1b7fbb04e5cd70f26ffe19",
+        "keepass_exact_semantics_and_history_bytes": "passed",
+        "keepass_resave_core_reopen": "passed",
+        "keepassxc_semantics_and_current_attachment_bytes": "passed",
+        "core_correct_wrong_credentials_page_lock": "passed",
+        "source_unchanged": true
+      },
+      {
+        "profile": "argon2d-chacha",
+        "credentials": "keyfile",
+        "source_sha256": "f42073438afefa5f41149b89e1d1232de3485bc2429962393558bce42dd32a0d",
+        "output_sha256": "0ef1a5b664502c99c8c921e66353d77d84d48a18b01b3e4456def50a0ad0f198",
+        "keepass_exact_semantics_and_history_bytes": "passed",
+        "keepass_resave_core_reopen": "passed",
+        "keepassxc_semantics_and_current_attachment_bytes": "passed",
+        "core_correct_wrong_credentials_page_lock": "passed",
+        "source_unchanged": true
+      },
+      {
+        "profile": "argon2d-chacha",
+        "credentials": "empty-combo",
+        "source_sha256": "2fa995ffc57e9839c1e3cab097b62e8352fcb0af8b0db63cdf7f7bc4b2342ca7",
+        "output_sha256": "7d533599bafe8070902e90cfead1ac53632d8cca3376ca66ad9d9b6fbf097c57",
+        "keepass_exact_semantics_and_history_bytes": "passed",
+        "keepass_resave_core_reopen": "passed",
+        "keepassxc_semantics_and_current_attachment_bytes": "passed",
+        "core_correct_wrong_credentials_page_lock": "passed",
+        "source_unchanged": true
+      },
+      {
+        "profile": "argon2id-aes",
+        "credentials": "password",
+        "source_sha256": "ecaf853d032fdb2e66260924d1ec420fd545335d544f29cfad9883752f7b0f07",
+        "output_sha256": "7b14479fc90f803d2a43cfb205fe694d4d4a5691b8c6eb556b15494dc0011802",
+        "keepass_exact_semantics_and_history_bytes": "passed",
+        "keepass_resave_core_reopen": "passed",
+        "keepassxc_semantics_and_current_attachment_bytes": "passed",
+        "core_correct_wrong_credentials_page_lock": "passed",
+        "source_unchanged": true
+      },
+      {
+        "profile": "argon2id-aes",
+        "credentials": "combo",
+        "source_sha256": "14793dfc4b9b65b6807ff6a7e7f343e1ab0f945f38b2074e40735601963532ad",
+        "output_sha256": "3445620f4febb5816144a304b4009b206cbc806fcad71888a9c1bad450a18423",
+        "keepass_exact_semantics_and_history_bytes": "passed",
+        "keepass_resave_core_reopen": "passed",
+        "keepassxc_semantics_and_current_attachment_bytes": "passed",
+        "core_correct_wrong_credentials_page_lock": "passed",
+        "source_unchanged": true
+      },
+      {
+        "profile": "argon2id-aes",
+        "credentials": "keyfile",
+        "source_sha256": "9e419fc05b5e4c067ec8fd0db0926658890f7d2b8ce6794c7906bba903457cce",
+        "output_sha256": "73db4deedb40c3dfcfa588fa6ba56c65a59dfe1a5472a42f356067625ebd0efd",
+        "keepass_exact_semantics_and_history_bytes": "passed",
+        "keepass_resave_core_reopen": "passed",
+        "keepassxc_semantics_and_current_attachment_bytes": "passed",
+        "core_correct_wrong_credentials_page_lock": "passed",
+        "source_unchanged": true
+      },
+      {
+        "profile": "argon2id-aes",
+        "credentials": "empty-combo",
+        "source_sha256": "f6094d66c22040b1f966bec5b5533836a91823e7788b44225fedf157f1f1592c",
+        "output_sha256": "979ae1a4cd842e14736f63aa89e221740961a2398bbac0e622766ecc2d301b30",
+        "keepass_exact_semantics_and_history_bytes": "passed",
+        "keepass_resave_core_reopen": "passed",
+        "keepassxc_semantics_and_current_attachment_bytes": "passed",
+        "core_correct_wrong_credentials_page_lock": "passed",
+        "source_unchanged": true
+      },
+      {
+        "profile": "argon2id-chacha",
+        "credentials": "password",
+        "source_sha256": "f0579d71cfe79e801fedf5f131b43ca30821a2badef07a159d604675ff819043",
+        "output_sha256": "c17bacdb234fbc1b8758b9f7e8db75e7048ea45f43b3d762971f0903bcbbd838",
+        "keepass_exact_semantics_and_history_bytes": "passed",
+        "keepass_resave_core_reopen": "passed",
+        "keepassxc_semantics_and_current_attachment_bytes": "passed",
+        "core_correct_wrong_credentials_page_lock": "passed",
+        "source_unchanged": true
+      },
+      {
+        "profile": "argon2id-chacha",
+        "credentials": "combo",
+        "source_sha256": "2821f5f6f532814a92f8fca443521471237bf8eec6ed5a7aca0e6748acc1ed54",
+        "output_sha256": "40b157fd90b6032086129cab0a8e4d4e8afb95fd500c6d0555168c2085cdb475",
+        "keepass_exact_semantics_and_history_bytes": "passed",
+        "keepass_resave_core_reopen": "passed",
+        "keepassxc_semantics_and_current_attachment_bytes": "passed",
+        "core_correct_wrong_credentials_page_lock": "passed",
+        "source_unchanged": true
+      },
+      {
+        "profile": "argon2id-chacha",
+        "credentials": "keyfile",
+        "source_sha256": "8dbf10782aef1b554a7730ac9d93d46018928e1154c8ba9a057726c44cde5056",
+        "output_sha256": "f815286103a3458bb9513cb677c05d11d30eddc5ee4fc4a48b857db9450da197",
+        "keepass_exact_semantics_and_history_bytes": "passed",
+        "keepass_resave_core_reopen": "passed",
+        "keepassxc_semantics_and_current_attachment_bytes": "passed",
+        "core_correct_wrong_credentials_page_lock": "passed",
+        "source_unchanged": true
+      },
+      {
+        "profile": "argon2id-chacha",
+        "credentials": "empty-combo",
+        "source_sha256": "19b0cc426a7fb709ca5548336119d551e1394a7d819df45598c0b3472b618f0c",
+        "output_sha256": "6c793fd7ca55ffd764fdb659f0d48cd28e3a33ec998fe6c5ef01f39c1f7b0e64",
+        "keepass_exact_semantics_and_history_bytes": "passed",
+        "keepass_resave_core_reopen": "passed",
+        "keepassxc_semantics_and_current_attachment_bytes": "passed",
+        "core_correct_wrong_credentials_page_lock": "passed",
+        "source_unchanged": true
+      }
+    ],
+    "case_count": 24,
+    "keepass_exclusions": [
+      "Generator",
+      "HeaderHash",
+      "binary pool IDs replaced by content hashes",
+      "dictionary order normalized"
+    ],
+    "keepassxc_exclusions": [
+      "Generator",
+      "HeaderHash",
+      "reserved _LAST_MODIFIED rewritten by XC parsing"
+    ],
+    "full_f2_gate": "pending unknown-field write-refusal, packaged KeePass client, real path authorization/coordination and resource measurements"
+  },
+  "foundation": {
+    "default_rust_tests": 45,
+    "application_tests": 16,
+    "kdbx_tests": 28,
+    "native_tests": 1,
+    "development_storage_tests": 9,
+    "vendor_tests": 3,
+    "sigkill_points": 16,
+    "fmt_clippy_release": "passed",
+    "swift_static_dynamic_abi_v5": "passed",
+    "swift6_file_capabilities": "passed"
+  },
+  "desktop": {
+    "isolated_integration": "passed; independent bundle/container, simulated registered keyboard",
+    "widget_lifecycle_tests": 2,
+    "checks": [
+      "Rust reasons rendered without field/key/path content",
+      "reasons cleared on lock",
+      "late unlock and late write status cannot request page or republish view",
+      "normal unlock/filter/lock/reopen"
+    ]
+  },
+  "logs": {
+    "target/f2-write-status-negative.log": "d05ef048ba9b3061b7eeca70bc5ac8da5c8ebc0d6c053d522d7d2520e2dac64b",
+    "target/f2-write-status-preservation.log": "94b38b3030e80a70638267d7cf2ff443c15df0883587bd06e1b62ab933203c8b",
+    "target/f2-write-status-foundation.log": "528a42940bf092fafeed0fc18c17f89fd751e0f338a38bf4a4ec31f1cf934543",
+    "target/f2-write-status-widget.log": "401a130ec3252697257226db1591f2e4010017d188be3fd2124492ada3ff97e2",
+    "target/f2-write-status-desktop.log": "26ae13ea598ff7c03060b4ec76fc7dc21819b0b42a542726fe1c3681e546b28f"
+  },
+  "source_sha256": {
+    "crates/vault_domain/src/lib.rs": "67d94a2ed3c6ecd2d38caeaa02ba68a030612dce142a58fc6af9bbfe111a657a",
+    "crates/vault_application/src/lib.rs": "42415f11fb12e1e942e78065dfa24630df0e668510d68da095df1ba293dc9f88",
+    "crates/vault_kdbx/src/lib.rs": "76bec994abb2c5559fa81a026b7e27f29e3b2a4511fe50431eac3b41b5fe6c4d",
+    "crates/vault_kdbx/src/write_safety.rs": "66b2f95bc1ba1a8ae52cc70a21b04470c5673e017b53c77f239da5219a23c50a",
+    "crates/vault_kdbx/src/write_keys.rs": "8a7e42b3c78bbccdf5d83cb35ea128633d33222629720e3cd1d03ad13f26da97",
+    "crates/vault_kdbx/src/write_references.rs": "772d20fab1135eaaf03549272b822baaa83d0b2e7d78f953645607890c31bcdd",
+    "crates/vault_native/src/lib.rs": "cbe28abd3ab675cd7cd9f321fe71936fca78716146dbb2e0ec527a6c28087a4c",
+    "crates/vault_native/include/keeplune.h": "7811cd69ad093914d1a4626f287e7dbf8a446739e596c1078c8d89cdee8af6d2",
+    "vendor/keepass/keeplune.patch": "f0082dd3c478d480d4dc8c7dcb81ffb23ae30acf53d4926da4302cf2c1316588",
+    "vendor/keepass/UPSTREAM.json": "8fafa17ee39c47d5aa035858ab300c736fd63b1eaaf6670cb2215dc61305a850",
+    "vendor/keepass/src/db/open.rs": "0605c62d26e23a548df2c9da894d0d12c26481bd719a841dcf53f6b04ceb8e5e",
+    "vendor/keepass/src/format/kdbx4/parse.rs": "d86b0b068f507ddd5d5d93faba8912f87e6bfb3381eb4b428622db743ecc431f",
+    "foundation/harness/native_smoke.swift": "47417dea5d880472c5f48e856cf8401b450faf3c7b1a3b25c6655ba0b35b19a9",
+    "apps/desktop/lib/main.dart": "00fbb8e97a7bb65831bbf36a4f02e39d3b7b464c133f44ea1a82c4575f02fe73",
+    "apps/desktop/macos/Runner/CoreBridge.swift": "7b097533dfa7d1cdeb0bec2bf8a972f265657811de1f179283fbaf8f29b86fde",
+    "apps/desktop/test/lifecycle_test.dart": "8e6594c0daced3b2f469d440271a1380f33d9e3eee615c3eb530d955da207c10",
+    "apps/desktop/integration_test/app_smoke_test.dart": "554a8c7ab767040fc0d6c2e7fe2f92aa6d2269943771e77fdd238cb927a4ac1c",
+    "crates/vault_kdbx/examples/inspect_synthetic_write_status.rs": "77fa7726858261eba788a6641b46b1900ef7a63bcb72b55c058f05402dc57f9e"
+  },
+  "remaining": [
+    "complete format/value/header write qualification",
+    "independent read-write capability and authorized save transaction",
+    "dirty/save/uncertain commit/recovery Core flow",
+    "global process/model/KDF queue resources and other Foundation gates"
+  ],
+  "unchanged_boundary": "production overwrite API absent; user app binary/window not replaced or operated; F2 goal remains active"
+}

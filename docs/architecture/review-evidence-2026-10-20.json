@@ -1,0 +1,67 @@
+{
+  "review_date": "2026-10-20",
+  "timezone": "Asia/Shanghai",
+  "scope": "Registry metadata and source inspection; no implementation or runtime validation",
+  "packages": {
+    "flutter_rust_bridge": {
+      "version": "2.13.0",
+      "published_utc": "2026-08-23T07:45:13.440929Z",
+      "sdk": {
+        "sdk": ">=3.9.2 <4.0.0"
+      },
+      "repository": "https://github.com/fzyzcjy/flutter_rust_bridge",
+      "source": "https://pub.dev/api/packages/flutter_rust_bridge"
+    },
+    "rinf": {
+      "version": "8.11.0",
+      "published_utc": "2026-10-07T17:41:37.000229Z",
+      "sdk": {
+        "sdk": ">=3.5.0 <4.0.0",
+        "flutter": ">=3.24.0"
+      },
+      "repository": "https://github.com/cunarist/rinf",
+      "source": "https://pub.dev/api/packages/rinf"
+    },
+    "flutter_riverpod": {
+      "version": "3.4.3",
+      "published_utc": "2026-09-03T22:15:17.166817Z",
+      "sdk": {
+        "sdk": "^3.12.0",
+        "flutter": ">=3.0.0"
+      },
+      "repository": "https://github.com/rrousselGit/riverpod",
+      "source": "https://pub.dev/api/packages/flutter_riverpod"
+    },
+    "flutter_bloc": {
+      "version": "9.1.1",
+      "published_utc": "2025-05-02T04:01:45.969428Z",
+      "sdk": {
+        "sdk": ">=2.14.0 <4.0.0"
+      },
+      "repository": "https://github.com/felangel/bloc/tree/master/packages/flutter_bloc",
+      "source": "https://pub.dev/api/packages/flutter_bloc"
+    },
+    "signals": {
+      "version": "7.1.0",
+      "published_utc": "2026-05-29T06:27:09.278212Z",
+      "sdk": {
+        "sdk": "^3.5.0",
+        "flutter": ">=1.17.0"
+      },
+      "repository": "https://github.com/rodydavis/signals.dart",
+      "source": "https://pub.dev/api/packages/signals"
+    },
+    "keepass": {
+      "version": "0.17.0",
+      "updated_utc": "2026-10-19T22:23:16.478443Z",
+      "repository": "https://github.com/sseemayer/keepass-rs",
+      "source": "https://crates.io/api/v1/crates/keepass"
+    },
+    "kdbx-rs": {
+      "version": "0.5.2",
+      "updated_utc": "2024-10-08T19:25:56.084730Z",
+      "repository": "https://gitlab.com/tonyfinn/kdbx-rs",
+      "source": "https://crates.io/api/v1/crates/kdbx-rs"
+    }
+  }
+}

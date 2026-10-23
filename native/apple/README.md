@@ -1,0 +1,90 @@
+# Apple file capabilities
+
+`FileAccess.swift` is a native read-only capability adapter. URLs and Foundation
+bookmarks remain here; Rust continues to own vault, session, editing and storage
+decisions. There is no file-path or overwrite addition to Native ABI v5.
+
+`SecurityScopedBookmarks` creates **read-only** security-scoped bookmarks for
+already-authorized panel selections and resolves with no UI. Stale bookmarks
+require renewed selection; failed scope acquisition has no unscoped fallback.
+`NativeFileAccess` retains URLs behind opaque IDs/generations and balances only
+successful scope starts. Revoke/shutdown cancels coordinators and rejects results
+from already-running reads. Accessors use the coordinator's supplied URL.
+
+Reads are limited to regular files and 32 MiB. An early `lstat` check is necessary:
+the Foundation coordinator itself can block on a pre-existing FIFO before our
+accessor. The accessor rechecks the file with nonblocking/no-follow open, before/
+after descriptor metadata and current named-path identity, and returns encrypted
+bytes plus an observation. It does not interpret a KDBX or make dirty/conflict
+business decisions. Per registry admission is capped at 64 grants and 4 reads;
+this is not the total Rust model/KDF/queue resource budget.
+
+`verify_foundation.py` compiles the Swift 6 harness with warnings as errors. It
+checks actual cross-process NSFileCoordinator exclusion and cancellation, bounded
+reads, nonregular files, observation changes, revocation, and existing Rust ABI
+unlock/page/epoch. Its scope-denial/stale fault cases use an injected backend.
+
+Actual App Sandbox authorization is a separate, interactive acceptance run:
+
+```sh
+KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml --offline' python3 scripts/verify_mac_file_grant.py prepare
+python3 scripts/verify_mac_file_grant.py select
+# Select only the generated synthetic.kdbx in the system panel.
+python3 scripts/verify_mac_file_grant.py restore
+python3 scripts/verify_mac_file_grant.py collect
+```
+
+The helper is ad-hoc signed with App Sandbox, read-only user selection and app-scope
+bookmark entitlements. Both independent launches must fail direct access before
+acquiring scope; the selected/saved bookmark then enables the coordinated read
+and Rust unlock. The helper accepts only its generated file's exact SHA-256.
+It saves opaque bookmark/result files in its own harness container. The SDK/tool
+bundle and encrypted fixture stay under ignored `target/mac-file-grant`.
+
+Current evidence: `docs/f2-native-file-access-evidence.json`. This is not Developer
+ID signing, notarization, Credential Provider/App Group/Keychain acceptance, OS
+permission-removal/stale-bookmark proof, or product write authorization. A path
+can still change between the early type check and Foundation's own access; hostile
+namespace races and file-provider/network-volume behavior require further audit.
+`ReadSourceBinding.swift` connects grant revocation to Rust source/session invalidation.
+Begin a Rust read ticket before native IO; publish the encrypted snapshot through
+ABI v3 and unlock its read-only StorageProvider. Every accepted refresh invalidates
+prior source sessions. Drop revokes the source; lock_all removes registrations.
+See ADR 014 and `docs/f2-source-binding-evidence.json` for limits and tests.
+The new binding was tested in the unsandboxed harness; the prior App Sandbox
+results above used the direct-byte ABI path and were not rerun for this binding.
+ABI v4 adds bounded host invalidation polling and atomic lifecycle snapshots (ADR 015),
+verified by static/dynamic Swift consumers. Flutter event scheduling, save/dirty/
+recovery and total resource budgets remain pending.
+
+ABI v5 adds coarse per-session write restrictions (ADR 018). All current sources
+remain read-only; the query cannot grant write access or enable a commit.
+
+`WriteDirectoryAccess.swift` is a separate directory authority primitive (ADR 019).
+It requests explicit read-write directory selection, never upgrades FileCapability,
+and provides synchronous scoped/ coordinated borrowed-FD leases. Bulk staging is
+revocable; short atomic publication is serialized with revoke. Revocation cannot
+roll back an earlier publication. No Core save state lives here and this file is
+not linked into the main app target or a product writer.
+
+Actual sandbox evidence uses `verify_mac_write_grant.py` prepare/select/restore-readonly/
+restore-write/collect. It selects only a new marker-pinned synthetic directory and
+proves read-only bookmarks cannot write even with forged local intent metadata.
+The three independent launches and native races passed; see
+`docs/f2-write-authority-evidence.json`. Rust transaction/epoch integration remains.
+
+ADR 038 introduces product ABI v6 selected-entry metadata, explicit field reads and whole-document unprotected title/username/URL search. The macOS bridge uses the existing source unlock credential flags for keyfile-only/combined unlock, and handles clipboard writes without returning copied values to Dart. Native owns screen/sleep/termination notification and clipboard lifecycle wiring; actual OS behavior still needs separate acceptance. No production file writer is added. The standalone synthetic bridge remains ABI3 and stays out of the app.
+# 正式本地保存接线
+
+LocalWriteBinding.swift使用可选正式本地扩展ABI1（主ABI6兼容），只持Native授权和observer，Core持有dirty／revision／恢复及保存结果。默认reader不链接该扩展，主应用尚未加入此文件；正式静态库通过local-product特性单独构建。不得把foundation/fixture_bridge接入产品。
+
+原库与私有恢复目录都在每次同步调用中借用lease，callbacks不留存；权限拒绝仅latch，完整accessor结束后才撤销。Swift在Native accessor之外处理Core错误，保存后的外层失败保留不确定状态；新授权需先核对已知事务再重绑，不能自动覆盖未知外部内容。完整合同与实际证据见ADR043、docs/macos-native-local-evidence.json；新验证不等同实际App Sandbox／GUI验收。
+
+
+`RecoveryWorkspace.swift` 提供应用自有0700目录、不可覆盖的随机来源ID与受版本校验的bookmark定位记录，绝不存主密码／字段。仅平台定位状态，不能自行决定恢复或已保存。`openForCurrentApplication()` 从OS容器与当前bundle启动；内部harness使用新建合成根，不调用用户容器。外部密码库仍须独立目录写授权；文件移动的重新关联和草稿放弃清理尚未实现。独立正式沙盒链路见ADR044，主应用尚未编入此平台模块／正式保存绑定。
+
+ADR045新增正式 `inspectRecovery`／`retireRecovery`：Native封装完整加密envelope观察，只接受用户明确确认的那一份；调用前必须锁定编辑会话。旧观察／损坏／未清理事务不得覆盖新修改；加密归档保留，不提供永久清除。外层scope在撤下后失败也保留CommitUncertain，先重新检查实际状态。主应用尚未编入此绑定／开放编辑。
+
+ADR046：主应用现已编入上述正式模块并链接独立local-product归档，接通合格4.1字段编辑／保存、恢复／放弃与关闭选择；前述“未编入”描述仅对应早期阶段。4.0仍只读，原主应用运行包未替换。实际GUI与最终源nonce硬化的验证范围分别见docs/macos-desktop-editing-evidence.json。
+
+ADR049：`UpgradeCopyBinding.swift`使用独立copy-product归档的可选copy ABI1，提供明确4.0副本重新认证、create-only保存与确切目标重授权核对，不编入当前主Runner。四认证及24组独立保真见docs/macos-native-copy-evidence.json；真实沙盒和另存UI仍待完成。

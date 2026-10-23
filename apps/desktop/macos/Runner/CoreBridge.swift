@@ -1,0 +1,408 @@
+import Cocoa
+import FlutterMacOS
+import KeepluneNative
+
+// Platform transport only. Rust owns source, sessions, epochs and lifecycle state.
+// Main thread owns the channel/capability mapping; crypto and file IO run off it.
+final class CoreBridge {
+    private let host: UInt64
+    private let queue = DispatchQueue(label: "dev.keeplune.core", qos: .userInitiated)
+    private var channel: FlutterMethodChannel?
+    private var access: NativeFileAccess?
+    private var binding: NativeReadSourceBinding?
+    private var workspace: NativeRecoveryWorkspace?
+    private var sourceID: Data?
+    private var selectionID: String?
+    private var vaultURL: URL?
+    private var readCapability: FileCapability?
+    private var readBookmark: Data?
+    private var writeAccess: NativeWriteDirectoryAccess?
+    private var writeCapability: WriteDirectoryCapability?
+    private var local: NativeLocalWriteBinding?
+    private var discardChoice: (ticket: String, observation: NativeRecoveryObservation)?
+    private var closePending = false
+    private struct OpenPayload { let workspace: NativeRecoveryWorkspace; let id: Data; let recovery: UInt32 }
+    private struct UnlockPayload { let token: KlSessionToken; let editable: Bool; let local: NativeLocalWriteBinding? }
+    private var generation: UInt64 = 0
+    private var screenLockObserver: NSObjectProtocol?
+    private var sleepObserver: NSObjectProtocol?
+    private var terminationObserver: NSObjectProtocol?
+    private var inactiveObserver: NSObjectProtocol?
+    private var clipboardTicket = UUID()
+    private var pending = 0
+    private var keyfile: (access: NativeFileAccess, capability: FileCapability)?
+    private var clipboardCount: Int?
+    private var clipboardTimer: DispatchWorkItem?
+    private func clearClipboard() {
+        clipboardTicket = UUID()
+        clipboardTimer?.cancel(); clipboardTimer = nil
+        if let count = clipboardCount, NSPasteboard.general.changeCount == count { NSPasteboard.general.clearContents() }
+        clipboardCount = nil
+    }
+
+    init(messenger: FlutterBinaryMessenger) {
+        var created: UInt64 = 0
+        _ = kl_host_create(&created)
+        host = created
+        channel = FlutterMethodChannel(name: "dev.keeplune/core", binaryMessenger: messenger)
+        screenLockObserver = DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in self?.systemLock() }
+        terminationObserver = NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in self?.reset() }
+        inactiveObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.sessionDidResignActiveNotification, object: nil, queue: .main) { [weak self] _ in self?.systemLock() }
+        sleepObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in self?.systemLock() }
+        channel?.setMethodCallHandler { [weak self] call, result in
+            guard let self else { result(FlutterError(code: "closed", message: "应用已关闭", details: nil)); return }
+            self.handle(call, result)
+        }
+    }
+    deinit {
+        if let screenLockObserver { DistributedNotificationCenter.default().removeObserver(screenLockObserver) }
+        if let sleepObserver { NSWorkspace.shared.notificationCenter.removeObserver(sleepObserver) }
+        if let terminationObserver { NotificationCenter.default.removeObserver(terminationObserver) }
+        if let inactiveObserver { NSWorkspace.shared.notificationCenter.removeObserver(inactiveObserver) }
+        clearClipboard()
+        access?.shutdown(); keyfile?.access.shutdown(); writeAccess?.shutdown(); workspace?.recoveryAccess.shutdown(); _ = kl_host_destroy(host)
+    }
+    private func systemLock() { reset(); channel?.invokeMethod("locked", arguments: nil) }
+
+    private func failure(_ error: Error) -> FlutterError {
+        if let e = error as? NativeCoreFailure {
+            let messages: [UInt32: String] = [1: "参数无效", 2: "数据库已关闭，请重新打开", 3: "数据库已锁定",
+                4: "操作已失效，请重试", 5: "密码或密钥文件不正确", 6: "数据库损坏或格式无效",
+                7: "暂不支持此数据库格式", 9: "数据库超过当前资源限制", 10: "文件状态已改变，请重新打开",
+                11: "未找到数据库", 12: "密钥文件无效",
+                13: "无法写入文件，请检查存储空间与权限", 14: "发现未完成的文件操作，请重新打开并恢复",
+                15: "文件可能已更新，请重新授权并检查保存结果"]
+            return FlutterError(code: "core_\(e.status)", message: messages[e.status] ?? "无法完成操作", details: nil)
+        }
+        if let e = error as? FileAccessFailure {
+            let message: String
+            switch e {
+            case .permissionDenied: message = "文件权限不足，请重新选择文件或重新授权目录"
+            case .staleBookmark: message = "文件授权已过期，请重新选择"
+            case .resourceLimit: message = "文件超过当前资源限制"
+            case .conflict: message = "文件读取期间发生变化，请重新打开"
+            case .revoked: message = "文件授权已撤销，请重新授权"
+            case .invalidGrant: message = "请重新选择密码库文件或其所在文件夹"
+            default: message = "无法访问所选文件，请重新选择"
+            }
+            return FlutterError(code: "file_access", message: message, details: nil)
+        }
+        return FlutterError(code: "unavailable", message: "无法完成操作", details: nil)
+    }
+
+    private func reset() {
+        generation += 1
+        clearClipboard()
+        keyfile?.access.shutdown(); keyfile = nil
+        access?.shutdown(); access = nil; binding = nil
+        writeAccess?.shutdown(); writeAccess = nil; writeCapability = nil
+        workspace?.recoveryAccess.shutdown(); workspace = nil; sourceID = nil
+        vaultURL = nil; readCapability = nil; readBookmark = nil; local = nil; discardChoice = nil; selectionID = nil
+        _ = kl_host_lock_all(host)
+    }
+
+    private func work(_ result: @escaping FlutterResult, publish: ((Any) throws -> Any)? = nil, _ action: @escaping () throws -> Any) {
+        guard pending < 4 else { result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil)); return }
+        pending += 1
+        let started = generation
+        queue.async {
+            let value: Result<Any, Error>
+            do { value = .success(try action()) } catch { value = .failure(error) }
+            DispatchQueue.main.async {
+                self.pending -= 1
+                guard started == self.generation else {
+                    result(FlutterError(code: "cancelled", message: "操作已取消", details: nil)); return
+                }
+                switch value {
+                case .success(let payload):
+                    do { result(try publish?(payload) ?? payload) } catch { result(self.failure(error)) }
+                case .failure(let error): result(self.failure(error))
+                }
+            }
+        }
+    }
+
+    private func json(_ query: (UnsafeMutablePointer<UInt8>?, Int, UnsafeMutablePointer<Int>?) -> UInt32) throws -> String {
+        // All lifecycle responses and pages are bounded. No decoding/logging here.
+        var bytes = [UInt8](repeating: 0, count: 2 * 1024 * 1024)
+        defer { _ = bytes.withUnsafeMutableBytes { $0.initializeMemory(as: UInt8.self, repeating: 0) } }
+        var length = 0
+        let code = bytes.withUnsafeMutableBufferPointer { query($0.baseAddress, $0.count, &length) }
+        guard code == KL_OK else { throw NativeCoreFailure(status: code) }
+        return String(decoding: bytes.prefix(length), as: UTF8.self)
+    }
+
+    private func select(_ args: [String: Any], _ result: @escaping FlutterResult) {
+        guard args["selection"] as? String == selectionID else { result(FlutterError(code: "stale", message: "操作已失效，请重试", details: nil)); return }
+        do {
+            let started = generation
+            let panel = NSOpenPanel()
+            panel.title = "打开密码库"
+            panel.message = "选择 KDBX 密码库。"
+            panel.canChooseDirectories = false; panel.allowsMultipleSelection = false
+            guard panel.runModal() == .OK, let url = panel.url else { result(nil); return }
+            guard started == generation else { throw FileAccessFailure.revoked }
+            let bookmark = try SecurityScopedBookmarks.bookmarkForReadSelection(url)
+            reset()
+            let selection = UUID().uuidString; selectionID = selection
+            channel?.invokeMethod("sourceChanging", arguments: selection)
+            let fileAccess = NativeFileAccess(backend: SecurityScopedBookmarks())
+            let capability = try fileAccess.openBookmark(bookmark)
+            let source = try NativeReadSourceBinding(host: host, access: fileAccess, capability: capability)
+            access = fileAccess; binding = source; readCapability = capability
+            vaultURL = url; readBookmark = bookmark; writeAccess = NativeWriteDirectoryAccess()
+            work(result, publish: { payload in
+                guard let value = payload as? OpenPayload else { throw FileAccessFailure.unavailable }
+                self.workspace = value.workspace; self.sourceID = value.id
+                return ["name": url.lastPathComponent, "recovery": value.recovery, "selection": selection]
+            }) {
+                _ = try source.refresh()
+                let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
+                let id = try workspace.sourceIdentity(forVaultAt: url)
+                let previous = try workspace.location(sourceID: id)
+                try workspace.rememberSelection(.init(sourceID: id, filename: url.lastPathComponent, readBookmark: bookmark,
+                    writeDirectoryBookmark: previous?.location.writeDirectoryBookmark, lastOpened: Date()), replacing: previous?.version)
+                let observation = try NativeLocalWriteBinding.inspectRecovery(sourceID: id, observed: fileAccess.read(capability).bytes,
+                    access: workspace.recoveryAccess, capability: workspace.recovery)
+                return OpenPayload(workspace: workspace, id: id, recovery: observation.disposition)
+            }
+        } catch { result(failure(error)) }
+    }
+
+    private func editingState(_ state: KlLocalState) -> [String: Any] {
+        ["dirty": state.revision != state.saved_revision || state.phase == 7, "authorized": state.phase < 5, "needsRecovery": state.phase >= 5]
+    }
+    var hasDirtyEdits: Bool {
+        guard let state = try? local?.state() else { return false }
+        return state.revision != state.saved_revision || state.phase == 7
+    }
+    func requestAction(_ name: String) { channel?.invokeMethod(name, arguments: nil) }
+    func lockNow() { systemLock() }
+    func requestClose(_ completion: @escaping (Bool) -> Void) {
+        guard !closePending else { completion(false); return }
+        if local == nil { reset(); completion(true); return }
+        closePending = true
+        channel?.invokeMethod("requestClose", arguments: nil) { value in
+            self.closePending = false
+            let allowed = value as? Bool == true
+            if allowed { self.reset() }
+            completion(allowed)
+        }
+    }
+    private func authorizeEditing(_ args: [String: Any], _ result: @escaping FlutterResult) {
+        guard args["selection"] as? String == selectionID else { result(FlutterError(code: "stale", message: "密码库已切换，请重试", details: nil)); return }
+        guard let url = vaultURL, let workspace, let sourceID, let readBookmark, let writes = writeAccess else {
+            result(FlutterError(code: "closed", message: "请重新打开密码库", details: nil)); return
+        }
+        if let local {
+            guard let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
+                  local.acceptsSession(handle: handle, epoch: epoch) else {
+                result(FlutterError(code: "stale", message: "操作已失效，请重新解锁密码库", details: nil)); return
+            }
+        }
+        let started = generation
+        let panel = NSOpenPanel()
+        panel.title = "允许保存密码库"
+        panel.message = "选择密码库所在文件夹，以便安全保存文件并保留备份。"
+        panel.canChooseDirectories = true; panel.canChooseFiles = false; panel.allowsMultipleSelection = false
+        panel.directoryURL = url.deletingLastPathComponent()
+        guard panel.runModal() == .OK, let selected = panel.url else { result(false); return }
+        do {
+            guard started == generation, selected.standardizedFileURL == url.deletingLastPathComponent().standardizedFileURL else {
+                throw FileAccessFailure.invalidGrant
+            }
+            let bookmark = try DirectoryWriteBookmark.forSelectedDirectory(selected)
+            let capability = try writes.openBookmark(bookmark), previousBinding = local
+            let handle = args["handle"] as? UInt64, epoch = args["epoch"] as? UInt64
+            work(result, publish: { payload in
+                let old = self.writeCapability
+                self.writeCapability = capability
+                if let old, old != capability { writes.revoke(old) }
+                if let local = payload as? NativeLocalWriteBinding { self.local = local }
+                return true
+            }) {
+                do {
+                let previous = try workspace.location(sourceID: sourceID)
+                try workspace.rememberSelection(.init(sourceID: sourceID, filename: url.lastPathComponent,
+                    readBookmark: readBookmark, writeDirectoryBookmark: bookmark.storedData(), lastOpened: Date()), replacing: previous?.version)
+                if let previousBinding {
+                    return try previousBinding.reauthorized(vaultAccess: writes, vault: capability,
+                        recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
+                }
+                if let handle, let epoch {
+                    return try NativeLocalWriteBinding(host: self.host, token: KlSessionToken(handle: handle, epoch: epoch), name: url.lastPathComponent,
+                        sourceID: sourceID, vaultAccess: writes, vault: capability, recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
+                }
+                return true
+                } catch { writes.revoke(capability); throw error }
+            }
+        } catch { result(failure(error)) }
+    }
+
+    private func fieldJSON(_ token: KlSessionToken, _ args: [String: Any]) throws -> String {
+        let id = Array((args["id"] as? String ?? "").utf8), field = Array((args["field"] as? String ?? "").utf8)
+        return try id.withUnsafeBufferPointer { identity in try field.withUnsafeBufferPointer { name in
+            try self.json { kl_entry_field(self.host, token, identity.baseAddress, identity.count, name.baseAddress, name.count, $0, $1, $2) }
+        } }
+    }
+
+    private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
+        guard host != 0, kl_abi_version() == 6 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
+        let args = call.arguments as? [String: Any] ?? [:]
+        switch call.method {
+        case "open": select(args, result)
+        case "selectKeyfile":
+            do {
+                let panel = NSOpenPanel(); panel.canChooseDirectories = false; panel.allowsMultipleSelection = false
+                guard panel.runModal() == .OK, let url = panel.url else { result(nil); return }
+                let access = NativeFileAccess()
+                let grant = try access.openBookmark(SecurityScopedBookmarks.bookmarkForReadSelection(url))
+                keyfile?.access.shutdown(); keyfile = (access, grant)
+                result(url.lastPathComponent)
+            } catch { result(failure(error)) }
+        case "clearKeyfile": keyfile?.access.shutdown(); keyfile = nil; result(nil)
+        case "detail", "field", "copyField", "search", "groups", "groupPage":
+            guard let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64 else {
+                result(FlutterError(code: "closed", message: "请先解锁密码库", details: nil)); return
+            }
+            let token = KlSessionToken(handle: handle, epoch: epoch)
+            if call.method == "copyField" {
+                // Clipboard writes run on the main queue only after transport
+                // generation validation; a late worker can never repopulate it.
+                let proxy: FlutterResult = { value in
+                    guard let text = value as? String,
+                          let data = text.data(using: .utf8),
+                          let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                          let secret = object["value"] as? String else { result(value); return }
+                    self.clearClipboard()
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(secret, forType: .string)
+                    NSPasteboard.general.setData(Data(), forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
+                    self.clipboardCount = NSPasteboard.general.changeCount
+                    let ticket = self.clipboardTicket
+                    let timer = DispatchWorkItem { [weak self] in
+                        guard let self, self.clipboardTicket == ticket else { return }
+                        self.clearClipboard()
+                    }
+                    self.clipboardTimer = timer
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 30, execute: timer)
+                    result(nil)
+                }
+                work(proxy) { try self.fieldJSON(token, args) }
+            } else {
+                work(result) {
+                    if call.method == "groups" { return try self.json { kl_groups_page(self.host, token, args["offset"] as? UInt64 ?? 0, 100, $0, $1, $2) } }
+                    if call.method == "groupPage" {
+                        let group = Array((args["group"] as? String ?? "").utf8)
+                        return try group.withUnsafeBufferPointer { g in try self.json { kl_group_entries_page(self.host, token, g.baseAddress, g.count, args["offset"] as? UInt64 ?? 0, 100, $0, $1, $2) } }
+                    }
+                    if call.method == "field" { return try self.fieldJSON(token, args) }
+                    if call.method == "search" {
+                        let query = Array((args["query"] as? String ?? "").utf8)
+                        return try query.withUnsafeBufferPointer { input in
+                            try self.json { kl_entries_search(self.host, token, input.baseAddress, input.count, args["offset"] as? UInt64 ?? 0, 100, $0, $1, $2) }
+                        }
+                    }
+                    let id = Array((args["id"] as? String ?? "").utf8)
+                    return try id.withUnsafeBufferPointer { input in
+                        try self.json { kl_entry_detail(self.host, token, input.baseAddress, input.count, $0, $1, $2) }
+                    }
+                }
+            }
+        case "authorizeEditing": authorizeEditing(args, result)
+        case "edit":
+            guard let local, let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
+                  local.acceptsSession(handle: handle, epoch: epoch),
+                  let entry = args["id"] as? String, let fields = args["fields"] as? String,
+                  fields.utf8.count <= 5 * 1024 * 1024 else { result(FlutterError(code: "authorization", message: "请先授权编辑此密码库", details: nil)); return }
+            work(result) { try local.edit(entry: entry, fields: Data(fields.utf8)); return self.editingState(try local.state()) }
+        case "mutate":
+            guard let local, let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
+                  local.acceptsSession(handle: handle, epoch: epoch),
+                  let json = args["mutation"] as? String, json.utf8.count <= 5 * 1024 * 1024 else {
+                result(FlutterError(code: "authorization", message: "请先授权编辑此密码库", details: nil)); return
+            }
+            work(result) { try local.mutate(Data(json.utf8)); return self.editingState(try local.state()) }
+        case "save":
+            guard let local, let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
+                  local.acceptsSession(handle: handle, epoch: epoch) else {
+                result(FlutterError(code: "stale", message: "操作已失效，请重新解锁密码库", details: nil)); return
+            }
+            work(result) { try local.save(); return self.editingState(try local.state()) }
+        case "editingState":
+            do { result(try local.map { self.editingState(try $0.state()) } ?? ["dirty":false,"authorized":false]) }
+            catch { result(failure(error)) }
+        case "prepareDiscard":
+            guard args["selection"] as? String == selectionID else { result(FlutterError(code: "stale", message: "密码库已切换，请重新检查修改", details: nil)); return }
+            guard let workspace, let sourceID, let access, let readCapability else { result(FlutterError(code: "closed", message: "请重新打开密码库", details: nil)); return }
+            work(result, publish: { payload in
+                guard let observation = payload as? NativeRecoveryObservation else { throw FileAccessFailure.unavailable }
+                let ticket = UUID().uuidString
+                self.discardChoice = (ticket, observation)
+                return ticket
+            }) { try NativeLocalWriteBinding.inspectRecovery(sourceID: sourceID, observed: access.read(readCapability).bytes,
+                    access: workspace.recoveryAccess, capability: workspace.recovery) }
+        case "discard":
+            guard let choice = discardChoice, choice.ticket == args["ticket"] as? String, let workspace else {
+                result(FlutterError(code: "stale", message: "确认已失效，请重新检查修改", details: nil)); return
+            }
+            generation += 1; clearClipboard(); _ = kl_host_lock_all(host); local = nil; discardChoice = nil
+            channel?.invokeMethod("sessionRevoked", arguments: nil)
+            work(result) {
+                try NativeLocalWriteBinding.retireRecovery(choice.observation, access: workspace.recoveryAccess, capability: workspace.recovery)
+                return true
+            }
+        case "lock": reset(); result(nil)
+        case "unlock":
+            guard args["selection"] as? String == selectionID else { result(FlutterError(code: "stale", message: "密码库已切换，请重试", details: nil)); return }
+            guard let source = binding else {
+                result(FlutterError(code: "closed", message: "请先打开密码库", details: nil)); return
+            }
+            let selectedKeyfile = keyfile, recovery = workspace, id = sourceID, url = vaultURL
+            let write = writeCapability, writes = writeAccess, restoring = args["restore"] as? Bool == true
+            work(result, publish: { payload in
+                guard let value = payload as? UnlockPayload else { throw FileAccessFailure.unavailable }
+                self.local = value.local
+                return ["handle": value.token.handle, "epoch": value.token.epoch, "editable": value.editable, "selection": self.selectionID ?? ""]
+            }) {
+                var secret = (args["password"] as? String).map { Data($0.utf8) }
+                var keyData: Data?
+                if let keyfile = selectedKeyfile { keyData = try keyfile.access.read(keyfile.capability).bytes }
+                defer {
+                    if keyData != nil { keyData!.resetBytes(in: 0..<keyData!.count) }
+                    if secret != nil { secret!.resetBytes(in: 0..<secret!.count) }
+                }
+                if restoring {
+                    guard let recovery, let id, let url, let write, let writes else { throw FileAccessFailure.permissionDenied }
+                    let (local, token) = try NativeLocalWriteBinding.restore(host: self.host, source: source.source, name: url.lastPathComponent,
+                        sourceID: id, password: secret, keyfile: keyData, vaultAccess: writes, vault: write,
+                        recoveryAccess: recovery.recoveryAccess, recovery: recovery.recovery)
+                    return UnlockPayload(token: token, editable: true, local: local)
+                }
+                do {
+                    let token = try NativeLocalWriteBinding.unlockSource(host: self.host, source: source.source, password: secret, keyfile: keyData)
+                    return UnlockPayload(token: token, editable: true, local: nil)
+                } catch let failure as NativeCoreFailure where failure.status == KL_UNSUPPORTED_FORMAT {
+                    return UnlockPayload(token: try source.unlock(password: secret, keyfile: keyData), editable: false, local: nil)
+                }
+            }
+        case "page":
+            guard let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
+                  let offset = args["offset"] as? UInt64 else {
+                result(FlutterError(code: "invalid", message: "参数无效", details: nil)); return
+            }
+            work(result) {
+                try self.json { kl_entries_page(self.host, KlSessionToken(handle: handle, epoch: epoch), offset, 100, $0, $1, $2) }
+            }
+        case "writeStatus":
+            guard let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64 else {
+                result(FlutterError(code: "invalid", message: "参数无效", details: nil)); return
+            }
+            do { result(try json { kl_session_write_status(host, KlSessionToken(handle: handle, epoch: epoch), $0, $1, $2) }) }
+            catch { result(failure(error)) }
+        case "snapshot":
+            do { result(try json { kl_host_snapshot(host, $0, $1, $2) }) } catch { result(failure(error)) }
+        default: result(FlutterMethodNotImplemented)
+        }
+    }
+}

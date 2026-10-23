@@ -1,0 +1,897 @@
+//! Experimental read-only codec with bounded header, KDF and payload parsing.
+#![forbid(unsafe_code)]
+
+#[cfg(any(feature = "dev-fixtures", feature = "local-write"))]
+mod conversion_budget;
+#[cfg(any(feature = "dev-fixtures", feature = "local-write"))]
+mod editing;
+#[cfg(any(feature = "dev-fixtures", feature = "local-write"))]
+mod encoding;
+#[cfg(feature = "local-write")]
+mod session_codec;
+#[cfg(feature = "local-write")]
+pub use session_codec::EditableKdbxCodec;
+#[cfg(feature = "copy-upgrade")]
+mod copy_upgrade;
+#[cfg(feature = "copy-upgrade")]
+pub use copy_upgrade::UpgradeCopyCodec;
+mod keyfile;
+mod parse_budget;
+mod payload;
+mod preflight;
+mod resident;
+mod structure;
+mod work_budget;
+
+mod write_keys;
+mod write_references;
+mod write_safety;
+
+#[cfg(feature = "dev-fixtures")]
+pub mod interop_fixture;
+#[cfg(feature = "dev-fixtures")]
+mod synthetic_edit;
+#[cfg(feature = "dev-fixtures")]
+pub use synthetic_edit::SyntheticEditCodec;
+
+use keepass::{
+    Database, DatabaseKey,
+    config::DatabaseVersion,
+    db::{DatabaseOpenError, EntryId, Value, fields},
+};
+use std::{
+    cell::{Cell, RefCell},
+    sync::Mutex,
+};
+use vault_application::{UnlockCredentials, VaultCodec, VaultDocument};
+use vault_domain::{CoreError, EntrySummary, MAX_PAGE_SIZE, ReadOnlyReason};
+
+// One KDF/decode at a time per native image. No host mutex is held while waiting.
+// Epoch/generation validation still happens in CoreHost before publication.
+static DECODE_GATE: Mutex<()> = Mutex::new(());
+
+pub const MAX_DATABASE_BYTES: usize = 32 * 1024 * 1024;
+pub const MAX_PASSWORD_BYTES: usize = 4096;
+pub const MAX_KEYFILE_BYTES: usize = keyfile::MAX_KEYFILE_BYTES;
+const MAX_SUMMARY_FIELD_BYTES: usize = 4096;
+
+pub struct KdbxCodec;
+
+struct KdbxDocument {
+    database: Database,
+    #[cfg(feature = "local-write")]
+    session_key: Option<session_codec::SessionKey>,
+    // Stable pagination order without duplicating the decrypted database in a DTO cache.
+    order: Vec<EntryId>,
+    restrictions: Vec<ReadOnlyReason>,
+    #[cfg(feature = "dev-fixtures")]
+    fixture_mode: Option<synthetic_edit::FixtureMode>,
+    // Last field: destroy the database (including protected fields) and indexes
+    // before returning its charge to other models.
+    _resident: resident::Lease,
+}
+
+impl VaultCodec for KdbxCodec {
+    fn unlock(
+        &self,
+        encrypted: &[u8],
+        password: &str,
+    ) -> Result<Box<dyn VaultDocument>, CoreError> {
+        self.unlock_with_credentials(
+            encrypted,
+            UnlockCredentials {
+                password: Some(password),
+                keyfile: None,
+            },
+        )
+    }
+
+    fn unlock_with_credentials(
+        &self,
+        encrypted: &[u8],
+        credentials: UnlockCredentials<'_>,
+    ) -> Result<Box<dyn VaultDocument>, CoreError> {
+        decode_document(encrypted, credentials)
+            .map(|document| Box::new(document) as Box<dyn VaultDocument>)
+    }
+}
+
+fn decode_document(
+    encrypted: &[u8],
+    credentials: UnlockCredentials<'_>,
+) -> Result<KdbxDocument, CoreError> {
+    decode_document_with_budget(encrypted, credentials, resident::shared())
+}
+fn decode_document_with_budget(
+    encrypted: &[u8],
+    credentials: UnlockCredentials<'_>,
+    budget: std::sync::Arc<resident::Budget>,
+) -> Result<KdbxDocument, CoreError> {
+    decode_document_with_budgets(
+        encrypted,
+        credentials,
+        budget,
+        parse_budget::shared(),
+        || {},
+    )
+}
+fn decode_document_with_budgets(
+    encrypted: &[u8],
+    credentials: UnlockCredentials<'_>,
+    budget: std::sync::Arc<resident::Budget>,
+    parsing: std::sync::Arc<resident::Budget>,
+    admitted: impl Fn(),
+) -> Result<KdbxDocument, CoreError> {
+    decode_document_with_work_budgets(
+        encrypted,
+        credentials,
+        budget,
+        parsing,
+        work_budget::shared(),
+        admitted,
+        || {},
+    )
+}
+fn decode_document_with_work_budgets(
+    encrypted: &[u8],
+    credentials: UnlockCredentials<'_>,
+    budget: std::sync::Arc<resident::Budget>,
+    parsing: std::sync::Arc<resident::Budget>,
+    working: std::sync::Arc<resident::Budget>,
+    admitted: impl Fn(),
+    work_admitted: impl FnOnce(),
+) -> Result<KdbxDocument, CoreError> {
+    if encrypted.len() > MAX_DATABASE_BYTES
+        || credentials
+            .password
+            .is_some_and(|password| password.len() > MAX_PASSWORD_BYTES)
+        || credentials
+            .keyfile
+            .is_some_and(|keyfile| keyfile.len() > MAX_KEYFILE_BYTES)
+    {
+        return Err(CoreError::ResourceLimit);
+    }
+    if credentials.password.is_none() && credentials.keyfile.is_none() {
+        return Err(CoreError::InvalidArgument);
+    }
+    decode_document_with_key(
+        encrypted,
+        || credentials_key(&credentials),
+        budget,
+        parsing,
+        working,
+        admitted,
+        work_admitted,
+    )
+}
+fn credentials_key(credentials: &UnlockCredentials<'_>) -> Result<DatabaseKey, CoreError> {
+    let mut key = DatabaseKey::new();
+    if let Some(password) = credentials.password {
+        key = key.with_password(password);
+    }
+    if let Some(input) = credentials.keyfile {
+        let canonical = keyfile::canonical(input)?;
+        key = key
+            .with_keyfile(&mut canonical.as_bytes())
+            .map_err(|_| CoreError::InvalidKeyFile)?;
+    }
+    Ok(key)
+}
+fn decode_document_with_key(
+    encrypted: &[u8],
+    key_factory: impl FnOnce() -> Result<DatabaseKey, CoreError>,
+    budget: std::sync::Arc<resident::Budget>,
+    parsing: std::sync::Arc<resident::Budget>,
+    working: std::sync::Arc<resident::Budget>,
+    admitted: impl Fn(),
+    work_admitted: impl FnOnce(),
+) -> Result<KdbxDocument, CoreError> {
+    if encrypted.len() > MAX_DATABASE_BYTES {
+        return Err(CoreError::ResourceLimit);
+    }
+    if encrypted.len() < 12 {
+        return Err(CoreError::InvalidDatabase);
+    }
+    let version = Database::get_version(&mut &encrypted[..]).map_err(map_error)?;
+    if !matches!(version, DatabaseVersion::KDB4(0 | 1)) {
+        return Err(CoreError::UnsupportedFormat);
+    }
+    let work = preflight::inspect_work(encrypted)?;
+    let _decode_permit = DECODE_GATE.lock().map_err(|_| CoreError::Internal)?;
+    let front_lease = RefCell::new(Some(
+        working.reserve(work_budget::read_charge(work, encrypted.len())?)?,
+    ));
+    work_admitted();
+    let key = key_factory()?;
+    let assessment = Cell::new(None);
+    let parse_lease = RefCell::new(None);
+    let validate = |data: &[u8]| {
+        let charge = payload::validation_charge(data).map_err(map_payload_error)?;
+        let mut lease = parse_lease
+            .try_borrow_mut()
+            .map_err(|_| DatabaseOpenError::ResourceLimit)?;
+        if lease.is_some() {
+            return Err(DatabaseOpenError::ResourceLimit);
+        }
+        *lease = Some(
+            parsing
+                .reserve(charge)
+                .map_err(|_| DatabaseOpenError::ResourceLimit)?,
+        );
+        drop(lease);
+        // KDF/verified ciphertext/compressed owners have finished. Pay for the
+        // actual authenticated payload/model phase before returning front quota.
+        front_lease.borrow_mut().take();
+        admitted();
+        write_references::read_identity(data)
+            .map_err(|_| map_payload_error(CoreError::InvalidDatabase))?;
+        assessment.set(write_safety::assess_payload(data));
+        Ok(())
+    };
+    let limits = keepass::db::Kdbx4ReadLimits {
+        payload_bytes: payload::MAX_PAYLOAD_BYTES,
+        binary_bytes: payload::MAX_BINARY_BYTES,
+        validate_payload: &validate,
+    };
+    let database = Database::parse_kdbx4_limited(encrypted, key, &limits).map_err(map_error)?;
+    let mut order: Vec<_> = database
+        .iter_all_entries()
+        .map(|entry| entry.id())
+        .collect();
+    order.sort_unstable_by_key(|id| id.uuid());
+    let mut restrictions = vec![ReadOnlyReason::FormatNotFullyValidated];
+    if write_safety::header(encrypted).is_err() {
+        restrictions.push(ReadOnlyReason::UnmodeledData);
+    }
+    if let Some(reason) = assessment.get()
+        && !restrictions.contains(&reason)
+    {
+        restrictions.push(reason);
+    }
+    let charge = model_charge(&database, order.capacity(), restrictions.capacity())?;
+    let lease = budget.reserve(charge)?;
+    // Vendor DTO/inner-header/XML owners have actually returned. The resulting
+    // model and indexes are now paid by their own retained-model reservation.
+    drop(parse_lease);
+    Ok(KdbxDocument {
+        database,
+        #[cfg(feature = "local-write")]
+        session_key: None,
+        order,
+        restrictions,
+        #[cfg(feature = "dev-fixtures")]
+        fixture_mode: None,
+        _resident: lease,
+    })
+}
+
+fn model_charge(
+    database: &Database,
+    order_capacity: usize,
+    reason_capacity: usize,
+) -> Result<usize, CoreError> {
+    std::mem::size_of::<KdbxDocument>()
+        .checked_add(
+            database
+                .heap_allocation_charge()
+                .ok_or(CoreError::ResourceLimit)?,
+        )
+        .and_then(|value| {
+            value.checked_add(order_capacity.checked_mul(std::mem::size_of::<EntryId>())?)
+        })
+        .and_then(|value| {
+            value.checked_add(reason_capacity.checked_mul(std::mem::size_of::<ReadOnlyReason>())?)
+        })
+        .ok_or(CoreError::ResourceLimit)
+}
+#[cfg(any(feature = "dev-fixtures", feature = "local-write"))]
+fn document_charge(document: &KdbxDocument) -> Result<usize, CoreError> {
+    model_charge(
+        &document.database,
+        document.order.capacity(),
+        document.restrictions.capacity(),
+    )
+}
+
+fn map_payload_error(error: CoreError) -> DatabaseOpenError {
+    match error {
+        CoreError::ResourceLimit => DatabaseOpenError::ResourceLimit,
+        CoreError::UnsupportedFormat => DatabaseOpenError::UnsupportedVersion,
+        _ => DatabaseOpenError::Io(std::io::ErrorKind::InvalidData.into()),
+    }
+}
+
+fn map_error(error: DatabaseOpenError) -> CoreError {
+    match error {
+        DatabaseOpenError::ResourceLimit => CoreError::ResourceLimit,
+        // Header authentication cannot distinguish a wrong password from tampering.
+        DatabaseOpenError::Key(_) => CoreError::AuthenticationFailed,
+        DatabaseOpenError::UnsupportedVersion => CoreError::UnsupportedFormat,
+        _ => CoreError::InvalidDatabase,
+    }
+}
+
+fn summary_field(value: Option<&Value<String>>) -> Option<String> {
+    match value {
+        // Do not silently reveal protected title/user-name values in list views.
+        Some(Value::Unprotected(text)) => {
+            let mut end = text.len().min(MAX_SUMMARY_FIELD_BYTES);
+            while !text.is_char_boundary(end) {
+                end -= 1;
+            }
+            Some(text[..end].to_owned())
+        }
+        _ => None,
+    }
+}
+
+impl KdbxDocument {
+    fn selected_entry(&self, id: &str) -> Result<keepass::db::EntryRef<'_>, CoreError> {
+        let uuid = id.parse().map_err(|_| CoreError::InvalidArgument)?;
+        let position = self
+            .order
+            .binary_search_by_key(&uuid, |id| id.uuid())
+            .map_err(|_| CoreError::NotFound)?;
+        self.database
+            .entry(self.order[position])
+            .ok_or(CoreError::NotFound)
+    }
+}
+impl VaultDocument for KdbxDocument {
+    #[cfg(feature = "local-write")]
+    fn supports_recovery_save(&self) -> bool {
+        self.session_key.is_some() && self.restrictions == [ReadOnlyReason::FormatNotFullyValidated]
+    }
+
+    #[cfg(feature = "local-write")]
+    fn stage_edit(
+        &self,
+        id: &str,
+        fields: &[vault_domain::FieldEdit],
+    ) -> Result<vault_application::StagedEdit, CoreError> {
+        editing::stage_fields(self, id, fields)
+    }
+
+    fn groups(
+        &self,
+        offset: u64,
+        limit: u32,
+    ) -> Result<(u64, Vec<vault_domain::GroupSummary>), CoreError> {
+        structure::groups(self, offset, limit)
+    }
+    fn page_in_group(
+        &self,
+        group: &str,
+        offset: u64,
+        limit: u32,
+    ) -> Result<(u64, Vec<EntrySummary>), CoreError> {
+        structure::page(self, group, offset, limit)
+    }
+    #[cfg(feature = "local-write")]
+    fn stage_mutation(
+        &self,
+        mutation: vault_domain::VaultMutation<'_>,
+    ) -> Result<vault_application::StagedEdit, CoreError> {
+        structure::stage(self, mutation)
+    }
+    fn entry_fields(&self, id: &str) -> Result<Vec<vault_domain::EntryField>, CoreError> {
+        let entry = self.selected_entry(id)?;
+        if entry.fields.len() > 256 || entry.fields.keys().any(|name| name.len() > 4096) {
+            return Err(CoreError::ResourceLimit);
+        }
+        let mut fields: Vec<_> = entry
+            .fields
+            .iter()
+            .map(|(name, value)| vault_domain::EntryField {
+                name: name.clone(),
+                protected: value.is_protected() || name == fields::PASSWORD,
+            })
+            .collect();
+        let rank = |name: &str| match name {
+            fields::TITLE => 0,
+            fields::USERNAME => 1,
+            fields::PASSWORD => 2,
+            fields::URL => 3,
+            fields::NOTES => 4,
+            _ => 5,
+        };
+        fields.sort_by(|a, b| {
+            rank(&a.name)
+                .cmp(&rank(&b.name))
+                .then_with(|| a.name.cmp(&b.name))
+        });
+        Ok(fields)
+    }
+    fn field_value(&self, id: &str, field: &str) -> Result<String, CoreError> {
+        let entry = self.selected_entry(id)?;
+        let value = entry.fields.get(field).ok_or(CoreError::NotFound)?.get();
+        if value.len() > 8192 {
+            return Err(CoreError::ResourceLimit);
+        }
+        Ok(value.clone())
+    }
+    fn search(
+        &self,
+        query: &str,
+        offset: u64,
+        limit: u32,
+    ) -> Result<(u64, Vec<vault_domain::EntrySummary>), CoreError> {
+        let query = query.to_lowercase();
+        let mut total = 0u64;
+        let mut result = Vec::new();
+        for id in &self.order {
+            let entry = self.database.entry(*id).ok_or(CoreError::Internal)?;
+            let matches = query.is_empty() || [fields::TITLE, fields::USERNAME, fields::URL].iter().any(|key| {
+                matches!(entry.fields.get(*key), Some(Value::Unprotected(value)) if value.to_lowercase().contains(&query))
+            });
+            if matches {
+                if total >= offset && result.len() < limit as usize {
+                    result.push(vault_domain::EntrySummary {
+                        id: id.uuid().to_string(),
+                        title: summary_field(entry.fields.get(fields::TITLE)),
+                        username: summary_field(entry.fields.get(fields::USERNAME)),
+                    });
+                }
+                total += 1;
+            }
+        }
+        Ok((total, result))
+    }
+
+    fn format_restrictions(&self) -> Vec<ReadOnlyReason> {
+        #[cfg(feature = "local-write")]
+        if self.supports_recovery_save() {
+            return Vec::new();
+        }
+        self.restrictions.clone()
+    }
+    #[cfg(feature = "dev-fixtures")]
+    fn edit_title(&mut self, id: &str, title: &str) -> Result<(), CoreError> {
+        #[cfg(feature = "local-write")]
+        if self.session_key.is_some() {
+            return editing::edit_title(self, id, title);
+        }
+        synthetic_edit::edit_title(self, id, title)
+    }
+    #[cfg(all(feature = "local-write", not(feature = "dev-fixtures")))]
+    fn edit_title(&mut self, id: &str, title: &str) -> Result<(), CoreError> {
+        if self.session_key.is_none() {
+            return Err(CoreError::UnsupportedFormat);
+        }
+        editing::edit_title(self, id, title)
+    }
+    #[cfg(feature = "local-write")]
+    fn encode_session(&self) -> Result<Vec<u8>, CoreError> {
+        session_codec::encode(self)
+    }
+    #[cfg(feature = "dev-fixtures")]
+    fn encode(&self, credentials: UnlockCredentials<'_>) -> Result<Vec<u8>, CoreError> {
+        synthetic_edit::encode(self, credentials)
+    }
+    fn page(&self, offset: u64, limit: u32) -> Result<(u64, Vec<EntrySummary>), CoreError> {
+        if limit == 0 || limit > MAX_PAGE_SIZE {
+            return Err(CoreError::InvalidArgument);
+        }
+        let start = usize::try_from(offset)
+            .unwrap_or(usize::MAX)
+            .min(self.order.len());
+        let end = start.saturating_add(limit as usize).min(self.order.len());
+        let entries = self.order[start..end]
+            .iter()
+            .map(|id| {
+                let entry = self.database.entry(*id).ok_or(CoreError::Internal)?;
+                Ok(EntrySummary {
+                    id: id.uuid().to_string(),
+                    title: summary_field(entry.fields.get(fields::TITLE)),
+                    username: summary_field(entry.fields.get(fields::USERNAME)),
+                })
+            })
+            .collect::<Result<_, CoreError>>()?;
+        Ok((self.order.len() as u64, entries))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sha2::Digest;
+    use vault_application::CoreHost;
+
+    fn fixture_with_kdf(kdf: keepass::config::KdfConfig) -> Vec<u8> {
+        let mut database = Database::new();
+        database.config.kdf_config = kdf;
+        {
+            let mut root = database.root_mut();
+            let mut entry = root.add_entry();
+            entry.set_unprotected(fields::TITLE, "Synthetic mail");
+            entry.set_protected(fields::USERNAME, "PRIVATE_USERNAME_SENTINEL");
+            entry.set_protected(fields::PASSWORD, "PRIVATE_PASSWORD_SENTINEL");
+            entry.set_unprotected(fields::NOTES, "PRIVATE_NOTE_SENTINEL");
+        }
+        let mut encrypted = vec![];
+        database
+            .save(
+                &mut encrypted,
+                DatabaseKey::new().with_password("fixture-only"),
+            )
+            .unwrap();
+        encrypted
+    }
+
+    fn fixture() -> Vec<u8> {
+        fixture_with_kdf(keepass::config::KdfConfig::Aes { rounds: 10 })
+    }
+
+    #[test]
+    fn selected_fields_are_explicit_and_global_search_is_not_page_local() {
+        let mut db = Database::new();
+        db.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
+        for i in 0..205 {
+            let mut root = db.root_mut();
+            let mut entry = root.add_entry();
+            entry.set_unprotected(fields::TITLE, format!("Synthetic {i}"));
+            entry.set_unprotected(fields::URL, "https://synthetic.invalid/find-me");
+            entry.set_protected(fields::PASSWORD, "PRIVATE_QUERY_SENTINEL");
+            entry.set_protected(fields::USERNAME, "PRIVATE_USERNAME_SENTINEL");
+        }
+        let mut encrypted = Vec::new();
+        db.save(
+            &mut encrypted,
+            DatabaseKey::new().with_password("fixture-only"),
+        )
+        .unwrap();
+        let host = vault_application::CoreHost::default();
+        let token = host.unlock(&KdbxCodec, &encrypted, "fixture-only").unwrap();
+        let page = host.search(token, "FIND-ME", 200, 100).unwrap();
+        assert_eq!((page.total, page.entries.len()), (205, 5));
+        assert_eq!(
+            host.search(token, "PRIVATE_QUERY_SENTINEL", 0, 100)
+                .unwrap()
+                .total,
+            0
+        );
+        assert_eq!(
+            host.search(token, "PRIVATE_USERNAME_SENTINEL", 0, 100)
+                .unwrap()
+                .total,
+            0
+        );
+        let id = &page.entries[0].id;
+        let detail = host.entry_detail(token, id).unwrap();
+        let metadata = serde_json::to_string(&detail).unwrap();
+        assert!(!metadata.contains("PRIVATE_QUERY_SENTINEL"));
+        assert!(
+            detail
+                .fields
+                .iter()
+                .any(|f| f.name == fields::PASSWORD && f.protected)
+        );
+        assert!(
+            host.field_value(token, id, fields::PASSWORD).unwrap().value
+                == "PRIVATE_QUERY_SENTINEL"
+        );
+        assert!(matches!(
+            host.field_value(token, id, "missing"),
+            Err(CoreError::NotFound)
+        ));
+        host.lock(token.handle).unwrap();
+        assert!(matches!(
+            host.field_value(token, id, fields::PASSWORD),
+            Err(CoreError::StaleEpoch)
+        ));
+        assert!(matches!(
+            host.entry_detail(token, id),
+            Err(CoreError::StaleEpoch)
+        ));
+        assert!(matches!(
+            host.search(token, "", 0, 100),
+            Err(CoreError::StaleEpoch)
+        ));
+    }
+
+    #[test]
+    fn keyfile_only_and_combined_credentials_authenticate_and_missing_components_fail() {
+        use keepass::config::{DatabaseConfig, KdfConfig};
+        let KdfConfig::Argon2 { version, .. } = DatabaseConfig::default().kdf_config else {
+            panic!("expected pinned KDF version");
+        };
+        let raw = [7u8; 32];
+        let hex_key = hex::encode(raw);
+        let xml_v2 = format!(
+            "<KeyFile><Meta><Version>2.0</Version></Meta><Key><Data Hash=\"{}\">{hex_key}</Data></Key></KeyFile>",
+            hex::encode(&sha2::Sha256::digest(raw)[..4])
+        );
+        for kdf in [
+            KdfConfig::Aes { rounds: 10 },
+            KdfConfig::Argon2 {
+                memory: 65536,
+                iterations: 1,
+                parallelism: 1,
+                version,
+            },
+            KdfConfig::Argon2id {
+                memory: 65536,
+                iterations: 1,
+                parallelism: 1,
+                version,
+            },
+        ] {
+            for password in [None, Some("fixture-only"), Some("")] {
+                let mut database = Database::new();
+                database.config.kdf_config = kdf.clone();
+                let mut key = DatabaseKey::new().with_keyfile(&mut &raw[..]).unwrap();
+                if let Some(password) = password {
+                    key = key.with_password(password);
+                }
+                let mut encrypted = vec![];
+                database.save(&mut encrypted, key).unwrap();
+                let host = CoreHost::default();
+                assert_eq!(
+                    host.unlock(&KdbxCodec, &encrypted, password.unwrap_or("")),
+                    Err(CoreError::AuthenticationFailed)
+                );
+                for file in [&raw[..], hex_key.as_bytes(), xml_v2.as_bytes()] {
+                    let token = host
+                        .unlock_with_credentials(
+                            &KdbxCodec,
+                            &encrypted,
+                            UnlockCredentials {
+                                password,
+                                keyfile: Some(file),
+                            },
+                        )
+                        .unwrap();
+                    host.lock(token.handle).unwrap();
+                    assert_eq!(host.page(token, 0, 1).err(), Some(CoreError::StaleEpoch));
+                    host.close(token.handle).unwrap();
+                }
+                for credentials in [
+                    UnlockCredentials {
+                        password,
+                        keyfile: Some(&[8; 32]),
+                    },
+                    UnlockCredentials {
+                        password: Some("wrong"),
+                        keyfile: Some(&raw),
+                    },
+                    UnlockCredentials {
+                        password: if password.is_none() { Some("") } else { None },
+                        keyfile: Some(&raw),
+                    },
+                ] {
+                    assert_eq!(
+                        host.unlock_with_credentials(&KdbxCodec, &encrypted, credentials),
+                        Err(CoreError::AuthenticationFailed)
+                    );
+                }
+                assert_eq!(
+                    host.unlock_with_credentials(
+                        &KdbxCodec,
+                        &encrypted,
+                        UnlockCredentials {
+                            password: None,
+                            keyfile: None
+                        }
+                    ),
+                    Err(CoreError::InvalidArgument)
+                );
+                assert_eq!(
+                    host.unlock_with_credentials(
+                        &KdbxCodec,
+                        &encrypted,
+                        UnlockCredentials {
+                            password,
+                            keyfile: Some(&[])
+                        }
+                    ),
+                    Err(CoreError::InvalidKeyFile)
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn bounded_argon2_variants_still_authenticate_real_synthetic_databases() {
+        use keepass::config::{DatabaseConfig, KdfConfig};
+        let KdfConfig::Argon2 { version, .. } = DatabaseConfig::default().kdf_config else {
+            panic!("expected pinned codec default Argon2 version");
+        };
+        for kdf in [
+            KdfConfig::Argon2 {
+                memory: 64 * 1024,
+                iterations: 1,
+                parallelism: 1,
+                version,
+            },
+            KdfConfig::Argon2id {
+                memory: 64 * 1024,
+                iterations: 1,
+                parallelism: 1,
+                version,
+            },
+        ] {
+            let encrypted = fixture_with_kdf(kdf);
+            assert_eq!(
+                KdbxCodec.unlock(&encrypted, "wrong").err(),
+                Some(CoreError::AuthenticationFailed)
+            );
+            assert!(KdbxCodec.unlock(&encrypted, "fixture-only").is_ok());
+        }
+    }
+
+    #[test]
+    fn excessive_kdf_is_rejected_at_unlock_before_header_authentication() {
+        let mut encrypted = fixture();
+        // Locate the AES rounds scalar in the actual generated header dictionary.
+        let mut pos = 12;
+        loop {
+            let kind = encrypted[pos];
+            let length =
+                u32::from_le_bytes(encrypted[pos + 1..pos + 5].try_into().unwrap()) as usize;
+            pos += 5;
+            if kind == 11 {
+                let mut entry = pos + 2;
+                while encrypted[entry] != 0 {
+                    let kind = encrypted[entry];
+                    let key_len =
+                        u32::from_le_bytes(encrypted[entry + 1..entry + 5].try_into().unwrap())
+                            as usize;
+                    let key_start = entry + 5;
+                    let length_start = key_start + key_len;
+                    let value_len = u32::from_le_bytes(
+                        encrypted[length_start..length_start + 4]
+                            .try_into()
+                            .unwrap(),
+                    ) as usize;
+                    let value_start = length_start + 4;
+                    if kind == 0x05 && &encrypted[key_start..length_start] == b"R" {
+                        encrypted[value_start..value_start + value_len]
+                            .copy_from_slice(&u64::MAX.to_le_bytes());
+                        let host = CoreHost::default();
+                        assert_eq!(
+                            host.unlock(&KdbxCodec, &encrypted, "fixture-only"),
+                            Err(CoreError::ResourceLimit)
+                        );
+                        return;
+                    }
+                    entry = value_start + value_len;
+                }
+                panic!("synthetic AES fixture missing rounds");
+            }
+            pos += length;
+        }
+    }
+
+    #[test]
+    fn authenticated_compression_bomb_and_oversized_field_return_resource_limit() {
+        for length in [1024 * 1024 + 1, payload::MAX_PAYLOAD_BYTES + 1] {
+            let mut database = Database::new();
+            database.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
+            database
+                .root_mut()
+                .add_entry()
+                .set_unprotected(fields::NOTES, "x".repeat(length));
+            let mut encrypted = vec![];
+            database
+                .save(
+                    &mut encrypted,
+                    DatabaseKey::new().with_password("fixture-only"),
+                )
+                .unwrap();
+            drop(database);
+            assert!(encrypted.len() < MAX_DATABASE_BYTES);
+            assert_eq!(
+                KdbxCodec.unlock(&encrypted, "fixture-only").err(),
+                Some(CoreError::ResourceLimit)
+            );
+            assert_eq!(
+                KdbxCodec.unlock(&encrypted, "wrong").err(),
+                Some(CoreError::AuthenticationFailed)
+            );
+        }
+    }
+
+    #[test]
+    fn bounded_decompression_checks_before_callback_for_both_compression_modes() {
+        use keepass::config::CompressionConfig;
+        fn never_called(_: &[u8]) -> Result<(), DatabaseOpenError> {
+            panic!("oversized decompression reached payload validator");
+        }
+        for compression in [CompressionConfig::None, CompressionConfig::GZip] {
+            let mut database = Database::new();
+            database.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
+            database.config.compression_config = compression;
+            let mut encrypted = vec![];
+            database
+                .save(
+                    &mut encrypted,
+                    DatabaseKey::new().with_password("fixture-only"),
+                )
+                .unwrap();
+            let limits = keepass::db::Kdbx4ReadLimits {
+                payload_bytes: 1,
+                binary_bytes: 1,
+                validate_payload: &never_called,
+            };
+            let error = Database::parse_kdbx4_limited(
+                &encrypted,
+                DatabaseKey::new().with_password("fixture-only"),
+                &limits,
+            )
+            .err()
+            .unwrap();
+            assert_eq!(map_error(error), CoreError::ResourceLimit);
+        }
+    }
+
+    #[test]
+    fn kdbx40_reaches_authentication_and_newer_minor_versions_are_refused() {
+        let mut encrypted = fixture();
+        encrypted[8..10].copy_from_slice(&0u16.to_le_bytes());
+        // Version dispatch accepts 4.0, but mutating a version invalidates the hash.
+        // Successful 4.0 reading is independently exercised with a KeePassXC fixture.
+        assert_eq!(
+            KdbxCodec.unlock(&encrypted, "fixture-only").err(),
+            Some(CoreError::InvalidDatabase)
+        );
+        // An unauthenticated future version must be refused without doing KDF work.
+        encrypted[8..10].copy_from_slice(&2u16.to_le_bytes());
+        assert_eq!(
+            KdbxCodec.unlock(&encrypted, "fixture-only").err(),
+            Some(CoreError::UnsupportedFormat)
+        );
+    }
+
+    #[test]
+    fn real_unlock_projection_and_lock_do_not_export_secret_fields() {
+        let host = CoreHost::default();
+        let encrypted = fixture();
+        assert_eq!(
+            host.unlock(&KdbxCodec, &encrypted, "wrong"),
+            Err(CoreError::AuthenticationFailed)
+        );
+        let token = host.unlock(&KdbxCodec, &encrypted, "fixture-only").unwrap();
+        let page = host.page(token, 0, 10).unwrap();
+        assert_eq!(page.total, 1);
+        assert_eq!(page.entries[0].title.as_deref(), Some("Synthetic mail"));
+        assert_eq!(page.entries[0].username, None);
+        let json = serde_json::to_string(&page).unwrap();
+        assert!(!json.contains("PRIVATE_"));
+        assert!(!json.contains("password"));
+        let first_id = page.entries[0].id.clone();
+        assert_eq!(host.page(token, 0, 1).unwrap().entries[0].id, first_id);
+        assert!(host.page(token, u64::MAX, 1).unwrap().entries.is_empty());
+        host.lock(token.handle).unwrap();
+        assert_eq!(host.page(token, 0, 1).err(), Some(CoreError::StaleEpoch));
+    }
+
+    #[test]
+    fn truncation_and_authenticated_payload_tampering_are_rejected() {
+        let mut encrypted = fixture();
+        for length in [0, 1, 11, 12, encrypted.len() / 2] {
+            assert!(
+                KdbxCodec
+                    .unlock(&encrypted[..length], "fixture-only")
+                    .is_err()
+            );
+        }
+        let end = encrypted.len() - 1;
+        encrypted[end] ^= 0x80;
+        assert!(KdbxCodec.unlock(&encrypted, "fixture-only").is_err());
+    }
+    #[test]
+    fn normal_document_keeps_format_incomplete_and_never_exposes_write_permission() {
+        let host = CoreHost::default();
+        let token = host.unlock(&KdbxCodec, &fixture(), "fixture-only").unwrap();
+        let status = host.write_status(token).unwrap();
+        assert!(!status.can_save);
+        assert_eq!(
+            status.read_only_reasons,
+            vec![
+                ReadOnlyReason::WriterUnavailable,
+                ReadOnlyReason::FormatNotFullyValidated,
+                ReadOnlyReason::NoStorageSource
+            ]
+        );
+    }
+}

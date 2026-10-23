@@ -1,0 +1,1520 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+const coreChannel = MethodChannel('dev.keeplune/core');
+void main() => runApp(const KeepluneApp());
+
+class KeepluneApp extends StatelessWidget {
+  const KeepluneApp({super.key});
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'Keeplune · 月匣',
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(
+      useMaterial3: true,
+      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF49665D)),
+    ),
+    darkTheme: ThemeData(
+      useMaterial3: true,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: const Color(0xFF91B49C),
+        brightness: Brightness.dark,
+      ),
+    ),
+    home: const VaultWindow(),
+  );
+}
+
+class VaultWindow extends StatefulWidget {
+  const VaultWindow({super.key});
+  @override
+  State<VaultWindow> createState() => _VaultWindowState();
+}
+
+class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
+  final password = TextEditingController(), filter = TextEditingController();
+  Timer? timer, searchTimer;
+  final Map<String, Timer> revealTimers = {};
+  final Map<String, int> fieldRequests = {};
+  String? name, error, keyfile, selected, sourceSelection;
+  int recovery = 0;
+  int groupTotal = 0, groupRequest = 0;
+  String? selectedGroup;
+  List<Map<String, dynamic>> groups = [];
+  List<TextEditingController> structureControllers = [];
+  bool dirty = false, authorized = false, editing = false, leaving = false;
+  TextEditingController? editorController, editorNameController;
+  BuildContext? editorContext;
+  bool busy = false, syncing = false, usePassword = true, loadingDetail = false;
+  int operation = 0,
+      offset = 0,
+      total = 0,
+      searchRequest = 0,
+      selectionRequest = 0;
+  Map<String, dynamic>? token;
+  List<Map<String, dynamic>> entries = [], fields = [];
+  final Map<String, String> revealed = {};
+  DateTime lastActivity = DateTime.now();
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    coreChannel.setMethodCallHandler((call) async {
+      if (call.method == 'sourceChanging' && mounted) {
+        if (call.arguments is String)
+          sourceSelection = call.arguments as String;
+        dismissEditor();
+        setState(() {
+          clearView();
+          name = null;
+        });
+        return null;
+      }
+      if (call.method == 'sessionRevoked' && mounted && token != null) {
+        dismissEditor();
+        setState(() {
+          clearView();
+          name = null;
+        });
+        return null;
+      }
+      if (call.method == 'requestClose') return await mayLeave();
+      if (call.method == 'saveRequested') {
+        await save();
+        return null;
+      }
+      if (call.method == 'openRequested') {
+        await open();
+        return null;
+      }
+      if (call.method == 'locked' && mounted) {
+        dismissEditor();
+        setState(() {
+          operation++;
+          sourceSelection = null;
+          clearView();
+          name = null;
+          busy = false;
+        });
+      }
+    });
+    timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (token != null &&
+          DateTime.now().difference(lastActivity) >=
+              const Duration(minutes: 5)) {
+        unawaited(lock());
+      } else {
+        unawaited(synchronize());
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    searchTimer?.cancel();
+    for (final timer in revealTimers.values) {
+      timer.cancel();
+    }
+    revealTimers.clear();
+    coreChannel.setMethodCallHandler(null);
+    WidgetsBinding.instance.removeObserver(this);
+    password.dispose();
+    filter.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(synchronize());
+    if (state == AppLifecycleState.detached)
+      unawaited(coreChannel.invokeMethod<void>('lock'));
+  }
+
+  void clearSelection() {
+    selectionRequest++;
+    fieldRequests.clear();
+    selected = null;
+    fields = [];
+    revealed.clear();
+    for (final timer in revealTimers.values) {
+      timer.cancel();
+    }
+    revealTimers.clear();
+    loadingDetail = false;
+  }
+
+  void clearView() {
+    token = null;
+    groups = [];
+    selectedGroup = null;
+    groupTotal = 0;
+    groupRequest++;
+    dirty = false;
+    authorized = false;
+    recovery = 0;
+    entries = [];
+    total = 0;
+    offset = 0;
+    searchRequest++;
+    searchTimer?.cancel();
+    clearSelection();
+    password.clear();
+    filter.clear();
+    keyfile = null;
+    usePassword = true;
+  }
+
+  Future<void> synchronize() async {
+    if (syncing || token == null || busy) return;
+    syncing = true;
+    final started = operation;
+    try {
+      final raw = await coreChannel.invokeMethod<String>('snapshot');
+      if (!mounted || started != operation || raw == null) return;
+      final snapshot = jsonDecode(raw) as Map<String, dynamic>;
+      final valid = (snapshot['sessions'] as List).any(
+        (s) =>
+            s['handle'] == token?['handle'] &&
+            s['epoch'] == token?['epoch'] &&
+            s['unlocked'] == true,
+      );
+      if (!valid)
+        setState(() {
+          operation++;
+          clearView();
+          name = null;
+          error = '密码库已锁定，请重新打开。';
+        });
+    } on PlatformException {
+      if (mounted && started == operation)
+        setState(() {
+          operation++;
+          clearView();
+          name = null;
+          error = '连接已中断，请重新打开密码库。';
+        });
+    } finally {
+      syncing = false;
+    }
+  }
+
+  void failure(PlatformException e) {
+    error = e.message ?? '无法完成操作，请重试';
+  }
+
+  Future<void> open() async {
+    if (!await mayLeave() || !mounted) return;
+    final started = ++operation;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final result = await coreChannel.invokeMapMethod<String, dynamic>(
+        'open',
+        {'selection': sourceSelection},
+      );
+      if (mounted && started == operation)
+        setState(() {
+          if (result != null) {
+            clearView();
+            name = result['name'] as String?;
+            sourceSelection = result['selection'] as String?;
+            recovery = result['recovery'] as int? ?? 0;
+          }
+        });
+    } on PlatformException catch (e) {
+      if (mounted && started == operation) setState(() => failure(e));
+    } finally {
+      if (mounted && started == operation)
+        setState(() {
+          busy = false;
+        });
+    }
+  }
+
+  Future<void> chooseKeyfile() async {
+    final started = operation;
+    try {
+      final value = await coreChannel.invokeMethod<String>('selectKeyfile');
+      if (mounted && started == operation && value != null)
+        setState(() {
+          keyfile = value;
+        });
+    } on PlatformException catch (e) {
+      if (mounted && started == operation) setState(() => failure(e));
+    }
+  }
+
+  Future<void> unlock() async {
+    if (busy || editing) return;
+    try {
+      await unlockWithRecovery();
+    } on PlatformException catch (e) {
+      if (mounted) setState(() => failure(e));
+    }
+  }
+
+  Future<void> unlockWithRecovery() async {
+    final opened = operation;
+    bool restore = false;
+    if (recovery == 1 || recovery == 3) {
+      final ticket = await coreChannel.invokeMethod<String>('prepareDiscard', {
+        'selection': sourceSelection,
+      });
+      if (!mounted || opened != operation) return;
+      final choice = await showDialog<String>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('发现未保存的修改'),
+          content: Text(
+            recovery == 3
+                ? '原文件已改变。恢复副本仍会保留；你也可以明确放弃它并打开当前文件。'
+                : '上次修改已安全保留。是否恢复后继续？',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'cancel'),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'discard'),
+              child: const Text('放弃修改'),
+            ),
+            if (recovery == 1)
+              FilledButton(
+                onPressed: () => Navigator.pop(context, 'restore'),
+                child: const Text('恢复修改'),
+              ),
+          ],
+        ),
+      );
+      if (!mounted ||
+          opened != operation ||
+          choice == null ||
+          choice == 'cancel')
+        return;
+      if (choice == 'discard') {
+        try {
+          await coreChannel.invokeMethod<void>('discard', {'ticket': ticket});
+        } on PlatformException catch (e) {
+          if (mounted) setState(() => failure(e));
+          return;
+        }
+        if (!mounted) return;
+        setState(() {
+          recovery = 0;
+        });
+      } else {
+        final allowed = await coreChannel.invokeMethod<bool>(
+          'authorizeEditing',
+          {'selection': sourceSelection},
+        );
+        if (allowed != true || !mounted || opened != operation) return;
+        restore = true;
+      }
+    }
+    final started = ++operation, secret = password.text;
+    password.clear();
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final result = await coreChannel.invokeMapMethod<String, dynamic>(
+        'unlock',
+        {
+          if (usePassword) 'password': secret,
+          'restore': restore,
+          'selection': sourceSelection,
+        },
+      );
+      if (!mounted || started != operation || result == null) return;
+      final raw = await coreChannel.invokeMethod<String>('writeStatus', result);
+      if (!mounted || started != operation) return;
+      if (raw == null || (jsonDecode(raw) as Map)['epoch'] != result['epoch']) {
+        throw PlatformException(code: 'stale', message: '操作已失效，请重新打开');
+      }
+      setState(() {
+        token = result;
+        lastActivity = DateTime.now();
+      });
+      await refreshEditingState();
+      await loadGroups();
+      await page(0, started: started);
+    } on PlatformException catch (e) {
+      if (mounted && started == operation)
+        setState(() {
+          token = null;
+          failure(e);
+        });
+    } finally {
+      if (mounted && started == operation)
+        setState(() {
+          busy = false;
+        });
+    }
+  }
+
+  Future<void> page(int next, {int? started}) async {
+    final generation = started ?? operation,
+        current = token,
+        request = ++searchRequest,
+        query = filter.text;
+    if (current == null) return;
+    try {
+      final raw = await coreChannel.invokeMethod<String>(
+        query.isEmpty
+            ? (selectedGroup == null ? 'page' : 'groupPage')
+            : 'search',
+        {
+          ...current,
+          'offset': next,
+          'query': query,
+          if (selectedGroup != null) 'group': selectedGroup,
+        },
+      );
+      if (!mounted ||
+          generation != operation ||
+          request != searchRequest ||
+          raw == null)
+        return;
+      final projection = jsonDecode(raw) as Map<String, dynamic>;
+      if (projection['epoch'] != current['epoch']) return;
+      setState(() {
+        entries = (projection['entries'] as List).cast<Map<String, dynamic>>();
+        total = projection['total'] as int;
+        offset = next;
+        clearSelection();
+      });
+    } on PlatformException catch (e) {
+      if (mounted && generation == operation && request == searchRequest)
+        setState(() {
+          entries = [];
+          clearSelection();
+          failure(e);
+        });
+    }
+  }
+
+  void searchChanged(String _) {
+    searchTimer?.cancel();
+    searchRequest++;
+    setState(() {
+      entries = [];
+      total = 0;
+      clearSelection();
+    });
+    searchTimer = Timer(
+      const Duration(milliseconds: 250),
+      () => unawaited(page(0)),
+    );
+  }
+
+  Future<void> selectEntry(Map<String, dynamic> entry) async {
+    final current = token, generation = operation;
+    if (current == null) return;
+    setState(() {
+      clearSelection();
+      selected = entry['id'] as String;
+      loadingDetail = true;
+      error = null;
+    });
+    final request = selectionRequest, id = selected;
+    try {
+      final raw = await coreChannel.invokeMethod<String>('detail', {
+        ...current,
+        'id': id,
+      });
+      if (!mounted ||
+          generation != operation ||
+          request != selectionRequest ||
+          raw == null)
+        return;
+      final detail = jsonDecode(raw) as Map<String, dynamic>;
+      if (detail['epoch'] != current['epoch']) return;
+      setState(() {
+        fields = (detail['fields'] as List).cast<Map<String, dynamic>>();
+      });
+    } on PlatformException catch (e) {
+      if (mounted && generation == operation && request == selectionRequest)
+        setState(() => failure(e));
+    } finally {
+      if (mounted && generation == operation && request == selectionRequest)
+        setState(() {
+          loadingDetail = false;
+        });
+    }
+  }
+
+  Future<void> fieldAction(String field, {bool copy = false}) async {
+    final current = token,
+        id = selected,
+        generation = operation,
+        request = selectionRequest;
+    if (current == null || id == null) return;
+    final fieldRequest = (fieldRequests[field] ?? 0) + 1;
+    if (!copy) {
+      fieldRequests[field] = fieldRequest;
+    }
+    if (!copy && revealed.containsKey(field)) {
+      setState(() {
+        revealed.remove(field);
+        revealTimers.remove(field)?.cancel();
+      });
+      return;
+    }
+    try {
+      final raw = await coreChannel.invokeMethod<String>(
+        copy ? 'copyField' : 'field',
+        {...current, 'id': id, 'field': field},
+      );
+      if (!mounted || generation != operation || request != selectionRequest)
+        return;
+      if (copy) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('已复制，30 秒后自动清除'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+        return;
+      }
+      if (raw == null || fieldRequests[field] != fieldRequest) return;
+      final value = jsonDecode(raw) as Map<String, dynamic>;
+      if (value['epoch'] != current['epoch']) return;
+      setState(() {
+        revealed[field] = value['value'] as String;
+      });
+      revealTimers.remove(field)?.cancel();
+      revealTimers[field] = Timer(const Duration(seconds: 30), () {
+        if (mounted &&
+            request == selectionRequest &&
+            fieldRequests[field] == fieldRequest) {
+          setState(() {
+            revealed.remove(field);
+            revealTimers.remove(field);
+          });
+        }
+      });
+    } on PlatformException catch (e) {
+      if (mounted && generation == operation && request == selectionRequest)
+        setState(() => failure(e));
+    }
+  }
+
+  Future<void> lock() async {
+    dismissEditor();
+    ++operation;
+    sourceSelection = null;
+    setState(() {
+      clearView();
+      name = null;
+      busy = false;
+      error = null;
+    });
+    try {
+      await coreChannel.invokeMethod<void>('lock');
+    } on PlatformException catch (e) {
+      if (mounted) setState(() => failure(e));
+    }
+  }
+
+  void dismissEditor() {
+    for (final controller in structureControllers) {
+      controller.clear();
+    }
+    editorController?.clear();
+    editorNameController?.clear();
+    final dialog = editorContext;
+    if (dialog != null && dialog.mounted) Navigator.of(dialog).pop();
+    editorContext = null;
+  }
+
+  Future<void> refreshEditingState() async {
+    final started = operation;
+    final state = await coreChannel.invokeMapMethod<String, dynamic>(
+      'editingState',
+    );
+    if (mounted && started == operation && state != null)
+      setState(() {
+        dirty = state['dirty'] == true;
+        authorized = state['authorized'] == true;
+      });
+  }
+
+  Future<bool> save() async {
+    if (busy || editing || token == null) return false;
+    final started = operation;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      await coreChannel.invokeMethod<void>('save', token);
+      if (!mounted || started != operation) return false;
+      await refreshEditingState();
+      return !dirty;
+    } on PlatformException catch (e) {
+      if (mounted && started == operation) setState(() => failure(e));
+      return false;
+    } finally {
+      if (mounted && started == operation)
+        setState(() {
+          busy = false;
+        });
+    }
+  }
+
+  Future<bool> mayLeave() async {
+    if (busy || editing || leaving) return false;
+    leaving = true;
+    final started = operation;
+    try {
+      await refreshEditingState();
+      if (!mounted || started != operation) return false;
+      if (!dirty) return true;
+      final ticket = await coreChannel.invokeMethod<String>('prepareDiscard', {
+        'selection': sourceSelection,
+      });
+      if (!mounted || started != operation) return false;
+      final choice = await showDialog<String>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('保存对密码库的修改？'),
+          content: const Text('保存会更新原文件。放弃后将打开或保留上次保存的内容。'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'cancel'),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'discard'),
+              child: const Text('放弃修改'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, 'save'),
+              child: const Text('保存'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || started != operation) return false;
+      if (choice == 'save') return await save();
+      if (choice == 'discard') {
+        await coreChannel.invokeMethod<void>('discard', {'ticket': ticket});
+        if (!mounted || started != operation) return false;
+        setState(() {
+          clearView();
+          name = null;
+        });
+        return true;
+      }
+      return false;
+    } on PlatformException catch (e) {
+      if (mounted && started == operation) setState(() => failure(e));
+      return false;
+    } finally {
+      leaving = false;
+    }
+  }
+
+  Future<void> authorize() async {
+    if (busy || editing || leaving) return;
+    final started = operation;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final granted = await coreChannel.invokeMethod<bool>(
+        'authorizeEditing',
+        token,
+      );
+      if (mounted && started == operation && granted == true)
+        await refreshEditingState();
+    } on PlatformException catch (e) {
+      if (mounted && started == operation) setState(() => failure(e));
+    } finally {
+      if (mounted && started == operation)
+        setState(() {
+          busy = false;
+        });
+    }
+  }
+
+  Future<void> editField(String? field, {bool protected = false}) async {
+    final current = token, id = selected, started = operation;
+    if (current == null || id == null || editing || busy || leaving) return;
+    if (!authorized) {
+      await authorize();
+      if (!authorized || !mounted || started != operation) return;
+    }
+    editing = true;
+    final controller = TextEditingController(),
+        nameController = TextEditingController(text: field ?? '');
+    editorController = controller;
+    editorNameController = nameController;
+    try {
+      if (field != null) {
+        final raw = await coreChannel.invokeMethod<String>('field', {
+          ...current,
+          'id': id,
+          'field': field,
+        });
+        if (!mounted || started != operation || raw == null) return;
+        final payload = jsonDecode(raw) as Map<String, dynamic>;
+        if (payload['epoch'] != current['epoch']) return;
+        controller.text = payload['value'] as String;
+      }
+      if (!mounted || started != operation) return;
+      bool applying = false,
+          concealed = field == null || protected || field == 'Password',
+          protectNew = true;
+      String? problem;
+      final route = DialogRoute<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) {
+          editorContext = context;
+          return StatefulBuilder(
+            builder: (context, update) => AlertDialog(
+              title: Text(field == null ? '添加字段' : '编辑${fieldLabel(field)}'),
+              content: SizedBox(
+                width: 440,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (field == null)
+                      TextField(
+                        key: const Key('new-field-name'),
+                        controller: nameController,
+                        decoration: const InputDecoration(labelText: '字段名称'),
+                        enabled: !applying,
+                      ),
+                    TextField(
+                      key: const Key('field-editor'),
+                      controller: controller,
+                      obscureText: concealed,
+                      maxLines: concealed ? 1 : 5,
+                      minLines: concealed ? 1 : 2,
+                      enableSuggestions: false,
+                      autocorrect: false,
+                      enabled: !applying,
+                      onChanged: (_) {
+                        lastActivity = DateTime.now();
+                      },
+                      decoration: InputDecoration(
+                        labelText: '内容',
+                        suffixIcon: IconButton(
+                          tooltip: concealed ? '显示' : '隐藏',
+                          onPressed: () => update(() {
+                            concealed = !concealed;
+                          }),
+                          icon: Icon(
+                            concealed ? Icons.visibility : Icons.visibility_off,
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (field == null)
+                      CheckboxListTile(
+                        title: const Text('保护此字段'),
+                        value: protectNew,
+                        onChanged: applying
+                            ? null
+                            : (value) => update(() {
+                                protectNew = value ?? true;
+                              }),
+                      ),
+                    if (problem != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Text(problem!),
+                      ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: applying ? null : () => Navigator.pop(context),
+                  child: const Text('取消'),
+                ),
+                FilledButton(
+                  key: const Key('apply-edit'),
+                  onPressed: applying
+                      ? null
+                      : () async {
+                          if (nameController.text.isEmpty) {
+                            update(() {
+                              problem = '请输入字段名称';
+                            });
+                            return;
+                          }
+                          update(() {
+                            applying = true;
+                            problem = null;
+                          });
+                          try {
+                            final result = await coreChannel
+                                .invokeMapMethod<String, dynamic>('edit', {
+                                  ...current,
+                                  'id': id,
+                                  'fields': jsonEncode([
+                                    {
+                                      'name': nameController.text,
+                                      'value': controller.text,
+                                      'protected': field == null
+                                          ? protectNew
+                                          : null,
+                                    },
+                                  ]),
+                                });
+                            if (!mounted ||
+                                started != operation ||
+                                !context.mounted)
+                              return;
+                            setState(() {
+                              dirty = result?['dirty'] == true;
+                              clearSelection();
+                            });
+                            controller.clear();
+                            Navigator.pop(context);
+                          } on PlatformException catch (e) {
+                            if (mounted &&
+                                started == operation &&
+                                context.mounted)
+                              update(() {
+                                problem = e.message ?? '无法应用修改，请重试';
+                                applying = false;
+                              });
+                          }
+                        },
+                  child: Text(applying ? '正在保留修改…' : '应用修改'),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+      await Navigator.of(context).push(route);
+      await route.completed;
+      if (mounted && started == operation) {
+        await page(0);
+        if (mounted && started == operation) await selectEntry({'id': id});
+      }
+    } on PlatformException catch (e) {
+      if (mounted && started == operation) setState(() => failure(e));
+    } finally {
+      editorContext = null;
+      editorController = null;
+      editorNameController = null;
+      controller.clear();
+      controller.dispose();
+      nameController.clear();
+      nameController.dispose();
+      if (mounted) {
+        setState(() => editing = false);
+      } else {
+        editing = false;
+      }
+    }
+  }
+
+  Future<void> loadGroups({bool more = false}) async {
+    final current = token, started = operation, request = ++groupRequest;
+    if (current == null) return;
+    try {
+      final raw = await coreChannel.invokeMethod<String>('groups', {
+        ...current,
+        'offset': more ? groups.length : 0,
+      });
+      if (!mounted ||
+          started != operation ||
+          request != groupRequest ||
+          raw == null)
+        return;
+      final data = jsonDecode(raw) as Map<String, dynamic>;
+      if (data['epoch'] != current['epoch']) return;
+      setState(() {
+        final items = (data['groups'] as List).cast<Map<String, dynamic>>();
+        groups = more ? [...groups, ...items] : items;
+        groupTotal = data['total'] as int;
+      });
+    } on PlatformException catch (e) {
+      if (mounted && started == operation) setState(() => failure(e));
+    }
+  }
+
+  Future<void> chooseGroup(String? id) async {
+    if (busy || editing || leaving) return;
+    setState(() {
+      selectedGroup = id;
+      filter.clear();
+      clearSelection();
+    });
+    await page(0);
+  }
+
+  Future<void> createItem(String kind, {Map<String, dynamic>? group}) async {
+    if (busy || editing || leaving || token?['editable'] != true) return;
+    final started = operation, current = token;
+    if (!authorized) {
+      await authorize();
+      if (!mounted || started != operation || !authorized) return;
+    }
+    editing = true;
+    final entry = kind == 'create_entry';
+    final names = entry
+        ? ['Title', 'UserName', 'Password', 'URL', 'Notes']
+        : ['name'];
+    final controllers = List.generate(
+      names.length,
+      (_) => TextEditingController(),
+    );
+    if (group != null) controllers.first.text = group['name'] as String;
+    structureControllers = controllers;
+    bool saving = false, hidden = true;
+    String? dialogError;
+    final route = DialogRoute<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialog) {
+        editorContext = dialog;
+        return StatefulBuilder(
+          builder: (dialog, update) => AlertDialog(
+            title: Text(entry ? '新建条目' : (group == null ? '新建分组' : '重命名分组')),
+            content: SizedBox(
+              width: 440,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (entry)
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 16),
+                        child: Text('保存到当前分组；应用后仍需保存密码库。'),
+                      ),
+                    for (var i = 0; i < names.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 14),
+                        child: TextField(
+                          key: Key('new-${names[i]}'),
+                          controller: controllers[i],
+                          enabled: !saving,
+                          autofocus: i == 0,
+                          obscureText: names[i] == 'Password' && hidden,
+                          maxLines: names[i] == 'Notes' ? 3 : 1,
+                          decoration: InputDecoration(
+                            labelText: entry ? fieldLabel(names[i]) : '分组名称',
+                            border: const OutlineInputBorder(),
+                            suffixIcon: names[i] == 'Password'
+                                ? IconButton(
+                                    tooltip: hidden ? '显示密码' : '隐藏密码',
+                                    onPressed: () =>
+                                        update(() => hidden = !hidden),
+                                    icon: Icon(
+                                      hidden
+                                          ? Icons.visibility_outlined
+                                          : Icons.visibility_off_outlined,
+                                    ),
+                                  )
+                                : null,
+                          ),
+                        ),
+                      ),
+                    if (dialogError != null)
+                      Text(
+                        dialogError!,
+                        key: const Key('create-error'),
+                        style: TextStyle(
+                          color: Theme.of(dialog).colorScheme.error,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: saving ? null : () => Navigator.pop(dialog, false),
+                child: const Text('取消'),
+              ),
+              FilledButton(
+                key: const Key('apply-create'),
+                onPressed: saving
+                    ? null
+                    : () async {
+                        if (controllers.any(
+                          (c) => utf8.encode(c.text).length > 8192,
+                        )) {
+                          update(() => dialogError = '内容过长，请缩短后重试');
+                          return;
+                        }
+                        if (controllers.first.text.trim().isEmpty) {
+                          update(
+                            () => dialogError = entry ? '请输入标题' : '请输入分组名称',
+                          );
+                          return;
+                        }
+                        update(() {
+                          saving = true;
+                          dialogError = null;
+                        });
+                        try {
+                          final mutation = <String, dynamic>{
+                            'kind': kind,
+                            if (entry) 'group': selectedGroup,
+                            if (entry)
+                              'fields': List.generate(
+                                names.length,
+                                (i) => {
+                                  'name': names[i],
+                                  'value': controllers[i].text,
+                                  'protected': names[i] == 'Password'
+                                      ? true
+                                      : null,
+                                },
+                              ),
+                            if (!entry && group == null)
+                              'parent': selectedGroup,
+                            if (!entry && group != null) 'id': group['id'],
+                            if (!entry) 'name': controllers.first.text,
+                          };
+                          final state = await coreChannel
+                              .invokeMapMethod<String, dynamic>('mutate', {
+                                ...current!,
+                                'mutation': jsonEncode(mutation),
+                              });
+                          if (!mounted ||
+                              started != operation ||
+                              !dialog.mounted)
+                            return;
+                          setState(() {
+                            dirty = state?['dirty'] == true;
+                            clearSelection();
+                          });
+                          for (final c in controllers) {
+                            c.clear();
+                          }
+                          Navigator.pop(dialog, true);
+                        } on PlatformException catch (e) {
+                          if (mounted && started == operation && dialog.mounted)
+                            update(() {
+                              saving = false;
+                              dialogError = e.message ?? '无法保存修改，请重试';
+                            });
+                        }
+                      },
+                child: Text(saving ? '正在保留修改…' : '应用'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    try {
+      final accepted = await Navigator.of(context).push(route);
+      await route.completed;
+      if (accepted == true && mounted && started == operation) {
+        await loadGroups();
+        await page(0);
+      }
+    } finally {
+      editorContext = null;
+      structureControllers = [];
+      for (final c in controllers) {
+        c.clear();
+        c.dispose();
+      }
+      if (mounted) {
+        setState(() => editing = false);
+      } else {
+        editing = false;
+      }
+    }
+  }
+
+  String fieldLabel(String key) =>
+      const {
+        'Title': '标题',
+        'UserName': '用户名',
+        'Password': '密码',
+        'URL': '网址',
+        'Notes': '备注',
+      }[key] ??
+      key;
+  Widget detailPanel() => selected == null
+      ? const Center(child: Text('选择条目查看详情'))
+      : loadingDetail
+      ? const Center(child: CircularProgressIndicator())
+      : ListView(
+          padding: const EdgeInsets.all(24),
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '条目详情',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
+                if (token?['editable'] == true)
+                  TextButton.icon(
+                    onPressed: busy ? null : () => editField(null),
+                    icon: const Icon(Icons.add),
+                    label: const Text('添加字段'),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            const Text('字段仅在查看时显示，30 秒后自动隐藏'),
+            const SizedBox(height: 24),
+            for (final field in fields)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            fieldLabel(field['name'] as String),
+                            style: Theme.of(context).textTheme.labelLarge,
+                          ),
+                        ),
+                        if (token?['editable'] == true)
+                          IconButton(
+                            tooltip: '编辑字段',
+                            onPressed: busy
+                                ? null
+                                : () => editField(
+                                    field['name'] as String,
+                                    protected: field['protected'] == true,
+                                  ),
+                            icon: const Icon(Icons.edit_outlined),
+                          ),
+                        IconButton(
+                          tooltip: revealed.containsKey(field['name'])
+                              ? '隐藏'
+                              : '查看',
+                          onPressed: () => fieldAction(field['name'] as String),
+                          icon: Icon(
+                            revealed.containsKey(field['name'])
+                                ? Icons.visibility_off_outlined
+                                : Icons.visibility_outlined,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: '复制',
+                          onPressed: () =>
+                              fieldAction(field['name'] as String, copy: true),
+                          icon: const Icon(Icons.copy_outlined),
+                        ),
+                      ],
+                    ),
+                    if (revealed.containsKey(field['name']))
+                      Text(revealed[field['name']]!)
+                    else
+                      Text(
+                        field['protected'] == true ? '••••••••' : '点击查看',
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.outline,
+                        ),
+                      ),
+                    const Divider(),
+                  ],
+                ),
+              ),
+          ],
+        );
+  @override
+  Widget build(BuildContext context) {
+    final unlocked = token != null;
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyS, meta: true): () {
+          if (!editing && !leaving) unawaited(save());
+        },
+        const SingleActivator(LogicalKeyboardKey.keyO, meta: true): () {
+          if (!busy) unawaited(open());
+        },
+        const SingleActivator(LogicalKeyboardKey.keyL, meta: true): () {
+          unawaited(lock());
+        },
+      },
+      child: Listener(
+        onPointerDown: (_) {
+          lastActivity = DateTime.now();
+        },
+        onPointerSignal: (_) {
+          lastActivity = DateTime.now();
+        },
+        child: Focus(
+          autofocus: true,
+          onKeyEvent: (_, _) {
+            lastActivity = DateTime.now();
+            return KeyEventResult.ignored;
+          },
+          child: Scaffold(
+            appBar: AppBar(
+              title: Text('${name ?? 'Keeplune · 月匣'}${dirty ? ' · 未保存' : ''}'),
+              actions: [
+                if (unlocked && token?['editable'] == true)
+                  TextButton.icon(
+                    key: const Key('new-entry'),
+                    onPressed: busy || editing
+                        ? null
+                        : () => createItem('create_entry'),
+                    icon: const Icon(Icons.add),
+                    label: const Text('新建条目'),
+                  ),
+                if (unlocked && token?['editable'] == true)
+                  TextButton.icon(
+                    key: const Key('save'),
+                    onPressed: !busy && dirty && !editing ? save : null,
+                    icon: const Icon(Icons.save_outlined),
+                    label: const Text('保存'),
+                  ),
+                if (unlocked && token?['editable'] == true)
+                  TextButton(
+                    onPressed: busy ? null : authorize,
+                    child: Text(authorized ? '重新授权' : '允许编辑'),
+                  ),
+                if (name != null || unlocked || busy)
+                  TextButton.icon(
+                    key: const Key('lock'),
+                    onPressed: lock,
+                    icon: const Icon(Icons.lock_outline),
+                    label: const Text('锁定'),
+                  ),
+                TextButton.icon(
+                  key: const Key('open'),
+                  onPressed: busy ? null : open,
+                  icon: const Icon(Icons.folder_open),
+                  label: const Text('打开密码库'),
+                ),
+                const SizedBox(width: 16),
+              ],
+            ),
+            body: Column(
+              children: [
+                if (error != null)
+                  MaterialBanner(
+                    key: const Key('error'),
+                    content: Text(error!),
+                    actions: [
+                      TextButton(
+                        onPressed: () => setState(() {
+                          error = null;
+                        }),
+                        child: const Text('关闭'),
+                      ),
+                    ],
+                  ),
+                Expanded(
+                  child: unlocked
+                      ? Row(
+                          children: [
+                            SizedBox(
+                              width: 190,
+                              child: Padding(
+                                padding: const EdgeInsets.all(20),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '密码库',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleMedium,
+                                    ),
+                                    const SizedBox(height: 20),
+                                    ListTile(
+                                      contentPadding: EdgeInsets.zero,
+                                      selected: selectedGroup == null,
+                                      leading: const Icon(Icons.key_outlined),
+                                      title: const Text('全部条目'),
+                                      onTap: () => chooseGroup(null),
+                                    ),
+                                    Expanded(
+                                      child: ListView(
+                                        children: [
+                                          for (final group in groups)
+                                            ListTile(
+                                              key: ValueKey(
+                                                'group-${group['id']}',
+                                              ),
+                                              dense: true,
+                                              selected:
+                                                  selectedGroup == group['id'],
+                                              contentPadding: EdgeInsets.only(
+                                                left:
+                                                    ((group['depth'] as int?) ??
+                                                            0)
+                                                        .clamp(0, 5) *
+                                                    8.0,
+                                              ),
+                                              leading: const Icon(
+                                                Icons.folder_outlined,
+                                                size: 18,
+                                              ),
+                                              title: Text(
+                                                (group['name'] as String)
+                                                        .isEmpty
+                                                    ? '密码库'
+                                                    : group['name'] as String,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                              onTap: () => chooseGroup(
+                                                group['id'] as String,
+                                              ),
+                                              trailing:
+                                                  token?['editable'] == true
+                                                  ? PopupMenuButton<String>(
+                                                      tooltip: '分组操作',
+                                                      enabled:
+                                                          !busy && !editing,
+                                                      itemBuilder: (_) => [
+                                                        const PopupMenuItem(
+                                                          value: 'rename',
+                                                          child: Text('重命名'),
+                                                        ),
+                                                      ],
+                                                      onSelected: (_) =>
+                                                          createItem(
+                                                            'rename_group',
+                                                            group: group,
+                                                          ),
+                                                      iconSize: 16,
+                                                    )
+                                                  : null,
+                                              onLongPress:
+                                                  token?['editable'] == true &&
+                                                      !busy
+                                                  ? () => createItem(
+                                                      'rename_group',
+                                                      group: group,
+                                                    )
+                                                  : null,
+                                            ),
+                                          if (groups.length < groupTotal)
+                                            TextButton(
+                                              onPressed: () =>
+                                                  loadGroups(more: true),
+                                              child: const Text('更多分组'),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                    if (token?['editable'] == true)
+                                      TextButton.icon(
+                                        key: const Key('new-group'),
+                                        onPressed: busy || editing
+                                            ? null
+                                            : () => createItem('create_group'),
+                                        icon: const Icon(
+                                          Icons.create_new_folder_outlined,
+                                        ),
+                                        label: const Text('新建分组'),
+                                      ),
+                                    Text(
+                                      token?['editable'] == true
+                                          ? (dirty ? '未保存修改已安全保留' : '手动保存 · ⌘S')
+                                          : '此格式暂为只读',
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const VerticalDivider(width: 1),
+                            SizedBox(
+                              width: 340,
+                              child: Column(
+                                children: [
+                                  Padding(
+                                    padding: const EdgeInsets.all(16),
+                                    child: TextField(
+                                      key: const Key('filter'),
+                                      controller: filter,
+                                      onChanged: searchChanged,
+                                      decoration: const InputDecoration(
+                                        prefixIcon: Icon(Icons.search),
+                                        hintText: '搜索全部条目',
+                                        border: OutlineInputBorder(),
+                                      ),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: entries.isEmpty
+                                        ? const Center(child: Text('没有匹配的条目'))
+                                        : ListView.builder(
+                                            itemCount: entries.length,
+                                            itemBuilder: (context, index) {
+                                              final entry = entries[index];
+                                              return ListTile(
+                                                key: Key('entry-$index'),
+                                                selected:
+                                                    selected == entry['id'],
+                                                leading: const Icon(
+                                                  Icons.key_outlined,
+                                                ),
+                                                title: Text(
+                                                  entry['title'] as String? ??
+                                                      '受保护的标题',
+                                                ),
+                                                subtitle: Text(
+                                                  entry['username']
+                                                          as String? ??
+                                                      '受保护的用户名',
+                                                ),
+                                                onTap: () => selectEntry(entry),
+                                              );
+                                            },
+                                          ),
+                                  ),
+                                  Row(
+                                    children: [
+                                      IconButton(
+                                        onPressed: offset > 0
+                                            ? () => page(offset - 100)
+                                            : null,
+                                        icon: const Icon(Icons.chevron_left),
+                                      ),
+                                      Expanded(
+                                        child: Text(
+                                          '$total 个条目',
+                                          textAlign: TextAlign.center,
+                                        ),
+                                      ),
+                                      IconButton(
+                                        onPressed:
+                                            offset + entries.length < total
+                                            ? () => page(offset + 100)
+                                            : null,
+                                        icon: const Icon(Icons.chevron_right),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const VerticalDivider(width: 1),
+                            Expanded(child: detailPanel()),
+                          ],
+                        )
+                      : Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 400),
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.lock_outline, size: 56),
+                                  const SizedBox(height: 20),
+                                  Text(
+                                    name == null ? '你的密码，安心收好' : '解锁密码库',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .headlineSmall,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  if (name == null)
+                                    const Text('打开本地密码库，查看和使用你的凭据。')
+                                  else ...[
+                                    Text(name!, maxLines: 2),
+                                    const SizedBox(height: 20),
+                                    if (usePassword)
+                                      TextField(
+                                        key: const Key('password'),
+                                        controller: password,
+                                        obscureText: true,
+                                        enableSuggestions: false,
+                                        autocorrect: false,
+                                        onSubmitted: (_) {
+                                          if (!busy) unlock();
+                                        },
+                                        decoration: const InputDecoration(
+                                          labelText: '主密码',
+                                          border: OutlineInputBorder(),
+                                        ),
+                                      ),
+                                    const SizedBox(height: 8),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: TextButton.icon(
+                                            onPressed: busy
+                                                ? null
+                                                : chooseKeyfile,
+                                            icon: const Icon(
+                                              Icons.description_outlined,
+                                            ),
+                                            label: Text(
+                                              keyfile ?? '选择密钥文件',
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                        ),
+                                        if (keyfile != null)
+                                          IconButton(
+                                            tooltip: '移除密钥文件',
+                                            onPressed: busy
+                                                ? null
+                                                : () async {
+                                                    await coreChannel
+                                                        .invokeMethod<void>(
+                                                          'clearKeyfile',
+                                                        );
+                                                    if (mounted)
+                                                      setState(() {
+                                                        keyfile = null;
+                                                        usePassword = true;
+                                                      });
+                                                  },
+                                            icon: const Icon(Icons.close),
+                                          ),
+                                      ],
+                                    ),
+                                    if (keyfile != null)
+                                      CheckboxListTile(
+                                        contentPadding: EdgeInsets.zero,
+                                        title: const Text('同时使用主密码'),
+                                        value: usePassword,
+                                        onChanged: busy
+                                            ? null
+                                            : (value) => setState(() {
+                                                usePassword = value ?? true;
+                                                password.clear();
+                                              }),
+                                      ),
+                                    const SizedBox(height: 16),
+                                    SizedBox(
+                                      width: double.infinity,
+                                      child: FilledButton(
+                                        key: const Key('unlock'),
+                                        onPressed: busy ? null : unlock,
+                                        child: Text(busy ? '正在解锁…' : '解锁'),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

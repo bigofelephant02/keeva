@@ -1,0 +1,92 @@
+{
+  "date": "2026-10-22",
+  "synthetic_only": true,
+  "foundation": {
+    "status": "passed",
+    "exit_code": 0,
+    "log": "target/f2-permission-revocation-foundation-verified.log",
+    "log_sha256": "0d71aa29b062dd49d26b992f229cc10d8f525becd5a22cde05636a27ebbf6805",
+    "default_rust_total": 81,
+    "application": 43,
+    "kdbx": 37,
+    "native": 1,
+    "development_kdbx": 45,
+    "storage": 18,
+    "vendor_directed": 14,
+    "isolated_bridge": 2,
+    "storage_sigkill_points": 32,
+    "core_native_cancel_points": 36,
+    "fmt_clippy_release": "passed",
+    "swift_6_warnings_as_errors": "passed",
+    "static_dynamic_abi": 5
+  },
+  "new_coverage": {
+    "read_denial_cases": 2,
+    "read_cases": [
+      "injected security scope refusal after real Core cached unlock",
+      "actual chmod000 on private synthetic file after real Core cached unlock"
+    ],
+    "write_directory_cases": 3,
+    "write_directory_denials": [
+      "actual directory open",
+      "actual stage openat",
+      "actual renameat under publication fence"
+    ],
+    "core_save_denial_regrant_cases": 4,
+    "core_save_combinations": "injected scope/actual directory open refusal x Dirty/Prepared",
+    "assertions": [
+      "synchronous once-only observer after IO/scope cleanup",
+      "read Core cached source/session invalidation",
+      "old capability remains revoked after permission restored",
+      "different capability/new grant survives after OS permission restored",
+      "source bytes unchanged on pre-IO denial",
+      "Core ReopenRequired without candidate / Uncertain with candidate",
+      "fresh grant reconciliation preserves Dirty then prepare/save/backup/reopen",
+      "known post-publication status9 remains higher priority than revocation"
+    ]
+  },
+  "prior_failed_runs": [
+    {
+      "log": "target/f2-permission-revocation-foundation.log",
+      "reason": "new chmod test changed ctime before unchanged-observation assertion; reordered harness"
+    },
+    {
+      "log": "target/f2-permission-revocation-foundation-final.log",
+      "reason": "new test expected Uncertain for Dirty without candidate; corrected to existing ReopenRequired contract"
+    },
+    {
+      "log": "target/f2-permission-revocation-foundation-diagnostic.log",
+      "reason": "safe harness line diagnostic identified same state assertion"
+    }
+  ],
+  "source_sha256": {
+    "native/apple/FileAccess.swift": "afca01ca976139c9018879c2eb7826164fb7fe65462d4aac9ed8798575fcf235",
+    "native/apple/WriteDirectoryAccess.swift": "48f7bab534940cf5e7d5956e2a14d1412c752aa6e9051bf6c96db5dd17515215",
+    "native/apple/ReadSourceBinding.swift": "fc851e5f565ae0e373880aed45b3ea46eb73f8e350709156a8fcc854a96b5e60",
+    "foundation/fixture_bridge/WriteTransactionBinding.swift": "f352656cc79bc87bbe0f89370363538e95065ea5851f868b74216fc103e4404c",
+    "foundation/harness/file_access_smoke.swift": "19c3bfe46f22138c3d34aeb693dee0d0fd304be1202b5b42f78b43083425d6bf",
+    "foundation/harness/write_directory_smoke.swift": "b6aa9c05232a9452b56b8e60d99ee4ee25863e99f301db0ef0a55ddc60b9ff02",
+    "foundation/harness/core_save_smoke.swift": "8cde794a254d2087ef6c9cfd3c2febac849568b03b178c2ffb777691377fabc2",
+    "scripts/verify_foundation.py": "a4cb093f558ffec8ffce6717300a5132ddbdb08d0fa112ede71eddfb902d5432"
+  },
+  "product": {
+    "native_abi": 5,
+    "developer_bridge_abi": 2,
+    "writer_in_default_graph": false,
+    "test_debug_entrypoints_added": false,
+    "real_user_vault_access": false,
+    "user_window_operated": false,
+    "sandbox_or_tcc_this_slice": "not exercised"
+  },
+  "not_rerun": [
+    "independent-client edited preservation matrix (codec/format unchanged)",
+    "CLI resource sample matrix",
+    "actual App Sandbox"
+  ],
+  "pending": [
+    "precise permission propagation from Rust storage syscalls after Native lease acquisition",
+    "active OS/TCC permission change observation and File Provider/network-volume coverage",
+    "production save/recovery interaction and qualification",
+    "physical power loss/security/GUI-extension performance audit"
+  ]
+}

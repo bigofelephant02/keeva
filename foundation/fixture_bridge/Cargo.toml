@@ -1,0 +1,25 @@
+[package]
+name = "keeplune_fixture_bridge"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+publish = false
+
+# Intentionally separate: never linked by the app or product vault_native.
+[workspace]
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+libc = "0.2"
+vault_storage = { path = "../../crates/vault_storage", features = ["dev-fixtures"] }
+vault_domain = { path = "../../crates/vault_domain" }
+vault_application = { path = "../../crates/vault_application", features = ["dev-fixtures"] }
+vault_kdbx = { path = "../../crates/vault_kdbx", features = ["dev-fixtures"] }
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[patch.crates-io]
+keepass = { path = "../../vendor/keepass" }

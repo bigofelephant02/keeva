@@ -1,0 +1,597 @@
+use super::*;
+pub(super) struct EncodedCandidate {
+    encrypted: Vec<u8>,
+    replacement: Option<Box<dyn crate::VaultDocument>>,
+}
+impl EncodedCandidate {
+    pub(super) fn plain(encrypted: Vec<u8>) -> Self {
+        Self {
+            encrypted,
+            replacement: None,
+        }
+    }
+}
+
+impl CoreHost {
+    pub fn edit_title(
+        &self,
+        token: SessionToken,
+        id: u64,
+        entry: &str,
+        title: &str,
+    ) -> Result<(), CoreError> {
+        if entry.len() > 256 || title.len() > 4096 {
+            return Err(CoreError::ResourceLimit);
+        }
+        {
+            let state = self.state()?;
+            if !matches!(
+                binding(&state, id, token)?.phase,
+                SavePhase::Clean | SavePhase::Dirty
+            ) {
+                return Err(CoreError::Conflict);
+            }
+        }
+        let document = self.document(token)?;
+        let mut model = document.lock().map_err(|_| CoreError::Internal)?;
+        let mut state = self.state()?;
+        if !matches!(
+            binding(&state, id, token)?.phase,
+            SavePhase::Clean | SavePhase::Dirty
+        ) {
+            return Err(CoreError::Conflict);
+        }
+        Self::check_document(&state, token, &document)?;
+        if binding(&state, id, token)?.recovery.is_some() {
+            return Err(CoreError::Conflict);
+        }
+        let revision = session(&state, token)?
+            .revision
+            .checked_add(1)
+            .ok_or(CoreError::ResourceLimit)?;
+        model.edit_title(entry, title)?;
+        state
+            .sessions
+            .get_mut(&token.handle)
+            .ok_or(CoreError::InvalidHandle)?
+            .revision = revision;
+        let binding = state
+            .saves
+            .bindings
+            .get_mut(&id)
+            .ok_or(CoreError::InvalidHandle)?;
+        binding.revision = revision;
+        binding.phase = SavePhase::Dirty;
+        state.changed()
+    }
+    /// Encode off the host mutex; credentials are borrowed only for this call.
+    pub fn save_prepare(
+        &self,
+        token: SessionToken,
+        id: u64,
+        credentials: UnlockCredentials<'_>,
+    ) -> Result<SavePlan, CoreError> {
+        self.prepare_using(token, id, false, None, |model| {
+            let state = self.state()?;
+            if binding(&state, id, token)?.recovery.is_some() {
+                return Err(CoreError::Conflict);
+            }
+            drop(state);
+            model.encode(credentials).map(EncodedCandidate::plain)
+        })
+    }
+    /// Formal session-key encoder: no caller credentials retained by the ledger.
+    #[cfg(feature = "local-write")]
+    pub fn save_prepare_session(
+        &self,
+        token: SessionToken,
+        id: u64,
+    ) -> Result<SavePlan, CoreError> {
+        self.prepare_using(token, id, false, None, |model| {
+            let state = self.state()?;
+            if binding(&state, id, token)?.recovery.is_some() {
+                return Err(CoreError::Conflict);
+            }
+            drop(state);
+            model.encode_session().map(EncodedCandidate::plain)
+        })
+    }
+    /// Atomically accept an edit only together with a validated encrypted
+    /// candidate. Original model/revision survive every staging failure.
+    #[cfg(feature = "local-write")]
+    pub fn edit_prepare(
+        &self,
+        token: SessionToken,
+        id: u64,
+        entry: &str,
+        fields: &[vault_domain::FieldEdit],
+    ) -> Result<SavePlan, CoreError> {
+        if entry.len() > 256 || fields.is_empty() || fields.len() > 256 {
+            return Err(CoreError::InvalidArgument);
+        }
+        self.prepare_using(token, id, true, None, |model| {
+            let staged = model.stage_edit(entry, fields)?;
+            Ok(EncodedCandidate {
+                encrypted: staged.encrypted,
+                replacement: Some(staged.document),
+            })
+        })
+    }
+    /// Accept the edit only after the trusted recovery port durably persists and
+    /// checks the candidate. Lock/revoke/shutdown never wait for this bulk IO.
+    #[cfg(feature = "local-write")]
+    pub fn edit_prepare_recoverable(
+        &self,
+        token: SessionToken,
+        id: u64,
+        entry: &str,
+        fields: &[vault_domain::FieldEdit],
+        source: RecoveryId,
+        store: &dyn RecoveryStore,
+    ) -> Result<SavePlan, CoreError> {
+        if entry.len() > 256 || fields.is_empty() || fields.len() > 256 {
+            return Err(CoreError::InvalidArgument);
+        }
+        self.prepare_using(
+            token,
+            id,
+            true,
+            Some(RecoveryTarget { id: source, store }),
+            |model| {
+                let staged = model.stage_edit(entry, fields)?;
+                Ok(EncodedCandidate {
+                    encrypted: staged.encrypted,
+                    replacement: Some(staged.document),
+                })
+            },
+        )
+    }
+    /// Structure changes use the same durable acceptance/lifecycle transaction.
+    #[cfg(feature = "local-write")]
+    pub fn mutate_recoverable(
+        &self,
+        token: SessionToken,
+        id: u64,
+        mutation: vault_domain::VaultMutation<'_>,
+        source: RecoveryId,
+        store: &dyn RecoveryStore,
+    ) -> Result<SavePlan, CoreError> {
+        self.prepare_using(
+            token,
+            id,
+            true,
+            Some(RecoveryTarget { id: source, store }),
+            |model| {
+                let staged = model.stage_mutation(mutation)?;
+                Ok(EncodedCandidate {
+                    encrypted: staged.encrypted,
+                    replacement: Some(staged.document),
+                })
+            },
+        )
+    }
+    pub(super) fn prepare_using(
+        &self,
+        token: SessionToken,
+        id: u64,
+        editing: bool,
+        recovery: Option<RecoveryTarget<'_>>,
+        encode: impl FnOnce(&dyn crate::VaultDocument) -> Result<EncodedCandidate, CoreError>,
+    ) -> Result<SavePlan, CoreError> {
+        let document = self.document(token)?;
+        let (ticket, expected, reservation, original_phase, next_revision) = {
+            let mut state = self.state()?;
+            Self::check_document(&state, token, &document)?;
+            let current = binding(&state, id, token)?;
+            if current.phase != SavePhase::Dirty && !(editing && current.phase == SavePhase::Clean)
+            {
+                return Err(CoreError::Conflict);
+            }
+            if editing
+                && current
+                    .recovery
+                    .is_some_and(|(id, _)| recovery.as_ref().is_none_or(|r| r.id != id))
+            {
+                return Err(CoreError::Conflict);
+            }
+            let original_phase = current.phase;
+            let next_revision = if editing {
+                Some(
+                    current
+                        .revision
+                        .checked_add(1)
+                        .ok_or(CoreError::ResourceLimit)?,
+                )
+            } else {
+                None
+            };
+            if state.encoders_in_flight >= 4
+                || state.saves.attempts.len() >= 64
+                || state
+                    .saves
+                    .bindings
+                    .values()
+                    .filter(|b| {
+                        matches!(
+                            b.phase,
+                            SavePhase::Encoding | SavePhase::Prepared | SavePhase::Saving
+                        )
+                    })
+                    .count()
+                    >= 4
+            {
+                return Err(CoreError::ResourceLimit);
+            }
+            // Reserve the maximum permitted output and plan metadata BEFORE
+            // expensive encode work. No ticket/phase changes on quota refusal.
+            let reservation = self
+                .plan_budget
+                .reserve(plan_budget::MAX_RESERVATION)
+                .map_err(|_| CoreError::ResourceLimit)?;
+            let ticket = SaveTicket {
+                binding: id,
+                attempt: allocate_handle()?,
+                token,
+                generation: state.generation,
+                authority: current.authority,
+                source_epoch: current.source_epoch,
+                revision: current.revision,
+            };
+            let base = current.base;
+            let version = current.version;
+            state.saves.attempts.insert(
+                ticket.attempt,
+                Attempt {
+                    ticket,
+                    base,
+                    candidate: None,
+                },
+            );
+            let binding = state
+                .saves
+                .bindings
+                .get_mut(&id)
+                .ok_or(CoreError::InvalidHandle)?;
+            binding.attempt = Some(ticket.attempt);
+            binding.phase = SavePhase::Encoding;
+            state.changed()?;
+            state.encoders_in_flight += 1;
+            (ticket, version, reservation, original_phase, next_revision)
+        };
+        let permit = EncoderPermit(self);
+        let encoded = document
+            .lock()
+            .map_err(|_| CoreError::Internal)
+            .and_then(|model| encode(model.as_ref()))
+            .and_then(|candidate| {
+                let EncodedCandidate {
+                    encrypted: bytes,
+                    replacement,
+                } = candidate;
+                // Owning wrapper fixes destruction order on every error path.
+                let mut plan = SavePlan {
+                    ticket,
+                    expected,
+                    encrypted: bytes,
+                    _plan_bytes: reservation,
+                };
+                if plan.encrypted.len() > MAX_SNAPSHOT_BYTES
+                    || plan.encrypted.capacity() > MAX_SNAPSHOT_BYTES
+                {
+                    return Err(CoreError::ResourceLimit);
+                }
+                let identity = EncryptedIdentity::of(plan.encrypted());
+                let actual = plan
+                    .encrypted
+                    .capacity()
+                    .checked_add(std::mem::size_of::<SavePlan>())
+                    .ok_or(CoreError::ResourceLimit)?;
+                plan._plan_bytes
+                    .shrink_to(actual)
+                    .map_err(|_| CoreError::Internal)?;
+                if let Some(recovery) = &recovery {
+                    let (base, previous) = {
+                        let state = self.state()?;
+                        let record = attempt(&state, ticket)?;
+                        let binding = binding(&state, id, token)?;
+                        (record.base, binding.recovery.map(|(_, identity)| identity))
+                    };
+                    let draft = RecoveryDraft {
+                        source: recovery.id,
+                        base,
+                        previous,
+                        revision: next_revision.ok_or(CoreError::Internal)?,
+                        encrypted: plan.encrypted(),
+                    };
+                    recovery
+                        .store
+                        .persist(draft, &RecoveryPublication { host: self, ticket })
+                        .map_err(|error| match error {
+                            StorageError::Conflict => CoreError::Conflict,
+                            StorageError::ResourceLimit => CoreError::ResourceLimit,
+                            _ => CoreError::Internal,
+                        })?;
+                }
+                Ok((plan, identity, replacement))
+            });
+        drop(permit);
+        let mut state = self.state()?;
+        let record = attempt(&state, ticket)?;
+        let (mut plan, identity, replacement) = match encoded {
+            Ok(value) if value.1 != record.base => value,
+            outcome => {
+                state.saves.attempts.remove(&ticket.attempt);
+                let binding = state
+                    .saves
+                    .bindings
+                    .get_mut(&id)
+                    .ok_or(CoreError::InvalidHandle)?;
+                binding.attempt = None;
+                binding.phase = original_phase;
+                state.changed()?;
+                return Err(outcome.err().unwrap_or(CoreError::InvalidDatabase));
+            }
+        };
+        if let Some(replacement) = replacement {
+            let revision = next_revision.ok_or(CoreError::Internal)?;
+            let session = state
+                .sessions
+                .get_mut(&token.handle)
+                .ok_or(CoreError::StaleEpoch)?;
+            session.document = Some(std::sync::Arc::new(std::sync::Mutex::new(replacement)));
+            session.revision = revision;
+            let binding = state
+                .saves
+                .bindings
+                .get_mut(&id)
+                .ok_or(CoreError::StaleEpoch)?;
+            binding.revision = revision;
+            if let Some(recovery) = &recovery {
+                binding.recovery = Some((recovery.id, identity));
+            }
+            plan.ticket.revision = revision;
+        }
+        let record = state
+            .saves
+            .attempts
+            .get_mut(&ticket.attempt)
+            .ok_or(CoreError::StaleEpoch)?;
+        record.ticket = plan.ticket;
+        record.candidate = Some(identity);
+        state
+            .saves
+            .bindings
+            .get_mut(&id)
+            .ok_or(CoreError::InvalidHandle)?
+            .phase = SavePhase::Prepared;
+        state.changed()?;
+        Ok(plan)
+    }
+    pub fn save_cancel_prepared(&self, ticket: SaveTicket) -> Result<(), CoreError> {
+        let mut state = self.state()?;
+        attempt(&state, ticket)?;
+        let binding = state
+            .saves
+            .bindings
+            .get_mut(&ticket.binding)
+            .ok_or(CoreError::InvalidHandle)?;
+        if binding.phase != SavePhase::Prepared {
+            return Err(CoreError::Conflict);
+        }
+        binding.phase = SavePhase::Dirty;
+        binding.attempt = None;
+        state.saves.attempts.remove(&ticket.attempt);
+        state.changed()
+    }
+    pub fn save_begin(&self, ticket: SaveTicket) -> Result<(), CoreError> {
+        let mut state = self.state()?;
+        attempt(&state, ticket)?;
+        let binding = state
+            .saves
+            .bindings
+            .get_mut(&ticket.binding)
+            .ok_or(CoreError::InvalidHandle)?;
+        if binding.phase != SavePhase::Prepared {
+            return Err(CoreError::Conflict);
+        }
+        binding.phase = SavePhase::Saving;
+        state.changed()
+    }
+    /// ONLY a synchronous native fence around a sealed namespace syscall.
+    /// Acquire Core first, Native grant second. No IO/hash/sync/registry/Core
+    /// reentry inside action. Native revoke observers run outside grant mutex.
+    pub fn save_publication<T>(
+        &self,
+        ticket: SaveTicket,
+        action: impl FnOnce() -> T,
+    ) -> Result<T, CoreError> {
+        let state = self.state()?;
+        attempt(&state, ticket)?;
+        if state
+            .saves
+            .bindings
+            .get(&ticket.binding)
+            .ok_or(CoreError::InvalidHandle)?
+            .phase
+            != SavePhase::Saving
+        {
+            return Err(CoreError::Conflict);
+        }
+        let result = action();
+        drop(state);
+        Ok(result)
+    }
+    pub fn save_complete(
+        &self,
+        ticket: SaveTicket,
+        outcome: CommitOutcome,
+    ) -> Result<SaveStatus, CoreError> {
+        let identity = match &outcome {
+            CommitOutcome::Committed(snapshot) if snapshot.bytes.len() <= MAX_SNAPSHOT_BYTES => {
+                Some(EncryptedIdentity::of(&snapshot.bytes))
+            }
+            _ => None,
+        };
+        let mut state = self.state()?;
+        let record = attempt(&state, ticket)?;
+        if state
+            .saves
+            .bindings
+            .get(&ticket.binding)
+            .ok_or(CoreError::InvalidHandle)?
+            .phase
+            != SavePhase::Saving
+        {
+            return Err(CoreError::Conflict);
+        }
+        let phase = match outcome {
+            CommitOutcome::Committed(snapshot)
+                if identity == record.candidate
+                    && identity.is_some()
+                    && snapshot.version.0 != 0 =>
+            {
+                let version = snapshot.version;
+                let observed = identity.ok_or(CoreError::Internal)?;
+                match publish_source_snapshot(
+                    &mut state,
+                    ticket.source_epoch.map(|source| source.0),
+                    Some(ticket.token),
+                    snapshot,
+                ) {
+                    Ok(source_epoch) => {
+                        let binding = state
+                            .saves
+                            .bindings
+                            .get_mut(&ticket.binding)
+                            .ok_or(CoreError::InvalidHandle)?;
+                        binding.base = observed;
+                        binding.version = version;
+                        binding.saved_revision = ticket.revision;
+                        binding.attempt = None;
+                        binding.source_epoch = source_epoch;
+                        let session = state
+                            .sessions
+                            .get_mut(&ticket.token.handle)
+                            .ok_or(CoreError::InvalidHandle)?;
+                        session.encrypted_identity = observed;
+                        session.saved_revision = ticket.revision;
+                        state.saves.attempts.remove(&ticket.attempt);
+                        SavePhase::Clean
+                    }
+                    Err(_) => {
+                        invalidate_source_cache(
+                            &mut state,
+                            ticket.source_epoch.map(|source| source.0),
+                        );
+                        SavePhase::Uncertain
+                    }
+                }
+            }
+            CommitOutcome::Committed(_) | CommitOutcome::Failed(StorageError::CommitUncertain) => {
+                SavePhase::Uncertain
+            }
+            CommitOutcome::Failed(StorageError::Conflict) => SavePhase::Conflict,
+            CommitOutcome::Failed(_) => SavePhase::RecoveryRequired,
+        };
+        state
+            .saves
+            .bindings
+            .get_mut(&ticket.binding)
+            .ok_or(CoreError::InvalidHandle)?
+            .phase = phase;
+        state.changed()?;
+        state.saves.status(ticket.binding)
+    }
+    /// Call only AFTER Native has explicitly reconciled sidecars and re-read the
+    /// actual file in fresh authority. A Clean journal alone is insufficient.
+    pub fn save_reconcile(
+        &self,
+        id: u64,
+        attempt_id: u64,
+        observed: &EncryptedSnapshot,
+    ) -> Result<SaveResolution, CoreError> {
+        if observed.bytes.len() > MAX_SNAPSHOT_BYTES {
+            return Err(CoreError::ResourceLimit);
+        }
+        let identity = EncryptedIdentity::of(&observed.bytes);
+        let snapshot = EncryptedSnapshot {
+            bytes: observed.bytes.clone(),
+            version: observed.version,
+        };
+        let mut state = self.state()?;
+        let record = state
+            .saves
+            .attempts
+            .get(&attempt_id)
+            .copied()
+            .ok_or(CoreError::InvalidHandle)?;
+        if record.ticket.binding != id {
+            return Err(CoreError::InvalidHandle);
+        }
+        if state.saves.bindings.get(&id).is_some_and(|binding| {
+            binding.live
+                && matches!(
+                    binding.phase,
+                    SavePhase::Encoding | SavePhase::Prepared | SavePhase::Saving
+                )
+        }) {
+            return Err(CoreError::Conflict);
+        }
+        let resolution = if record.candidate == Some(identity) {
+            SaveResolution::CandidatePresent
+        } else if record.base == identity {
+            SaveResolution::OriginalPresent
+        } else {
+            return Err(CoreError::Conflict);
+        };
+        let live = attempt(&state, record.ticket).is_ok();
+        let model_live = session(&state, record.ticket.token)
+            .is_ok_and(|session| session.revision == record.ticket.revision);
+        let keep = model_live.then_some(record.ticket.token);
+        let updated_source = match publish_source_snapshot(
+            &mut state,
+            record.ticket.source_epoch.map(|source| source.0),
+            keep,
+            snapshot,
+        ) {
+            Ok(value) => value,
+            Err(_) => {
+                invalidate_source_cache(
+                    &mut state,
+                    record.ticket.source_epoch.map(|source| source.0),
+                );
+                state.changed()?;
+                return Err(CoreError::ResourceLimit);
+            }
+        };
+        let binding = state
+            .saves
+            .bindings
+            .get_mut(&id)
+            .ok_or(CoreError::InvalidHandle)?;
+        binding.base = identity;
+        binding.version = observed.version;
+        binding.attempt = None;
+        binding.phase = if !live {
+            SavePhase::ReopenRequired
+        } else if resolution == SaveResolution::CandidatePresent {
+            binding.saved_revision = record.ticket.revision;
+            SavePhase::Clean
+        } else {
+            SavePhase::Dirty
+        };
+        binding.source_epoch = updated_source;
+        if model_live && resolution == SaveResolution::CandidatePresent {
+            binding.saved_revision = record.ticket.revision;
+            let session = state
+                .sessions
+                .get_mut(&record.ticket.token.handle)
+                .ok_or(CoreError::InvalidHandle)?;
+            session.encrypted_identity = identity;
+            session.saved_revision = record.ticket.revision;
+        }
+        state.saves.attempts.remove(&attempt_id);
+        state.changed()?;
+        Ok(resolution)
+    }
+}

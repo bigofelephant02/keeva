@@ -1,0 +1,58 @@
+{
+  "date": "2026-10-21",
+  "scope": "F2 read-only Rust StorageProvider, ABI v3 and explicit native capability/source/session revocation; synthetic Foundation only",
+  "command": "KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml --offline' python3 scripts/verify_foundation.py",
+  "log": "target/f2-source-binding.log",
+  "log_sha256": "5c5457e8fd62150e160f09430d9aa240bcd4c429b9f06fdcfc040fd9a4e08ac4",
+  "status": "passed",
+  "abi_version": 3,
+  "verified": [
+    "Rust read-only StorageProvider capabilities; commit always refused",
+    "Rust-owned snapshot/version/ticket/session state; no URL/bookmark or foreign callback in Application",
+    "single-use/superseded/cancelled tickets and cross-host handles refused",
+    "source revoke/refresh, session lock, lock_all and shutdown revoke in-flight source unlock publication",
+    "accepted refresh invalidates predecessor sessions even with identical encrypted bytes",
+    "64 sources/4 pending source tickets/64 MiB cached encrypted snapshots; 32 MiB individual snapshots",
+    "C output zeroing, null-output/input failures, replayed ticket and unchanged numeric error mapping",
+    "Swift static/dynamic source password/keyfile/combined authentication through real C header",
+    "Swift grant revoke/revokeAll/shutdown and binding drop invalidate Rust sources/sessions",
+    "observer registration refuses an already revoked grant and cleans up source",
+    "paused native refresh: source/session revoked before IO resumes; late native bytes refused",
+    "concurrent repeated revocations wait for preceding Rust revocation callbacks",
+    "existing scope pairing, cross-process coordination/cancellation, symlink/FIFO and snapshot limits"
+  ],
+  "foundation_regression": {
+    "rust_default_tests": 34,
+    "application_tests": 12,
+    "kdbx_tests": 21,
+    "native_tests": 1,
+    "development_storage_tests": 9,
+    "vendor_tests": 3,
+    "sigkill_points": 16,
+    "fmt_clippy_release": "passed",
+    "swift_static_dynamic_abi_v3": "passed",
+    "swift6_file_binding_warnings_as_errors": "passed",
+    "production_native_excludes_dev_writer": true
+  },
+  "not_claimed": [
+    "new source binding rerun in App Sandbox; prior actual sandbox evidence covers direct-byte ABI path only",
+    "OS external permission removal/stale bookmarks automatically observed",
+    "host event subscription, automatic external file monitoring or UI recovery",
+    "production overwrite/commit API, write authorization, dirty state or product recovery",
+    "total process/KDF queue/decoded model memory bounds or interrupting running KDF",
+    "F2 full release, F3 signed Credential Provider, F4 Flutter/multiple Engine or M1 complete"
+  ],
+  "source_sha256": {
+    "crates/vault_application/src/lib.rs": "c69c9a693188e38e27e4a6f454629f6bff222aee307fcdd55379571786706ddd",
+    "crates/vault_application/src/source.rs": "c588c87baf6e0f23a0c0470d468e49373964666858cbcf7ffce6180546252e17",
+    "crates/vault_application/src/storage.rs": "7cfce37046b0811de50ca2468b8dccdbbc4abe0a75708c74181a6d2a6677e4cf",
+    "crates/vault_storage/src/fixture.rs": "4843d310a39c4b763eaf4a24e01fa5b13d32e03a7f5b70125ea14fa362462047",
+    "crates/vault_native/src/lib.rs": "913bb0cc3b6c899681bd0592ee8af2298f7f6971c499de413a55fb39d85c56c1",
+    "crates/vault_native/include/keeplune.h": "3a46e238e4d6e1b0ccd6b87f2c1b0448335d515506b38bffe48135579eb6c922",
+    "native/apple/FileAccess.swift": "42d34d26edef46e5a60cafe071c7189c601b9c0996dee776bb2fcc5ae3a24787",
+    "native/apple/ReadSourceBinding.swift": "fc851e5f565ae0e373880aed45b3ea46eb73f8e350709156a8fcc854a96b5e60",
+    "foundation/harness/native_smoke.swift": "a42f52acceca3e6f09c1ae66600e43ce7d00c16398c9f47711229a8f89b0fe1b",
+    "foundation/harness/file_access_smoke.swift": "768d3f39c9439db4df78b456df78a4066c50276117f93a503ec4b6d024a7d7c7",
+    "scripts/verify_foundation.py": "3f4c50899eb85331a54957f7b203c7ae839305a9c7e9dd76c9b82b2350de158c"
+  }
+}

@@ -1,0 +1,28 @@
+[package]
+name = "vault_native"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["rlib", "staticlib", "cdylib"]
+
+[features]
+# Product-only local write/recovery ABI; independently qualified before app use.
+copy-product = ["local-product", "vault_storage/copy-upgrade", "vault_kdbx/copy-upgrade"]
+local-product = ["dep:vault_storage", "vault_application/local-write", "vault_kdbx/local-write", "dep:serde", "dep:libc"]
+
+[dependencies]
+vault_storage = { path = "../vault_storage", features = ["recovery-store"], optional = true }
+serde = { workspace = true, optional = true }
+libc = { version = "0.2", optional = true }
+zeroize = "1"
+vault_domain.workspace = true
+vault_application.workspace = true
+vault_kdbx.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
+

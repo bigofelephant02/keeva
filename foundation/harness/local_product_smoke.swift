@@ -1,0 +1,482 @@
+import Foundation
+import Darwin
+import KeepluneNative
+
+private enum Failed: Error { case invariant(Int) }
+private func check(_ value: Bool, line: Int = #line) throws { if !value { throw Failed.invariant(line) } }
+private final class Scope: DirectoryWriteScopeBackend, @unchecked Sendable {
+    let url: URL
+    private let mutex = NSLock()
+    private var allowed = true
+    private var starts = 0, stops = 0
+    init(_ url: URL) { self.url = url }
+    func allow(_ value: Bool) { mutex.lock(); allowed = value; mutex.unlock() }
+    func resolveWrite(_ data: Data) throws -> (url: URL, stale: Bool) { (url, false) }
+    func startWrite(_ url: URL) -> Bool { mutex.lock(); defer { mutex.unlock() }; guard allowed else { return false }; starts += 1; return true }
+    func stopWrite(_ url: URL) { mutex.lock(); stops += 1; mutex.unlock() }
+    var balanced: Bool { mutex.lock(); defer { mutex.unlock() }; return starts == stops }
+}
+private func bookmark() throws -> DirectoryWriteBookmark { try .restore(Data("keeplune-directory-write-v1\0local-synthetic".utf8)) }
+private func directory() throws -> URL {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("keeplune-local-api-synthetic-" + UUID().uuidString)
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+    return root
+}
+private func source(_ host: UInt64, _ encrypted: Data) throws -> UInt64 {
+    var source: UInt64 = 0, version: UInt64 = 0, ticket = KlSourceReadTicket()
+    try check(kl_source_create(host, &source) == KL_OK)
+    try check(kl_source_read_begin(host, source, &ticket) == KL_OK)
+    let code = encrypted.withUnsafeBytes { kl_source_read_publish(host, ticket, $0.bindMemory(to: UInt8.self).baseAddress, $0.count, &version) }
+    try check(code == KL_OK); return source
+}
+private func host() throws -> UInt64 { var host: UInt64 = 0; try check(kl_host_create(&host) == KL_OK); return host }
+private func credentials(_ mode: Int) -> (Data?, Data?) {
+    (mode == 2 ? nil : Data((mode == 3 ? "" : "fixture-only").utf8), mode == 0 ? nil : Data(repeating: 7, count: 32))
+}
+private func unlock(_ host: UInt64, _ source: UInt64, _ mode: Int, editable: Bool = true) throws -> KlSessionToken {
+    let (p, k) = credentials(mode)
+    if editable { return try NativeLocalWriteBinding.unlockSource(host: host, source: source, password: p, keyfile: k) }
+    let password = p ?? Data(), keyfile = k ?? Data()
+    let flags = (p == nil ? 0 : UInt32(KL_CREDENTIAL_PASSWORD)) | (k == nil ? 0 : UInt32(KL_CREDENTIAL_KEY_FILE))
+    var token = KlSessionToken()
+    let code = password.withUnsafeBytes { pb in keyfile.withUnsafeBytes { kb in
+        if editable { return kl_local_source_unlock(host, source, p == nil ? nil : pb.bindMemory(to: UInt8.self).baseAddress, pb.count,
+            k == nil ? nil : kb.bindMemory(to: UInt8.self).baseAddress, kb.count, flags, &token) }
+        return kl_source_unlock(host, source, p == nil ? nil : pb.bindMemory(to: UInt8.self).baseAddress, pb.count,
+            k == nil ? nil : kb.bindMemory(to: UInt8.self).baseAddress, kb.count, flags, &token)
+    } }
+    try check(code == KL_OK); return token
+}
+private func entry(_ host: UInt64, _ token: KlSessionToken) throws -> String {
+    var bytes = [UInt8](repeating: 0, count: 64 * 1024), count = 0
+    let code = bytes.withUnsafeMutableBufferPointer { kl_entries_page(host, token, 0, 1, $0.baseAddress, $0.count, &count) }
+    try check(code == KL_OK)
+    let object = try JSONSerialization.jsonObject(with: Data(bytes.prefix(count))) as? [String: Any]
+    guard let entries = object?["entries"] as? [[String: Any]], let id = entries.first?["id"] as? String else { throw Failed.invariant(#line) }
+    return id
+}
+private func title(_ host: UInt64, _ token: KlSessionToken, _ entry: String) throws -> String {
+    var bytes = [UInt8](repeating: 0, count: 64 * 1024), count = 0
+    defer { _ = bytes.withUnsafeMutableBytes { $0.initializeMemory(as: UInt8.self, repeating: 0) } }
+    let id = Array(entry.utf8), field = Array("Title".utf8)
+    let code = id.withUnsafeBufferPointer { id in field.withUnsafeBufferPointer { name in bytes.withUnsafeMutableBufferPointer {
+        kl_entry_field(host, token, id.baseAddress, id.count, name.baseAddress, name.count, $0.baseAddress, $0.count, &count)
+    } } }
+    try check(code == KL_OK)
+    guard let object = try JSONSerialization.jsonObject(with: Data(bytes.prefix(count))) as? [String: Any], let value = object["value"] as? String else { throw Failed.invariant(#line) }
+    return value
+}
+private func fields(_ value: String) throws -> Data { try JSONSerialization.data(withJSONObject: [["name": "Title", "value": value, "protected": NSNull()]]) }
+private func probe(_ access: NativeWriteDirectoryAccess, _ cap: WriteDirectoryCapability, _ id: Data, _ original: Data) throws -> UInt32 {
+    var value: UInt32 = 0
+    let code = try access.withDirectory(cap) { lease in try withLocalDirectoryScope(lease) { scope in
+        id.withUnsafeBytes { identity in original.withUnsafeBytes { bytes in
+            kl_local_recovery_probe(scope, identity.bindMemory(to: UInt8.self).baseAddress, bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count, &value)
+        } }
+    } }
+    try check(code == KL_OK); return value
+}
+private func writable(_ host: UInt64, _ token: KlSessionToken) throws -> Bool {
+    var bytes = [UInt8](repeating: 0, count: 4096), count = 0
+    let code = bytes.withUnsafeMutableBufferPointer { kl_session_write_status(host, token, $0.baseAddress, $0.count, &count) }
+    try check(code == KL_OK)
+    guard let object = try JSONSerialization.jsonObject(with: Data(bytes.prefix(count))) as? [String: Any], let flag = object["can_save"] as? Bool else { throw Failed.invariant(#line) }
+    return flag
+}
+private func roundtrip(_ original: Data, _ mode: Int) throws {
+    let root = try directory(), recoveryRoot = try directory()
+    defer { try? FileManager.default.removeItem(at: root); try? FileManager.default.removeItem(at: recoveryRoot) }
+    let name = "合成 密码🌙.KDBX", file = root.appendingPathComponent("合成 密码🌙.KDBX")
+    try original.write(to: file, options: .withoutOverwriting)
+    let vScope = Scope(root)
+    let vAccess = NativeWriteDirectoryAccess(backend: vScope)
+    // All four modes now use the actual private-container bootstrap and durable
+    // random source map, not an injected external-directory recovery backend.
+    var workspace: NativeRecoveryWorkspace? = try .open(applicationSupport: recoveryRoot, applicationIdentifier: "dev.keeplune.synthetic-local")
+    var rAccess = workspace!.recoveryAccess, r = workspace!.recovery
+    let identity = try workspace!.sourceIdentity(forVaultAt: file)
+    defer { vAccess.shutdown(); rAccess.shutdown() }
+    let v = try vAccess.openBookmark(bookmark())
+    var firstHost = try host()
+    let firstSource = try source(firstHost, original), token = try unlock(firstHost, firstSource, mode)
+    try check(!writable(firstHost, token))
+    let readToken = try unlock(firstHost, firstSource, mode, editable: false)
+    try check(!writable(firstHost, readToken))
+    do {
+        _ = try NativeLocalWriteBinding(host: firstHost, token: readToken, name: name, sourceID: identity, vaultAccess: vAccess, vault: v, recoveryAccess: rAccess, recovery: r)
+        throw Failed.invariant(#line)
+    } catch let failure as NativeCoreFailure { try check(failure.status == KL_UNSUPPORTED_FORMAT) }
+    try check(kl_session_close(firstHost, readToken.handle) == KL_OK)
+    let id = try entry(firstHost, token)
+    var binding: NativeLocalWriteBinding? = try NativeLocalWriteBinding(host: firstHost, token: token, name: name, sourceID: identity, vaultAccess: vAccess, vault: v, recoveryAccess: rAccess, recovery: r)
+    try check(writable(firstHost, token))
+    try check(binding!.acceptsSession(handle: token.handle, epoch: token.epoch))
+    try check(!binding!.acceptsSession(handle: token.handle, epoch: token.epoch + 1))
+    try check(!binding!.acceptsSession(handle: readToken.handle, epoch: readToken.epoch))
+    try check(binding!.state().phase == 0 && probe(rAccess, r, identity, original) == 0)
+    try binding!.edit(entry: id, fields: fields("synthetic-first"))
+    try check(binding!.state().phase == 1 && binding!.state().revision == 1)
+    try check(Data(contentsOf: file) == original && probe(rAccess, r, identity, original) == 1)
+    try check(kl_host_lock_all(firstHost) == KL_OK)
+    binding = nil
+    try check(kl_host_destroy(firstHost) == KL_OK)
+    firstHost = 0
+    rAccess.shutdown(); workspace = nil
+    workspace = try .open(applicationSupport: recoveryRoot, applicationIdentifier: "dev.keeplune.synthetic-local")
+    try check(workspace!.sourceIdentity(forVaultAt: file) == identity)
+    rAccess = workspace!.recoveryAccess; r = workspace!.recovery
+    let reopened = try host(); defer { _ = kl_host_destroy(reopened) }
+    let freshSource = try source(reopened, original), (password, keyfile) = credentials(mode)
+    do {
+        _ = try NativeLocalWriteBinding.restore(host: reopened, source: freshSource, name: name, sourceID: identity,
+            password: Data("synthetic-wrong".utf8), keyfile: keyfile, vaultAccess: vAccess, vault: v, recoveryAccess: rAccess, recovery: r)
+        throw Failed.invariant(#line)
+    } catch let failure as NativeCoreFailure { try check(failure.status == KL_AUTHENTICATION_FAILED) }
+    let (restored, freshToken) = try NativeLocalWriteBinding.restore(host: reopened, source: freshSource, name: name, sourceID: identity,
+        password: password, keyfile: keyfile, vaultAccess: vAccess, vault: v, recoveryAccess: rAccess, recovery: r)
+    try check(restored.state().phase == 1 && title(reopened, freshToken, id) == "synthetic-first")
+    try restored.edit(entry: id, fields: fields("synthetic-second"))
+    try restored.save()
+    try check(restored.state().phase == 0 && restored.state().saved_revision == 2)
+    let saved = try Data(contentsOf: file)
+    try check(saved != original && probe(rAccess, r, identity, saved) == 2)
+    let reader = try host(); defer { _ = kl_host_destroy(reader) }
+    let readSource = try source(reader, saved), read = try unlock(reader, readSource, mode, editable: false)
+    try check(title(reader, read, id) == "synthetic-second")
+    try check(vScope.balanced)
+}
+private func retirementAndFreshEdits(_ original: Data, _ mode: Int) throws {
+    let root = try directory(), support = try directory()
+    defer { try? FileManager.default.removeItem(at: root); try? FileManager.default.removeItem(at: support) }
+    let name = "合成 放弃.kdbx", file = root.appendingPathComponent("合成 放弃.kdbx")
+    try original.write(to: file)
+    let workspace = try NativeRecoveryWorkspace.open(applicationSupport: support, applicationIdentifier: "dev.keeplune.synthetic-retirement")
+    let identity = try workspace.sourceIdentity(forVaultAt: file)
+    let access = NativeWriteDirectoryAccess(backend: Scope(root))
+    defer { access.shutdown() }
+    let capability = try access.openBookmark(bookmark()), first = try host()
+    defer { _ = kl_host_destroy(first) }
+    let firstSource = try source(first, original), token = try unlock(first, firstSource, mode), id = try entry(first, token)
+    let binding = try NativeLocalWriteBinding(host: first, token: token, name: name, sourceID: identity,
+        vaultAccess: access, vault: capability, recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
+    let absent = try NativeLocalWriteBinding.inspectRecovery(sourceID: identity, observed: original,
+        access: workspace.recoveryAccess, capability: workspace.recovery)
+    try check(absent.disposition == 0)
+    do { try NativeLocalWriteBinding.retireRecovery(absent, access: workspace.recoveryAccess, capability: workspace.recovery); throw Failed.invariant(#line) }
+    catch let error as NativeCoreFailure { try check(error.status == KL_INVALID_ARGUMENT) }
+    try binding.edit(entry: id, fields: fields("synthetic-discard-first"))
+    let stale = try NativeLocalWriteBinding.inspectRecovery(sourceID: identity, observed: original,
+        access: workspace.recoveryAccess, capability: workspace.recovery)
+    try check(stale.disposition == 1)
+    try binding.edit(entry: id, fields: fields("synthetic-discard-second"))
+    do { try NativeLocalWriteBinding.retireRecovery(stale, access: workspace.recoveryAccess, capability: workspace.recovery); throw Failed.invariant(#line) }
+    catch let error as NativeCoreFailure { try check(error.status == KL_CONFLICT) }
+    let latest = try NativeLocalWriteBinding.inspectRecovery(sourceID: identity, observed: original,
+        access: workspace.recoveryAccess, capability: workspace.recovery)
+    try check(kl_host_lock_all(first) == KL_OK)
+    try NativeLocalWriteBinding.retireRecovery(latest, access: workspace.recoveryAccess, capability: workspace.recovery)
+    try NativeLocalWriteBinding.retireRecovery(latest, access: workspace.recoveryAccess, capability: workspace.recovery)
+    try check(probe(workspace.recoveryAccess, workspace.recovery, identity, original) == 0 && Data(contentsOf: file) == original)
+    let fresh = try host(); defer { _ = kl_host_destroy(fresh) }
+    let freshSource = try source(fresh, original), freshToken = try unlock(fresh, freshSource, mode), freshID = try entry(fresh, freshToken)
+    try check(title(fresh, freshToken, freshID) != "synthetic-discard-second")
+    let freshBinding = try NativeLocalWriteBinding(host: fresh, token: freshToken, name: name, sourceID: identity,
+        vaultAccess: access, vault: capability, recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
+    try freshBinding.edit(entry: freshID, fields: fields("synthetic-after-discard"))
+    do { try NativeLocalWriteBinding.retireRecovery(latest, access: workspace.recoveryAccess, capability: workspace.recovery); throw Failed.invariant(#line) }
+    catch let error as NativeCoreFailure { try check(error.status == KL_CONFLICT) }
+    try freshBinding.save()
+    try check(freshBinding.state().phase == 0 && title(fresh, freshToken, freshID) == "synthetic-after-discard")
+}
+private func permissionAndConflict(_ original: Data) throws {
+    for failureMode in 0...2 {
+        let recoveryDenied = failureMode == 1
+        let root = try directory(), recoveryRoot = try directory()
+        defer { _ = chmod(root.path, 0o700); _ = chmod(recoveryRoot.path, 0o700); try? FileManager.default.removeItem(at: root); try? FileManager.default.removeItem(at: recoveryRoot) }
+        let file = root.appendingPathComponent("vault.kdbx"); try original.write(to: file)
+        let vScope = Scope(root), rScope = Scope(recoveryRoot)
+        let vAccess = NativeWriteDirectoryAccess(backend: vScope), rAccess = NativeWriteDirectoryAccess(backend: rScope)
+        defer { vAccess.shutdown(); rAccess.shutdown() }
+        let v = try vAccess.openBookmark(bookmark()), r = try rAccess.openBookmark(bookmark()), identity = Data(repeating: 19, count: 32)
+        let host = try host(); defer { _ = kl_host_destroy(host) }
+        let source = try source(host, original), token = try unlock(host, source, 0), id = try entry(host, token)
+        let binding = try NativeLocalWriteBinding(host: host, token: token, name: "vault.kdbx", sourceID: identity, vaultAccess: vAccess, vault: v, recoveryAccess: rAccess, recovery: r)
+        let oldTitle = try title(host, token, id)
+        if recoveryDenied {
+            try check(chmod(recoveryRoot.path, 0o500) == 0)
+            do { try binding.edit(entry: id, fields: fields("refused")); throw Failed.invariant(#line) }
+            catch FileAccessFailure.permissionDenied {}
+            try check(title(host, token, id) == oldTitle && Data(contentsOf: file) == original)
+            try check(chmod(recoveryRoot.path, 0o700) == 0)
+        } else {
+            try binding.edit(entry: id, fields: fields("synthetic-dirty"))
+            if failureMode == 2 { try check(chmod(root.path, 0o500) == 0) } else { vScope.allow(false) }
+            do { try binding.save(); throw Failed.invariant(#line) }
+            catch FileAccessFailure.permissionDenied {}
+            try check(chmod(root.path, 0o700) == 0); vScope.allow(true)
+            try check(Data(contentsOf: file) == original)
+        }
+        try check(!writable(host, token))
+        let freshV = try vAccess.openBookmark(bookmark()), freshR = try rAccess.openBookmark(bookmark())
+        let fresh = try binding.reauthorized(vaultAccess: vAccess, vault: freshV, recoveryAccess: rAccess, recovery: freshR)
+        try check(writable(host, token))
+        try fresh.edit(entry: id, fields: fields("synthetic-retry"))
+        try fresh.save(); try check(fresh.state().phase == 0)
+        try check(vScope.balanced && rScope.balanced)
+    }
+}
+private final class Once: @unchecked Sendable {
+    private let lock = NSLock()
+    private var action: (@Sendable () -> Void)?
+    func arm(_ body: @escaping @Sendable () -> Void) { lock.lock(); action = body; lock.unlock() }
+    func fire() { lock.lock(); let body = action; action = nil; lock.unlock(); body?() }
+}
+private func postSaveRevocation(_ original: Data) throws {
+    let root = try directory(), recoveryRoot = try directory()
+    defer { try? FileManager.default.removeItem(at: root); try? FileManager.default.removeItem(at: recoveryRoot) }
+    let file = root.appendingPathComponent("vault.kdbx"); try original.write(to: file)
+    let hook = Once(), vScope = Scope(root), rScope = Scope(recoveryRoot)
+    let vAccess = NativeWriteDirectoryAccess(backend: vScope, afterAccess: { hook.fire() }), rAccess = NativeWriteDirectoryAccess(backend: rScope)
+    defer { vAccess.shutdown(); rAccess.shutdown() }
+    let v = try vAccess.openBookmark(bookmark()), r = try rAccess.openBookmark(bookmark()), identity = Data(repeating: 31, count: 32)
+    let host = try host(); defer { _ = kl_host_destroy(host) }
+    let source = try source(host, original), token = try unlock(host, source, 0), id = try entry(host, token)
+    let binding = try NativeLocalWriteBinding(host: host, token: token, name: "vault.kdbx", sourceID: identity, vaultAccess: vAccess, vault: v, recoveryAccess: rAccess, recovery: r)
+    try binding.edit(entry: id, fields: fields("synthetic-committed"))
+    hook.arm { vAccess.revoke(v) }
+    do { try binding.save(); throw Failed.invariant(#line) }
+    catch let failure as NativeCoreFailure { try check(failure.status == KL_COMMIT_UNCERTAIN) }
+    let saved = try Data(contentsOf: file)
+    try check(saved != original && probe(rAccess, r, identity, saved) == 2)
+    let freshV = try vAccess.openBookmark(bookmark())
+    let fresh = try binding.reauthorized(vaultAccess: vAccess, vault: freshV, recoveryAccess: rAccess, recovery: r)
+    try check(fresh.state().phase == 0 && fresh.state().saved_revision == 1)
+    try check(vScope.balanced && rScope.balanced)
+}
+private func postRetirementRevocation(_ original: Data) throws {
+    let root = try directory(), recoveryRoot = try directory()
+    defer { try? FileManager.default.removeItem(at: root); try? FileManager.default.removeItem(at: recoveryRoot) }
+    let file = root.appendingPathComponent("vault.kdbx"); try original.write(to: file)
+    let hook = Once(), vAccess = NativeWriteDirectoryAccess(backend: Scope(root))
+    let rAccess = NativeWriteDirectoryAccess(backend: Scope(recoveryRoot), afterAccess: { hook.fire() })
+    defer { vAccess.shutdown(); rAccess.shutdown() }
+    let v = try vAccess.openBookmark(bookmark()), r = try rAccess.openBookmark(bookmark()), identity = Data(repeating: 32, count: 32)
+    let host = try host(); defer { _ = kl_host_destroy(host) }
+    let source = try source(host, original), token = try unlock(host, source, 0), id = try entry(host, token)
+    let binding = try NativeLocalWriteBinding(host: host, token: token, name: "vault.kdbx", sourceID: identity,
+        vaultAccess: vAccess, vault: v, recoveryAccess: rAccess, recovery: r)
+    try binding.edit(entry: id, fields: fields("synthetic-retirement-uncertain"))
+    let observation = try NativeLocalWriteBinding.inspectRecovery(sourceID: identity, observed: original, access: rAccess, capability: r)
+    try check(kl_host_lock_all(host) == KL_OK)
+    hook.arm { rAccess.revoke(r) }
+    do { try NativeLocalWriteBinding.retireRecovery(observation, access: rAccess, capability: r); throw Failed.invariant(#line) }
+    catch let failure as NativeCoreFailure { try check(failure.status == KL_COMMIT_UNCERTAIN) }
+    let fresh = try rAccess.openBookmark(bookmark())
+    try check(probe(rAccess, fresh, identity, original) == 0 && Data(contentsOf: file) == original)
+    try NativeLocalWriteBinding.retireRecovery(observation, access: rAccess, capability: fresh)
+}
+private final class BadPublication {
+    let lease: NativeWriteDirectoryLease
+    let double: Bool
+    init(_ lease: NativeWriteDirectoryLease, double: Bool) { self.lease = lease; self.double = double }
+}
+private func badOwner(_ pointer: UnsafeMutableRawPointer?) -> BadPublication { Unmanaged<BadPublication>.fromOpaque(pointer!).takeUnretainedValue() }
+private func callbackRefusal(_ original: Data) throws {
+    for double in [false,true] {
+        let root = try directory(), recoveryRoot = try directory()
+        defer { try? FileManager.default.removeItem(at: root); try? FileManager.default.removeItem(at: recoveryRoot) }
+        try original.write(to: root.appendingPathComponent("vault.kdbx"))
+        let vAccess = NativeWriteDirectoryAccess(backend: Scope(root)), rAccess = NativeWriteDirectoryAccess(backend: Scope(recoveryRoot))
+        defer { vAccess.shutdown(); rAccess.shutdown() }
+        let v = try vAccess.openBookmark(bookmark()), r = try rAccess.openBookmark(bookmark()), identity = Data(repeating: 41, count: 32)
+        let host = try host(); defer { _ = kl_host_destroy(host) }
+        let source = try source(host, original), token = try unlock(host, source, 0), id = try entry(host, token)
+        var handle: UInt64 = 0, authority: UInt64 = 0
+        let name = Array("vault.kdbx".utf8)
+        let bindCode = try vAccess.withDirectory(v) { vl in try rAccess.withDirectory(r) { rl in
+            try withLocalDirectoryScope(vl) { vs in try withLocalDirectoryScope(rl) { rs in
+                name.withUnsafeBufferPointer { n in identity.withUnsafeBytes { key in kl_local_bind(host,token,vs,rs,n.baseAddress,n.count,key.bindMemory(to:UInt8.self).baseAddress,&handle,&authority) } }
+            } }
+        } }
+        try check(bindCode == KL_OK); defer { _ = kl_local_close(host,handle) }
+        let payload = try fields("synthetic-refused"), entry = Array(id.utf8)
+        let code = try rAccess.withDirectory(r) { lease in
+            let owner = BadPublication(lease,double:double)
+            defer { withExtendedLifetime(owner) {} }
+            let callbacks = KlLocalCallbacks(context:Unmanaged.passUnretained(owner).toOpaque(),check:{ raw in
+                do { try badOwner(raw).lease.withDescriptor { _ in () }; return 0 } catch { return UInt32(KL_STALE_EPOCH) }
+            },publish:{ raw,action,context in
+                if badOwner(raw).double, let action {
+                    do { return try badOwner(raw).lease.publish { _ in _ = action(context); _ = action(context); return 0 } }
+                    catch { return UInt32(KL_STALE_EPOCH) }
+                }
+                return 0 // Deliberately false acknowledgment; must be rejected.
+            },io_denied:{ raw in badOwner(raw).lease.notePermissionDenied() })
+            return try lease.withDescriptor { fd in
+                entry.withUnsafeBufferPointer { e in payload.withUnsafeBytes { json in
+                    kl_local_edit(host,handle,KlLocalScope(descriptor:fd,reserved:0,callbacks:callbacks),e.baseAddress,e.count,json.bindMemory(to:UInt8.self).baseAddress,json.count)
+                } }
+            }
+        }
+        try check(code != KL_OK && title(host,token,id) != "synthetic-refused")
+        var state = KlLocalState(); try check(kl_local_state(host,handle,&state) == KL_OK && state.phase == 0 && state.revision == 0)
+        let recovered = try rAccess.withDirectory(r) { lease in try withLocalDirectoryScope(lease) { scope in identity.withUnsafeBytes { kl_local_draft_recover(scope,$0.bindMemory(to:UInt8.self).baseAddress) } } }
+        try check(recovered == KL_OK && probe(rAccess,r,identity,original) == 0)
+    }
+}
+private final class Gate: @unchecked Sendable {
+    let reached = DispatchSemaphore(value: 0), resume = DispatchSemaphore(value: 0)
+    private let lock = NSLock()
+    private var count = 0
+    let target: Int
+    init(_ target: Int) { self.target = target }
+    func check() { lock.lock(); count += 1; let pause = count == target; lock.unlock(); if pause { reached.signal(); _ = resume.wait(timeout: .now() + 10) } }
+}
+private final class GateOwner {
+    let lease: NativeWriteDirectoryLease
+    let gate: Gate
+    init(_ lease: NativeWriteDirectoryLease, _ gate: Gate) { self.lease = lease; self.gate = gate }
+}
+private func gateOwner(_ pointer: UnsafeMutableRawPointer?) -> GateOwner { Unmanaged<GateOwner>.fromOpaque(pointer!).takeUnretainedValue() }
+private func gatedScope<T>(_ lease: NativeWriteDirectoryLease, _ gate: Gate, _ body: (KlLocalScope) throws -> T) throws -> T {
+    let owner = GateOwner(lease, gate); defer { withExtendedLifetime(owner) {} }
+    let callbacks = KlLocalCallbacks(context: Unmanaged.passUnretained(owner).toOpaque(), check: { raw in
+        do { try gateOwner(raw).lease.withDescriptor { _ in () }; gateOwner(raw).gate.check(); return 0 }
+        catch { return UInt32(KL_STALE_EPOCH) }
+    }, publish: { raw, action, context in
+        guard let action else { return UInt32(KL_INVALID_ARGUMENT) }
+        do { return try gateOwner(raw).lease.publish { _ in action(context) } } catch { return UInt32(KL_STALE_EPOCH) }
+    }, io_denied: { raw in gateOwner(raw).lease.notePermissionDenied() })
+    return try lease.withDescriptor { try body(KlLocalScope(descriptor: $0, reserved: 0, callbacks: callbacks)) }
+}
+private final class CodeBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var code: UInt32 = UInt32(KL_INTERNAL)
+    func set(_ value: UInt32) { lock.lock(); code = value; lock.unlock() }
+    func get() -> UInt32 { lock.lock(); defer { lock.unlock() }; return code }
+}
+private func concurrentCancellation(_ original: Data) throws {
+    for saving in [false, true] { for action in 0...2 {
+        let root = try directory(), recoveryRoot = try directory()
+        defer { try? FileManager.default.removeItem(at: root); try? FileManager.default.removeItem(at: recoveryRoot) }
+        let file = root.appendingPathComponent("vault.kdbx"); try original.write(to: file)
+        let vAccess = NativeWriteDirectoryAccess(backend: Scope(root)), rAccess = NativeWriteDirectoryAccess(backend: Scope(recoveryRoot))
+        defer { vAccess.shutdown(); rAccess.shutdown() }
+        let v = try vAccess.openBookmark(bookmark()), r = try rAccess.openBookmark(bookmark()), identity = Data(repeating: 61, count: 32)
+        let host = try host(), source = try source(host, original), token = try unlock(host, source, 0), id = try entry(host, token)
+        defer { _ = kl_host_destroy(host) }
+        var context: UInt64 = 0, authority: UInt64 = 0
+        let name = Array("vault.kdbx".utf8)
+        let bound = try vAccess.withDirectory(v) { vl in try rAccess.withDirectory(r) { rl in
+            try withLocalDirectoryScope(vl) { vs in try withLocalDirectoryScope(rl) { rs in
+                name.withUnsafeBufferPointer { n in identity.withUnsafeBytes { key in kl_local_bind(host,token,vs,rs,n.baseAddress,n.count,key.bindMemory(to:UInt8.self).baseAddress,&context,&authority) } }
+            } }
+        } }
+        try check(bound == KL_OK)
+        let handle = context
+        defer { _ = kl_local_close(host,handle) }
+        let entry = Array(id.utf8), payload = try fields("synthetic-inflight")
+        if saving {
+            let code = try rAccess.withDirectory(r) { lease in try withLocalDirectoryScope(lease) { rs in entry.withUnsafeBufferPointer { e in payload.withUnsafeBytes { json in
+                kl_local_edit(host,handle,rs,e.baseAddress,e.count,json.bindMemory(to:UInt8.self).baseAddress,json.count)
+            } } } }
+            try check(code == KL_OK)
+        }
+        // Gate outside Core/Native publication locks. Assert actual Rust phase
+        // before cancellation, so the test does not merely cancel initial IO.
+        let gate = Gate(saving ? 6 : 3), done = DispatchSemaphore(value: 0), result = CodeBox()
+        DispatchQueue.global().async {
+            defer { done.signal() }
+            do {
+                let code: UInt32
+                if saving {
+                    code = try vAccess.withDirectory(v) { vl in try rAccess.withDirectory(r) { rl in
+                        try gatedScope(vl,gate) { vs in try withLocalDirectoryScope(rl) { rs in kl_local_save(host,handle,vs,rs) } }
+                    } }
+                } else {
+                    code = try rAccess.withDirectory(r) { rl in try gatedScope(rl,gate) { rs in entry.withUnsafeBufferPointer { e in payload.withUnsafeBytes { json in
+                        kl_local_edit(host,handle,rs,e.baseAddress,e.count,json.bindMemory(to:UInt8.self).baseAddress,json.count)
+                    } } } }
+                }
+                result.set(code)
+            } catch { result.set(UInt32(KL_INTERNAL)) }
+        }
+        let reached = gate.reached.wait(timeout: .now() + 10) == .success
+        if !reached { gate.resume.signal(); _ = done.wait(timeout: .now() + 10); throw Failed.invariant(#line) }
+        var state = KlLocalState()
+        let code = kl_local_state(host,handle,&state)
+        if code != KL_OK || state.phase != (saving ? 4 : 2) { gate.resume.signal(); _ = done.wait(timeout: .now() + 10); throw Failed.invariant(#line) }
+        let cancelled = DispatchSemaphore(value: 0), cancelCode = CodeBox()
+        DispatchQueue.global().async {
+            switch action { case 0: cancelCode.set(kl_host_lock_all(host)); case 1: cancelCode.set(kl_local_close(host,handle)); default: cancelCode.set(kl_host_destroy(host)) }
+            cancelled.signal()
+        }
+        let nonblocking = cancelled.wait(timeout: .now() + 2) == .success
+        gate.resume.signal()
+        let completed = done.wait(timeout: .now() + 10) == .success
+        try check(nonblocking && completed && cancelCode.get() == KL_OK && result.get() != KL_OK)
+        try check(Data(contentsOf: file) == original)
+        if action == 1 { try check(title(host,token,id) != "synthetic-inflight" || saving) }
+        try check(probe(rAccess,r,identity,original) == (saving ? 1 : 0))
+    } }
+}
+private func interop(_ work: URL, _ mode: Int) throws {
+    try check(Data(contentsOf: work.appendingPathComponent(".keeplune-interop-fixture")) == Data("synthetic-only-v1\n".utf8))
+    let original = try Data(contentsOf: work.appendingPathComponent("input.kdbx"))
+    try check(original.count <= 32 * 1024 * 1024)
+    let root = try directory(), recoveryRoot = try directory()
+    defer { try? FileManager.default.removeItem(at: root); try? FileManager.default.removeItem(at: recoveryRoot) }
+    let name = "合成 密码🌙.kdbx", file = root.appendingPathComponent("合成 密码🌙.kdbx")
+    try original.write(to: file, options: .withoutOverwriting)
+    let vAccess = NativeWriteDirectoryAccess(backend: Scope(root)), rAccess = NativeWriteDirectoryAccess(backend: Scope(recoveryRoot))
+    defer { vAccess.shutdown(); rAccess.shutdown() }
+    let v = try vAccess.openBookmark(bookmark()), r = try rAccess.openBookmark(bookmark()), identity = Data(repeating: 42, count: 32)
+    let first = try host(), firstSource = try source(first, original), token = try unlock(first, firstSource, mode), id = try entry(first, token)
+    var binding: NativeLocalWriteBinding? = try NativeLocalWriteBinding(host: first, token: token, name: name, sourceID: identity, vaultAccess: vAccess, vault: v, recoveryAccess: rAccess, recovery: r)
+    let changes: [[String: Any]] = [("Title","SYNTHETIC_EDITED_TITLE"),("UserName","SYNTHETIC_EDITED_USERNAME"),("Password","SYNTHETIC_EDITED_PASSWORD"),("URL","https://synthetic.invalid/edited"),("Notes","合成修改\n第二行"),("Synthetic edit custom","SYNTHETIC_EDITED_CUSTOM")].map { name, value in
+        ["name":name,"value":value,"protected": name == "Synthetic edit custom" ? true : NSNull()]
+    }
+    try binding!.edit(entry: id, fields: JSONSerialization.data(withJSONObject: changes))
+    try check(Data(contentsOf: file) == original)
+    try check(kl_host_lock_all(first) == KL_OK); binding = nil; try check(kl_host_destroy(first) == KL_OK)
+    let fresh = try host(); defer { _ = kl_host_destroy(fresh) }
+    let freshSource = try source(fresh, original), (password,keyfile) = credentials(mode)
+    let (restored,_) = try NativeLocalWriteBinding.restore(host: fresh, source: freshSource, name: name, sourceID: identity,
+        password: password, keyfile: keyfile, vaultAccess: vAccess, vault: v, recoveryAccess: rAccess, recovery: r)
+    try restored.save(); try check(restored.state().phase == 0)
+    let edited = try Data(contentsOf: file)
+    try edited.write(to: work.appendingPathComponent("rust-edited.kdbx"), options: .withoutOverwriting)
+    let envelopes = try FileManager.default.contentsOfDirectory(at: recoveryRoot, includingPropertiesForKeys: nil).filter { $0.pathExtension == "klr" }
+    try check(envelopes.count == 1)
+    try Data(contentsOf: envelopes[0]).write(to: work.appendingPathComponent("synthetic-recovery.klr"), options: .withoutOverwriting)
+    try check(Data(contentsOf: work.appendingPathComponent("input.kdbx")) == original)
+}
+@main
+struct LocalProductSmoke {
+    static func main() {
+        do {
+            try check(kl_abi_version() == 6 && kl_local_abi_version() == 1)
+            if CommandLine.arguments.count == 4 && CommandLine.arguments[1] == "interop" {
+                let modes = ["password":0,"combo":1,"keyfile":2,"empty-combo":3]
+                guard let mode = modes[CommandLine.arguments[3]] else { throw Failed.invariant(#line) }
+                try interop(URL(fileURLWithPath: CommandLine.arguments[2]), mode)
+                print("PASS: formal Native synthetic independent-client output")
+                return
+            }
+            try check(CommandLine.arguments.count == 5)
+            let inputs = try CommandLine.arguments.dropFirst().map { try Data(contentsOf: URL(fileURLWithPath: $0)) }
+            for mode in 0...3 { try roundtrip(inputs[mode], mode); try retirementAndFreshEdits(inputs[mode], mode) }
+            try permissionAndConflict(inputs[0])
+            try postSaveRevocation(inputs[0])
+            try postRetirementRevocation(inputs[0])
+            try callbackRefusal(inputs[0])
+            try concurrentCancellation(inputs[0])
+            print("PASS: formal local ABI1, four credential disk-recovery/save cycles, readonly refusal, Native permissions/regrant, scoped callbacks and ordinary bounded reopen")
+        } catch {
+            if case Failed.invariant(let line) = error { fputs("Formal local product invariant failed at line \(line)\n", stderr) }
+            else if let code = error as? NativeCoreFailure { fputs("Formal local product status \(code.status)\n", stderr) }
+            else { fputs("Formal local product probe failed\n", stderr) }
+            exit(1)
+        }
+    }
+}

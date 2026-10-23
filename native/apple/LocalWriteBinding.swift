@@ -1,0 +1,245 @@
+import Foundation
+import KeepluneNative
+
+// Formal production transport. No fixture callbacks, test switches or field model.
+private final class LocalScopeOwner {
+    let lease: NativeWriteDirectoryLease
+    init(_ lease: NativeWriteDirectoryLease) { self.lease = lease }
+}
+private func localOwner(_ raw: UnsafeMutableRawPointer?) -> LocalScopeOwner {
+    Unmanaged<LocalScopeOwner>.fromOpaque(raw!).takeUnretainedValue()
+}
+func withLocalDirectoryScope<T>(_ lease: NativeWriteDirectoryLease, _ action: (KlLocalScope) throws -> T) throws -> T {
+    let owner = LocalScopeOwner(lease)
+    defer { withExtendedLifetime(owner) {} }
+    let callbacks = KlLocalCallbacks(context: Unmanaged.passUnretained(owner).toOpaque(), check: { raw in
+        do { try localOwner(raw).lease.withDescriptor { _ in () }; return UInt32(KL_OK) }
+        catch { return UInt32(KL_STALE_EPOCH) }
+    }, publish: { raw, operation, context in
+        guard let operation else { return UInt32(KL_INVALID_ARGUMENT) }
+        do { return try localOwner(raw).lease.publish { _ in operation(context) } }
+        catch { return UInt32(KL_STALE_EPOCH) }
+    }, io_denied: { raw in localOwner(raw).lease.notePermissionDenied() })
+    return try lease.withDescriptor { try action(KlLocalScope(descriptor: $0, reserved: 0, callbacks: callbacks)) }
+}
+private final class LocalHandle: @unchecked Sendable {
+    let host: UInt64
+    let context: UInt64
+    let token: KlSessionToken
+    init(host: UInt64, context: UInt64, token: KlSessionToken) { self.host = host; self.context = context; self.token = token }
+    deinit { _ = kl_local_close(host, context) }
+    func revoke(_ authority: UInt64) { _ = kl_local_revoke(host, context, authority) }
+}
+
+// Exact encrypted observation returned by Rust. Keep identity/fingerprint out of
+// Dart and never construct a discard choice from a mutable UI projection.
+struct NativeRecoveryObservation: Sendable {
+    let disposition: UInt32
+    fileprivate let sourceID: Data
+    fileprivate let fingerprint: Data
+}
+
+// Rust owns Dirty, revision, candidate identity and uncertain outcomes. This
+// object holds scoped Native capabilities and exact observer cookies only.
+final class NativeLocalWriteBinding: @unchecked Sendable {
+    private let owner: LocalHandle
+    private let vaultAccess: NativeWriteDirectoryAccess
+    private let vault: WriteDirectoryCapability
+    private let recoveryAccess: NativeWriteDirectoryAccess
+    private let recovery: WriteDirectoryCapability
+    private let vaultObserver: UUID
+    private let recoveryObserver: UUID
+
+    private init(owner: LocalHandle, authority: UInt64,
+                 vaultAccess: NativeWriteDirectoryAccess, vault: WriteDirectoryCapability,
+                 recoveryAccess: NativeWriteDirectoryAccess, recovery: WriteDirectoryCapability) throws {
+        let first = try vaultAccess.observeRevocation(vault) { owner.revoke(authority) }
+        do {
+            let second = try recoveryAccess.observeRevocation(recovery) { owner.revoke(authority) }
+            self.owner = owner; self.vaultAccess = vaultAccess; self.vault = vault
+            self.recoveryAccess = recoveryAccess; self.recovery = recovery
+            self.vaultObserver = first; self.recoveryObserver = second
+        } catch {
+            vaultAccess.removeRevocationObserver(first); owner.revoke(authority); throw error
+        }
+    }
+    convenience init(host: UInt64, token: KlSessionToken, name: String, sourceID: Data,
+                     vaultAccess: NativeWriteDirectoryAccess, vault: WriteDirectoryCapability,
+                     recoveryAccess: NativeWriteDirectoryAccess, recovery: WriteDirectoryCapability) throws {
+        guard kl_local_abi_version() == 1, sourceID.count == 32 else { throw NativeCoreFailure(status: UInt32(KL_UNSUPPORTED_FORMAT)) }
+        var context: UInt64 = 0, authority: UInt64 = 0
+        do {
+            let status = try Self.scopes(vaultAccess, vault, recoveryAccess, recovery) { v, r in
+                try Self.selection(name, sourceID) { n, count, id in
+                    kl_local_bind(host, token, v, r, n, count, id, &context, &authority)
+                }
+            }
+            guard status == KL_OK else { throw NativeCoreFailure(status: status) }
+        } catch { if context != 0 { _ = kl_local_close(host, context) }; throw error }
+        try self.init(owner: LocalHandle(host: host, context: context, token: token), authority: authority,
+                      vaultAccess: vaultAccess, vault: vault, recoveryAccess: recoveryAccess, recovery: recovery)
+    }
+    deinit {
+        vaultAccess.removeRevocationObserver(vaultObserver)
+        recoveryAccess.removeRevocationObserver(recoveryObserver)
+    }
+    private static func selection<T>(_ name: String, _ sourceID: Data,
+                                     _ body: (UnsafePointer<UInt8>?, Int, UnsafePointer<UInt8>?) throws -> T) throws -> T {
+        guard sourceID.count == 32 else { throw NativeCoreFailure(status: UInt32(KL_INVALID_ARGUMENT)) }
+        let bytes = Array(name.utf8)
+        return try bytes.withUnsafeBufferPointer { n in try sourceID.withUnsafeBytes { id in
+            try body(n.baseAddress, n.count, id.bindMemory(to: UInt8.self).baseAddress)
+        } }
+    }
+    private static func scopes<T>(_ vAccess: NativeWriteDirectoryAccess, _ vault: WriteDirectoryCapability,
+                                  _ rAccess: NativeWriteDirectoryAccess, _ recovery: WriteDirectoryCapability,
+                                  _ body: (KlLocalScope, KlLocalScope) throws -> T) throws -> T {
+        try vAccess.withDirectory(vault) { v in try rAccess.withDirectory(recovery) { r in
+            try withLocalDirectoryScope(v) { vs in try withLocalDirectoryScope(r) { rs in try body(vs, rs) } }
+        } }
+    }
+    static func unlockSource(host: UInt64, source: UInt64, password: Data?, keyfile: Data?) throws -> KlSessionToken {
+        var p = password ?? Data(), k = keyfile ?? Data(), token = KlSessionToken()
+        defer { p.resetBytes(in: 0..<p.count); k.resetBytes(in: 0..<k.count) }
+        let flags = (password == nil ? 0 : UInt32(KL_CREDENTIAL_PASSWORD)) | (keyfile == nil ? 0 : UInt32(KL_CREDENTIAL_KEY_FILE))
+        let code = p.withUnsafeBytes { passwordBytes in k.withUnsafeBytes { keyBytes in
+            kl_local_source_unlock(host, source, password == nil ? nil : passwordBytes.bindMemory(to: UInt8.self).baseAddress, passwordBytes.count,
+                keyfile == nil ? nil : keyBytes.bindMemory(to: UInt8.self).baseAddress, keyBytes.count, flags, &token)
+        } }
+        guard code == KL_OK else { throw NativeCoreFailure(status: code) }
+        return token
+    }
+    static func inspectRecovery(sourceID: Data, observed: Data,
+                                access: NativeWriteDirectoryAccess, capability: WriteDirectoryCapability) throws -> NativeRecoveryObservation {
+        guard sourceID.count == 32, observed.count <= NativeFileAccess.maxSnapshotBytes else {
+            throw NativeCoreFailure(status: UInt32(KL_INVALID_ARGUMENT))
+        }
+        var info = KlLocalRecoveryInfo()
+        let code = try access.withDirectory(capability) { lease in try withLocalDirectoryScope(lease) { scope in
+            sourceID.withUnsafeBytes { identity in observed.withUnsafeBytes { original in
+                kl_local_recovery_inspect(scope, identity.bindMemory(to: UInt8.self).baseAddress,
+                    original.bindMemory(to: UInt8.self).baseAddress, original.count, &info)
+            } }
+        } }
+        guard code == KL_OK else { throw NativeCoreFailure(status: code) }
+        guard info.disposition <= 3, info.reserved == 0 else { throw NativeCoreFailure(status: UInt32(KL_INTERNAL)) }
+        let fingerprint = withUnsafeBytes(of: info.fingerprint) { Data($0) }
+        return NativeRecoveryObservation(disposition: info.disposition, sourceID: sourceID, fingerprint: fingerprint)
+    }
+    // UI must first revoke/lock its editing session and require an explicit
+    // discard choice. Encrypted archives are retained, never permanently purged.
+    static func retireRecovery(_ observation: NativeRecoveryObservation,
+                               access: NativeWriteDirectoryAccess, capability: WriteDirectoryCapability) throws {
+        guard observation.disposition != 0 else { throw NativeCoreFailure(status: UInt32(KL_INVALID_ARGUMENT)) }
+        var attempted = false, code = UInt32(KL_STORAGE_UNAVAILABLE)
+        do {
+            try access.withDirectory(capability) { lease in try withLocalDirectoryScope(lease) { scope in
+                attempted = true
+                code = observation.sourceID.withUnsafeBytes { id in observation.fingerprint.withUnsafeBytes { hash in
+                    kl_local_recovery_retire(scope, id.bindMemory(to: UInt8.self).baseAddress, hash.bindMemory(to: UInt8.self).baseAddress)
+                } }
+            } }
+            guard code == KL_OK else { throw NativeCoreFailure(status: code) }
+        } catch {
+            if attempted && (code == KL_OK || code == KL_COMMIT_UNCERTAIN) {
+                throw NativeCoreFailure(status: UInt32(KL_COMMIT_UNCERTAIN))
+            }
+            throw error
+        }
+    }
+
+    func acceptsSession(handle: UInt64, epoch: UInt64) -> Bool {
+        owner.token.handle == handle && owner.token.epoch == epoch
+    }
+    func state() throws -> KlLocalState {
+        var state = KlLocalState()
+        let code = kl_local_state(owner.host, owner.context, &state)
+        guard code == KL_OK else { throw NativeCoreFailure(status: code) }
+        return state
+    }
+    func edit(entry: String, fields: Data) throws {
+        let id = Array(entry.utf8)
+        var json = fields
+        defer { json.resetBytes(in: 0..<json.count) }
+        let code = try recoveryAccess.withDirectory(recovery) { lease in try withLocalDirectoryScope(lease) { scope in
+            id.withUnsafeBufferPointer { identity in json.withUnsafeBytes { input in
+                kl_local_edit(owner.host, owner.context, scope, identity.baseAddress, identity.count,
+                              input.bindMemory(to: UInt8.self).baseAddress, input.count)
+            } }
+        } }
+        guard code == KL_OK else { throw NativeCoreFailure(status: code) }
+    }
+    func mutate(_ input: Data) throws {
+        var json = input
+        defer { json.resetBytes(in: 0..<json.count) }
+        let code = try recoveryAccess.withDirectory(recovery) { lease in try withLocalDirectoryScope(lease) { scope in
+            json.withUnsafeBytes { bytes in kl_local_mutate(owner.host, owner.context, scope, bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count) }
+        } }
+        guard code == KL_OK else { throw NativeCoreFailure(status: code) }
+    }
+    func save() throws {
+        var attempted = false, code = UInt32(KL_STORAGE_UNAVAILABLE)
+        do {
+            try Self.scopes(vaultAccess, vault, recoveryAccess, recovery) { v, r in
+                attempted = true; code = kl_local_save(owner.host, owner.context, v, r)
+            }
+            guard code == KL_OK else { throw NativeCoreFailure(status: code) }
+        } catch {
+            // A lease/coordination failure after success cannot prove rollback.
+            if attempted && (code == KL_OK || code == KL_COMMIT_UNCERTAIN) { throw NativeCoreFailure(status: UInt32(KL_COMMIT_UNCERTAIN)) }
+            throw error
+        }
+    }
+    func reconcile() throws { try reconcile(using: vaultAccess, capability: vault) }
+    func reconcile(using access: NativeWriteDirectoryAccess, capability: WriteDirectoryCapability) throws {
+        let code = try access.withDirectory(capability) { lease in try withLocalDirectoryScope(lease) { scope in
+            kl_local_reconcile(owner.host, owner.context, scope)
+        } }
+        guard code == KL_OK else { throw NativeCoreFailure(status: code) }
+    }
+    func reauthorized(vaultAccess: NativeWriteDirectoryAccess, vault: WriteDirectoryCapability,
+                      recoveryAccess: NativeWriteDirectoryAccess, recovery: WriteDirectoryCapability) throws -> NativeLocalWriteBinding {
+        // The caller explicitly chose reauthorization/recovery. Retire the old
+        // cookie first, reconcile only known old/new bytes under the fresh grant,
+        // then ask Core to rebind the still-unlocked model without marking saved.
+        owner.revoke(try state().authority)
+        try reconcile(using: vaultAccess, capability: vault)
+        var authority: UInt64 = 0
+        let code = try vaultAccess.withDirectory(vault) { lease in try withLocalDirectoryScope(lease) { scope in
+            kl_local_reauthorize(owner.host, owner.context, scope, &authority)
+        } }
+        guard code == KL_OK else { throw NativeCoreFailure(status: code) }
+        return try Self(owner: owner, authority: authority, vaultAccess: vaultAccess, vault: vault,
+                        recoveryAccess: recoveryAccess, recovery: recovery)
+    }
+    static func restore(host: UInt64, source: UInt64, name: String, sourceID: Data,
+                        password: Data?, keyfile: Data?, vaultAccess: NativeWriteDirectoryAccess,
+                        vault: WriteDirectoryCapability, recoveryAccess: NativeWriteDirectoryAccess,
+                        recovery: WriteDirectoryCapability) throws -> (NativeLocalWriteBinding, KlSessionToken) {
+        guard kl_local_abi_version() == 1 else { throw NativeCoreFailure(status: UInt32(KL_UNSUPPORTED_FORMAT)) }
+        var context: UInt64 = 0, authority: UInt64 = 0, token = KlSessionToken()
+        var p = password ?? Data(), k = keyfile ?? Data()
+        defer { p.resetBytes(in: 0..<p.count); k.resetBytes(in: 0..<k.count) }
+        let flags = (password == nil ? 0 : UInt32(KL_CREDENTIAL_PASSWORD)) | (keyfile == nil ? 0 : UInt32(KL_CREDENTIAL_KEY_FILE))
+        do {
+            let code = try Self.scopes(vaultAccess, vault, recoveryAccess, recovery) { v, r in
+                try Self.selection(name, sourceID) { n, count, id in
+                    p.withUnsafeBytes { pb in k.withUnsafeBytes { kb in
+                        kl_local_restore(host, source, v, r, n, count, id,
+                            password == nil ? nil : pb.bindMemory(to: UInt8.self).baseAddress, pb.count,
+                            keyfile == nil ? nil : kb.bindMemory(to: UInt8.self).baseAddress, kb.count,
+                            flags, &token, &context, &authority)
+                    } }
+                }
+            }
+            guard code == KL_OK else { throw NativeCoreFailure(status: code) }
+            let binding = try Self(owner: LocalHandle(host: host, context: context, token: token), authority: authority,
+                                   vaultAccess: vaultAccess, vault: vault, recoveryAccess: recoveryAccess, recovery: recovery)
+            return (binding, token)
+        } catch {
+            if context != 0 { _ = kl_local_close(host, context) }
+            if token.handle != 0 { _ = kl_session_close(host, token.handle) }
+            throw error
+        }
+    }
+}

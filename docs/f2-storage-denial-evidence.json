@@ -1,0 +1,147 @@
+{
+  "date": "2026-10-22",
+  "synthetic_only": true,
+  "foundation": {
+    "status": "passed",
+    "exit_code": 0,
+    "log": "target/f2-storage-denial-foundation-verified.log",
+    "log_sha256": "a5b302661615e12989e601997b11f36bf71a04ae5a4ca556203418fbc62c2bb5",
+    "default_total": 81,
+    "application": 43,
+    "default_kdbx": 37,
+    "native": 1,
+    "development_kdbx": 45,
+    "storage": 18,
+    "vendor_directed": 14,
+    "isolated_bridge": 3,
+    "storage_sigkill_points": 32,
+    "core_native_cancel_points": 36,
+    "fmt_clippy_release": "passed",
+    "swift_6_warnings_as_errors": "passed",
+    "production_graph_and_symbols_isolation": "passed"
+  },
+  "new_coverage": {
+    "rust_permission_classifier": {
+      "positive": [
+        "EACCES",
+        "EPERM",
+        "EROFS"
+      ],
+      "negative": [
+        "ENOENT",
+        "ENOSPC",
+        "EIO",
+        "EBADF",
+        "generic Other"
+      ],
+      "inline_fence_revoked": false
+    },
+    "actual_rust_io_denial_cases": [
+      {
+        "point": 256,
+        "operation": "lock openat",
+        "status": 7,
+        "target": "original"
+      },
+      {
+        "point": 0,
+        "operation": "backup staging openat",
+        "status": 7,
+        "target": "original"
+      },
+      {
+        "point": 513,
+        "operation": "backup renameat",
+        "status": 7,
+        "target": "original"
+      },
+      {
+        "point": 515,
+        "operation": "target renameat",
+        "status": 9,
+        "target": "original"
+      },
+      {
+        "point": 5,
+        "operation": "published target statat/read",
+        "status": 9,
+        "target": "candidate"
+      },
+      {
+        "point": 516,
+        "operation": "cleanup unlinkat",
+        "status": 9,
+        "target": "candidate"
+      }
+    ],
+    "assertions": [
+      "Native lease acquired before chmod of private synthetic directory",
+      "stage hook returns0;actual next Rust IO fails",
+      "first four cases observer not yet delivered when Core returns inside accessor",
+      "last two cases full perform wrapper preserves status9",
+      "failed output zeroed,scopes balanced,Core Uncertain and old capability revoked",
+      "fresh independent storage recovery and Core identity reconciliation",
+      "original preserves Dirty and retries;candidate confirms Clean",
+      "backup equals original and new Core reopens"
+    ],
+    "adr036_denial_cases_retained": {
+      "read": 2,
+      "directory": 3,
+      "core": 4
+    }
+  },
+  "abi": {
+    "product_native": 5,
+    "isolated_developer_bridge": 3,
+    "callback_layout_change": "appended optional io_denied(context);all clients must rebuild",
+    "error_codes": "unchanged;notification metadata independent of status7/9",
+    "notification_contract": "synchronous same-thread latch only;never Core/registry/IO;may occur under publication locks",
+    "historical_actual_sandbox_evidence": "belongs to its older build;not rerun"
+  },
+  "prior_runs": [
+    {
+      "log": "target/f2-storage-denial-bridge-initial.log",
+      "status": "passed before new classifier unit test"
+    },
+    {
+      "log": "target/f2-storage-denial-foundation.log",
+      "status": "Clippy rejected collapsible nested if;fixed"
+    },
+    {
+      "log": "target/f2-storage-denial-foundation-final.log",
+      "status": "passed;then expanded last two new cases to cover outer perform wrapper"
+    }
+  ],
+  "source_sha256": {
+    "crates/vault_storage/src/transaction.rs": "4c54e3fa04c3138895c0373793b582c9385dfea38388764fdcd64c393e74538d",
+    "crates/vault_storage/src/fd_fixture.rs": "310bab439af829130f12d9d9b7e0af3a917015e761a13c164a75caa2bc734ca4",
+    "foundation/fixture_bridge/src/lib.rs": "2b35c5b97d64c99178f8d8359f3b13ca76d2bb855ca678e56256ba7e0eb85387",
+    "foundation/fixture_bridge/src/core.rs": "39671ce1773597fe06a9fef2872914d46afd80c41e4d94edeb346424696bf0c9",
+    "foundation/fixture_bridge/Cargo.toml": "d52573f90c09f2013eb3b838a4c62673f08d314f3fab02f1ce3d1ecaa622d5b7",
+    "foundation/fixture_bridge/Cargo.lock": "e363cac9e3ab15434b94861bf07059ab9c3028aaa37da58ee0a216e513fd62d8",
+    "foundation/fixture_bridge/include/keeplune_fixture_bridge.h": "39712b00ecab9f0f007d4ec76a24dfcbb838a89ef5d3b3f8287804db97555906",
+    "foundation/fixture_bridge/WriteTransactionBinding.swift": "21933110efce2104736b208416a5472ede42d33e680b222ba809f75e9eea8eab",
+    "native/apple/WriteDirectoryAccess.swift": "4a9de9b5568b1efc0d53f64728478ef9eb4b67d1c61d676322b456ea1261e43f",
+    "foundation/harness/core_save_smoke.swift": "8e3b1df94fa4156e32c7be310bfe7851c5fda284a829d25375030498ec7436e7",
+    "foundation/harness/write_transaction_smoke.swift": "c26dacf36ef9bd662675bb63fd144df8b0b05ea17a8a0472db9e6f6db08982bc"
+  },
+  "header_note": "after final run only historical ABI2 wording clarified in comments;layout unchanged",
+  "not_rerun": [
+    "independent-client matrix (codec unchanged)",
+    "release resource profiles",
+    "actual App Sandbox/TCC"
+  ],
+  "product": {
+    "test_or_debug_entrypoints_added": false,
+    "real_user_vault_access": false,
+    "user_window_operated": false,
+    "production_write_enabled": false
+  },
+  "pending": [
+    "active OS/TCC permission observation and File Provider/network volume",
+    "unfenced internal providers and legacy state constructor do not notify",
+    "physical power loss/full disk/actual read-only volume validation",
+    "production recovery interaction and write qualification",
+    "GUI/extension device performance and security audit"
+  ]
+}

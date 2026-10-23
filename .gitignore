@@ -1,0 +1,26 @@
+.DS_Store
+.idea/
+.vscode/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+/target/
+/vendor/keepass/target/
+__pycache__/
+.fvm/
+.env
+.env.*
+!.env.example
+*.kdbx
+*.keyx
+*.key
+
+# Private credentials and signing material
+*.pem
+*.p12
+*.pfx
+*.mobileprovision
+*.cer
+*.crt
+*.keystore

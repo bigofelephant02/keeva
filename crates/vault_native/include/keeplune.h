@@ -1,0 +1,314 @@
+#ifndef KEEPLUNE_H
+#define KEEPLUNE_H
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Foundation ABI v6. Not yet a stable public SDK. V1/V2/V3/V4/V5 entrypoints remain available.
+ * Calls are synchronous: run crypto/queries on a background native queue.
+ * Inputs are borrowed only for the call; caller owns/clears all input/output memory.
+ * All pointers must be valid, aligned and nonoverlapping for their declared lengths.
+ * NULL is accepted for zero-length inputs and query capacity=0 only.
+ * No native allocations are transferred across this boundary.
+ * Output structs/lengths are zeroed on failure, except BUFFER_TOO_SMALL reports size.
+ * A query linearizes before a concurrent lock; an in-flight result can arrive late.
+ * Consumers must compare result epoch with current session state before rendering.
+ * lock_all invalidates all sessions AND pending unlock publication on this host.
+ * Handles are process-local and never reused. Double close/destroy is INVALID_HANDLE.
+ * Unwinding panics return INTERNAL and invalidate all hosts in this native image.
+ * The first guarded call installs a panic hook that suppresses payloads within
+ * this ABI and preserves the prior embedding hook outside it. The embedding app
+ * must not replace the hook afterwards. Already-unwinding calls are refused.
+ * Abort, OOM and invalid non-null pointers cannot be recovered by this API.
+ * Foundation validation uses synthetic fixtures; bounded parsing is not a product security audit.
+ */
+enum {
+    KL_OK = 0, KL_INVALID_ARGUMENT = 1, KL_INVALID_HANDLE = 2, KL_LOCKED = 3,
+    KL_STALE_EPOCH = 4, KL_AUTHENTICATION_FAILED = 5, KL_INVALID_DATABASE = 6,
+    KL_UNSUPPORTED_FORMAT = 7, KL_BUFFER_TOO_SMALL = 8, KL_RESOURCE_LIMIT = 9,
+    KL_CONFLICT = 10, KL_NOT_FOUND = 11, KL_INVALID_KEY_FILE = 12,
+    KL_STORAGE_UNAVAILABLE = 13, KL_RECOVERY_REQUIRED = 14, KL_COMMIT_UNCERTAIN = 15,
+    KL_INTERNAL = 255
+};
+enum { KL_CREDENTIAL_PASSWORD = 1, KL_CREDENTIAL_KEY_FILE = 2 };
+
+typedef struct { uint64_t handle; uint64_t epoch; } KlSessionToken;
+typedef struct { uint64_t epoch; uint32_t unlocked; uint32_t reserved; } KlSessionStatus;
+
+/* V6 selected-entry metadata/explicit field value and whole-document search.
+ * Detail/field JSON <=64 KiB, search <=2 MiB; UTF-8, no partial output.
+ * Same size probe/error contract.
+ * detail: {epoch,revision,id,fields:[{name,protected}]}, NEVER field values.
+ * field: {epoch,revision,value}; secret, clear caller copies promptly; never log.
+ * field value <=8192 UTF-8 bytes; no truncation, oversized value RESOURCE_LIMIT.
+ * search: EntryPage schema; unprotected title/username/URL only, never password.
+ * Query <=4096 bytes, offset/limit operate on all matches, limit=1..100.
+ * id<=256 bytes, field name<=4096; no state mutation. Consumers revalidate epoch
+ * plus UI generation/selection before rendering any result after lock/revoke.
+ * Core checks epoch/revision after model work. BufferTooSmall is a fresh query,
+ * not a pinned snapshot. Clear local selected fields on lock, close or selection.
+ */
+uint32_t kl_entry_detail(uint64_t host, KlSessionToken token, const uint8_t *id,
+    size_t id_len, uint8_t *buffer, size_t capacity, size_t *out_len);
+uint32_t kl_entry_field(uint64_t host, KlSessionToken token, const uint8_t *id,
+    size_t id_len, const uint8_t *field, size_t field_len,
+    uint8_t *buffer, size_t capacity, size_t *out_len);
+uint32_t kl_entries_search(uint64_t host, KlSessionToken token, const uint8_t *query,
+    size_t query_len, uint64_t offset, uint32_t limit,
+    uint8_t *buffer, size_t capacity, size_t *out_len);
+uint32_t kl_abi_version(void);
+uint32_t kl_host_create(uint64_t *out_host);
+uint32_t kl_host_destroy(uint64_t host);
+uint32_t kl_host_lock_all(uint64_t host);
+/* V4: non-destructive bounded lifecycle invalidation polling, UTF-8 JSON.
+ * No entry fields/paths/bookmarks/credentials occur in these responses. Max 64 KiB.
+ * Same buffer/probe/error contract as entries_page; no partial writes. A probe
+ * neither drains events nor pins a snapshot. Retry BUFFER_TOO_SMALL with a bound.
+ * Cursor {0,0} bootstraps with resync_required=true; fetch snapshot to recover.
+ * Snapshot schema: {cursor:{stream,sequence}, generation,
+ *   sessions:[{handle,epoch,unlocked,source:null|u64}],
+ *   sources:[{handle,epoch,has_snapshot,read_pending}]}.
+ * Events schema: {cursor,watermark,resync_required,events:[{sequence}]}.
+ * Events are invalidation hints, NOT deltas. Refresh authoritative snapshot after
+ * changes. Snapshot + cursor are captured under one Rust mutex. Retention: 256
+ * events/host; limit=1..64. Each reader owns its cursor; no subscriber registry,
+ * acknowledgement, callback or blocking wait. Poll only while consumer is active.
+ * If backlog was evicted, events=[], resync_required=true; discard local state and
+ * install a new snapshot before resuming from its cursor. Never just acknowledge
+ * the watermark. cursor is the last delivered event; watermark is current tail.
+ * Foreign stream -> INVALID_HANDLE, future sequence or invalid limit -> INVALID_ARGUMENT.
+ * Sequence is opaque/monotonic, may skip values, never persists or wraps.
+ * lock_all keeps stream/journal but clears sources/sessions and bumps generation.
+ * Destroyed host -> INVALID_HANDLE; no terminal event is required. Consumers must
+ * clear local views on this error. Old query/snapshot results can arrive after
+ * revocation: serialize consumer updates and revalidate stream/sequence/generation
+ * and session epoch against current Rust state before displaying retained results.
+ * This polling ABI does not implement a Flutter event bridge or cross-process sync.
+ */
+typedef struct { uint64_t stream; uint64_t sequence; } KlHostCursor;
+uint32_t kl_host_snapshot(uint64_t host, uint8_t *buffer, size_t capacity, size_t *out_len);
+uint32_t kl_host_events(uint64_t host, KlHostCursor after, uint32_t limit,
+    uint8_t *buffer, size_t capacity, size_t *out_len);
+/* V5: safe write restrictions for this exact unlocked session epoch. No write API.
+ * Caller-owned JSON <=2 KiB: {epoch,revision,can_save,read_only_reasons:[string]}.
+ * Reason codes: writer_unavailable, format_not_fully_validated, unmodeled_data,
+ * ambiguous_keys, unresolved_references, no_storage_source, read_only_source,
+ * write_permission_required. Reasons are coarse, never XML names/keys/paths/fields.
+ * Default reader always returns can_save=false. The opt-in local extension can
+ * report true only for its qualified codec plus a live scoped source binding.
+ * Passing a format check alone does not grant storage or OS write permission. Query does not mutate state or emit events.
+ * Old epoch -> STALE_EPOCH; current locked epoch -> LOCKED; revoked/foreign/closed
+ * handles -> INVALID_HANDLE. Same zero-output/short-buffer/probe rules as entries_page.
+ * A successful result can arrive after lock/revoke: validate epoch/current Rust state
+ * and consumer operation generation before displaying it. Discard on lock/shutdown.
+ */
+uint32_t kl_session_write_status(uint64_t host, KlSessionToken token,
+    uint8_t *buffer, size_t capacity, size_t *out_len);
+/* AUTHENTICATION_FAILED covers wrong credentials OR header authentication failure. */
+uint32_t kl_vault_unlock(uint64_t host, const uint8_t *encrypted, size_t encrypted_len,
+                         const uint8_t *password, size_t password_len, KlSessionToken *out_token);
+/* V2: credential_flags is the nonzero OR of KL_CREDENTIAL_*.
+ * Missing components require NULL + length 0. A present empty password is distinct
+ * from a missing password and may use NULL + length 0 with PASSWORD set.
+ * Keyfile-only uses KEY_FILE without PASSWORD. Empty keyfiles are INVALID_KEY_FILE.
+ * Password is UTF-8; keyfile is binary. Limits: password 4096 B, keyfile 1 MiB.
+ * INVALID_KEY_FILE includes malformed XML/bad v2 checksum; a valid wrong keyfile
+ * returns AUTHENTICATION_FAILED. Input borrows, zeroed failed output and generation
+ * revocation are identical to kl_vault_unlock. No credentials survive in a session.
+ */
+uint32_t kl_vault_unlock_with_keyfile(uint64_t host, const uint8_t *encrypted, size_t encrypted_len,
+    const uint8_t *password, size_t password_len, const uint8_t *keyfile, size_t keyfile_len,
+    uint32_t credential_flags, KlSessionToken *out_token);
+/* V3: Native read-only capability binding. URLs/bookmarks never cross the ABI.
+ * Create a source, begin a read ticket BEFORE native I/O, publish encrypted bytes,
+ * then unlock the Rust-owned StorageProvider snapshot using V2 credential rules.
+ * Tickets are single-use; a newer begin supersedes the older read. Cancel on I/O
+ * failure. Unlock while a read is pending returns CONFLICT; unpopulated is NOT_FOUND.
+ * Every accepted refresh invalidates previous source sessions, including same bytes.
+ * Revoke invalidates its sessions, pending reads and in-flight unlock publication.
+ * Session lock cancels its source's pending reads/unlocks; lock_all/destroy remove
+ * all source registrations. Re-register after lock_all. Revoked late tickets return
+ * STALE_EPOCH; revoked session/source handles return INVALID_HANDLE. Output is zero
+ * on every failure. Version is opaque/process-local, never persisted.
+ * Caps/host: 64 sources, 4 sources with pending tickets, 64 MiB cached encrypted
+ * snapshots (32 MiB each). These are NOT total process/decoded model memory limits.
+ * No write/commit function exists. Native callers MUST wire capability revocation
+ * synchronously to source_revoke; Rust cannot observe platform permission changes.
+ */
+typedef struct { uint64_t source; uint64_t request; } KlSourceReadTicket;
+uint32_t kl_source_create(uint64_t host, uint64_t *out_source);
+uint32_t kl_source_read_begin(uint64_t host, uint64_t source, KlSourceReadTicket *out_ticket);
+uint32_t kl_source_read_cancel(uint64_t host, KlSourceReadTicket ticket);
+uint32_t kl_source_read_publish(uint64_t host, KlSourceReadTicket ticket,
+    const uint8_t *encrypted, size_t encrypted_len, uint64_t *out_version);
+uint32_t kl_source_revoke(uint64_t host, uint64_t source);
+uint32_t kl_source_unlock(uint64_t host, uint64_t source,
+    const uint8_t *password, size_t password_len, const uint8_t *keyfile, size_t keyfile_len,
+    uint32_t credential_flags, KlSessionToken *out_token);
+uint32_t kl_session_status(uint64_t host, uint64_t session, KlSessionStatus *out_status);
+uint32_t kl_session_lock(uint64_t host, uint64_t session, KlSessionStatus *out_status);
+uint32_t kl_session_close(uint64_t host, uint64_t session);
+/* UTF-8 JSON, NOT NUL terminated. limit=1..100. Output contains metadata only.
+ * Caller must not use old buffer contents after any failed query/lock.
+ * A size probe can become stale; retry if the next query reports BUFFER_TOO_SMALL.
+ */
+uint32_t kl_entries_page(uint64_t host, KlSessionToken token, uint64_t offset, uint32_t limit,
+                          uint8_t *buffer, size_t capacity, size_t *out_len);
+
+/* Optional formal local-product extension, ABI1. Main ABI stays v6.
+ * kl_local_abi_version is always present: 0 means extension NOT LINKED; other
+ * kl_local_* functions exist only with local-product. Never link a calling target
+ * to a default reader archive. There are no fixture/stage/debug callbacks here.
+ * All calls are synchronous off the UI thread, inputs/FDs/callbacks borrowed only
+ * through the full call; do not retain/dup FDs, action thunks or context pointers.
+ * FD is a live authorized directory, not OS authority by itself. Native MUST
+ * check lease/generation, scope and named identity; bind again on every call.
+ * check/publish run synchronously on the originating thread. publish must execute
+ * its supplied sealed namespace action exactly once under its grant fence, or
+ * refuse WITHOUT executing. No IO/hash/fsync/Core/registry reentry in the fence.
+ * io_denied may run under Core/Native locks: latch only. Actual synchronous revoke
+ * must occur AFTER complete accessor/lease/scope exit. No async callback dispatch.
+ * Core precedes Native publication locks; bulk IO never holds either grant fence.
+ * reserved=0. Recovery directory must be private (no group/other access).
+ * source_id32: stable random32 stored by Native with its file grant mapping;
+ * no path, bookmark, password or key-equivalent input is persisted by this ABI.
+ * Formal unlock keeps zeroizing key-equivalent elements in the unlocked codec
+ * model for repeated edits; no master-password String or original keyfile is
+ * retained there. Lock revokes use/results, not mid-KDF work or every copy at once.
+ * UTF8 basename<=255 B, no leading dot/slash/NUL, selected exact spelling retained.
+ * Context is host-bound, process-local, max64/image. close/destroy revoke late work.
+ * New storage statuses:13 IO unavailable;14 explicit journal/draft recovery needed;
+ * 15 original publication may have occurred. Never silently retry/overwrite on15.
+ * Swift outer lease failures after a save attempt must preserve15, even after
+ * Rust returned success: original publication cannot then be inferred canceled.
+ * Failed edit may leave a NEW encrypted draft but never accepts a partial model.
+ * Clear caller field JSON/password/keyfile promptly; never log payloads/results.
+ * Caller must reject any late view/clipboard work using its own transport epoch.
+ */
+uint32_t kl_local_abi_version(void);
+typedef uint32_t (*KlLocalAction)(void *action_context);
+typedef struct {
+    void *context;
+    uint32_t (*check)(void *context);
+    uint32_t (*publish)(void *context, KlLocalAction action, void *action_context);
+    void (*io_denied)(void *context);
+} KlLocalCallbacks;
+typedef struct { int32_t descriptor; uint32_t reserved; KlLocalCallbacks callbacks; } KlLocalScope;
+/* phase:0 clean,1 dirty,2 encoding,3 prepared,4 saving,5 conflict,
+ * 6 recovery_required,7 uncertain,8 reopen_required. Never display codes in UI.
+ * State is metadata only; authority is the observer's exact revocation cookie.
+ */
+typedef struct { uint32_t phase; uint32_t reserved; uint64_t revision;
+    uint64_t saved_revision; uint64_t authority; } KlLocalState;
+uint32_t kl_local_source_unlock(uint64_t host, uint64_t source,
+    const uint8_t *password, size_t password_len, const uint8_t *keyfile,
+    size_t keyfile_len, uint32_t flags, KlSessionToken *out_token);
+/* Fresh scoped directory read must equal the formal unlocked session's source.
+ * Registers a Core binding, no file modification. out_context/authority zeroed.
+ */
+uint32_t kl_local_bind(uint64_t host, KlSessionToken token, KlLocalScope vault,
+    KlLocalScope recovery, const uint8_t *name, size_t name_len,
+    const uint8_t *source_id32, uint64_t *out_context, uint64_t *out_authority);
+/* At most256 unique fields, value<=1MiB, total decoded names+values<=4MiB.
+ * JSON<=5MiB: [{"name":"Title","value":"...","protected":null|true|false}].
+ * A successful edit has already durably persisted and verified its recovery
+ * ciphertext. Core is Dirty, no in-memory SavePlan is retained by Native.
+ */
+uint32_t kl_local_edit(uint64_t host, uint64_t context, KlLocalScope recovery,
+    const uint8_t *entry, size_t entry_len, const uint8_t *json, size_t json_len);
+uint32_t kl_local_save(uint64_t host, uint64_t context, KlLocalScope vault, KlLocalScope recovery);
+uint32_t kl_local_state(uint64_t host, uint64_t context, KlLocalState *out_state);
+uint32_t kl_local_revoke(uint64_t host, uint64_t context, uint64_t authority);
+/* close forgets revoked business attempts, not disk recovery obligations. Native
+ * must lock/close the session separately and keep encrypted draft/file sidecars.
+ */
+uint32_t kl_local_close(uint64_t host, uint64_t context);
+/* Probe does not unlock. result:0 absent,1 unsaved,2 saved,3 different original.
+ * Damaged envelope is14, not absence. Output zeroed on errors. Original input is
+ * freshly obtained encrypted bytes, bounded32MiB. No plaintext is returned.
+ */
+uint32_t kl_local_recovery_probe(KlLocalScope recovery, const uint8_t *source_id32,
+    const uint8_t *observed, size_t observed_len, uint32_t *out_disposition);
+/* Additive local extension1 metadata: same disposition as probe; fingerprint is
+ * SHA256 of the exact complete encrypted envelope, zero if absent/on error.
+ * It is not authentication. It must accompany a user's explicit discard choice.
+ */
+typedef struct { uint32_t disposition; uint32_t reserved; uint8_t fingerprint[32]; } KlLocalRecoveryInfo;
+uint32_t kl_local_recovery_inspect(KlLocalScope recovery, const uint8_t *source_id32,
+    const uint8_t *observed, size_t observed_len, KlLocalRecoveryInfo *out_info);
+/* Caller first locks/revokes its editing session. Retire ONLY the exact observed
+ * envelope into a durable encrypted archive, never overwrite a newer draft or
+ * original vault. No permanent deletion/purge. Pending journal/damage refused.
+ * Retry of the same retired fingerprint succeeds while the matching archive is
+ * intact and no newer active draft exists.15 means removal/sync may have occurred;
+ * inspect actual state before another action. Archives require later retention UI.
+ */
+uint32_t kl_local_recovery_retire(KlLocalScope recovery, const uint8_t *source_id32,
+    const uint8_t *expected_fingerprint32);
+uint32_t kl_local_restore(uint64_t host, uint64_t source, KlLocalScope vault,
+    KlLocalScope recovery, const uint8_t *name, size_t name_len, const uint8_t *source_id32,
+    const uint8_t *password, size_t password_len, const uint8_t *keyfile, size_t keyfile_len,
+    uint32_t flags, KlSessionToken *out_token, uint64_t *out_context, uint64_t *out_authority);
+/* User-directed reconciliation only. Fresh grant; unknown external data never
+ * overwritten. A clean journal alone is not proof of a successful original save.
+ */
+uint32_t kl_local_reconcile(uint64_t host, uint64_t context, KlLocalScope vault);
+uint32_t kl_local_reauthorize(uint64_t host, uint64_t context, KlLocalScope vault, uint64_t *out_authority);
+uint32_t kl_local_file_recover(KlLocalScope vault, const uint8_t *name, size_t name_len);
+uint32_t kl_local_draft_recover(KlLocalScope recovery, const uint8_t *source_id32);
+
+/* Additive ABI6 paged group metadata and direct-group entry list, limit1..100.
+ * Same bounded JSON/zero-length/epoch/revision contracts as entries_page.
+ */
+uint32_t kl_groups_page(uint64_t host, KlSessionToken token, uint64_t offset, uint32_t limit,
+    uint8_t *buffer, size_t capacity, size_t *out_len);
+uint32_t kl_group_entries_page(uint64_t host, KlSessionToken token, const uint8_t *group, size_t group_len,
+    uint64_t offset, uint32_t limit, uint8_t *buffer, size_t capacity, size_t *out_len);
+/* Local ABI1 mutation JSON, <=5MiB, unknown keys rejected:
+ * {kind:create_group,parent:null|uuid,name:string}, {kind:rename_group,id:uuid,name:string},
+ * {kind:create_entry,group:null|uuid,fields:[same bounded fields as local_edit]}.
+ * No plaintext output. Acceptance already durably preserves encrypted recovery;
+ * lock/revoke/shutdown and concurrent revision changes reject late publication.
+ */
+uint32_t kl_local_mutate(uint64_t host, uint64_t context, KlLocalScope recovery, const uint8_t *json, size_t json_len);
+
+/* Optional copy extension1, enabled only with copy-product. version is0 in
+ * reader and local-only archives. Existing main ABI6/local ABI1 unchanged.
+ * All inputs use local scope/credential bounds; out context/state zero on errors.
+ * prepare reauthenticates qualified4.0 into a dedicated copy-only session, binds
+ * one exact directory/name, prepays bounded candidate and retains NO descriptor,
+ * callback, path or original credential string/keyfile. At most16 contexts/image.
+ * No source overwrite API. Existing targets are refused by create-no-replace.
+ * Every call is synchronous on its originating callback thread; no reentry.
+ */
+uint32_t kl_copy_abi_version(void);
+uint32_t kl_copy_prepare(uint64_t host, uint64_t source, KlLocalScope destination,
+    const uint8_t *name, size_t name_len, const uint8_t *password, size_t password_len,
+    const uint8_t *keyfile, size_t keyfile_len, uint32_t flags, uint64_t *out_context);
+uint32_t kl_copy_create(uint64_t host, uint64_t context, KlLocalScope destination);
+/* Explicit same-target fresh-scope transaction recovery and exact byte check.
+ * Unknown content is retained/refused. Only verified absence permits retry.
+ */
+uint32_t kl_copy_reconcile(uint64_t host, uint64_t context, KlLocalScope destination);
+/* phase:0 prepared,1 creating,2 reconciling,3 needs reconciliation,4 created.
+ * Only metadata. Native must finish its complete accessor before reporting4.
+ */
+uint32_t kl_copy_state(uint64_t host, uint64_t context, uint32_t *out_phase);
+/* After COMPLETE accessor exits with error/revocation, even after inner success,
+ * downgrade to uncertainty. Also usable by an observer; no IO gate is acquired.
+ */
+uint32_t kl_copy_scope_failed(uint64_t host, uint64_t context);
+/* Close dedicated session immediately, without waiting for in-flight bulk IO.
+ * Preserve destination/journal evidence. lock_all/source revoke/host destroy
+ * also invalidate late results and namespace actions; close twice is invalid.
+ */
+uint32_t kl_copy_close(uint64_t host, uint64_t context);
+
+#ifdef __cplusplus
+}
+#endif
+#endif
+

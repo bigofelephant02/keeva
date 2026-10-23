@@ -1,0 +1,105 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune/main.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  testWidgets('lock discards a late unlock before requesting a page', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1120, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final pending = Completer<Map<String, Object>>();
+    var pages = 0;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(coreChannel, (call) async {
+          switch (call.method) {
+            case 'open':
+              return {'name': 'synthetic', 'read_only': true};
+            case 'unlock':
+              expect(
+                (call.arguments as Map)['password'] == 'synthetic-only',
+                isTrue,
+              );
+              return pending.future;
+            case 'lock':
+              return null;
+            case 'page':
+              pages++;
+              return null;
+            default:
+              return null;
+          }
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(coreChannel, null),
+    );
+    await tester.pumpWidget(const KeepluneApp());
+    await tester.tap(find.byKey(const Key('open')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('password')), 'synthetic-only');
+    await tester.tap(find.byKey(const Key('unlock')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('lock')));
+    await tester.pumpAndSettle();
+    pending.complete({'handle': 1, 'epoch': 1});
+    await tester.pumpAndSettle();
+    expect(pages, 0);
+    expect(find.byKey(const Key('open')), findsOneWidget);
+    expect(find.byKey(const Key('entry-0')), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets('lock discards late write restrictions before querying entries', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1120, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final delayed = Completer<String>();
+    var pages = 0, writeQueries = 0;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(coreChannel, (call) async {
+          switch (call.method) {
+            case 'open':
+              return {'name': 'synthetic', 'read_only': true};
+            case 'unlock':
+              return {'handle': 1, 'epoch': 1};
+            case 'writeStatus':
+              writeQueries++;
+              return delayed.future;
+            case 'page':
+              pages++;
+              return null;
+            default:
+              return null;
+          }
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(coreChannel, null),
+    );
+    await tester.pumpWidget(const KeepluneApp());
+    await tester.tap(find.byKey(const Key('open')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('password')), 'synthetic-only');
+    await tester.tap(find.byKey(const Key('unlock')));
+    await tester.pump();
+    expect(writeQueries, 1);
+    await tester.tap(find.byKey(const Key('lock')));
+    await tester.pumpAndSettle();
+    delayed.complete(
+      '{"epoch":1,"revision":0,"can_save":false,"read_only_reasons":["writer_unavailable"]}',
+    );
+    await tester.pumpAndSettle();
+    expect(pages, 0);
+    expect(find.byKey(const Key('write-restrictions')), findsNothing);
+    expect(find.byKey(const Key('open')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+}

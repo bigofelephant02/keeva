@@ -1,0 +1,479 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Reflection;
+using System.Xml.Linq;
+using KeePassLib;
+using KeePassLib.Keys;
+using KeePassLib.Security;
+using KeePassLib.Serialization;
+using KeePassLib.Collections;
+using KeePassLib.Cryptography.Cipher;
+using KeePassLib.Cryptography.KeyDerivation;
+using KeePassLib.Utility;
+
+// Synthetic development tooling only. Never print decrypted values or XML.
+class Program
+{
+    sealed class ManagementFailure : Exception { public readonly int Code; public ManagementFailure(int code) { Code = code; } }
+    static readonly DateTime Stamp = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+
+    static PwDatabase NewDb(string work = null, string mode = "password")
+    {
+        var key = new CompositeKey();
+        if (mode != "keyfile") key.AddUserKey(new KcpPassword(mode == "empty-combo" ? "" : "fixture-only"));
+        if (mode != "password") key.AddUserKey(new KcpKeyFile(Path.Combine(work, "synthetic.keyx")));
+        var db = new PwDatabase();
+        db.New(new IOConnectionInfo(), key);
+        return db;
+    }
+
+    static void Custom(StringDictionaryEx data)
+    {
+        data.Set("Keeplune.Synthetic", " 合成 metadata & <xml>\n", Stamp);
+        data.Set("_LAST_MODIFIED", "synthetic-reserved-value", null);
+    }
+
+    static void Configure(PwDatabase db, string profile)
+    {
+        var parts = profile.Split('-');
+        if (parts.Length != 2) throw new ArgumentException();
+        if (parts[0] == "aes")
+        {
+            db.KdfParameters = new AesKdf().GetDefaultParameters();
+            db.KdfParameters.SetUInt64(AesKdf.ParamRounds, 10);
+        }
+        else
+        {
+            if (parts[0] != "argon2d" && parts[0] != "argon2id") throw new ArgumentException();
+            db.KdfParameters = new Argon2Kdf(parts[0] == "argon2d" ? Argon2Type.D : Argon2Type.ID).GetDefaultParameters();
+            db.KdfParameters.SetUInt64(Argon2Kdf.ParamMemory, 65536);
+            db.KdfParameters.SetUInt64(Argon2Kdf.ParamIterations, 1);
+            db.KdfParameters.SetUInt32(Argon2Kdf.ParamParallelism, 1);
+        }
+        if (parts[1] == "aes") db.DataCipherUuid = new StandardAesEngine().CipherUuid;
+        else if (parts[1] == "chacha") db.DataCipherUuid = new ChaCha20Engine().CipherUuid;
+        else throw new ArgumentException();
+    }
+
+    static void Populate(PwDatabase db)
+    {
+        db.Name = "Synthetic preservation 合成";
+        db.Description = "Development fixture only";
+        db.MasterKeyChangeForceOnce = true;
+        db.PublicCustomData.SetUInt32("Synthetic.U32", 42);
+        db.PublicCustomData.SetUInt64("Synthetic.U64", 4294967297);
+        db.PublicCustomData.SetBool("Synthetic.Bool", true);
+        db.PublicCustomData.SetInt32("Synthetic.I32", -42);
+        db.PublicCustomData.SetInt64("Synthetic.I64", -4294967297);
+        db.PublicCustomData.SetString("Synthetic.String", "合成 public metadata");
+        db.PublicCustomData.SetByteArray("Synthetic.Bytes", new byte[] { 0, 255, 7 });
+        Custom(db.CustomData);
+        var icon = new PwCustomIcon(new PwUuid(true), Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a3ioAAAAASUVORK5CYII="));
+        icon.Name = "Synthetic icon";
+        icon.LastModificationTime = Stamp;
+        db.CustomIcons.Add(icon);
+        db.RootGroup.Tags.Add("synthetic-root");
+        Custom(db.RootGroup.CustomData);
+        var nested = new PwGroup(true, true, "Nested 合成", PwIcon.Folder);
+        nested.Tags.Add("synthetic-group");
+        nested.CustomIconUuid = icon.Uuid;
+        nested.PreviousParentGroup = db.RootGroup.Uuid;
+        Custom(nested.CustomData);
+        db.RootGroup.AddGroup(nested, true);
+        var recycle = new PwGroup(true, true, "Synthetic recycle", PwIcon.TrashBin);
+        db.RootGroup.AddGroup(recycle, true);
+        db.RecycleBinEnabled = true;
+        db.RecycleBinUuid = recycle.Uuid;
+        db.RecycleBinChanged = Stamp;
+        var shared = new ProtectedBinary(false, new byte[] { 0, 1, 255, 7 });
+        for (int i = 0; i < 2; ++i)
+        {
+            var entry = new PwEntry(true, true);
+            entry.Strings.Set(PwDefs.TitleField, new ProtectedString(false, "Synthetic " + i));
+            entry.Strings.Set(PwDefs.PasswordField, new ProtectedString(true, "Synthetic-only"));
+            entry.Strings.Set("Synthetic protected", new ProtectedString(true, " 合成 & <xml>\n"));
+            entry.Strings.Set("Synthetic empty", new ProtectedString(false, ""));
+            entry.QualityCheck = false;
+            entry.CustomIconUuid = icon.Uuid;
+            entry.Tags.Add("synthetic-entry");
+            entry.PreviousParentGroup = recycle.Uuid;
+            Custom(entry.CustomData);
+            entry.Binaries.Set("shared.bin", shared);
+            if (i == 0)
+            {
+                entry.Binaries.Set("history-only.bin", new ProtectedBinary(false, new byte[] { 88, 0, 254, 42 }));
+                entry.LastModificationTime = Stamp.AddDays(-1);
+                entry.CreateBackup();
+                entry.LastModificationTime = Stamp;
+                entry.CreateBackup();
+                entry.Binaries.Remove("history-only.bin");
+            }
+            (i == 0 ? nested : recycle).AddEntry(entry, true);
+        }
+        db.DeletedObjects.Add(new PwDeletedObject(new PwUuid(true), Stamp));
+    }
+
+    static void SaveNew(PwDatabase db, string file, uint forceVersion = 0)
+    {
+        using (var output = new FileStream(file, FileMode.CreateNew, FileAccess.Write))
+        {
+            var writer = new KdbxFile(db);
+            writer.ForceVersion = forceVersion;
+            writer.Save(output, null, KdbxFormat.Default, null);
+        }
+    }
+
+    static PwDatabase Load(string work, string file, string mode)
+    {
+        var db = NewDb(work, mode);
+        using (var input = File.OpenRead(Path.Combine(work, file)))
+            new KdbxFile(db).Load(input, KdbxFormat.Default, null);
+        return db;
+    }
+
+    static XElement Canonical(PwDatabase db)
+    {
+        var stream = new MemoryStream();
+        new KdbxFile(db).Save(stream, null, KdbxFormat.PlainXml, null);
+        var root = XElement.Parse(System.Text.Encoding.UTF8.GetString(stream.ToArray()));
+        var pool = new Dictionary<string, string>();
+        var binaries = root.Element("Meta").Element("Binaries");
+        foreach (var binary in binaries.Elements("Binary"))
+        {
+            byte[] bytes = Convert.FromBase64String(binary.Value);
+            if ((string)binary.Attribute("Compressed") == "True") bytes = MemUtil.Decompress(bytes);
+            pool[(string)binary.Attribute("ID")] = Convert.ToHexString(SHA256.HashData(bytes));
+        }
+        foreach (var entry in root.Descendants("Entry"))
+            foreach (var binary in entry.Elements("Binary"))
+            {
+                var value = binary.Element("Value");
+                value.Value = pool[(string)value.Attribute("Ref")];
+                value.Attribute("Ref").Remove();
+            }
+        binaries.Remove();
+        root.Element("Meta").Element("Generator")?.Remove();
+        root.Element("Meta").Element("HeaderHash")?.Remove();
+        // PublicCustomData is outside XML. Include its typed wire values in the
+        // in-memory comparison so XML-only checks cannot miss header data loss.
+        var customHeader = new XElement("PublicCustomData");
+        using (var reader = new BinaryReader(new MemoryStream(VariantDictionary.Serialize(db.PublicCustomData))))
+        {
+            reader.ReadUInt16();
+            while (true)
+            {
+                byte kind = reader.ReadByte();
+                if (kind == 0) break;
+                byte[] key = reader.ReadBytes(reader.ReadInt32());
+                byte[] value = reader.ReadBytes(reader.ReadInt32());
+                customHeader.Add(new XElement("Item", new XAttribute("Type", kind),
+                    new XElement("Key", Convert.ToBase64String(key)), new XElement("Value", Convert.ToBase64String(value))));
+            }
+        }
+        root.Add(customHeader);
+        Order(root);
+        return root;
+    }
+
+    static void Order(XElement node)
+    {
+        foreach (var child in node.Elements().ToList()) Order(child);
+        if (!node.HasElements) return;
+        var children = node.Elements().ToList();
+        if (node.Name == "History" || node.Name == "Root") return;
+        var sorted = children.Where(c => node.Name != "Group" || (c.Name != "Entry" && c.Name != "Group"))
+            .OrderBy(c => c.Name.LocalName, StringComparer.Ordinal)
+            .ThenBy(c => c.ToString(SaveOptions.DisableFormatting), StringComparer.Ordinal).ToList();
+        if (node.Name == "Group") sorted.AddRange(children.Where(c => c.Name == "Entry" || c.Name == "Group"));
+        node.ReplaceNodes(sorted);
+    }
+
+    static string Difference(XElement a, XElement b)
+    {
+        if (a.Name != b.Name || !a.Attributes().Select(x => x.ToString()).SequenceEqual(b.Attributes().Select(x => x.ToString()))) return a.Name.LocalName;
+        var ac = a.Elements().ToList();
+        var bc = b.Elements().ToList();
+        if (ac.Count != bc.Count || (ac.Count == 0 && a.Value != b.Value)) return a.Name.LocalName;
+        for (int i = 0; i < ac.Count; ++i)
+            if (!XNode.DeepEquals(ac[i], bc[i])) return a.Name.LocalName + "/" + Difference(ac[i], bc[i]);
+        return a.Name.LocalName;
+    }
+
+    static void Compare(string work, string mode, string candidate = "rust.kdbx")
+    {
+        var before = Canonical(Load(work, "input.kdbx", mode));
+        var after = Canonical(Load(work, candidate, mode));
+        if (!XNode.DeepEquals(before, after))
+        {
+            Console.Error.WriteLine("Independent comparison failed: " + Difference(before, after));
+            throw new InvalidDataException();
+        }
+    }
+
+    static void CompareManagement(string work, string mode, string candidate = "rust.kdbx")
+    {
+        var before = Load(work, "input.kdbx", mode);
+        var after = Load(work, candidate, mode);
+        var groups = after.RootGroup.Groups.Where(g => g.Name == "SYNTHETIC_RENAMED_GROUP").ToList();
+        if (groups.Count != 1 || groups[0].Entries.UCount != 1 || groups[0].Groups.UCount != 0) throw new ManagementFailure(1);
+        var entry = groups[0].Entries.GetAt(0);
+        var expected = new Dictionary<string, string> { {"Title", "SYNTHETIC_CREATED_TITLE"}, {"UserName", "SYNTHETIC_CREATED_USERNAME"}, {"Password", "SYNTHETIC_CREATED_PASSWORD"}, {"URL", "https://synthetic.invalid/created"}, {"Notes", "合成新建\n第二行"}, {"Synthetic created custom", "SYNTHETIC_CREATED_CUSTOM"} };
+        if (entry.Strings.UCount != expected.Count || entry.History.UCount != 0 || entry.Binaries.UCount != 0) throw new ManagementFailure(2);
+        foreach (var item in expected) if (entry.Strings.ReadSafe(item.Key) != item.Value) throw new ManagementFailure(3);
+        if (!entry.Strings.Get("Password").IsProtected || !entry.Strings.Get("Synthetic created custom").IsProtected || entry.Strings.Get("Title").IsProtected) throw new ManagementFailure(4);
+        // The marker-restricted create-fields input explicitly sets these three
+        // wire defaults true. KeePass Load resets MemoryProtection to defaults;
+        // its later Save normalizes standard fields to those default flags. Do
+        // not mistake the post-Load defaults for the original wire policy.
+        bool expectedStandardProtection = (candidate == "rust.kdbx");
+        if (entry.Strings.Get("UserName").IsProtected != expectedStandardProtection) throw new ManagementFailure(51);
+        if (entry.Strings.Get("URL").IsProtected != expectedStandardProtection) throw new ManagementFailure(52);
+        if (entry.Strings.Get("Notes").IsProtected != expectedStandardProtection) throw new ManagementFailure(53);
+        after.RootGroup.Groups.Remove(groups[0]);
+        if (!XNode.DeepEquals(Canonical(before), Canonical(after))) { Console.Error.WriteLine("Management comparison failed: " + Difference(Canonical(before), Canonical(after))); throw new ManagementFailure(6); }
+    }
+
+    static void CompareEdited(string work, string mode, string candidate = "rust-edited.kdbx", bool fullFields = false)
+    {
+        var expected = Load(work, "input.kdbx", mode);
+        var actual = Load(work, candidate, mode);
+        // Match Rust UUID byte ordering, not titles, group traversal or histories.
+        var entry = expected.RootGroup.GetEntries(true)
+            .OrderBy(e => Convert.ToHexString(e.Uuid.UuidBytes), StringComparer.Ordinal).First();
+        var edited = actual.RootGroup.FindEntry(entry.Uuid, true);
+        if (edited == null || Math.Abs((DateTime.UtcNow - edited.LastModificationTime).TotalMinutes) > 10)
+            throw new InvalidDataException();
+        bool protection = entry.Strings.Get(PwDefs.TitleField).IsProtected;
+        // Use the independent client's backup API to define chronological and
+        // attachment/history semantics. Only the new modification time varies.
+        entry.CreateBackup();
+        entry.Strings.Set(PwDefs.TitleField, new ProtectedString(protection, "SYNTHETIC_EDITED_TITLE"));
+        if (fullFields)
+        {
+            var changes = new Dictionary<string,string> {
+                { "UserName", "SYNTHETIC_EDITED_USERNAME" }, { "Password", "SYNTHETIC_EDITED_PASSWORD" },
+                { "URL", "https://synthetic.invalid/edited" }, { "Notes", "合成修改\n第二行" },
+                { "Synthetic edit custom", "SYNTHETIC_EDITED_CUSTOM" }
+            };
+            foreach (var change in changes)
+            {
+                var previous = entry.Strings.Get(change.Key);
+                bool databaseDefault = change.Key == "UserName" ? expected.MemoryProtection.ProtectUserName : change.Key == "URL" ? expected.MemoryProtection.ProtectUrl : change.Key == "Notes" && expected.MemoryProtection.ProtectNotes;
+                bool protect = change.Key == "Password" || change.Key == "Synthetic edit custom" || (previous != null ? previous.IsProtected : databaseDefault);
+                entry.Strings.Set(change.Key, new ProtectedString(protect, change.Value));
+            }
+        }
+        entry.LastModificationTime = edited.LastModificationTime;
+        var before = Canonical(expected);
+        var after = Canonical(actual);
+        if (!XNode.DeepEquals(before, after))
+        {
+            Console.Error.WriteLine("Independent edited comparison failed: " + Difference(before, after));
+            throw new InvalidDataException();
+        }
+    }
+
+    // Authenticated adversarial fixtures ONLY. This reuses an IV under fixed synthetic
+    // credentials to mutate a known AES fixture; it must never become an application API.
+    // Upstream crypto/format sources remain unchanged. Reflection accesses only pinned
+    // upstream key derivation helpers; the mutated payload never leaves process memory.
+    static void MutateUnknown(string work, string variant)
+    {
+        byte[] original = File.ReadAllBytes(Path.Combine(work, "input.kdbx"));
+        if (original.Length > 32 * 1024 * 1024) throw new ArgumentException();
+        var db = NewDb();
+        var loader = new KdbxFile(db);
+        loader.Load(new MemoryStream(original, false), KdbxFormat.Default, null);
+        if (!db.DataCipherUuid.Equals(new StandardAesEngine().CipherUuid)) throw new ArgumentException();
+        int offset = 12;
+        byte[] iv = null;
+        while (true)
+        {
+            byte kind = original[offset];
+            int length = BitConverter.ToInt32(original, offset + 1);
+            if (kind == 7) iv = original.Skip(offset + 5).Take(length).ToArray();
+            offset += 5 + length;
+            if (kind == 0) break;
+        }
+        byte[] header = original.Take(offset).ToArray();
+        var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        object[] derived = { null, 32, null };
+        typeof(KdbxFile).GetMethod("ComputeKeys", flags).Invoke(loader, derived);
+        byte[] cipherKey = (byte[])derived[0], hmacKey = (byte[])derived[2];
+        var decoded = new MemoryStream();
+        using (var blocks = new HmacBlockStream(new MemoryStream(original, offset + 64, original.Length - offset - 64), false, true, hmacKey))
+        using (var clear = new StandardAesEngine().DecryptStream(blocks, cipherKey, iv))
+        using (var gzip = new System.IO.Compression.GZipStream(clear, System.IO.Compression.CompressionMode.Decompress))
+            gzip.CopyTo(decoded);
+        byte[] payload = decoded.ToArray();
+        int inner = 0;
+        while (true)
+        {
+            byte kind = payload[inner];
+            int length = BitConverter.ToInt32(payload, inner + 1);
+            inner += 5 + length;
+            if (kind == 0) break;
+        }
+        string xml = System.Text.Encoding.UTF8.GetString(payload, inner, payload.Length - inner);
+        if (variant == "element") xml = xml.Replace("<Meta>", "<Meta><SyntheticFuture>opaque</SyntheticFuture>");
+        else if (variant == "attribute") xml = xml.Replace("<DatabaseName>", "<DatabaseName SyntheticFuture=\"true\">");
+        else if (variant == "comment") xml = xml.Replace("<Meta>", "<Meta><!--synthetic extension-->");
+        else if (variant == "header-comment")
+        {
+            byte[] field = { 1, 4, 0, 0, 0, 7, 7, 7, 7 };
+            header = header.Take(12).Concat(field).Concat(header.Skip(12)).ToArray();
+        }
+        else if (variant.StartsWith("reference-", StringComparison.Ordinal))
+        {
+            var document = XDocument.Parse(xml, LoadOptions.PreserveWhitespace);
+            var entries = document.Descendants("Entry").Where(e => e.Parent.Name.LocalName != "History").ToArray();
+            var entry = entries[0];
+            string absent = Convert.ToBase64String(Enumerable.Repeat((byte)250, 16).ToArray());
+            if (variant == "reference-duplicate-entry") entries[1].Element("UUID").Value = entry.Element("UUID").Value;
+            else if (variant == "reference-duplicate-group") document.Descendants("Group").Skip(1).First().Element("UUID").Value = document.Descendants("Group").First().Element("UUID").Value;
+            else if (variant == "reference-current-binary") entry.Elements("Binary").First().Element("Value").SetAttributeValue("Ref", "999999");
+            else if (variant == "reference-history-binary") entry.Element("History").Elements("Entry").First().Elements("Binary").First().Element("Value").SetAttributeValue("Ref", "999999");
+            else if (variant == "reference-history-uuid") entry.Element("History").Elements("Entry").First().Element("UUID").Value = absent;
+            else if (variant == "reference-icon") entry.Element("CustomIconUUID").Value = absent;
+            else if (variant == "reference-parent") entry.Element("PreviousParentGroup").Value = absent;
+            else throw new ArgumentException();
+            xml = document.ToString(SaveOptions.DisableFormatting);
+        }
+        else if (variant.StartsWith("duplicate-", StringComparison.Ordinal))
+        {
+            var document = XDocument.Parse(xml, LoadOptions.PreserveWhitespace);
+            var entry = document.Descendants("Entry").First(e => e.Parent.Name.LocalName != "History");
+            XElement item;
+            if (variant == "duplicate-string" || variant == "duplicate-escaped-string")
+                item = entry.Elements("String").First(e => (string)e.Element("Key") == PwDefs.TitleField);
+            else if (variant == "duplicate-history-string")
+                item = entry.Element("History").Elements("Entry").First().Elements("String").First(e => (string)e.Element("Key") == PwDefs.TitleField);
+            else if (variant == "duplicate-binary") item = entry.Elements("Binary").First();
+            else if (variant == "duplicate-custom") item = entry.Element("CustomData").Elements("Item").First();
+            else if (variant == "duplicate-meta-custom") item = document.Root.Element("Meta").Element("CustomData").Elements("Item").First();
+            else throw new ArgumentException();
+            var duplicate = new XElement(item);
+            if (duplicate.Name.LocalName != "Binary")
+            {
+                if (String.Equals((string)duplicate.Element("Value").Attribute("Protected"), "True", StringComparison.OrdinalIgnoreCase)) throw new ArgumentException();
+                duplicate.Element("Value").Value = "synthetic duplicate value";
+            }
+            item.AddAfterSelf(duplicate);
+            xml = document.ToString(SaveOptions.DisableFormatting);
+            if (variant == "duplicate-escaped-string")
+                xml = xml.Replace("<Key>Title</Key>", "<Key>&#84;itle</Key>");
+        }
+        else throw new ArgumentException();
+        byte[] updated = payload.Take(inner).Concat(System.Text.Encoding.UTF8.GetBytes(xml)).ToArray();
+        var packed = new MemoryStream();
+        using (var gzip = new System.IO.Compression.GZipStream(packed, System.IO.Compression.CompressionMode.Compress, true))
+            gzip.Write(updated);
+        using (var output = new FileStream(Path.Combine(work, "mutated.kdbx"), FileMode.CreateNew, FileAccess.Write))
+        {
+            output.Write(header);
+            output.Write(SHA256.HashData(header));
+            output.Write((byte[])typeof(KdbxFile).GetMethod("ComputeHeaderHmac", flags).Invoke(loader, new object[] { header, hmacKey }));
+            using (var blocks = new HmacBlockStream(output, true, true, hmacKey))
+            using (var cipher = new StandardAesEngine().EncryptStream(blocks, cipherKey, iv))
+                cipher.Write(packed.ToArray());
+        }
+        MemUtil.ZeroByteArray(cipherKey);
+        MemUtil.ZeroByteArray(hmacKey);
+    }
+
+    static void SelfTest()
+    {
+        var db = NewDb();
+        Configure(db, "aes-aes");
+        Populate(db);
+        var encoded = new MemoryStream();
+        new KdbxFile(db).Save(encoded, null, KdbxFormat.Default, null);
+        byte[] bytes = encoded.ToArray();
+        if (BitConverter.ToUInt32(bytes, 8) != 0x00040001) throw new InvalidDataException();
+        var read = NewDb();
+        new KdbxFile(read).Load(new MemoryStream(bytes, false), KdbxFormat.Default, null);
+        var expected = Canonical(db);
+        if (!XNode.DeepEquals(expected, Canonical(read))) throw new InvalidDataException();
+        Action<PwDatabase>[] mutations = {
+            d => d.MasterKeyChangeForceOnce = false,
+            d => d.RecycleBinUuid = PwUuid.Zero,
+            d => d.PublicCustomData.SetBool("Synthetic.Bool", false),
+            d => d.CustomData.Set("_LAST_MODIFIED", "synthetic-mutated", null),
+            d => d.CustomData.Set("Keeplune.Synthetic", " 合成 metadata & <xml>\n", Stamp.AddDays(1)),
+            d => d.CustomIcons[0].Name = "synthetic-mutated",
+            d => d.RootGroup.Groups.GetAt(0).Entries.GetAt(0).History.GetAt(0).Binaries.Set("history-only.bin", new ProtectedBinary(false, new byte[] { 42 })),
+            d => d.RootGroup.Groups.GetAt(0).Entries.GetAt(0).Strings.Set("Synthetic protected", new ProtectedString(false, " 合成 & <xml>\n")),
+            d => {
+                var e = d.RootGroup.Groups.GetAt(0).Entries.GetAt(0);
+                var reversed = new PwObjectList<PwEntry>();
+                reversed.Add(e.History.GetAt(1)); reversed.Add(e.History.GetAt(0));
+                e.History = reversed;
+            }
+        };
+        foreach (var mutate in mutations)
+        {
+            var changed = NewDb();
+            new KdbxFile(changed).Load(new MemoryStream(bytes, false), KdbxFormat.Default, null);
+            mutate(changed);
+            if (XNode.DeepEquals(expected, Canonical(changed))) throw new InvalidDataException();
+        }
+    }
+
+    static int Main(string[] args)
+    {
+        try
+        {
+            if (args.Length == 0)
+            {
+                SelfTest();
+                Console.WriteLine("PASS: independent KeePass 2.61.1 engine synthetic in-memory KDBX 4.1 save/load");
+                return 0;
+            }
+            string work = args[1];
+            if (File.ReadAllText(Path.Combine(work, ".keeplune-interop-fixture")) != "synthetic-only-v1\n") throw new ArgumentException();
+            string mode = args.Length > 3 ? args[3] : "password";
+            if (!new[] { "password", "combo", "keyfile", "empty-combo" }.Contains(mode)) throw new ArgumentException();
+            if (args[0] == "create" || args[0] == "create-fields" || args[0] == "create-four-zero")
+            {
+                if (mode != "password")
+                {
+                    using (var key = new FileStream(Path.Combine(work, "synthetic.keyx"), FileMode.CreateNew)) key.Write(Enumerable.Repeat((byte)7, 32).ToArray());
+                }
+                var db = NewDb(work, mode);
+                Configure(db, args[2]);
+                Populate(db);
+                if (args[0] == "create-fields")
+                {
+                    db.MemoryProtection.ProtectUserName = true;
+                    db.MemoryProtection.ProtectUrl = true;
+                    db.MemoryProtection.ProtectNotes = true;
+                }
+                SaveNew(db, Path.Combine(work, "input.kdbx"), args[0] == "create-four-zero" ? 0x00040000U : 0U);
+            }
+            else if (args[0] == "compare-management") CompareManagement(work, mode);
+            else if (args[0] == "compare-management-resaved") CompareManagement(work, mode, "independent.kdbx");
+            else if (args[0] == "compare") Compare(work, mode);
+            else if (args[0] == "resave") SaveNew(Load(work, "rust.kdbx", mode), Path.Combine(work, "independent.kdbx"));
+            else if (args[0] == "compare-resaved") Compare(work, mode, "independent.kdbx");
+            else if (args[0] == "compare-edit") CompareEdited(work, mode);
+            else if (args[0] == "compare-fields") CompareEdited(work, mode, "rust-edited.kdbx", true);
+            else if (args[0] == "compare-fields-resaved") CompareEdited(work, mode, "independent-edited.kdbx", true);
+            else if (args[0] == "resave-edit") SaveNew(Load(work, "rust-edited.kdbx", mode), Path.Combine(work, "independent-edited.kdbx"));
+            else if (args[0] == "compare-edited-resaved") CompareEdited(work, mode, "independent-edited.kdbx");
+            else if (args[0] == "mutate") MutateUnknown(work, args[2]);
+            else if (args[0] == "inspect") Load(work, "input.kdbx", mode);
+            else throw new ArgumentException();
+            Console.WriteLine("PASS: independent synthetic KeePass engine operation");
+            return 0;
+        }
+        catch (ManagementFailure e) { Console.Error.WriteLine("MANAGEMENT_FAILURE_" + e.Code); return 1; }
+        catch (Exception e)
+        {
+            Console.Error.WriteLine("Independent engine probe failed: " + e.GetType().Name);
+            return 1;
+        }
+    }
+}

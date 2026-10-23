@@ -1,0 +1,1053 @@
+//! Narrow synchronous C ABI for the Foundation native harness.
+//! All non-null pointers must satisfy the contract in include/keeplune.h.
+use std::{
+    collections::BTreeMap,
+    panic::{AssertUnwindSafe, catch_unwind},
+    sync::{Arc, Mutex, OnceLock},
+};
+use vault_application::{CoreHost, SessionToken, UnlockCredentials, allocate_handle};
+use vault_domain::{CoreError, HostCursor};
+use vault_kdbx::{KdbxCodec, MAX_DATABASE_BYTES, MAX_KEYFILE_BYTES, MAX_PASSWORD_BYTES};
+
+#[cfg(all(unix, feature = "local-product"))]
+mod local;
+mod panic_boundary;
+
+#[unsafe(no_mangle)]
+pub extern "C" fn kl_local_abi_version() -> u32 {
+    u32::from(cfg!(all(unix, feature = "local-product")))
+}
+
+#[cfg(test)]
+static ABI_TEST_GATE: Mutex<()> = Mutex::new(());
+type Hosts = BTreeMap<u64, Arc<CoreHost>>;
+static HOSTS: OnceLock<Mutex<Hosts>> = OnceLock::new();
+
+fn hosts() -> &'static Mutex<Hosts> {
+    HOSTS.get_or_init(Mutex::default)
+}
+
+#[repr(u32)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Status {
+    Ok = 0,
+    InvalidArgument = 1,
+    InvalidHandle = 2,
+    Locked = 3,
+    StaleEpoch = 4,
+    AuthenticationFailed = 5,
+    InvalidDatabase = 6,
+    UnsupportedFormat = 7,
+    BufferTooSmall = 8,
+    ResourceLimit = 9,
+    Conflict = 10,
+    NotFound = 11,
+    InvalidKeyFile = 12,
+    #[cfg(all(unix, feature = "local-product"))]
+    StorageUnavailable = 13,
+    #[cfg(all(unix, feature = "local-product"))]
+    RecoveryRequired = 14,
+    #[cfg(all(unix, feature = "local-product"))]
+    CommitUncertain = 15,
+    Internal = 255,
+}
+
+impl From<CoreError> for Status {
+    fn from(error: CoreError) -> Self {
+        match error {
+            CoreError::InvalidArgument => Self::InvalidArgument,
+            CoreError::InvalidHandle => Self::InvalidHandle,
+            CoreError::Locked => Self::Locked,
+            CoreError::StaleEpoch => Self::StaleEpoch,
+            CoreError::AuthenticationFailed => Self::AuthenticationFailed,
+            CoreError::InvalidDatabase => Self::InvalidDatabase,
+            CoreError::InvalidKeyFile => Self::InvalidKeyFile,
+            CoreError::UnsupportedFormat => Self::UnsupportedFormat,
+            CoreError::ResourceLimit => Self::ResourceLimit,
+            CoreError::Conflict => Self::Conflict,
+            CoreError::NotFound => Self::NotFound,
+            CoreError::Internal => Self::Internal,
+        }
+    }
+}
+
+fn guard(action: impl FnOnce() -> Result<(), Status>) -> u32 {
+    let Some(_boundary) = panic_boundary::Boundary::enter() else {
+        return Status::Internal as u32;
+    };
+    match catch_unwind(AssertUnwindSafe(action)) {
+        Ok(Ok(())) => Status::Ok as u32,
+        Ok(Err(status)) => status as u32,
+        Err(_) => {
+            // Do not continue using possibly inconsistent state after an unwind.
+            let drained = {
+                let mut registry = hosts().lock().unwrap_or_else(|error| error.into_inner());
+                std::mem::take(&mut *registry)
+            };
+            #[cfg(all(unix, feature = "local-product"))]
+            local::drain();
+            for host in drained.values() {
+                host.shutdown();
+            }
+            Status::Internal as u32
+        }
+    }
+}
+
+fn host(handle: u64) -> Result<Arc<CoreHost>, Status> {
+    hosts()
+        .lock()
+        .map_err(|_| Status::Internal)?
+        .get(&handle)
+        .cloned()
+        .ok_or(Status::InvalidHandle)
+}
+
+/// # Safety
+/// A nonempty input must reference readable initialized memory for the duration of the call.
+unsafe fn bytes<'a>(pointer: *const u8, length: usize, maximum: usize) -> Result<&'a [u8], Status> {
+    if length > maximum {
+        return Err(Status::ResourceLimit);
+    }
+    if length == 0 {
+        return Ok(&[]);
+    }
+    if pointer.is_null() {
+        return Err(Status::InvalidArgument);
+    }
+    // SAFETY: The caller supplies the readable range; size is bounded above.
+    Ok(unsafe { std::slice::from_raw_parts(pointer, length) })
+}
+
+#[repr(C)]
+#[derive(Default, Debug, Clone, Copy)]
+pub struct KlSessionToken {
+    pub handle: u64,
+    pub epoch: u64,
+}
+
+#[repr(C)]
+#[derive(Default, Debug, Clone, Copy)]
+pub struct KlSessionStatus {
+    pub epoch: u64,
+    pub unlocked: u32,
+    pub reserved: u32,
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn kl_abi_version() -> u32 {
+    6
+}
+
+/// # Safety
+/// out_host must be null or point to writable, aligned, nonaliased u64 storage.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_host_create(out_host: *mut u64) -> u32 {
+    guard(|| {
+        if out_host.is_null() {
+            return Err(Status::InvalidArgument);
+        }
+        // SAFETY: Validated non-null; remaining pointer guarantees are the caller's contract.
+        unsafe {
+            out_host.write(0);
+        }
+        let mut registry = hosts().lock().map_err(|_| Status::Internal)?;
+        if registry.len() >= 16 {
+            return Err(Status::ResourceLimit);
+        }
+        let handle = allocate_handle().map_err(Status::from)?;
+        registry.insert(handle, Arc::new(CoreHost::default()));
+        unsafe {
+            out_host.write(handle);
+        }
+        Ok(())
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn kl_host_destroy(handle: u64) -> u32 {
+    guard(|| {
+        let host = hosts()
+            .lock()
+            .map_err(|_| Status::Internal)?
+            .remove(&handle)
+            .ok_or(Status::InvalidHandle)?;
+        #[cfg(all(unix, feature = "local-product"))]
+        local::remove_host(handle);
+        host.shutdown();
+        Ok(())
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn kl_host_lock_all(handle: u64) -> u32 {
+    guard(|| host(handle)?.lock_all().map_err(Status::from))
+}
+
+#[repr(C)]
+#[derive(Default, Debug, Clone, Copy)]
+pub struct KlSourceReadTicket {
+    pub source: u64,
+    pub request: u64,
+}
+impl From<KlSourceReadTicket> for vault_application::source::SourceReadTicket {
+    fn from(value: KlSourceReadTicket) -> Self {
+        Self {
+            source: value.source,
+            request: value.request,
+        }
+    }
+}
+
+/// # Safety
+/// out_source must be null or writable, aligned, nonaliased u64 storage.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_source_create(host_handle: u64, out_source: *mut u64) -> u32 {
+    guard(|| {
+        if out_source.is_null() {
+            return Err(Status::InvalidArgument);
+        }
+        unsafe {
+            out_source.write(0);
+        }
+        let source = host(host_handle)?.source_create().map_err(Status::from)?;
+        unsafe {
+            out_source.write(source);
+        }
+        Ok(())
+    })
+}
+
+/// # Safety
+/// out_ticket must be null or writable, aligned, nonaliased ticket storage.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_source_read_begin(
+    host_handle: u64,
+    source: u64,
+    out_ticket: *mut KlSourceReadTicket,
+) -> u32 {
+    guard(|| {
+        if out_ticket.is_null() {
+            return Err(Status::InvalidArgument);
+        }
+        unsafe {
+            out_ticket.write(KlSourceReadTicket::default());
+        }
+        let ticket = host(host_handle)?
+            .source_read_begin(source)
+            .map_err(Status::from)?;
+        unsafe {
+            out_ticket.write(KlSourceReadTicket {
+                source: ticket.source,
+                request: ticket.request,
+            });
+        }
+        Ok(())
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn kl_source_read_cancel(host_handle: u64, ticket: KlSourceReadTicket) -> u32 {
+    guard(|| {
+        host(host_handle)?
+            .source_read_cancel(ticket.into())
+            .map_err(Status::from)
+    })
+}
+
+/// # Safety
+/// encrypted must satisfy the input borrow contract; out_version must be null or
+/// writable, aligned, nonoverlapping u64 storage.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_source_read_publish(
+    host_handle: u64,
+    ticket: KlSourceReadTicket,
+    encrypted: *const u8,
+    encrypted_len: usize,
+    out_version: *mut u64,
+) -> u32 {
+    guard(|| {
+        if out_version.is_null() {
+            return Err(Status::InvalidArgument);
+        }
+        unsafe {
+            out_version.write(0);
+        }
+        let encrypted = unsafe { bytes(encrypted, encrypted_len, MAX_DATABASE_BYTES)? };
+        let version = host(host_handle)?
+            .source_read_publish(ticket.into(), encrypted)
+            .map_err(Status::from)?;
+        unsafe {
+            out_version.write(version.0);
+        }
+        Ok(())
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn kl_source_revoke(host_handle: u64, source: u64) -> u32 {
+    guard(|| {
+        host(host_handle)?
+            .source_revoke(source)
+            .map_err(Status::from)
+    })
+}
+
+/// # Safety
+/// Inputs must be readable for their lengths and not overlap writable out_token.
+/// out_token must be null or writable/aligned. Password is UTF-8, not NUL terminated.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_vault_unlock(
+    host_handle: u64,
+    encrypted: *const u8,
+    encrypted_len: usize,
+    password: *const u8,
+    password_len: usize,
+    out_token: *mut KlSessionToken,
+) -> u32 {
+    guard(|| {
+        if out_token.is_null() {
+            return Err(Status::InvalidArgument);
+        }
+        unsafe {
+            out_token.write(KlSessionToken::default());
+        }
+        let host = host(host_handle)?;
+        let encrypted = unsafe { bytes(encrypted, encrypted_len, MAX_DATABASE_BYTES)? };
+        let password = unsafe { bytes(password, password_len, MAX_PASSWORD_BYTES)? };
+        let password = std::str::from_utf8(password).map_err(|_| Status::InvalidArgument)?;
+        let token = host
+            .unlock(&KdbxCodec, encrypted, password)
+            .map_err(Status::from)?;
+        unsafe {
+            out_token.write(KlSessionToken {
+                handle: token.handle,
+                epoch: token.epoch,
+            });
+        }
+        Ok(())
+    })
+}
+
+/// # Safety
+/// Same borrowed-memory/output rules as kl_vault_unlock. Flags: password=1, keyfile=2.
+/// An absent component must have a NULL pointer and zero length. See C header.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_vault_unlock_with_keyfile(
+    host_handle: u64,
+    encrypted: *const u8,
+    encrypted_len: usize,
+    password: *const u8,
+    password_len: usize,
+    keyfile: *const u8,
+    keyfile_len: usize,
+    credential_flags: u32,
+    out_token: *mut KlSessionToken,
+) -> u32 {
+    guard(|| {
+        if out_token.is_null() {
+            return Err(Status::InvalidArgument);
+        }
+        unsafe {
+            out_token.write(KlSessionToken::default());
+        }
+        if credential_flags == 0
+            || credential_flags & !3 != 0
+            || (credential_flags & 1 == 0 && (!password.is_null() || password_len != 0))
+            || (credential_flags & 2 == 0 && (!keyfile.is_null() || keyfile_len != 0))
+        {
+            return Err(Status::InvalidArgument);
+        }
+        let host = host(host_handle)?;
+        let encrypted = unsafe { bytes(encrypted, encrypted_len, MAX_DATABASE_BYTES)? };
+        let password = if credential_flags & 1 != 0 {
+            Some(
+                std::str::from_utf8(unsafe { bytes(password, password_len, MAX_PASSWORD_BYTES)? })
+                    .map_err(|_| Status::InvalidArgument)?,
+            )
+        } else {
+            None
+        };
+        let keyfile = if credential_flags & 2 != 0 {
+            Some(unsafe { bytes(keyfile, keyfile_len, MAX_KEYFILE_BYTES)? })
+        } else {
+            None
+        };
+        let token = host
+            .unlock_with_credentials(
+                &KdbxCodec,
+                encrypted,
+                UnlockCredentials { password, keyfile },
+            )
+            .map_err(Status::from)?;
+        unsafe {
+            out_token.write(KlSessionToken {
+                handle: token.handle,
+                epoch: token.epoch,
+            });
+        }
+        Ok(())
+    })
+}
+
+/// # Safety
+/// Same borrowed-memory/output rules as kl_vault_unlock. Flags: password=1, keyfile=2.
+/// An absent component must have a NULL pointer and zero length. See C header.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_source_unlock(
+    host_handle: u64,
+    source: u64,
+    password: *const u8,
+    password_len: usize,
+    keyfile: *const u8,
+    keyfile_len: usize,
+    credential_flags: u32,
+    out_token: *mut KlSessionToken,
+) -> u32 {
+    guard(|| {
+        if out_token.is_null() {
+            return Err(Status::InvalidArgument);
+        }
+        unsafe {
+            out_token.write(KlSessionToken::default());
+        }
+        if credential_flags == 0
+            || credential_flags & !3 != 0
+            || (credential_flags & 1 == 0 && (!password.is_null() || password_len != 0))
+            || (credential_flags & 2 == 0 && (!keyfile.is_null() || keyfile_len != 0))
+        {
+            return Err(Status::InvalidArgument);
+        }
+        let host = host(host_handle)?;
+        let password = if credential_flags & 1 != 0 {
+            Some(
+                std::str::from_utf8(unsafe { bytes(password, password_len, MAX_PASSWORD_BYTES)? })
+                    .map_err(|_| Status::InvalidArgument)?,
+            )
+        } else {
+            None
+        };
+        let keyfile = if credential_flags & 2 != 0 {
+            Some(unsafe { bytes(keyfile, keyfile_len, MAX_KEYFILE_BYTES)? })
+        } else {
+            None
+        };
+        let token = host
+            .unlock_source(&KdbxCodec, source, UnlockCredentials { password, keyfile })
+            .map_err(Status::from)?;
+        unsafe {
+            out_token.write(KlSessionToken {
+                handle: token.handle,
+                epoch: token.epoch,
+            });
+        }
+        Ok(())
+    })
+}
+
+/// # Safety
+/// out_status must be null or aligned, writable, nonaliased storage.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_session_status(
+    host_handle: u64,
+    session: u64,
+    out_status: *mut KlSessionStatus,
+) -> u32 {
+    guard(|| {
+        if out_status.is_null() {
+            return Err(Status::InvalidArgument);
+        }
+        unsafe {
+            out_status.write(KlSessionStatus::default());
+        }
+        let status = host(host_handle)?.status(session).map_err(Status::from)?;
+        unsafe {
+            out_status.write(KlSessionStatus {
+                epoch: status.epoch,
+                unlocked: u32::from(status.unlocked),
+                reserved: 0,
+            });
+        }
+        Ok(())
+    })
+}
+
+/// # Safety
+/// out_status must satisfy kl_session_status's output storage requirements.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_session_lock(
+    host_handle: u64,
+    session: u64,
+    out_status: *mut KlSessionStatus,
+) -> u32 {
+    guard(|| {
+        if out_status.is_null() {
+            return Err(Status::InvalidArgument);
+        }
+        unsafe {
+            out_status.write(KlSessionStatus::default());
+        }
+        let status = host(host_handle)?.lock(session).map_err(Status::from)?;
+        unsafe {
+            out_status.write(KlSessionStatus {
+                epoch: status.epoch,
+                unlocked: 0,
+                reserved: 0,
+            });
+        }
+        Ok(())
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn kl_session_close(host_handle: u64, session: u64) -> u32 {
+    guard(|| host(host_handle)?.close(session).map_err(Status::from))
+}
+
+/// # Safety
+/// out_len must be aligned and writable, separate from the buffer.
+/// A non-null buffer must be writable for capacity bytes. Both outputs must not overlap.
+/// With a null buffer capacity must be zero; out_len reports required bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_entries_page(
+    host_handle: u64,
+    token: KlSessionToken,
+    offset: u64,
+    limit: u32,
+    buffer: *mut u8,
+    capacity: usize,
+    out_len: *mut usize,
+) -> u32 {
+    guard(|| {
+        if out_len.is_null() {
+            return Err(Status::InvalidArgument);
+        }
+        unsafe {
+            out_len.write(0);
+        }
+        if buffer.is_null() && capacity != 0 {
+            return Err(Status::InvalidArgument);
+        }
+        let page = host(host_handle)?
+            .page(
+                SessionToken {
+                    handle: token.handle,
+                    epoch: token.epoch,
+                },
+                offset,
+                limit,
+            )
+            .map_err(Status::from)?;
+        let json = serde_json::to_vec(&page).map_err(|_| Status::Internal)?;
+        unsafe {
+            out_len.write(json.len());
+        }
+        if capacity < json.len() {
+            return Err(Status::BufferTooSmall);
+        }
+        if !json.is_empty() {
+            // A nonempty result cannot reach here with a null, zero-capacity buffer.
+            unsafe {
+                std::ptr::copy_nonoverlapping(json.as_ptr(), buffer, json.len());
+            }
+        }
+        Ok(())
+    })
+}
+
+#[repr(C)]
+#[derive(Default, Debug, Clone, Copy)]
+pub struct KlHostCursor {
+    pub stream: u64,
+    pub sequence: u64,
+}
+
+// Same ownership/zero-output contract as entries_page; queries never drain or
+// acknowledge the journal, including size probes and BUFFER_TOO_SMALL retries.
+unsafe fn json_output(
+    buffer: *mut u8,
+    capacity: usize,
+    out_len: *mut usize,
+    query: impl FnOnce() -> Result<Vec<u8>, Status>,
+) -> Result<(), Status> {
+    unsafe { json_output_limited(buffer, capacity, out_len, 64 * 1024, query) }
+}
+
+unsafe fn json_output_limited(
+    buffer: *mut u8,
+    capacity: usize,
+    out_len: *mut usize,
+    maximum: usize,
+    query: impl FnOnce() -> Result<Vec<u8>, Status>,
+) -> Result<(), Status> {
+    if out_len.is_null() {
+        return Err(Status::InvalidArgument);
+    }
+    unsafe {
+        out_len.write(0);
+    }
+    if buffer.is_null() && capacity != 0 {
+        return Err(Status::InvalidArgument);
+    }
+    let json = zeroize::Zeroizing::new(query()?);
+    if json.len() > maximum {
+        return Err(Status::ResourceLimit);
+    }
+    unsafe {
+        out_len.write(json.len());
+    }
+    if capacity < json.len() {
+        return Err(Status::BufferTooSmall);
+    }
+    if !json.is_empty() {
+        unsafe {
+            std::ptr::copy_nonoverlapping(json.as_ptr(), buffer, json.len());
+        }
+    }
+    Ok(())
+}
+
+/// # Safety
+/// buffer/out_len must satisfy the kl_entries_page caller-owned output contract.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_host_snapshot(
+    host_handle: u64,
+    buffer: *mut u8,
+    capacity: usize,
+    out_len: *mut usize,
+) -> u32 {
+    guard(|| unsafe {
+        json_output(buffer, capacity, out_len, || {
+            let snapshot = host(host_handle)?.host_snapshot().map_err(Status::from)?;
+            serde_json::to_vec(&snapshot).map_err(|_| Status::Internal)
+        })
+    })
+}
+
+/// # Safety
+/// buffer/out_len must satisfy the kl_entries_page caller-owned output contract.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_host_events(
+    host_handle: u64,
+    after: KlHostCursor,
+    limit: u32,
+    buffer: *mut u8,
+    capacity: usize,
+    out_len: *mut usize,
+) -> u32 {
+    guard(|| unsafe {
+        json_output(buffer, capacity, out_len, || {
+            let batch = host(host_handle)?
+                .host_events(
+                    HostCursor {
+                        stream: after.stream,
+                        sequence: after.sequence,
+                    },
+                    limit as usize,
+                )
+                .map_err(Status::from)?;
+            serde_json::to_vec(&batch).map_err(|_| Status::Internal)
+        })
+    })
+}
+
+/// # Safety
+/// Same caller-owned output contract as kl_entries_page; token is passed by value.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_session_write_status(
+    host_handle: u64,
+    token: KlSessionToken,
+    buffer: *mut u8,
+    capacity: usize,
+    out_len: *mut usize,
+) -> u32 {
+    guard(|| unsafe {
+        json_output(buffer, capacity, out_len, || {
+            let status = host(host_handle)?
+                .write_status(SessionToken {
+                    handle: token.handle,
+                    epoch: token.epoch,
+                })
+                .map_err(Status::from)?;
+            serde_json::to_vec(&status).map_err(|_| Status::Internal)
+        })
+    })
+}
+
+/// # Safety
+/// Borrowed UTF-8 inputs and caller-owned JSON outputs obey keeplune.h.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_entry_detail(
+    host_handle: u64,
+    token: KlSessionToken,
+    id: *const u8,
+    id_len: usize,
+    buffer: *mut u8,
+    capacity: usize,
+    out_len: *mut usize,
+) -> u32 {
+    guard(|| unsafe {
+        json_output(buffer, capacity, out_len, || {
+            let id = std::str::from_utf8(bytes(id, id_len, 256)?)
+                .map_err(|_| Status::InvalidArgument)?;
+            let value = host(host_handle)?
+                .entry_detail(
+                    SessionToken {
+                        handle: token.handle,
+                        epoch: token.epoch,
+                    },
+                    id,
+                )
+                .map_err(Status::from)?;
+            serde_json::to_vec(&value).map_err(|_| Status::Internal)
+        })
+    })
+}
+/// # Safety
+/// Same contract as kl_entry_detail. The output contains a secret; caller clears
+/// it after use and rejects late results on lock/selection change.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_entry_field(
+    host_handle: u64,
+    token: KlSessionToken,
+    id: *const u8,
+    id_len: usize,
+    field: *const u8,
+    field_len: usize,
+    buffer: *mut u8,
+    capacity: usize,
+    out_len: *mut usize,
+) -> u32 {
+    guard(|| unsafe {
+        json_output(buffer, capacity, out_len, || {
+            let id = std::str::from_utf8(bytes(id, id_len, 256)?)
+                .map_err(|_| Status::InvalidArgument)?;
+            let field = std::str::from_utf8(bytes(field, field_len, 4096)?)
+                .map_err(|_| Status::InvalidArgument)?;
+            let value = host(host_handle)?
+                .field_value(
+                    SessionToken {
+                        handle: token.handle,
+                        epoch: token.epoch,
+                    },
+                    id,
+                    field,
+                )
+                .map_err(Status::from)?;
+            serde_json::to_vec(&value).map_err(|_| Status::Internal)
+        })
+    })
+}
+/// # Safety
+/// Same borrowed inputs/output contract as kl_entry_detail; query <=4096 bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_entries_search(
+    host_handle: u64,
+    token: KlSessionToken,
+    query: *const u8,
+    query_len: usize,
+    offset: u64,
+    limit: u32,
+    buffer: *mut u8,
+    capacity: usize,
+    out_len: *mut usize,
+) -> u32 {
+    guard(|| unsafe {
+        json_output_limited(buffer, capacity, out_len, 2 * 1024 * 1024, || {
+            let query = std::str::from_utf8(bytes(query, query_len, 4096)?)
+                .map_err(|_| Status::InvalidArgument)?;
+            let value = host(host_handle)?
+                .search(
+                    SessionToken {
+                        handle: token.handle,
+                        epoch: token.epoch,
+                    },
+                    query,
+                    offset,
+                    limit,
+                )
+                .map_err(Status::from)?;
+            serde_json::to_vec(&value).map_err(|_| Status::Internal)
+        })
+    })
+}
+
+/// # Safety
+/// Caller-owned output follows entries_page. Bounded metadata, max100 groups.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_groups_page(
+    host_handle: u64,
+    token: KlSessionToken,
+    offset: u64,
+    limit: u32,
+    buffer: *mut u8,
+    capacity: usize,
+    out_len: *mut usize,
+) -> u32 {
+    guard(|| unsafe {
+        json_output_limited(buffer, capacity, out_len, 2 * 1024 * 1024, || {
+            let page = host(host_handle)?
+                .groups(
+                    SessionToken {
+                        handle: token.handle,
+                        epoch: token.epoch,
+                    },
+                    offset,
+                    limit,
+                )
+                .map_err(Status::from)?;
+            serde_json::to_vec(&page).map_err(|_| Status::Internal)
+        })
+    })
+}
+/// # Safety
+/// Group UTF8<=256 bytes and caller-owned output follow entry query contracts.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_group_entries_page(
+    host_handle: u64,
+    token: KlSessionToken,
+    group: *const u8,
+    group_len: usize,
+    offset: u64,
+    limit: u32,
+    buffer: *mut u8,
+    capacity: usize,
+    out_len: *mut usize,
+) -> u32 {
+    guard(|| unsafe {
+        json_output_limited(buffer, capacity, out_len, 2 * 1024 * 1024, || {
+            let group = std::str::from_utf8(bytes(group, group_len, 256)?)
+                .map_err(|_| Status::InvalidArgument)?;
+            let page = host(host_handle)?
+                .page_in_group(
+                    SessionToken {
+                        handle: token.handle,
+                        epoch: token.epoch,
+                    },
+                    group,
+                    offset,
+                    limit,
+                )
+                .map_err(Status::from)?;
+            serde_json::to_vec(&page).map_err(|_| Status::Internal)
+        })
+    })
+}
+
+/// Optional explicitly qualified copy extension. Zero in reader/local-only images.
+#[unsafe(no_mangle)]
+pub extern "C" fn kl_copy_abi_version() -> u32 {
+    u32::from(cfg!(all(unix, feature = "copy-product")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn abi_panic_hook_redacts_payload_and_preserves_embedding_hook_outside() {
+        let _gate = ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+        if std::env::var_os("KEEPLUNE_INTERNAL_PANIC_CHILD").is_some() {
+            assert_eq!(
+                guard(|| panic!("SYNTHETIC_INSIDE_ABI_SENTINEL")),
+                Status::Internal as u32
+            );
+            let outside = catch_unwind(|| panic!("SYNTHETIC_OUTSIDE_ABI_SENTINEL"));
+            assert!(outside.is_err());
+            return;
+        }
+        let result = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "tests::abi_panic_hook_redacts_payload_and_preserves_embedding_hook_outside",
+                "--nocapture",
+            ])
+            .env("KEEPLUNE_INTERNAL_PANIC_CHILD", "1")
+            .output()
+            .unwrap();
+        assert!(result.status.success());
+        let mut output = result.stdout;
+        output.extend(result.stderr);
+        assert!(
+            !output
+                .windows(b"SYNTHETIC_INSIDE_ABI_SENTINEL".len())
+                .any(|s| s == b"SYNTHETIC_INSIDE_ABI_SENTINEL")
+        );
+        assert!(
+            output
+                .windows(b"SYNTHETIC_OUTSIDE_ABI_SENTINEL".len())
+                .any(|s| s == b"SYNTHETIC_OUTSIDE_ABI_SENTINEL")
+        );
+    }
+    #[test]
+    fn null_outputs_invalid_handles_and_double_destroy_are_safe() {
+        let _gate = ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+        assert_eq!(
+            kl_local_abi_version(),
+            u32::from(cfg!(all(unix, feature = "local-product")))
+        );
+        unsafe {
+            assert_eq!(
+                kl_host_create(std::ptr::null_mut()),
+                Status::InvalidArgument as u32
+            );
+            let mut handle = 0;
+            assert_eq!(kl_host_create(&mut handle), 0);
+            assert_ne!(handle, 0);
+            let mut status = KlSessionStatus::default();
+            assert_eq!(
+                kl_session_status(handle, 0, &mut status),
+                Status::InvalidHandle as u32
+            );
+            let mut token = KlSessionToken {
+                handle: 9,
+                epoch: 9,
+            };
+            assert_eq!(
+                kl_vault_unlock(handle, std::ptr::null(), 1, std::ptr::null(), 0, &mut token),
+                Status::InvalidArgument as u32
+            );
+            assert_eq!(token.handle, 0);
+            assert_eq!(kl_abi_version(), 6);
+            let mut lifecycle_len = 99;
+            assert_eq!(
+                kl_session_write_status(handle, token, std::ptr::null_mut(), 1, &mut lifecycle_len),
+                Status::InvalidArgument as u32
+            );
+            assert_eq!(lifecycle_len, 0);
+            assert_eq!(
+                kl_session_write_status(
+                    handle,
+                    token,
+                    std::ptr::null_mut(),
+                    0,
+                    std::ptr::null_mut()
+                ),
+                Status::InvalidArgument as u32
+            );
+            lifecycle_len = 99;
+            assert_eq!(
+                kl_session_write_status(handle, token, std::ptr::null_mut(), 0, &mut lifecycle_len),
+                Status::InvalidHandle as u32
+            );
+            assert_eq!(lifecycle_len, 0);
+
+            assert_eq!(
+                kl_host_snapshot(handle, std::ptr::null_mut(), 0, std::ptr::null_mut()),
+                Status::InvalidArgument as u32
+            );
+            assert_eq!(
+                kl_host_snapshot(handle, std::ptr::null_mut(), 1, &mut lifecycle_len),
+                Status::InvalidArgument as u32
+            );
+            assert_eq!(lifecycle_len, 0);
+            for limit in [0, 65, u32::MAX] {
+                lifecycle_len = 99;
+                assert_eq!(
+                    kl_host_events(
+                        handle,
+                        KlHostCursor::default(),
+                        limit,
+                        std::ptr::null_mut(),
+                        0,
+                        &mut lifecycle_len
+                    ),
+                    Status::InvalidArgument as u32
+                );
+                assert_eq!(lifecycle_len, 0);
+            }
+            let mut source = 99;
+            assert_eq!(
+                kl_source_create(handle, std::ptr::null_mut()),
+                Status::InvalidArgument as u32
+            );
+            assert_eq!(kl_source_create(handle, &mut source), 0);
+            assert_eq!(
+                kl_source_read_begin(handle, source, std::ptr::null_mut()),
+                Status::InvalidArgument as u32
+            );
+            let mut ticket = KlSourceReadTicket::default();
+            assert_eq!(kl_source_read_begin(handle, source, &mut ticket), 0);
+            let mut version = 99;
+            assert_eq!(
+                kl_source_read_publish(handle, ticket, std::ptr::null(), 1, &mut version),
+                Status::InvalidArgument as u32
+            );
+            assert_eq!(version, 0);
+            assert_eq!(
+                kl_source_read_publish(handle, ticket, std::ptr::null(), 0, std::ptr::null_mut()),
+                Status::InvalidArgument as u32
+            );
+            assert_eq!(kl_source_read_cancel(handle, ticket), 0);
+            assert_eq!(
+                kl_source_read_publish(handle, ticket, std::ptr::null(), 0, &mut version),
+                Status::StaleEpoch as u32
+            );
+            assert_eq!(version, 0);
+            assert_eq!(kl_source_revoke(handle, source), 0);
+            assert_eq!(
+                kl_source_revoke(handle, source),
+                Status::InvalidHandle as u32
+            );
+
+            for flags in [0, 4, u32::MAX] {
+                token = KlSessionToken {
+                    handle: 9,
+                    epoch: 9,
+                };
+                assert_eq!(
+                    kl_vault_unlock_with_keyfile(
+                        handle,
+                        std::ptr::null(),
+                        0,
+                        std::ptr::null(),
+                        0,
+                        std::ptr::null(),
+                        0,
+                        flags,
+                        &mut token
+                    ),
+                    Status::InvalidArgument as u32
+                );
+                assert_eq!((token.handle, token.epoch), (0, 0));
+            }
+            assert_eq!(
+                kl_vault_unlock_with_keyfile(
+                    handle,
+                    std::ptr::null(),
+                    0,
+                    std::ptr::null(),
+                    0,
+                    std::ptr::null(),
+                    MAX_KEYFILE_BYTES + 1,
+                    2,
+                    &mut token
+                ),
+                Status::ResourceLimit as u32
+            );
+            assert_eq!((token.handle, token.epoch), (0, 0));
+            assert_eq!(
+                Status::from(CoreError::InvalidKeyFile),
+                Status::InvalidKeyFile
+            );
+            assert_eq!(kl_host_destroy(handle), 0);
+            lifecycle_len = 99;
+            assert_eq!(
+                kl_host_snapshot(handle, std::ptr::null_mut(), 0, &mut lifecycle_len),
+                Status::InvalidHandle as u32
+            );
+            assert_eq!(lifecycle_len, 0);
+
+            assert_eq!(kl_host_destroy(handle), Status::InvalidHandle as u32);
+            assert_eq!(kl_host_lock_all(handle), Status::InvalidHandle as u32);
+            // A contained unwind must fail closed rather than leave published hosts usable.
+            let mut panic_host = 0;
+            assert_eq!(kl_host_create(&mut panic_host), 0);
+            assert_eq!(
+                guard(|| panic!("synthetic ABI unwind")),
+                Status::Internal as u32
+            );
+            assert_eq!(kl_host_destroy(panic_host), Status::InvalidHandle as u32);
+        }
+    }
+}

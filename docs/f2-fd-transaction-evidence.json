@@ -1,0 +1,58 @@
+{
+  "date": "2026-10-21",
+  "scope": "Shared synthetic transaction engine and borrowed directory-FD Rust adapter; no Swift write bridge or production save",
+  "status": "passed within recorded scope",
+  "commands": [
+    "KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml --offline' python3 scripts/verify_foundation.py"
+  ],
+  "foundation": {
+    "exit_code": 0,
+    "default_rust_tests": 45,
+    "development_storage_tests": 18,
+    "path_tests": 9,
+    "fd_tests": 9,
+    "vendor_tests": 3,
+    "sigkill_points": 32,
+    "sigkill_matrix": "path/fd x create/replace x 8 stages",
+    "fmt_clippy_release": "passed",
+    "swift_static_dynamic_abi_v5": "passed",
+    "swift6_read_and_write_authority_harnesses": "passed",
+    "production_native_excludes_storage": true
+  },
+  "checks": [
+    "State holds directory identity and observations but no FD/path; scoped rebind preserves versions",
+    "Foreign versions and directory identities rejected",
+    "Unmarked, public and non-directory roots refused",
+    "Directory rename retains exact FD authority, no ambient path fallback",
+    "Identical-content atomic replacement and in-place modifications conflict",
+    "Traversal, symlink and FIFO rejected; bounded nonblocking relative file IO",
+    "Pre-publication failure vs CommitUncertain; explicit reconciliation after restart",
+    "External content at last recheck preserved with recovery evidence",
+    "Actual POSIX write permission denial preserves target",
+    "Verified backup-only restoration; corrupt backup/intent preserves evidence",
+    "Real child SIGKILL, exclusion, complete encrypted snapshots, Rust KDBX reopen"
+  ],
+  "limits": [
+    "dev-fixtures only; synthetic marker is accidental-use guard, not OS authorization",
+    "CooperatingWriters, not atomic compare-and-swap against uncooperative external clients",
+    "Process crash recovery, not hardware power-loss durability",
+    "No Swift lease-to-Rust bridge, Native publication fence callback or epoch/save state integration",
+    "No new App Sandbox Rust transaction run or independent-client edited database roundtrip",
+    "No Core dirty/save/recovery or product writer; can_save remains false"
+  ],
+  "user_app_operated_or_replaced": false,
+  "native_abi": 5,
+  "source_sha256": {
+    "Cargo.lock": "5622ee19c322a62913b76e1d02e8dea3c52b38310564dfb6b8e6ca72b147e65b",
+    "crates/vault_storage/Cargo.toml": "34f74a7832edc6e50ae665f037bb8fa7361410d77a5ec92a62a13a44d8f46653",
+    "crates/vault_storage/src/lib.rs": "67496d5d1cddd9c388fae841235e3e6b763032c0e9ad28e4273c02e39f2a0383",
+    "crates/vault_storage/src/fixture.rs": "76596f4a5d07ded2ea82c6903446d36303197800430d39b960c45d5ce28d3967",
+    "crates/vault_storage/src/fixture/tests.rs": "f210eb98c811c14678720fb6c3f0f95186120c9b5b989a0fc2c22fde4732fd26",
+    "crates/vault_storage/src/transaction.rs": "939dd527c815835eaae6e82f1a4c9cd7a6a77538cd9faf8e97b71ab2bc9e8389",
+    "crates/vault_storage/src/fd_fixture.rs": "fb2d61cbbde1cde0626e737834365458eb1c690b280483ed5a3de2aeac5f5a42",
+    "crates/vault_storage/src/fd_fixture/tests.rs": "f63ea4b0b53c0ea60d0702afc918a8311248ddb05196aa33024d66ce264f8ab6",
+    "crates/vault_storage/examples/storage_fault_harness.rs": "7c2455cf669dfda3d08dbc7a36c8b73a2f8080846163975f7dda83cddb0ba23c"
+  },
+  "foundation_log": "target/f2-fd-transaction-foundation.log",
+  "foundation_log_sha256": "535b2f09a6304232075b264b3df5b2cc0a51d88af1f692f46d0543e21e65919f"
+}

@@ -1,0 +1,212 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune/main.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  Future<void> prepare(
+    WidgetTester tester,
+    Future<Object?> Function(String, Map) handler,
+  ) async {
+    tester.view.physicalSize = const Size(1120, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          coreChannel,
+          (call) => handler(call.method, (call.arguments as Map?) ?? {}),
+        );
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(coreChannel, null),
+    );
+    await tester.pumpWidget(const KeepluneApp());
+    await tester.tap(find.byKey(const Key('open')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('password')), 'synthetic-only');
+    await tester.tap(find.byKey(const Key('unlock')));
+    await tester.pumpAndSettle();
+  }
+
+  Object? base(String method) => switch (method) {
+    'open' => {'name': 'synthetic'},
+    'unlock' => {'handle': 1, 'epoch': 1},
+    'writeStatus' => jsonEncode({'epoch': 1}),
+    'page' => jsonEncode({
+      'epoch': 1,
+      'total': 1,
+      'entries': [
+        {
+          'id': 'synthetic-id',
+          'title': 'Synthetic title',
+          'username': 'Synthetic user',
+        },
+      ],
+    }),
+    'detail' => jsonEncode({
+      'epoch': 1,
+      'fields': [
+        {'name': 'Password', 'protected': true},
+      ],
+    }),
+    'snapshot' => jsonEncode({
+      'sessions': [
+        {'handle': 1, 'epoch': 1, 'unlocked': true},
+      ],
+    }),
+    _ => null,
+  };
+  testWidgets(
+    'selected field is explicit and late secret is discarded after lock',
+    (tester) async {
+      final pending = Completer<String>();
+      var reads = 0;
+      await prepare(tester, (method, args) async {
+        if (method == 'field') {
+          reads++;
+          return pending.future;
+        }
+        return base(method);
+      });
+      await tester.tap(find.byKey(const Key('entry-0')));
+      await tester.pumpAndSettle();
+      expect(reads, 0);
+      await tester.tap(find.byTooltip('查看'));
+      await tester.pump();
+      expect(reads, 1);
+      await tester.tap(find.byKey(const Key('lock')));
+      await tester.pumpAndSettle();
+      pending.complete(
+        jsonEncode({'epoch': 1, 'value': 'synthetic-private-field'}),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('synthetic-private-field'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+  testWidgets(
+    'search uses Core across pages and discards older search responses',
+    (tester) async {
+      final first = Completer<String>(), second = Completer<String>();
+      final queries = <String>[];
+      await prepare(tester, (method, args) async {
+        if (method == 'search') {
+          queries.add(args['query'] as String);
+          return queries.length == 1 ? first.future : second.future;
+        }
+        return base(method);
+      });
+      await tester.enterText(find.byKey(const Key('filter')), 'first');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.enterText(find.byKey(const Key('filter')), 'second');
+      await tester.pump(const Duration(milliseconds: 300));
+      second.complete(
+        jsonEncode({
+          'epoch': 1,
+          'total': 1,
+          'entries': [
+            {'id': 'second', 'title': 'Second match'},
+          ],
+        }),
+      );
+      await tester.pumpAndSettle();
+      first.complete(
+        jsonEncode({
+          'epoch': 1,
+          'total': 1,
+          'entries': [
+            {'id': 'first', 'title': 'Old match'},
+          ],
+        }),
+      );
+      await tester.pumpAndSettle();
+      expect(queries, ['first', 'second']);
+      expect(find.text('Second match'), findsOneWidget);
+      expect(find.text('Old match'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+  testWidgets(
+    'copy requests only a selected field and never sends its value through Dart',
+    (tester) async {
+      Map? copy;
+      await prepare(tester, (method, args) async {
+        if (method == 'copyField') {
+          copy = args;
+          return null;
+        }
+        return base(method);
+      });
+      await tester.tap(find.byKey(const Key('entry-0')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('复制'));
+      await tester.pumpAndSettle();
+      expect(copy?['id'], 'synthetic-id');
+      expect(copy?['field'], 'Password');
+      expect(copy?.containsKey('value'), false);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+  testWidgets(
+    'each revealed field expires independently after thirty seconds',
+    (tester) async {
+      await prepare(tester, (method, args) async {
+        if (method == 'detail')
+          return jsonEncode({
+            'epoch': 1,
+            'fields': [
+              {'name': 'Password', 'protected': true},
+              {'name': 'Notes', 'protected': false},
+            ],
+          });
+        if (method == 'field')
+          return jsonEncode({
+            'epoch': 1,
+            'value': args['field'] == 'Password'
+                ? 'synthetic-secret-one'
+                : 'synthetic-secret-two',
+          });
+        return base(method);
+      });
+      await tester.tap(find.byKey(const Key('entry-0')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('查看').first);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 20));
+      await tester.tap(find.byTooltip('查看').first);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 11));
+      expect(find.text('synthetic-secret-one'), findsNothing);
+      expect(find.text('synthetic-secret-two'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+  testWidgets(
+    'keyfile only unlock omits password instead of sending empty password',
+    (tester) async {
+      Map? credentials;
+      await prepare(tester, (method, args) async {
+        if (method == 'selectKeyfile') return 'synthetic.keyx';
+        if (method == 'unlock') credentials = args;
+        return base(method);
+      });
+      await tester.tap(find.byKey(const Key('lock')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('open')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('选择密钥文件'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('同时使用主密码'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('password')), findsNothing);
+      await tester.tap(find.byKey(const Key('unlock')));
+      await tester.pumpAndSettle();
+      expect(credentials?.containsKey('password'), false);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+}

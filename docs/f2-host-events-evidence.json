@@ -1,0 +1,61 @@
+{
+  "date": "2026-10-21",
+  "scope": "F2 Foundation bounded host invalidation polling, atomic lifecycle snapshot and ABI v4; synthetic data only",
+  "command": "KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml --offline' python3 scripts/verify_foundation.py",
+  "log": "target/f2-host-events.log",
+  "log_sha256": "cdfc482b432bf9407949b37c265999f86b4f7d5d8283cce7ce3a68cc892decbb",
+  "status": "passed",
+  "abi_version": 4,
+  "limits": {
+    "events_retained_per_host": 256,
+    "max_events_per_batch": 64,
+    "max_response_bytes": 65536,
+    "max_snapshot_sessions": 64,
+    "max_snapshot_sources": 64
+  },
+  "verified": [
+    "all successful source/session changes and lock_all atomically journalled with state; failures/queries do not mutate state",
+    "lifecycle-only snapshot contains cursor/generation/session/source status; no entries/fields/paths/bookmarks/credentials",
+    "host-specific never-reused stream cursor, monotonic noncontiguous sequences and foreign/future cursor rejection",
+    "independent fast and slow consumers; polling and size probes do not consume records",
+    "256-event retention, 64-event batch bound and explicit resync_required instead of partial replay after overflow",
+    "atomic snapshot/cursor recovery after missed lock_all, then resume from recovered cursor",
+    "concurrent snapshot/source/session association invariants while writer mutates without consumer acknowledgement",
+    "source revoke/refresh, lock, lock_all and shutdown late unlock/read results leave snapshot/cursor unchanged",
+    "Swift static and dynamic C-header JSON decoding of actual synthetic unlock/lock lifecycle and event pagination",
+    "Swift overflow via synthetic source create/revoke, independent cursors, short-buffer no-partial-write and error-length zeroing",
+    "existing native grant revocation, cross-process coordinator, scope pairing, bounded read and special-file checks"
+  ],
+  "foundation_regression": {
+    "rust_default_tests": 37,
+    "application_tests": 15,
+    "kdbx_tests": 21,
+    "native_tests": 1,
+    "development_storage_tests": 9,
+    "vendor_tests": 3,
+    "sigkill_points": 16,
+    "fmt_clippy_release": "passed",
+    "swift_static_dynamic_abi_v4": "passed",
+    "swift6_file_access_binding": "passed",
+    "production_native_excludes_development_writer": true
+  },
+  "not_claimed": [
+    "actual Flutter engines, FRB event bridge, push subscription, async executor or cross-process synchronization",
+    "UI render race/lifecycle acceptance or clearing all caller-owned copies",
+    "App Sandbox rerun or OS external permission/stale-bookmark acceptance",
+    "independent client format matrix rerun in this change",
+    "production write eligibility/overwrite API, read-write grant or dirty/recovery UX",
+    "KDF cancellation/queue or total decoded-model/process memory bounds",
+    "full F2/F3/F4/M1 completion"
+  ],
+  "source_sha256": {
+    "crates/vault_domain/src/lib.rs": "b3c0e5e2ae01dfe1dc33a418cf4b4e8072aebaba92671303575689f61cb45978",
+    "crates/vault_application/src/lib.rs": "dcde3556db895460fa1f32a45b73cad21d27b91978f654eaf8d16caa1ea9966f",
+    "crates/vault_application/src/events.rs": "4e3e1e6c44b58902baf85bc3727cc8154ca71e5dcb8c7dc629d330583ebf2fe4",
+    "crates/vault_native/src/lib.rs": "6422285fec999bd5d91923846149e108b69d5d25cd1828969c0ed8c2bd9887e2",
+    "crates/vault_native/include/keeplune.h": "b5cc317bfb0ecdf2d9c5d5a7b4e7ad6486e99e37c73101bdbddf9c7eb86a989d",
+    "foundation/harness/native_smoke.swift": "294419f92faece72cd818e52c1a1d133023778895522f0dd20d9af4c7cf1c051",
+    "foundation/harness/file_access_smoke.swift": "99d2099d9667908380f6e62c48d802e8e3280f1289339b82734c64d7fbc0b7d9",
+    "scripts/verify_foundation.py": "3f4c50899eb85331a54957f7b203c7ae839305a9c7e9dd76c9b82b2350de158c"
+  }
+}

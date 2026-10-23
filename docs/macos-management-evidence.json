@@ -1,0 +1,316 @@
+{
+  "date": "2026-10-23",
+  "scope": "KDBX4.1 group projections, create/rename groups and create entries through durable mutation and main UI source",
+  "full_product_complete": false,
+  "synthetic_only": true,
+  "validation": {
+    "foundation": {
+      "status": "passed",
+      "exit_code": 0
+    },
+    "kdbx_local_write_tests": 49,
+    "flutter_widgets": 19,
+    "flutter_analysis": "passed before final visible menu; final widget compile and interaction passed",
+    "formal_native_swift_independent_matrix": {
+      "synthetic_only": true,
+      "engine": {
+        "engine": "KeePassLib 2.61.1",
+        "sdk": "10.0.401",
+        "source_archive_sha256": "711bd9ec7076661678469e51bae876debac07a08c32f1b1c6b3b8fe5e761c13a",
+        "upstream_cs_sources": "verified unchanged",
+        "headless_adaptation": "see foundation/interop/keepass/README.md",
+        "synthetic_in_memory_4_1_save_load": "passed",
+        "comparator_negative_mutations": 9,
+        "packaged_client_or_full_interoperability_gate": "not performed"
+      },
+      "cases": [
+        {
+          "profile": "aes-aes",
+          "credentials": "password",
+          "source_sha256": "d6cbd69728943d1498d620cbe93499badabc18694757ca14039cfb308e06b5b7",
+          "saved_sha256": "8255643524ef3a1bdccba55a1879da5b277fd9fe4b7e596120ff9b027761a0e5",
+          "group_create_rename_entry_create_recover_save": "passed",
+          "keepass_preservation_protection_history_and_resave": "passed",
+          "keepassxc_existing_semantics_and_attachments": "passed",
+          "source_unchanged": true
+        },
+        {
+          "profile": "aes-aes",
+          "credentials": "combo",
+          "source_sha256": "3b4690fcadcef3044edf32e37ad03fd71e8c123d5bba1763a4cad0e9a3ec2aad",
+          "saved_sha256": "48f60dc5f396c5c6dc4631370c49cbdbe8d1954620cbf9d130f6d492fb8ce47f",
+          "group_create_rename_entry_create_recover_save": "passed",
+          "keepass_preservation_protection_history_and_resave": "passed",
+          "keepassxc_existing_semantics_and_attachments": "passed",
+          "source_unchanged": true
+        },
+        {
+          "profile": "aes-aes",
+          "credentials": "keyfile",
+          "source_sha256": "f2c9208c85dc914b8009100eb013d68ec3914dbb8756db46253b515d7ba8b9bb",
+          "saved_sha256": "0cf6a39ab0101c229587285b31b309b0c6d6ca6df60a06de3a9b771edc6f5495",
+          "group_create_rename_entry_create_recover_save": "passed",
+          "keepass_preservation_protection_history_and_resave": "passed",
+          "keepassxc_existing_semantics_and_attachments": "passed",
+          "source_unchanged": true
+        },
+        {
+          "profile": "aes-aes",
+          "credentials": "empty-combo",
+          "source_sha256": "aeb626b87c0bb264db76157b51e20fabb49acb16c5fef871c0dd33cf7eb157bf",
+          "saved_sha256": "491d1271afabf3f42f558a71cf6db0d1a6f85aa97b258a769438540bd160891a",
+          "group_create_rename_entry_create_recover_save": "passed",
+          "keepass_preservation_protection_history_and_resave": "passed",
+          "keepassxc_existing_semantics_and_attachments": "passed",
+          "source_unchanged": true
+        },
+        {
+          "profile": "aes-chacha",
+          "credentials": "password",
+          "source_sha256": "c19d24adcf866b9edb784568b9f7be468c23b890bb37c565d9b0086be7f5db94",
+          "saved_sha256": "58d5ec8e192d60b26e9847f3a8cfee862634b8d9ba90527471d5ce549d9d5b74",
+          "group_create_rename_entry_create_recover_save": "passed",
+          "keepass_preservation_protection_history_and_resave": "passed",
+          "keepassxc_existing_semantics_and_attachments": "passed",
+          "source_unchanged": true
+        },
+        {
+          "profile": "aes-chacha",
+          "credentials": "combo",
+          "source_sha256": "f816d2464e777444dbc7bba1f29e9dadda68db6f4c7d466230f7225f09220c76",
+          "saved_sha256": "4f30eaab61fc258d83e6aec9d6850bbad353df7ede0f005c9395f67a8b471edb",
+          "group_create_rename_entry_create_recover_save": "passed",
+          "keepass_preservation_protection_history_and_resave": "passed",
+          "keepassxc_existing_semantics_and_attachments": "passed",
+          "source_unchanged": true
+        },
+        {
+          "profile": "aes-chacha",
+          "credentials": "keyfile",
+          "source_sha256": "79c1e206fc42d3d941c58aa39fddb1cf854e685e217926207ad01557f60f2e6b",
+          "saved_sha256": "2788924a89bb574641733a5848126e04343e307588259ff731bc6bba1df272e5",
+          "group_create_rename_entry_create_recover_save": "passed",
+          "keepass_preservation_protection_history_and_resave": "passed",
+          "keepassxc_existing_semantics_and_attachments": "passed",
+          "source_unchanged": true
+        },
+        {
+          "profile": "aes-chacha",
+          "credentials": "empty-combo",
+          "source_sha256": "45877fb015ec75a8273b22e02197d73b86a97038a25b7f5bcf7612db1de67e7a",
+          "saved_sha256": "9820bb544c03237dc4c1b8290ab158bd24bc2b6bf1d4d4b32d400197c0885ba7",
+          "group_create_rename_entry_create_recover_save": "passed",
+          "keepass_preservation_protection_history_and_resave": "passed",
+          "keepassxc_existing_semantics_and_attachments": "passed",
+          "source_unchanged": true
+        },
+        {
+          "profile": "argon2d-aes",
+          "credentials": "password",
+          "source_sha256": "5dffdfa63266bdf61b60c26a46b4d6659c1a5e87bf0d420847d042d02ff98176",
+          "saved_sha256": "87278aabf1dd949794d69042b99a47cf3c019fb4d8a4f3f094b0d0fa3e77b36e",
+          "group_create_rename_entry_create_recover_save": "passed",
+          "keepass_preservation_protection_history_and_resave": "passed",
+          "keepassxc_existing_semantics_and_attachments": "passed",
+          "source_unchanged": true
+        },
+        {
+          "profile": "argon2d-aes",
+          "credentials": "combo",
+          "source_sha256": "a177c41dbcc9336bbdd3f5a252855f38cbee0afc2a1c4bc970feae64b1e14294",
+          "saved_sha256": "ab91290174c08b03b311233138c80b390211d28f27a61be4d952347439c07743",
+          "group_create_rename_entry_create_recover_save": "passed",
+          "keepass_preservation_protection_history_and_resave": "passed",
+          "keepassxc_existing_semantics_and_attachments": "passed",
+          "source_unchanged": true
+        },
+        {
+          "profile": "argon2d-aes",
+          "credentials": "keyfile",
+          "source_sha256": "f03111708497794ad567cb18b4344f359549c1d85a2a2ec21397a69362eb1456",
+          "saved_sha256": "5efccac42ec1e73bf490eff0fb499452b482191323a9d7e44fb78fd269112a59",
+          "group_create_rename_entry_create_recover_save": "passed",
+          "keepass_preservation_protection_history_and_resave": "passed",
+          "keepassxc_existing_semantics_and_attachments": "passed",
+          "source_unchanged": true
+        },
+        {
+          "profile": "argon2d-aes",
+          "credentials": "empty-combo",
+          "source_sha256": "0737d6049c16c1784c4863e9f629c049ce9c6a2462dcf43ad83692bcd67e6e06",
+          "saved_sha256": "d21154c395e841b0e25f30d955851070d771ad4d0dddd0c8e2a05fedabef5577",
+          "group_create_rename_entry_create_recover_save": "passed",
+          "keepass_preservation_protection_history_and_resave": "passed",
+          "keepassxc_existing_semantics_and_attachments": "passed",
+          "source_unchanged": true
+        },
+        {
+          "profile": "argon2d-chacha",
+          "credentials": "password",
+          "source_sha256": "20a3f3ccc073588e9dd51c3f415c41b913495a743c2b7b2c8621ce5e08c3b953",
+          "saved_sha256": "13e384e0b42412fc1d5a9f9802bb203a9072438bcf8936ef984b719f86dc6ae6",
+          "group_create_rename_entry_create_recover_save": "passed",
+          "keepass_preservation_protection_history_and_resave": "passed",
+          "keepassxc_existing_semantics_and_attachments": "passed",
+          "source_unchanged": true
+        },
+        {
+          "profile": "argon2d-chacha",
+          "credentials": "combo",
+          "source_sha256": "425b7cf26f5d96af34f93810b2f02fc61d7d1cbaf84a209ac4b85b4eec9a7189",
+          "saved_sha256": "c54912c0f7189f76c37e780de5ea0f04cc73738037af60138426798a28d02142",
+          "group_create_rename_entry_create_recover_save": "passed",
+          "keepass_preservation_protection_history_and_resave": "passed",
+          "keepassxc_existing_semantics_and_attachments": "passed",
+          "source_unchanged": true
+        },
+        {
+          "profile": "argon2d-chacha",
+          "credentials": "keyfile",
+          "source_sha256": "a006fffd800ddf576ce45515518c3695c35e4211a5fdaff852bb522e0bb9c1b6",
+          "saved_sha256": "3c74715cbed13968ccc24ee4f24d767f93b07f6f850ecdd1c120c9baf7a19c2d",
+          "group_create_rename_entry_create_recover_save": "passed",
+          "keepass_preservation_protection_history_and_resave": "passed",
+          "keepassxc_existing_semantics_and_attachments": "passed",
+          "source_unchanged": true
+        },
+        {
+          "profile": "argon2d-chacha",
+          "credentials": "empty-combo",
+          "source_sha256": "931a6bdecb4cae08fb1c4093e3a37f6ce603a858c4e62a5bb9ef1b9d720e630a",
+          "saved_sha256": "3def367c3c2d2839700787b5d32d9bc71a7765c13c644e68d2045c13f0149a5a",
+          "group_create_rename_entry_create_recover_save": "passed",
+          "keepass_preservation_protection_history_and_resave": "passed",
+          "keepassxc_existing_semantics_and_attachments": "passed",
+          "source_unchanged": true
+        },
+        {
+          "profile": "argon2id-aes",
+          "credentials": "password",
+          "source_sha256": "fa7256cdd0ac9cd359129d5017683f5286d0668824b447fcac0f80c317c23ae6",
+          "saved_sha256": "8bd67ca3598894b97a57ecca41123adba7eba0b9a2349142cc62c90cdc0ce300",
+          "group_create_rename_entry_create_recover_save": "passed",
+          "keepass_preservation_protection_history_and_resave": "passed",
+          "keepassxc_existing_semantics_and_attachments": "passed",
+          "source_unchanged": true
+        },
+        {
+          "profile": "argon2id-aes",
+          "credentials": "combo",
+          "source_sha256": "37c5dc5b74ee62e9d52fe9f5b896b27f856305c62e1bd585af221493305047ad",
+          "saved_sha256": "efb885dbe360f9fdda78c20a93e1d2d34d2eb67a87aea18b6329f9b2315608f3",
+          "group_create_rename_entry_create_recover_save": "passed",
+          "keepass_preservation_protection_history_and_resave": "passed",
+          "keepassxc_existing_semantics_and_attachments": "passed",
+          "source_unchanged": true
+        },
+        {
+          "profile": "argon2id-aes",
+          "credentials": "keyfile",
+          "source_sha256": "74bfe300b1ce83f2c7bdde3c620040603316942d4b35597d747a6110bf30d02a",
+          "saved_sha256": "a5c455210602262eb75b396aef10b20761dbdf41714a2b9b41aace41b84a169f",
+          "group_create_rename_entry_create_recover_save": "passed",
+          "keepass_preservation_protection_history_and_resave": "passed",
+          "keepassxc_existing_semantics_and_attachments": "passed",
+          "source_unchanged": true
+        },
+        {
+          "profile": "argon2id-aes",
+          "credentials": "empty-combo",
+          "source_sha256": "09b2eae57a488786ba7be17e893a07eb828791ab7ea58058e2f6af0cbfeb92aa",
+          "saved_sha256": "6c6ba17b3491d7d790817632d2f4d3982274a1cc3243e7fc88c78238139ccbd2",
+          "group_create_rename_entry_create_recover_save": "passed",
+          "keepass_preservation_protection_history_and_resave": "passed",
+          "keepassxc_existing_semantics_and_attachments": "passed",
+          "source_unchanged": true
+        },
+        {
+          "profile": "argon2id-chacha",
+          "credentials": "password",
+          "source_sha256": "f68bb1cd8779dc3d7529b2a81209d1feab7f1ad90c3e990b0bba4481380dec37",
+          "saved_sha256": "67183c540795e28e0d09dbf19ac27fbfea07abdec22e7d6e05c7e129cedd3e62",
+          "group_create_rename_entry_create_recover_save": "passed",
+          "keepass_preservation_protection_history_and_resave": "passed",
+          "keepassxc_existing_semantics_and_attachments": "passed",
+          "source_unchanged": true
+        },
+        {
+          "profile": "argon2id-chacha",
+          "credentials": "combo",
+          "source_sha256": "3ba9bebd23de0b3f344e038bf6004470cbbfe0f618d7d93648153bfff5a2c509",
+          "saved_sha256": "097858c349389571cd266e39a8b7df9c3a8fe1ae30d529b345dc623aaf127fbf",
+          "group_create_rename_entry_create_recover_save": "passed",
+          "keepass_preservation_protection_history_and_resave": "passed",
+          "keepassxc_existing_semantics_and_attachments": "passed",
+          "source_unchanged": true
+        },
+        {
+          "profile": "argon2id-chacha",
+          "credentials": "keyfile",
+          "source_sha256": "ea715bab19e8c49b42f328854646d66157674097f5b509dfebc981d8160ef713",
+          "saved_sha256": "35b619d3eb1ea3652633cee4d7081600965bf5679dbf7d171580c1fbfae92c68",
+          "group_create_rename_entry_create_recover_save": "passed",
+          "keepass_preservation_protection_history_and_resave": "passed",
+          "keepassxc_existing_semantics_and_attachments": "passed",
+          "source_unchanged": true
+        },
+        {
+          "profile": "argon2id-chacha",
+          "credentials": "empty-combo",
+          "source_sha256": "63c65e43864ae69ddb9a01c2dd27dfd9bb663113a17fc79731ca6dfe99e99f33",
+          "saved_sha256": "65fd578c446783286522542c92bd2f2083a451c173760826f0012a57ef87be21",
+          "group_create_rename_entry_create_recover_save": "passed",
+          "keepass_preservation_protection_history_and_resave": "passed",
+          "keepassxc_existing_semantics_and_attachments": "passed",
+          "source_unchanged": true
+        }
+      ],
+      "case_count": 24,
+      "main_abi": 6,
+      "local_abi": 1,
+      "scope": "Formal Native and production Swift creation/group projections, real encrypted draft restore/save; no GUI or sandbox proof",
+      "limits": [
+        "No entry/group deletion, movement or recycle operations yet",
+        "No additional transaction kill points; existing formal transaction evidence retained",
+        "Actual main app GUI and sandbox acceptance pending",
+        "KeePass independent resave resets standard-field protection defaults; checked explicitly, not claimed byte-identical protection after external policy normalization"
+      ]
+    },
+    "release_build": "passed before final visible menu/controller repaint adjustments",
+    "actual_new_gui_or_sandbox": false,
+    "original_user_window_or_vault_operated": false
+  },
+  "abi": {
+    "main": 6,
+    "local": 1,
+    "change": "additive bounded group metadata/group-page and recoverable mutation contracts"
+  },
+  "fingerprints": {
+    "crates/vault_domain/src/lib.rs": "9c2c3c3236eb2f3ed3757dfca73dd30e4834b3e3677e8b31215e9565e99f9e19",
+    "crates/vault_application/src/lib.rs": "746f39f51cc6cb86ee3ccded61824774b84318ed1dd66ecd485f407991c0eefd",
+    "crates/vault_application/src/save/workflow.rs": "41fc3c831fa2961052a79d373c49dbad6ec50379ef8e96c9f616fc8da5e8855f",
+    "crates/vault_kdbx/src/structure.rs": "af9c97ac152fb9a8e05079fb83017b8d24b8a0e0ad69c0683ff40d0afa82341e",
+    "crates/vault_native/src/lib.rs": "3092018969b14464c70ac76894164f7ed4946eb9696fd2d304d76522b26cd7eb",
+    "crates/vault_native/src/local.rs": "120cd5df2a3303cb437128628bc67e5046a334004e825ed84da60831c2aa7639",
+    "crates/vault_native/include/keeplune.h": "1c1baf0a5bb75e9895bc961d4e52b655975b75ee59d9c533073b6a76d2939f28",
+    "native/apple/LocalWriteBinding.swift": "9bc01d07ce9a6e0bbe7a5f552e3bc2593ea940acc7869e612ccc436293b3862b",
+    "apps/desktop/lib/main.dart": "1b22723da4ea69bd5abecdb53a140e0846d21aad6da8e880c5382e7c4184ef06",
+    "apps/desktop/macos/Runner/CoreBridge.swift": "c23b0f3165ca1ae543db9d61f7e6eac4cfe2bbe189310d11af5659d186181c0e",
+    "apps/desktop/test/editing_test.dart": "1f960c5928acc0f742263ab1644b8bf6a9dc33f87ff419fd20b3605c1ff169b0",
+    "foundation/harness/management_smoke.swift": "5b203a23c8506d508b45ddfbac41a0542afc9fc54cbf8b0f707e5fddeef1dbf8",
+    "foundation/interop/keepass/Program.cs": "4d331066a414337756c23450ea54b85aa22466ca453c4d2352a496f28a23d8cd",
+    "scripts/verify_management.py": "ceab872857ee621eec4adb0caa0311efda4a0c0a331cb838e39337a03b9e2d64",
+    "target/management-foundation.log": "e6495fbb881d248f2e4265d6cd0671cf7624fda742da258dfce574912ddfd0a7",
+    "target/management-matrix.json": "f77d75c431beadc8c547d88bae17281d121eb1b8d613acb167051077936f80bc",
+    "target/structure-core-tests.log": "9791806a46f0c09f8ad00bcc8686ef389ca794df0d7c819be11e7dc2d17cc030",
+    "target/macos-structure-build.log": "5a6791863e817e50e16c8626d3dc1b12fec063a984d63dc3173207a216ac20aa"
+  },
+  "limits": [
+    "New GUI actual acceptance pending",
+    "Creation only; entry/group deletion, movement and recycle pending",
+    "New database creation pending",
+    "KeePass external resave standard protection policy normalization explicitly checked; not claimed identical protection after external changes",
+    "No newly rerun actual transaction kill points",
+    "Full A/B/C/D complete product remains unfinished"
+  ]
+}

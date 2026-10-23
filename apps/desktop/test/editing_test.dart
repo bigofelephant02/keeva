@@ -1,0 +1,473 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune/main.dart';
+
+class SyntheticCore {
+  bool dirty = false, authorized = false, failEdit = false, failSave = false;
+  int opens = 0, saves = 0, discards = 0;
+  bool failMutation = false;
+  Completer<Object?>? mutationCompletion;
+  int mutations = 0;
+  String? lastGroup;
+  final List<Map<String, dynamic>> groupItems = [
+    {
+      'id': 'root',
+      'parent': null,
+      'name': 'Synthetic root',
+      'depth': 0,
+      'entries': 1,
+    },
+  ];
+  final List<Map<String, dynamic>> created = [];
+  Completer<Object?>? editCompletion, openCompletion;
+  bool notifyRevocation = false;
+  String expectedSource = 'synthetic-source';
+  Future<Object?> handle(MethodCall call) async {
+    final args = (call.arguments as Map?) ?? {};
+    switch (call.method) {
+      case 'open':
+        opens++;
+        if (opens > 1 && openCompletion != null) return openCompletion!.future;
+        return {'name': 'synthetic.kdbx', 'selection': expectedSource};
+      case 'unlock':
+        expect(args['selection'] == expectedSource, isTrue);
+        return {
+          'handle': 1,
+          'epoch': 1,
+          'editable': true,
+          'selection': expectedSource,
+        };
+      case 'writeStatus':
+        return jsonEncode({'epoch': 1});
+      case 'editingState':
+        return {'dirty': dirty, 'authorized': authorized};
+      case 'authorizeEditing':
+        authorized = true;
+        return true;
+      case 'groups':
+        return jsonEncode({
+          'epoch': 1,
+          'total': groupItems.length,
+          'groups': groupItems,
+        });
+      case 'mutate':
+        mutations++;
+        if (failMutation)
+          throw PlatformException(code: 'storage', message: '无法保留新内容，请重试');
+        if (mutationCompletion != null) return mutationCompletion!.future;
+        final mutation = jsonDecode(args['mutation'] as String) as Map;
+        if (mutation['kind'] == 'create_group')
+          groupItems.add({
+            'id': 'created-group',
+            'parent': mutation['parent'] ?? 'root',
+            'name': mutation['name'],
+            'depth': 1,
+            'entries': 0,
+          });
+        if (mutation['kind'] == 'rename_group')
+          groupItems.firstWhere((g) => g['id'] == mutation['id'])['name'] =
+              mutation['name'];
+        if (mutation['kind'] == 'create_entry') {
+          final fields = mutation['fields'] as List;
+          created.add({
+            'id': 'created-entry',
+            'title': fields.firstWhere((f) => f['name'] == 'Title')['value'],
+            'username': 'Synthetic user',
+          });
+        }
+        dirty = true;
+        return {'dirty': true, 'authorized': true};
+      case 'groupPage':
+        lastGroup = args['group'] as String;
+        return jsonEncode({
+          'epoch': 1,
+          'total': created.length,
+          'entries': created,
+        });
+      case 'page':
+        return jsonEncode({
+          'epoch': 1,
+          'total': 1 + created.length,
+          'entries': [
+            ...created,
+            {
+              'id': 'synthetic-id',
+              'title': 'Synthetic title',
+              'username': 'Synthetic user',
+            },
+          ],
+        });
+      case 'detail':
+        return jsonEncode({
+          'epoch': 1,
+          'fields': [
+            {'name': 'Title', 'protected': false},
+            {'name': 'Password', 'protected': true},
+          ],
+        });
+      case 'field':
+        return jsonEncode({
+          'epoch': 1,
+          'value': args['field'] == 'Title'
+              ? 'Synthetic title'
+              : 'synthetic-secret',
+        });
+      case 'edit':
+        if (failEdit)
+          throw PlatformException(code: 'storage', message: '无法保留修改，请重试');
+        if (editCompletion != null) return editCompletion!.future;
+        dirty = true;
+        return {'dirty': true, 'authorized': true};
+      case 'save':
+        expect(args['handle'] == 1 && args['epoch'] == 1, isTrue);
+        saves++;
+        if (failSave)
+          throw PlatformException(code: 'storage', message: '保存失败，请重试');
+        dirty = false;
+        return {'dirty': false, 'authorized': true};
+      case 'prepareDiscard':
+        return 'synthetic-observation-ticket';
+      case 'discard':
+        if (notifyRevocation)
+          await TestDefaultBinaryMessengerBinding
+              .instance
+              .defaultBinaryMessenger
+              .handlePlatformMessage(
+                coreChannel.name,
+                const StandardMethodCodec().encodeMethodCall(
+                  const MethodCall('sessionRevoked'),
+                ),
+                (_) {},
+              );
+        expect(args['ticket'] == 'synthetic-observation-ticket', isTrue);
+        dirty = false;
+        discards++;
+        return true;
+      case 'snapshot':
+        return jsonEncode({
+          'sessions': [
+            {'handle': 1, 'epoch': 1, 'unlocked': true},
+          ],
+        });
+      default:
+        return null;
+    }
+  }
+}
+
+Future<void> prepare(WidgetTester tester, SyntheticCore core) async {
+  tester.view.physicalSize = const Size(1120, 760);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .setMockMethodCallHandler(coreChannel, core.handle);
+  addTearDown(
+    () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(coreChannel, null),
+  );
+  await tester.pumpWidget(const KeepluneApp());
+  await tester.tap(find.byKey(const Key('open')));
+  await tester.pumpAndSettle();
+  await tester.enterText(find.byKey(const Key('password')), 'synthetic-only');
+  await tester.tap(find.byKey(const Key('unlock')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Synthetic title'));
+  await tester.pumpAndSettle();
+}
+
+Future<void> startEdit(WidgetTester tester) async {
+  await tester.tap(find.byIcon(Icons.edit_outlined).first);
+  await tester.pumpAndSettle();
+  await tester.enterText(
+    find.byKey(const Key('field-editor')),
+    'synthetic-change',
+  );
+}
+
+Future<void> apply(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('apply-edit')));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  testWidgets('durable edit shows unsaved, explicit save clears it', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    await startEdit(tester);
+    await apply(tester);
+    expect(core.dirty, isTrue);
+    expect(find.textContaining('· 未保存'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('save')));
+    await tester.pumpAndSettle();
+    expect(core.saves, 1);
+    expect(find.textContaining('· 未保存'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets('failed edit keeps input and retry can accept it', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..failEdit = true;
+    await prepare(tester, core);
+    await startEdit(tester);
+    await apply(tester);
+    expect(find.text('无法保留修改，请重试'), findsOneWidget);
+    expect(
+      tester
+              .widget<TextField>(find.byKey(const Key('field-editor')))
+              .controller!
+              .text ==
+          'synthetic-change',
+      isTrue,
+    );
+    core.failEdit = false;
+    await apply(tester);
+    expect(core.dirty, isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets(
+    'failed save preserves dirty state and canceled leave keeps vault',
+    (tester) async {
+      final core = SyntheticCore()..failSave = true;
+      await prepare(tester, core);
+      await startEdit(tester);
+      await apply(tester);
+      await tester.tap(find.byKey(const Key('save')));
+      await tester.pumpAndSettle();
+      expect(find.text('保存失败，请重试'), findsOneWidget);
+      expect(core.dirty, isTrue);
+      await tester.tap(find.byKey(const Key('open')));
+      await tester.pumpAndSettle();
+      expect(find.text('保存对密码库的修改？'), findsOneWidget);
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      expect(core.opens, 1);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+  testWidgets('discard uses reviewed observation before switching vault', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..notifyRevocation = true;
+    await prepare(tester, core);
+    await startEdit(tester);
+    await apply(tester);
+    await tester.tap(find.byKey(const Key('open')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('放弃修改'));
+    await tester.pumpAndSettle();
+    expect(core.discards, 1);
+    expect(core.opens, 2);
+    expect(find.byKey(const Key('password')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets(
+    'source replacement clears the old view before the new file is ready',
+    (tester) async {
+      final core = SyntheticCore()..openCompletion = Completer<Object?>();
+      await prepare(tester, core);
+      await tester.tap(find.byKey(const Key('open')));
+      await tester.pump();
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(
+            coreChannel.name,
+            const StandardMethodCodec().encodeMethodCall(
+              const MethodCall('sourceChanging', 'next-source'),
+            ),
+            (_) {},
+          );
+      await tester.pumpAndSettle();
+      expect(find.text('Synthetic title'), findsNothing);
+      core.openCompletion!.complete({
+        'name': 'second-synthetic.kdbx',
+        'selection': 'next-source',
+      });
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('password')), findsOneWidget);
+      expect(find.text('second-synthetic.kdbx'), findsWidgets);
+      core.expectedSource = 'next-source';
+      await tester.enterText(
+        find.byKey(const Key('password')),
+        'synthetic-only',
+      );
+      await tester.tap(find.byKey(const Key('unlock')));
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+  testWidgets('save choice completes before switching vault', (tester) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    await startEdit(tester);
+    await apply(tester);
+    await tester.tap(find.byKey(const Key('open')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '保存'));
+    await tester.pumpAndSettle();
+    expect(core.saves, 1);
+    expect(core.opens, 2);
+    expect(core.dirty, isFalse);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets('system lock clears editor and refuses late edit result', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..editCompletion = Completer<Object?>();
+    await prepare(tester, core);
+    await startEdit(tester);
+    final controller = tester
+        .widget<TextField>(find.byKey(const Key('field-editor')))
+        .controller!;
+    await tester.tap(find.byKey(const Key('apply-edit')));
+    await tester.pump();
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    await messenger.handlePlatformMessage(
+      coreChannel.name,
+      const StandardMethodCodec().encodeMethodCall(const MethodCall('locked')),
+      (_) {},
+    );
+    await tester.pumpAndSettle();
+    expect(controller.text.isEmpty, isTrue);
+    core.editCompletion!.complete({'dirty': true, 'authorized': true});
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('field-editor')), findsNothing);
+    expect(find.textContaining('· 未保存'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets(
+    'new entry applies all fields then saves and appears in library',
+    (tester) async {
+      final core = SyntheticCore();
+      await prepare(tester, core);
+      await tester.tap(find.byKey(const Key('new-entry')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('new-Title')),
+        'Synthetic created',
+      );
+      await tester.enterText(
+        find.byKey(const Key('new-Password')),
+        'synthetic-new-secret',
+      );
+      await tester.tap(find.byKey(const Key('apply-create')));
+      await tester.pumpAndSettle();
+      expect(core.mutations, 1);
+      expect(find.text('Synthetic created'), findsOneWidget);
+      expect(find.textContaining('· 未保存'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('save')));
+      await tester.pumpAndSettle();
+      expect(core.saves, 1);
+      expect(find.textContaining('· 未保存'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+  testWidgets('new group is selectable and filters through the group query', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('new-group')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('new-name')),
+      'Synthetic group',
+    );
+    await tester.tap(find.byKey(const Key('apply-create')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('group-created-group')));
+    await tester.pumpAndSettle();
+    expect(core.lastGroup, 'created-group');
+    expect(find.text('没有匹配的条目'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets(
+    'failed creation preserves input for retry and cancellation makes no edit',
+    (tester) async {
+      final core = SyntheticCore()..failMutation = true;
+      await prepare(tester, core);
+      await tester.tap(find.byKey(const Key('new-group')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('new-name')),
+        'Synthetic group',
+      );
+      await tester.tap(find.byKey(const Key('apply-create')));
+      await tester.pumpAndSettle();
+      expect(find.text('无法保留新内容，请重试'), findsOneWidget);
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('new-name')))
+            .controller!
+            .text,
+        'Synthetic group',
+      );
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      expect(core.dirty, isFalse);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+  testWidgets(
+    'lock clears every new entry controller and rejects late creation',
+    (tester) async {
+      final core = SyntheticCore()..mutationCompletion = Completer<Object?>();
+      await prepare(tester, core);
+      await tester.tap(find.byKey(const Key('new-entry')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('new-Title')),
+        'Synthetic pending',
+      );
+      await tester.enterText(
+        find.byKey(const Key('new-Password')),
+        'synthetic-pending-secret',
+      );
+      final controller = tester
+          .widget<TextField>(find.byKey(const Key('new-Password')))
+          .controller!;
+      await tester.tap(find.byKey(const Key('apply-create')));
+      await tester.pump();
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      await messenger.handlePlatformMessage(
+        coreChannel.name,
+        const StandardMethodCodec().encodeMethodCall(
+          const MethodCall('locked'),
+        ),
+        (_) {},
+      );
+      await tester.pump();
+      expect(controller.text.isEmpty, isTrue);
+      core.mutationCompletion!.complete({'dirty': true, 'authorized': true});
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('new-Password')), findsNothing);
+      expect(find.textContaining('· 未保存'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+  testWidgets('group action menu renames the selected group', (tester) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    await tester.tap(find.byTooltip('分组操作').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('重命名'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('new-name')),
+      'Synthetic renamed',
+    );
+    await tester.tap(find.byKey(const Key('apply-create')));
+    await tester.pumpAndSettle();
+    expect(core.groupItems.first['name'], 'Synthetic renamed');
+    expect(find.text('Synthetic renamed'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+}

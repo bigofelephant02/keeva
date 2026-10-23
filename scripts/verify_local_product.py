@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Formal local-product ABI checks. Private synthetic directories only, no GUI."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import shlex
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+
+def checked(args, timeout=120):
+    result = subprocess.run(args, cwd=ROOT, capture_output=True, timeout=timeout)
+    if result.returncode:
+        # Own build diagnostics contain code locations, never decrypted data.
+        if args[0] in ('cargo', 'swiftc'):
+            raise RuntimeError(result.stderr.decode(errors='replace')[-6000:])
+        raise RuntimeError('Formal synthetic local-product verification failed')
+    return result
+
+def main():
+    cargo = shlex.split(os.environ.get('KEEPLUNE_CARGO_ARGS', ''))
+    target = ROOT / 'target/local-product'
+    checked(['cargo','build',*cargo,'--locked','-p','vault_native','--features','local-product','--release','--target-dir',str(target)])
+    archive = target / 'release/libvault_native.a'
+    symbols = checked(['nm','-gU',str(archive)]).stdout
+    if any(symbol in symbols for symbol in [b'_kltf_',b'SyntheticEditCodec',b'FixtureWorkspace',b'FdFixtureState']):
+        raise RuntimeError('Development code entered formal Native archive')
+    if b'_kl_copy_prepare' in symbols:
+        raise RuntimeError('Copy extension unexpectedly entered local-only Native archive')
+    workspace_binary = target / 'recovery-workspace-smoke'
+    checked(['swiftc','-swift-version','6','-warnings-as-errors','-parse-as-library',
+             'native/apple/FileAccess.swift','native/apple/WriteDirectoryAccess.swift',
+             'native/apple/RecoveryWorkspace.swift','foundation/harness/recovery_workspace_smoke.swift',
+             '-o',str(workspace_binary)])
+    workspace_result = checked([str(workspace_binary)],timeout=30)
+    if not workspace_result.stdout.startswith(b'PASS: private workspace, durable source identity, fresh-process reuse, bounded bookmarks,'):
+        raise RuntimeError('Unexpected private workspace probe output')
+    sources = ['native/apple/FileAccess.swift','native/apple/WriteDirectoryAccess.swift','native/apple/ReadSourceBinding.swift','native/apple/LocalWriteBinding.swift','native/apple/RecoveryWorkspace.swift','foundation/harness/local_product_smoke.swift']
+    binary = target / 'local-smoke'
+    checked(['swiftc','-swift-version','6','-warnings-as-errors','-parse-as-library',*sources,'-I','crates/vault_native/include',str(archive),'-o',str(binary)])
+    with tempfile.TemporaryDirectory(prefix='keeplune-local-product-fixtures-') as temporary:
+        paths=[]
+        for mode in [None,'combo','keyfile-only','empty-combo']:
+            path=Path(temporary)/(str(len(paths))+'.kdbx')
+            checked(['cargo','run',*cargo,'--locked','-p','vault_kdbx','--features','dev-fixtures','--example','make_fixture','--',str(path),*([mode] if mode else [])])
+            paths.append(str(path))
+        result=checked([str(binary),*paths],timeout=60)
+        expected=b'PASS: formal local ABI1, four credential disk-recovery/save cycles, readonly refusal, Native permissions/regrant, scoped callbacks and ordinary bounded reopen\n'
+        if result.stdout != expected: raise RuntimeError('Unexpected formal probe output')
+    print(json.dumps({'synthetic_only':True,'main_abi':6,'local_extension_abi':1,'four_credentials_disk_recovery_save':'passed','private_container_and_source_map':'passed','four_credentials_explicit_draft_retirement':'passed','stale_retirement_preserves_newer_draft':'passed','cold_process_metadata_and_bookmarks':'passed','damaged_stale_or_oversize_metadata':'refused','native_permission_and_regrant':'passed','ordinary_codec_write_refusal':'passed','post_save_revoke_uncertainty':'passed','post_retirement_revoke_uncertainty':'passed','invalid_publication_count':'passed','actual_encoding_saving_cancel_cases':6,'development_symbols_excluded':True,'archive':str(archive.relative_to(ROOT)),'archive_sha256':hashlib.sha256(archive.read_bytes()).hexdigest(),'actual_app_sandbox_or_gui':False}))
+
+if __name__=='__main__': main()

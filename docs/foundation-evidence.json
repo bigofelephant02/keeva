@@ -1,0 +1,33 @@
+{
+  "checked_on": "2026-10-20",
+  "host": "macOS arm64",
+  "flutter": {
+    "frameworkVersion": "3.47.7",
+    "channel": "stable",
+    "repositoryUrl": "https://github.com/flutter/flutter.git",
+    "frameworkRevision": "abaf9c523780a608bd46686fd5e53740a07077f8",
+    "frameworkCommitDate": "2026-10-08 09:51:21 -0700",
+    "engineRevision": "deb287481e3ce9468f3434937ced4240a70539ca",
+    "engineCommitDate": "2026-10-07 17:09:12.000Z",
+    "engineContentHash": "d8a2d6c768c334d53e16277f837970ffa1e2de81",
+    "engineBuildDate": "2026-10-08 01:51:44.552",
+    "dartSdkVersion": "3.13.5",
+    "devToolsVersion": "2.60.0",
+    "flutterVersion": "3.47.7"
+  },
+  "rust": "1.92.0",
+  "swift": "6.3.3",
+  "xcode": "26.6",
+  "keepass": "0.17.0",
+  "validation": {
+    "rust_tests_passed": 9,
+    "fmt": "passed",
+    "clippy": "passed (-D warnings)",
+    "macos_release": "passed",
+    "swift_static_harness": "passed",
+    "swift_dynamic_harness": "passed",
+    "ios_arm64_release_build": "passed (not device execution)",
+    "flutter_doctor": "passed using --no-version-check; optional wireless device discovery warning; no deployment"
+  },
+  "command": "KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml --offline' python3 scripts/verify_foundation.py"
+}

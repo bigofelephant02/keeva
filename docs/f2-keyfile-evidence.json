@@ -1,0 +1,122 @@
+{
+  "date": "2026-10-20",
+  "scope": "F2 composite/keyfile read slice, not complete F2 or macOS MVP",
+  "abi": {
+    "version": 2,
+    "v1_entrypoints_retained": true,
+    "new_entrypoint": "kl_vault_unlock_with_keyfile",
+    "credential_flags": {
+      "password": 1,
+      "keyfile": 2
+    },
+    "new_error": {
+      "InvalidKeyFile": 12
+    },
+    "password_absent_distinct_from_empty": true,
+    "failure_token_zeroed": true,
+    "epoch_generation_revoke_preserved": true
+  },
+  "routine_validation": {
+    "command": "KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml --offline' python3 scripts/verify_foundation.py",
+    "log": "target/f2-keyfile-verification.log",
+    "workspace_tests": 28,
+    "vendor_tests": 2,
+    "fmt": "passed",
+    "clippy_all_targets_all_features_deny_warnings": "passed",
+    "macos_release": "passed",
+    "swift_static": "passed",
+    "swift_dynamic": "passed"
+  },
+  "core_matrix": {
+    "kdf": [
+      "AES",
+      "Argon2d",
+      "Argon2id"
+    ],
+    "password_state": [
+      "absent",
+      "empty",
+      "present"
+    ],
+    "correct_keyfile_formats": [
+      "raw32",
+      "hex64",
+      "XML2"
+    ],
+    "wrong_keyfile": "AuthenticationFailed",
+    "wrong_password_combination": "AuthenticationFailed",
+    "empty_keyfile": "InvalidKeyFile",
+    "inflight_revoke": [
+      "lock_all",
+      "shutdown"
+    ]
+  },
+  "keyfile_limits": {
+    "max_input_bytes": 1048576,
+    "max_xml_bytes": 65536,
+    "max_xml_events": 64,
+    "max_data_text_bytes": 4096,
+    "max_version_text_bytes": 32,
+    "xml_versions": [
+      "1.0",
+      "1.00",
+      "2.0"
+    ],
+    "v2_hash_verified": true
+  },
+  "independent_client": {
+    "client": "KeePassXC",
+    "client_version": "2.7.12",
+    "cli_created_version": "3.1",
+    "cross_client_version": "4.0",
+    "synthetic": true,
+    "seed": "Rust development fixture",
+    "keepassxc_open_edit_save_core_reopen": "passed",
+    "read_unlock_page_lock_close": "passed",
+    "wrong_password": "rejected",
+    "source_unchanged_during_core_read": true,
+    "keyfile_matrix": [
+      {
+        "mode": "combo",
+        "keyfile_created_by": "KeePassXC",
+        "formats": [
+          "xml2",
+          "raw32",
+          "hex64",
+          "xml1",
+          "arbitrary-hashed"
+        ],
+        "both_clients_read": "passed",
+        "wrong_key_and_bad_checksum": "rejected",
+        "source_unchanged": true
+      },
+      {
+        "mode": "keyfile-only",
+        "keyfile_created_by": "KeePassXC",
+        "formats": [
+          "xml2",
+          "raw32",
+          "hex64",
+          "xml1",
+          "arbitrary-hashed"
+        ],
+        "both_clients_read": "passed",
+        "wrong_key_and_bad_checksum": "rejected",
+        "source_unchanged": true
+      }
+    ],
+    "full_write_preservation_gate": "not performed"
+  },
+  "independent_command": "KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml --offline' python3 scripts/verify_keepassxc.py",
+  "independent_log": "target/keepassxc-keyfile-verification.log",
+  "synthetic_only": true,
+  "user_provided_original_used_or_modified_this_slice": false,
+  "credentials_or_fields_logged": false,
+  "remaining": [
+    "LocalProvider conditional commit and fault recovery",
+    "KeePass/KeePassXC complete 4.1 field/history/attachment preservation",
+    "queue admission, cancellation and resident model aggregate budget",
+    "signed extension and real device acceptance",
+    "Flutter bridge, real engines and M1 product flows"
+  ]
+}
