@@ -444,6 +444,14 @@ impl<'de> Deserialize<'de> for FieldList {
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 enum MutationInput {
+    MoveEntry {
+        id: String,
+        group: String,
+    },
+    MoveGroup {
+        id: String,
+        parent: String,
+    },
     CreateGroup {
         parent: Option<String>,
         name: String,
@@ -488,6 +496,12 @@ pub unsafe extern "C" fn kl_local_mutate(
             _ => Vec::new(),
         };
         let mutation = match &input {
+            MutationInput::MoveEntry { id, group } => {
+                vault_domain::VaultMutation::MoveEntry { id, group }
+            }
+            MutationInput::MoveGroup { id, parent } => {
+                vault_domain::VaultMutation::MoveGroup { id, parent }
+            }
             MutationInput::CreateGroup { parent, name } => {
                 vault_domain::VaultMutation::CreateGroup {
                     parent: parent.as_deref(),

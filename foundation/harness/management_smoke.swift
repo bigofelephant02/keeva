@@ -61,8 +61,10 @@ private func groups(_ host: UInt64, _ token: KlSessionToken) throws -> [[String:
         try FileManager.default.createDirectory(at: root.appendingPathComponent("private"), withIntermediateDirectories: false)
         let workspace = try NativeRecoveryWorkspace.open(applicationSupport: root.appendingPathComponent("private"), applicationIdentifier: "dev.keeplune.management-probe")
         let identity = try workspace.sourceIdentity(forVaultAt: root.appendingPathComponent("rust.kdbx"))
+        let moving = CommandLine.arguments.count > 3 && CommandLine.arguments[3] == "movement"
         let token = try NativeLocalWriteBinding.unlockSource(host: host, source: sourceID, password: p, keyfile: k)
         let binding = try NativeLocalWriteBinding(host: host, token: token, name: "rust.kdbx", sourceID: identity, vaultAccess: access, vault: grant, recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
+        let movedEntry = moving ? try entry(host, token) : nil
         try binding.mutate(try JSONSerialization.data(withJSONObject: ["kind": "create_group", "parent": NSNull(), "name": "SYNTHETIC_CREATED_GROUP"]))
         guard let group = try groups(host, token).first(where: { $0["name"] as? String == "SYNTHETIC_CREATED_GROUP" }), let id = group["id"] as? String else { throw Failed.invariant(#line) }
         let fields: [[String: Any]] = [
@@ -74,12 +76,17 @@ private func groups(_ host: UInt64, _ token: KlSessionToken) throws -> [[String:
             ["name":"Synthetic created custom", "value":"SYNTHETIC_CREATED_CUSTOM", "protected":true]]
         try binding.mutate(try JSONSerialization.data(withJSONObject: ["kind":"create_entry", "group":id, "fields":fields]))
         try binding.mutate(try JSONSerialization.data(withJSONObject: ["kind":"rename_group", "id":id, "name":"SYNTHETIC_RENAMED_GROUP"]))
-        try check(try binding.state().revision == 3)
+        if let movedEntry {
+            guard let target = try groups(host, token).first(where: { $0["name"] as? String == "Nested 合成" }), let parent = target["id"] as? String else { throw Failed.invariant(#line) }
+            try binding.mutate(try JSONSerialization.data(withJSONObject: ["kind":"move_entry", "id":movedEntry, "group":id]))
+            try binding.mutate(try JSONSerialization.data(withJSONObject: ["kind":"move_group", "id":id, "parent":parent]))
+        }
+        try check(try binding.state().revision == (moving ? 5 : 3))
         var buffer = [UInt8](repeating: 0, count: 65536), count = 0
         let identifier = Array(id.utf8)
         try check(identifier.withUnsafeBufferPointer { g in buffer.withUnsafeMutableBufferPointer { kl_group_entries_page(host, token, g.baseAddress, g.count, 0, 100, $0.baseAddress, $0.count, &count) } } == KL_OK)
         let page = try JSONSerialization.jsonObject(with: Data(buffer.prefix(count))) as? [String:Any]
-        try check(page?["total"] as? Int == 1)
+        try check(page?["total"] as? Int == (moving ? 2 : 1))
         try check(try Data(contentsOf: root.appendingPathComponent("rust.kdbx")) == original)
         try check(kl_host_lock_all(host) == KL_OK)
         let freshSource = try source(host, original)

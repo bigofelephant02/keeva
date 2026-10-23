@@ -17,6 +17,7 @@ class SyntheticCore {
   Map<dynamic, dynamic>? creationArguments, unlockArguments;
   Completer<Object?>? creationCompletion;
   String? lastGroup;
+  Map? lastMutation;
   final List<Map<String, dynamic>> groupItems = [
     {
       'id': 'root',
@@ -96,6 +97,7 @@ class SyntheticCore {
           throw PlatformException(code: 'storage', message: '无法保留新内容，请重试');
         if (mutationCompletion != null) return mutationCompletion!.future;
         final mutation = jsonDecode(args['mutation'] as String) as Map;
+        lastMutation = mutation;
         if (mutation['kind'] == 'create_group')
           groupItems.add({
             'id': 'created-group',
@@ -232,6 +234,129 @@ Future<void> apply(WidgetTester tester) async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  testWidgets(
+    'entry move applies through durable mutation and remains unsaved',
+    (tester) async {
+      final core = SyntheticCore();
+      core.groupItems.add({
+        'id': 'destination',
+        'parent': 'root',
+        'name': 'Synthetic destination',
+        'depth': 1,
+        'entries': 0,
+      });
+      await prepare(tester, core);
+      await tester.tap(find.byTooltip('移动条目'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('move-target-destination')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('apply-move')));
+      await tester.pumpAndSettle();
+      expect(core.lastMutation, {
+        'kind': 'move_entry',
+        'id': 'synthetic-id',
+        'group': 'destination',
+      });
+      expect(core.dirty, isTrue);
+      expect(core.saves, 0);
+      expect(find.text('移动条目'), findsNothing);
+    },
+  );
+  testWidgets('failed move keeps its selected destination and permits retry', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..failMutation = true;
+    await prepare(tester, core);
+    await tester.tap(find.byTooltip('移动条目'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('move-target-root')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('apply-move')));
+    await tester.pumpAndSettle();
+    expect(find.text('无法保留新内容，请重试'), findsOneWidget);
+    core.failMutation = false;
+    await tester.tap(find.byKey(const Key('apply-move')));
+    await tester.pumpAndSettle();
+    expect(core.mutations, 2);
+    expect(core.dirty, isTrue);
+  });
+  testWidgets('lock dismisses the movement chooser and rejects a late result', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..mutationCompletion = Completer<Object?>();
+    await prepare(tester, core);
+    await tester.tap(find.byTooltip('移动条目'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('move-target-root')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('apply-move')));
+    await tester.pump();
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+          coreChannel.name,
+          const StandardMethodCodec().encodeMethodCall(
+            const MethodCall('locked'),
+          ),
+          (_) {},
+        );
+    await tester.pumpAndSettle();
+    core.mutationCompletion!.complete({'dirty': true, 'authorized': true});
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('apply-move')), findsNothing);
+    expect(find.text('Synthetic title'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('group movement excludes itself descendants and current parent', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    core.groupItems.addAll([
+      {
+        'id': 'moving',
+        'parent': 'root',
+        'name': 'Synthetic moving',
+        'depth': 1,
+        'entries': 0,
+      },
+      {
+        'id': 'child',
+        'parent': 'moving',
+        'name': 'Synthetic child',
+        'depth': 2,
+        'entries': 0,
+      },
+      {
+        'id': 'target',
+        'parent': 'root',
+        'name': 'Synthetic target',
+        'depth': 1,
+        'entries': 0,
+      },
+    ]);
+    await prepare(tester, core);
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('group-moving')),
+        matching: find.byTooltip('分组操作'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('移动到…'));
+    await tester.pumpAndSettle();
+    for (final id in ['root', 'moving', 'child']) {
+      expect(find.byKey(ValueKey('move-target-$id')), findsNothing);
+    }
+    await tester.tap(find.byKey(const ValueKey('move-target-target')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('apply-move')));
+    await tester.pumpAndSettle();
+    expect(core.lastMutation, {
+      'kind': 'move_group',
+      'id': 'moving',
+      'parent': 'target',
+    });
+    expect(core.saves, 0);
+  });
   testWidgets('durable edit shows unsaved, explicit save clears it', (
     tester,
   ) async {

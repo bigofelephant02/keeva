@@ -1329,6 +1329,163 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> moveItem({Map<String, dynamic>? group}) async {
+    if (busy || editing || leaving || token?['editable'] != true) return;
+    final started = operation, current = token;
+    final id = group?['id'] as String? ?? selected;
+    if (id == null || (group != null && group['parent'] == null)) return;
+    if (!authorized) {
+      await authorize();
+      if (!mounted || started != operation || !authorized) return;
+    }
+    editing = true;
+    bool saving = false;
+    String? destination, dialogError;
+    bool allowed(Map<String, dynamic> candidate) {
+      if (group == null) return true;
+      String? ancestor = candidate['id'] as String;
+      final seen = <String>{};
+      while (ancestor != null && seen.add(ancestor)) {
+        if (ancestor == id) return false;
+        final matches = groups.where((g) => g['id'] == ancestor);
+        ancestor = matches.isEmpty ? null : matches.first['parent'] as String?;
+      }
+      return candidate['id'] != group['parent'];
+    }
+
+    final route = DialogRoute<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialog) {
+        editorContext = dialog;
+        return StatefulBuilder(
+          builder: (dialog, update) => AlertDialog(
+            title: Text(group == null ? '移动条目' : '移动分组'),
+            content: SizedBox(
+              width: 440,
+              height: 320,
+              child: Column(
+                children: [
+                  const Text('选择目标分组'),
+                  const SizedBox(height: 12),
+                  Expanded(
+                    child: ListView(
+                      children: [
+                        for (final candidate in groups.where(allowed))
+                          ListTile(
+                            key: ValueKey('move-target-${candidate['id']}'),
+                            selected: destination == candidate['id'],
+                            leading: const Icon(Icons.folder_outlined),
+                            title: Text(
+                              candidate['name'] as String,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            trailing: destination == candidate['id']
+                                ? const Icon(Icons.check)
+                                : null,
+                            onTap: saving
+                                ? null
+                                : () => update(
+                                    () =>
+                                        destination = candidate['id'] as String,
+                                  ),
+                          ),
+                        if (groups.length < groupTotal)
+                          TextButton(
+                            onPressed: saving
+                                ? null
+                                : () async {
+                                    await loadGroups(more: true);
+                                    if (dialog.mounted && started == operation)
+                                      update(() {});
+                                  },
+                            child: const Text('更多分组'),
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (dialogError != null)
+                    Text(
+                      dialogError!,
+                      style: TextStyle(
+                        color: Theme.of(dialog).colorScheme.error,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: saving ? null : () => Navigator.pop(dialog, false),
+                child: const Text('取消'),
+              ),
+              FilledButton(
+                key: const Key('apply-move'),
+                onPressed: saving || destination == null
+                    ? null
+                    : () async {
+                        update(() {
+                          saving = true;
+                          dialogError = null;
+                        });
+                        try {
+                          final value = await coreChannel
+                              .invokeMapMethod<String, dynamic>('mutate', {
+                                ...current!,
+                                'mutation': jsonEncode({
+                                  'kind': group == null
+                                      ? 'move_entry'
+                                      : 'move_group',
+                                  'id': id,
+                                  group == null ? 'group' : 'parent':
+                                      destination,
+                                }),
+                              });
+                          if (!mounted ||
+                              started != operation ||
+                              !dialog.mounted)
+                            return;
+                          setState(() {
+                            dirty = value?['dirty'] == true;
+                            authorized = value?['authorized'] == true;
+                          });
+                          Navigator.pop(dialog, true);
+                        } on PlatformException catch (e) {
+                          if (mounted && started == operation && dialog.mounted)
+                            update(() {
+                              saving = false;
+                              dialogError =
+                                  e.code == 'core_1' || e.code == 'core_11'
+                                  ? '目标分组不可用，请选择其他分组'
+                                  : (e.message ?? '无法移动，请重试');
+                            });
+                        }
+                      },
+                child: Text(saving ? '正在移动…' : '移动'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    try {
+      final accepted = await Navigator.of(context).push(route);
+      await route.completed;
+      if (accepted == true && mounted && started == operation) {
+        setState(clearSelection);
+        await loadGroups();
+        await page(0);
+      }
+    } finally {
+      editorContext = null;
+      if (mounted) {
+        setState(() => editing = false);
+      } else {
+        editing = false;
+      }
+    }
+  }
+
   String fieldLabel(String key) =>
       const {
         'Title': '标题',
@@ -1353,6 +1510,12 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ),
+                if (token?['editable'] == true)
+                  IconButton(
+                    tooltip: '移动条目',
+                    onPressed: busy || editing ? null : () => moveItem(),
+                    icon: const Icon(Icons.drive_file_move_outlined),
+                  ),
                 if (token?['editable'] == true)
                   TextButton.icon(
                     onPressed: busy ? null : () => editField(null),
@@ -1584,12 +1747,22 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                           value: 'rename',
                                                           child: Text('重命名'),
                                                         ),
-                                                      ],
-                                                      onSelected: (_) =>
-                                                          createItem(
-                                                            'rename_group',
-                                                            group: group,
+                                                        if (group['parent'] !=
+                                                            null)
+                                                          const PopupMenuItem(
+                                                            value: 'move',
+                                                            child: Text('移动到…'),
                                                           ),
+                                                      ],
+                                                      onSelected: (action) =>
+                                                          action == 'move'
+                                                          ? moveItem(
+                                                              group: group,
+                                                            )
+                                                          : createItem(
+                                                              'rename_group',
+                                                              group: group,
+                                                            ),
                                                       iconSize: 16,
                                                     )
                                                   : null,

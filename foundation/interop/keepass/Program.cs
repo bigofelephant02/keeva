@@ -225,6 +225,31 @@ class Program
     {
         var before = Load(work, "input.kdbx", mode);
         var after = Load(work, candidate, mode);
+        CompareManagementLoaded(before, after, candidate, sourceWireProtection);
+    }
+
+    static void CompareMovement(string work, string mode, string candidate = "rust.kdbx")
+    {
+        var before = Load(work, "input.kdbx", mode);
+        var after = Load(work, candidate, mode);
+        var group = after.RootGroup.GetGroups(true).Single(g => g.Name == "SYNTHETIC_RENAMED_GROUP");
+        var original = before.RootGroup.GetEntries(true).OrderBy(e => e.Uuid.ToHexString(), StringComparer.Ordinal).First();
+        var moved = after.RootGroup.FindEntry(original.Uuid, true);
+        if (group.ParentGroup.Name != "Nested 合成" || !group.PreviousParentGroup.Equals(before.RootGroup.Uuid) || !moved.ParentGroup.Uuid.Equals(group.Uuid) || !moved.PreviousParentGroup.Equals(original.ParentGroup.Uuid)) throw new ManagementFailure(81);
+        if (group.Entries.UCount != 2 || moved.LocationChanged < original.LocationChanged) throw new ManagementFailure(82);
+        // Reverse only the independently verified structural changes so the
+        // existing exact rich comparator can verify every other persisted value.
+        group.Entries.Remove(moved);
+        after.RootGroup.FindGroup(original.ParentGroup.Uuid, true).AddEntry(moved, true);
+        moved.LocationChanged = original.LocationChanged;
+        moved.PreviousParentGroup = original.PreviousParentGroup;
+        group.ParentGroup.Groups.Remove(group);
+        after.RootGroup.AddGroup(group, true);
+        CompareManagementLoaded(before, after, candidate, true);
+    }
+
+    static void CompareManagementLoaded(PwDatabase before, PwDatabase after, string candidate, bool sourceWireProtection)
+    {
         var groups = after.RootGroup.Groups.Where(g => g.Name == "SYNTHETIC_RENAMED_GROUP").ToList();
         if (groups.Count != 1 || groups[0].Entries.UCount != 1 || groups[0].Groups.UCount != 0) throw new ManagementFailure(1);
         var entry = groups[0].Entries.GetAt(0);
@@ -464,6 +489,8 @@ class Program
             else if (args[0] == "inspect-new") InspectNew(work, mode);
             else if (args[0] == "compare-new-management") CompareManagement(work, mode, "rust.kdbx", false);
             else if (args[0] == "compare-new-management-resaved") CompareManagement(work, mode, "independent.kdbx", false);
+            else if (args[0] == "compare-movement") CompareMovement(work, mode);
+            else if (args[0] == "compare-movement-resaved") CompareMovement(work, mode, "independent.kdbx");
             else if (args[0] == "compare-management") CompareManagement(work, mode);
             else if (args[0] == "compare-management-resaved") CompareManagement(work, mode, "independent.kdbx");
             else if (args[0] == "compare") Compare(work, mode);

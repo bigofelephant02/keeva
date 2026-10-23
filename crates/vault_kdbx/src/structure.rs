@@ -81,6 +81,23 @@ pub(super) fn stage(
         return Err(CoreError::UnsupportedFormat);
     }
     let (target, input_bytes) = match &mutation {
+        VaultMutation::MoveEntry {
+            id,
+            group: destination,
+        } => {
+            document.selected_entry(id)?;
+            (
+                group(document, Some(destination))?,
+                id.len() + destination.len(),
+            )
+        }
+        VaultMutation::MoveGroup { id, parent } => {
+            let source = group(document, Some(id))?;
+            if source == document.database.root().id() {
+                return Err(CoreError::InvalidArgument);
+            }
+            (group(document, Some(parent))?, id.len() + parent.len())
+        }
         VaultMutation::CreateGroup { parent, name } => {
             (group(document, *parent)?, checked_name(name)?)
         }
@@ -115,7 +132,12 @@ pub(super) fn stage(
     };
     let entries = document.database.iter_all_entries().count();
     let groups = document.database.iter_all_groups().count();
-    if entries + groups >= 100_000 {
+    if entries + groups >= 100_000
+        && matches!(
+            &mutation,
+            VaultMutation::CreateGroup { .. } | VaultMutation::CreateEntry { .. }
+        )
+    {
         return Err(CoreError::ResourceLimit);
     }
     // Before cloning or growing any vendor map/set/index: reserve worst-case
@@ -144,6 +166,42 @@ pub(super) fn stage(
         _resident: lease,
     };
     match mutation {
+        VaultMutation::MoveEntry { id, .. } => {
+            let id = document.selected_entry(id)?.id();
+            let mut entry = staged.database.entry_mut(id).ok_or(CoreError::NotFound)?;
+            if document
+                .database
+                .entry(id)
+                .ok_or(CoreError::NotFound)?
+                .parent()
+                .id()
+                == target
+            {
+                return Err(CoreError::InvalidArgument);
+            }
+            entry
+                .move_to(target)
+                .map_err(|_| CoreError::InvalidArgument)?;
+            entry.times.location_changed = Some(keepass::db::Times::now());
+        }
+        VaultMutation::MoveGroup { id, .. } => {
+            let id = group(document, Some(id))?;
+            let mut source = staged.database.group_mut(id).ok_or(CoreError::NotFound)?;
+            if document
+                .database
+                .group(id)
+                .ok_or(CoreError::NotFound)?
+                .parent()
+                .map(|p| p.id())
+                == Some(target)
+            {
+                return Err(CoreError::InvalidArgument);
+            }
+            source
+                .track_changes()
+                .move_to(target)
+                .map_err(|_| CoreError::InvalidArgument)?;
+        }
         VaultMutation::CreateGroup { name, .. } => {
             staged
                 .database
@@ -387,6 +445,153 @@ mod tests {
             ),
             Err(CoreError::UnsupportedFormat)
         ));
+    }
+    fn movement_document() -> (
+        KdbxDocument,
+        GroupId,
+        GroupId,
+        GroupId,
+        keepass::db::EntryId,
+    ) {
+        let mut doc = document();
+        let root = doc.database.root().id();
+        let left = doc.database.group_mut(root).unwrap().add_group().id();
+        let right = doc.database.group_mut(root).unwrap().add_group().id();
+        let child = doc.database.group_mut(left).unwrap().add_group().id();
+        let id = {
+            let mut group = doc.database.group_mut(left).unwrap();
+            let mut entry = group.add_entry();
+            entry.set_protected("Password", "synthetic move only");
+            entry
+                .track_changes()
+                .set_unprotected("Title", "synthetic move");
+            entry.id()
+        };
+        doc.order.push(id);
+        (doc, left, right, child, id)
+    }
+    #[test]
+    fn moves_preserve_identity_fields_history_and_original_until_authenticated_reopen() {
+        let (doc, left, right, child, id) = movement_document();
+        let original = doc.database.entry(id).unwrap();
+        let fields = original.fields.clone();
+        let history = original.history.clone();
+        let modification = original.times.last_modification;
+        let staged = stage(
+            &doc,
+            VaultMutation::MoveEntry {
+                id: &id.uuid().to_string(),
+                group: &right.uuid().to_string(),
+            },
+        )
+        .unwrap();
+        assert_eq!(doc.database.entry(id).unwrap().parent().id(), left);
+        let reopened = doc
+            .session_key
+            .as_ref()
+            .unwrap()
+            .decode(&staged.encrypted)
+            .unwrap();
+        let moved = reopened.database.entry(id).unwrap();
+        assert_eq!(moved.parent().id(), right);
+        assert_eq!(moved.previous_parent().unwrap().id(), left);
+        assert!(moved.fields == fields);
+        let expected = history.as_ref().unwrap().get_entries();
+        let actual = moved.history.as_ref().unwrap().get_entries();
+        assert_eq!(actual.len(), expected.len());
+        for (a, b) in actual.iter().zip(expected) {
+            // Parent is implicit in KDBX history XML, not a historical field.
+            assert!(a.fields == b.fields && a.times == b.times);
+        }
+        assert_eq!(moved.times.last_modification, modification);
+        assert!(moved.times.location_changed.is_some());
+        let staged = stage(
+            &doc,
+            VaultMutation::MoveGroup {
+                id: &left.uuid().to_string(),
+                parent: &right.uuid().to_string(),
+            },
+        )
+        .unwrap();
+        let reopened = doc
+            .session_key
+            .as_ref()
+            .unwrap()
+            .decode(&staged.encrypted)
+            .unwrap();
+        assert_eq!(
+            reopened
+                .database
+                .group(left)
+                .unwrap()
+                .parent()
+                .unwrap()
+                .id(),
+            right
+        );
+        assert_eq!(
+            reopened
+                .database
+                .group(left)
+                .unwrap()
+                .previous_parent()
+                .unwrap()
+                .id(),
+            doc.database.root().id()
+        );
+        assert_eq!(
+            reopened
+                .database
+                .group(child)
+                .unwrap()
+                .parent()
+                .unwrap()
+                .id(),
+            left
+        );
+        assert_eq!(reopened.database.entry(id).unwrap().parent().id(), left);
+    }
+    #[test]
+    fn root_cycles_missing_and_unchanged_moves_fail_without_mutating_source() {
+        let (doc, left, right, child, entry) = movement_document();
+        let root = doc.database.root().id();
+        for (id, target) in [(root, right), (left, left), (left, child), (left, root)] {
+            assert!(
+                stage(
+                    &doc,
+                    VaultMutation::MoveGroup {
+                        id: &id.uuid().to_string(),
+                        parent: &target.uuid().to_string()
+                    }
+                )
+                .is_err()
+            );
+        }
+        assert!(
+            stage(
+                &doc,
+                VaultMutation::MoveEntry {
+                    id: &entry.uuid().to_string(),
+                    group: &left.uuid().to_string()
+                }
+            )
+            .is_err()
+        );
+        assert!(
+            stage(
+                &doc,
+                VaultMutation::MoveEntry {
+                    id: "missing",
+                    group: &right.uuid().to_string()
+                }
+            )
+            .is_err()
+        );
+        assert_eq!(
+            doc.database.group(left).unwrap().parent().unwrap().id(),
+            root
+        );
+        assert_eq!(doc.database.entry(entry).unwrap().parent().id(), left);
     }
     #[test]
     fn structure_clone_prepays_growth_and_refuses_original_budget_exhaustion() {

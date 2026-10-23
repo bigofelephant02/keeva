@@ -127,3 +127,6 @@ ADR042：正式edit_prepare_recoverable在持久写入／完整核对加密副�
 
 
 2026-10-23 ADR051：正式4.1建库接通Core一次性票据、生产Argon2id、create-no-replace授权事务及主密码／密钥文件组合表单与⌘N，创建后正常打开解锁。四凭据独立KeePass／KeePassXC继续管理保存及再保存、48点字节事务中断、完整Foundation、Flutter24项及Release构建通过；新界面实际GUI／沙盒尚待验收。完整A/B/C/D未完成，下一项为实际建库日常闭环与移动／删除／回收站。
+
+
+2026-10-23 ADR052：条目／分组移动接入正式可恢复mutation与产品目标选择器，保留身份／字段／历史／附件，更新前父组和位置时间，拒绝根组／循环／同父级。24组Native／Swift独立KeePass／XC往返及再保存、local-write52项、Flutter28项、完整Foundation及Release签名通过；新增实际GUI／沙盒仍待验收，删除／回收站下一项，完整A/B/C/D未完成。

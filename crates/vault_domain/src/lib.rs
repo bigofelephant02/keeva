@@ -160,6 +160,14 @@ impl Drop for FieldEdit {
 
 /// User-requested structure changes. Borrowed input, never log commands.
 pub enum VaultMutation<'a> {
+    MoveEntry {
+        id: &'a str,
+        group: &'a str,
+    },
+    MoveGroup {
+        id: &'a str,
+        parent: &'a str,
+    },
     CreateGroup {
         parent: Option<&'a str>,
         name: &'a str,

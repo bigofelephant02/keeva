@@ -269,7 +269,10 @@ uint32_t kl_group_entries_page(uint64_t host, KlSessionToken token, const uint8_
     uint64_t offset, uint32_t limit, uint8_t *buffer, size_t capacity, size_t *out_len);
 /* Local ABI1 mutation JSON, <=5MiB, unknown keys rejected:
  * {kind:create_group,parent:null|uuid,name:string}, {kind:rename_group,id:uuid,name:string},
- * {kind:create_entry,group:null|uuid,fields:[same bounded fields as local_edit]}.
+ * {kind:create_entry,group:null|uuid,fields:[same bounded fields as local_edit]},
+ * {kind:move_entry,id:uuid,group:uuid}, {kind:move_group,id:uuid,parent:uuid}.
+ * Root/cyclic moves and unchanged parent are rejected; identity, history and
+ * protected fields are retained; previous parent and location time are updated.
  * No plaintext output. Acceptance already durably preserves encrypted recovery;
  * lock/revoke/shutdown and concurrent revision changes reject late publication.
  */
