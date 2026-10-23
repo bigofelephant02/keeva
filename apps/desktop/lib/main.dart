@@ -39,6 +39,7 @@ class VaultWindow extends StatefulWidget {
 
 class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   final password = TextEditingController(), filter = TextEditingController();
+  final searchFocus = FocusNode();
   Timer? timer, searchTimer;
   final Map<String, Timer> revealTimers = {};
   final Map<String, int> fieldRequests = {};
@@ -142,6 +143,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     password.dispose();
     filter.dispose();
+    searchFocus.dispose();
     super.dispose();
   }
 
@@ -1995,6 +1997,15 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     final unlocked = token != null;
     return CallbackShortcuts(
       bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyF, meta: true): () {
+          if (token != null && !editing && !leaving && !busy) {
+            searchFocus.requestFocus();
+            filter.selection = TextSelection(
+              baseOffset: 0,
+              extentOffset: filter.text.length,
+            );
+          }
+        },
         const SingleActivator(LogicalKeyboardKey.keyN, meta: true): () {
           unawaited(newVault());
         },
@@ -2262,10 +2273,11 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                     child: TextField(
                                       key: const Key('filter'),
                                       controller: filter,
+                                      focusNode: searchFocus,
                                       onChanged: searchChanged,
                                       decoration: const InputDecoration(
                                         prefixIcon: Icon(Icons.search),
-                                        hintText: '搜索全部条目',
+                                        hintText: '搜索标题、用户名、网址或分组',
                                         border: OutlineInputBorder(),
                                       ),
                                     ),

@@ -896,6 +896,35 @@ void main() {
     },
   );
   testWidgets(
+    'command F focuses global search and selects its existing query',
+    (tester) async {
+      final core = SyntheticCore();
+      await prepare(tester, core);
+      await tester.enterText(find.byKey(const Key('filter')), 'Synthetic');
+      await tester.pumpAndSettle();
+      Focus.of(tester.element(find.byKey(const Key('open')))).requestFocus();
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('filter')))
+            .focusNode!
+            .hasFocus,
+        isFalse,
+      );
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pumpAndSettle();
+      final field = tester.widget<TextField>(find.byKey(const Key('filter')));
+      expect(field.focusNode!.hasFocus, isTrue);
+      expect(
+        field.controller!.selection,
+        const TextSelection(baseOffset: 0, extentOffset: 9),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets(
     'history metadata never reads values until requested and close clears fields',
     (tester) async {
       final core = SyntheticCore();

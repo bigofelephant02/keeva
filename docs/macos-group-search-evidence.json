@@ -1,0 +1,31 @@
+{
+  "date": "2026-10-23",
+  "scope": "Read-only group-path global search and command-F focus",
+  "synthetic_only": true,
+  "full_product_complete": false,
+  "new_core_scenario": {
+    "nested_entries": 205,
+    "last_page_entries": 5,
+    "ancestor_and_direct_groups": "passed",
+    "case_insensitive_unicode_root": "passed",
+    "recycle_subtree": "excluded",
+    "password_protected_username_and_notes": "excluded",
+    "locked_query": "refused"
+  },
+  "query_budget": "prepaid traversal/index/case-conversion, released on exit",
+  "flutter_widgets": 52,
+  "flutter_analysis": "passed",
+  "release_build_signature_resources": "passed",
+  "foundation": {
+    "exit_code": 0,
+    "log": "target/group-search-foundation-diagnosis.log"
+  },
+  "observations": [
+    "Two initial full runs failed the existing 2-second parse-pause rendezvous; isolated rerun, later full Foundation and three additional copy-upgrade suite runs passed",
+    "Original failure cause not established; added only a safe CoreError diagnostic to the existing assertion for a future recurrence",
+    "No production limits, timeout or test assertion were relaxed",
+    "No new format writer or independent-client save matrix; existing read query ABI reused"
+  ],
+  "actual_gui_or_app_sandbox": false,
+  "user_vault_window_clipboard_access": false
+}

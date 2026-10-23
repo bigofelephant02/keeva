@@ -137,7 +137,10 @@ mod tests {
             *gate.ready.lock().unwrap() = true;
             gate.changed.notify_all();
             let result = worker.join().unwrap().err();
-            assert!(paused);
+            assert!(
+                paused,
+                "parse hook was not reached; worker result: {result:?}"
+            );
             assert_eq!(refused, Some(CoreError::ResourceLimit));
             assert_eq!(
                 result,
