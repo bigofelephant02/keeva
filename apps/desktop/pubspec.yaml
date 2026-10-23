@@ -1,5 +1,5 @@
 name: keeplune
-description: Keeplune macOS read-only Foundation application.
+description: Keeplune local password manager for macOS.
 publish_to: none
 version: 0.1.0+1
 environment:

@@ -436,3 +436,12 @@ F1 首次完整输出为 `target/foundation-verification.log`；后续 F2 输出
 
 - 用户授权迁入其GitHub私有仓库：https://github.com/iamdennisme/keeplune 。本地main此前没有任何提交，首次建立当前开发基线；后续按单个可验证功能／修复提交并推送，约定写入AGENTS.md。
 - .gitignore排除真实密码库、密钥文件、环境秘密、签名材料和生成产物；首次候选清单无密码库／密钥／证书文件。基线仍是开发中产品，不代表A/B/C/D完整完成。
+
+## 2026-10-23：再次清理产品测试残留
+
+- 按用户要求重新检查产品界面、菜单、平台消息及资源引用：当前源码未发现示例库、测试密码、测试入口或内部诊断面板；保持只展示用户任务与必要错误，不把正常保存／权限／恢复提示误删。
+- 删除空白 RunnerTests 示例及其 Xcode target／scheme 测试配置，移除应用元数据中的 read-only Foundation 开发描述；内部合成验证继续与产品隔离，不进入应用资源或菜单。
+- 删除5个未运行的生成测试应用；1个仍运行的旧应用为避免丢失用户未保存内容予以保留。后续交付只使用 Keeplune Release 应用，不交付 KeepluneIntegration。
+- 本次清理与进行中的新建库功能分别提交；不将新建库未完成的互操作验收标为通过。
+
+- 本次验证：Xcode 工程及scheme可解析，Release构建成功，严格签名校验通过；包内未发现密码库／密钥文件／测试资源目录，应用代码未发现固定合成凭据／示例入口／开发保存桥标记。新产物为 apps/desktop/build/macos/Build/Products/Release/Keeplune.app，未启动或操作现有窗口。
