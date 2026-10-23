@@ -128,6 +128,12 @@ pub struct EntryDetail {
     pub revision: u64,
     pub id: String,
     pub fields: Vec<EntryField>,
+    pub location: Option<EntryLocation>,
+}
+#[derive(Serialize)]
+pub struct EntryLocation {
+    pub group: String,
+    pub recycled: bool,
 }
 /// Sensitive caller-owned value: never Debug/log/cache. Best-effort Rust clearing
 /// does not erase serialized transport or caller copies.
@@ -160,6 +166,25 @@ impl Drop for FieldEdit {
 
 /// User-requested structure changes. Borrowed input, never log commands.
 pub enum VaultMutation<'a> {
+    TrashEntry {
+        id: &'a str,
+    },
+    TrashGroup {
+        id: &'a str,
+    },
+    RestoreEntry {
+        id: &'a str,
+    },
+    RestoreGroup {
+        id: &'a str,
+    },
+    DeleteEntry {
+        id: &'a str,
+    },
+    DeleteGroup {
+        id: &'a str,
+    },
+    EmptyRecycleBin,
     MoveEntry {
         id: &'a str,
         group: &'a str,
@@ -188,6 +213,8 @@ pub struct GroupSummary {
     pub name: String,
     pub depth: u32,
     pub entries: u64,
+    pub recycle_bin: bool,
+    pub recycled: bool,
 }
 #[derive(Serialize)]
 pub struct GroupPage {

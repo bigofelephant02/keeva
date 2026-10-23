@@ -213,6 +213,55 @@ class Program
         }
     }
 
+    static void CompareRecycle(string work, string mode, int phase, bool resaved)
+    {
+        if (phase < 1 || phase > 8) throw new ManagementFailure(91);
+        var expected = Load(work, "input.kdbx", mode);
+        var actual = Load(work, (resaved ? "independent-recycle-" : "recycle-") + phase + ".kdbx", mode);
+        var nested = expected.RootGroup.Groups.Single(g => g.Name == "Nested 合成");
+        var bin = expected.RootGroup.FindGroup(expected.RecycleBinUuid, true);
+        var first = nested.Entries.GetAt(0);
+        DateTime originalEntryClock = first.LocationChanged, originalGroupClock = nested.LocationChanged;
+        Action<PwEntry, PwGroup> moveEntry = (entry, target) => { var old = entry.ParentGroup; old.Entries.Remove(entry); target.AddEntry(entry, true); entry.PreviousParentGroup = old.Uuid; };
+        Action<PwGroup, PwGroup> moveGroup = (group, target) => { var old = group.ParentGroup; old.Groups.Remove(group); target.AddGroup(group, true); group.PreviousParentGroup = old.Uuid; };
+        Action<PwUuid> tombstone = uuid => {
+            var observed = actual.DeletedObjects.SingleOrDefault(o => o.Uuid.Equals(uuid));
+            if (observed == null || observed.DeletionTime > DateTime.UtcNow.AddMinutes(1) || observed.DeletionTime < Stamp) throw new ManagementFailure(92);
+            expected.DeletedObjects.Add(new PwDeletedObject(uuid, observed.DeletionTime));
+        };
+        moveEntry(first, bin);
+        if (phase >= 2) moveEntry(first, nested);
+        if (phase >= 3) moveGroup(nested, bin);
+        if (phase >= 4) moveGroup(nested, expected.RootGroup);
+        if (phase >= 5) {
+            moveEntry(first, bin); moveGroup(nested, bin);
+            bin.Groups.Remove(nested); tombstone(nested.Uuid);
+            foreach (var entry in expected.RootGroup.GetEntries(true)) {
+                if (entry.PreviousParentGroup.Equals(nested.Uuid)) entry.PreviousParentGroup = PwUuid.Zero;
+                foreach (var history in entry.History) if (history.PreviousParentGroup.Equals(nested.Uuid)) history.PreviousParentGroup = PwUuid.Zero;
+            }
+        }
+        if (phase >= 6) moveEntry(first, expected.RootGroup);
+        if (phase >= 7) { moveEntry(first, bin); bin.Entries.Remove(first); tombstone(first.Uuid); }
+        if (phase >= 8) {
+            foreach (var entry in bin.Entries.ToList()) { tombstone(entry.Uuid); bin.Entries.Remove(entry); }
+        }
+        if (phase <= 6) {
+            var observed = actual.RootGroup.FindEntry(first.Uuid, true);
+            if (observed == null || observed.LocationChanged < originalEntryClock || observed.LocationChanged > DateTime.UtcNow.AddMinutes(1)) throw new ManagementFailure(93);
+            first.LocationChanged = observed.LocationChanged;
+        }
+        if (phase >= 3 && phase <= 4) {
+            var observed = actual.RootGroup.FindGroup(nested.Uuid, true);
+            if (observed == null || observed.LocationChanged < originalGroupClock || observed.LocationChanged > DateTime.UtcNow.AddMinutes(1)) throw new ManagementFailure(94);
+            nested.LocationChanged = observed.LocationChanged;
+        }
+        if (!XNode.DeepEquals(Canonical(expected), Canonical(actual))) {
+            Console.Error.WriteLine("Recycle comparison failed: " + Difference(Canonical(expected), Canonical(actual)));
+            throw new ManagementFailure(95);
+        }
+    }
+
     static void InspectNew(string work, string mode)
     {
         var db = Load(work, "input.kdbx", mode);
@@ -486,6 +535,8 @@ class Program
                 }
                 SaveNew(db, Path.Combine(work, "input.kdbx"), args[0] == "create-four-zero" ? 0x00040000U : 0U);
             }
+            else if (args[0] == "compare-recycle") CompareRecycle(work, mode, int.Parse(args[4]), args.Length > 5 && args[5] == "resaved");
+            else if (args[0] == "resave-recycle") SaveNew(Load(work, "recycle-" + int.Parse(args[4]) + ".kdbx", mode), Path.Combine(work, "independent-recycle-" + int.Parse(args[4]) + ".kdbx"));
             else if (args[0] == "inspect-new") InspectNew(work, mode);
             else if (args[0] == "compare-new-management") CompareManagement(work, mode, "rust.kdbx", false);
             else if (args[0] == "compare-new-management-resaved") CompareManagement(work, mode, "independent.kdbx", false);

@@ -38,6 +38,8 @@ pub(super) fn groups(
                 name: g.name.clone(),
                 depth,
                 entries: g.entry_ids().count() as u64,
+                recycle_bin: recycle::bin(&document.database) == Some(id),
+                recycled: recycle::is_recycled(&document.database, id),
             });
         }
         total += 1;
@@ -81,6 +83,16 @@ pub(super) fn stage(
         return Err(CoreError::UnsupportedFormat);
     }
     let (target, input_bytes) = match &mutation {
+        VaultMutation::TrashEntry { id }
+        | VaultMutation::RestoreEntry { id }
+        | VaultMutation::DeleteEntry { id } => {
+            document.selected_entry(id)?;
+            (document.database.root().id(), id.len())
+        }
+        VaultMutation::TrashGroup { id }
+        | VaultMutation::RestoreGroup { id }
+        | VaultMutation::DeleteGroup { id } => (group(document, Some(id))?, id.len()),
+        VaultMutation::EmptyRecycleBin => (document.database.root().id(), 0),
         VaultMutation::MoveEntry {
             id,
             group: destination,
@@ -130,6 +142,13 @@ pub(super) fn stage(
             (group(document, *parent)?, bytes)
         }
     };
+    if matches!(
+        &mutation,
+        VaultMutation::CreateGroup { .. } | VaultMutation::CreateEntry { .. }
+    ) && recycle::is_recycled(&document.database, target)
+    {
+        return Err(CoreError::InvalidArgument);
+    }
     let entries = document.database.iter_all_entries().count();
     let groups = document.database.iter_all_groups().count();
     if entries + groups >= 100_000
@@ -152,6 +171,27 @@ pub(super) fn stage(
         })
         .and_then(|n| n.checked_mul(4))
         .and_then(|n| input_bytes.checked_mul(8).and_then(|b| n.checked_add(b)))
+        .and_then(|n| {
+            // Prepay tombstone-map growth, traversal sets and simultaneous buckets.
+            if matches!(
+                &mutation,
+                VaultMutation::DeleteEntry { .. }
+                    | VaultMutation::DeleteGroup { .. }
+                    | VaultMutation::EmptyRecycleBin
+            ) {
+                document
+                    .database
+                    .deleted_objects
+                    .len()
+                    .checked_add(entries)?
+                    .checked_add(groups)?
+                    .checked_mul(512)?
+                    .checked_add(document.database.num_attachments().checked_mul(256)?)?
+                    .checked_add(n)
+            } else {
+                Some(n)
+            }
+        })
         .and_then(|n| n.checked_add(65536))
         .ok_or(CoreError::ResourceLimit)?;
     let mut lease = document._resident.fork()?;
@@ -166,6 +206,13 @@ pub(super) fn stage(
         _resident: lease,
     };
     match mutation {
+        command @ (VaultMutation::TrashEntry { .. }
+        | VaultMutation::TrashGroup { .. }
+        | VaultMutation::RestoreEntry { .. }
+        | VaultMutation::RestoreGroup { .. }
+        | VaultMutation::DeleteEntry { .. }
+        | VaultMutation::DeleteGroup { .. }
+        | VaultMutation::EmptyRecycleBin) => recycle::apply(&mut staged.database, command)?,
         VaultMutation::MoveEntry { id, .. } => {
             let id = document.selected_entry(id)?.id();
             let mut entry = staged.database.entry_mut(id).ok_or(CoreError::NotFound)?;

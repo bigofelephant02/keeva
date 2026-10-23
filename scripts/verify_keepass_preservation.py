@@ -36,7 +36,7 @@ def xc_export(cli, database, auth, secret):
     return checked([cli, "export", *auth, str(database)], secret=secret, stage="KeePassXC rich fixture export").stdout
 
 
-def xc_attachments(database, xml, auth, secret, work):
+def xc_attachments(database, xml, auth, secret, work, expected_exports=2):
     """Export current bytes via XC; history-only byte fidelity is checked by KeePass."""
     pool = {}
     exports = 0
@@ -64,7 +64,7 @@ def xc_attachments(database, xml, auth, secret, work):
             visit(child, prefix + child.findtext("Name") + "/")
 
     visit(ET.fromstring(xml).find("Root/Group"), "")
-    if exports != 2:
+    if exports != expected_exports:
         raise RuntimeError("KeePassXC current attachment coverage incomplete")
     return pool
 

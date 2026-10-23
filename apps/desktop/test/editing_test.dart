@@ -10,6 +10,7 @@ class SyntheticCore {
   bool dirty = false, authorized = false, failEdit = false, failSave = false;
   int opens = 0, saves = 0, discards = 0;
   bool failMutation = false;
+  bool entryRecycled = false, entryDeleted = false;
   Completer<Object?>? mutationCompletion;
   int mutations = 0;
   int creates = 0, unlocks = 0, creationChecks = 0;
@@ -98,6 +99,23 @@ class SyntheticCore {
         if (mutationCompletion != null) return mutationCompletion!.future;
         final mutation = jsonDecode(args['mutation'] as String) as Map;
         lastMutation = mutation;
+        if (mutation['kind'] == 'trash_entry') {
+          entryRecycled = true;
+          if (!groupItems.any((g) => g['id'] == 'bin'))
+            groupItems.add({
+              'id': 'bin',
+              'parent': 'root',
+              'name': '回收站',
+              'depth': 1,
+              'entries': 1,
+              'recycle_bin': true,
+              'recycled': true,
+            });
+        }
+        if (mutation['kind'] == 'restore_entry') entryRecycled = false;
+        if (mutation['kind'] == 'delete_entry' ||
+            (mutation['kind'] == 'empty_recycle_bin' && entryRecycled))
+          entryDeleted = true;
         if (mutation['kind'] == 'create_group')
           groupItems.add({
             'id': 'created-group',
@@ -123,25 +141,40 @@ class SyntheticCore {
         lastGroup = args['group'] as String;
         return jsonEncode({
           'epoch': 1,
-          'total': created.length,
-          'entries': created,
+          'total': args['group'] == 'bin' && entryRecycled && !entryDeleted
+              ? 1
+              : created.length,
+          'entries': args['group'] == 'bin' && entryRecycled && !entryDeleted
+              ? [
+                  {
+                    'id': 'synthetic-id',
+                    'title': 'Synthetic title',
+                    'username': 'Synthetic user',
+                  },
+                ]
+              : created,
         });
       case 'page':
         return jsonEncode({
           'epoch': 1,
-          'total': 1 + created.length,
+          'total': (entryRecycled || entryDeleted ? 0 : 1) + created.length,
           'entries': [
             ...created,
-            {
-              'id': 'synthetic-id',
-              'title': 'Synthetic title',
-              'username': 'Synthetic user',
-            },
+            if (!entryRecycled && !entryDeleted)
+              {
+                'id': 'synthetic-id',
+                'title': 'Synthetic title',
+                'username': 'Synthetic user',
+              },
           ],
         });
       case 'detail':
         return jsonEncode({
           'epoch': 1,
+          'location': {
+            'group': entryRecycled ? 'bin' : null,
+            'recycled': entryRecycled,
+          },
           'fields': [
             {'name': 'Title', 'protected': false},
             {'name': 'Password', 'protected': true},
@@ -214,6 +247,10 @@ Future<void> prepare(WidgetTester tester, SyntheticCore core) async {
   await tester.enterText(find.byKey(const Key('password')), 'synthetic-only');
   await tester.tap(find.byKey(const Key('unlock')));
   await tester.pumpAndSettle();
+  if (core.entryRecycled) {
+    await tester.tap(find.byKey(const ValueKey('group-bin')));
+    await tester.pumpAndSettle();
+  }
   await tester.tap(find.text('Synthetic title'));
   await tester.pumpAndSettle();
 }
@@ -357,6 +394,141 @@ void main() {
     });
     expect(core.saves, 0);
   });
+  testWidgets(
+    'trash requires confirmation and restore returns an active entry without automatic save',
+    (tester) async {
+      final core = SyntheticCore();
+      await prepare(tester, core);
+      await tester.tap(find.byTooltip('移入回收站'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      expect(core.mutations, 0);
+      await tester.tap(find.byTooltip('移入回收站'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-recycle')));
+      await tester.pumpAndSettle();
+      expect(core.lastMutation, {'kind': 'trash_entry', 'id': 'synthetic-id'});
+      expect(find.text('Synthetic title'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('group-bin')));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextButton>(find.byKey(const Key('new-group'))).onPressed,
+        isNull,
+      );
+      await tester.tap(find.text('Synthetic title'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('恢复条目'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-recycle')));
+      await tester.pumpAndSettle();
+      expect(core.lastMutation, {
+        'kind': 'restore_entry',
+        'id': 'synthetic-id',
+      });
+      expect(find.text('Synthetic title'), findsOneWidget);
+      expect(core.saves, 0);
+    },
+  );
+  testWidgets(
+    'permanent delete is separate from restore and can be cancelled',
+    (tester) async {
+      final core = SyntheticCore()..entryRecycled = true;
+      core.groupItems.add({
+        'id': 'bin',
+        'parent': 'root',
+        'name': '回收站',
+        'depth': 1,
+        'entries': 1,
+        'recycle_bin': true,
+        'recycled': true,
+      });
+      await prepare(tester, core);
+      await tester.tap(find.byTooltip('永久删除条目'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('此操作不能通过回收站撤销'), findsOneWidget);
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      expect(core.mutations, 0);
+      await tester.tap(find.byTooltip('永久删除条目'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-recycle')));
+      await tester.pumpAndSettle();
+      expect(core.lastMutation, {'kind': 'delete_entry', 'id': 'synthetic-id'});
+      expect(core.entryDeleted, isTrue);
+      expect(core.saves, 0);
+    },
+  );
+  testWidgets('failed recycle action retains confirmation and allows retry', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..failMutation = true;
+    await prepare(tester, core);
+    await tester.tap(find.byTooltip('移入回收站'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirm-recycle')));
+    await tester.pumpAndSettle();
+    expect(find.text('无法保留新内容，请重试'), findsOneWidget);
+    core.failMutation = false;
+    await tester.tap(find.byKey(const Key('confirm-recycle')));
+    await tester.pumpAndSettle();
+    expect(core.mutations, 2);
+    expect(core.entryRecycled, isTrue);
+  });
+  testWidgets('lock dismisses recycle confirmation and rejects a late result', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..mutationCompletion = Completer<Object?>();
+    await prepare(tester, core);
+    await tester.tap(find.byTooltip('移入回收站'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirm-recycle')));
+    await tester.pump();
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+          coreChannel.name,
+          const StandardMethodCodec().encodeMethodCall(
+            const MethodCall('locked'),
+          ),
+          (_) {},
+        );
+    await tester.pumpAndSettle();
+    core.mutationCompletion!.complete({'dirty': true, 'authorized': true});
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('confirm-recycle')), findsNothing);
+    expect(find.text('Synthetic title'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets(
+    'recycle container offers explicit empty confirmation without deleting its identity',
+    (tester) async {
+      final core = SyntheticCore();
+      core.groupItems.add({
+        'id': 'bin',
+        'parent': 'root',
+        'name': '回收站',
+        'depth': 1,
+        'entries': 1,
+        'recycle_bin': true,
+        'recycled': true,
+      });
+      await prepare(tester, core);
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('group-bin')),
+          matching: find.byTooltip('分组操作'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('移入回收站'), findsNothing);
+      await tester.tap(find.text('清空回收站…'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-recycle')));
+      await tester.pumpAndSettle();
+      expect(core.lastMutation, {'kind': 'empty_recycle_bin'});
+      expect(core.groupItems.any((g) => g['id'] == 'bin'), isTrue);
+    },
+  );
   testWidgets('durable edit shows unsaved, explicit save clears it', (
     tester,
   ) async {

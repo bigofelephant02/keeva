@@ -43,6 +43,10 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   int recovery = 0;
   int groupTotal = 0, groupRequest = 0;
   String? selectedGroup;
+  bool selectedRecycled = false;
+  String? selectedEntryGroup;
+  bool get recycledGroup =>
+      groups.any((g) => g['id'] == selectedGroup && g['recycled'] == true);
   List<Map<String, dynamic>> groups = [];
   List<TextEditingController> structureControllers = [];
   bool dirty = false, authorized = false, editing = false, leaving = false;
@@ -143,6 +147,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     selectionRequest++;
     fieldRequests.clear();
     selected = null;
+    selectedRecycled = false;
+    selectedEntryGroup = null;
     fields = [];
     revealed.clear();
     for (final timer in revealTimers.values) {
@@ -444,6 +450,9 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       if (detail['epoch'] != current['epoch']) return;
       setState(() {
         fields = (detail['fields'] as List).cast<Map<String, dynamic>>();
+        final location = detail['location'] as Map?;
+        selectedRecycled = location?['recycled'] == true;
+        selectedEntryGroup = location?['group'] as String?;
       });
     } on PlatformException catch (e) {
       if (mounted && generation == operation && request == selectionRequest)
@@ -1151,7 +1160,12 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   }
 
   Future<void> createItem(String kind, {Map<String, dynamic>? group}) async {
-    if (busy || editing || leaving || token?['editable'] != true) return;
+    if (busy ||
+        editing ||
+        leaving ||
+        recycledGroup ||
+        token?['editable'] != true)
+      return;
     final started = operation, current = token;
     if (!authorized) {
       await authorize();
@@ -1342,7 +1356,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     bool saving = false;
     String? destination, dialogError;
     bool allowed(Map<String, dynamic> candidate) {
-      if (group == null) return true;
+      if (group == null) return candidate['id'] != selectedEntryGroup;
       String? ancestor = candidate['id'] as String;
       final seen = <String>{};
       while (ancestor != null && seen.add(ancestor)) {
@@ -1486,6 +1500,147 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> changeRecycle(String kind, {Map<String, dynamic>? group}) async {
+    if (busy || editing || leaving || token?['editable'] != true) return;
+    final started = operation, current = token;
+    final id = group?['id'] as String? ?? selected;
+    if (kind != 'empty_recycle_bin' && id == null) return;
+    if (!authorized) {
+      await authorize();
+      if (!mounted || started != operation || !authorized) return;
+    }
+    final permanent = kind.startsWith('delete_') || kind == 'empty_recycle_bin';
+    final restoring = kind.startsWith('restore_');
+    final label = kind == 'empty_recycle_bin'
+        ? '清空回收站'
+        : permanent
+        ? '永久删除'
+        : restoring
+        ? '恢复'
+        : '移入回收站';
+    editing = true;
+    bool saving = false;
+    String? dialogError;
+    final route = DialogRoute<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialog) {
+        editorContext = dialog;
+        return StatefulBuilder(
+          builder: (dialog, update) => AlertDialog(
+            title: Text(
+              '$label${group == null
+                  ? '条目'
+                  : kind == 'empty_recycle_bin'
+                  ? ''
+                  : '分组'}？',
+            ),
+            content: SizedBox(
+              width: 400,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    kind == 'empty_recycle_bin'
+                        ? '将永久删除回收站中的全部分组和条目。此操作不能通过回收站撤销。'
+                        : permanent
+                        ? '将删除${group == null ? '此条目及其历史和附件' : '此分组及其全部子分组、条目、历史和附件'}。此操作不能通过回收站撤销。'
+                        : restoring
+                        ? '恢复到原分组；原分组不可用时，恢复到密码库根分组。'
+                        : '可在回收站中恢复${group == null ? '此条目' : '此分组及其内容'}。',
+                  ),
+                  const SizedBox(height: 12),
+                  const Text('修改后仍需保存密码库。'),
+                  if (dialogError != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Text(
+                        dialogError!,
+                        style: TextStyle(
+                          color: Theme.of(dialog).colorScheme.error,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: saving ? null : () => Navigator.pop(dialog, false),
+                child: const Text('取消'),
+              ),
+              FilledButton(
+                key: const Key('confirm-recycle'),
+                style: permanent
+                    ? FilledButton.styleFrom(
+                        backgroundColor: Theme.of(dialog).colorScheme.error,
+                      )
+                    : null,
+                onPressed: saving
+                    ? null
+                    : () async {
+                        update(() {
+                          saving = true;
+                          dialogError = null;
+                        });
+                        try {
+                          final value = await coreChannel
+                              .invokeMapMethod<String, dynamic>('mutate', {
+                                ...current!,
+                                'mutation': jsonEncode({
+                                  'kind': kind,
+                                  if (kind != 'empty_recycle_bin') 'id': id,
+                                }),
+                              });
+                          if (!mounted ||
+                              started != operation ||
+                              !dialog.mounted)
+                            return;
+                          setState(() {
+                            dirty = value?['dirty'] == true;
+                            authorized = value?['authorized'] == true;
+                          });
+                          Navigator.pop(dialog, true);
+                        } on PlatformException catch (e) {
+                          if (mounted && started == operation && dialog.mounted)
+                            update(() {
+                              saving = false;
+                              dialogError =
+                                  e.code == 'core_1' || e.code == 'core_11'
+                                  ? '内容已改变或无法执行此操作，请取消后重新选择。'
+                                  : (e.message ?? '无法完成操作，请重试');
+                            });
+                        }
+                      },
+                child: Text(saving ? '正在处理…' : label),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    try {
+      final accepted = await Navigator.of(context).push(route);
+      await route.completed;
+      if (accepted == true && mounted && started == operation) {
+        setState(() {
+          clearSelection();
+          selectedGroup = null;
+        });
+        await loadGroups();
+        await page(0);
+      }
+    } finally {
+      editorContext = null;
+      if (mounted) {
+        setState(() => editing = false);
+      } else {
+        editing = false;
+      }
+    }
+  }
+
   String fieldLabel(String key) =>
       const {
         'Title': '标题',
@@ -1510,6 +1665,24 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ),
+                if (token?['editable'] == true && selectedRecycled)
+                  IconButton(
+                    tooltip: '恢复条目',
+                    onPressed: busy || editing
+                        ? null
+                        : () => changeRecycle('restore_entry'),
+                    icon: const Icon(Icons.restore_outlined),
+                  ),
+                if (token?['editable'] == true)
+                  IconButton(
+                    tooltip: selectedRecycled ? '永久删除条目' : '移入回收站',
+                    onPressed: busy || editing
+                        ? null
+                        : () => changeRecycle(
+                            selectedRecycled ? 'delete_entry' : 'trash_entry',
+                          ),
+                    icon: const Icon(Icons.delete_outline),
+                  ),
                 if (token?['editable'] == true)
                   IconButton(
                     tooltip: '移动条目',
@@ -1630,7 +1803,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                 if (unlocked && token?['editable'] == true)
                   TextButton.icon(
                     key: const Key('new-entry'),
-                    onPressed: busy || editing
+                    onPressed: busy || editing || recycledGroup
                         ? null
                         : () => createItem('create_entry'),
                     icon: const Icon(Icons.add),
@@ -1722,8 +1895,10 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                         .clamp(0, 5) *
                                                     8.0,
                                               ),
-                                              leading: const Icon(
-                                                Icons.folder_outlined,
+                                              leading: Icon(
+                                                group['recycle_bin'] == true
+                                                    ? Icons.delete_outline
+                                                    : Icons.folder_outlined,
                                                 size: 18,
                                               ),
                                               title: Text(
@@ -1748,10 +1923,45 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                           child: Text('重命名'),
                                                         ),
                                                         if (group['parent'] !=
-                                                            null)
+                                                                null &&
+                                                            group['recycle_bin'] !=
+                                                                true)
                                                           const PopupMenuItem(
                                                             value: 'move',
                                                             child: Text('移动到…'),
+                                                          ),
+                                                        if (group['recycle_bin'] ==
+                                                            true)
+                                                          const PopupMenuItem(
+                                                            value: 'empty_recycle_bin',
+                                                            child: Text(
+                                                              '清空回收站…',
+                                                            ),
+                                                          )
+                                                        else if (group['parent'] !=
+                                                                null &&
+                                                            group['recycled'] ==
+                                                                true) ...[
+                                                          const PopupMenuItem(
+                                                            value:
+                                                                'restore_group',
+                                                            child: Text('恢复分组'),
+                                                          ),
+                                                          const PopupMenuItem(
+                                                            value:
+                                                                'delete_group',
+                                                            child: Text(
+                                                              '永久删除…',
+                                                            ),
+                                                          ),
+                                                        ] else if (group['parent'] !=
+                                                            null)
+                                                          const PopupMenuItem(
+                                                            value:
+                                                                'trash_group',
+                                                            child: Text(
+                                                              '移入回收站',
+                                                            ),
                                                           ),
                                                       ],
                                                       onSelected: (action) =>
@@ -1759,8 +1969,13 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                           ? moveItem(
                                                               group: group,
                                                             )
-                                                          : createItem(
+                                                          : action == 'rename'
+                                                          ? createItem(
                                                               'rename_group',
+                                                              group: group,
+                                                            )
+                                                          : changeRecycle(
+                                                              action,
                                                               group: group,
                                                             ),
                                                       iconSize: 16,
@@ -1787,7 +2002,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                     if (token?['editable'] == true)
                                       TextButton.icon(
                                         key: const Key('new-group'),
-                                        onPressed: busy || editing
+                                        onPressed:
+                                            busy || editing || recycledGroup
                                             ? null
                                             : () => createItem('create_group'),
                                         icon: const Icon(

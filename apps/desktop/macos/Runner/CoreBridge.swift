@@ -528,7 +528,7 @@ final class CoreBridge {
                 result(FlutterError(code: "invalid", message: "参数无效", details: nil)); return
             }
             work(result) {
-                try self.json { kl_entries_page(self.host, KlSessionToken(handle: handle, epoch: epoch), offset, 100, $0, $1, $2) }
+                try self.json { kl_entries_search(self.host, KlSessionToken(handle: handle, epoch: epoch), nil, 0, offset, 100, $0, $1, $2) }
             }
         case "writeStatus":
             guard let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64 else {

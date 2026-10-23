@@ -98,3 +98,8 @@ unlocked model; no plaintext password or original keyfile needs to be retained.
 DatabaseKey Debug now redacts all components. Replacement digest/keyfile data is
 zeroized where owned; this does not promise every compiler/OS copy is erased.
 The complete patch and upstream checksums remain independently reversible.
+
+- Opt-in bulk permanent deletion with per-object tombstones, reference cleanup,
+  preserved shared current/history binaries and removal of newly orphaned data.
+  It reads actual attachment references rather than relying on derived indexes;
+  callers prepay bounded traversal and map growth. Existing remove APIs are unchanged.

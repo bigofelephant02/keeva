@@ -271,6 +271,11 @@ uint32_t kl_group_entries_page(uint64_t host, KlSessionToken token, const uint8_
  * {kind:create_group,parent:null|uuid,name:string}, {kind:rename_group,id:uuid,name:string},
  * {kind:create_entry,group:null|uuid,fields:[same bounded fields as local_edit]},
  * {kind:move_entry,id:uuid,group:uuid}, {kind:move_group,id:uuid,parent:uuid}.
+ * {kind:trash_entry|trash_group|restore_entry|restore_group|delete_entry|delete_group,id:uuid},
+ * {kind:empty_recycle_bin}. Permanent deletion only accepts recycled objects;
+ * root and recycle container cannot be deleted. Restoration uses a live original
+ * parent outside the bin or root. Group/detail projections include recycle state;
+ * search excludes recycled descendants (including empty-query active listing).
  * Root/cyclic moves and unchanged parent are rejected; identity, history and
  * protected fields are retained; previous parent and location time are updated.
  * No plaintext output. Acceptance already durably preserves encrypted recovery;

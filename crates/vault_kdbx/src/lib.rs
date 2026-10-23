@@ -24,6 +24,7 @@ mod preflight;
 mod resident;
 #[cfg(feature = "local-write")]
 pub use creation::NewKdbxVault;
+mod recycle;
 mod structure;
 mod work_budget;
 
@@ -378,6 +379,14 @@ impl VaultDocument for KdbxDocument {
     ) -> Result<vault_application::StagedEdit, CoreError> {
         structure::stage(self, mutation)
     }
+    fn entry_location(&self, id: &str) -> Result<Option<vault_domain::EntryLocation>, CoreError> {
+        let entry = self.selected_entry(id)?;
+        let group = entry.parent().id();
+        Ok(Some(vault_domain::EntryLocation {
+            group: group.uuid().to_string(),
+            recycled: recycle::is_recycled(&self.database, group),
+        }))
+    }
     fn entry_fields(&self, id: &str) -> Result<Vec<vault_domain::EntryField>, CoreError> {
         let entry = self.selected_entry(id)?;
         if entry.fields.len() > 256 || entry.fields.keys().any(|name| name.len() > 4096) {
@@ -425,6 +434,9 @@ impl VaultDocument for KdbxDocument {
         let mut result = Vec::new();
         for id in &self.order {
             let entry = self.database.entry(*id).ok_or(CoreError::Internal)?;
+            if recycle::is_recycled(&self.database, entry.parent().id()) {
+                continue;
+            }
             let matches = query.is_empty() || [fields::TITLE, fields::USERNAME, fields::URL].iter().any(|key| {
                 matches!(entry.fields.get(*key), Some(Value::Unprotected(value)) if value.to_lowercase().contains(&query))
             });

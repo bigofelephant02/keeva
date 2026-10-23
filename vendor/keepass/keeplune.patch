@@ -1895,3 +1895,235 @@
 +        assert!(after > before && after - before < 4096);
 +    }
 +}
+--- a/src/db/types/mod.rs
++++ b/src/db/types/mod.rs
+@@ -361,5 +361,229 @@
+         self.groups
+             .contains_key(&id)
+             .then(move || GroupMut::new(self, id))
++    }
++}
++
++impl Database {
++    /// Opt-in permanent deletion with tombstones and one pass over reference
++    /// owners. Returns false for missing entries. Callers prepay working memory.
++    pub fn delete_entry_permanently(&mut self, id: EntryId) -> bool {
++        if !self.entries.contains_key(&id) {
++            return false;
++        }
++        self.delete_objects([id].iter().copied().collect(), Default::default());
++        true
++    }
++
++    /// Delete a complete subtree, including history/attachment ownership.
++    /// The root group and missing identifiers are refused without changes.
++    pub fn delete_group_permanently(&mut self, id: GroupId) -> bool {
++        self.delete_group_objects(id, false)
++    }
++
++    /// Delete the contents of a group while retaining its identity and metadata.
++    /// The root and missing identifiers are refused without changes.
++    pub fn delete_group_contents_permanently(&mut self, id: GroupId) -> bool {
++        self.delete_group_objects(id, true)
++    }
++
++    fn delete_group_objects(&mut self, id: GroupId, contents_only: bool) -> bool {
++        if id == self.root || !self.groups.contains_key(&id) {
++            return false;
++        }
++        let mut groups = std::collections::HashSet::new();
++        let mut entries = std::collections::HashSet::new();
++        let mut stack = vec![id];
++        while let Some(next) = stack.pop() {
++            if !groups.insert(next) {
++                continue;
++            }
++            if let Some(group) = self.groups.get(&next) {
++                stack.extend(group.groups.iter().copied());
++                entries.extend(group.entries.iter().copied());
++            }
++        }
++        if contents_only {
++            groups.remove(&id);
++        }
++        self.delete_objects(entries, groups);
++        true
++    }
++
++    fn delete_objects(
++        &mut self,
++        entries: std::collections::HashSet<EntryId>,
++        groups: std::collections::HashSet<GroupId>,
++    ) {
++        let now = Some(Times::now());
++        for id in &entries {
++            self.deleted_objects.insert(id.uuid(), now);
++        }
++        for id in &groups {
++            self.deleted_objects.insert(id.uuid(), now);
++        }
++        fn attachment_ids(entry: &Entry, result: &mut std::collections::HashSet<AttachmentId>) {
++            result.extend(entry.attachments.values().copied());
++            if let Some(history) = &entry.history {
++                for version in &history.entries { attachment_ids(version, result); }
++            }
++        }
++        // Parsed databases can lack derived binary back-reference sets. Use
++        // actual current/history references, never trust that cache for deletion.
++        let mut affected = std::collections::HashSet::new();
++        for id in &entries {
++            if let Some(entry) = self.entries.get(id) { attachment_ids(entry, &mut affected); }
++        }
++        self.entries.retain(|id, _| !entries.contains(id));
++        self.groups.retain(|id, _| !groups.contains(id));
++        let mut surviving = std::collections::HashSet::new();
++        for entry in self.entries.values() { attachment_ids(entry, &mut surviving); }
++        // Remove only binaries orphaned by this operation. Preserve preexisting
++        // unreferenced pool members and shared current/history attachments.
++        self.attachments.retain(|id, attachment| {
++            attachment.entries.retain(|(entry, _)| !entries.contains(entry));
++            !affected.contains(id) || surviving.contains(id)
++        });
++        for icon in self.custom_icons.values_mut() {
++            icon.entries.retain(|(id, _)| !entries.contains(id));
++            icon.groups.retain(|id| !groups.contains(id));
++        }
++        for group in self.groups.values_mut() {
++            group.groups.retain(|id| !groups.contains(id));
++            group.entries.retain(|id| !entries.contains(id));
++            if group
++                .last_top_visible_entry
++                .is_some_and(|id| entries.contains(&id))
++            {
++                group.last_top_visible_entry = None;
++            }
++            if group
++                .previous_parent_group
++                .is_some_and(|id| groups.contains(&id))
++            {
++                group.previous_parent_group = None;
++            }
++        }
++        fn clear_previous(entry: &mut Entry, groups: &std::collections::HashSet<GroupId>) {
++            if entry
++                .previous_parent_group
++                .is_some_and(|id| groups.contains(&id))
++            {
++                entry.previous_parent_group = None;
++            }
++            if let Some(history) = &mut entry.history {
++                for version in &mut history.entries {
++                    clear_previous(version, groups);
++                }
++            }
++        }
++        for entry in self.entries.values_mut() {
++            clear_previous(entry, &groups);
++        }
++        let removed = |uuid: Option<Uuid>| {
++            uuid.is_some_and(|uuid| groups.contains(&GroupId::from_uuid(uuid)))
++        };
++        if removed(self.meta.recyclebin_uuid) {
++            self.meta.recyclebin_uuid = None;
++            self.meta.recyclebin_changed = now;
++        }
++        if removed(self.meta.entry_templates_group) {
++            self.meta.entry_templates_group = None;
++            self.meta.entry_templates_group_changed = now;
++        }
++        if removed(self.meta.last_selected_group) {
++            self.meta.last_selected_group = None;
++        }
++        if removed(self.meta.last_top_visible_group) {
++            self.meta.last_top_visible_group = None;
++        }
+     }
+ }
++
++#[cfg(test)]
++mod keeplune_deletion_tests {
++    use super::*;
++    #[test]
++    fn keeplune_bulk_delete_preserves_survivors_clears_references_and_records_every_tombstone() {
++        let mut db = Database::new();
++        let root = db.root().id();
++        let deleted = db.group_mut(root).unwrap().add_group().id();
++        let child = db.group_mut(deleted).unwrap().add_group().id();
++        let victim = db.group_mut(child).unwrap().add_entry().id();
++        let survivor_group = db.group_mut(deleted).unwrap().add_group().id();
++        db.group_mut(survivor_group).unwrap().move_to(root).unwrap();
++        let survivor = db.group_mut(deleted).unwrap().add_entry().id();
++        db.entry_mut(survivor).unwrap().move_to(root).unwrap();
++        db.entry_mut(survivor)
++            .unwrap()
++            .track_changes()
++            .set_protected("Password", "synthetic only");
++        db.meta.last_selected_group = Some(child.uuid());
++        db.meta.entry_templates_group = Some(child.uuid());
++        db.entry_mut(victim)
++            .unwrap()
++            .add_attachment("synthetic orphan", Value::Unprotected(vec![1, 2, 3]));
++        assert!(db.delete_group_permanently(deleted));
++        assert!(
++            db.group(deleted).is_none() && db.group(child).is_none() && db.entry(victim).is_none()
++        );
++        assert_eq!(db.attachments.len(), 0);
++        assert_eq!(db.deleted_objects.len(), 3);
++        assert!(db.deleted_objects.contains_key(&victim.uuid()));
++        assert!(db.entry(survivor).unwrap().previous_parent().is_none());
++        assert!(db
++            .group(survivor_group)
++            .unwrap()
++            .previous_parent()
++            .is_none());
++        assert!(db.entries[&survivor]
++            .history
++            .as_ref()
++            .unwrap()
++            .entries
++            .iter()
++            .all(|e| e.previous_parent_group.is_none()));
++        assert!(db.meta.last_selected_group.is_none() && db.meta.entry_templates_group.is_none());
++        assert!(!db.delete_group_permanently(root));
++        assert!(db.entry(survivor).unwrap().fields.contains_key("Password"));
++    }
++    #[test]
++    fn keeplune_empty_group_keeps_container_and_shared_history_binary_owners() {
++        let mut db = Database::new();
++        let root = db.root().id();
++        let bin = db.group_mut(root).unwrap().add_group().id();
++        let victim = db.group_mut(bin).unwrap().add_entry().id();
++        let survivor = db.group_mut(root).unwrap().add_entry().id();
++        let binary = db
++            .entry_mut(victim)
++            .unwrap()
++            .add_attachment("shared", Value::Unprotected(vec![7]))
++            .id();
++        // Internal fixture records a shared historical owner using existing IDs.
++        db.entries
++            .get_mut(&survivor)
++            .unwrap()
++            .attachments
++            .insert("shared".into(), binary);
++        db.attachments
++            .get_mut(&binary)
++            .unwrap()
++            .entries
++            .insert((survivor, None));
++        db.entry_mut(survivor)
++            .unwrap()
++            .track_changes()
++            .set_unprotected("Title", "synthetic only");
++        db.meta.recyclebin_uuid = Some(bin.uuid());
++        // Match parsed DTOs whose derived back-reference sets may be empty.
++        for attachment in db.attachments.values_mut() { attachment.entries.clear(); }
++        assert!(db.delete_group_contents_permanently(bin));
++        assert!(db.group(bin).is_some());
++        assert_eq!(db.meta.recyclebin_uuid, Some(bin.uuid()));
++        assert!(db.attachment(binary).is_some());
++        assert!(db.delete_entry_permanently(survivor));
++        assert!(db.attachment(binary).is_none());
++        assert_eq!(db.deleted_objects.len(), 2);
++        assert!(!db.deleted_objects.contains_key(&bin.uuid()));
++    }
++}

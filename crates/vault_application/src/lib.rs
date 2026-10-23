@@ -100,6 +100,9 @@ pub trait VaultDocument: Send {
     fn encode(&self, _credentials: UnlockCredentials<'_>) -> Result<Vec<u8>, CoreError> {
         Err(CoreError::UnsupportedFormat)
     }
+    fn entry_location(&self, _id: &str) -> Result<Option<vault_domain::EntryLocation>, CoreError> {
+        Ok(None)
+    }
     fn entry_fields(&self, _id: &str) -> Result<Vec<vault_domain::EntryField>, CoreError> {
         Err(CoreError::UnsupportedFormat)
     }
@@ -795,6 +798,7 @@ impl CoreHost {
                 revision,
                 id: id.to_owned(),
                 fields: model.entry_fields(id)?,
+                location: model.entry_location(id)?,
             })
         })
     }

@@ -451,3 +451,6 @@ F1 首次完整输出为 `target/foundation-verification.log`；后续 F2 输出
 
 
 2026-10-23 ADR052：条目／分组移动接入正式可恢复mutation与产品目标选择器，保留身份／字段／历史／附件，更新前父组和位置时间，拒绝根组／循环／同父级。24组Native／Swift独立KeePass／XC往返及再保存、local-write52项、Flutter28项、完整Foundation及Release签名通过；新增实际GUI／沙盒仍待验收，删除／回收站下一项，完整A/B/C/D未完成。
+
+
+2026-10-23 ADR053：回收站／恢复、永久删除及清空确认接入正式持久加密修改，普通列表／搜索排除回收站。批量删除清理引用并记录tombstone，按真实当前／历史引用保留共享附件；六项新KDBX、两项vendor及五项Flutter回归通过。24组合／192保存阶段经独立KeePass完整比较／再保存和XC结构／配置／附件核对，完整Foundation、Flutter33项及Release签名通过。新界面实际GUI／沙盒仍待验收；历史附件操作、生成密码、凭据变更、另存与安装继续待做，完整A/B/C/D未完成。
