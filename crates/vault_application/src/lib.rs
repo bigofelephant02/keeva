@@ -14,6 +14,7 @@ mod admission;
 mod byte_budget;
 mod cache_budget;
 pub mod events;
+pub mod password;
 pub mod source;
 pub mod storage;
 

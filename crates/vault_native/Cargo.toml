@@ -14,6 +14,7 @@ copy-product = ["local-product", "vault_storage/copy-upgrade", "vault_kdbx/copy-
 local-product = ["dep:vault_storage", "vault_application/local-write", "vault_kdbx/local-write", "dep:serde", "dep:libc"]
 
 [dependencies]
+getrandom = "0.4"
 vault_storage = { path = "../vault_storage", features = ["recovery-store"], optional = true }
 serde = { workspace = true, optional = true }
 libc = { version = "0.2", optional = true }

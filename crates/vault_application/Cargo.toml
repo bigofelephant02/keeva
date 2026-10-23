@@ -13,6 +13,7 @@ copy-upgrade = ["local-write"]
 dev-fixtures = ["dep:sha2"]
 
 [dependencies]
+zeroize = "1"
 vault_domain.workspace = true
 sha2 = { version = "0.11", optional = true }
 

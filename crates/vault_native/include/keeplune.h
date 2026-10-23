@@ -41,7 +41,7 @@ typedef struct { uint64_t epoch; uint32_t unlocked; uint32_t reserved; } KlSessi
 /* V6 selected-entry metadata/explicit field value and whole-document search.
  * Detail/field JSON <=64 KiB, search <=2 MiB; UTF-8, no partial output.
  * Same size probe/error contract.
- * detail: {epoch,revision,id,fields:[{name,protected}]}, NEVER field values.
+ * detail: {epoch,revision,id,fields:[{name,protected}],location:null|{group,recycled}}, NEVER field values.
  * field: {epoch,revision,value}; secret, clear caller copies promptly; never log.
  * field value <=8192 UTF-8 bytes; no truncation, oversized value RESOURCE_LIMIT.
  * search: EntryPage schema; unprotected title/username/URL only, never password.
@@ -56,6 +56,18 @@ uint32_t kl_entry_detail(uint64_t host, KlSessionToken token, const uint8_t *id,
 uint32_t kl_entry_field(uint64_t host, KlSessionToken token, const uint8_t *id,
     size_t id_len, const uint8_t *field, size_t field_len,
     uint8_t *buffer, size_t capacity, size_t *out_len);
+/* Session-bound password generator, secret JSON {epoch,revision,value} <=1024
+ * bytes. Length8..128, classes is a nonempty OR of flags below; unknown bits and
+ * exclude_similar outside0/1 rejected. Every selected class appears. OS secure
+ * entropy only; failures/excessive rejection have no fallback. No model mutation.
+ * Same buffer/zero-length-on-failure contract as entry_field. Every successful
+ * call/size probe generates a fresh ephemeral value; probes do not pin secrets.
+ * Clear caller copies and reject late results after lock/revoke/UI cancellation.
+ * Core rechecks epoch/revision after generation. ABI6 remains append-compatible.
+ */
+enum { KL_PASSWORD_UPPERCASE=1, KL_PASSWORD_LOWERCASE=2, KL_PASSWORD_DIGITS=4, KL_PASSWORD_SYMBOLS=8 };
+uint32_t kl_password_generate(uint64_t host, KlSessionToken token, uint32_t length,
+    uint32_t classes, uint32_t exclude_similar, uint8_t *buffer, size_t capacity, size_t *out_len);
 uint32_t kl_entries_search(uint64_t host, KlSessionToken token, const uint8_t *query,
     size_t query_len, uint64_t offset, uint32_t limit,
     uint8_t *buffer, size_t capacity, size_t *out_len);

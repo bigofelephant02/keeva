@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'password_generator.dart';
+
 const coreChannel = MethodChannel('dev.keeplune/core');
 void main() => runApp(const KeepluneApp());
 
@@ -661,6 +663,26 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     }
   }
 
+  Future<String?> generatePassword(Map<String, dynamic> options) async {
+    final current = token, started = operation;
+    if (current == null) return null;
+    final raw = await coreChannel.invokeMethod<String>('generatePassword', {
+      ...current,
+      ...options,
+    });
+    if (!mounted || started != operation || token != current || raw == null)
+      return null;
+    final result = jsonDecode(raw) as Map;
+    if (result['epoch'] != current['epoch']) return null;
+    final value = result['value'];
+    if (value is! String ||
+        value.length != options['length'] ||
+        value.length > 128) {
+      throw PlatformException(code: 'unavailable');
+    }
+    return value;
+  }
+
   Future<void> editField(String? field, {bool protected = false}) async {
     final current = token, id = selected, started = operation;
     if (current == null || id == null || editing || busy || leaving) return;
@@ -687,6 +709,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       }
       if (!mounted || started != operation) return;
       bool applying = false,
+          generating = false,
           concealed = field == null || protected || field == 'Password',
           protectNew = true;
       String? problem;
@@ -700,57 +723,77 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
               title: Text(field == null ? '添加字段' : '编辑${fieldLabel(field)}'),
               content: SizedBox(
                 width: 440,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (field == null)
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (field == null)
+                        TextField(
+                          key: const Key('new-field-name'),
+                          controller: nameController,
+                          decoration: const InputDecoration(labelText: '字段名称'),
+                          enabled: !applying && !generating,
+                        ),
                       TextField(
-                        key: const Key('new-field-name'),
-                        controller: nameController,
-                        decoration: const InputDecoration(labelText: '字段名称'),
-                        enabled: !applying,
-                      ),
-                    TextField(
-                      key: const Key('field-editor'),
-                      controller: controller,
-                      obscureText: concealed,
-                      maxLines: concealed ? 1 : 5,
-                      minLines: concealed ? 1 : 2,
-                      enableSuggestions: false,
-                      autocorrect: false,
-                      enabled: !applying,
-                      onChanged: (_) {
-                        lastActivity = DateTime.now();
-                      },
-                      decoration: InputDecoration(
-                        labelText: '内容',
-                        suffixIcon: IconButton(
-                          tooltip: concealed ? '显示' : '隐藏',
-                          onPressed: () => update(() {
-                            concealed = !concealed;
-                          }),
-                          icon: Icon(
-                            concealed ? Icons.visibility : Icons.visibility_off,
+                        key: const Key('field-editor'),
+                        controller: controller,
+                        obscureText: concealed,
+                        maxLines: concealed ? 1 : 5,
+                        minLines: concealed ? 1 : 2,
+                        enableSuggestions: false,
+                        autocorrect: false,
+                        enabled: !applying && !generating,
+                        onChanged: (_) {
+                          lastActivity = DateTime.now();
+                        },
+                        decoration: InputDecoration(
+                          labelText: '内容',
+                          suffixIcon: IconButton(
+                            tooltip: concealed ? '显示' : '隐藏',
+                            onPressed: () => update(() {
+                              concealed = !concealed;
+                            }),
+                            icon: Icon(
+                              concealed
+                                  ? Icons.visibility
+                                  : Icons.visibility_off,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    if (field == null)
-                      CheckboxListTile(
-                        title: const Text('保护此字段'),
-                        value: protectNew,
-                        onChanged: applying
-                            ? null
-                            : (value) => update(() {
-                                protectNew = value ?? true;
-                              }),
-                      ),
-                    if (problem != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 12),
-                        child: Text(problem!),
-                      ),
-                  ],
+                      if (field == 'Password')
+                        PasswordGenerator(
+                          generate: generatePassword,
+                          enabled: !applying,
+                          onBusyChanged: (value) {
+                            if (context.mounted &&
+                                (ModalRoute.of(context)?.isCurrent ?? false))
+                              update(() => generating = value);
+                          },
+                          onGenerated: (value) {
+                            update(() {
+                              controller.text = value;
+                              concealed = true;
+                            });
+                          },
+                        ),
+                      if (field == null)
+                        CheckboxListTile(
+                          title: const Text('保护此字段'),
+                          value: protectNew,
+                          onChanged: applying
+                              ? null
+                              : (value) => update(() {
+                                  protectNew = value ?? true;
+                                }),
+                        ),
+                      if (problem != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: Text(problem!),
+                        ),
+                    ],
+                  ),
                 ),
               ),
               actions: [
@@ -760,7 +803,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                 ),
                 FilledButton(
                   key: const Key('apply-edit'),
-                  onPressed: applying
+                  onPressed: applying || generating
                       ? null
                       : () async {
                           if (nameController.text.isEmpty) {
@@ -1182,7 +1225,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     );
     if (group != null) controllers.first.text = group['name'] as String;
     structureControllers = controllers;
-    bool saving = false, hidden = true;
+    bool saving = false, generating = false, hidden = true;
     String? dialogError;
     final route = DialogRoute<bool>(
       context: context,
@@ -1209,7 +1252,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                         child: TextField(
                           key: Key('new-${names[i]}'),
                           controller: controllers[i],
-                          enabled: !saving,
+                          enabled: !saving && !generating,
                           autofocus: i == 0,
                           obscureText: names[i] == 'Password' && hidden,
                           maxLines: names[i] == 'Notes' ? 3 : 1,
@@ -1231,6 +1274,22 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                           ),
                         ),
                       ),
+                    if (entry)
+                      PasswordGenerator(
+                        generate: generatePassword,
+                        enabled: !saving,
+                        onBusyChanged: (value) {
+                          if (dialog.mounted &&
+                              (ModalRoute.of(dialog)?.isCurrent ?? false))
+                            update(() => generating = value);
+                        },
+                        onGenerated: (value) {
+                          update(() {
+                            controllers[names.indexOf('Password')].text = value;
+                            hidden = true;
+                          });
+                        },
+                      ),
                     if (dialogError != null)
                       Text(
                         dialogError!,
@@ -1250,7 +1309,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
               ),
               FilledButton(
                 key: const Key('apply-create'),
-                onPressed: saving
+                onPressed: saving || generating
                     ? null
                     : () async {
                         if (controllers.any(

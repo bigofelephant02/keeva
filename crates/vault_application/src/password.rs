@@ -1,0 +1,302 @@
+//! Session-bound password generation. Cryptographic entropy is a trusted port;
+//! production adapters must fail closed rather than substitute another source.
+use crate::{CoreHost, SessionToken};
+use vault_domain::{CoreError, FieldValue, PasswordOptions};
+use zeroize::{Zeroize, Zeroizing};
+pub trait PasswordEntropy: Send + Sync {
+    fn fill(&self, bytes: &mut [u8]) -> Result<(), CoreError>;
+}
+struct Entropy<'a> {
+    source: &'a dyn PasswordEntropy,
+    buffer: Zeroizing<[u8; 64]>,
+    cursor: usize,
+    read: usize,
+}
+impl Entropy<'_> {
+    fn byte(&mut self) -> Result<u8, CoreError> {
+        if self.cursor == 64 {
+            if self.read >= 65536 {
+                return Err(CoreError::Internal);
+            }
+            self.source.fill(self.buffer.as_mut())?;
+            self.read += 64;
+            self.cursor = 0;
+        }
+        let byte = self.buffer[self.cursor];
+        self.cursor += 1;
+        Ok(byte)
+    }
+}
+fn index(byte: u8, count: usize) -> Option<usize> {
+    let byte = usize::from(byte);
+    (byte < 256 - 256 % count).then_some(byte % count)
+}
+fn generate(options: PasswordOptions, source: &dyn PasswordEntropy) -> Result<String, CoreError> {
+    if !(8..=128).contains(&options.length) || options.classes == 0 || options.classes & !15 != 0 {
+        return Err(CoreError::InvalidArgument);
+    }
+    let mut alphabet = Vec::with_capacity(96);
+    for (class, bytes) in [
+        (1, b"ABCDEFGHIJKLMNOPQRSTUVWXYZ".as_slice()),
+        (2, b"abcdefghijklmnopqrstuvwxyz".as_slice()),
+        (4, b"0123456789".as_slice()),
+        (8, b"!@#$%^&*()-_=+[]{}:;,.?/".as_slice()),
+    ] {
+        if options.classes & class == 0 {
+            continue;
+        }
+        for &byte in bytes {
+            if options.exclude_similar && b"IlOo01".contains(&byte) {
+                continue;
+            }
+            alphabet.push((byte, class));
+        }
+    }
+    let mut entropy = Entropy {
+        source,
+        buffer: Zeroizing::new([0; 64]),
+        cursor: 64,
+        read: 0,
+    };
+    let mut candidate = Zeroizing::new(Vec::with_capacity(options.length as usize));
+    // Whole-candidate rejection gives a uniform distribution conditioned on
+    // every selected class appearing, rather than biasing forced positions.
+    for _ in 0..128 {
+        candidate.zeroize();
+        let mut seen = 0;
+        while candidate.len() < options.length as usize {
+            if let Some(index) = index(entropy.byte()?, alphabet.len()) {
+                let (byte, class) = alphabet[index];
+                candidate.push(byte);
+                seen |= class;
+            }
+        }
+        if seen == options.classes {
+            return String::from_utf8(std::mem::take(&mut *candidate))
+                .map_err(|_| CoreError::Internal);
+        }
+    }
+    Err(CoreError::Internal)
+}
+impl CoreHost {
+    pub fn generate_password(
+        &self,
+        token: SessionToken,
+        options: PasswordOptions,
+        entropy: &dyn PasswordEntropy,
+    ) -> Result<FieldValue, CoreError> {
+        self.query_document(token, |_, revision| {
+            Ok(FieldValue {
+                epoch: token.epoch,
+                revision,
+                value: generate(options, entropy)?,
+            })
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{VaultCodec, VaultDocument};
+    use std::sync::{
+        Arc, Barrier, Mutex,
+        atomic::{AtomicUsize, Ordering},
+        mpsc,
+    };
+    use std::time::Duration;
+    struct Document;
+    impl VaultDocument for Document {
+        fn page(
+            &self,
+            _: u64,
+            _: u32,
+        ) -> Result<(u64, Vec<vault_domain::EntrySummary>), CoreError> {
+            Ok((0, vec![]))
+        }
+    }
+    struct Codec;
+    impl VaultCodec for Codec {
+        fn unlock(&self, _: &[u8], _: &str) -> Result<Box<dyn VaultDocument>, CoreError> {
+            Ok(Box::new(Document))
+        }
+    }
+    struct Random(Mutex<u64>);
+    impl PasswordEntropy for Random {
+        fn fill(&self, bytes: &mut [u8]) -> Result<(), CoreError> {
+            let mut state = self.0.lock().unwrap();
+            for byte in bytes {
+                *state ^= *state << 13;
+                *state ^= *state >> 7;
+                *state ^= *state << 17;
+                *byte = *state as u8;
+            }
+            Ok(())
+        }
+    }
+    fn options(classes: u32) -> PasswordOptions {
+        PasswordOptions {
+            length: 24,
+            classes,
+            exclude_similar: true,
+        }
+    }
+    #[test]
+    fn every_byte_rejection_mapping_is_uniform_for_every_supported_alphabet_size() {
+        for size in 1..=96 {
+            let mut bins = vec![0; size];
+            for byte in 0..=255 {
+                if let Some(index) = index(byte, size) {
+                    bins[index] += 1;
+                }
+            }
+            assert!(bins.iter().all(|count| *count == 256 / size));
+        }
+    }
+    #[test]
+    fn all_policies_respect_length_allowed_characters_and_each_requested_class() {
+        let entropy = Random(Mutex::new(0x19d28a347));
+        for classes in 1..=15 {
+            for length in [8, 24, 128] {
+                for exclude_similar in [false, true] {
+                    let value = generate(
+                        PasswordOptions {
+                            length,
+                            classes,
+                            exclude_similar,
+                        },
+                        &entropy,
+                    )
+                    .unwrap();
+                    assert_eq!(value.len(), length as usize);
+                    let mut seen = 0;
+                    for byte in value.bytes() {
+                        let class = if byte.is_ascii_uppercase() {
+                            1
+                        } else if byte.is_ascii_lowercase() {
+                            2
+                        } else if byte.is_ascii_digit() {
+                            4
+                        } else {
+                            8
+                        };
+                        assert!(class & classes != 0);
+                        if exclude_similar {
+                            assert!(!b"IlOo01".contains(&byte));
+                        }
+                        seen |= class;
+                    }
+                    assert_eq!(seen, classes);
+                    // Treat even deterministic test output as a secret owner.
+                    let mut value = value;
+                    value.zeroize();
+                }
+            }
+        }
+    }
+    struct Constant {
+        calls: AtomicUsize,
+        value: u8,
+        fail: bool,
+    }
+    impl PasswordEntropy for Constant {
+        fn fill(&self, bytes: &mut [u8]) -> Result<(), CoreError> {
+            self.calls.fetch_add(bytes.len(), Ordering::SeqCst);
+            if self.fail {
+                return Err(CoreError::Internal);
+            }
+            bytes.fill(self.value);
+            Ok(())
+        }
+    }
+    #[test]
+    fn invalid_policy_never_reads_entropy_and_rejection_and_entropy_failure_are_bounded() {
+        let entropy = Constant {
+            calls: AtomicUsize::new(0),
+            value: 255,
+            fail: false,
+        };
+        for (length, classes) in [(0, 15), (7, 15), (129, 15), (24, 0), (24, 16)] {
+            assert!(
+                generate(
+                    PasswordOptions {
+                        length,
+                        classes,
+                        exclude_similar: false
+                    },
+                    &entropy
+                )
+                .is_err()
+            );
+        }
+        assert_eq!(entropy.calls.load(Ordering::SeqCst), 0);
+        assert!(generate(options(1), &entropy).is_err());
+        assert_eq!(entropy.calls.load(Ordering::SeqCst), 65536);
+        let incomplete = Constant {
+            calls: AtomicUsize::new(0),
+            value: 0,
+            fail: false,
+        };
+        assert!(generate(options(15), &incomplete).is_err());
+        assert!(incomplete.calls.load(Ordering::SeqCst) <= 65536);
+        let failed = Constant {
+            calls: AtomicUsize::new(0),
+            value: 0,
+            fail: true,
+        };
+        assert!(generate(options(15), &failed).is_err());
+        assert_eq!(failed.calls.load(Ordering::SeqCst), 64);
+    }
+    struct Blocking {
+        entered: Arc<Barrier>,
+        resume: Arc<Barrier>,
+    }
+    impl PasswordEntropy for Blocking {
+        fn fill(&self, bytes: &mut [u8]) -> Result<(), CoreError> {
+            self.entered.wait();
+            self.resume.wait();
+            bytes.fill(0);
+            Ok(())
+        }
+    }
+    #[test]
+    fn generation_cannot_block_lock_shutdown_or_deliver_a_revoked_secret() {
+        for action in 0..3 {
+            let host = Arc::new(CoreHost::default());
+            let token = host
+                .unlock(&Codec, b"synthetic only", "synthetic only")
+                .unwrap();
+            let entered = Arc::new(Barrier::new(2));
+            let resume = Arc::new(Barrier::new(2));
+            let entropy = Blocking {
+                entered: entered.clone(),
+                resume: resume.clone(),
+            };
+            let querying = host.clone();
+            let worker = std::thread::spawn(move || {
+                querying
+                    .generate_password(token, options(1), &entropy)
+                    .err()
+            });
+            entered.wait();
+            let locking = host.clone();
+            let (sender, receiver) = mpsc::channel();
+            let lock = std::thread::spawn(move || {
+                let result = match action {
+                    0 => locking.lock(token.handle).map(|_| ()),
+                    1 => locking.lock_all(),
+                    _ => {
+                        locking.shutdown();
+                        Ok(())
+                    }
+                };
+                let _ = sender.send(result);
+            });
+            let completed = receiver.recv_timeout(Duration::from_secs(2));
+            resume.wait();
+            lock.join().unwrap();
+            assert!(completed.unwrap().is_ok());
+            assert!(worker.join().unwrap().is_some());
+        }
+    }
+}

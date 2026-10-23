@@ -223,3 +223,12 @@ pub struct GroupPage {
     pub total: u64,
     pub groups: Vec<GroupSummary>,
 }
+
+/// Generation settings contain no credentials or generated values.
+#[derive(Clone, Copy)]
+pub struct PasswordOptions {
+    pub length: u32,
+    /// Uppercase1, lowercase2, digits4, symbols8. Unknown bits are refused.
+    pub classes: u32,
+    pub exclude_similar: bool,
+}

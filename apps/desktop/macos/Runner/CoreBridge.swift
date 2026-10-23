@@ -130,9 +130,9 @@ final class CoreBridge {
         }
     }
 
-    private func json(_ query: (UnsafeMutablePointer<UInt8>?, Int, UnsafeMutablePointer<Int>?) -> UInt32) throws -> String {
+    private func json(capacity: Int = 2 * 1024 * 1024, _ query: (UnsafeMutablePointer<UInt8>?, Int, UnsafeMutablePointer<Int>?) -> UInt32) throws -> String {
         // All lifecycle responses and pages are bounded. No decoding/logging here.
-        var bytes = [UInt8](repeating: 0, count: 2 * 1024 * 1024)
+        var bytes = [UInt8](repeating: 0, count: capacity)
         defer { _ = bytes.withUnsafeMutableBytes { $0.initializeMemory(as: UInt8.self, repeating: 0) } }
         var length = 0
         let code = bytes.withUnsafeMutableBufferPointer { query($0.baseAddress, $0.count, &length) }
@@ -440,6 +440,13 @@ final class CoreBridge {
                     }
                 }
             }
+        case "generatePassword":
+            guard let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
+                  let length = args["length"] as? UInt32, let classes = args["classes"] as? UInt32,
+                  let exclude = args["excludeSimilar"] as? Bool else {
+                result(FlutterError(code: "invalid", message: "请选择密码长度和字符类型", details: nil)); return
+            }
+            work(result) { try self.json(capacity: 1024) { kl_password_generate(self.host, KlSessionToken(handle: handle, epoch: epoch), length, classes, exclude ? 1 : 0, $0, $1, $2) } }
         case "authorizeEditing": authorizeEditing(args, result)
         case "edit":
             guard let local, let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,

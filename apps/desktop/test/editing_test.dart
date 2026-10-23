@@ -10,6 +10,11 @@ class SyntheticCore {
   bool dirty = false, authorized = false, failEdit = false, failSave = false;
   int opens = 0, saves = 0, discards = 0;
   bool failMutation = false;
+  bool failGeneration = false;
+  int generations = 0;
+  Map? generationOptions;
+  String? editedFields;
+  Completer<Object?>? generationCompletion;
   bool entryRecycled = false, entryDeleted = false;
   Completer<Object?>? mutationCompletion;
   int mutations = 0;
@@ -168,6 +173,18 @@ class SyntheticCore {
               },
           ],
         });
+      case 'generatePassword':
+        generations++;
+        generationOptions = args;
+        if (generationCompletion != null) return generationCompletion!.future;
+        if (failGeneration) throw PlatformException(code: 'core_255');
+        return jsonEncode({
+          'epoch': 1,
+          'value': List.filled(
+            (args['length'] as int) ~/ 4 + 1,
+            'G7s!',
+          ).join().substring(0, args['length'] as int),
+        });
       case 'detail':
         return jsonEncode({
           'epoch': 1,
@@ -188,6 +205,7 @@ class SyntheticCore {
               : 'synthetic-secret',
         });
       case 'edit':
+        editedFields = args['fields'] as String;
         if (failEdit)
           throw PlatformException(code: 'storage', message: '无法保留修改，请重试');
         if (editCompletion != null) return editCompletion!.future;
@@ -529,6 +547,204 @@ void main() {
       expect(core.groupItems.any((g) => g['id'] == 'bin'), isTrue);
     },
   );
+  testWidgets(
+    'new-entry generator fills a concealed password without applying or saving',
+    (tester) async {
+      final core = SyntheticCore();
+      await prepare(tester, core);
+      await tester.tap(find.byKey(const Key('new-entry')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('new-Title')),
+        'Synthetic generated entry',
+      );
+      await tester.tap(find.text('生成密码'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('generate-password')));
+      await tester.tap(find.byKey(const Key('generate-password')));
+      await tester.pumpAndSettle();
+      final field = tester.widget<TextField>(
+        find.byKey(const Key('new-Password')),
+      );
+      expect(field.controller!.text.length, 24);
+      expect(field.obscureText, isTrue);
+      expect(core.mutations, 0);
+      await tester.tap(find.byKey(const Key('apply-create')));
+      await tester.pumpAndSettle();
+      final fields = core.lastMutation!['fields'] as List;
+      expect(
+        (fields.firstWhere((f) => f['name'] == 'Password')['value'] as String)
+            .length,
+        24,
+      );
+      expect(core.saves, 0);
+    },
+  );
+  testWidgets(
+    'existing password generation only applies when edit is confirmed',
+    (tester) async {
+      final core = SyntheticCore();
+      await prepare(tester, core);
+      await tester.tap(find.byTooltip('编辑字段').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('生成密码'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('generate-password')));
+      await tester.tap(find.byKey(const Key('generate-password')));
+      await tester.pumpAndSettle();
+      expect(core.editedFields, isNull);
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('field-editor')))
+            .obscureText,
+        isTrue,
+      );
+      await tester.tap(find.byKey(const Key('apply-edit')));
+      await tester.pumpAndSettle();
+      final edits = jsonDecode(core.editedFields!) as List;
+      expect(edits.length, 1);
+      expect(edits.first['name'], 'Password');
+      expect((edits.first['value'] as String).length, 24);
+    },
+  );
+  testWidgets(
+    'generator policy controls forbid empty classes and pass requested settings',
+    (tester) async {
+      final core = SyntheticCore();
+      await prepare(tester, core);
+      await tester.tap(find.byKey(const Key('new-entry')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('生成密码'));
+      await tester.pumpAndSettle();
+      for (final label in ['大写字母', '小写字母', '数字', '符号']) {
+        await tester.ensureVisible(find.widgetWithText(FilterChip, label));
+        await tester.tap(find.widgetWithText(FilterChip, label));
+        await tester.pumpAndSettle();
+      }
+      expect(
+        tester
+            .widget<TextButton>(find.byKey(const Key('generate-password')))
+            .onPressed,
+        isNull,
+      );
+      await tester.tap(find.widgetWithText(FilterChip, '数字'));
+      final dropdown = tester.widget<DropdownButton<int>>(
+        find.byKey(const Key('generator-length')),
+      );
+      dropdown.onChanged!(32);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('generate-password')));
+      await tester.tap(find.byKey(const Key('generate-password')));
+      await tester.pumpAndSettle();
+      expect(core.generationOptions!['classes'], 4);
+      expect(core.generationOptions!['length'], 32);
+      expect(core.generationOptions!['excludeSimilar'], isTrue);
+    },
+  );
+  testWidgets(
+    'generator failure leaves current password intact and permits retry',
+    (tester) async {
+      final core = SyntheticCore()..failGeneration = true;
+      await prepare(tester, core);
+      await tester.tap(find.byKey(const Key('new-entry')));
+      await tester.pumpAndSettle();
+      final field = tester.widget<TextField>(
+        find.byKey(const Key('new-Password')),
+      );
+      await tester.enterText(
+        find.byKey(const Key('new-Password')),
+        'Synthetic unchanged',
+      );
+      final originalLength = field.controller!.text.length;
+      await tester.tap(find.text('生成密码'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('generate-password')));
+      await tester.tap(find.byKey(const Key('generate-password')));
+      await tester.pumpAndSettle();
+      expect(field.controller!.text.length, originalLength);
+      expect(find.text('暂时无法生成密码，请重试'), findsOneWidget);
+      core.failGeneration = false;
+      await tester.tap(find.byKey(const Key('generate-password')));
+      await tester.pumpAndSettle();
+      expect(field.controller!.text.length, 24);
+      expect(core.generations, 2);
+    },
+  );
+  testWidgets('cancel during generation cannot fill a closed editor', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..generationCompletion = Completer<Object?>();
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('new-entry')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('生成密码'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('generate-password')));
+    await tester.tap(find.byKey(const Key('generate-password')));
+    await tester.pump();
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(const Key('apply-create')))
+          .onPressed,
+      isNull,
+    );
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    core.generationCompletion!.complete(
+      jsonEncode({'epoch': 1, 'value': List.filled(24, 'G').join()}),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('new-Password')), findsNothing);
+    expect(core.mutations, 0);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('lock discards late generated values and wipes password input', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..generationCompletion = Completer<Object?>();
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('new-entry')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('生成密码'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('generate-password')));
+    await tester.tap(find.byKey(const Key('generate-password')));
+    await tester.pump();
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+          coreChannel.name,
+          const StandardMethodCodec().encodeMethodCall(
+            const MethodCall('locked'),
+          ),
+          (_) {},
+        );
+    await tester.pumpAndSettle();
+    core.generationCompletion!.complete(
+      jsonEncode({'epoch': 1, 'value': List.filled(24, 'G').join()}),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('new-Password')), findsNothing);
+    expect(find.text('Synthetic title'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('generator remains usable at the minimum supported window size', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    tester.view.physicalSize = const Size(900, 640);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('new-entry')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('生成密码'));
+    await tester.tap(find.text('生成密码'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('generate-password')));
+    await tester.tap(find.byKey(const Key('generate-password')));
+    await tester.pumpAndSettle();
+    expect(core.generations, 1);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('durable edit shows unsaved, explicit save clears it', (
     tester,
   ) async {

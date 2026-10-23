@@ -50,6 +50,39 @@ func lifecycleJSON<T: Decodable>(_ type: T.Type, _ query: (UnsafeMutablePointer<
     throw CheckFailure(description: "lifecycle query changed during bounded retries")
 }
 
+func checkGeneratedPasswords(_ host: UInt64, _ token: KlSessionToken) throws {
+    var buffer = [UInt8](repeating: 0, count:1024), length = 0
+    defer { _ = buffer.withUnsafeMutableBytes { $0.initializeMemory(as: UInt8.self, repeating: 0) } }
+    for classes: UInt32 in [1,2,4,8,15] {
+        for count: UInt32 in [8,24,128] {
+            for exclude: UInt32 in [0,1] {
+                try expect(buffer.withUnsafeMutableBufferPointer { kl_password_generate(host, token, count, classes, exclude, $0.baseAddress, $0.count, &length) }, Int(KL_OK), "generate password")
+                var data = Data(buffer.prefix(length))
+                defer { data.resetBytes(in: 0..<data.count) }
+                let payload = try JSONSerialization.jsonObject(with: data) as? [String:Any]
+                guard let value = payload?["value"] as? String, let epoch = payload?["epoch"] as? UInt64 else { throw CheckFailure(description:"generated schema") }
+                try require(epoch == token.epoch && value.utf8.count == Int(count), "generated length and epoch")
+                var seen: UInt32 = 0
+                for byte in value.utf8 {
+                    let category: UInt32 = (65...90).contains(byte) ? 1 : (97...122).contains(byte) ? 2 : (48...57).contains(byte) ? 4 : 8
+                    try require(category & classes != 0, "generated allowed character class")
+                    if exclude == 1 { try require(!Array("IlOo01".utf8).contains(byte), "ambiguous character excluded") }
+                    seen |= category
+                }
+                try require(seen == classes, "all selected character classes")
+            }
+        }
+    }
+    for policy: (UInt32,UInt32,UInt32) in [(7,15,1),(129,15,1),(24,0,1),(24,16,1),(24,15,2)] {
+        length = 99
+        try expect(buffer.withUnsafeMutableBufferPointer { kl_password_generate(host, token, policy.0, policy.1, policy.2, $0.baseAddress, $0.count, &length) }, Int(KL_INVALID_ARGUMENT), "generator rejects invalid policy")
+        try require(length == 0, "generator error length cleared")
+    }
+    var small = [UInt8](repeating: 0xA5, count:8)
+    try expect(small.withUnsafeMutableBufferPointer { kl_password_generate(host, token, 24, 15, 1, $0.baseAddress, $0.count, &length) }, Int(KL_BUFFER_TOO_SMALL), "generator short buffer")
+    try require(length > small.count && small.allSatisfy { $0 == 0xA5 }, "generator never emits partial secret")
+}
+
 func run() throws {
     try require(CommandLine.arguments.count == 4, "expected three synthetic fixture paths")
     try require(kl_abi_version() == 6, "ABI version mismatch")
@@ -74,6 +107,7 @@ func run() throws {
     try require(wrong.1.handle == 0, "failed unlock published a session")
     let (result, token) = unlock("fixture-only")
     try expect(result, Int(KL_OK), "unlock KDBX")
+    try checkGeneratedPasswords(host, token)
     let readOnly = try lifecycleJSON(SessionWriteStatus.self) { kl_session_write_status(host, token, $0, $1, $2) }
     try require(readOnly.epoch == token.epoch && !readOnly.can_save && readOnly.read_only_reasons.contains("writer_unavailable") && readOnly.read_only_reasons.contains("format_not_fully_validated") && readOnly.read_only_reasons.contains("no_storage_source"), "Rust write restrictions")
 
@@ -125,6 +159,9 @@ func run() throws {
     try expect(kl_session_status(other, token.handle, &status), Int(KL_INVALID_HANDLE), "cross-host handle")
     try expect(kl_session_lock(host, token.handle, &status), Int(KL_OK), "lock")
     try require(status.epoch > token.epoch && status.unlocked == 0, "lock did not revoke epoch")
+    var generatedLength = 99
+    try expect(kl_password_generate(host, token, 24, 15, 1, nil, 0, &generatedLength), Int(KL_STALE_EPOCH), "generator revoked token")
+    try require(generatedLength == 0, "revoked generation output cleared")
     try identity.withUnsafeBufferPointer { id in
         detailLength = 99
         try expect(kl_entry_detail(host, token, id.baseAddress, id.count, nil, 0, &detailLength), Int(KL_STALE_EPOCH), "detail stale epoch")
