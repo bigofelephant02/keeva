@@ -26,6 +26,7 @@ struct RecoveryWorkspaceSmoke {
                 let id = try store.sourceIdentity(forVaultAt: root.appendingPathComponent("合成 密码🌙.kdbx"))
                 let location = try store.location(sourceID: id)
                 try check(location?.location.filename == "合成 密码🌙.kdbx" && location?.location.readBookmark == Data("synthetic-read-updated".utf8))
+                try check(store.recentLocations().first?.sourceID == id)
                 FileHandle.standardOutput.write(id)
                 return
             }
@@ -51,10 +52,54 @@ struct RecoveryWorkspaceSmoke {
             let writeBookmark = try DirectoryWriteBookmark.restore(Data("keeplune-directory-write-v1\0synthetic-write".utf8))
             let refreshed = NativeRecoveryWorkspace.VaultLocation(sourceID: identity, filename: vault.lastPathComponent,
                 readBookmark: Data("synthetic-read-updated".utf8), writeDirectoryBookmark: writeBookmark.storedData(), lastOpened: Date())
-            let updated = try store.rememberSelection(refreshed, replacing: selected.version)
+            var updated = try store.rememberSelection(refreshed, replacing: selected.version)
             try check(updated.version != selected.version && store.location(sourceID: identity)?.location == refreshed)
             try refuses { _ = try store.rememberSelection(location, replacing: selected.version) }
             try check(store.location(sourceID: identity)?.location == refreshed)
+            // Recent list is ordered, bounded, deduplicated and persistent.
+            for index in 1...12 {
+                _ = try store.rememberSelection(.init(sourceID: Data(repeating: UInt8(index), count: 32),
+                    filename: "合成最近-\(index).kdbx", readBookmark: Data("synthetic-recent".utf8),
+                    writeDirectoryBookmark: nil, lastOpened: Date()), replacing: nil)
+            }
+            let recent = try store.recentLocations()
+            try check(recent.count == 10 && recent.first?.sourceID == Data(repeating: 12, count: 32))
+            try check(recent.last?.sourceID == Data(repeating: 3, count: 32))
+            try check(try workspace(root).recentLocations() == recent)
+            updated = try store.rememberSelection(refreshed, replacing: updated.version)
+            try check(store.recentLocations().count == 10 && store.recentLocations().first?.sourceID == identity)
+            let draftMarker = root.appendingPathComponent(appID + "/Recovery/retained-encrypted-marker")
+            try Data([7, 9, 11]).write(to: draftMarker)
+            try store.clearRecentLocations()
+            try check(store.recentLocations().isEmpty && store.location(sourceID: identity)?.location == refreshed)
+            try check(Data(contentsOf: draftMarker) == Data([7, 9, 11]))
+            updated = try store.rememberSelection(refreshed, replacing: updated.version)
+            let recentPath = root.appendingPathComponent(appID + "/Sources/recent.index")
+            let validRecent = try Data(contentsOf: recentPath)
+            var damagedRecent = validRecent; damagedRecent[8] ^= 1; try damagedRecent.write(to: recentPath)
+            try refuses { _ = try store.recentLocations() }
+            // A broken optional index must not block required bookmark updates.
+            updated = try store.rememberSelection(refreshed, replacing: updated.version)
+            try check(Data(contentsOf: recentPath) == damagedRecent)
+            try store.clearRecentLocations()
+            try check(store.recentLocations().isEmpty)
+            updated = try store.rememberSelection(refreshed, replacing: updated.version)
+            try check(chmod(recentPath.path, 0o644) == 0)
+            try refuses { _ = try store.recentLocations() }
+            try check(chmod(recentPath.path, 0o600) == 0)
+            let recentOversize = Darwin.open(recentPath.path, O_WRONLY | O_CLOEXEC)
+            try check(recentOversize >= 0 && ftruncate(recentOversize, 361) == 0); Darwin.close(recentOversize)
+            try refuses { _ = try store.recentLocations() }
+            try store.clearRecentLocations()
+            updated = try store.rememberSelection(refreshed, replacing: updated.version)
+            let outsideRecent = root.appendingPathComponent("outside-recent")
+            try validRecent.write(to: outsideRecent)
+            try FileManager.default.removeItem(at: recentPath)
+            try FileManager.default.createSymbolicLink(at: recentPath, withDestinationURL: outsideRecent)
+            try refuses { _ = try store.recentLocations() }
+            try store.clearRecentLocations()
+            try check(Data(contentsOf: outsideRecent) == validRecent)
+            updated = try store.rememberSelection(refreshed, replacing: updated.version)
             let locationPath = root.appendingPathComponent(appID + "/Sources/" + identity.map { String(format: "%02x", $0) }.joined() + ".location")
             let validLocation = try Data(contentsOf: locationPath)
             var damagedLocation = validLocation; damagedLocation[8] ^= 1; try damagedLocation.write(to: locationPath)

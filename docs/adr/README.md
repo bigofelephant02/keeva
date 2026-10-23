@@ -56,3 +56,4 @@
 | [050](050-group-projections-and-recoverable-creation.md) | 4.1分组分页、可恢复建组／建条目／改名与产品表单 |
 
 | [055](055-entry-history-view-and-restoration.md) | 按需历史查看、revision绑定完整恢复与新增历史／加密草稿 |
+| [056](056-bounded-recent-vaults.md) | 十项私有最近记录、原书签重开、清除不删草稿与正常解锁 |

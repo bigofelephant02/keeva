@@ -51,6 +51,10 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   bool get recycledGroup =>
       groups.any((g) => g['id'] == selectedGroup && g['recycled'] == true);
   List<Map<String, dynamic>> groups = [];
+  List<Map<String, dynamic>> recentVaults = [];
+  String? recentError;
+  int recentRequest = 0;
+
   List<TextEditingController> structureControllers = [];
   List<TextEditingController> historyControllers = [];
   bool dirty = false, authorized = false, editing = false, leaving = false;
@@ -114,6 +118,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         });
       }
     });
+    unawaited(loadRecentVaults());
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (token != null &&
           DateTime.now().difference(lastActivity) >=
@@ -224,7 +229,72 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     error = e.message ?? '无法完成操作，请重试';
   }
 
-  Future<void> open() async {
+  Future<void> loadRecentVaults() async {
+    final request = ++recentRequest;
+    try {
+      final values = await coreChannel.invokeListMethod<dynamic>(
+        'recentVaults',
+      );
+      if (!mounted || request != recentRequest) return;
+      setState(() {
+        recentVaults = (values ?? [])
+            .take(10)
+            .map((value) => Map<String, dynamic>.from(value as Map))
+            .toList();
+        recentError = null;
+      });
+    } catch (_) {
+      if (mounted && request == recentRequest)
+        setState(() {
+          recentVaults = [];
+          recentError = '无法读取最近记录，请重新打开密码库或清除记录。';
+        });
+    }
+  }
+
+  Future<void> clearRecentVaults() async {
+    try {
+      await coreChannel.invokeMethod<void>('clearRecentVaults');
+      await loadRecentVaults();
+    } on PlatformException catch (e) {
+      if (mounted) setState(() => failure(e));
+    }
+  }
+
+  Widget recentMenu() => PopupMenuButton<String>(
+    key: const Key('recent-vaults'),
+    tooltip: '最近打开',
+    enabled: !busy && !editing && !leaving,
+    icon: const Icon(Icons.history),
+    onSelected: (id) {
+      if (id == 'clear') {
+        unawaited(clearRecentVaults());
+      } else {
+        unawaited(open(recentID: id));
+      }
+    },
+    itemBuilder: (_) => [
+      if (recentError != null)
+        PopupMenuItem(enabled: false, child: Text(recentError!)),
+      if (recentVaults.isEmpty && recentError == null)
+        const PopupMenuItem(enabled: false, child: Text('尚无最近打开的密码库')),
+      for (final vault in recentVaults)
+        PopupMenuItem(
+          value: vault['id'] as String,
+          child: Text(
+            vault['name'] as String,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      if (recentVaults.isNotEmpty || recentError != null) ...[
+        const PopupMenuDivider(),
+        const PopupMenuItem(value: 'clear', child: Text('清除最近记录')),
+      ],
+    ],
+  );
+
+  Future<void> open({String? recentID}) async {
     if (!await mayLeave() || !mounted) return;
     final started = ++operation;
     setState(() {
@@ -233,8 +303,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     });
     try {
       final result = await coreChannel.invokeMapMethod<String, dynamic>(
-        'open',
-        {'selection': sourceSelection},
+        recentID == null ? 'open' : 'openRecent',
+        {'selection': sourceSelection, if (recentID != null) 'id': recentID},
       );
       if (mounted && started == operation)
         setState(() {
@@ -252,6 +322,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         setState(() {
           busy = false;
         });
+      if (mounted) await loadRecentVaults();
     }
   }
 
@@ -1152,6 +1223,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         /* Native disposal also revokes the request. */
       }
       creatingVault = false;
+      if (mounted) await loadRecentVaults();
       if (mounted) {
         setState(() => editing = false);
       } else {
@@ -1993,6 +2065,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                   icon: const Icon(Icons.folder_open),
                   label: const Text('打开密码库'),
                 ),
+                recentMenu(),
                 const SizedBox(width: 16),
               ],
             ),

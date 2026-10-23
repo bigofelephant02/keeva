@@ -109,6 +109,7 @@ final class CoreBridge {
         _ = kl_host_lock_all(host)
     }
 
+    private enum DeferredResult { case pending }
     private func work(_ result: @escaping FlutterResult, publish: ((Any) throws -> Any)? = nil, _ action: @escaping () throws -> Any) {
         guard pending < 4 else { result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil)); return }
         pending += 1
@@ -123,7 +124,10 @@ final class CoreBridge {
                 }
                 switch value {
                 case .success(let payload):
-                    do { result(try publish?(payload) ?? payload) } catch { result(self.failure(error)) }
+                    do {
+                        let value = try publish?(payload) ?? payload
+                        if !(value is DeferredResult) { result(value) }
+                    } catch { result(self.failure(error)) }
                 case .failure(let error): result(self.failure(error))
                 }
             }
@@ -151,6 +155,12 @@ final class CoreBridge {
             guard panel.runModal() == .OK, let url = panel.url else { result(nil); return }
             guard started == generation else { throw FileAccessFailure.revoked }
             let bookmark = try SecurityScopedBookmarks.bookmarkForReadSelection(url)
+            openLocation(url: url, bookmark: bookmark, result: result)
+        } catch { result(failure(error)) }
+    }
+
+    private func openLocation(url: URL, bookmark: Data, expectedSource: Data? = nil, result: @escaping FlutterResult) {
+        do {
             reset()
             let selection = UUID().uuidString; selectionID = selection
             channel?.invokeMethod("sourceChanging", arguments: selection)
@@ -167,6 +177,7 @@ final class CoreBridge {
                 _ = try source.refresh()
                 let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
                 let id = try workspace.sourceIdentity(forVaultAt: url)
+                if let expectedSource, expectedSource != id { throw FileAccessFailure.conflict }
                 let previous = try workspace.location(sourceID: id)
                 try workspace.rememberSelection(.init(sourceID: id, filename: url.lastPathComponent, readBookmark: bookmark,
                     writeDirectoryBookmark: previous?.location.writeDirectoryBookmark, lastOpened: Date()), replacing: previous?.version)
@@ -363,6 +374,30 @@ final class CoreBridge {
         let args = call.arguments as? [String: Any] ?? [:]
         switch call.method {
         case "open": select(args, result)
+        case "recentVaults":
+            work(result) {
+                let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
+                return try workspace.recentLocations().map { ["id": $0.sourceID.base64EncodedString(), "name": $0.filename] }
+            }
+        case "clearRecentVaults":
+            work(result) { try NativeRecoveryWorkspace.openForCurrentApplication().clearRecentLocations(); return true }
+        case "openRecent":
+            guard args["selection"] as? String == selectionID, let value = args["id"] as? String,
+                  value.utf8.count <= 64, let identity = Data(base64Encoded: value), identity.count == 32 else {
+                result(FlutterError(code: "stale", message: "最近记录已失效，请重新选择密码库", details: nil)); return
+            }
+            work(result, publish: { payload in
+                guard let location = payload as? NativeRecoveryWorkspace.VaultLocation else { throw FileAccessFailure.invalidGrant }
+                let resolved = try SecurityScopedBookmarks().resolve(location.readBookmark)
+                guard !resolved.stale else { throw FileAccessFailure.staleBookmark }
+                self.openLocation(url: resolved.url, bookmark: location.readBookmark, expectedSource: identity, result: result)
+                return DeferredResult.pending
+            }) {
+                let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
+                guard let location = try workspace.recentLocations().first(where: { $0.sourceID == identity }) else { throw FileAccessFailure.notFound }
+                return location
+            }
+
         case "createVault": createVault(args, result)
         case "recoverCreation": recoverCreation(result)
         case "cancelCreate":

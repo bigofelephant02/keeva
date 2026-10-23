@@ -1,0 +1,41 @@
+{
+  "synthetic_only": true,
+  "main_abi": 6,
+  "local_extension_abi": 1,
+  "four_credentials_disk_recovery_save": "passed",
+  "private_container_and_source_map": "passed",
+  "four_credentials_explicit_draft_retirement": "passed",
+  "stale_retirement_preserves_newer_draft": "passed",
+  "cold_process_metadata_and_bookmarks": "passed",
+  "damaged_stale_or_oversize_metadata": "refused",
+  "native_permission_and_regrant": "passed",
+  "ordinary_codec_write_refusal": "passed",
+  "post_save_revoke_uncertainty": "passed",
+  "post_retirement_revoke_uncertainty": "passed",
+  "invalid_publication_count": "passed",
+  "actual_encoding_saving_cancel_cases": 6,
+  "development_symbols_excluded": true,
+  "archive": "target/local-product/release/libvault_native.a",
+  "archive_sha256": "13fbd41f5622f28da9e0480f109d5f6fe7075a05f1d34cbe05aa1ff3d9680c50",
+  "actual_app_sandbox_or_gui": false,
+  "date": "2026-10-23",
+  "scope": "Bounded recent-location metadata and normal authenticated reopening",
+  "full_product_complete": false,
+  "recent_index_limit": 10,
+  "index_bytes_max": 360,
+  "recent_workspace_security_cases": "passed",
+  "flutter_widgets": 51,
+  "flutter_analysis": "passed",
+  "release_build_signature_resources": "passed",
+  "foundation": {
+    "exit_code": 0,
+    "log": "target/recent-foundation.log"
+  },
+  "user_vault_window_clipboard_access": false,
+  "limits": [
+    "Actual recent-vault GUI/App Sandbox flow pending",
+    "Moved or stale bookmarks require explicit reselection; existing drafts retained",
+    "New recents begin on next successful selection; old location records are not scanned",
+    "Optional MRU IO failure does not block required authorization or saving"
+  ]
+}

@@ -191,9 +191,86 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
             guard let saved = try Self.readLocation(directory: directory, name: name, sourceID: location.sourceID), saved.location == location else {
                 throw FileAccessFailure.conflict
             }
+            // Recents are optional platform metadata. A damaged/full index must
+            // never prevent authorization, saving or recovery of accepted edits.
+            // Its own list operation reports damage and offers explicit clearing.
+            if var recent = try? Self.readRecentIDs(directory: directory) {
+                recent.removeAll { $0 == location.sourceID }
+                recent.insert(location.sourceID, at: 0)
+                try? Self.writeRecentIDs(Array(recent.prefix(10)), lease: lease, directory: directory)
+            }
             return saved
         }
     }
+    // Only random source identities live in the bounded recent index. Existing
+    // location records retain OS bookmarks; clearing recents never deletes drafts.
+    func recentLocations() throws -> [VaultLocation] {
+        try withSources { _, directory in
+            try Self.readRecentIDs(directory: directory).compactMap { identity in
+                try Self.readLocation(directory: directory, name: Self.locationName(identity), sourceID: identity)?.location
+            }
+        }
+    }
+    func clearRecentLocations() throws {
+        try withSources { lease, directory in
+            try Self.writeRecentIDs([], lease: lease, directory: directory)
+        }
+    }
+    private static let recentMagic = Data("KLREC001".utf8)
+    private static func readRecentIDs(directory: Int32) throws -> [Data] {
+        let fd = openat(directory, "recent.index", O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        if fd < 0 && errno == ENOENT { return [] }
+        guard fd >= 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
+        defer { Darwin.close(fd) }
+        try requirePrivateFile(fd)
+        var bytes = Data(count: 361)
+        let size = try bytes.withUnsafeMutableBytes { output -> Int in
+            var offset = 0
+            while offset < output.count {
+                let count = Darwin.read(fd, output.baseAddress!.advanced(by: offset), output.count - offset)
+                if count < 0 && errno == EINTR { continue }
+                guard count >= 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
+                if count == 0 { break }; offset += count
+            }
+            return offset
+        }
+        guard size >= 40, size <= 360, (size - 40) % 32 == 0 else { throw FileAccessFailure.resourceLimit }
+        bytes.count = size
+        guard bytes.prefix(8) == recentMagic, Data(SHA256.hash(data: bytes.dropLast(32))) == bytes.suffix(32) else {
+            throw FileAccessFailure.invalidGrant
+        }
+        let identities = stride(from: 8, to: size - 32, by: 32).map { Data(bytes[$0..<$0+32]) }
+        guard Set(identities).count == identities.count else { throw FileAccessFailure.invalidGrant }
+        return identities
+    }
+    private static func writeRecentIDs(_ identities: [Data], lease: NativeWriteDirectoryLease, directory: Int32) throws {
+        guard identities.count <= 10, identities.allSatisfy({ $0.count == 32 }), Set(identities).count == identities.count else {
+            throw FileAccessFailure.invalidGrant
+        }
+        var bytes = recentMagic
+        for identity in identities { bytes.append(identity) }
+        bytes.append(contentsOf: SHA256.hash(data: bytes))
+        let temporary = "recent-" + UUID().uuidString + ".pending"
+        let fd = openat(directory, temporary, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
+        guard fd >= 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
+        defer { Darwin.close(fd); _ = unlinkat(directory, temporary, 0) }
+        try requirePrivateFile(fd)
+        try bytes.withUnsafeBytes { input in
+            var offset = 0
+            while offset < input.count {
+                let count = Darwin.write(fd, input.baseAddress!.advanced(by: offset), input.count - offset)
+                if count < 0 && errno == EINTR { continue }
+                guard count > 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
+                offset += count
+            }
+        }
+        guard fsync(fd) == 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
+        try lease.publish { directory in
+            guard renameat(directory, temporary, directory, "recent.index") == 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
+        }
+        guard fsync(directory) == 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
+    }
+
     private static func locationName(_ sourceID: Data) throws -> String {
         guard sourceID.count == 32 else { throw FileAccessFailure.invalidGrant }
         return sourceID.map { String(format: "%02x", $0) }.joined() + ".location"
