@@ -213,7 +213,15 @@ class Program
         }
     }
 
-    static void CompareManagement(string work, string mode, string candidate = "rust.kdbx")
+    static void InspectNew(string work, string mode)
+    {
+        var db = Load(work, "input.kdbx", mode);
+        if (db.RootGroup.Name != "SYNTHETIC_NEW_VAULT" || db.RootGroup.GetEntries(true).UCount != 0 || db.RootGroup.Groups.UCount != 0) throw new ManagementFailure(71);
+        if (!db.DataCipherUuid.Equals(new StandardAesEngine().CipherUuid) || !db.KdfParameters.KdfUuid.Equals(new Argon2Kdf(Argon2Type.ID).Uuid)) throw new ManagementFailure(72);
+        if (db.KdfParameters.GetUInt64(Argon2Kdf.ParamMemory, 0) != 67108864UL || db.KdfParameters.GetUInt64(Argon2Kdf.ParamIterations, 0) != 3UL || db.KdfParameters.GetUInt32(Argon2Kdf.ParamParallelism, 0) != 2) throw new ManagementFailure(73);
+    }
+
+    static void CompareManagement(string work, string mode, string candidate = "rust.kdbx", bool sourceWireProtection = true)
     {
         var before = Load(work, "input.kdbx", mode);
         var after = Load(work, candidate, mode);
@@ -228,7 +236,7 @@ class Program
         // wire defaults true. KeePass Load resets MemoryProtection to defaults;
         // its later Save normalizes standard fields to those default flags. Do
         // not mistake the post-Load defaults for the original wire policy.
-        bool expectedStandardProtection = (candidate == "rust.kdbx");
+        bool expectedStandardProtection = sourceWireProtection && (candidate == "rust.kdbx");
         if (entry.Strings.Get("UserName").IsProtected != expectedStandardProtection) throw new ManagementFailure(51);
         if (entry.Strings.Get("URL").IsProtected != expectedStandardProtection) throw new ManagementFailure(52);
         if (entry.Strings.Get("Notes").IsProtected != expectedStandardProtection) throw new ManagementFailure(53);
@@ -453,6 +461,9 @@ class Program
                 }
                 SaveNew(db, Path.Combine(work, "input.kdbx"), args[0] == "create-four-zero" ? 0x00040000U : 0U);
             }
+            else if (args[0] == "inspect-new") InspectNew(work, mode);
+            else if (args[0] == "compare-new-management") CompareManagement(work, mode, "rust.kdbx", false);
+            else if (args[0] == "compare-new-management-resaved") CompareManagement(work, mode, "independent.kdbx", false);
             else if (args[0] == "compare-management") CompareManagement(work, mode);
             else if (args[0] == "compare-management-resaved") CompareManagement(work, mode, "independent.kdbx");
             else if (args[0] == "compare") Compare(work, mode);

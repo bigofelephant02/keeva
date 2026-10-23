@@ -69,6 +69,7 @@
                 <menuItem title="文件" id="KFL-00-001">
                     <modifierMask key="keyEquivalentModifierMask"/>
                     <menu key="submenu" title="文件" id="KFL-00-002"><items>
+                            <menuItem title="新建密码库…" keyEquivalent="n" id="KFI-00-006"><connections><action selector="newVault:" target="Voe-Tx-rLC" id="KFA-00-006"/></connections></menuItem>
                             <menuItem title="打开密码库…" keyEquivalent="o" id="KFI-00-001"><connections><action selector="openVault:" target="Voe-Tx-rLC" id="KFA-00-001"/></connections></menuItem>
                             <menuItem title="保存" keyEquivalent="s" id="KFI-00-002"><connections><action selector="saveVault:" target="Voe-Tx-rLC" id="KFA-00-002"/></connections></menuItem>
                             <menuItem title="锁定密码库" keyEquivalent="l" id="KFI-00-003"><connections><action selector="lockVault:" target="Voe-Tx-rLC" id="KFA-00-003"/></connections></menuItem>

@@ -445,3 +445,6 @@ F1 首次完整输出为 `target/foundation-verification.log`；后续 F2 输出
 - 本次清理与进行中的新建库功能分别提交；不将新建库未完成的互操作验收标为通过。
 
 - 本次验证：Xcode 工程及scheme可解析，Release构建成功，严格签名校验通过；包内未发现密码库／密钥文件／测试资源目录，应用代码未发现固定合成凭据／示例入口／开发保存桥标记。新产物为 apps/desktop/build/macos/Build/Products/Release/Keeplune.app，未启动或操作现有窗口。
+
+
+2026-10-23 ADR051：正式4.1建库接通Core一次性票据、生产Argon2id、create-no-replace授权事务及主密码／密钥文件组合表单与⌘N，创建后正常打开解锁。四凭据独立KeePass／KeePassXC继续管理保存及再保存、48点字节事务中断、完整Foundation、Flutter24项及Release构建通过；新界面实际GUI／沙盒尚待验收。完整A/B/C/D未完成，下一项为实际建库日常闭环与移动／删除／回收站。

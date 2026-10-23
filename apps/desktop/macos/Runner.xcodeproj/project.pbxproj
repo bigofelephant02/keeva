@@ -32,6 +32,7 @@
 		AD0000000000000000000002 /* ReadSourceBinding.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000002 /* ReadSourceBinding.swift */; };
 		AD0000000000000000000003 /* WriteDirectoryAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000003 /* WriteDirectoryAccess.swift */; };
 		AD0000000000000000000004 /* RecoveryWorkspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000004 /* RecoveryWorkspace.swift */; };
+		AD0000000000000000000006 /* NewVaultBinding.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000006 /* NewVaultBinding.swift */; };
 		AD0000000000000000000005 /* LocalWriteBinding.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000005 /* LocalWriteBinding.swift */; };
 /* End PBXBuildFile section */
 
@@ -81,6 +82,7 @@
 		AC0000000000000000000002 /* ReadSourceBinding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ReadSourceBinding.swift; path = "../../../native/apple/ReadSourceBinding.swift"; sourceTree = SOURCE_ROOT; };
 		AC0000000000000000000003 /* WriteDirectoryAccess.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WriteDirectoryAccess.swift; path = "../../../native/apple/WriteDirectoryAccess.swift"; sourceTree = SOURCE_ROOT; };
 		AC0000000000000000000004 /* RecoveryWorkspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RecoveryWorkspace.swift; path = "../../../native/apple/RecoveryWorkspace.swift"; sourceTree = SOURCE_ROOT; };
+		AC0000000000000000000006 /* NewVaultBinding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NewVaultBinding.swift; path = "../../../native/apple/NewVaultBinding.swift"; sourceTree = SOURCE_ROOT; };
 		AC0000000000000000000005 /* LocalWriteBinding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalWriteBinding.swift; path = "../../../native/apple/LocalWriteBinding.swift"; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
@@ -306,6 +308,7 @@
 				AD0000000000000000000003 /* WriteDirectoryAccess.swift in Sources */,
 				AD0000000000000000000004 /* RecoveryWorkspace.swift in Sources */,
 				AD0000000000000000000005 /* LocalWriteBinding.swift in Sources */,
+				AD0000000000000000000006 /* NewVaultBinding.swift in Sources */,
 				AD0000000000000000000002 /* ReadSourceBinding.swift in Sources */,
 				AD0000000000000000000001 /* FileAccess.swift in Sources */,
 				AD0000000000000000000000 /* CoreBridge.swift in Sources */,

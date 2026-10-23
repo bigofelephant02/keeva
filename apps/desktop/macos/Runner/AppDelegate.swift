@@ -4,6 +4,7 @@ import FlutterMacOS
 @main
 class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
   private var vaultWindow: MainFlutterWindow? { NSApp.windows.compactMap { $0 as? MainFlutterWindow }.first }
+  @objc private func newVault(_ sender: Any?) { vaultWindow?.requestAction("newRequested") }
   @objc private func openVault(_ sender: Any?) { vaultWindow?.requestAction("openRequested") }
   @objc private func saveVault(_ sender: Any?) { vaultWindow?.requestAction("saveRequested") }
   @objc private func lockVault(_ sender: Any?) { vaultWindow?.lockVault() }

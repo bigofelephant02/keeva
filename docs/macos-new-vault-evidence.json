@@ -1,0 +1,83 @@
+{
+  "date": "2026-10-23",
+  "synthetic_only": true,
+  "full_product_complete": false,
+  "scope": "Production KDBX4.1 creation, cancellation, normal open and continued management/save",
+  "validation": {
+    "foundation": {
+      "exit_code": 0,
+      "log": "target/new-vault-foundation.log",
+      "scope": "complete suite before final initialization of seven optional metadata clocks; final clock change independently validated and codec production-creation test rerun"
+    },
+    "core_local_write_tests": 49,
+    "kdbx_local_write_tests": 50,
+    "native_local_product_tests": 5,
+    "flutter_widgets": 24,
+    "flutter_analysis": "passed",
+    "release_build_signature_and_resource_isolation": "passed",
+    "independent_creation_management": {
+      "synthetic_only": true,
+      "engine": {
+        "engine": "KeePassLib 2.61.1",
+        "sdk": "10.0.401",
+        "source_archive_sha256": "711bd9ec7076661678469e51bae876debac07a08c32f1b1c6b3b8fe5e761c13a",
+        "upstream_cs_sources": "verified unchanged",
+        "headless_adaptation": "see foundation/interop/keepass/README.md",
+        "synthetic_in_memory_4_1_save_load": "passed",
+        "comparator_negative_mutations": 9,
+        "packaged_client_or_full_interoperability_gate": "not performed"
+      },
+      "case_count": 4,
+      "cases": [
+        {
+          "credentials": "password",
+          "source_sha256": "b1547d3ec0770f0b9fda0257b5c3586ed8e03fbf4fcca940f6d3550147c3a5df",
+          "empty_real_cost_new_vault": "passed",
+          "official_keepass_argon2id_64m_3_2_parameters": "passed",
+          "continued_groups_entries_recovery_save_independent_resave": "passed",
+          "keepassxc_empty_and_continued_management": "passed",
+          "native_cancel_lock_and_no_overwrite": "passed"
+        },
+        {
+          "credentials": "combo",
+          "source_sha256": "775e3292c25dfd29a8879544f270ac63c912b1d502d1d10f83ef28665c2fb8a7",
+          "empty_real_cost_new_vault": "passed",
+          "official_keepass_argon2id_64m_3_2_parameters": "passed",
+          "continued_groups_entries_recovery_save_independent_resave": "passed",
+          "keepassxc_empty_and_continued_management": "passed",
+          "native_cancel_lock_and_no_overwrite": "passed"
+        },
+        {
+          "credentials": "keyfile",
+          "source_sha256": "a1ef2a61d83ea5c970c8e2fed736fef113d49b6c3c264d1c632717d604fd17f2",
+          "empty_real_cost_new_vault": "passed",
+          "official_keepass_argon2id_64m_3_2_parameters": "passed",
+          "continued_groups_entries_recovery_save_independent_resave": "passed",
+          "keepassxc_empty_and_continued_management": "passed",
+          "native_cancel_lock_and_no_overwrite": "passed"
+        },
+        {
+          "credentials": "empty-combo",
+          "source_sha256": "7a8ec274657b0ea873f579ee6aa3ac33b278827b0f546c5a0b066b1b5d57cc1b",
+          "empty_real_cost_new_vault": "passed",
+          "official_keepass_argon2id_64m_3_2_parameters": "passed",
+          "continued_groups_entries_recovery_save_independent_resave": "passed",
+          "keepassxc_empty_and_continued_management": "passed",
+          "native_cancel_lock_and_no_overwrite": "passed"
+        }
+      ],
+      "storage_sigkill_points": 48,
+      "scope": "Production new-vault Core/Native/Swift, actual production KDF and independent clients; injected scope backend, no GUI or actual sandbox proof",
+      "limits": [
+        "SIGKILL points cover existing byte transactions, not Native pending-request persistence",
+        "Actual GUI/sandbox and physical power-loss acceptance separate"
+      ]
+    }
+  },
+  "not_verified": [
+    "Actual new-vault GUI and App Sandbox complete workflow",
+    "Physical power loss",
+    "Complete A/B/C/D and all ten acceptance criteria"
+  ],
+  "user_vault_window_clipboard_access": false
+}

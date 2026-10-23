@@ -275,6 +275,23 @@ uint32_t kl_group_entries_page(uint64_t host, KlSessionToken token, const uint8_
  */
 uint32_t kl_local_mutate(uint64_t host, uint64_t context, KlLocalScope recovery, const uint8_t *json, size_t json_len);
 
+/* Local ABI1 new KDBX4.1 vault. Begin BEFORE async dispatch captures generation
+ * and a one-use cancellation ticket; max64 pending requests. No secrets retained
+ * by a request. Out request is zero on errors. Credentials never configure KDF:
+ * production Argon2id v1.3,64MiB,3 passes,2 lanes; AES256/GZip/ChaCha20 inner.
+ * create uses authorized create-no-replace + complete encrypted verification.
+ * It does not publish a session; open the resulting file through normal source
+ * authorization.15 means a file may exist; explicitly recover/check, don't retry
+ * overwrite. cancel/close do not wait for KDF or bulk IO; namespace publication
+ * and late completion respect their cancellation and host lock/shutdown.
+ */
+uint32_t kl_local_new_begin(uint64_t host, uint64_t *out_request);
+uint32_t kl_local_new_create(uint64_t host, uint64_t request, KlLocalScope destination,
+    const uint8_t *name, size_t name_len, const uint8_t *title, size_t title_len,
+    const uint8_t *password, size_t password_len, const uint8_t *keyfile, size_t keyfile_len, uint32_t flags);
+uint32_t kl_local_new_cancel(uint64_t host, uint64_t request);
+uint32_t kl_local_new_close(uint64_t host, uint64_t request);
+
 /* Optional copy extension1, enabled only with copy-product. version is0 in
  * reader and local-only archives. Existing main ABI6/local ABI1 unchanged.
  * All inputs use local scope/credential bounds; out context/state zero on errors.

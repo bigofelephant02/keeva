@@ -46,6 +46,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   List<Map<String, dynamic>> groups = [];
   List<TextEditingController> structureControllers = [];
   bool dirty = false, authorized = false, editing = false, leaving = false;
+  bool creatingVault = false;
   TextEditingController? editorController, editorNameController;
   BuildContext? editorContext;
   bool busy = false, syncing = false, usePassword = true, loadingDetail = false;
@@ -66,7 +67,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       if (call.method == 'sourceChanging' && mounted) {
         if (call.arguments is String)
           sourceSelection = call.arguments as String;
-        dismissEditor();
+        if (!creatingVault) dismissEditor();
         setState(() {
           clearView();
           name = null;
@@ -82,6 +83,10 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         return null;
       }
       if (call.method == 'requestClose') return await mayLeave();
+      if (call.method == 'newRequested') {
+        await newVault();
+        return null;
+      }
       if (call.method == 'saveRequested') {
         await save();
         return null;
@@ -259,7 +264,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> unlockWithRecovery() async {
+  Future<void> unlockWithRecovery({String? suppliedSecret}) async {
     final opened = operation;
     bool restore = false;
     if (recovery == 1 || recovery == 3) {
@@ -318,7 +323,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         restore = true;
       }
     }
-    final started = ++operation, secret = password.text;
+    final started = ++operation, secret = suppliedSecret ?? password.text;
     password.clear();
     setState(() {
       busy = true;
@@ -825,6 +830,291 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> newVault() async {
+    if (busy || editing || creatingVault || !await mayLeave() || !mounted)
+      return;
+    final started = ++operation;
+    final title = TextEditingController(text: '我的密码库'),
+        secret = TextEditingController(),
+        confirmation = TextEditingController();
+    final controllers = [title, secret, confirmation];
+    structureControllers = controllers;
+    creatingVault = true;
+    editing = true;
+    bool saving = false, withPassword = true, hidden = true, needsCheck = false;
+    String? chosenKeyfile, dialogError;
+    Map<String, dynamic>? created;
+    final route = DialogRoute<Map<String, dynamic>>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialog) {
+        editorContext = dialog;
+        return StatefulBuilder(
+          builder: (dialog, update) {
+            Future<void> submit({bool check = false}) async {
+              if (title.text.trim().isEmpty) {
+                update(() => dialogError = '请输入密码库名称');
+                return;
+              }
+              if (utf8.encode(title.text).length > 4096) {
+                update(() => dialogError = '名称过长，请缩短后重试');
+                return;
+              }
+              if (!withPassword && chosenKeyfile == null) {
+                update(() => dialogError = '请设置主密码或选择密钥文件');
+                return;
+              }
+              if (withPassword &&
+                  (secret.text != confirmation.text ||
+                      (secret.text.isEmpty && chosenKeyfile == null))) {
+                update(
+                  () => dialogError = secret.text.isEmpty
+                      ? '请输入主密码'
+                      : '两次输入的密码不一致',
+                );
+                return;
+              }
+              final entered = secret.text;
+              update(() {
+                saving = true;
+                dialogError = null;
+              });
+              try {
+                final result = await coreChannel
+                    .invokeMapMethod<String, dynamic>(
+                      check ? 'recoverCreation' : 'createVault',
+                      {
+                        'selection': sourceSelection,
+                        'name': title.text,
+                        if (withPassword) 'password': entered,
+                        'useKeyfile': chosenKeyfile != null,
+                      },
+                    );
+                if (!mounted || started != operation || !dialog.mounted) return;
+                if (result == null) {
+                  update(() => saving = false);
+                  return;
+                }
+                for (final controller in controllers) {
+                  controller.clear();
+                }
+                Navigator.pop(dialog, {
+                  ...result,
+                  'entered': entered,
+                  'withPassword': withPassword,
+                });
+              } on PlatformException catch (e) {
+                if (mounted && started == operation && dialog.mounted)
+                  update(() {
+                    saving = false;
+                    needsCheck = e.code == 'core_14' || e.code == 'core_15';
+                    dialogError = needsCheck
+                        ? '创建结果尚未确认。请检查文件后再继续，现有文件不会被覆盖。'
+                        : (e.message ?? '无法创建密码库，请重试');
+                  });
+              }
+            }
+
+            return AlertDialog(
+              title: const Text('新建密码库'),
+              content: SizedBox(
+                width: 440,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('设置解锁方式，再选择保存位置。请妥善保管主密码和密钥文件。'),
+                      const SizedBox(height: 20),
+                      TextField(
+                        key: const Key('vault-name'),
+                        controller: title,
+                        enabled: !saving,
+                        autofocus: true,
+                        decoration: const InputDecoration(
+                          labelText: '密码库名称',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('使用主密码'),
+                        value: withPassword,
+                        onChanged: saving
+                            ? null
+                            : (value) => update(() {
+                                withPassword = value!;
+                                secret.clear();
+                                confirmation.clear();
+                              }),
+                      ),
+                      if (withPassword) ...[
+                        TextField(
+                          key: const Key('vault-password'),
+                          controller: secret,
+                          enabled: !saving,
+                          obscureText: hidden,
+                          enableSuggestions: false,
+                          autocorrect: false,
+                          decoration: InputDecoration(
+                            labelText: '主密码',
+                            border: const OutlineInputBorder(),
+                            suffixIcon: IconButton(
+                              tooltip: hidden ? '显示密码' : '隐藏密码',
+                              onPressed: saving
+                                  ? null
+                                  : () => update(() => hidden = !hidden),
+                              icon: Icon(
+                                hidden
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        TextField(
+                          key: const Key('vault-confirmation'),
+                          controller: confirmation,
+                          enabled: !saving,
+                          obscureText: true,
+                          enableSuggestions: false,
+                          autocorrect: false,
+                          decoration: const InputDecoration(
+                            labelText: '确认主密码',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              chosenKeyfile ?? '未选择密钥文件',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: saving
+                                ? null
+                                : () async {
+                                    try {
+                                      final name = await coreChannel
+                                          .invokeMethod<String>(
+                                            'selectCreationKeyfile',
+                                          );
+                                      if (mounted &&
+                                          started == operation &&
+                                          dialog.mounted &&
+                                          name != null)
+                                        update(() => chosenKeyfile = name);
+                                    } on PlatformException catch (e) {
+                                      if (mounted &&
+                                          started == operation &&
+                                          dialog.mounted)
+                                        update(() => dialogError = e.message);
+                                    }
+                                  },
+                            child: const Text('选择密钥文件'),
+                          ),
+                          if (chosenKeyfile != null)
+                            IconButton(
+                              tooltip: '移除密钥文件',
+                              onPressed: saving
+                                  ? null
+                                  : () async {
+                                      await coreChannel.invokeMethod<void>(
+                                        'clearCreationKeyfile',
+                                      );
+                                      if (mounted &&
+                                          started == operation &&
+                                          dialog.mounted)
+                                        update(() => chosenKeyfile = null);
+                                    },
+                              icon: const Icon(Icons.close),
+                            ),
+                        ],
+                      ),
+                      if (dialogError != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: Text(
+                            dialogError!,
+                            key: const Key('new-vault-error'),
+                            style: TextStyle(
+                              color: Theme.of(dialog).colorScheme.error,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: saving
+                      ? null
+                      : () {
+                          for (final c in controllers) {
+                            c.clear();
+                          }
+                          Navigator.pop(dialog);
+                        },
+                  child: const Text('取消'),
+                ),
+                if (needsCheck)
+                  TextButton(
+                    key: const Key('check-created-vault'),
+                    onPressed: saving ? null : () => submit(check: true),
+                    child: const Text('检查并打开'),
+                  ),
+                FilledButton(
+                  key: const Key('create-vault'),
+                  onPressed: saving || needsCheck ? null : submit,
+                  child: Text(saving ? '正在创建…' : '选择位置并创建'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+    try {
+      created = await Navigator.of(context).push(route);
+      await route.completed;
+    } finally {
+      editorContext = null;
+      structureControllers = [];
+      for (final controller in controllers) {
+        controller.clear();
+        controller.dispose();
+      }
+      try {
+        await coreChannel.invokeMethod<void>('cancelCreate');
+      } on PlatformException {
+        /* Native disposal also revokes the request. */
+      }
+      creatingVault = false;
+      if (mounted) {
+        setState(() => editing = false);
+      } else {
+        editing = false;
+      }
+    }
+    if (!mounted || started != operation || created == null) return;
+    setState(() {
+      clearView();
+      name = created!['name'] as String;
+      sourceSelection = created['selection'] as String;
+      keyfile = (created['keyfile'] as String?)?.isNotEmpty == true
+          ? created['keyfile'] as String
+          : null;
+      usePassword = created['withPassword'] as bool;
+      error = null;
+    });
+    await unlockWithRecovery(suppliedSecret: created['entered'] as String);
+  }
+
   Future<void> loadGroups({bool more = false}) async {
     final current = token, started = operation, request = ++groupRequest;
     if (current == null) return;
@@ -1138,6 +1428,9 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     final unlocked = token != null;
     return CallbackShortcuts(
       bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyN, meta: true): () {
+          unawaited(newVault());
+        },
         const SingleActivator(LogicalKeyboardKey.keyS, meta: true): () {
           if (!editing && !leaving) unawaited(save());
         },
@@ -1165,6 +1458,12 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
             appBar: AppBar(
               title: Text('${name ?? 'Keeplune · 月匣'}${dirty ? ' · 未保存' : ''}'),
               actions: [
+                IconButton(
+                  key: const Key('new-vault'),
+                  tooltip: '新建密码库',
+                  onPressed: busy || editing ? null : newVault,
+                  icon: const Icon(Icons.note_add_outlined),
+                ),
                 if (unlocked && token?['editable'] == true)
                   TextButton.icon(
                     key: const Key('new-entry'),
@@ -1426,7 +1725,19 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                   ),
                                   const SizedBox(height: 12),
                                   if (name == null)
-                                    const Text('打开本地密码库，查看和使用你的凭据。')
+                                    Column(
+                                      children: [
+                                        const Text('创建密码库，或打开已有的本地密码库。'),
+                                        const SizedBox(height: 20),
+                                        FilledButton.icon(
+                                          onPressed: busy || editing
+                                              ? null
+                                              : newVault,
+                                          icon: const Icon(Icons.add),
+                                          label: const Text('新建密码库'),
+                                        ),
+                                      ],
+                                    )
                                   else ...[
                                     Text(name!, maxLines: 2),
                                     const SizedBox(height: 20),

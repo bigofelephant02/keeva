@@ -7,6 +7,9 @@ pub mod save;
 #[cfg(feature = "copy-upgrade")]
 pub mod copy_upgrade;
 
+#[cfg(feature = "local-write")]
+pub mod creation;
+
 mod admission;
 mod byte_budget;
 mod cache_budget;

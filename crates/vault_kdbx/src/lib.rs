@@ -15,11 +15,15 @@ pub use session_codec::EditableKdbxCodec;
 mod copy_upgrade;
 #[cfg(feature = "copy-upgrade")]
 pub use copy_upgrade::UpgradeCopyCodec;
+#[cfg(feature = "local-write")]
+mod creation;
 mod keyfile;
 mod parse_budget;
 mod payload;
 mod preflight;
 mod resident;
+#[cfg(feature = "local-write")]
+pub use creation::NewKdbxVault;
 mod structure;
 mod work_budget;
 

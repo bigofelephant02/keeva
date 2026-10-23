@@ -12,6 +12,10 @@ class SyntheticCore {
   bool failMutation = false;
   Completer<Object?>? mutationCompletion;
   int mutations = 0;
+  int creates = 0, unlocks = 0, creationChecks = 0;
+  bool uncertainCreation = false;
+  Map<dynamic, dynamic>? creationArguments, unlockArguments;
+  Completer<Object?>? creationCompletion;
   String? lastGroup;
   final List<Map<String, dynamic>> groupItems = [
     {
@@ -34,6 +38,8 @@ class SyntheticCore {
         if (opens > 1 && openCompletion != null) return openCompletion!.future;
         return {'name': 'synthetic.kdbx', 'selection': expectedSource};
       case 'unlock':
+        unlocks++;
+        unlockArguments = args;
         expect(args['selection'] == expectedSource, isTrue);
         return {
           'handle': 1,
@@ -41,6 +47,36 @@ class SyntheticCore {
           'editable': true,
           'selection': expectedSource,
         };
+      case 'selectCreationKeyfile':
+        return 'synthetic.keyx';
+      case 'createVault':
+        creates++;
+        creationArguments = args;
+        if (creationCompletion != null) return creationCompletion!.future;
+        if (uncertainCreation)
+          throw PlatformException(code: 'core_15', message: '创建未确认');
+        expectedSource = 'created-source';
+        authorized = true;
+        dirty = false;
+        await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .handlePlatformMessage(
+              coreChannel.name,
+              const StandardMethodCodec().encodeMethodCall(
+                MethodCall('sourceChanging', expectedSource),
+              ),
+              (_) {},
+            );
+        return {
+          'name': 'created.kdbx',
+          'selection': expectedSource,
+          'keyfile': args['useKeyfile'] == true ? 'synthetic.keyx' : '',
+        };
+      case 'recoverCreation':
+        creationChecks++;
+        expectedSource = 'created-source';
+        authorized = true;
+        dirty = false;
+        return {'name': 'created.kdbx', 'selection': expectedSource};
       case 'writeStatus':
         return jsonEncode({'epoch': 1});
       case 'editingState':
@@ -470,4 +506,137 @@ void main() {
     expect(find.text('Synthetic renamed'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+  testWidgets(
+    'new vault confirms credentials, switches source and unlocks without persisting password',
+    (tester) async {
+      final core = SyntheticCore();
+      await prepare(tester, core);
+      await tester.tap(find.byKey(const Key('new-vault')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('vault-password')),
+        'synthetic-created-secret',
+      );
+      await tester.enterText(
+        find.byKey(const Key('vault-confirmation')),
+        'synthetic-created-secret',
+      );
+      await tester.tap(find.byKey(const Key('create-vault')));
+      await tester.pumpAndSettle();
+      expect(core.creates, 1);
+      expect(core.unlocks, 2);
+      expect(find.text('created.kdbx'), findsOneWidget);
+      expect(find.byKey(const Key('vault-password')), findsNothing);
+      expect(find.textContaining('· 未保存'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+  testWidgets('mismatched new master passwords do not create a file', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('new-vault')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('vault-password')),
+      'synthetic-one',
+    );
+    await tester.enterText(
+      find.byKey(const Key('vault-confirmation')),
+      'synthetic-two',
+    );
+    await tester.tap(find.byKey(const Key('create-vault')));
+    await tester.pumpAndSettle();
+    expect(core.creates, 0);
+    expect(find.text('两次输入的密码不一致'), findsOneWidget);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(find.text('synthetic.kdbx'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets(
+    'uncertain creation offers an explicit check instead of retrying file creation',
+    (tester) async {
+      final core = SyntheticCore()..uncertainCreation = true;
+      await prepare(tester, core);
+      await tester.tap(find.byKey(const Key('new-vault')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('vault-password')),
+        'synthetic-check',
+      );
+      await tester.enterText(
+        find.byKey(const Key('vault-confirmation')),
+        'synthetic-check',
+      );
+      await tester.tap(find.byKey(const Key('create-vault')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('check-created-vault')));
+      await tester.pumpAndSettle();
+      expect(core.creates, 1);
+      expect(core.creationChecks, 1);
+      expect(core.unlocks, 2);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+  testWidgets(
+    'keyfile-only creation and unlock omit password instead of sending empty password',
+    (tester) async {
+      final core = SyntheticCore();
+      await prepare(tester, core);
+      await tester.tap(find.byKey(const Key('new-vault')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('选择密钥文件'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('使用主密码'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('create-vault')));
+      await tester.pumpAndSettle();
+      expect(core.creationArguments!.containsKey('password'), isFalse);
+      expect(core.creationArguments!['useKeyfile'], isTrue);
+      expect(core.unlockArguments!.containsKey('password'), isFalse);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+  testWidgets(
+    'lock clears creation credentials and a late completion cannot reopen the vault',
+    (tester) async {
+      final core = SyntheticCore()..creationCompletion = Completer<Object?>();
+      await prepare(tester, core);
+      await tester.tap(find.byKey(const Key('new-vault')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('vault-password')),
+        'synthetic-pending',
+      );
+      await tester.enterText(
+        find.byKey(const Key('vault-confirmation')),
+        'synthetic-pending',
+      );
+      final controller = tester
+          .widget<TextField>(find.byKey(const Key('vault-password')))
+          .controller!;
+      await tester.tap(find.byKey(const Key('create-vault')));
+      await tester.pump();
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(
+            coreChannel.name,
+            const StandardMethodCodec().encodeMethodCall(
+              const MethodCall('locked'),
+            ),
+            (_) {},
+          );
+      await tester.pump();
+      expect(controller.text.isEmpty, isTrue);
+      core.creationCompletion!.complete({
+        'name': 'late.kdbx',
+        'selection': 'late-source',
+      });
+      await tester.pumpAndSettle();
+      expect(core.unlocks, 1);
+      expect(find.text('late.kdbx'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 }
