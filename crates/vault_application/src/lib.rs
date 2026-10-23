@@ -11,6 +11,7 @@ pub mod copy_upgrade;
 pub mod creation;
 
 mod admission;
+pub mod attachments;
 mod byte_budget;
 mod cache_budget;
 pub mod events;
@@ -43,6 +44,18 @@ pub struct StagedEdit {
 }
 
 pub trait VaultDocument: Send {
+    fn attachments(
+        &self,
+        _id: &str,
+        _offset: u64,
+        _limit: u32,
+    ) -> Result<(u64, Vec<vault_domain::AttachmentSummary>), CoreError> {
+        Err(CoreError::UnsupportedFormat)
+    }
+    fn attachment_bytes(&self, _id: &str, _name: &str) -> Result<&[u8], CoreError> {
+        Err(CoreError::UnsupportedFormat)
+    }
+
     fn groups(
         &self,
         _offset: u64,

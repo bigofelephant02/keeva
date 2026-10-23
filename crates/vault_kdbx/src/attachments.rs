@@ -1,0 +1,312 @@
+//! Attachment metadata/read ports and independently staged, history-bearing edits.
+use super::*;
+use vault_domain::AttachmentSummary;
+#[cfg(feature = "local-write")]
+use vault_domain::VaultMutation;
+pub(super) fn page(
+    document: &KdbxDocument,
+    id: &str,
+    offset: u64,
+    limit: u32,
+) -> Result<(u64, Vec<AttachmentSummary>), CoreError> {
+    let entry = document.selected_entry(id)?;
+    let count = entry.attachments().count();
+    if count > 1024 {
+        return Err(CoreError::ResourceLimit);
+    }
+    let charge = entry
+        .attachments_named()
+        .try_fold(65536usize, |n, (name, _)| {
+            n.checked_add(256)
+                .and_then(|n| name.len().checked_mul(4).and_then(|m| n.checked_add(m)))
+                .ok_or(CoreError::ResourceLimit)
+        })?;
+    let _lease = resident::shared().reserve(charge)?;
+    // Metadata only, bounded by the existing binary/name schema limits.
+    let mut items: Vec<_> = entry
+        .attachments_named()
+        .map(|(name, binary)| {
+            if name.len() > 4096 {
+                return Err(CoreError::ResourceLimit);
+            }
+            Ok(AttachmentSummary {
+                name: name.to_owned(),
+                bytes: binary.data.get().len() as u64,
+            })
+        })
+        .collect::<Result<_, _>>()?;
+    items.sort_by(|a, b| a.name.cmp(&b.name));
+    let total = items.len() as u64;
+    let selected = items
+        .into_iter()
+        .skip(usize::try_from(offset).unwrap_or(usize::MAX))
+        .take(limit as usize)
+        .collect();
+    Ok((total, selected))
+}
+#[cfg(feature = "local-write")]
+pub(super) fn fee(
+    document: &KdbxDocument,
+    mutation: &VaultMutation<'_>,
+) -> Result<usize, CoreError> {
+    let (id, name, data) = match mutation {
+        VaultMutation::AddAttachment { id, name, data, .. } => (*id, *name, Some(*data)),
+        VaultMutation::RemoveAttachment { id, name, .. } => (*id, *name, None),
+        _ => return Ok(0),
+    };
+    let entry = document.selected_entry(id)?;
+    let existing = entry.attachment_data_by_name(name).is_some();
+    if let Some(data) = data {
+        if name.is_empty()
+            || name.len() > 255
+            || name
+                .chars()
+                .any(|c| c.is_control() || c == '/' || c == '\\')
+            || name == "."
+            || name == ".."
+        {
+            return Err(CoreError::InvalidArgument);
+        }
+        if existing {
+            return Err(CoreError::Conflict);
+        }
+        let total =
+            document
+                .database
+                .iter_all_attachments()
+                .try_fold(data.len(), |n, binary| {
+                    n.checked_add(binary.data.get().len())
+                        .ok_or(CoreError::ResourceLimit)
+                })?;
+        if data.len() > vault_application::attachments::MAX_ATTACHMENT_BYTES
+            || total > payload::MAX_BINARY_BYTES
+            || document.database.num_attachments() >= 1024
+        {
+            return Err(CoreError::ResourceLimit);
+        }
+    } else if !existing {
+        return Err(CoreError::NotFound);
+    }
+    entry
+        .attachment_edit_allocation_charge(name.len(), data.map_or(0, <[u8]>::len))
+        .ok_or(CoreError::ResourceLimit)
+}
+#[cfg(feature = "local-write")]
+pub(super) fn apply(database: &mut Database, mutation: VaultMutation<'_>) -> Result<(), CoreError> {
+    let (id, name, data) = match mutation {
+        VaultMutation::AddAttachment { id, name, data, .. } => (id, name, Some(data)),
+        VaultMutation::RemoveAttachment { id, name, .. } => (id, name, None),
+        _ => return Err(CoreError::InvalidArgument),
+    };
+    let id = EntryId::from_uuid(id.parse().map_err(|_| CoreError::InvalidArgument)?);
+    if !database.change_entry_attachment(id, name, data) {
+        return Err(CoreError::Conflict);
+    }
+    Ok(())
+}
+
+#[cfg(all(test, feature = "local-write"))]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+    fn open(bytes: &[u8]) -> KdbxDocument {
+        let credentials = UnlockCredentials {
+            password: Some("synthetic attachment only"),
+            keyfile: None,
+        };
+        let key = session_codec::SessionKey::new(&credentials).unwrap();
+        let mut doc = decode_document(bytes, credentials).unwrap();
+        doc.session_key = Some(key);
+        doc
+    }
+    fn fixture() -> (KdbxDocument, String) {
+        let mut db = Database::new();
+        db.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
+        let id = {
+            let mut group = db.root_mut();
+            let mut entry = group.add_entry();
+            entry.set_protected("Password", "synthetic secret");
+            entry.add_attachment("old.bin", Value::Unprotected(vec![7, 0, 255]));
+            entry.id().uuid().to_string()
+        };
+        let mut bytes = Vec::new();
+        db.save(
+            &mut bytes,
+            DatabaseKey::new().with_password("synthetic attachment only"),
+        )
+        .unwrap();
+        (open(&bytes), id)
+    }
+    fn changed(doc: &KdbxDocument, command: VaultMutation<'_>) -> KdbxDocument {
+        open(&structure::stage(doc, command).unwrap().encrypted)
+    }
+    #[test]
+    fn add_remove_and_history_restore_preserve_binary_bytes_protection_and_previous_model() {
+        let (original, id) = fixture();
+        let added = changed(
+            &original,
+            VaultMutation::AddAttachment {
+                id: &id,
+                name: "new.bin",
+                data: &[9, 0, 253],
+                revision: 0,
+            },
+        );
+        assert_eq!(original.attachments(&id, 0, 100).unwrap().0, 1);
+        assert_eq!(
+            added.attachment_bytes(&id, "new.bin").unwrap(),
+            &[9, 0, 253]
+        );
+        assert!(
+            added
+                .selected_entry(&id)
+                .unwrap()
+                .attachment_data_by_name("new.bin")
+                .unwrap()
+                .is_protected()
+        );
+        let removed = changed(
+            &added,
+            VaultMutation::RemoveAttachment {
+                id: &id,
+                name: "old.bin",
+                revision: 1,
+            },
+        );
+        assert!(matches!(
+            removed.attachment_bytes(&id, "old.bin"),
+            Err(CoreError::NotFound)
+        ));
+        assert_eq!(removed.database.num_attachments(), 2);
+        assert_eq!(
+            removed
+                .selected_entry(&id)
+                .unwrap()
+                .historical(1)
+                .unwrap()
+                .attachment_data_by_name("old.bin")
+                .unwrap()
+                .get(),
+            &[7, 0, 255]
+        );
+        let restored = changed(
+            &removed,
+            VaultMutation::RestoreHistory {
+                id: &id,
+                index: 0,
+                revision: 2,
+            },
+        );
+        assert_eq!(
+            restored.attachment_bytes(&id, "old.bin").unwrap(),
+            &[7, 0, 255]
+        );
+        assert_eq!(restored.history_page(&id, 0, 100).unwrap().0, 3);
+        assert_eq!(restored.database.num_attachments(), 2);
+    }
+    #[test]
+    fn empty_binary_is_valid_but_duplicate_unsafe_names_and_oversize_are_refused_without_changes() {
+        let (doc, id) = fixture();
+        let empty = changed(
+            &doc,
+            VaultMutation::AddAttachment {
+                id: &id,
+                name: "empty.bin",
+                data: &[],
+                revision: 0,
+            },
+        );
+        assert!(empty.attachment_bytes(&id, "empty.bin").unwrap().is_empty());
+        assert!(matches!(
+            structure::stage(
+                &doc,
+                VaultMutation::AddAttachment {
+                    id: &id,
+                    name: "old.bin",
+                    data: &[1],
+                    revision: 0
+                }
+            ),
+            Err(CoreError::Conflict)
+        ));
+        for name in ["../outside", ".", "..", "", "bad\\name", "bad\nname"] {
+            assert!(matches!(
+                structure::stage(
+                    &doc,
+                    VaultMutation::AddAttachment {
+                        id: &id,
+                        name,
+                        data: &[],
+                        revision: 0
+                    }
+                ),
+                Err(CoreError::InvalidArgument)
+            ));
+        }
+        assert!(matches!(
+            structure::stage(
+                &doc,
+                VaultMutation::RemoveAttachment {
+                    id: &id,
+                    name: "absent",
+                    revision: 0
+                }
+            ),
+            Err(CoreError::NotFound)
+        ));
+        let too_big = vec![0; vault_application::attachments::MAX_ATTACHMENT_BYTES + 1];
+        assert!(matches!(
+            structure::stage(
+                &doc,
+                VaultMutation::AddAttachment {
+                    id: &id,
+                    name: "oversize.bin",
+                    data: &too_big,
+                    revision: 0
+                }
+            ),
+            Err(CoreError::ResourceLimit)
+        ));
+        assert_eq!(doc.attachments(&id, 0, 100).unwrap().0, 1);
+    }
+    #[test]
+    fn prospective_binary_and_history_reservation_refuses_before_any_model_copy() {
+        let (doc, id) = fixture();
+        let encoded = session_codec::encode(&doc).unwrap();
+        let credentials = UnlockCredentials {
+            password: Some("synthetic attachment only"),
+            keyfile: None,
+        };
+        let pool = Arc::new(resident::Budget::new(256 * 1024, 256 * 1024));
+        let key = session_codec::SessionKey::new(&credentials).unwrap();
+        let mut doc = decode_document_with_budget(&encoded, credentials, pool.clone()).unwrap();
+        doc.session_key = Some(key);
+        let blocker = pool.reserve(256 * 1024 - doc._resident.charged()).unwrap();
+        assert!(matches!(
+            structure::stage(
+                &doc,
+                VaultMutation::AddAttachment {
+                    id: &id,
+                    name: "new.bin",
+                    data: &[1, 2],
+                    revision: 0
+                }
+            ),
+            Err(CoreError::ResourceLimit)
+        ));
+        assert_eq!(doc.attachments(&id, 0, 100).unwrap().0, 1);
+        drop(blocker);
+        assert!(
+            structure::stage(
+                &doc,
+                VaultMutation::AddAttachment {
+                    id: &id,
+                    name: "new.bin",
+                    data: &[1, 2],
+                    revision: 0
+                }
+            )
+            .is_ok()
+        );
+    }
+}

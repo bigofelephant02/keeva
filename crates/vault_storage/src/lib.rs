@@ -5,6 +5,8 @@
 pub mod fixture;
 
 #[cfg(all(unix, feature = "authorized-storage"))]
+pub mod attachment;
+#[cfg(all(unix, feature = "authorized-storage"))]
 pub mod authorized;
 #[cfg(all(unix, feature = "copy-upgrade"))]
 pub mod copy_upgrade;

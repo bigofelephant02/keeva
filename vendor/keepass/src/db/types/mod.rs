@@ -594,13 +594,24 @@ impl Database {
     /// Caller prepays history_restore_allocation_charge before invoking this.
     #[cfg(feature = "save_kdbx4")]
     pub fn restore_entry_history(&mut self, id: EntryId, index: usize) -> bool {
-        let selected = match self.entries.get(&id).and_then(|e| e.history.as_ref()).and_then(|h| h.entries.get(index)) {
+        let selected = match self
+            .entries
+            .get(&id)
+            .and_then(|e| e.history.as_ref())
+            .and_then(|h| h.entries.get(index))
+        {
             Some(entry) if entry.id == id && entry.history.is_none() => entry,
             _ => return false,
         };
-        let usage = match selected.times.usage_count.unwrap_or(0).checked_add(1) { Some(value) => value, None => return false };
+        let usage = match selected.times.usage_count.unwrap_or(0).checked_add(1) {
+            Some(value) => value,
+            None => return false,
+        };
         let mut restored = selected.clone();
-        let current = match self.entries.get_mut(&id) { Some(entry) => entry, None => return false };
+        let current = match self.entries.get_mut(&id) {
+            Some(entry) => entry,
+            None => return false,
+        };
         let history = current.history.take();
         let previous = current.clone();
         restored.parent = current.parent;
@@ -611,21 +622,83 @@ impl Database {
         restored.times.last_access = now;
         restored.times.usage_count = Some(usage);
         restored.history = history;
-        restored.history.get_or_insert_default().append_entry(previous);
+        restored
+            .history
+            .get_or_insert_default()
+            .append_entry(previous);
         self.entries.insert(id, restored);
-        for attachment in self.attachments.values_mut() { attachment.entries.retain(|(entry, _)| *entry != id); }
-        for icon in self.custom_icons.values_mut() { icon.entries.retain(|(entry, _)| *entry != id); }
+        self.rebuild_entry_resource_references(id);
+        true
+    }
+
+    #[cfg(feature = "save_kdbx4")]
+    fn rebuild_entry_resource_references(&mut self, id: EntryId) {
+        for attachment in self.attachments.values_mut() {
+            attachment.entries.retain(|(entry, _)| *entry != id);
+        }
+        for icon in self.custom_icons.values_mut() {
+            icon.entries.retain(|(entry, _)| *entry != id);
+        }
         if let Some(entry) = self.entries.get(&id) {
-            let versions = std::iter::once((None, entry)).chain(entry.history.iter().flat_map(|h| h.entries.iter().enumerate()).map(|(i,e)| (Some(i),e)));
+            let versions = std::iter::once((None, entry)).chain(
+                entry
+                    .history
+                    .iter()
+                    .flat_map(|h| h.entries.iter().enumerate())
+                    .map(|(i, e)| (Some(i), e)),
+            );
             for (index, version) in versions {
                 for attachment in version.attachments.values() {
-                    if let Some(binary) = self.attachments.get_mut(attachment) { binary.entries.insert((id,index)); }
+                    if let Some(binary) = self.attachments.get_mut(attachment) {
+                        binary.entries.insert((id, index));
+                    }
                 }
                 if let Some(Icon::Custom(icon)) = version.icon {
-                    if let Some(icon) = self.custom_icons.get_mut(&icon) { icon.entries.insert((id,index)); }
+                    if let Some(icon) = self.custom_icons.get_mut(&icon) {
+                        icon.entries.insert((id, index));
+                    }
                 }
             }
         }
+    }
+    /// Caller prepays the snapshot, input binary, bucket growth and ref rebuild.
+    /// Existing binary pool contents remain referenced by the new history record.
+    #[cfg(feature = "save_kdbx4")]
+    pub fn change_entry_attachment(
+        &mut self,
+        id: EntryId,
+        name: &str,
+        data: Option<&[u8]>,
+    ) -> bool {
+        let current = match self.entries.get_mut(&id) {
+            Some(entry) => entry,
+            None => return false,
+        };
+        if current.attachments.contains_key(name) == data.is_some() {
+            return false;
+        }
+        let history = current.history.take();
+        let previous = current.clone();
+        current.history = history;
+        current
+            .history
+            .get_or_insert_default()
+            .append_entry(previous);
+        current.times.last_modification = Some(Times::now());
+        if let Some(data) = data {
+            self.entry_mut(id)
+                .expect("validated entry")
+                .add_attachment(name, Value::protected(data.to_vec()));
+        } else {
+            // Do not call upstream removal: parsed reverse sets can be empty and
+            // the binary must survive in the just-appended historic snapshot.
+            self.entries
+                .get_mut(&id)
+                .expect("validated entry")
+                .attachments
+                .remove(name);
+        }
+        self.rebuild_entry_resource_references(id);
         true
     }
 }

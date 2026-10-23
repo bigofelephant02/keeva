@@ -82,6 +82,7 @@ pub(super) fn stage(
     if document.session_key.is_none() {
         return Err(CoreError::UnsupportedFormat);
     }
+    let attachment_fee = attachments::fee(document, &mutation)?;
     let history_fee = if let VaultMutation::RestoreHistory { id, index, .. } = &mutation {
         document
             .selected_entry(id)?
@@ -93,6 +94,10 @@ pub(super) fn stage(
         0
     };
     let (target, input_bytes) = match &mutation {
+        VaultMutation::AddAttachment { id, name, .. }
+        | VaultMutation::RemoveAttachment { id, name, .. } => {
+            (document.database.root().id(), id.len() + name.len())
+        }
         VaultMutation::RestoreHistory { id, .. } => (document.database.root().id(), id.len()),
         VaultMutation::TrashEntry { id }
         | VaultMutation::RestoreEntry { id }
@@ -204,6 +209,7 @@ pub(super) fn stage(
             }
         })
         .and_then(|n| n.checked_add(history_fee))
+        .and_then(|n| n.checked_add(attachment_fee))
         .and_then(|n| n.checked_add(65536))
         .ok_or(CoreError::ResourceLimit)?;
     let mut lease = document._resident.fork()?;
@@ -218,6 +224,10 @@ pub(super) fn stage(
         _resident: lease,
     };
     match mutation {
+        command
+        @ (VaultMutation::AddAttachment { .. } | VaultMutation::RemoveAttachment { .. }) => {
+            attachments::apply(&mut staged.database, command)?
+        }
         VaultMutation::RestoreHistory { id, index, .. } => {
             let id = document.selected_entry(id)?.id();
             if !staged

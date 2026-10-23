@@ -24,6 +24,7 @@ mod preflight;
 mod resident;
 #[cfg(feature = "local-write")]
 pub use creation::NewKdbxVault;
+mod attachments;
 mod history;
 mod recycle;
 mod search_groups;
@@ -345,6 +346,25 @@ impl KdbxDocument {
     }
 }
 impl VaultDocument for KdbxDocument {
+    fn attachments(
+        &self,
+        id: &str,
+        offset: u64,
+        limit: u32,
+    ) -> Result<(u64, Vec<vault_domain::AttachmentSummary>), CoreError> {
+        attachments::page(self, id, offset, limit)
+    }
+    fn attachment_bytes(&self, id: &str, name: &str) -> Result<&[u8], CoreError> {
+        let entry = self.selected_entry(id)?;
+        let data = entry
+            .attachment_data_by_name(name)
+            .ok_or(CoreError::NotFound)?;
+        if data.get().len() > vault_application::attachments::MAX_ATTACHMENT_BYTES {
+            return Err(CoreError::ResourceLimit);
+        }
+        Ok(data.get().as_slice())
+    }
+
     #[cfg(feature = "local-write")]
     fn supports_recovery_save(&self) -> bool {
         self.session_key.is_some() && self.restrictions == [ReadOnlyReason::FormatNotFullyValidated]

@@ -1,0 +1,215 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+class AttachmentsDialog extends StatefulWidget {
+  const AttachmentsDialog({
+    super.key,
+    required this.editable,
+    required this.request,
+    required this.action,
+  });
+  final bool editable;
+  final Future<Map<String, dynamic>?> Function(int) request;
+  final Future<bool> Function(String, Map<String, dynamic>) action;
+  @override
+  State<AttachmentsDialog> createState() => _AttachmentsDialogState();
+}
+
+class _AttachmentsDialogState extends State<AttachmentsDialog> {
+  List<Map<String, dynamic>> items = [];
+  int offset = 0, total = 0, revision = 0, request = 0;
+  bool loading = true, working = false;
+  String? error, status, removing;
+  @override
+  void initState() {
+    super.initState();
+    load(0);
+  }
+
+  bool current(int id) =>
+      mounted && request == id && (ModalRoute.of(context)?.isCurrent ?? false);
+  String message(Object e) => e is PlatformException
+      ? (e.code == 'core_10'
+            ? e.message ?? '条目已改变，请刷新附件列表后重试'
+            : e.message ?? '无法完成附件操作，请重试')
+      : '无法完成附件操作，请重试';
+  Future<void> load(int next) async {
+    final id = ++request;
+    setState(() {
+      loading = true;
+      error = null;
+      removing = null;
+    });
+    try {
+      final data = await widget.request(next);
+      if (!current(id) || data == null) return;
+      setState(() {
+        items = (data['attachments'] as List).cast<Map<String, dynamic>>();
+        offset = next;
+        total = data['total'] as int;
+        revision = data['revision'] as int;
+      });
+    } catch (e) {
+      if (current(id)) setState(() => error = message(e));
+    } finally {
+      if (current(id)) setState(() => loading = false);
+    }
+  }
+
+  Future<void> perform(String method, [String? name]) async {
+    final id = request;
+    setState(() {
+      working = true;
+      error = null;
+      status = null;
+    });
+    try {
+      final accepted = await widget.action(method, {
+        'revision': revision,
+        if (name != null) 'name': name,
+      });
+      if (!current(id) || !accepted) return;
+      if (method == 'exportAttachment') {
+        setState(() => status = '已导出附件');
+      } else {
+        await load(0);
+      }
+    } catch (e) {
+      if (current(id)) setState(() => error = message(e));
+    } finally {
+      if (mounted) setState(() => working = false);
+    }
+  }
+
+  String size(int bytes) => bytes >= 1024 * 1024
+      ? '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB'
+      : bytes >= 1024
+      ? '${(bytes / 1024).toStringAsFixed(1)} KB'
+      : '$bytes 字节';
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('附件'),
+    content: SizedBox(
+      width: 600,
+      height: 340,
+      child: Column(
+        children: [
+          Expanded(
+            child: loading
+                ? const Center(child: CircularProgressIndicator())
+                : items.isEmpty
+                ? const Center(child: Text('此条目没有附件'))
+                : ListView(
+                    children: [
+                      for (final item in items)
+                        ListTile(
+                          key: ValueKey('attachment-${item['name']}'),
+                          leading: const Icon(Icons.insert_drive_file_outlined),
+                          title: Text(
+                            item['name'] as String,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: Text(size(item['bytes'] as int)),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: '导出附件',
+                                onPressed: working
+                                    ? null
+                                    : () => perform(
+                                        'exportAttachment',
+                                        item['name'] as String,
+                                      ),
+                                icon: const Icon(Icons.download_outlined),
+                              ),
+                              if (widget.editable)
+                                IconButton(
+                                  tooltip: '删除附件',
+                                  onPressed: working
+                                      ? null
+                                      : () => setState(() {
+                                          removing = item['name'] as String;
+                                          status = null;
+                                          error = null;
+                                        }),
+                                  icon: const Icon(Icons.delete_outline),
+                                ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+          ),
+          if (removing != null)
+            Column(
+              children: [
+                const Text('删除此附件？历史记录中的附件会保留。应用后仍需保存密码库。'),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: working
+                          ? null
+                          : () => setState(() => removing = null),
+                      child: const Text('取消'),
+                    ),
+                    TextButton(
+                      onPressed: working
+                          ? null
+                          : () => perform('removeAttachment', removing),
+                      child: const Text('确认删除'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          if (error != null)
+            Text(
+              error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          if (status != null) Text(status!),
+          if (working) const LinearProgressIndicator(),
+          Row(
+            children: [
+              IconButton(
+                tooltip: '上一页附件',
+                onPressed: offset > 0 && !working && !loading
+                    ? () => load(offset - 100)
+                    : null,
+                icon: const Icon(Icons.chevron_left),
+              ),
+              Expanded(child: Text('$total 个附件', textAlign: TextAlign.center)),
+              IconButton(
+                tooltip: '下一页附件',
+                onPressed: offset + items.length < total && !working && !loading
+                    ? () => load(offset + 100)
+                    : null,
+                icon: const Icon(Icons.chevron_right),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      if (widget.editable)
+        TextButton.icon(
+          key: const Key('add-attachment'),
+          onPressed: working || loading ? null : () => perform('addAttachment'),
+          icon: const Icon(Icons.attach_file),
+          label: const Text('添加附件…'),
+        ),
+      TextButton(
+        onPressed: working ? null : () => load(offset),
+        child: const Text('刷新附件列表'),
+      ),
+      TextButton(
+        onPressed: working ? null : () => Navigator.pop(context),
+        child: const Text('关闭'),
+      ),
+    ],
+  );
+}

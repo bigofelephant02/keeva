@@ -177,6 +177,33 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
         } }
         guard code == KL_OK else { throw NativeCoreFailure(status: code) }
     }
+    func addAttachment(entry: String, name: String, data: Data, revision: UInt64) throws {
+        let id = Array(entry.utf8), name = Array(name.utf8)
+        let code = try recoveryAccess.withDirectory(recovery) { lease in try withLocalDirectoryScope(lease) { scope in
+            id.withUnsafeBufferPointer { id in name.withUnsafeBufferPointer { name in data.withUnsafeBytes { input in
+                kl_local_attachment_add(owner.host, owner.context, scope, id.baseAddress, id.count, name.baseAddress, name.count,
+                    input.bindMemory(to: UInt8.self).baseAddress, input.count, revision)
+            } } }
+        } }
+        guard code == KL_OK else { throw NativeCoreFailure(status: code) }
+    }
+    static func exportAttachment(host: UInt64, token: KlSessionToken, entry: String, name: String, revision: UInt64,
+                                 access: NativeWriteDirectoryAccess, capability: WriteDirectoryCapability, filename: String) throws {
+        let id = Array(entry.utf8), name = Array(name.utf8), filename = Array(filename.utf8)
+        var attempted = false, code = UInt32(KL_STORAGE_UNAVAILABLE)
+        do {
+            try access.withDirectory(capability) { lease in try withLocalDirectoryScope(lease) { scope in
+                attempted = true
+                code = id.withUnsafeBufferPointer { id in name.withUnsafeBufferPointer { name in filename.withUnsafeBufferPointer { file in
+                    kl_attachment_export(host, token, id.baseAddress, id.count, name.baseAddress, name.count, revision, scope, file.baseAddress, file.count)
+                } } }
+            } }
+            guard code == KL_OK else { throw NativeCoreFailure(status: code) }
+        } catch {
+            if attempted && (code == KL_OK || code == KL_COMMIT_UNCERTAIN) { throw NativeCoreFailure(status: UInt32(KL_COMMIT_UNCERTAIN)) }
+            throw error
+        }
+    }
     func save() throws {
         var attempted = false, code = UInt32(KL_STORAGE_UNAVAILABLE)
         do {

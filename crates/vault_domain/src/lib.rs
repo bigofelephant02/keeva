@@ -164,8 +164,19 @@ impl Drop for FieldEdit {
     }
 }
 
-/// User-requested structure changes. Borrowed input, never log commands.
+/// User-requested recoverable changes. Borrowed inputs, never log commands.
 pub enum VaultMutation<'a> {
+    AddAttachment {
+        id: &'a str,
+        name: &'a str,
+        data: &'a [u8],
+        revision: u64,
+    },
+    RemoveAttachment {
+        id: &'a str,
+        name: &'a str,
+        revision: u64,
+    },
     RestoreHistory {
         id: &'a str,
         index: u64,
@@ -259,4 +270,18 @@ pub struct HistoryDetail {
     pub revision: u64,
     pub index: u64,
     pub fields: Vec<EntryField>,
+}
+
+#[derive(Serialize)]
+pub struct AttachmentSummary {
+    pub name: String,
+    pub bytes: u64,
+}
+#[derive(Serialize)]
+pub struct AttachmentPage {
+    pub epoch: u64,
+    pub revision: u64,
+    pub total: u64,
+    pub offset: u64,
+    pub attachments: Vec<AttachmentSummary>,
 }

@@ -68,6 +68,11 @@ uint32_t kl_entry_field(uint64_t host, KlSessionToken token, const uint8_t *id,
 enum { KL_PASSWORD_UPPERCASE=1, KL_PASSWORD_LOWERCASE=2, KL_PASSWORD_DIGITS=4, KL_PASSWORD_SYMBOLS=8 };
 uint32_t kl_password_generate(uint64_t host, KlSessionToken token, uint32_t length,
     uint32_t classes, uint32_t exclude_similar, uint8_t *buffer, size_t capacity, size_t *out_len);
+/* Attachment metadata only, paged1..100; {epoch,revision,total,offset,attachments:[{name,bytes}]}.
+ * No bytes returned to UI. Secret export and mutation require exact revision.
+ */
+uint32_t kl_entry_attachments(uint64_t host, KlSessionToken token, const uint8_t *id, size_t id_len,
+    uint64_t offset, uint32_t limit, uint8_t *buffer, size_t capacity, size_t *out_len);
 uint32_t kl_entry_history(uint64_t host, KlSessionToken token, const uint8_t *id, size_t id_len,
     uint64_t offset, uint32_t limit, uint8_t *buffer, size_t capacity, size_t *out_len);
 /* History list: {epoch,revision,total,offset,history:[{index,modified,fields,attachments}]}
@@ -309,6 +314,21 @@ uint32_t kl_group_entries_page(uint64_t host, KlSessionToken token, const uint8_
  * No plaintext output. Acceptance already durably preserves encrypted recovery;
  * lock/revoke/shutdown and concurrent revision changes reject late publication.
  */
+/* Borrowed data<=16MiB and UTF8 basename<=255. Duplicate name is CONFLICT.
+ * Accepted add/remove append full former-current history and persist recovery.
+ * Remove uses local_mutate {kind:remove_attachment,id,name,revision}.
+ */
+uint32_t kl_local_attachment_add(uint64_t host, uint64_t local, KlLocalScope recovery,
+    const uint8_t *id, size_t id_len, const uint8_t *name, size_t name_len,
+    const uint8_t *data, size_t data_len, uint64_t revision);
+/* Explicit plaintext export, creates a new 0600 file; existing files never replaced.
+ * Borrowed scope until return. Core->Native fence seals final publication; no bytes
+ * cross UI transport. Error15 means target may exist: inspect before retry.
+ * Pending plaintext file may survive abrupt process exit in user-chosen directory.
+ */
+uint32_t kl_attachment_export(uint64_t host, KlSessionToken token,
+    const uint8_t *id, size_t id_len, const uint8_t *name, size_t name_len, uint64_t revision,
+    KlLocalScope destination, const uint8_t *filename, size_t filename_len);
 uint32_t kl_local_mutate(uint64_t host, uint64_t context, KlLocalScope recovery, const uint8_t *json, size_t json_len);
 
 /* Local ABI1 new KDBX4.1 vault. Begin BEFORE async dispatch captures generation

@@ -33,6 +33,17 @@ impl NamespaceMutation<'_> {
         .map_err(Into::into)
     }
 }
+#[cfg(feature = "authorized-storage")]
+pub(crate) fn link_new<'a>(
+    directory: BorrowedFd<'a>,
+    from: &'a str,
+    to: &'a str,
+) -> NamespaceMutation<'a> {
+    NamespaceMutation {
+        directory,
+        operation: MutationKind::Link(from, to),
+    }
+}
 /// Synchronous platform fence. The mutation must execute once inside its grant
 /// lock, or be refused. No retention, cross-thread dispatch or registry reentry.
 pub trait NamespaceFence: Send + Sync {

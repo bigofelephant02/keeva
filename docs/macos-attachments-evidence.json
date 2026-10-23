@@ -1,0 +1,639 @@
+{
+  "synthetic_only": true,
+  "engine": {
+    "engine": "KeePassLib 2.61.1",
+    "sdk": "10.0.401",
+    "source_archive_sha256": "711bd9ec7076661678469e51bae876debac07a08c32f1b1c6b3b8fe5e761c13a",
+    "upstream_cs_sources": "verified unchanged",
+    "headless_adaptation": "see foundation/interop/keepass/README.md",
+    "synthetic_in_memory_4_1_save_load": "passed",
+    "comparator_negative_mutations": 9,
+    "packaged_client_or_full_interoperability_gate": "not performed"
+  },
+  "case_count": 24,
+  "cases": [
+    {
+      "profile": "aes-aes",
+      "credentials": "password",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": 1,
+          "sha256": "66f4689b87d8b9d186d581876c607b8a49744e31fa0d0107eb7f0b4a2aa8e0d2",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 2,
+          "sha256": "1358acbd7dd73ff9cb02958a259257d83cb4add3a8a907b143ffb6dac28a12d3",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 3,
+          "sha256": "dada54d83c0eb82ee9102daa58913ee2c62ad7f3922a45a7da207f6051646ae0",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "aes-aes",
+      "credentials": "combo",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": 1,
+          "sha256": "db64732de6a6b860dcd058b9b8b713aae40ae1758a6bee291d3f60c47ee16f3f",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 2,
+          "sha256": "a0cbd05e53ed0113ce5a26fd2eb32872fbdbd7f39b8f3987b15f7199843c59ac",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 3,
+          "sha256": "749780ed537cd9e487d81597b2577db1a8b5f29ee421fffef441389665c5e166",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "aes-aes",
+      "credentials": "keyfile",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": 1,
+          "sha256": "6947e99c41cdc0231bb2bf1df8b50ca726146dd17a777cdc1d43236eb397b80f",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 2,
+          "sha256": "0a15e4e0c5059e22bdbb12c7bc12cfecd94e518889b2b448da4d00a43916253a",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 3,
+          "sha256": "a6f32c1e495a667be2ead096dc3f8b92670c048f379d8186d87b9d723fd50276",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "aes-aes",
+      "credentials": "empty-combo",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": 1,
+          "sha256": "446f1cb2011133a8255330c1b3971efabf56728e7f10d74fbe6c59208457cbcc",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 2,
+          "sha256": "deebb671a249cf7efbc8350563ced2b4604b5f86654f5ea5764a684b69aa1868",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 3,
+          "sha256": "50c38cda89eb9c71b41fe5be3a4134fa1329a09fb9c058930749c82bdb5e05ab",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "aes-chacha",
+      "credentials": "password",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": 1,
+          "sha256": "e86debf31f86d5a647311b3af5286031caf6d893f097340ad358c51516f778ab",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 2,
+          "sha256": "85f0881ccd80a5920bc5c6b08f244b98cde8527660a7045435f35dc8308457b4",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 3,
+          "sha256": "2021eb7cc6f91d13755152d202192eecfae1b8edb2ec64644c08e0ecc6a904a8",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "aes-chacha",
+      "credentials": "combo",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": 1,
+          "sha256": "bd0c6bc720af9fc783a470e30f1d7c35f542487fad38c74126a57d67d0454c9e",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 2,
+          "sha256": "9d2490073d9654cfe9191d276a42667d902253be9bc26949640188586124f458",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 3,
+          "sha256": "8da1b33ad15a6562f2a12874c3bd7c109f8bc0208ee085d222809a9d2bc270c2",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "aes-chacha",
+      "credentials": "keyfile",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": 1,
+          "sha256": "4c512ff1e0a5d8fdb52f8e73a62330fe41ad8c4e154d99ae7f7d6473fd07635c",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 2,
+          "sha256": "24b056b9af4ce63bbd50cc1cd1565e11f47d86a73623aecd3c4dfd734fd26118",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 3,
+          "sha256": "5c286a2d0e7363eeb35c344f11970fa187341689df2f0530bc479f79eb4c766e",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "aes-chacha",
+      "credentials": "empty-combo",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": 1,
+          "sha256": "db04fa1ec1a744f1e9cb3df2fe57d6b7307b5b9dc2625b845a8f8fbab0056085",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 2,
+          "sha256": "515b24588e698f317f7810fc3abaf7dc9a1fe29705b42b1c381b89448acdb218",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 3,
+          "sha256": "eae1cd4793e56b1c0e2a7b22416aaafb430b996c848a60ea063c3227e6550d5d",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "argon2d-aes",
+      "credentials": "password",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": 1,
+          "sha256": "2167494ec1a5aef4395e7ff3065d356727e7b2d600b923defdb70d7c9e04a14f",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 2,
+          "sha256": "7672b2ab4f1369e5b1955b2c6e4bccd892cc91d46a3a8e369050d1efa51107a1",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 3,
+          "sha256": "aa1a17fa9965e2a5fb02978372e06f2a739c33b39e5806715b0f797e52d21cf3",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "argon2d-aes",
+      "credentials": "combo",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": 1,
+          "sha256": "a90055c6f109adb337a06bfe0e8986d64757b2d8bcc23ae3fda5d7392ddb7cb8",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 2,
+          "sha256": "52ea6fed776e86c8637de8c17487b247d4a4916c8d29730252b350a02a54644c",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 3,
+          "sha256": "88a966bc34073aa7b70bfbeb4d7649a0c5474d282b7edc08ab5e50dde0d3e171",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "argon2d-aes",
+      "credentials": "keyfile",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": 1,
+          "sha256": "c4a32cf39ea37436869f08698ee618cacec44b75145344bfbdba50ec5f59ae5a",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 2,
+          "sha256": "7bcfbbc95383a732def4f62c594e88c56d65e94df370424493230f1913088a62",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 3,
+          "sha256": "abd3d5508d9b80cd573a69813fca462034057321ca2570c6fa3ddacf2dcafde9",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "argon2d-aes",
+      "credentials": "empty-combo",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": 1,
+          "sha256": "0a62aefe725f051b7d017a794548dbed79bef3dbff6482d4fce3578e9f23850f",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 2,
+          "sha256": "51aa51770e2c38a960f28aca1a488058745f378e263c104f165d56bbe11ca489",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 3,
+          "sha256": "c559a01fd3231424af8aedbdf2ff1483e6e33e7c471c50cc662a0d4a1f558c1d",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "argon2d-chacha",
+      "credentials": "password",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": 1,
+          "sha256": "f6181e57db2cbbea401ab872dffa0e145851a90c371a1cb04bcc26d779fdc447",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 2,
+          "sha256": "69bb2302dc39edc3ab160c8db59f5180cbc1a1f0836bdc5a822e49e98aa6f131",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 3,
+          "sha256": "3f9dab21c0141b3fa9c1721c437ca8620893364ad40695999012b9cc3b593e09",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "argon2d-chacha",
+      "credentials": "combo",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": 1,
+          "sha256": "ad7dc810f4bfc560768312c57b9f5455f4953686bfee3230577afbdc5b8c5f74",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 2,
+          "sha256": "32b6eeb3bc04f7fd7db4c5a6d36fa33b44dd7190a635ddf11c39c61ed213908b",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 3,
+          "sha256": "8c47f0e203ba62400d7cebe12df065c324dee2556f3dc2f02587da3586fce74a",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "argon2d-chacha",
+      "credentials": "keyfile",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": 1,
+          "sha256": "22ae73a4f42db6e2e8d144f4ff86476ba6335256c21e95b791cf8cb25080f709",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 2,
+          "sha256": "51d7d988db9aa44e84b99916b948ea30b1b79450b326c17c700c3afae573f33e",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 3,
+          "sha256": "7afafbfc7b1cd26c147aa4b18c5c8d2f50cdc5c5957b0c9e5ce9abd81c2776e8",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "argon2d-chacha",
+      "credentials": "empty-combo",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": 1,
+          "sha256": "46b8c1110049a7207ebb6dd8d703fdbbb9cc278cb69ccbacfc70b00b6cd83ffb",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 2,
+          "sha256": "be5b5b88ddc7d316ccc116e646b4c0f2c3c4838c6e87f3a4c38f4ff6dbfc7c19",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 3,
+          "sha256": "46c7894948771318cb5fd8250177103197e8cb0b98546e2bbc7fc0b4fe51c278",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "argon2id-aes",
+      "credentials": "password",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": 1,
+          "sha256": "ab53f2c19bc5b39ed9103713e49ac623f8a3e9daa17fb2a8c886ab53f10b9533",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 2,
+          "sha256": "2351d70318b33af3828474b6d2344718733a2a1a768a210ced05ae905b561687",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 3,
+          "sha256": "da8a44b97a03dce5e7876f68c676b1f78417e6d67101a1156de16fd797dc75db",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "argon2id-aes",
+      "credentials": "combo",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": 1,
+          "sha256": "4ca138be45f40a77f408404b756d84719ab44ab034c153144dd2dcf98b7db261",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 2,
+          "sha256": "8a7d74d0dfb82b3378cd1a42f6eeb93917a345f176d2f73e31588eebb560f70b",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 3,
+          "sha256": "16683db7194c424a2571c2a538534a22ead489257794cfba1bbe95b87c2bcba1",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "argon2id-aes",
+      "credentials": "keyfile",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": 1,
+          "sha256": "a1156abbab1dabe3c4385e952c31b90db58fec4d1afb83fd8da480764f266f7b",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 2,
+          "sha256": "adbe9779a97057388d1612dfd6e1759c6fd65be13019e9f36eadc261ca6ae362",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 3,
+          "sha256": "f5d518aa5ddb2e81652368124bd16f8aeb7f17de4ce2bad8ddffd36dd0704217",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "argon2id-aes",
+      "credentials": "empty-combo",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": 1,
+          "sha256": "764058e89e0035f6e1c6a986f0b27206a04631923d6437087a2bcada46e50e9d",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 2,
+          "sha256": "82845bca6e7134c4660e66c57548edc0b14fbf05fd990bcb6fd6c8306bbaded3",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 3,
+          "sha256": "82c23e344d9f9a151aeeae1dbde631dbf9ad204b575165825e0e3b3ed75335a6",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "argon2id-chacha",
+      "credentials": "password",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": 1,
+          "sha256": "8098c33b332c6e24478735d7a5c9495ee19b61523d7159e83b0a19ffaed22846",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 2,
+          "sha256": "bdb1a7273acb99472dbde423d2df9a07642a7295ba335f8aef86a2294628972c",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 3,
+          "sha256": "3b1cbe6d616aa9e2299b37cfff5f7c865b3643cf822aaabd1de316997f9fed85",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "argon2id-chacha",
+      "credentials": "combo",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": 1,
+          "sha256": "f4f1801fe538f2330a3d8b9f450eceedc5b4b0972c2832e46cc7ceb66868945b",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 2,
+          "sha256": "70e294cf8cab47b1508d31db68b50fbbcea0dad121bd1589e874c70260e5251e",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 3,
+          "sha256": "a51868a929d202bae9c7d03a786c767b7a61ba9066fa54b4b58da0950983e90f",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "argon2id-chacha",
+      "credentials": "keyfile",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": 1,
+          "sha256": "0ae07d3d57e2080319e9cf6835ca274bda765a15b77153aa212ffe41fa10cc47",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 2,
+          "sha256": "96b1fdc5668830fa1b21466981bb6508b4a1e73921bf7516d8499332c01972e0",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 3,
+          "sha256": "829de9ed1b6584034f41b2fefec71112fb32022b3e99a3528ff532497f7b7eb9",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "argon2id-chacha",
+      "credentials": "empty-combo",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": 1,
+          "sha256": "d5d5a5fa3f773f5097e304b1785a3694b7756137ac3e0038c94fd299cfed5c3d",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 2,
+          "sha256": "ece8bb024322366fa76dfd8de3fdff8768407eb6c3f1b06b07bd92d5082c8bd5",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        },
+        {
+          "phase": 3,
+          "sha256": "7cea583978c0193921d0baf4c5110e4bea40e5a9c22d6045c86c0cb36b4997ee",
+          "keepass_exact_fields_protection_all_history_binaries_and_resave": "passed",
+          "keepassxc_history_and_current_attachment_bytes": "passed"
+        }
+      ]
+    }
+  ],
+  "scope": "Formal Native/production Swift attachment metadata, add/export/remove/save, stale revision/duplicate refusal, lock/recovery, and history restoration; injected scope backend",
+  "limits": [
+    "Actual attachment GUI/App Sandbox separate",
+    "Existing byte-transaction fault evidence reused",
+    "KeePass independent resave normalizes standard-field protection defaults"
+  ],
+  "date": "2026-10-23",
+  "full_product_complete": false,
+  "new_application_tests": 2,
+  "new_kdbx_tests": 3,
+  "new_storage_tests": 3,
+  "flutter_widgets": 58,
+  "flutter_analysis": "passed",
+  "minimum_window_component_case": "900x640 passed",
+  "foundation": {
+    "exit_code": 0,
+    "log": "target/attachment-foundation.log"
+  },
+  "release_build_signature_resources": "passed",
+  "export_limit_bytes": 16777216,
+  "export_existing_target": "never overwritten",
+  "user_vault_window_clipboard_access": false,
+  "default_reader_and_local_writer_symbol_isolation": "passed"
+}

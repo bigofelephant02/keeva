@@ -213,6 +213,32 @@ class Program
         }
     }
 
+    static void CompareAttachments(string work, string mode, int phase, bool resaved)
+    {
+        string file = phase == 1 ? "added.kdbx" : phase == 2 ? "removed.kdbx" : "restored.kdbx";
+        var expected = Load(work, "input.kdbx", mode);
+        var actual = Load(work, (resaved ? "independent-" : "") + file, mode);
+        var entry = expected.RootGroup.Groups.Single(g => g.Name == "Nested 合成").Entries.GetAt(0);
+        var observed = actual.RootGroup.FindEntry(entry.Uuid, true);
+        if (observed == null || observed.History.UCount != (uint)(2 + phase)) throw new ManagementFailure(110);
+        entry.CreateBackup();
+        entry.Binaries.Set("added.bin", new ProtectedBinary(true, new byte[] {9, 0, 253, 44}));
+        entry.LastModificationTime = phase >= 2 ? observed.History.GetAt(3).LastModificationTime : observed.LastModificationTime;
+        if (entry.LastModificationTime < Stamp || entry.LastModificationTime > DateTime.UtcNow.AddMinutes(1)) throw new ManagementFailure(111);
+        if (phase >= 2) {
+            entry.CreateBackup(); entry.Binaries.Remove("shared.bin");
+            entry.LastModificationTime = phase == 3 ? observed.History.GetAt(4).LastModificationTime : observed.LastModificationTime;
+        }
+        if (phase == 3) {
+            entry.RestoreFromBackup(2); entry.Touch(true, false);
+            entry.LastModificationTime = observed.LastModificationTime; entry.LastAccessTime = observed.LastAccessTime;
+        }
+        if (!XNode.DeepEquals(Canonical(expected), Canonical(actual))) {
+            Console.Error.WriteLine("Attachment comparison failed: " + Difference(Canonical(expected), Canonical(actual)));
+            throw new ManagementFailure(112);
+        }
+    }
+
     static void CompareHistory(string work, string mode, bool undo, bool resaved)
     {
         string file = (undo ? "undone.kdbx" : "restored.kdbx");
@@ -565,6 +591,8 @@ class Program
                 }
                 SaveNew(db, Path.Combine(work, "input.kdbx"), args[0] == "create-four-zero" ? 0x00040000U : 0U);
             }
+            else if (args[0] == "compare-attachments") CompareAttachments(work, mode, int.Parse(args[4]), args.Length > 5 && args[5] == "resaved");
+            else if (args[0] == "resave-attachments") { string file = args[4] == "1" ? "added.kdbx" : args[4] == "2" ? "removed.kdbx" : "restored.kdbx"; var database = Load(work, file, mode); SaveNew(database, Path.Combine(work, "independent-" + file)); }
             else if (args[0] == "compare-history") CompareHistory(work, mode, args[4] == "undo", args.Length > 5 && args[5] == "resaved");
             else if (args[0] == "resave-history") {
                 string file = args[4] == "undo" ? "undone.kdbx" : "restored.kdbx";

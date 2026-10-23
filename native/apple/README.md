@@ -88,3 +88,22 @@ ADR045新增正式 `inspectRecovery`／`retireRecovery`：Native封装完整加�
 ADR046：主应用现已编入上述正式模块并链接独立local-product归档，接通合格4.1字段编辑／保存、恢复／放弃与关闭选择；前述“未编入”描述仅对应早期阶段。4.0仍只读，原主应用运行包未替换。实际GUI与最终源nonce硬化的验证范围分别见docs/macos-desktop-editing-evidence.json。
 
 ADR049：`UpgradeCopyBinding.swift`使用独立copy-product归档的可选copy ABI1，提供明确4.0副本重新认证、create-only保存与确切目标重授权核对，不编入当前主Runner。四认证及24组独立保真见docs/macos-native-copy-evidence.json；真实沙盒和另存UI仍待完成。
+
+
+## Attachment operations (main ABI6 / local extension1)
+
+Attachment pages return only names, byte counts, session epoch and revision. Add
+lends a selected file's bounded bytes to the formal local mutation; remove uses
+`remove_attachment` with the exact directory revision. Both persist encrypted
+recovery before acceptance and append the complete former entry to history.
+
+The explicit export port borrows the Core model bytes directly, with no attachment
+buffer in Dart or Swift. The scoped destination is a new file only. Stage/write/
+sync never hold Core state; the final sealed hardlink takes Core state before the
+Native grant publication lock. Lock/close/replacement invalidates late publication
+and responses. Normal failure removes the private pending plaintext file; abrupt
+process exit can leave it in the explicitly selected export directory. Scope or
+sync failure after attempted publication is uncertain (15), never reported as
+success. Existing files and symbolic links cannot be overwritten. GUI callbacks
+still require the same session, generation, entry and route. Synthetic tests and
+helpers remain outside the product bundle.

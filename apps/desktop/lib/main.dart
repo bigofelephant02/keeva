@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import 'password_generator.dart';
 import 'history_dialog.dart';
+import 'attachments_dialog.dart';
 
 const coreChannel = MethodChannel('dev.keeplune/core');
 void main() => runApp(const KeepluneApp());
@@ -1779,6 +1780,98 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> showAttachments() async {
+    final current = token,
+        id = selected,
+        started = operation,
+        selection = selectionRequest;
+    if (current == null || id == null || busy || editing || leaving) return;
+    bool valid() =>
+        mounted &&
+        started == operation &&
+        selected == id &&
+        selectionRequest == selection;
+    bool changed = false;
+    editing = true;
+    final route = DialogRoute<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialog) {
+        editorContext = dialog;
+        return AttachmentsDialog(
+          editable: current['editable'] == true && !selectedRecycled,
+          request: (offset) async {
+            if (!valid()) return null;
+            final raw = await coreChannel.invokeMethod<String>('attachments', {
+              ...current,
+              'id': id,
+              'offset': offset,
+            });
+            if (!valid() || raw == null) return null;
+            final data = jsonDecode(raw) as Map<String, dynamic>;
+            return data['epoch'] == current['epoch'] ? data : null;
+          },
+          action: (method, args) async {
+            if (!valid()) return false;
+            if (method == 'exportAttachment') {
+              final exported = await coreChannel.invokeMethod<bool>(method, {
+                ...current,
+                'id': id,
+                ...args,
+              });
+              return valid() && exported == true;
+            }
+            if (!authorized) {
+              final granted = await coreChannel.invokeMethod<bool>(
+                'authorizeEditing',
+                current,
+              );
+              if (!valid() || granted != true) return false;
+              await refreshEditingState();
+              if (!valid() || !authorized) return false;
+            }
+            final result = await coreChannel.invokeMapMethod<String, dynamic>(
+              method == 'addAttachment' ? method : 'mutate',
+              {
+                ...current,
+                if (method == 'addAttachment') ...{
+                  'id': id,
+                  ...args,
+                } else
+                  'mutation': jsonEncode({
+                    'kind': 'remove_attachment',
+                    'id': id,
+                    ...args,
+                  }),
+              },
+            );
+            if (!valid() || result == null) return false;
+            setState(() {
+              dirty = result['dirty'] == true;
+              authorized = result['authorized'] == true;
+            });
+            changed = true;
+            return true;
+          },
+        );
+      },
+    );
+    try {
+      await Navigator.of(context).push(route);
+      await route.completed;
+      if (changed && valid()) {
+        await page(0);
+        if (mounted && started == operation) await selectEntry({'id': id});
+      }
+    } finally {
+      editorContext = null;
+      if (mounted)
+        setState(() => editing = false);
+      else
+        editing = false;
+    }
+  }
+
   Future<void> showHistory() async {
     final current = token,
         id = selected,
@@ -1892,6 +1985,11 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                     '条目详情',
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
+                ),
+                IconButton(
+                  tooltip: '附件',
+                  onPressed: busy || editing ? null : showAttachments,
+                  icon: const Icon(Icons.attach_file),
                 ),
                 IconButton(
                   tooltip: '历史记录',

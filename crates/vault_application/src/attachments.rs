@@ -1,0 +1,198 @@
+//! Explicit attachment disclosure to an authorized output adapter. No OS types.
+use super::*;
+use storage::StorageError;
+pub const MAX_ATTACHMENT_BYTES: usize = 16 * 1024 * 1024;
+pub trait AttachmentExport: Send + Sync {
+    /// Stage bytes without holding Core state; publish only through the gate.
+    fn write(
+        &self,
+        bytes: &[u8],
+        publication: &AttachmentPublication<'_>,
+    ) -> Result<(), StorageError>;
+}
+#[derive(Debug)]
+pub enum ExportError {
+    Core(CoreError),
+    Storage(StorageError),
+}
+impl From<CoreError> for ExportError {
+    fn from(e: CoreError) -> Self {
+        Self::Core(e)
+    }
+}
+pub struct AttachmentPublication<'a> {
+    host: &'a CoreHost,
+    token: SessionToken,
+    document: &'a SharedDocument,
+    revision: u64,
+}
+impl AttachmentPublication<'_> {
+    /// Synchronous sealed namespace syscall only; no IO/hash/sync or reentry.
+    /// Lock order: Core state, then platform publication lock.
+    pub fn publish<T>(&self, operation: impl FnOnce() -> T) -> Result<T, CoreError> {
+        let state = self.host.state()?;
+        CoreHost::check_document(&state, self.token, self.document)?;
+        if state
+            .sessions
+            .get(&self.token.handle)
+            .ok_or(CoreError::InvalidHandle)?
+            .revision
+            != self.revision
+        {
+            return Err(CoreError::Conflict);
+        }
+        let value = operation();
+        drop(state);
+        Ok(value)
+    }
+    pub fn check(&self) -> Result<(), CoreError> {
+        self.publish(|| ())
+    }
+}
+impl CoreHost {
+    pub fn attachments(
+        &self,
+        token: SessionToken,
+        id: &str,
+        offset: u64,
+        limit: u32,
+    ) -> Result<vault_domain::AttachmentPage, CoreError> {
+        if id.len() > 256 || limit == 0 || limit > MAX_PAGE_SIZE {
+            return Err(CoreError::InvalidArgument);
+        }
+        self.query_document(token, |model, revision| {
+            let (total, attachments) = model.attachments(id, offset, limit)?;
+            Ok(vault_domain::AttachmentPage {
+                epoch: token.epoch,
+                revision,
+                total,
+                offset,
+                attachments,
+            })
+        })
+    }
+    pub fn export_attachment(
+        &self,
+        token: SessionToken,
+        id: &str,
+        name: &str,
+        revision: u64,
+        destination: &dyn AttachmentExport,
+    ) -> Result<(), ExportError> {
+        if id.len() > 256 || name.len() > 4096 {
+            return Err(CoreError::InvalidArgument.into());
+        }
+        let document = self.document(token)?;
+        let model = document.lock().map_err(|_| CoreError::Internal)?;
+        let publication = AttachmentPublication {
+            host: self,
+            token,
+            document: &document,
+            revision,
+        };
+        publication.check()?;
+        let bytes = model.attachment_bytes(id, name)?;
+        if bytes.len() > MAX_ATTACHMENT_BYTES {
+            return Err(CoreError::ResourceLimit.into());
+        }
+        let result = destination.write(bytes, &publication);
+        // A revoked or replaced model never yields a successful late response.
+        publication.check()?;
+        result.map_err(ExportError::Storage)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::{
+        atomic::{AtomicBool, Ordering},
+        mpsc,
+    };
+    struct Document;
+    impl VaultDocument for Document {
+        fn page(&self, _: u64, _: u32) -> Result<(u64, Vec<EntrySummary>), CoreError> {
+            Ok((0, vec![]))
+        }
+        fn attachment_bytes(&self, _: &str, _: &str) -> Result<&[u8], CoreError> {
+            Ok(&[7, 0, 9])
+        }
+    }
+    struct Codec;
+    impl VaultCodec for Codec {
+        fn unlock(&self, _: &[u8], _: &str) -> Result<Box<dyn VaultDocument>, CoreError> {
+            Ok(Box::new(Document))
+        }
+    }
+    struct Paused {
+        entered: mpsc::Sender<()>,
+        proceed: Mutex<mpsc::Receiver<()>>,
+        published: AtomicBool,
+    }
+    impl AttachmentExport for Paused {
+        fn write(
+            &self,
+            bytes: &[u8],
+            publication: &AttachmentPublication<'_>,
+        ) -> Result<(), StorageError> {
+            assert_eq!(bytes, &[7, 0, 9]);
+            self.entered.send(()).unwrap();
+            self.proceed
+                .lock()
+                .unwrap()
+                .recv_timeout(std::time::Duration::from_secs(3))
+                .unwrap();
+            publication
+                .publish(|| self.published.store(true, Ordering::SeqCst))
+                .map_err(|_| StorageError::Unavailable)
+        }
+    }
+    #[test]
+    fn lock_does_not_wait_for_export_io_and_revokes_late_namespace_publication() {
+        let host = Arc::new(CoreHost::default());
+        let token = host.unlock(&Codec, b"synthetic", "synthetic").unwrap();
+        let (entered, receiving) = mpsc::channel();
+        let (resume, proceed) = mpsc::channel();
+        let sink = Arc::new(Paused {
+            entered,
+            proceed: Mutex::new(proceed),
+            published: AtomicBool::new(false),
+        });
+        let (worker_host, worker_sink) = (host.clone(), sink.clone());
+        let worker = std::thread::spawn(move || {
+            worker_host.export_attachment(token, "synthetic", "synthetic", 0, worker_sink.as_ref())
+        });
+        receiving
+            .recv_timeout(std::time::Duration::from_secs(2))
+            .unwrap();
+        let started = std::time::Instant::now();
+        host.lock(token.handle).unwrap();
+        assert!(started.elapsed() < std::time::Duration::from_secs(1));
+        resume.send(()).unwrap();
+        assert!(matches!(
+            worker.join().unwrap(),
+            Err(ExportError::Core(CoreError::StaleEpoch))
+        ));
+        assert!(!sink.published.load(Ordering::SeqCst));
+    }
+    struct Never;
+    impl AttachmentExport for Never {
+        fn write(&self, _: &[u8], _: &AttachmentPublication<'_>) -> Result<(), StorageError> {
+            panic!("stale export reached output adapter")
+        }
+    }
+    #[test]
+    fn stale_revision_and_closed_session_are_rejected_before_export_adapter() {
+        let host = CoreHost::default();
+        let token = host.unlock(&Codec, b"synthetic", "synthetic").unwrap();
+        assert!(matches!(
+            host.export_attachment(token, "synthetic", "synthetic", 1, &Never),
+            Err(ExportError::Core(CoreError::Conflict))
+        ));
+        host.close(token.handle).unwrap();
+        assert!(matches!(
+            host.export_attachment(token, "synthetic", "synthetic", 0, &Never),
+            Err(ExportError::Core(_))
+        ));
+    }
+}

@@ -1,5 +1,6 @@
 //! Formal local-product transport. No fixture APIs, credentials, debug hooks or paths.
 use super::*;
+mod attachments;
 #[cfg(feature = "copy-product")]
 mod copy;
 mod creation;
@@ -444,6 +445,11 @@ impl<'de> Deserialize<'de> for FieldList {
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 enum MutationInput {
+    RemoveAttachment {
+        id: String,
+        name: String,
+        revision: u64,
+    },
     RestoreHistory {
         id: String,
         index: u64,
@@ -520,6 +526,13 @@ pub unsafe extern "C" fn kl_local_mutate(
             _ => Vec::new(),
         };
         let mutation = match &input {
+            MutationInput::RemoveAttachment { id, name, revision } => {
+                vault_domain::VaultMutation::RemoveAttachment {
+                    id,
+                    name,
+                    revision: *revision,
+                }
+            }
             MutationInput::RestoreHistory {
                 id,
                 index,
@@ -556,32 +569,40 @@ pub unsafe extern "C" fn kl_local_mutate(
                 fields: &edits,
             },
         };
-        let (fd, fence) = unsafe { scope(recovery)? };
-        let store = c.recovery.bind(fd, &fence).map_err(storage)?;
-        let tracked = Tracked {
-            inner: &store,
-            error: AtomicU32::new(0),
-        };
-        let plan = c
-            .host
-            .mutate_recoverable(c.token, c.binding, mutation, c.id, &tracked)
-            .map_err(|error| {
-                let io = tracked.error.load(Ordering::Relaxed);
-                if io == 0 {
-                    fence.error(error.into())
-                } else if io == 9 {
-                    Status::ResourceLimit
-                } else if io == 10 {
-                    Status::Conflict
-                } else {
-                    fence.error(Status::RecoveryRequired)
-                }
-            })?;
-        c.host
-            .save_cancel_prepared(plan.ticket)
-            .map_err(Status::from)
+        unsafe { mutate_command(&c, recovery, mutation) }
     })
 }
+unsafe fn mutate_command(
+    c: &Context,
+    recovery: KlLocalScope,
+    mutation: vault_domain::VaultMutation<'_>,
+) -> Result<(), Status> {
+    let (fd, fence) = unsafe { scope(recovery)? };
+    let store = c.recovery.bind(fd, &fence).map_err(storage)?;
+    let tracked = Tracked {
+        inner: &store,
+        error: AtomicU32::new(0),
+    };
+    let plan = c
+        .host
+        .mutate_recoverable(c.token, c.binding, mutation, c.id, &tracked)
+        .map_err(|error| {
+            let io = tracked.error.load(Ordering::Relaxed);
+            if io == 0 {
+                fence.error(error.into())
+            } else if io == 9 {
+                Status::ResourceLimit
+            } else if io == 10 {
+                Status::Conflict
+            } else {
+                fence.error(Status::RecoveryRequired)
+            }
+        })?;
+    c.host
+        .save_cancel_prepared(plan.ticket)
+        .map_err(Status::from)
+}
+
 struct Tracked<'a> {
     inner: &'a dyn RecoveryStore,
     error: AtomicU32,

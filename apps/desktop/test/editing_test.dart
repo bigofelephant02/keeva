@@ -12,6 +12,12 @@ class SyntheticCore {
   final List<Map<String, String>> recents = [];
   String? recentID;
   bool failRecent = false;
+  bool readOnly = false, cancelAttachment = false;
+  int attachmentExports = 0, attachmentAdds = 0;
+  Completer<Object?>? attachmentCompletion;
+  final List<Map<String, dynamic>> attachmentItems = [
+    {'name': 'synthetic.bin', 'bytes': 3},
+  ];
   int clearedRecents = 0;
 
   bool failMutation = false;
@@ -47,6 +53,28 @@ class SyntheticCore {
   Future<Object?> handle(MethodCall call) async {
     final args = (call.arguments as Map?) ?? {};
     switch (call.method) {
+      case 'attachments':
+        return jsonEncode({
+          'epoch': 1,
+          'revision': historyRevision,
+          'total': attachmentItems.length,
+          'offset': 0,
+          'attachments': attachmentItems,
+        });
+      case 'exportAttachment':
+        attachmentExports++;
+        expect(args.containsKey('data'), isFalse);
+        return true;
+      case 'addAttachment':
+        attachmentAdds++;
+        expect(args.containsKey('data'), isFalse);
+        if (attachmentCompletion != null) return attachmentCompletion!.future;
+        if (cancelAttachment) return null;
+        attachmentItems.add({'name': 'added.bin', 'bytes': 4});
+        historyRevision++;
+        historyTotal++;
+        dirty = true;
+        return {'dirty': true, 'authorized': true};
       case 'recentVaults':
         return recents;
       case 'clearRecentVaults':
@@ -73,7 +101,7 @@ class SyntheticCore {
         return {
           'handle': 1,
           'epoch': 1,
-          'editable': true,
+          'editable': !readOnly,
           'selection': expectedSource,
         };
       case 'selectCreationKeyfile':
@@ -126,6 +154,13 @@ class SyntheticCore {
         if (mutationCompletion != null) return mutationCompletion!.future;
         final mutation = jsonDecode(args['mutation'] as String) as Map;
         lastMutation = mutation;
+        if (mutation['kind'] == 'remove_attachment') {
+          attachmentItems.removeWhere(
+            (item) => item['name'] == mutation['name'],
+          );
+          historyRevision++;
+          historyTotal++;
+        }
         if (mutation['kind'] == 'restore_history') {
           historyTotal++;
           historyRevision++;
@@ -921,6 +956,119 @@ void main() {
         field.controller!.selection,
         const TextSelection(baseOffset: 0, extentOffset: 9),
       );
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets(
+    'attachment directory and explicit export never expose file bytes to UI',
+    (tester) async {
+      final core = SyntheticCore();
+      await prepare(tester, core);
+      await tester.tap(find.byTooltip('附件'));
+      await tester.pumpAndSettle();
+      expect(find.text('synthetic.bin'), findsOneWidget);
+      expect(core.attachmentExports, 0);
+      await tester.tap(find.byTooltip('导出附件'));
+      await tester.pumpAndSettle();
+      expect(core.attachmentExports, 1);
+      expect(find.text('已导出附件'), findsOneWidget);
+      expect(core.dirty, isFalse);
+    },
+  );
+  testWidgets('add and confirmed remove are manual-save changes with history', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    await tester.tap(find.byTooltip('附件'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('add-attachment')));
+    await tester.pumpAndSettle();
+    expect(find.text('added.bin'), findsOneWidget);
+    expect(core.authorized, isTrue);
+    expect(core.dirty, isTrue);
+    await tester.tap(find.byTooltip('删除附件').last);
+    await tester.pumpAndSettle();
+    expect(core.mutations, 0);
+    await tester.tap(find.text('确认删除'));
+    await tester.pumpAndSettle();
+    expect(core.lastMutation?['kind'], 'remove_attachment');
+    expect(core.attachmentItems.length, 1);
+    expect(core.historyTotal, 4);
+    expect(core.saves, 0);
+  });
+  testWidgets(
+    'failed attachment removal retains confirmation and permits retry',
+    (tester) async {
+      final core = SyntheticCore()..failMutation = true;
+      await prepare(tester, core);
+      await tester.tap(find.byTooltip('附件'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('删除附件'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('确认删除'));
+      await tester.pumpAndSettle();
+      expect(find.text('无法保留新内容，请重试'), findsOneWidget);
+      expect(core.attachmentItems.length, 1);
+      core.failMutation = false;
+      await tester.tap(find.text('确认删除'));
+      await tester.pumpAndSettle();
+      expect(find.text('此条目没有附件'), findsOneWidget);
+      expect(core.historyTotal, 3);
+    },
+  );
+  testWidgets(
+    'canceled attachment selection makes no change and fits minimum window',
+    (tester) async {
+      final core = SyntheticCore()..cancelAttachment = true;
+      await prepare(tester, core);
+      tester.view.physicalSize = const Size(900, 640);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('附件'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('add-attachment')));
+      await tester.pumpAndSettle();
+      expect(core.dirty, isFalse);
+      expect(core.attachmentItems.length, 1);
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets('readonly attachment view allows export but not mutations', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..readOnly = true;
+    await prepare(tester, core);
+    await tester.tap(find.byTooltip('附件'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('add-attachment')), findsNothing);
+    expect(find.byTooltip('删除附件'), findsNothing);
+    await tester.tap(find.byTooltip('导出附件'));
+    await tester.pumpAndSettle();
+    expect(core.attachmentExports, 1);
+  });
+  testWidgets(
+    'locking dismisses attachments and rejects late file-selection results',
+    (tester) async {
+      final core = SyntheticCore()..attachmentCompletion = Completer<Object?>();
+      await prepare(tester, core);
+      await tester.tap(find.byTooltip('附件'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('add-attachment')));
+      await tester.pump();
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(
+            coreChannel.name,
+            const StandardMethodCodec().encodeMethodCall(
+              const MethodCall('locked'),
+            ),
+            (_) {},
+          );
+      await tester.pumpAndSettle();
+      core.attachmentCompletion!.complete({'dirty': true, 'authorized': true});
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('synthetic.bin'), findsNothing);
+      expect(find.byKey(const Key('save')), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );

@@ -297,12 +297,51 @@ impl Entry {
 impl EntryRef<'_> {
     /// Extra snapshots, history-vector growth and rebuilt current/history binary
     /// and icon reference sets. Does not copy values; caller prepays before clone.
+    pub fn attachment_edit_allocation_charge(
+        &self,
+        name_bytes: usize,
+        data_bytes: usize,
+    ) -> Option<usize> {
+        let mut charge = self.field_edit_allocation_charge(0, 0)?;
+        add(&mut charge, name_bytes.checked_mul(8)?)?;
+        add(&mut charge, data_bytes.checked_mul(4)?)?;
+        add(
+            &mut charge,
+            self.attachments.len().checked_add(8)?.checked_mul(512)?,
+        )?;
+        add(
+            &mut charge,
+            self.database()
+                .attachments
+                .len()
+                .checked_add(8)?
+                .checked_mul(512)?,
+        )?;
+        let versions =
+            std::iter::once(&**self).chain(self.history.iter().flat_map(|h| h.entries.iter()));
+        let mut references = self.attachments.len().checked_add(2)?;
+        for version in versions {
+            references = references
+                .checked_add(version.attachments.len())?
+                .checked_add(1)?;
+        }
+        add(&mut charge, references.checked_mul(512)?)?;
+        Some(charge)
+    }
+    /// Allocation fee for restoring a complete selected historic snapshot.
     pub fn history_restore_allocation_charge(&self, index: usize) -> Option<usize> {
         let selected = self.historical(index)?;
-        let mut charge = self.field_edit_allocation_charge(0,0)?.checked_add(selected.field_edit_allocation_charge(0,0)?)?;
-        let versions = std::iter::once(&**self).chain(self.history.iter().flat_map(|h| h.entries.iter()));
+        let mut charge = self
+            .field_edit_allocation_charge(0, 0)?
+            .checked_add(selected.field_edit_allocation_charge(0, 0)?)?;
+        let versions =
+            std::iter::once(&**self).chain(self.history.iter().flat_map(|h| h.entries.iter()));
         let mut references = selected.attachments.len().checked_add(1)?;
-        for version in versions { references = references.checked_add(version.attachments.len())?.checked_add(1)?; }
+        for version in versions {
+            references = references
+                .checked_add(version.attachments.len())?
+                .checked_add(1)?;
+        }
         charge = charge.checked_add(references.checked_mul(256)?)?;
         Some(charge)
     }

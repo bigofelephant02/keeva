@@ -193,6 +193,12 @@ pub struct EntryRef<'a> {
 }
 
 impl<'a> EntryRef<'a> {
+    /// Borrow attachment bytes from the owning database, without a buffer copy.
+    pub fn attachment_data_by_name(&self, name: &str) -> Option<&'a Value<Vec<u8>>> {
+        let id = self.attachments.get(name)?;
+        self.database.attachments.get(id).map(|attachment| &attachment.data)
+    }
+
     pub(crate) fn new(database: &Database, id: EntryId) -> EntryRef<'_> {
         EntryRef {
             database,

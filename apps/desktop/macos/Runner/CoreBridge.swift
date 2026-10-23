@@ -33,6 +33,8 @@ final class CoreBridge {
     private var terminationObserver: NSObjectProtocol?
     private var inactiveObserver: NSObjectProtocol?
     private var clipboardTicket = UUID()
+    private var attachmentRead: NativeFileAccess?
+    private var attachmentExportAccess: NativeWriteDirectoryAccess?
     private var pending = 0
     private var keyfile: (access: NativeFileAccess, capability: FileCapability)?
     private var clipboardCount: Int?
@@ -64,6 +66,7 @@ final class CoreBridge {
         if let terminationObserver { NotificationCenter.default.removeObserver(terminationObserver) }
         if let inactiveObserver { NSWorkspace.shared.notificationCenter.removeObserver(inactiveObserver) }
         clearClipboard()
+        attachmentRead?.shutdown(); attachmentExportAccess?.shutdown()
         creatingRequest?.cancel(); creationKeyfile?.access.shutdown(); creationLocation?.access.shutdown()
         access?.shutdown(); keyfile?.access.shutdown(); writeAccess?.shutdown(); workspace?.recoveryAccess.shutdown(); _ = kl_host_destroy(host)
     }
@@ -97,6 +100,8 @@ final class CoreBridge {
 
     private func reset() {
         generation += 1
+        attachmentRead?.shutdown(); attachmentRead = nil
+        attachmentExportAccess?.shutdown(); attachmentExportAccess = nil
         creatingRequest?.cancel(); creatingRequest = nil
         creationKeyfile?.access.shutdown(); creationKeyfile = nil
         creationLocation?.access.shutdown(); creationLocation = nil
@@ -369,6 +374,80 @@ final class CoreBridge {
         } }
     }
 
+    private func attachmentSessionIsCurrent(_ handle: UInt64, _ epoch: UInt64) -> Bool {
+        var status = KlSessionStatus()
+        return kl_session_status(host, handle, &status) == KL_OK && status.unlocked == 1 && status.epoch == epoch
+    }
+    private func addAttachment(_ args: [String: Any], _ result: @escaping FlutterResult) {
+        guard let local, let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
+              local.acceptsSession(handle: handle, epoch: epoch), attachmentSessionIsCurrent(handle, epoch), let id = args["id"] as? String,
+              let revision = args["revision"] as? UInt64, attachmentRead == nil else {
+            result(FlutterError(code: "authorization", message: "请先授权编辑此密码库", details: nil)); return
+        }
+        let started = generation, panel = NSOpenPanel()
+        panel.title = "添加附件"; panel.canChooseDirectories = false; panel.allowsMultipleSelection = false
+        panel.message = "选择要保存在条目中的文件，单个文件最多16 MB。"
+        guard panel.runModal() == .OK, let url = panel.url else { result(nil); return }
+        do {
+            guard started == generation else { throw FileAccessFailure.revoked }
+            let reads = NativeFileAccess(), grant = try reads.openBookmark(SecurityScopedBookmarks.bookmarkForReadSelection(url))
+            attachmentRead = reads
+            let completion: FlutterResult = { payload in
+                if self.attachmentRead === reads { self.attachmentRead = nil }
+                if let error = payload as? FlutterError, error.code == "core_10" {
+                    result(FlutterError(code: error.code, message: "条目已改变，或已有同名附件。请刷新列表并为新文件换名。", details: nil))
+                } else if let error = payload as? FlutterError, error.code == "core_1" {
+                    result(FlutterError(code: error.code, message: "附件名称无法使用，请缩短名称并避免特殊字符。", details: nil))
+                } else { result(payload) }
+            }
+            work(completion) {
+                defer { reads.shutdown() }
+                var bytes = try reads.read(grant).bytes
+                defer { bytes.resetBytes(in: 0..<bytes.count) }
+                guard bytes.count <= 16 * 1024 * 1024 else { throw FileAccessFailure.resourceLimit }
+                try local.addAttachment(entry: id, name: url.lastPathComponent, data: bytes, revision: revision)
+                return self.editingState(try local.state())
+            }
+        } catch { attachmentRead?.shutdown(); attachmentRead = nil; result(failure(error)) }
+    }
+    private func exportAttachment(_ args: [String: Any], _ result: @escaping FlutterResult) {
+        guard let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
+              let id = args["id"] as? String, let name = args["name"] as? String,
+              let revision = args["revision"] as? UInt64, attachmentSessionIsCurrent(handle, epoch), attachmentExportAccess == nil else {
+            result(FlutterError(code: "stale", message: "条目已改变，请刷新附件列表", details: nil)); return
+        }
+        let started = generation, panel = NSSavePanel()
+        panel.title = "导出附件"; panel.message = "导出的附件不再受密码库加密保护。保存为新文件，现有文件不会被覆盖。"; panel.canCreateDirectories = true
+        panel.nameFieldStringValue = String(name.prefix(255)).replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "\\", with: "_")
+        guard panel.runModal() == .OK, let url = panel.url else { result(false); return }
+        guard started == generation else { result(failure(FileAccessFailure.revoked)); return }
+        let directory = NSOpenPanel(); directory.title = "允许导出附件"
+        directory.message = "选择导出文件所在文件夹，允许Keeplune保存附件。"
+        directory.canChooseFiles = false; directory.canChooseDirectories = true; directory.allowsMultipleSelection = false
+        directory.directoryURL = url.deletingLastPathComponent()
+        guard directory.runModal() == .OK, let selected = directory.url else { result(false); return }
+        do {
+            guard started == generation, selected.standardizedFileURL == url.deletingLastPathComponent().standardizedFileURL else { throw FileAccessFailure.invalidGrant }
+            let writes = NativeWriteDirectoryAccess(), bookmark = try DirectoryWriteBookmark.forSelectedDirectory(selected)
+            let grant = try writes.openBookmark(bookmark)
+            attachmentExportAccess = writes
+            let completion: FlutterResult = { payload in
+                if self.attachmentExportAccess === writes { self.attachmentExportAccess = nil }
+                if let error = payload as? FlutterError, error.code == "core_10" {
+                    result(FlutterError(code: error.code, message: "目标文件已存在，或条目已改变。请使用新文件名；条目改变时刷新附件列表。", details: nil))
+                } else if let error = payload as? FlutterError, error.code == "core_1" {
+                    result(FlutterError(code: error.code, message: "无法使用此文件名，请缩短名称并避免路径字符。", details: nil))
+                } else { result(payload) }
+            }
+            work(completion) {
+                defer { writes.shutdown() }
+                try NativeLocalWriteBinding.exportAttachment(host: self.host, token: KlSessionToken(handle: handle, epoch: epoch), entry: id,
+                    name: name, revision: revision, access: writes, capability: grant, filename: url.lastPathComponent)
+                return true
+            }
+        } catch { attachmentExportAccess?.shutdown(); attachmentExportAccess = nil; result(failure(error)) }
+    }
+
     private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
         guard host != 0, kl_abi_version() == 6 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
         let args = call.arguments as? [String: Any] ?? [:]
@@ -427,7 +506,7 @@ final class CoreBridge {
                 result(url.lastPathComponent)
             } catch { result(failure(error)) }
         case "clearKeyfile": keyfile?.access.shutdown(); keyfile = nil; result(nil)
-        case "detail", "field", "copyField", "search", "groups", "groupPage", "history", "historyDetail", "historyField":
+        case "detail", "field", "copyField", "search", "groups", "groupPage", "history", "historyDetail", "historyField", "attachments":
             guard let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64 else {
                 result(FlutterError(code: "closed", message: "请先解锁密码库", details: nil)); return
             }
@@ -469,6 +548,10 @@ final class CoreBridge {
                             try self.json { kl_entries_search(self.host, token, input.baseAddress, input.count, args["offset"] as? UInt64 ?? 0, 100, $0, $1, $2) }
                         }
                     }
+                    if call.method == "attachments" {
+                        let id = Array((args["id"] as? String ?? "").utf8)
+                        return try id.withUnsafeBufferPointer { entry in try self.json { kl_entry_attachments(self.host, token, entry.baseAddress, entry.count, args["offset"] as? UInt64 ?? 0, 100, $0,$1,$2) } }
+                    }
                     if call.method == "history" || call.method == "historyDetail" || call.method == "historyField" {
                         let id = Array((args["id"] as? String ?? "").utf8)
                         return try id.withUnsafeBufferPointer { entry in
@@ -492,6 +575,8 @@ final class CoreBridge {
                 result(FlutterError(code: "invalid", message: "请选择密码长度和字符类型", details: nil)); return
             }
             work(result) { try self.json(capacity: 1024) { kl_password_generate(self.host, KlSessionToken(handle: handle, epoch: epoch), length, classes, exclude ? 1 : 0, $0, $1, $2) } }
+        case "addAttachment": addAttachment(args, result)
+        case "exportAttachment": exportAttachment(args, result)
         case "authorizeEditing": authorizeEditing(args, result)
         case "edit":
             guard let local, let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
