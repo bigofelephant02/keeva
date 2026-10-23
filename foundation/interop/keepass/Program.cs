@@ -213,6 +213,36 @@ class Program
         }
     }
 
+    static void CompareHistory(string work, string mode, bool undo, bool resaved)
+    {
+        string file = (undo ? "undone.kdbx" : "restored.kdbx");
+        var expected = Load(work, "input.kdbx", mode);
+        var actual = Load(work, (resaved ? "independent-" : "") + file, mode);
+        var entry = expected.RootGroup.Groups.Single(g => g.Name == "Nested 合成").Entries.GetAt(0);
+        var observed = actual.RootGroup.FindEntry(entry.Uuid, true);
+        if (observed == null || observed.History.UCount != (undo ? 5U : 4U)) throw new ManagementFailure(101);
+        entry.CreateBackup();
+        entry.Strings.Set("Notes", new ProtectedString(true, "SYNTHETIC_BEFORE_HISTORY_RESTORE"));
+        entry.LastModificationTime = observed.History.GetAt(3).LastModificationTime;
+        entry.RestoreFromBackup(0);
+        entry.Touch(true, false);
+        var first = undo ? observed.History.GetAt(4) : observed;
+        if (first.LastModificationTime != first.LastAccessTime || first.LastModificationTime < Stamp || first.LastModificationTime > DateTime.UtcNow.AddMinutes(1)) throw new ManagementFailure(102);
+        entry.LastModificationTime = first.LastModificationTime;
+        entry.LastAccessTime = first.LastAccessTime;
+        if (undo) {
+            entry.RestoreFromBackup(3); entry.Touch(true, false);
+            if (observed.LastModificationTime != observed.LastAccessTime || observed.LastModificationTime < first.LastModificationTime || observed.LastModificationTime > DateTime.UtcNow.AddMinutes(1)) throw new ManagementFailure(103);
+            entry.LastModificationTime = observed.LastModificationTime;
+            entry.LastAccessTime = observed.LastAccessTime;
+            if (!resaved && !observed.Strings.Get("Notes").IsProtected) throw new ManagementFailure(104);
+        }
+        if (!XNode.DeepEquals(Canonical(expected), Canonical(actual))) {
+            Console.Error.WriteLine("History comparison failed: " + Difference(Canonical(expected), Canonical(actual)));
+            throw new ManagementFailure(105);
+        }
+    }
+
     static void CompareRecycle(string work, string mode, int phase, bool resaved)
     {
         if (phase < 1 || phase > 8) throw new ManagementFailure(91);
@@ -534,6 +564,11 @@ class Program
                     db.MemoryProtection.ProtectNotes = true;
                 }
                 SaveNew(db, Path.Combine(work, "input.kdbx"), args[0] == "create-four-zero" ? 0x00040000U : 0U);
+            }
+            else if (args[0] == "compare-history") CompareHistory(work, mode, args[4] == "undo", args.Length > 5 && args[5] == "resaved");
+            else if (args[0] == "resave-history") {
+                string file = args[4] == "undo" ? "undone.kdbx" : "restored.kdbx";
+                SaveNew(Load(work, file, mode), Path.Combine(work, "independent-" + file));
             }
             else if (args[0] == "compare-recycle") CompareRecycle(work, mode, int.Parse(args[4]), args.Length > 5 && args[5] == "resaved");
             else if (args[0] == "resave-recycle") SaveNew(Load(work, "recycle-" + int.Parse(args[4]) + ".kdbx", mode), Path.Combine(work, "independent-recycle-" + int.Parse(args[4]) + ".kdbx"));

@@ -11,6 +11,8 @@ class SyntheticCore {
   int opens = 0, saves = 0, discards = 0;
   bool failMutation = false;
   bool failGeneration = false;
+  int historyTotal = 2, historyRevision = 0, historyReads = 0;
+  Completer<Object?>? historyCompletion;
   int generations = 0;
   Map? generationOptions;
   String? editedFields;
@@ -104,6 +106,10 @@ class SyntheticCore {
         if (mutationCompletion != null) return mutationCompletion!.future;
         final mutation = jsonDecode(args['mutation'] as String) as Map;
         lastMutation = mutation;
+        if (mutation['kind'] == 'restore_history') {
+          historyTotal++;
+          historyRevision++;
+        }
         if (mutation['kind'] == 'trash_entry') {
           entryRecycled = true;
           if (!groupItems.any((g) => g['id'] == 'bin'))
@@ -184,6 +190,40 @@ class SyntheticCore {
             (args['length'] as int) ~/ 4 + 1,
             'G7s!',
           ).join().substring(0, args['length'] as int),
+        });
+      case 'history':
+        return jsonEncode({
+          'epoch': 1,
+          'revision': historyRevision,
+          'total': historyTotal,
+          'offset': args['offset'] ?? 0,
+          'history': [
+            for (var i = historyTotal - 1; i >= 0; i--)
+              {
+                'index': i,
+                'modified': '2026-01-02T03:04:05Z',
+                'fields': 2,
+                'attachments': 1,
+              },
+          ],
+        });
+      case 'historyDetail':
+        return jsonEncode({
+          'epoch': 1,
+          'revision': historyRevision,
+          'index': args['index'],
+          'fields': [
+            {'name': 'Title', 'protected': false},
+            {'name': 'Password', 'protected': true},
+          ],
+        });
+      case 'historyField':
+        historyReads++;
+        if (historyCompletion != null) return historyCompletion!.future;
+        return jsonEncode({
+          'epoch': 1,
+          'revision': historyRevision,
+          'value': 'synthetic old protected value',
         });
       case 'detail':
         return jsonEncode({
@@ -745,6 +785,168 @@ void main() {
     expect(core.generations, 1);
     expect(tester.takeException(), isNull);
   });
+  testWidgets(
+    'history metadata never reads values until requested and close clears fields',
+    (tester) async {
+      final core = SyntheticCore();
+      await prepare(tester, core);
+      await tester.tap(find.byTooltip('历史记录'));
+      await tester.pumpAndSettle();
+      expect(core.historyReads, 0);
+      await tester.tap(find.byKey(const ValueKey('history-0')));
+      await tester.pumpAndSettle();
+      expect(core.historyReads, 0);
+      await tester.tap(find.byKey(const ValueKey('history-field-1')));
+      await tester.pumpAndSettle();
+      final field = tester.widget<TextField>(find.byType(TextField).last);
+      expect(field.controller!.text.isNotEmpty, isTrue);
+      expect(field.canRequestFocus, isFalse);
+      await tester.tap(find.text('关闭'));
+      await tester.pumpAndSettle();
+      expect(core.mutations, 0);
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets(
+    'history restore is explicit and creates a manual-save modification',
+    (tester) async {
+      final core = SyntheticCore();
+      await prepare(tester, core);
+      await tester.tap(find.byTooltip('历史记录'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('history-0')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('restore-history')));
+      await tester.pumpAndSettle();
+      expect(core.mutations, 0);
+      expect(find.textContaining('恢复前的内容会另存为一份历史'), findsOneWidget);
+      await tester.tap(find.text('确认恢复'));
+      await tester.pumpAndSettle();
+      expect(core.lastMutation, {
+        'kind': 'restore_history',
+        'id': 'synthetic-id',
+        'index': 0,
+        'revision': 0,
+      });
+      expect(core.historyTotal, 3);
+      expect(core.dirty, isTrue);
+      expect(core.saves, 0);
+    },
+  );
+  testWidgets(
+    'failed history restoration keeps the version and permits retry',
+    (tester) async {
+      final core = SyntheticCore()..failMutation = true;
+      await prepare(tester, core);
+      await tester.tap(find.byTooltip('历史记录'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('history-0')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('restore-history')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('确认恢复'));
+      await tester.pumpAndSettle();
+      expect(find.text('无法保留新内容，请重试'), findsOneWidget);
+      expect(core.dirty, isFalse);
+      expect(core.historyTotal, 2);
+      core.failMutation = false;
+      await tester.tap(find.text('确认恢复'));
+      await tester.pumpAndSettle();
+      expect(core.mutations, 2);
+      expect(core.historyTotal, 3);
+      expect(core.dirty, isTrue);
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets('history confirmation fits the minimum supported window', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    tester.view.physicalSize = const Size(900, 640);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('历史记录'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('history-0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('restore-history')));
+    await tester.pumpAndSettle();
+    expect(find.text('确认恢复'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets(
+    'late history values cannot populate a different selected version',
+    (tester) async {
+      final core = SyntheticCore()..historyCompletion = Completer<Object?>();
+      await prepare(tester, core);
+      await tester.tap(find.byTooltip('历史记录'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('history-0')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('history-field-1')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('history-1')));
+      await tester.pumpAndSettle();
+      core.historyCompletion!.complete(
+        jsonEncode({
+          'epoch': 1,
+          'revision': 0,
+          'value': 'synthetic late protected value',
+        }),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsOneWidget); // Background search only.
+      expect(core.mutations, 0);
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets(
+    'locking wipes a visible history field and rejects its late replacement',
+    (tester) async {
+      final core = SyntheticCore();
+      await prepare(tester, core);
+      await tester.tap(find.byTooltip('历史记录'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('history-0')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('history-field-1')));
+      await tester.pumpAndSettle();
+      final controller = tester
+          .widget<TextField>(find.byType(TextField).last)
+          .controller!;
+      expect(controller.text.isNotEmpty, isTrue);
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(
+            coreChannel.name,
+            const StandardMethodCodec().encodeMethodCall(
+              const MethodCall('locked'),
+            ),
+            (_) {},
+          );
+      await tester.pump();
+      expect(controller.text.isEmpty, isTrue);
+      await tester.pumpAndSettle();
+      expect(find.text('历史记录'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets(
+    'empty history is an actionable normal state without restoration',
+    (tester) async {
+      final core = SyntheticCore()..historyTotal = 0;
+      await prepare(tester, core);
+      await tester.tap(find.byTooltip('历史记录'));
+      await tester.pumpAndSettle();
+      expect(find.text('此条目还没有历史记录'), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(find.byKey(const Key('restore-history')))
+            .onPressed,
+        isNull,
+      );
+      expect(core.historyReads, 0);
+    },
+  );
   testWidgets('durable edit shows unsaved, explicit save clears it', (
     tester,
   ) async {

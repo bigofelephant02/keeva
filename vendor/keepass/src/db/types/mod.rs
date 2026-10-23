@@ -587,3 +587,45 @@ mod keeplune_deletion_tests {
         assert!(!db.deleted_objects.contains_key(&bin.uuid()));
     }
 }
+
+impl Database {
+    /// Restore one historic snapshot, append the former current snapshot, keep
+    /// identity/location and touch modification/access clocks as a new action.
+    /// Caller prepays history_restore_allocation_charge before invoking this.
+    #[cfg(feature = "save_kdbx4")]
+    pub fn restore_entry_history(&mut self, id: EntryId, index: usize) -> bool {
+        let selected = match self.entries.get(&id).and_then(|e| e.history.as_ref()).and_then(|h| h.entries.get(index)) {
+            Some(entry) if entry.id == id && entry.history.is_none() => entry,
+            _ => return false,
+        };
+        let usage = match selected.times.usage_count.unwrap_or(0).checked_add(1) { Some(value) => value, None => return false };
+        let mut restored = selected.clone();
+        let current = match self.entries.get_mut(&id) { Some(entry) => entry, None => return false };
+        let history = current.history.take();
+        let previous = current.clone();
+        restored.parent = current.parent;
+        restored.previous_parent_group = current.previous_parent_group;
+        restored.times.location_changed = current.times.location_changed;
+        let now = Some(Times::now());
+        restored.times.last_modification = now;
+        restored.times.last_access = now;
+        restored.times.usage_count = Some(usage);
+        restored.history = history;
+        restored.history.get_or_insert_default().append_entry(previous);
+        self.entries.insert(id, restored);
+        for attachment in self.attachments.values_mut() { attachment.entries.retain(|(entry, _)| *entry != id); }
+        for icon in self.custom_icons.values_mut() { icon.entries.retain(|(entry, _)| *entry != id); }
+        if let Some(entry) = self.entries.get(&id) {
+            let versions = std::iter::once((None, entry)).chain(entry.history.iter().flat_map(|h| h.entries.iter().enumerate()).map(|(i,e)| (Some(i),e)));
+            for (index, version) in versions {
+                for attachment in version.attachments.values() {
+                    if let Some(binary) = self.attachments.get_mut(attachment) { binary.entries.insert((id,index)); }
+                }
+                if let Some(Icon::Custom(icon)) = version.icon {
+                    if let Some(icon) = self.custom_icons.get_mut(&icon) { icon.entries.insert((id,index)); }
+                }
+            }
+        }
+        true
+    }
+}

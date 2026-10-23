@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""Formal history restore/undo on rich synthetic4.1, independent exact comparison."""
+import hashlib
+import json
+import os
+import re
+import shlex
+import subprocess
+import tempfile
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from verify_local_product import ROOT, checked
+from verify_keepass_preservation import SDK, DLL, XC, authentication, xc_export, xc_attachments
+
+def probe(args):
+    result=subprocess.run(args,cwd=ROOT,capture_output=True,timeout=120)
+    if result.returncode:
+        safe=[line for line in result.stderr.decode(errors='replace').splitlines() if re.fullmatch(r'HISTORY_(?:INVARIANT|CORE)_[0-9]+|MANAGEMENT_FAILURE_[0-9]+|History comparison failed: [A-Za-z/]+',line)]
+        raise RuntimeError('Synthetic history verification failed: '+'; '.join(safe))
+    return result
+
+def main():
+    engine=json.loads(checked(['python3','scripts/verify_keepass_engine.py']).stdout)
+    target=ROOT/'target/local-product'
+    checked(['cargo','build',*shlex.split(os.environ.get('KEEPLUNE_CARGO_ARGS','')),'--locked','-p','vault_native','--features','local-product','--release','--target-dir',str(target)])
+    binary=target/'history-smoke'
+    sources=['FileAccess.swift','WriteDirectoryAccess.swift','ReadSourceBinding.swift','LocalWriteBinding.swift','RecoveryWorkspace.swift']
+    checked(['swiftc','-swift-version','6','-warnings-as-errors','-parse-as-library',*[str(ROOT/'native/apple'/s) for s in sources],str(ROOT/'foundation/harness/history_smoke.swift'),'-I',str(ROOT/'crates/vault_native/include'),str(target/'release/libvault_native.a'),'-o',str(binary)])
+    cases=[]
+    with tempfile.TemporaryDirectory(prefix='keeplune-history-') as temporary:
+        for kdf in ['aes','argon2d','argon2id']:
+            for cipher in ['aes','chacha']:
+                profile=kdf+'-'+cipher
+                for mode in ['password','combo','keyfile','empty-combo']:
+                    work=Path(temporary)/(profile+'-'+mode);work.mkdir();(work/'.keeplune-interop-fixture').write_bytes(b'synthetic-only-v1\n')
+                    checked([str(SDK),str(DLL),'create-fields',str(work),profile,mode])
+                    original=(work/'input.kdbx').read_bytes();secret,auth,_=authentication(mode,work)
+                    probe([str(binary),str(work),mode])
+                    snapshots=[]
+                    for phase,file in [('restore','restored.kdbx'),('undo','undone.kdbx')]:
+                        probe([str(SDK),str(DLL),'compare-history',str(work),profile,mode,phase])
+                        probe([str(SDK),str(DLL),'resave-history',str(work),profile,mode,phase])
+                        probe([str(SDK),str(DLL),'compare-history',str(work),profile,mode,phase,'resaved'])
+                        path=work/file;xml=xc_export(XC,path,auth,secret);tree=ET.fromstring(xml)
+                        entry=next(g for g in tree.iter('Group') if g.findtext('Name')=='Nested 合成').find('Entry')
+                        if len(entry.findall('History/Entry'))!=(4 if phase=='restore' else 5):raise RuntimeError('Independent history count differs')
+                        xc_attachments(path,xml,auth,secret,work,expected_exports=3 if phase=='restore' else 2,
+                                       expected_bytes={'shared.bin':bytes([0,1,255,7]),'history-only.bin':bytes([88,0,254,42])})
+                        snapshots.append({'phase':phase,'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),'keepass_exact_all_history_fields_binaries_and_resave':'passed','keepassxc_history_and_current_attachment_bytes':'passed'})
+                    if (work/'input.kdbx').read_bytes()!=original:raise RuntimeError('Original source changed')
+                    cases.append({'profile':profile,'credentials':mode,'source_unchanged':True,'snapshots':snapshots})
+    print(json.dumps({'synthetic_only':True,'engine':engine,'case_count':len(cases),'cases':cases,'scope':'Formal Native/production Swift history metadata, explicit values, stale revision refusal, encrypted lock/recovery, restore/save and undo as new history; injected scope backend','limits':['Actual history GUI/App Sandbox separate','Existing byte-transaction fault evidence reused','KeePass independent resave normalizes standard-field protection defaults']}))
+if __name__=='__main__':main()

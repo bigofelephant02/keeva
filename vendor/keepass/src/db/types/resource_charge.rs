@@ -293,6 +293,21 @@ impl Entry {
     }
 }
 
+#[cfg(feature = "save_kdbx4")]
+impl EntryRef<'_> {
+    /// Extra snapshots, history-vector growth and rebuilt current/history binary
+    /// and icon reference sets. Does not copy values; caller prepays before clone.
+    pub fn history_restore_allocation_charge(&self, index: usize) -> Option<usize> {
+        let selected = self.historical(index)?;
+        let mut charge = self.field_edit_allocation_charge(0,0)?.checked_add(selected.field_edit_allocation_charge(0,0)?)?;
+        let versions = std::iter::once(&**self).chain(self.history.iter().flat_map(|h| h.entries.iter()));
+        let mut references = selected.attachments.len().checked_add(1)?;
+        for version in versions { references = references.checked_add(version.attachments.len())?.checked_add(1)?; }
+        charge = charge.checked_add(references.checked_mul(256)?)?;
+        Some(charge)
+    }
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod keeplune_tests {

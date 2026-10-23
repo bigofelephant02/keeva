@@ -9,6 +9,7 @@ use vault_application::{CoreHost, SessionToken, UnlockCredentials, allocate_hand
 use vault_domain::{CoreError, HostCursor};
 use vault_kdbx::{KdbxCodec, MAX_DATABASE_BYTES, MAX_KEYFILE_BYTES, MAX_PASSWORD_BYTES};
 
+mod history;
 #[cfg(all(unix, feature = "local-product"))]
 mod local;
 mod panic_boundary;

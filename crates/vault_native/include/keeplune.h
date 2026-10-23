@@ -68,6 +68,20 @@ uint32_t kl_entry_field(uint64_t host, KlSessionToken token, const uint8_t *id,
 enum { KL_PASSWORD_UPPERCASE=1, KL_PASSWORD_LOWERCASE=2, KL_PASSWORD_DIGITS=4, KL_PASSWORD_SYMBOLS=8 };
 uint32_t kl_password_generate(uint64_t host, KlSessionToken token, uint32_t length,
     uint32_t classes, uint32_t exclude_similar, uint8_t *buffer, size_t capacity, size_t *out_len);
+uint32_t kl_entry_history(uint64_t host, KlSessionToken token, const uint8_t *id, size_t id_len,
+    uint64_t offset, uint32_t limit, uint8_t *buffer, size_t capacity, size_t *out_len);
+/* History list: {epoch,revision,total,offset,history:[{index,modified,fields,attachments}]}
+ * UTC ISO timestamps/metadata only. limit1..100; detail and secret field reads
+ * require the exact list revision, otherwise CONFLICT. JSON <=64KiB, ids<=256,
+ * field names<=4096; field values<=8192 UTF8 bytes; same buffer/error contract.
+ * All consumers discard late results on lock, close and selection change.
+ */
+uint32_t kl_history_detail(uint64_t host, KlSessionToken token, const uint8_t *id, size_t id_len,
+    uint64_t index, uint64_t revision, uint8_t *buffer, size_t capacity, size_t *out_len);
+uint32_t kl_history_field(uint64_t host, KlSessionToken token, const uint8_t *id, size_t id_len,
+    uint64_t index, uint64_t revision, const uint8_t *field, size_t field_len,
+    uint8_t *buffer, size_t capacity, size_t *out_len);
+
 uint32_t kl_entries_search(uint64_t host, KlSessionToken token, const uint8_t *query,
     size_t query_len, uint64_t offset, uint32_t limit,
     uint8_t *buffer, size_t capacity, size_t *out_len);
@@ -284,6 +298,8 @@ uint32_t kl_group_entries_page(uint64_t host, KlSessionToken token, const uint8_
  * {kind:create_entry,group:null|uuid,fields:[same bounded fields as local_edit]},
  * {kind:move_entry,id:uuid,group:uuid}, {kind:move_group,id:uuid,parent:uuid}.
  * {kind:trash_entry|trash_group|restore_entry|restore_group|delete_entry|delete_group,id:uuid},
+ * {kind:restore_history,id:uuid,index:u64,revision:u64} requires exact revision;
+ * restores complete contents, keeps location and appends former current history.
  * {kind:empty_recycle_bin}. Permanent deletion only accepts recycled objects;
  * root and recycle container cannot be deleted. Restoration uses a live original
  * parent outside the bin or root. Group/detail projections include recycle state;

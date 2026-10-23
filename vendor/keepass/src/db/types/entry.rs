@@ -97,6 +97,8 @@ pub struct Entry {
 }
 
 impl Entry {
+    /// Number of attachment references in this exact current/history snapshot.
+    pub fn historical_attachment_count(&self) -> u64 { self.attachments.len() as u64 }
     pub(crate) fn new(parent: GroupId) -> Self {
         Entry::with_id(EntryId::new(), parent)
     }
@@ -190,7 +192,7 @@ pub struct EntryRef<'a> {
     history_index: Option<usize>,
 }
 
-impl EntryRef<'_> {
+impl<'a> EntryRef<'a> {
     pub(crate) fn new(database: &Database, id: EntryId) -> EntryRef<'_> {
         EntryRef {
             database,
@@ -224,7 +226,7 @@ impl EntryRef<'_> {
     }
 
     /// Gets an [EntryRef] to a historical version of the [Entry], if it exists
-    pub fn historical(&self, index: usize) -> Option<EntryRef<'_>> {
+    pub fn historical(&self, index: usize) -> Option<EntryRef<'a>> {
         if let Some(h) = &self.history {
             if index < h.entries.len() {
                 Some(EntryRef {

@@ -101,6 +101,24 @@ pub trait VaultDocument: Send {
     fn encode(&self, _credentials: UnlockCredentials<'_>) -> Result<Vec<u8>, CoreError> {
         Err(CoreError::UnsupportedFormat)
     }
+    fn history_page(
+        &self,
+        _id: &str,
+        _offset: u64,
+        _limit: u32,
+    ) -> Result<(u64, Vec<vault_domain::HistorySummary>), CoreError> {
+        Err(CoreError::UnsupportedFormat)
+    }
+    fn history_fields(
+        &self,
+        _id: &str,
+        _index: u64,
+    ) -> Result<Vec<vault_domain::EntryField>, CoreError> {
+        Err(CoreError::UnsupportedFormat)
+    }
+    fn history_value(&self, _id: &str, _index: u64, _field: &str) -> Result<String, CoreError> {
+        Err(CoreError::UnsupportedFormat)
+    }
     fn entry_location(&self, _id: &str) -> Result<Option<vault_domain::EntryLocation>, CoreError> {
         Ok(None)
     }
@@ -782,6 +800,71 @@ impl CoreHost {
                 total,
                 offset,
                 entries,
+            })
+        })
+    }
+    pub fn history_page(
+        &self,
+        token: SessionToken,
+        id: &str,
+        offset: u64,
+        limit: u32,
+    ) -> Result<vault_domain::HistoryPage, CoreError> {
+        if id.len() > 256 || limit == 0 || limit > MAX_PAGE_SIZE {
+            return Err(CoreError::InvalidArgument);
+        }
+        self.query_document(token, |model, revision| {
+            let (total, history) = model.history_page(id, offset, limit)?;
+            Ok(vault_domain::HistoryPage {
+                epoch: token.epoch,
+                revision,
+                total,
+                offset,
+                history,
+            })
+        })
+    }
+    pub fn history_detail(
+        &self,
+        token: SessionToken,
+        id: &str,
+        index: u64,
+        expected: u64,
+    ) -> Result<vault_domain::HistoryDetail, CoreError> {
+        if id.len() > 256 {
+            return Err(CoreError::ResourceLimit);
+        }
+        self.query_document(token, |model, revision| {
+            if revision != expected {
+                return Err(CoreError::Conflict);
+            }
+            Ok(vault_domain::HistoryDetail {
+                epoch: token.epoch,
+                revision,
+                index,
+                fields: model.history_fields(id, index)?,
+            })
+        })
+    }
+    pub fn history_field(
+        &self,
+        token: SessionToken,
+        id: &str,
+        index: u64,
+        expected: u64,
+        field: &str,
+    ) -> Result<vault_domain::FieldValue, CoreError> {
+        if id.len() > 256 || field.len() > 4096 {
+            return Err(CoreError::ResourceLimit);
+        }
+        self.query_document(token, |model, revision| {
+            if revision != expected {
+                return Err(CoreError::Conflict);
+            }
+            Ok(vault_domain::FieldValue {
+                epoch: token.epoch,
+                revision,
+                value: model.history_value(id, index, field)?,
             })
         })
     }

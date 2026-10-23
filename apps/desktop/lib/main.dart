@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'password_generator.dart';
+import 'history_dialog.dart';
 
 const coreChannel = MethodChannel('dev.keeplune/core');
 void main() => runApp(const KeepluneApp());
@@ -51,6 +52,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       groups.any((g) => g['id'] == selectedGroup && g['recycled'] == true);
   List<Map<String, dynamic>> groups = [];
   List<TextEditingController> structureControllers = [];
+  List<TextEditingController> historyControllers = [];
   bool dirty = false, authorized = false, editing = false, leaving = false;
   bool creatingVault = false;
   TextEditingController? editorController, editorNameController;
@@ -146,6 +148,9 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   }
 
   void clearSelection() {
+    for (final controller in historyControllers) {
+      controller.clear();
+    }
     selectionRequest++;
     fieldRequests.clear();
     selected = null;
@@ -1700,6 +1705,96 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> showHistory() async {
+    final current = token,
+        id = selected,
+        started = operation,
+        selection = selectionRequest;
+    if (current == null || id == null || busy || editing || leaving) return;
+    editing = true;
+    final controllers = List.generate(256, (_) => TextEditingController());
+    historyControllers = controllers;
+    structureControllers = controllers;
+    bool valid() =>
+        mounted &&
+        started == operation &&
+        selected == id &&
+        selectionRequest == selection;
+    final route = DialogRoute<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialog) {
+        editorContext = dialog;
+        return HistoryDialog(
+          controllers: controllers,
+          editable: current['editable'] == true,
+          request: (method, args) async {
+            if (!valid()) return null;
+            final raw = await coreChannel.invokeMethod<String>(method, {
+              ...current,
+              'id': id,
+              ...args,
+            });
+            if (!valid() || raw == null) return null;
+            final data = jsonDecode(raw) as Map<String, dynamic>;
+            return data['epoch'] == current['epoch'] ? data : null;
+          },
+          restore: (index, revision) async {
+            if (!valid()) return false;
+            if (!authorized) {
+              final granted = await coreChannel.invokeMethod<bool>(
+                'authorizeEditing',
+                current,
+              );
+              if (!valid() || granted != true) return false;
+              await refreshEditingState();
+              if (!valid() || !authorized) return false;
+            }
+            final data = await coreChannel.invokeMapMethod<String, dynamic>(
+              'mutate',
+              {
+                ...current,
+                'mutation': jsonEncode({
+                  'kind': 'restore_history',
+                  'id': id,
+                  'index': index,
+                  'revision': revision,
+                }),
+              },
+            );
+            if (!valid()) return false;
+            setState(() {
+              dirty = data?['dirty'] == true;
+              authorized = data?['authorized'] == true;
+            });
+            return true;
+          },
+        );
+      },
+    );
+    try {
+      final accepted = await Navigator.of(context).push(route);
+      await route.completed;
+      if (accepted == true && valid()) {
+        await page(0);
+        if (mounted && started == operation) await selectEntry({'id': id});
+      }
+    } finally {
+      editorContext = null;
+      historyControllers = [];
+      structureControllers = [];
+      for (final controller in controllers) {
+        controller.clear();
+        controller.dispose();
+      }
+      if (mounted) {
+        setState(() => editing = false);
+      } else {
+        editing = false;
+      }
+    }
+  }
+
   String fieldLabel(String key) =>
       const {
         'Title': '标题',
@@ -1723,6 +1818,11 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                     '条目详情',
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
+                ),
+                IconButton(
+                  tooltip: '历史记录',
+                  onPressed: busy || editing ? null : showHistory,
+                  icon: const Icon(Icons.history),
                 ),
                 if (token?['editable'] == true && selectedRecycled)
                   IconButton(

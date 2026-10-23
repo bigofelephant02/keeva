@@ -444,6 +444,11 @@ impl<'de> Deserialize<'de> for FieldList {
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 enum MutationInput {
+    RestoreHistory {
+        id: String,
+        index: u64,
+        revision: u64,
+    },
     TrashEntry {
         id: String,
     },
@@ -515,6 +520,15 @@ pub unsafe extern "C" fn kl_local_mutate(
             _ => Vec::new(),
         };
         let mutation = match &input {
+            MutationInput::RestoreHistory {
+                id,
+                index,
+                revision,
+            } => vault_domain::VaultMutation::RestoreHistory {
+                id,
+                index: *index,
+                revision: *revision,
+            },
             MutationInput::TrashEntry { id } => vault_domain::VaultMutation::TrashEntry { id },
             MutationInput::TrashGroup { id } => vault_domain::VaultMutation::TrashGroup { id },
             MutationInput::RestoreEntry { id } => vault_domain::VaultMutation::RestoreEntry { id },

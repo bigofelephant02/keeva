@@ -36,7 +36,7 @@ def xc_export(cli, database, auth, secret):
     return checked([cli, "export", *auth, str(database)], secret=secret, stage="KeePassXC rich fixture export").stdout
 
 
-def xc_attachments(database, xml, auth, secret, work, expected_exports=2):
+def xc_attachments(database, xml, auth, secret, work, expected_exports=2, expected_bytes=None):
     """Export current bytes via XC; history-only byte fidelity is checked by KeePass."""
     pool = {}
     exports = 0
@@ -50,7 +50,8 @@ def xc_attachments(database, xml, auth, secret, work, expected_exports=2):
                 checked([XC, "attachment-export", *auth, str(database), prefix + title, binary.findtext("Key"), str(destination)], secret=secret, stage="KeePassXC current attachment bytes")
                 data = destination.read_bytes()
                 destination.unlink()
-                if data != bytes([0, 1, 255, 7]):
+                expected = (expected_bytes or {"shared.bin": bytes([0, 1, 255, 7])}).get(binary.findtext("Key"))
+                if expected is None or data != expected:
                     raise RuntimeError("KeePassXC current attachment bytes changed")
                 pool[binary.find("Value").get("Ref")] = hashlib.sha256(data).hexdigest()
                 exports += 1

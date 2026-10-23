@@ -166,6 +166,11 @@ impl Drop for FieldEdit {
 
 /// User-requested structure changes. Borrowed input, never log commands.
 pub enum VaultMutation<'a> {
+    RestoreHistory {
+        id: &'a str,
+        index: u64,
+        revision: u64,
+    },
     TrashEntry {
         id: &'a str,
     },
@@ -231,4 +236,27 @@ pub struct PasswordOptions {
     /// Uppercase1, lowercase2, digits4, symbols8. Unknown bits are refused.
     pub classes: u32,
     pub exclude_similar: bool,
+}
+
+#[derive(Serialize)]
+pub struct HistorySummary {
+    pub index: u64,
+    pub modified: Option<String>,
+    pub fields: u64,
+    pub attachments: u64,
+}
+#[derive(Serialize)]
+pub struct HistoryPage {
+    pub epoch: u64,
+    pub revision: u64,
+    pub total: u64,
+    pub offset: u64,
+    pub history: Vec<HistorySummary>,
+}
+#[derive(Serialize)]
+pub struct HistoryDetail {
+    pub epoch: u64,
+    pub revision: u64,
+    pub index: u64,
+    pub fields: Vec<EntryField>,
 }

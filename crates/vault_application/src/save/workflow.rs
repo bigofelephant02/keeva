@@ -156,11 +156,16 @@ impl CoreHost {
         source: RecoveryId,
         store: &dyn RecoveryStore,
     ) -> Result<SavePlan, CoreError> {
-        self.prepare_using(
+        let expected = match &mutation {
+            vault_domain::VaultMutation::RestoreHistory { revision, .. } => Some(*revision),
+            _ => None,
+        };
+        self.prepare_using_revision(
             token,
             id,
             true,
             Some(RecoveryTarget { id: source, store }),
+            expected,
             |model| {
                 let staged = model.stage_mutation(mutation)?;
                 Ok(EncodedCandidate {
@@ -178,11 +183,25 @@ impl CoreHost {
         recovery: Option<RecoveryTarget<'_>>,
         encode: impl FnOnce(&dyn crate::VaultDocument) -> Result<EncodedCandidate, CoreError>,
     ) -> Result<SavePlan, CoreError> {
+        self.prepare_using_revision(token, id, editing, recovery, None, encode)
+    }
+    fn prepare_using_revision(
+        &self,
+        token: SessionToken,
+        id: u64,
+        editing: bool,
+        recovery: Option<RecoveryTarget<'_>>,
+        expected_revision: Option<u64>,
+        encode: impl FnOnce(&dyn crate::VaultDocument) -> Result<EncodedCandidate, CoreError>,
+    ) -> Result<SavePlan, CoreError> {
         let document = self.document(token)?;
         let (ticket, expected, reservation, original_phase, next_revision) = {
             let mut state = self.state()?;
             Self::check_document(&state, token, &document)?;
             let current = binding(&state, id, token)?;
+            if expected_revision.is_some_and(|revision| revision != current.revision) {
+                return Err(CoreError::Conflict);
+            }
             if current.phase != SavePhase::Dirty && !(editing && current.phase == SavePhase::Clean)
             {
                 return Err(CoreError::Conflict);

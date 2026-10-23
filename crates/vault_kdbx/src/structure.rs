@@ -82,7 +82,18 @@ pub(super) fn stage(
     if document.session_key.is_none() {
         return Err(CoreError::UnsupportedFormat);
     }
+    let history_fee = if let VaultMutation::RestoreHistory { id, index, .. } = &mutation {
+        document
+            .selected_entry(id)?
+            .history_restore_allocation_charge(
+                usize::try_from(*index).map_err(|_| CoreError::NotFound)?,
+            )
+            .ok_or(CoreError::NotFound)?
+    } else {
+        0
+    };
     let (target, input_bytes) = match &mutation {
+        VaultMutation::RestoreHistory { id, .. } => (document.database.root().id(), id.len()),
         VaultMutation::TrashEntry { id }
         | VaultMutation::RestoreEntry { id }
         | VaultMutation::DeleteEntry { id } => {
@@ -192,6 +203,7 @@ pub(super) fn stage(
                 Some(n)
             }
         })
+        .and_then(|n| n.checked_add(history_fee))
         .and_then(|n| n.checked_add(65536))
         .ok_or(CoreError::ResourceLimit)?;
     let mut lease = document._resident.fork()?;
@@ -206,6 +218,15 @@ pub(super) fn stage(
         _resident: lease,
     };
     match mutation {
+        VaultMutation::RestoreHistory { id, index, .. } => {
+            let id = document.selected_entry(id)?.id();
+            if !staged
+                .database
+                .restore_entry_history(id, usize::try_from(index).map_err(|_| CoreError::NotFound)?)
+            {
+                return Err(CoreError::InvalidArgument);
+            }
+        }
         command @ (VaultMutation::TrashEntry { .. }
         | VaultMutation::TrashGroup { .. }
         | VaultMutation::RestoreEntry { .. }

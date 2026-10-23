@@ -1,0 +1,103 @@
+import Foundation
+import Darwin
+import KeepluneNative
+
+private enum Failed: Error { case invariant(Int) }
+private func check(_ value: Bool, line: Int = #line) throws { if !value { throw Failed.invariant(line) } }
+private final class Scope: DirectoryWriteScopeBackend, @unchecked Sendable {
+    let url: URL
+    private let mutex = NSLock()
+    private var allowed = true
+    init(_ url: URL) { self.url = url }
+    func allow(_ value: Bool) { mutex.lock(); allowed = value; mutex.unlock() }
+    func resolveWrite(_ data: Data) throws -> (url: URL, stale: Bool) { (url, false) }
+    func startWrite(_ url: URL) -> Bool { mutex.lock(); defer { mutex.unlock() }; return allowed }
+    func stopWrite(_ url: URL) {}
+}
+private func source(_ host: UInt64, _ encrypted: Data) throws -> UInt64 {
+    var source: UInt64 = 0, version: UInt64 = 0, ticket = KlSourceReadTicket()
+    try check(kl_source_create(host, &source) == KL_OK)
+    try check(kl_source_read_begin(host, source, &ticket) == KL_OK)
+    try check(encrypted.withUnsafeBytes { kl_source_read_publish(host, ticket, $0.bindMemory(to: UInt8.self).baseAddress, $0.count, &version) } == KL_OK)
+    return source
+}
+private func entry(_ host: UInt64, _ token: KlSessionToken) throws -> String {
+    var buffer = [UInt8](repeating: 0, count: 65536), count = 0
+    try check(buffer.withUnsafeMutableBufferPointer { kl_entries_page(host, token, 0, 1, $0.baseAddress, $0.count, &count) } == KL_OK)
+    let object = try JSONSerialization.jsonObject(with: Data(buffer.prefix(count))) as? [String: Any]
+    guard let entries = object?["entries"] as? [[String: Any]], let id = entries.first?["id"] as? String else { throw Failed.invariant(#line) }
+    return id
+}
+private func groups(_ host: UInt64, _ token: KlSessionToken) throws -> [[String: Any]] {
+    var buffer = [UInt8](repeating: 0, count: 2 * 1024 * 1024), count = 0
+    try check(buffer.withUnsafeMutableBufferPointer { kl_groups_page(host, token, 0, 100, $0.baseAddress, $0.count, &count) } == KL_OK)
+    let data = try JSONSerialization.jsonObject(with: Data(buffer.prefix(count))) as? [String: Any]
+    guard let groups = data?["groups"] as? [[String: Any]] else { throw Failed.invariant(#line) }
+    return groups
+}
+private func history(_ host: UInt64,_ token: KlSessionToken,_ id: String) throws -> [String:Any] {
+    var bytes=[UInt8](repeating:0,count:65536),length=0
+    let id=Array(id.utf8)
+    try check(id.withUnsafeBufferPointer { entry in bytes.withUnsafeMutableBufferPointer { kl_entry_history(host,token,entry.baseAddress,entry.count,0,100,$0.baseAddress,$0.count,&length) } } == KL_OK)
+    guard let result=try JSONSerialization.jsonObject(with:Data(bytes.prefix(length))) as? [String:Any] else {throw Failed.invariant(#line)}
+    return result
+}
+@main struct Probe {
+    static func main(){
+        do{try run()}
+        catch Failed.invariant(let line){FileHandle.standardError.write(Data("HISTORY_INVARIANT_\(line)\n".utf8));exit(1)}
+        catch let failure as NativeCoreFailure{FileHandle.standardError.write(Data("HISTORY_CORE_\(failure.status)\n".utf8));exit(1)}
+        catch{FileHandle.standardError.write(Data("HISTORY_PLATFORM_FAILURE\n".utf8));exit(1)}
+    }
+    static func run()throws{
+        let root=URL(fileURLWithPath:CommandLine.arguments[1],isDirectory:true),mode=CommandLine.arguments[2]
+        try check(try String(contentsOf:root.appendingPathComponent(".keeplune-interop-fixture"),encoding:.utf8)=="synthetic-only-v1\n")
+        try check(["password","combo","keyfile","empty-combo"].contains(mode))
+        let p:Data?=mode=="keyfile" ? nil:Data((mode=="empty-combo" ? "":"fixture-only").utf8)
+        let k:Data?=mode=="password" ? nil:Data(repeating:7,count:32)
+        let original=try Data(contentsOf:root.appendingPathComponent("input.kdbx")),vault=root.appendingPathComponent("rust.kdbx")
+        try original.write(to:vault,options:.withoutOverwriting)
+        var host:UInt64=0;try check(kl_host_create(&host)==KL_OK);defer{_=kl_host_destroy(host)}
+        let sourceID=try source(host,original)
+        let access=NativeWriteDirectoryAccess(backend:Scope(root));defer{access.shutdown()}
+        let grant=try access.openBookmark(try DirectoryWriteBookmark.restore(Data("keeplune-directory-write-v1\0history-synthetic".utf8)))
+        try FileManager.default.createDirectory(at:root.appendingPathComponent("private"),withIntermediateDirectories:false)
+        let workspace=try NativeRecoveryWorkspace.open(applicationSupport:root.appendingPathComponent("private"),applicationIdentifier:"dev.keeplune.history-probe")
+        let identity=try workspace.sourceIdentity(forVaultAt:vault)
+        let token=try NativeLocalWriteBinding.unlockSource(host:host,source:sourceID,password:p,keyfile:k)
+        let binding=try NativeLocalWriteBinding(host:host,token:token,name:"rust.kdbx",sourceID:identity,vaultAccess:access,vault:grant,recoveryAccess:workspace.recoveryAccess,recovery:workspace.recovery)
+        guard let group=try groups(host,token).first(where:{$0["name"] as? String=="Nested 合成"}),let groupID=group["id"] as? String else{throw Failed.invariant(#line)}
+        var bytes=[UInt8](repeating:0,count:65536),length=0
+        let groupBytes=Array(groupID.utf8)
+        try check(groupBytes.withUnsafeBufferPointer{g in bytes.withUnsafeMutableBufferPointer{kl_group_entries_page(host,token,g.baseAddress,g.count,0,100,$0.baseAddress,$0.count,&length)}}==KL_OK)
+        guard let page=try JSONSerialization.jsonObject(with:Data(bytes.prefix(length))) as? [String:Any],let id=(page["entries"] as? [[String:Any]])?.first?["id"] as? String else{throw Failed.invariant(#line)}
+        let initial=try history(host,token,id)
+        try check(initial["total"] as? Int==2 && initial["revision"] as? Int==0)
+        let entry=Array(id.utf8),field=Array("Password".utf8)
+        try check(entry.withUnsafeBufferPointer{e in field.withUnsafeBufferPointer{f in bytes.withUnsafeMutableBufferPointer{kl_history_field(host,token,e.baseAddress,e.count,0,0,f.baseAddress,f.count,$0.baseAddress,$0.count,&length)}}}==KL_OK)
+        _=bytes.withUnsafeMutableBytes{$0.initializeMemory(as:UInt8.self,repeating:0)}
+        try binding.edit(entry:id,fields:try JSONSerialization.data(withJSONObject:[["name":"Notes","value":"SYNTHETIC_BEFORE_HISTORY_RESTORE","protected":true]]))
+        func restore(_ target:NativeLocalWriteBinding,_ index:UInt64,_ revision:UInt64)throws{
+            try target.mutate(try JSONSerialization.data(withJSONObject:["kind":"restore_history","id":id,"index":index,"revision":revision]))
+        }
+        do{try restore(binding,0,0);throw Failed.invariant(#line)}catch let error as NativeCoreFailure{try check(error.status==KL_CONFLICT)}
+        try check(try binding.state().revision==1)
+        try check(entry.withUnsafeBufferPointer{e in bytes.withUnsafeMutableBufferPointer{kl_history_detail(host,token,e.baseAddress,e.count,0,0,$0.baseAddress,$0.count,&length)}}==KL_CONFLICT)
+        try check(length==0)
+        try restore(binding,0,1)
+        try check(try history(host,token,id)["total"] as? Int==4)
+        try check(try Data(contentsOf:vault)==original)
+        try check(kl_host_lock_all(host)==KL_OK)
+        let fresh=try source(host,original)
+        let (restored,freshToken)=try NativeLocalWriteBinding.restore(host:host,source:fresh,name:"rust.kdbx",sourceID:identity,password:p,keyfile:k,vaultAccess:access,vault:grant,recoveryAccess:workspace.recoveryAccess,recovery:workspace.recovery)
+        try restored.save()
+        try check(try history(host,freshToken,id)["total"] as? Int==4)
+        try Data(contentsOf:vault).write(to:root.appendingPathComponent("restored.kdbx"),options:.withoutOverwriting)
+        let revision=try restored.state().revision
+        try restore(restored,3,revision)
+        try restored.save()
+        try Data(contentsOf:vault).write(to:root.appendingPathComponent("undone.kdbx"),options:.withoutOverwriting)
+        try check(try Data(contentsOf:root.appendingPathComponent("input.kdbx"))==original)
+        print("PASS: formal history query, stale revision refusal, restore/recovery/save and undo")
+    }
+}

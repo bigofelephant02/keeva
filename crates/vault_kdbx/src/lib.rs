@@ -24,6 +24,7 @@ mod preflight;
 mod resident;
 #[cfg(feature = "local-write")]
 pub use creation::NewKdbxVault;
+mod history;
 mod recycle;
 mod structure;
 mod work_budget;
@@ -387,33 +388,31 @@ impl VaultDocument for KdbxDocument {
             recycled: recycle::is_recycled(&self.database, group),
         }))
     }
-    fn entry_fields(&self, id: &str) -> Result<Vec<vault_domain::EntryField>, CoreError> {
-        let entry = self.selected_entry(id)?;
-        if entry.fields.len() > 256 || entry.fields.keys().any(|name| name.len() > 4096) {
+    fn history_page(
+        &self,
+        id: &str,
+        offset: u64,
+        limit: u32,
+    ) -> Result<(u64, Vec<vault_domain::HistorySummary>), CoreError> {
+        history::page(self, id, offset, limit)
+    }
+    fn history_fields(
+        &self,
+        id: &str,
+        index: u64,
+    ) -> Result<Vec<vault_domain::EntryField>, CoreError> {
+        history::fields(history::selected(self, id, index)?)
+    }
+    fn history_value(&self, id: &str, index: u64, field: &str) -> Result<String, CoreError> {
+        let entry = history::selected(self, id, index)?;
+        let value = entry.fields.get(field).ok_or(CoreError::NotFound)?.get();
+        if value.len() > 8192 {
             return Err(CoreError::ResourceLimit);
         }
-        let mut fields: Vec<_> = entry
-            .fields
-            .iter()
-            .map(|(name, value)| vault_domain::EntryField {
-                name: name.clone(),
-                protected: value.is_protected() || name == fields::PASSWORD,
-            })
-            .collect();
-        let rank = |name: &str| match name {
-            fields::TITLE => 0,
-            fields::USERNAME => 1,
-            fields::PASSWORD => 2,
-            fields::URL => 3,
-            fields::NOTES => 4,
-            _ => 5,
-        };
-        fields.sort_by(|a, b| {
-            rank(&a.name)
-                .cmp(&rank(&b.name))
-                .then_with(|| a.name.cmp(&b.name))
-        });
-        Ok(fields)
+        Ok(value.clone())
+    }
+    fn entry_fields(&self, id: &str) -> Result<Vec<vault_domain::EntryField>, CoreError> {
+        history::fields(self.selected_entry(id)?)
     }
     fn field_value(&self, id: &str, field: &str) -> Result<String, CoreError> {
         let entry = self.selected_entry(id)?;

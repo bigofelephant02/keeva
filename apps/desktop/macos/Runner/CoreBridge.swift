@@ -392,7 +392,7 @@ final class CoreBridge {
                 result(url.lastPathComponent)
             } catch { result(failure(error)) }
         case "clearKeyfile": keyfile?.access.shutdown(); keyfile = nil; result(nil)
-        case "detail", "field", "copyField", "search", "groups", "groupPage":
+        case "detail", "field", "copyField", "search", "groups", "groupPage", "history", "historyDetail", "historyField":
             guard let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64 else {
                 result(FlutterError(code: "closed", message: "请先解锁密码库", details: nil)); return
             }
@@ -432,6 +432,16 @@ final class CoreBridge {
                         let query = Array((args["query"] as? String ?? "").utf8)
                         return try query.withUnsafeBufferPointer { input in
                             try self.json { kl_entries_search(self.host, token, input.baseAddress, input.count, args["offset"] as? UInt64 ?? 0, 100, $0, $1, $2) }
+                        }
+                    }
+                    if call.method == "history" || call.method == "historyDetail" || call.method == "historyField" {
+                        let id = Array((args["id"] as? String ?? "").utf8)
+                        return try id.withUnsafeBufferPointer { entry in
+                            if call.method == "history" { return try self.json { kl_entry_history(self.host, token, entry.baseAddress, entry.count, args["offset"] as? UInt64 ?? 0, 100, $0,$1,$2) } }
+                            guard let index = args["index"] as? UInt64, let revision = args["revision"] as? UInt64 else { throw NativeCoreFailure(status: UInt32(KL_INVALID_ARGUMENT)) }
+                            if call.method == "historyDetail" { return try self.json { kl_history_detail(self.host, token, entry.baseAddress, entry.count, index, revision, $0,$1,$2) } }
+                            let field = Array((args["field"] as? String ?? "").utf8)
+                            return try field.withUnsafeBufferPointer { key in try self.json { kl_history_field(self.host, token, entry.baseAddress, entry.count, index, revision, key.baseAddress, key.count, $0,$1,$2) } }
                         }
                     }
                     let id = Array((args["id"] as? String ?? "").utf8)

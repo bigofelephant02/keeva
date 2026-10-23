@@ -54,3 +54,5 @@
 | [048](048-create-only-upgrade-publication.md) | 副本create-only事务、Core／平台联合栅栏、失败保留与原target明确核对 |
 | [049](049-native-copy-extension-and-swift-capabilities.md) | 可选副本ABI1、生产Swift能力／重授权、四凭据继续编辑保存与独立24组保真 |
 | [050](050-group-projections-and-recoverable-creation.md) | 4.1分组分页、可恢复建组／建条目／改名与产品表单 |
+
+| [055](055-entry-history-view-and-restoration.md) | 按需历史查看、revision绑定完整恢复与新增历史／加密草稿 |
