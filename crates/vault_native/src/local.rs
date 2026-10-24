@@ -4,6 +4,7 @@ mod attachments;
 #[cfg(feature = "copy-product")]
 mod copy;
 mod creation;
+mod credentials;
 
 use serde::Deserialize;
 use std::{

@@ -12,6 +12,12 @@ class SyntheticCore {
   final List<Map<String, String>> recents = [];
   String? recentID;
   bool failRecent = false;
+  int credentialChanges = 0;
+  bool failCredentials = false,
+      snapshotUnlocked = true,
+      missingCredentialRevision = false;
+  Map? credentialArguments;
+  Completer<Object?>? credentialCompletion;
   bool readOnly = false, cancelAttachment = false;
   int attachmentExports = 0, attachmentAdds = 0;
   Completer<Object?>? attachmentCompletion;
@@ -53,6 +59,15 @@ class SyntheticCore {
   Future<Object?> handle(MethodCall call) async {
     final args = (call.arguments as Map?) ?? {};
     switch (call.method) {
+      case 'changeCredentials':
+        credentialChanges++;
+        credentialArguments = args;
+        if (credentialCompletion != null) return credentialCompletion!.future;
+        if (failCredentials)
+          throw PlatformException(code: 'core_13', message: '无法安全保留新凭据，请重试');
+        dirty = true;
+        historyRevision++;
+        return {'dirty': true, 'authorized': true, 'revision': historyRevision};
       case 'attachments':
         return jsonEncode({
           'epoch': 1,
@@ -137,7 +152,11 @@ class SyntheticCore {
       case 'writeStatus':
         return jsonEncode({'epoch': 1});
       case 'editingState':
-        return {'dirty': dirty, 'authorized': authorized};
+        return {
+          'dirty': dirty,
+          'authorized': authorized,
+          if (!missingCredentialRevision) 'revision': historyRevision,
+        };
       case 'authorizeEditing':
         authorized = true;
         return true;
@@ -334,13 +353,20 @@ class SyntheticCore {
       case 'snapshot':
         return jsonEncode({
           'sessions': [
-            {'handle': 1, 'epoch': 1, 'unlocked': true},
+            {'handle': 1, 'epoch': 1, 'unlocked': snapshotUnlocked},
           ],
         });
       default:
         return null;
     }
   }
+}
+
+Future<void> openCredentials(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('密码库操作'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('修改解锁凭据…'));
+  await tester.pumpAndSettle();
 }
 
 Future<void> prepare(WidgetTester tester, SyntheticCore core) async {
@@ -1069,6 +1095,199 @@ void main() {
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.text('synthetic.bin'), findsNothing);
       expect(find.byKey(const Key('save')), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets(
+    'credential confirmation rejects mismatches before changing the vault',
+    (tester) async {
+      final core = SyntheticCore();
+      await prepare(tester, core);
+      await openCredentials(tester);
+      await tester.enterText(
+        find.byKey(const Key('new-master-password')),
+        'synthetic new master',
+      );
+      await tester.enterText(
+        find.byKey(const Key('confirm-master-password')),
+        'synthetic mismatch',
+      );
+      await tester.tap(find.byKey(const Key('apply-credentials')));
+      await tester.pumpAndSettle();
+      expect(find.text('两次输入的密码不一致'), findsOneWidget);
+      expect(core.credentialChanges, 0);
+      expect(core.dirty, isFalse);
+    },
+  );
+  testWidgets(
+    'credential change marks unsaved and clears dialog inputs without automatic save',
+    (tester) async {
+      final core = SyntheticCore();
+      await prepare(tester, core);
+      await openCredentials(tester);
+      final input = tester
+          .widget<TextField>(find.byKey(const Key('new-master-password')))
+          .controller!;
+      await tester.enterText(
+        find.byKey(const Key('new-master-password')),
+        'synthetic new master',
+      );
+      await tester.enterText(
+        find.byKey(const Key('confirm-master-password')),
+        'synthetic new master',
+      );
+      await tester.tap(find.byKey(const Key('apply-credentials')));
+      await tester.pumpAndSettle();
+      expect(core.credentialChanges, 1);
+      expect(
+        core.credentialArguments?['password'] == 'synthetic new master',
+        isTrue,
+      );
+      expect(core.credentialArguments?['useKeyfile'], isFalse);
+      expect(core.dirty, isTrue);
+      expect(core.saves, 0);
+      expect(find.byKey(const Key('new-master-password')), findsNothing);
+      expect(input.text.isEmpty, isTrue);
+    },
+  );
+  testWidgets(
+    'keyfile-only credentials omit the password instead of sending an empty component',
+    (tester) async {
+      final core = SyntheticCore();
+      await prepare(tester, core);
+      await openCredentials(tester);
+      await tester.tap(find.text('使用新的主密码'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('选择密钥文件…'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('apply-credentials')));
+      await tester.pumpAndSettle();
+      expect(core.credentialChanges, 1);
+      expect(core.credentialArguments!.containsKey('password'), isFalse);
+      expect(core.credentialArguments?['useKeyfile'], isTrue);
+    },
+  );
+  testWidgets(
+    'empty-password and keyfile combination remains distinct and fits the minimum window',
+    (tester) async {
+      final core = SyntheticCore();
+      await prepare(tester, core);
+      tester.view.physicalSize = const Size(900, 640);
+      await tester.pumpAndSettle();
+      await openCredentials(tester);
+      await tester.tap(find.text('选择密钥文件…'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('apply-credentials')));
+      await tester.pumpAndSettle();
+      expect(core.credentialArguments!.containsKey('password'), isTrue);
+      expect(core.credentialArguments?['password'] == '', isTrue);
+      expect(core.credentialArguments?['useKeyfile'], isTrue);
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets('failed credential change keeps the input and permits retry', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..failCredentials = true;
+    await prepare(tester, core);
+    await openCredentials(tester);
+    await tester.enterText(
+      find.byKey(const Key('new-master-password')),
+      'synthetic new master',
+    );
+    await tester.enterText(
+      find.byKey(const Key('confirm-master-password')),
+      'synthetic new master',
+    );
+    await tester.tap(find.byKey(const Key('apply-credentials')));
+    await tester.pumpAndSettle();
+    expect(find.text('无法安全保留新凭据，请重试'), findsOneWidget);
+    expect(core.dirty, isFalse);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('new-master-password')))
+          .controller!
+          .text
+          .isNotEmpty,
+      isTrue,
+    );
+    core.failCredentials = false;
+    await tester.tap(find.byKey(const Key('apply-credentials')));
+    await tester.pumpAndSettle();
+    expect(core.credentialChanges, 2);
+    expect(core.dirty, isTrue);
+  });
+  testWidgets(
+    'lock wipes proposed credentials immediately and refuses a late accepted result',
+    (tester) async {
+      final core = SyntheticCore()..credentialCompletion = Completer<Object?>();
+      await prepare(tester, core);
+      await openCredentials(tester);
+      await tester.enterText(
+        find.byKey(const Key('new-master-password')),
+        'synthetic new master',
+      );
+      await tester.enterText(
+        find.byKey(const Key('confirm-master-password')),
+        'synthetic new master',
+      );
+      final input = tester
+          .widget<TextField>(find.byKey(const Key('new-master-password')))
+          .controller!;
+      await tester.tap(find.byKey(const Key('apply-credentials')));
+      await tester.pump();
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(
+            coreChannel.name,
+            const StandardMethodCodec().encodeMethodCall(
+              const MethodCall('locked'),
+            ),
+            (_) {},
+          );
+      await tester.pump();
+      expect(input.text.isEmpty, isTrue);
+      await tester.pumpAndSettle();
+      core.credentialCompletion!.complete({
+        'dirty': true,
+        'authorized': true,
+        'revision': 1,
+      });
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byKey(const Key('save')), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets(
+    'snapshot invalidation dismisses credentials even when the lock event was missed',
+    (tester) async {
+      final core = SyntheticCore();
+      await prepare(tester, core);
+      await openCredentials(tester);
+      await tester.enterText(
+        find.byKey(const Key('new-master-password')),
+        'synthetic new master',
+      );
+      final input = tester
+          .widget<TextField>(find.byKey(const Key('new-master-password')))
+          .controller!;
+      core.snapshotUnlocked = false;
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(input.text.isEmpty, isTrue);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets(
+    'missing credential revision is a recoverable authorization error',
+    (tester) async {
+      final core = SyntheticCore()..missingCredentialRevision = true;
+      await prepare(tester, core);
+      await openCredentials(tester);
+      expect(find.text('请重新授权编辑后再修改解锁凭据'), findsOneWidget);
+      expect(core.credentialChanges, 0);
+      expect(find.byKey(const Key('new-master-password')), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );

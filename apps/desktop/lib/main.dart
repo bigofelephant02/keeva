@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'password_generator.dart';
 import 'history_dialog.dart';
 import 'attachments_dialog.dart';
+import 'credentials_dialog.dart';
 
 const coreChannel = MethodChannel('dev.keeplune/core');
 void main() => runApp(const KeepluneApp());
@@ -174,6 +175,11 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   }
 
   void clearView() {
+    editorController?.clear();
+    editorNameController?.clear();
+    for (final controller in structureControllers) {
+      controller.clear();
+    }
     token = null;
     groups = [];
     selectedGroup = null;
@@ -208,21 +214,25 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
             s['epoch'] == token?['epoch'] &&
             s['unlocked'] == true,
       );
-      if (!valid)
+      if (!valid) {
+        dismissEditor();
         setState(() {
           operation++;
           clearView();
           name = null;
           error = '密码库已锁定，请重新打开。';
         });
+      }
     } on PlatformException {
-      if (mounted && started == operation)
+      if (mounted && started == operation) {
+        dismissEditor();
         setState(() {
           operation++;
           clearView();
           name = null;
           error = '连接已中断，请重新打开密码库。';
         });
+      }
     } finally {
       syncing = false;
     }
@@ -366,7 +376,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
           content: Text(
             recovery == 3
                 ? '原文件已改变。恢复副本仍会保留；你也可以明确放弃它并打开当前文件。'
-                : '上次修改已安全保留。是否恢复后继续？',
+                : '上次修改已安全保留。恢复时请使用最后一次设置的主密码和密钥文件。是否恢复后继续？',
           ),
           actions: [
             TextButton(
@@ -1780,6 +1790,92 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> changeCredentials() async {
+    final current = token, started = operation;
+    if (current == null ||
+        current['editable'] != true ||
+        busy ||
+        editing ||
+        leaving)
+      return;
+    if (!authorized) {
+      await authorize();
+      if (!mounted || started != operation || !authorized) return;
+    }
+    bool valid() => mounted && started == operation && token == current;
+    editing = true;
+    final secret = TextEditingController(),
+        confirmation = TextEditingController();
+    structureControllers = [secret, confirmation];
+    try {
+      await coreChannel.invokeMethod<void>('clearCreationKeyfile');
+      final state = await coreChannel.invokeMapMethod<String, dynamic>(
+        'editingState',
+      );
+      if (!valid() || state == null) return;
+      final revision = state['revision'];
+      if (revision is! int || state['authorized'] != true) {
+        throw PlatformException(
+          code: 'authorization',
+          message: '请重新授权编辑后再修改解锁凭据',
+        );
+      }
+      final route = DialogRoute<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialog) {
+          editorContext = dialog;
+          return CredentialsDialog(
+            password: secret,
+            confirmation: confirmation,
+            selectKeyfile: () =>
+                coreChannel.invokeMethod<String>('selectCreationKeyfile'),
+            clearKeyfile: () =>
+                coreChannel.invokeMethod<void>('clearCreationKeyfile'),
+            apply: (password, useKeyfile) async {
+              if (!valid()) return false;
+              final result = await coreChannel.invokeMapMethod<String, dynamic>(
+                'changeCredentials',
+                {
+                  ...current,
+                  'revision': revision,
+                  if (password != null) 'password': password,
+                  'useKeyfile': useKeyfile,
+                },
+              );
+              if (!valid() || result == null) return false;
+              setState(() {
+                dirty = result['dirty'] == true;
+                authorized = result['authorized'] == true;
+              });
+              return true;
+            },
+          );
+        },
+      );
+      await Navigator.of(context).push(route);
+      await route.completed;
+    } on PlatformException catch (e) {
+      if (valid()) setState(() => failure(e));
+    } finally {
+      editorContext = null;
+      structureControllers = [];
+      secret.clear();
+      confirmation.clear();
+      secret.dispose();
+      confirmation.dispose();
+      try {
+        await coreChannel.invokeMethod<void>('clearCreationKeyfile');
+      } on PlatformException {
+        /* Session lifecycle independently revokes pending selections. */
+      }
+      if (mounted)
+        setState(() => editing = false);
+      else
+        editing = false;
+    }
+  }
+
   Future<void> showAttachments() async {
     final current = token,
         id = selected,
@@ -2140,6 +2236,21 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                   onPressed: busy || editing ? null : newVault,
                   icon: const Icon(Icons.note_add_outlined),
                 ),
+                if (unlocked && token?['editable'] == true)
+                  PopupMenuButton<String>(
+                    tooltip: '密码库操作',
+                    enabled: !busy && !editing && !leaving,
+                    onSelected: (value) {
+                      if (value == 'credentials')
+                        unawaited(changeCredentials());
+                    },
+                    itemBuilder: (_) => [
+                      const PopupMenuItem(
+                        value: 'credentials',
+                        child: Text('修改解锁凭据…'),
+                      ),
+                    ],
+                  ),
                 if (unlocked && token?['editable'] == true)
                   TextButton.icon(
                     key: const Key('new-entry'),

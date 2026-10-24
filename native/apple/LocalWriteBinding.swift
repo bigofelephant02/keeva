@@ -177,6 +177,19 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
         } }
         guard code == KL_OK else { throw NativeCoreFailure(status: code) }
     }
+    func changeCredentials(password: Data?, keyfile: Data?, revision: UInt64) throws {
+        var p = password ?? Data(), k = keyfile ?? Data()
+        defer { p.resetBytes(in: 0..<p.count); k.resetBytes(in: 0..<k.count) }
+        let flags: UInt32 = (password == nil ? 0 : 1) | (keyfile == nil ? 0 : 2)
+        let code = try recoveryAccess.withDirectory(recovery) { lease in try withLocalDirectoryScope(lease) { scope in
+            p.withUnsafeBytes { p in k.withUnsafeBytes { k in
+                kl_local_change_credentials(owner.host, owner.context, scope, revision,
+                    password == nil ? nil : p.bindMemory(to: UInt8.self).baseAddress, p.count,
+                    keyfile == nil ? nil : k.bindMemory(to: UInt8.self).baseAddress, k.count, flags)
+            } }
+        } }
+        guard code == KL_OK else { throw NativeCoreFailure(status: code) }
+    }
     func addAttachment(entry: String, name: String, data: Data, revision: UInt64) throws {
         let id = Array(entry.utf8), name = Array(name.utf8)
         let code = try recoveryAccess.withDirectory(recovery) { lease in try withLocalDirectoryScope(lease) { scope in

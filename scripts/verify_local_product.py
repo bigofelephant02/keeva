@@ -29,6 +29,11 @@ def main():
         raise RuntimeError('Development code entered formal Native archive')
     if b'_kl_copy_prepare' in symbols:
         raise RuntimeError('Copy extension unexpectedly entered local-only Native archive')
+    policy_binary = target / 'credential-keyfile-policy'
+    checked(['swiftc','-swift-version','6','-warnings-as-errors','-parse-as-library',
+             'native/apple/FileAccess.swift','foundation/harness/credential_keyfile_smoke.swift','-o',str(policy_binary)])
+    if not checked([str(policy_binary)],timeout=30).stdout.startswith(b'PASS: credential keyfile rejects vault identity and managed names'):
+        raise RuntimeError('Unexpected credential keyfile policy result')
     workspace_binary = target / 'recovery-workspace-smoke'
     checked(['swiftc','-swift-version','6','-warnings-as-errors','-parse-as-library',
              'native/apple/FileAccess.swift','native/apple/WriteDirectoryAccess.swift',

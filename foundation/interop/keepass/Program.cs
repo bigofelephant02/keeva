@@ -22,9 +22,11 @@ class Program
 
     static PwDatabase NewDb(string work = null, string mode = "password")
     {
+        bool changed = mode.StartsWith("changed-");
+        if (changed) mode = mode.Substring(8);
         var key = new CompositeKey();
-        if (mode != "keyfile") key.AddUserKey(new KcpPassword(mode == "empty-combo" ? "" : "fixture-only"));
-        if (mode != "password") key.AddUserKey(new KcpKeyFile(Path.Combine(work, "synthetic.keyx")));
+        if (mode != "keyfile") key.AddUserKey(new KcpPassword(mode == "empty-combo" ? "" : changed ? "changed-synthetic-only" : "fixture-only"));
+        if (mode != "password") key.AddUserKey(new KcpKeyFile(Path.Combine(work, changed ? "changed.keyx" : "synthetic.keyx")));
         var db = new PwDatabase();
         db.New(new IOConnectionInfo(), key);
         return db;
@@ -210,6 +212,27 @@ class Program
         {
             Console.Error.WriteLine("Independent comparison failed: " + Difference(before, after));
             throw new InvalidDataException();
+        }
+    }
+
+    static void CompareCredentials(string work, string oldMode, string newMode, int phase, bool resaved)
+    {
+        string file = phase == 1 ? "changed.kdbx" : phase == 2 ? "edited.kdbx" : "reverted.kdbx";
+        var expected = Load(work, "input.kdbx", oldMode);
+        var actual = Load(work, (resaved ? "independent-" : "") + file, phase == 3 ? oldMode : "changed-" + newMode);
+        if (actual.MasterKeyChanged < Stamp || actual.MasterKeyChanged > DateTime.UtcNow.AddMinutes(1)) throw new ManagementFailure(120);
+        expected.MasterKeyChanged = actual.MasterKeyChanged;
+        if (phase >= 2) {
+            var entry = expected.RootGroup.Groups.Single(g => g.Name == "Nested 合成").Entries.GetAt(0);
+            var observed = actual.RootGroup.FindEntry(entry.Uuid, true);
+            if (observed == null || observed.History.UCount != 3) throw new ManagementFailure(121);
+            entry.CreateBackup(); entry.Strings.Set("After credential change", new ProtectedString(true, "synthetic changed field"));
+            if (observed.LastModificationTime < Stamp || observed.LastModificationTime > DateTime.UtcNow.AddMinutes(1)) throw new ManagementFailure(122);
+            entry.LastModificationTime = observed.LastModificationTime;
+        }
+        if (!XNode.DeepEquals(Canonical(expected), Canonical(actual))) {
+            Console.Error.WriteLine("Credentials comparison failed: " + Difference(Canonical(expected), Canonical(actual)));
+            throw new ManagementFailure(123);
         }
     }
 
@@ -590,6 +613,11 @@ class Program
                     db.MemoryProtection.ProtectNotes = true;
                 }
                 SaveNew(db, Path.Combine(work, "input.kdbx"), args[0] == "create-four-zero" ? 0x00040000U : 0U);
+            }
+            else if (args[0] == "compare-credentials") CompareCredentials(work, mode, args[4], int.Parse(args[5]), args.Length > 6 && args[6] == "resaved");
+            else if (args[0] == "resave-credentials") {
+                string file = args[5] == "1" ? "changed.kdbx" : args[5] == "2" ? "edited.kdbx" : "reverted.kdbx";
+                SaveNew(Load(work, file, args[5] == "3" ? mode : "changed-" + args[4]), Path.Combine(work, "independent-" + file));
             }
             else if (args[0] == "compare-attachments") CompareAttachments(work, mode, int.Parse(args[4]), args.Length > 5 && args[5] == "resaved");
             else if (args[0] == "resave-attachments") { string file = args[4] == "1" ? "added.kdbx" : args[4] == "2" ? "removed.kdbx" : "restored.kdbx"; var database = Load(work, file, mode); SaveNew(database, Path.Combine(work, "independent-" + file)); }

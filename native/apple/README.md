@@ -107,3 +107,27 @@ sync failure after attempted publication is uncertain (15), never reported as
 success. Existing files and symbolic links cannot be overwritten. GUI callbacks
 still require the same session, generation, entry and route. Synthetic tests and
 helpers remain outside the product bundle.
+
+
+## Credential changes (main ABI6 / local extension1)
+
+`changeCredentials` borrows the new password/keyfile through the scoped recovery
+accessor and requires the exact observed revision. Rust accepts a new encoding
+key only together with a verified, durably encrypted draft. The original file
+keeps the former credentials until explicit save; an unsaved draft is restored
+directly with the latest credentials, even while the original still uses the old
+key. No old password is needed or retained by the platform to perform recovery.
+Only the unlocked Rust model owns key-equivalent components. Native/Dart transient
+string/buffer copies cannot all be guaranteed erased, and no credentials are
+persisted in locators, settings or recovery metadata.
+
+The picker guards against using the database itself or reserved managed backup/
+transaction names as a keyfile. File identity is checked through authorized read
+observations as well as normalized spelling, so a different name for the same
+file cannot bypass the database check. Managed names are excluded in any folder
+to avoid parent-directory aliases. These checks also protect vault creation.
+
+The UI shows the resulting authentication combination and manual-save semantics.
+Lock, source replacement, missing events and snapshot invalidation clear current
+editors and proposed-credential fields, close the route and reject late results.
+Default Native reader builds do not expose the credential-changing symbol.

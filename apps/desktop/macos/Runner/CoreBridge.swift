@@ -21,7 +21,7 @@ final class CoreBridge {
     private var local: NativeLocalWriteBinding?
     private var discardChoice: (ticket: String, observation: NativeRecoveryObservation)?
     private var closePending = false
-    private var creationKeyfile: (access: NativeFileAccess, capability: FileCapability, name: String)?
+    private var creationKeyfile: (access: NativeFileAccess, capability: FileCapability, name: String, url: URL)?
     private var creatingRequest: NativeNewVaultRequest?
     private struct NewLocation { let url: URL; let access: NativeWriteDirectoryAccess; let capability: WriteDirectoryCapability; let bookmark: DirectoryWriteBookmark }
     private var creationLocation: NewLocation?
@@ -73,6 +73,7 @@ final class CoreBridge {
     private func systemLock() { reset(); channel?.invokeMethod("locked", arguments: nil) }
 
     private func failure(_ error: Error) -> FlutterError {
+        if error is CredentialKeyfileFailure { return FlutterError(code: "keyfile", message: "密钥文件不能使用当前密码库或应用使用的备份、临时文件。请选择其他文件。", details: nil) }
         if let e = error as? NativeCoreFailure {
             let messages: [UInt32: String] = [1: "参数无效", 2: "数据库已关闭，请重新打开", 3: "数据库已锁定",
                 4: "操作已失效，请重试", 5: "密码或密钥文件不正确", 6: "数据库损坏或格式无效",
@@ -194,7 +195,7 @@ final class CoreBridge {
     }
 
     private func editingState(_ state: KlLocalState) -> [String: Any] {
-        ["dirty": state.revision != state.saved_revision || state.phase == 7, "authorized": state.phase < 5, "needsRecovery": state.phase >= 5]
+        ["dirty": state.revision != state.saved_revision || state.phase == 7, "authorized": state.phase < 5, "needsRecovery": state.phase >= 5, "revision": state.revision]
     }
     var hasDirtyEdits: Bool {
         guard let state = try? local?.state() else { return false }
@@ -321,6 +322,7 @@ final class CoreBridge {
             if args["useKeyfile"] as? Bool != true { creationKeyfile?.access.shutdown(); creationKeyfile = nil }
             let chosenKey = args["useKeyfile"] as? Bool == true ? creationKeyfile : nil
             if args["useKeyfile"] as? Bool == true && chosenKey == nil { throw FileAccessFailure.invalidGrant }
+            if let chosenKey, !NativeCredentialKeyfilePolicy.isSafeLocation(keyfile: chosenKey.url, vault: url) { throw CredentialKeyfileFailure.managedFile }
             let completion: FlutterResult = { value in
                 if let bookmark = value as? Data { self.activateCreated(location, bookmark: bookmark, result) }
                 else { result(value) }
@@ -492,7 +494,7 @@ final class CoreBridge {
                 guard started == generation else { throw FileAccessFailure.revoked }
                 let reads = NativeFileAccess(), bookmark = try SecurityScopedBookmarks.bookmarkForReadSelection(url)
                 let capability = try reads.openBookmark(bookmark)
-                creationKeyfile?.access.shutdown(); creationKeyfile = (reads, capability, url.lastPathComponent)
+                creationKeyfile?.access.shutdown(); creationKeyfile = (reads, capability, url.lastPathComponent, url)
                 result(url.lastPathComponent)
             } catch { result(failure(error)) }
         case "clearCreationKeyfile": creationKeyfile?.access.shutdown(); creationKeyfile = nil; result(nil)
@@ -575,6 +577,34 @@ final class CoreBridge {
                 result(FlutterError(code: "invalid", message: "请选择密码长度和字符类型", details: nil)); return
             }
             work(result) { try self.json(capacity: 1024) { kl_password_generate(self.host, KlSessionToken(handle: handle, epoch: epoch), length, classes, exclude ? 1 : 0, $0, $1, $2) } }
+        case "changeCredentials":
+            guard let local, let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
+                  local.acceptsSession(handle: handle, epoch: epoch), attachmentSessionIsCurrent(handle, epoch),
+                  let revision = args["revision"] as? UInt64 else {
+                result(FlutterError(code: "stale", message: "密码库已改变，请重新打开凭据设置", details: nil)); return
+            }
+            let chosenKey = args["useKeyfile"] as? Bool == true ? creationKeyfile : nil
+            guard args["useKeyfile"] as? Bool != true || chosenKey != nil else {
+                result(FlutterError(code: "keyfile", message: "请选择新的密钥文件", details: nil)); return
+            }
+            if let chosenKey, let vaultURL, !NativeCredentialKeyfilePolicy.isSafeLocation(keyfile: chosenKey.url, vault: vaultURL) {
+                result(failure(CredentialKeyfileFailure.managedFile)); return
+            }
+            let sourceReads = access, sourceGrant = readCapability
+            work(result) {
+                var password = (args["password"] as? String).map { Data($0.utf8) }, key: Data?
+                defer { if password != nil { password!.resetBytes(in: 0..<password!.count) }; if key != nil { key!.resetBytes(in: 0..<key!.count) } }
+                if let chosenKey {
+                    let read = try chosenKey.access.read(chosenKey.capability)
+                    guard read.bytes.count <= 1024 * 1024 else { throw FileAccessFailure.resourceLimit }
+                    guard let sourceReads, let sourceGrant else { throw FileAccessFailure.revoked }
+                    let vaultObservation = try sourceReads.read(sourceGrant).observation
+                    guard NativeCredentialKeyfilePolicy.isDifferentFile(keyfile: read.observation, vault: vaultObservation) else { throw CredentialKeyfileFailure.managedFile }
+                    key = read.bytes
+                }
+                try local.changeCredentials(password: password, keyfile: key, revision: revision)
+                return self.editingState(try local.state())
+            }
         case "addAttachment": addAttachment(args, result)
         case "exportAttachment": exportAttachment(args, result)
         case "authorizeEditing": authorizeEditing(args, result)

@@ -314,6 +314,15 @@ uint32_t kl_group_entries_page(uint64_t host, KlSessionToken token, const uint8_
  * No plaintext output. Acceptance already durably preserves encrypted recovery;
  * lock/revoke/shutdown and concurrent revision changes reject late publication.
  */
+/* Change credentials as a recoverable unsaved modification, exact revision.
+ * flags1=password (including explicit empty),2=keyfile,3=both; zero refused.
+ * Accepted draft and further saves use NEW credentials; original remains OLD
+ * until explicit save. Restore unsaved recovery with NEW credentials directly.
+ * Lock/close/revoke reject publication and no old key may encode new revisions.
+ */
+uint32_t kl_local_change_credentials(uint64_t host, uint64_t local, KlLocalScope recovery,
+    uint64_t revision, const uint8_t *password, size_t password_len,
+    const uint8_t *keyfile, size_t keyfile_len, uint32_t flags);
 /* Borrowed data<=16MiB and UTF8 basename<=255. Duplicate name is CONFLICT.
  * Accepted add/remove append full former-current history and persist recovery.
  * Remove uses local_mutate {kind:remove_attachment,id,name,revision}.

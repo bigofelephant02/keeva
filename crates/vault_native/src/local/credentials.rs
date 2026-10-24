@@ -1,0 +1,47 @@
+use super::*;
+/// # Safety
+/// Ordinary bounded borrowed credentials and synchronous recovery scope. No
+/// password or keyfile retained after return; a key-equivalent digest remains
+/// only inside the unlocked Rust model. ABI and scope layout remain unchanged.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_local_change_credentials(
+    owner: u64,
+    context_handle: u64,
+    recovery: KlLocalScope,
+    revision: u64,
+    password: *const u8,
+    password_len: usize,
+    keyfile: *const u8,
+    keyfile_len: usize,
+    flags: u32,
+) -> u32 {
+    guard(|| unsafe {
+        let c = context(owner, context_handle)?;
+        let credentials = credentials(password, password_len, keyfile, keyfile_len, flags)?;
+        let (fd, fence) = scope(recovery)?;
+        let store = c.recovery.bind(fd, &fence).map_err(storage)?;
+        let tracked = Tracked {
+            inner: &store,
+            error: AtomicU32::new(0),
+        };
+        let plan = c
+            .host
+            .change_credentials_recoverable(
+                c.token,
+                c.binding,
+                credentials,
+                revision,
+                c.id,
+                &tracked,
+            )
+            .map_err(|error| match tracked.error.load(Ordering::Relaxed) {
+                0 => fence.error(error.into()),
+                9 => Status::ResourceLimit,
+                10 => Status::Conflict,
+                _ => fence.error(Status::RecoveryRequired),
+            })?;
+        c.host
+            .save_cancel_prepared(plan.ticket)
+            .map_err(Status::from)
+    })
+}

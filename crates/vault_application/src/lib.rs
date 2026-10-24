@@ -93,6 +93,13 @@ pub trait VaultDocument: Send {
     }
 
     #[cfg(feature = "local-write")]
+    fn stage_credentials(
+        &self,
+        _credentials: UnlockCredentials<'_>,
+    ) -> Result<StagedEdit, CoreError> {
+        Err(CoreError::UnsupportedFormat)
+    }
+    #[cfg(feature = "local-write")]
     fn stage_edit(
         &self,
         _id: &str,

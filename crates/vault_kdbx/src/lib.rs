@@ -17,6 +17,8 @@ mod copy_upgrade;
 pub use copy_upgrade::UpgradeCopyCodec;
 #[cfg(feature = "local-write")]
 mod creation;
+#[cfg(feature = "local-write")]
+mod credentials;
 mod keyfile;
 mod parse_budget;
 mod payload;
@@ -370,6 +372,13 @@ impl VaultDocument for KdbxDocument {
         self.session_key.is_some() && self.restrictions == [ReadOnlyReason::FormatNotFullyValidated]
     }
 
+    #[cfg(feature = "local-write")]
+    fn stage_credentials(
+        &self,
+        credentials: UnlockCredentials<'_>,
+    ) -> Result<vault_application::StagedEdit, CoreError> {
+        credentials::stage(self, credentials)
+    }
     #[cfg(feature = "local-write")]
     fn stage_edit(
         &self,

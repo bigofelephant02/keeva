@@ -146,6 +146,34 @@ impl CoreHost {
             },
         )
     }
+    /// New credentials become the session encoding key only together with a
+    /// verified, durable encrypted draft. Recovery authenticates that draft
+    /// directly with the latest credentials, without needing the former key.
+    #[cfg(feature = "local-write")]
+    pub fn change_credentials_recoverable(
+        &self,
+        token: SessionToken,
+        id: u64,
+        credentials: UnlockCredentials<'_>,
+        revision: u64,
+        source: RecoveryId,
+        store: &dyn RecoveryStore,
+    ) -> Result<SavePlan, CoreError> {
+        self.prepare_using_revision(
+            token,
+            id,
+            true,
+            Some(RecoveryTarget { id: source, store }),
+            Some(revision),
+            |model| {
+                let staged = model.stage_credentials(credentials)?;
+                Ok(EncodedCandidate {
+                    encrypted: staged.encrypted,
+                    replacement: Some(staged.document),
+                })
+            },
+        )
+    }
     /// Structure changes use the same durable acceptance/lifecycle transaction.
     #[cfg(feature = "local-write")]
     pub fn mutate_recoverable(

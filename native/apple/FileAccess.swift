@@ -28,6 +28,24 @@ enum FileAccessFailure: Error, Equatable {
     }
 }
 
+enum CredentialKeyfileFailure: Error { case managedFile }
+enum NativeCredentialKeyfilePolicy {
+    private static func spelling(_ url: URL) -> String {
+        url.standardizedFileURL.path.precomposedStringWithCanonicalMapping.lowercased()
+    }
+    static func isSafeLocation(keyfile: URL, vault: URL) -> Bool {
+        let name = keyfile.lastPathComponent.precomposedStringWithCanonicalMapping.lowercased()
+        // Reserve managed names globally: a parent directory alias must not
+        // bypass the check for a backup which a later save will replace.
+        guard !name.hasPrefix(".keeplune-") else { return false }
+        guard spelling(keyfile.deletingLastPathComponent()) == spelling(vault.deletingLastPathComponent()) else { return true }
+        return spelling(keyfile) != spelling(vault)
+    }
+    static func isDifferentFile(keyfile: FileObservation, vault: FileObservation) -> Bool {
+        keyfile.device != vault.device || keyfile.inode != vault.inode
+    }
+}
+
 struct FileCapability: Hashable, Sendable {
     fileprivate let id: UUID
     fileprivate let generation: UInt64
