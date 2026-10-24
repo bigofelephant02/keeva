@@ -16,7 +16,13 @@ def run(*args: str, timeout: float | None = None) -> None:
         extra = shlex.split(os.environ.get("KEEPLUNE_CARGO_ARGS", ""))
         args = (*args[:2], *extra, *args[2:])
     print("+", " ".join(args), flush=True)
-    subprocess.run(args, cwd=ROOT, check=True, timeout=timeout)
+    environment = os.environ.copy()
+    if args[0] == "cargo" and args[1] == "test":
+        # Independent cases share deliberately tight process-wide budgets.
+        # Keep those cases deterministic; explicit concurrency inside each case
+        # still runs normally. An intentional stress run may override this env.
+        environment.setdefault("RUST_TEST_THREADS", "1")
+    subprocess.run(args, cwd=ROOT, check=True, timeout=timeout, env=environment)
 
 
 def main() -> None:

@@ -133,3 +133,6 @@ ADR043 正式Native构建使用 `cargo build -p vault_native --features local-pr
 ADR044 平台私有workspace／来源与bookmark验证已包含在 `verify_local_product.py`／标准Foundation。实际沙盒另执行 `python3 scripts/verify_mac_local_product.py prepare`、`select`（仅选择其输出的新合成目录）、`restore`、`collect`；脚本使用独立bundle `dev.keeplune.acceptance.localproduct`，不操作主应用。实际输出与源码指纹单独记录，不由headless测试代替。未开放主应用写入；移动库的来源重新关联与明确草稿放弃仍待实现。
 
 ADR046 产品源码现在显式链接target/local-product；默认Cargo Native仍只读。`scripts/run_macos.py` 会构建新的正式编辑源码，4.0仍只读。验证优先 `python3 scripts/verify_desktop.py --build-only --isolation <唯一小写名称>`：生成同层独立workspace／bundle、离线Flutter构建、重新签封framework与app并严格检查，不启动用户app。实际GUI仅选择本轮marker合成目录，不能用产品包的隐藏开关／测试入口代替；最新guard构建的GUI复核与先前实际轮次分开记录。
+
+
+常规Foundation驱动默认以一个Rust测试线程运行独立用例，避免不相干场景争用同一进程的全局编码／候选预算；单个用例内显式启动的并发、锁定、撤销和非阻塞检查不受影响。需要有意压力运行时可显式设置RUST_TEST_THREADS覆盖，预算拒绝仍属正常生产行为，不能据此放宽生产限额或功能断言。
