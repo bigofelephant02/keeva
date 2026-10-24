@@ -270,6 +270,12 @@ uint32_t kl_local_recovery_probe(KlLocalScope recovery, const uint8_t *source_id
  * It is not authentication. It must accompany a user's explicit discard choice.
  */
 typedef struct { uint32_t disposition; uint32_t reserved; uint8_t fingerprint[32]; } KlLocalRecoveryInfo;
+/* Exact private draft observation for an explicit retirement confirmation.
+ * No original-file IO or disposition inference; metadata only. Writes32 zero
+ * bytes on failure; NOT_FOUND if no active draft. Does not authorize retirement
+ * without the existing revoke-first and exact fingerprint contract. */
+uint32_t kl_local_recovery_observe(KlLocalScope recovery, const uint8_t *source_id32,
+    uint8_t *out_fingerprint32);
 uint32_t kl_local_recovery_inspect(KlLocalScope recovery, const uint8_t *source_id32,
     const uint8_t *observed, size_t observed_len, KlLocalRecoveryInfo *out_info);
 /* Caller first locks/revokes its editing session. Retire ONLY the exact observed

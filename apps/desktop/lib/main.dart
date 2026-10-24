@@ -669,7 +669,13 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       await refreshEditingState();
       return !dirty;
     } on PlatformException catch (e) {
-      if (mounted && started == operation) setState(() => failure(e));
+      if (mounted && started == operation) {
+        if (e.code == 'core_10') {
+          await resolveSaveConflict(started);
+        } else {
+          setState(() => failure(e));
+        }
+      }
       return false;
     } finally {
       if (mounted && started == operation)
@@ -679,8 +685,80 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> saveAs() async {
-    if (busy || editing || leaving || token?['editable'] != true) return;
+  Future<void> resolveSaveConflict(int started) async {
+    final selection = sourceSelection;
+    String? ticket;
+    try {
+      ticket = await coreChannel.invokeMethod<String>('prepareDiscard', {
+        'selection': selection,
+      });
+    } on PlatformException {
+      // Copying current accepted contents does not require a retirement confirmation.
+    }
+    if (!mounted || started != operation || token == null) return;
+    final choice = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) {
+        editorContext = context;
+        return AlertDialog(
+          title: const Text('密码库文件已改变'),
+          content: Text(
+            '文件可能已被其他应用修改，当前修改尚未保存。可以保留当前修改另存为新文件，或放弃当前修改并重新载入磁盘上的文件。${ticket == null ? '\n暂时无法确认要放弃的修改，请先另存，或取消后重试。' : ''}',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'cancel'),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: ticket == null
+                  ? null
+                  : () => Navigator.pop(context, 'reload'),
+              child: const Text('重新载入'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, 'copy'),
+              child: const Text('保留修改另存'),
+            ),
+          ],
+        );
+      },
+    );
+    editorContext = null;
+    if (!mounted || started != operation) return;
+    if (choice == 'copy') {
+      setState(() {
+        busy = false;
+      });
+      await saveAs(fromConflict: true);
+    } else if (choice == 'reload' && ticket != null) {
+      try {
+        await coreChannel.invokeMethod<void>('discard', {'ticket': ticket});
+        if (!mounted || started != operation) return;
+        final reopened = await coreChannel.invokeMapMethod<String, dynamic>(
+          'reload',
+          {'selection': selection},
+        );
+        if (!mounted || started != operation || reopened == null) return;
+        setState(() {
+          clearView();
+          name = reopened['name'] as String?;
+          sourceSelection = reopened['selection'] as String?;
+          recovery = reopened['recovery'] as int? ?? 0;
+        });
+      } on PlatformException catch (e) {
+        if (mounted && started == operation) setState(() => failure(e));
+      }
+    }
+  }
+
+  Future<void> saveAs({bool fromConflict = false}) async {
+    if (busy ||
+        editing ||
+        (leaving && !fromConflict) ||
+        token?['editable'] != true)
+      return;
     final started = operation;
     final arguments = {...token!, 'selection': sourceSelection};
     setState(() {

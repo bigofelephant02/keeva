@@ -8,7 +8,8 @@ import 'package:keeplune/main.dart';
 
 class SyntheticCore {
   bool dirty = false, authorized = false, failEdit = false, failSave = false;
-  int opens = 0, saves = 0, discards = 0;
+  int opens = 0, saves = 0, discards = 0, reloads = 0;
+  bool conflictSave = false, denyDiscardInspection = false, failDiscard = false;
   final List<Map<String, String>> recents = [];
   String? recentID;
   bool failRecent = false;
@@ -364,16 +365,35 @@ class SyntheticCore {
         if (editCompletion != null) return editCompletion!.future;
         dirty = true;
         return {'dirty': true, 'authorized': true};
+      case 'reload':
+        expect(discards, 1);
+        reloads++;
+        expectedSource = 'reloaded-source';
+        await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .handlePlatformMessage(
+              coreChannel.name,
+              const StandardMethodCodec().encodeMethodCall(
+                MethodCall('sourceChanging', expectedSource),
+              ),
+              (_) {},
+            );
+        return {'name': 'synthetic.kdbx', 'selection': expectedSource};
       case 'save':
         expect(args['handle'] == 1 && args['epoch'] == 1, isTrue);
         saves++;
+        if (conflictSave)
+          throw PlatformException(code: 'core_10', message: '文件状态已改变');
         if (failSave)
           throw PlatformException(code: 'storage', message: '保存失败，请重试');
         dirty = false;
         return {'dirty': false, 'authorized': true};
       case 'prepareDiscard':
+        if (denyDiscardInspection)
+          throw PlatformException(code: 'file_access', message: '无法读取原文件');
         return 'synthetic-observation-ticket';
       case 'discard':
+        if (failDiscard)
+          throw PlatformException(code: 'core_10', message: '确认已失效，较新的修改仍保留');
         if (notifyRevocation)
           await TestDefaultBinaryMessengerBinding
               .instance
@@ -455,6 +475,134 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> conflict(WidgetTester tester, SyntheticCore core) async {
+    await prepare(tester, core);
+    await startEdit(tester);
+    await apply(tester);
+    core.conflictSave = true;
+    await tester.tap(find.byKey(const Key('save')));
+    await tester.pumpAndSettle();
+    expect(find.text('密码库文件已改变'), findsOneWidget);
+  }
+
+  testWidgets(
+    'canceling a save conflict preserves edits without overwriting or reloading',
+    (tester) async {
+      final core = SyntheticCore();
+      await conflict(tester, core);
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      expect(core.dirty, isTrue);
+      expect(core.saves, 1);
+      expect(core.discards + core.reloads + core.saveAsCalls, 0);
+      expect(find.text('synthetic.kdbx · 未保存'), findsOneWidget);
+    },
+  );
+  testWidgets(
+    'save conflict preserves edits through Save As without discarding the original',
+    (tester) async {
+      final core = SyntheticCore();
+      await conflict(tester, core);
+      await tester.tap(find.text('保留修改另存'));
+      await tester.pumpAndSettle();
+      expect(core.saveAsCalls, 1);
+      expect(core.discards + core.reloads, 0);
+      expect(find.byKey(const Key('password')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text('copy.kdbx'),
+        ),
+        findsOneWidget,
+      );
+    },
+  );
+  testWidgets(
+    'conflict reload explicitly retires the observed changes and returns to locked file',
+    (tester) async {
+      final core = SyntheticCore()..notifyRevocation = true;
+      await conflict(tester, core);
+      await tester.tap(find.text('重新载入'));
+      await tester.pumpAndSettle();
+      expect(core.discards, 1);
+      expect(core.reloads, 1);
+      expect(core.saveAsCalls, 0);
+      expect(find.byKey(const Key('password')), findsOneWidget);
+      expect(find.text('Synthetic title'), findsNothing);
+    },
+  );
+  testWidgets(
+    'conflict still allows preserving a copy when retirement confirmation is unavailable',
+    (tester) async {
+      final core = SyntheticCore()..denyDiscardInspection = true;
+      await conflict(tester, core);
+      expect(
+        tester
+            .widget<TextButton>(find.widgetWithText(TextButton, '重新载入'))
+            .onPressed,
+        isNull,
+      );
+      await tester.tap(find.text('保留修改另存'));
+      await tester.pumpAndSettle();
+      expect(core.saveAsCalls, 1);
+      expect(core.discards + core.reloads, 0);
+    },
+  );
+  testWidgets('stale conflict discard refuses reload and retains changes', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..failDiscard = true;
+    await conflict(tester, core);
+    await tester.tap(find.text('重新载入'));
+    await tester.pumpAndSettle();
+    expect(core.reloads, 0);
+    expect(core.dirty, isTrue);
+    expect(find.text('确认已失效，较新的修改仍保留'), findsOneWidget);
+  });
+  testWidgets('locking a conflict dialog cannot later reload or copy', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    await conflict(tester, core);
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+          coreChannel.name,
+          const StandardMethodCodec().encodeMethodCall(
+            const MethodCall('locked'),
+          ),
+          (_) {},
+        );
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(core.discards + core.reloads + core.saveAsCalls, 0);
+    expect(find.text('Synthetic title'), findsNothing);
+  });
+  testWidgets(
+    'a conflict during leave-save can preserve a copy and cancels the old switch',
+    (tester) async {
+      final core = SyntheticCore();
+      await prepare(tester, core);
+      await startEdit(tester);
+      await apply(tester);
+      core.conflictSave = true;
+      await tester.tap(find.byKey(const Key('open')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, '保存'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('保留修改另存'));
+      await tester.pumpAndSettle();
+      expect(core.saveAsCalls, 1);
+      expect(core.opens, 1);
+      expect(core.discards + core.reloads, 0);
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text('copy.kdbx'),
+        ),
+        findsOneWidget,
+      );
+    },
+  );
   testWidgets(
     'Save As switches to a locked copy without saving or discarding the original',
     (tester) async {

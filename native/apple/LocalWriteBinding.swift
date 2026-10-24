@@ -39,6 +39,11 @@ struct NativeRecoveryObservation: Sendable {
     fileprivate let fingerprint: Data
 }
 
+struct NativeRecoveryRetirementObservation: Sendable {
+    fileprivate let sourceID: Data
+    fileprivate let fingerprint: Data
+}
+
 // Rust owns Dirty, revision, candidate identity and uncertain outcomes. This
 // object holds scoped Native capabilities and exact observer cookies only.
 final class NativeLocalWriteBinding: @unchecked Sendable {
@@ -126,11 +131,27 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
         let fingerprint = withUnsafeBytes(of: info.fingerprint) { Data($0) }
         return NativeRecoveryObservation(disposition: info.disposition, sourceID: sourceID, fingerprint: fingerprint)
     }
+    static func observeRecoveryForRetirement(sourceID: Data, access: NativeWriteDirectoryAccess,
+                                              capability: WriteDirectoryCapability) throws -> NativeRecoveryRetirementObservation {
+        guard sourceID.count == 32 else { throw NativeCoreFailure(status: UInt32(KL_INVALID_ARGUMENT)) }
+        var fingerprint = [UInt8](repeating: 0, count: 32)
+        let code = try access.withDirectory(capability) { lease in try withLocalDirectoryScope(lease) { scope in
+            sourceID.withUnsafeBytes { id in fingerprint.withUnsafeMutableBufferPointer { out in
+                kl_local_recovery_observe(scope, id.bindMemory(to: UInt8.self).baseAddress, out.baseAddress)
+            } }
+        } }
+        guard code == KL_OK else { throw NativeCoreFailure(status: code) }
+        return NativeRecoveryRetirementObservation(sourceID: sourceID, fingerprint: Data(fingerprint))
+    }
     // UI must first revoke/lock its editing session and require an explicit
     // discard choice. Encrypted archives are retained, never permanently purged.
     static func retireRecovery(_ observation: NativeRecoveryObservation,
                                access: NativeWriteDirectoryAccess, capability: WriteDirectoryCapability) throws {
         guard observation.disposition != 0 else { throw NativeCoreFailure(status: UInt32(KL_INVALID_ARGUMENT)) }
+        try retireRecovery(NativeRecoveryRetirementObservation(sourceID: observation.sourceID, fingerprint: observation.fingerprint), access: access, capability: capability)
+    }
+    static func retireRecovery(_ observation: NativeRecoveryRetirementObservation,
+                               access: NativeWriteDirectoryAccess, capability: WriteDirectoryCapability) throws {
         var attempted = false, code = UInt32(KL_STORAGE_UNAVAILABLE)
         do {
             try access.withDirectory(capability) { lease in try withLocalDirectoryScope(lease) { scope in

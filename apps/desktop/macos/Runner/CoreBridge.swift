@@ -20,7 +20,7 @@ final class CoreBridge {
     private var writeCapability: WriteDirectoryCapability?
     private var editableToken: KlSessionToken?
     private var local: NativeLocalWriteBinding?
-    private var discardChoice: (ticket: String, observation: NativeRecoveryObservation)?
+    private var discardChoice: (ticket: String, observation: NativeRecoveryRetirementObservation)?
     private var closePending = false
     private var creationKeyfile: (access: NativeFileAccess, capability: FileCapability, name: String, url: URL)?
     private var creatingRequest: NativeNewVaultRequest?
@@ -567,6 +567,11 @@ final class CoreBridge {
         let args = call.arguments as? [String: Any] ?? [:]
         switch call.method {
         case "open": select(args, result)
+        case "reload":
+            guard args["selection"] as? String == selectionID, local == nil, let url = vaultURL, let bookmark = readBookmark else {
+                result(FlutterError(code: "stale", message: "密码库已切换，请重新打开文件", details: nil)); return
+            }
+            openLocation(url: url, bookmark: bookmark, result: result)
         case "recentVaults":
             work(result) {
                 let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
@@ -750,13 +755,13 @@ final class CoreBridge {
             catch { result(failure(error)) }
         case "prepareDiscard":
             guard args["selection"] as? String == selectionID else { result(FlutterError(code: "stale", message: "密码库已切换，请重新检查修改", details: nil)); return }
-            guard let workspace, let sourceID, let access, let readCapability else { result(FlutterError(code: "closed", message: "请重新打开密码库", details: nil)); return }
+            guard let workspace, let sourceID else { result(FlutterError(code: "closed", message: "请重新打开密码库", details: nil)); return }
             work(result, publish: { payload in
-                guard let observation = payload as? NativeRecoveryObservation else { throw FileAccessFailure.unavailable }
+                guard let observation = payload as? NativeRecoveryRetirementObservation else { throw FileAccessFailure.unavailable }
                 let ticket = UUID().uuidString
                 self.discardChoice = (ticket, observation)
                 return ticket
-            }) { try NativeLocalWriteBinding.inspectRecovery(sourceID: sourceID, observed: access.read(readCapability).bytes,
+            }) { try NativeLocalWriteBinding.observeRecoveryForRetirement(sourceID: sourceID,
                     access: workspace.recoveryAccess, capability: workspace.recovery) }
         case "discard":
             guard let choice = discardChoice, choice.ticket == args["ticket"] as? String, let workspace else {

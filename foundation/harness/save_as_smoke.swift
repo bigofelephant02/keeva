@@ -131,6 +131,7 @@ private func history(_ host: UInt64,_ token: KlSessionToken,_ id: String) throws
         try firstCopy.create()
         let restoredSource=try source(otherHost,original)
         let (newer,newerToken)=try NativeLocalWriteBinding.restore(host:otherHost,source:restoredSource,name:"rust.kdbx",sourceID:identity,password:p,keyfile:k,vaultAccess:access,vault:grant,recoveryAccess:workspace.recoveryAccess,recovery:workspace.recovery)
+        let earlierConfirmation=try NativeLocalWriteBinding.observeRecoveryForRetirement(sourceID:identity,access:workspace.recoveryAccess,capability:workspace.recovery)
         try newer.edit(entry:id,fields:edits("Newer generation","synthetic newer draft",true))
         let recoveryName="recovery-"+identity.map{String(format:"%02x",$0)}.joined()+".klr"
         let recoveryFile=root.appendingPathComponent("private/dev.keeplune.history-probe/Recovery/"+recoveryName)
@@ -142,7 +143,38 @@ private func history(_ host: UInt64,_ token: KlSessionToken,_ id: String) throws
         try check(newestBefore.disposition==1 && newestAfter.disposition==1 && newestEncrypted==Data(contentsOf:recoveryFile))
         try check(kl_session_revision(otherHost,firstToken,&revision) != KL_OK)
         try check(kl_session_revision(otherHost,newerToken,&revision)==KL_OK && revision==2)
+        try check(kl_session_close(otherHost,newerToken.handle)==KL_OK)
+        do { try NativeLocalWriteBinding.retireRecovery(earlierConfirmation,access:workspace.recoveryAccess,capability:workspace.recovery); throw Failed.invariant(#line) }
+        catch let error as NativeCoreFailure { try check(error.status==KL_CONFLICT) }
+        try check(try Data(contentsOf:recoveryFile)==newestEncrypted)
+        let latestConfirmation=try NativeLocalWriteBinding.observeRecoveryForRetirement(sourceID:identity,access:workspace.recoveryAccess,capability:workspace.recovery)
+        try NativeLocalWriteBinding.retireRecovery(latestConfirmation,access:workspace.recoveryAccess,capability:workspace.recovery)
+        try NativeLocalWriteBinding.retireRecovery(latestConfirmation,access:workspace.recoveryAccess,capability:workspace.recovery)
+        do { _=try NativeLocalWriteBinding.observeRecoveryForRetirement(sourceID:identity,access:workspace.recoveryAccess,capability:workspace.recovery); throw Failed.invariant(#line) }
+        catch let error as NativeCoreFailure { try check(error.status==KL_NOT_FOUND) }
         try check(try Data(contentsOf:vault)==original)
+        // Real conditional-save conflict, then keep the in-memory changes as
+        // a fresh copy. The external file is a different valid same-key vault.
+        let conflictFile=root.appendingPathComponent("conflict-source.kdbx")
+        try original.write(to:conflictFile,options:.withoutOverwriting)
+        let conflictSource=try source(otherHost,original)
+        let conflictToken=try NativeLocalWriteBinding.unlockSource(host:otherHost,source:conflictSource,password:p,keyfile:k)
+        let conflictIdentity=try workspace.sourceIdentity(forVaultAt:conflictFile)
+        let conflicted=try NativeLocalWriteBinding(host:otherHost,token:conflictToken,name:conflictFile.lastPathComponent,sourceID:conflictIdentity,vaultAccess:access,vault:grant,recoveryAccess:workspace.recoveryAccess,recovery:workspace.recovery)
+        try conflicted.edit(entry:id,fields:edits("Save As edit","synthetic preserved change",true))
+        let external=try Data(contentsOf:copy)
+        try check(external != original)
+        try external.write(to:conflictFile,options:.atomic)
+        do { try conflicted.save(); throw Failed.invariant(#line) }
+        catch let error as NativeCoreFailure { try check(error.status==KL_CONFLICT) }
+        // Preflight conflict refuses before a save attempt: model stays Dirty.
+        try check(try conflicted.state().phase==1 && conflicted.state().revision==1 && conflicted.state().saved_revision==0)
+        let preserved=try NativeSaveAsBinding.prepare(host:otherHost,token:conflictToken,revision:1,access:access,capability:grant,name:"conflict-kept.kdbx")
+        try preserved.create()
+        try preserved.finish(recoveryAccess:workspace.recoveryAccess,recovery:workspace.recovery)
+        try check(try Data(contentsOf:conflictFile)==external)
+        let retired=try NativeLocalWriteBinding.inspectRecovery(sourceID:conflictIdentity,observed:external,access:workspace.recoveryAccess,capability:workspace.recovery)
+        try check(retired.disposition==0)
         print("PASS: ordinary Save As from current dirty session, cancellation, original retention and continued editing")
     }
 }

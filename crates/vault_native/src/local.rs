@@ -835,6 +835,39 @@ unsafe fn recovery_inspection(
 }
 
 /// # Safety
+/// Live private recovery scope, borrowed ID32 and nonaliasing writable output32.
+/// Metadata-only exact retirement observation; no original-file IO or disposition
+/// inference. Output is zeroed before validation. NotFound means no active draft.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_local_recovery_observe(
+    recovery: KlLocalScope,
+    id: *const u8,
+    out_fingerprint: *mut u8,
+) -> u32 {
+    guard(|| {
+        if out_fingerprint.is_null() {
+            return Err(Status::InvalidArgument);
+        }
+        unsafe {
+            std::ptr::write_bytes(out_fingerprint, 0, 32);
+        }
+        let id = unsafe { identity(id)? };
+        let (fd, fence) = unsafe { scope(recovery)? };
+        let state = RecoveryFileState::new(fd, id, &fence).map_err(storage)?;
+        let store = state.bind(fd, &fence).map_err(storage)?;
+        store
+            .recover_transaction()
+            .map_err(|e| fence.error(storage(e)))?;
+        let blob = store.read().map_err(|e| fence.error(storage(e)))?;
+        fence.check().map_err(|_| Status::StaleEpoch)?;
+        unsafe {
+            std::ptr::copy_nonoverlapping(blob.fingerprint().as_ptr(), out_fingerprint, 32);
+        }
+        Ok(())
+    })
+}
+
+/// # Safety
 /// Same scope/ID/observed contract as probe; out is writable, nonaliasing metadata.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_local_recovery_inspect(
@@ -1167,6 +1200,16 @@ mod tests {
             assert_eq!(
                 (info.disposition, info.reserved, info.fingerprint),
                 (0, 0, [0; 32])
+            );
+            let mut fingerprint = [99; 32];
+            assert_eq!(
+                kl_local_recovery_observe(invalid(), std::ptr::null(), fingerprint.as_mut_ptr()),
+                1
+            );
+            assert_eq!(fingerprint, [0; 32]);
+            assert_eq!(
+                kl_local_recovery_observe(invalid(), std::ptr::null(), std::ptr::null_mut()),
+                1
             );
             assert_eq!(
                 kl_local_recovery_retire(invalid(), std::ptr::null(), std::ptr::null()),
