@@ -230,9 +230,35 @@ mod tests {
         let plan = host.prepare_save_as(token, 0).unwrap();
         host.cancel_save_as(&plan).unwrap();
         assert!(host.save_as_candidate(&plan).is_err());
+        assert!(host.begin_save_as(&plan, 1).is_err());
         assert!(host.page(token, 0, 1).is_ok());
         let another = host.prepare_save_as(token, 0).unwrap();
         assert!(host.save_as_candidate(&another).is_ok());
+    }
+    #[test]
+    fn cancel_in_flight_revokes_namespace_and_created_result() {
+        let host = CoreHost::default();
+        let token = host.unlock(&codec(), b"synthetic", "synthetic").unwrap();
+        let plan = host.prepare_save_as(token, 0).unwrap();
+        let publication = host.begin_save_as(&plan, 1).unwrap();
+        let snapshot = crate::storage::EncryptedSnapshot {
+            bytes: publication.encrypted().to_vec(),
+            version: crate::storage::StorageVersion(1),
+        };
+        host.cancel_save_as(&plan).unwrap();
+        assert_eq!(
+            publication.with_fence(|| panic!("canceled namespace must not run")),
+            Err(CoreError::StaleEpoch)
+        );
+        assert_eq!(
+            publication.complete(Some(snapshot)),
+            Err(CoreError::StaleEpoch)
+        );
+        assert_eq!(
+            host.save_as_phase(&plan).unwrap(),
+            SaveAsPhase::NeedsReconciliation
+        );
+        assert!(host.page(token, 0, 1).is_ok());
     }
     #[test]
     fn copy_plan_never_pins_decrypted_model_and_cannot_cross_hosts_or_lock() {
@@ -555,6 +581,9 @@ impl CoreHost {
         state: &crate::HostState,
         plan: &SaveAsPlan,
     ) -> Result<(), CoreError> {
+        if plan.canceled.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err(CoreError::StaleEpoch);
+        }
         if state.journal.stream != plan.host_stream {
             return Err(CoreError::InvalidHandle);
         }
