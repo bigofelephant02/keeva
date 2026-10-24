@@ -20,6 +20,24 @@ pub struct SaveAsPlan {
     canceled: std::sync::atomic::AtomicBool,
 }
 struct EncoderPermit<'a>(&'a CoreHost);
+
+/// Exact accepted encrypted draft represented by a verified copy. Created only
+/// while atomically closing the old editing session; never a general discard.
+pub struct CopiedRecovery {
+    source: save::RecoveryId,
+    candidate: save::EncryptedIdentity,
+    revision: u64,
+}
+impl CopiedRecovery {
+    pub fn source(&self) -> save::RecoveryId {
+        self.source
+    }
+    pub fn matches(&self, blob: &save::RecoveryBlob) -> bool {
+        self.source == blob.source()
+            && self.candidate == blob.candidate()
+            && self.revision == blob.revision()
+    }
+}
 impl Drop for EncoderPermit<'_> {
     fn drop(&mut self) {
         let mut state = self.0.state.lock().unwrap_or_else(|e| e.into_inner());
@@ -27,6 +45,28 @@ impl Drop for EncoderPermit<'_> {
     }
 }
 impl CoreHost {
+    /// Verified copy only. Invalidate old work before allowing exact draft
+    /// archival. This does not mark the original file saved or change it.
+    pub fn finish_save_as(&self, plan: &SaveAsPlan) -> Result<Option<CopiedRecovery>, CoreError> {
+        let mut state = self.state()?;
+        self.save_as_check_locked(&state, plan)?;
+        let publication = plan.publication.lock().map_err(|_| CoreError::Internal)?;
+        if publication.phase != SaveAsPhase::Created {
+            return Err(CoreError::Conflict);
+        }
+        let proof = state.saves.copied_recovery(plan.token, plan.revision)?;
+        state
+            .sessions
+            .remove(&plan.token.handle)
+            .ok_or(CoreError::InvalidHandle)?;
+        state.saves.invalidate_session(plan.token.handle);
+        state.changed()?;
+        Ok(proof.map(|(source, candidate)| CopiedRecovery {
+            source,
+            candidate,
+            revision: plan.revision,
+        }))
+    }
     /// Cancel this destination request without closing the current database.
     pub fn cancel_save_as(&self, plan: &SaveAsPlan) -> Result<(), CoreError> {
         let state = self.state.lock().map_err(|_| CoreError::Internal)?;
@@ -259,6 +299,37 @@ mod tests {
             SaveAsPhase::NeedsReconciliation
         );
         assert!(host.page(token, 0, 1).is_ok());
+    }
+    #[test]
+    fn finish_only_closes_the_unchanged_session_after_verified_creation() {
+        let host = CoreHost::default();
+        let token = host.unlock(&codec(), b"synthetic", "synthetic").unwrap();
+        let plan = host.prepare_save_as(token, 0).unwrap();
+        assert_eq!(host.finish_save_as(&plan).err(), Some(CoreError::Conflict));
+        assert!(host.page(token, 0, 1).is_ok());
+        let publication = host.begin_save_as(&plan, 1).unwrap();
+        let snapshot = crate::storage::EncryptedSnapshot {
+            bytes: publication.encrypted().to_vec(),
+            version: crate::storage::StorageVersion(1),
+        };
+        publication.complete(Some(snapshot)).unwrap();
+        host.state()
+            .unwrap()
+            .sessions
+            .get_mut(&token.handle)
+            .unwrap()
+            .revision = 1;
+        assert_eq!(host.finish_save_as(&plan).err(), Some(CoreError::Conflict));
+        assert!(host.page(token, 0, 1).is_ok());
+        host.state()
+            .unwrap()
+            .sessions
+            .get_mut(&token.handle)
+            .unwrap()
+            .revision = 0;
+        assert!(host.finish_save_as(&plan).unwrap().is_none());
+        assert!(host.page(token, 0, 1).is_err());
+        assert!(host.finish_save_as(&plan).is_err());
     }
     #[test]
     fn copy_plan_never_pins_decrypted_model_and_cannot_cross_hosts_or_lock() {

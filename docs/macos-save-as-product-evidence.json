@@ -1,0 +1,499 @@
+{
+  "synthetic_only": true,
+  "engine": {
+    "engine": "KeePassLib 2.61.1",
+    "sdk": "10.0.401",
+    "source_archive_sha256": "711bd9ec7076661678469e51bae876debac07a08c32f1b1c6b3b8fe5e761c13a",
+    "upstream_cs_sources": "verified unchanged",
+    "headless_adaptation": "see foundation/interop/keepass/README.md",
+    "synthetic_in_memory_4_1_save_load": "passed",
+    "comparator_negative_mutations": 9,
+    "packaged_client_or_full_interoperability_gate": "not performed"
+  },
+  "case_count": 24,
+  "cases": [
+    {
+      "profile": "aes-aes",
+      "credentials": "password",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": "copy",
+          "sha256": "c5c8cc8a25e2bb1d77b8e722003f4a093156904e313dfc7b11bfa3ec36122f64",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        },
+        {
+          "phase": "continued",
+          "sha256": "ce137060ff1199cd1d47ed190df0cb104501ee1fafe75b975436b0d0413849ee",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "aes-aes",
+      "credentials": "combo",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": "copy",
+          "sha256": "3f92bbc98547ea732f754b84d8224e07ec7184f15f6ad59ce6e4023a0b44d035",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        },
+        {
+          "phase": "continued",
+          "sha256": "b6fd01a3e23ca806e855e85b1fdf558f0238541690c75bc1646e496d93e3ebd1",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "aes-aes",
+      "credentials": "keyfile",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": "copy",
+          "sha256": "66a2572f09f30ccb14c3c5e3978506732eb1f6ff940d1cd420610fe163fe19f7",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        },
+        {
+          "phase": "continued",
+          "sha256": "a0c61234398b95413ce71100d5ed5b34d6d5a097beddb358a975e018eb84515c",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "aes-aes",
+      "credentials": "empty-combo",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": "copy",
+          "sha256": "839c058866389ad1060ff2a64d62b954a460f18d555ee4922fdb5ec69ca322f6",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        },
+        {
+          "phase": "continued",
+          "sha256": "7c2b8c6aaf99764b2d5e6e3e6aed14f325f907c8a3a5009daf84231632a088c2",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "aes-chacha",
+      "credentials": "password",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": "copy",
+          "sha256": "793a8d951699555a558387112ebefbb4f6a79bad9e25be128cf3372b0fc0a53e",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        },
+        {
+          "phase": "continued",
+          "sha256": "21c5789afcd96ea9dbd1f75bf62d980fbe6f093baa775cec09a38863a091dac9",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "aes-chacha",
+      "credentials": "combo",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": "copy",
+          "sha256": "21d55f4b174529e48f9ba7d28a9f5315709aabf12eae9bdbc8edac46568a88f5",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        },
+        {
+          "phase": "continued",
+          "sha256": "320438a5d307f162f37e2d44ad61a49deefe3d5043a3c101976437b3be1ba5c5",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "aes-chacha",
+      "credentials": "keyfile",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": "copy",
+          "sha256": "d37835673459302ad8942ce1ce967b30d37f225c43e9344fe6ddc9d8c4f5e579",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        },
+        {
+          "phase": "continued",
+          "sha256": "01cd5be2acfdb170952e01c3fc41e941476b1bd1d501f3424b514f924af26453",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "aes-chacha",
+      "credentials": "empty-combo",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": "copy",
+          "sha256": "5028d301387830c5576afe0e7c76a8ba5057311d6c1e6977e1513db8f4596a29",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        },
+        {
+          "phase": "continued",
+          "sha256": "68c22c6662abafb2350a169a00958129d512dcb2f1d44828b61ba7a560b92721",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "argon2d-aes",
+      "credentials": "password",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": "copy",
+          "sha256": "d308e21827a04c9a7f7350d0a964715e9f47b35dd11357dad166c0627ace51d0",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        },
+        {
+          "phase": "continued",
+          "sha256": "c30103dd5e4433306a9e5588299e1559aee1fb67114fba76b288fd0f3e33db8e",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "argon2d-aes",
+      "credentials": "combo",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": "copy",
+          "sha256": "5fa284b07ae763fd0e54b457bfcae97cf723a538103d6f163013db2ad5ca0898",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        },
+        {
+          "phase": "continued",
+          "sha256": "f2621392e03f38a2b124737bd5d5adc5d7c247e7cfd86522ee07ccd20ffab8c5",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "argon2d-aes",
+      "credentials": "keyfile",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": "copy",
+          "sha256": "34882967772e75fcad8dd59efe8daf799f2adc45dd993448a4d5572703cbcb8a",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        },
+        {
+          "phase": "continued",
+          "sha256": "9414dbd82593159984b1a9639e6e89fc57851371ec2d4b914ba157881b70312c",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "argon2d-aes",
+      "credentials": "empty-combo",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": "copy",
+          "sha256": "8a9c48da413880f4d847c2c4c35734bd8dae9b1350535d3ae08d92074ebea5d8",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        },
+        {
+          "phase": "continued",
+          "sha256": "743b1eea6620ad71cb8dbcdd16e9c8debaf0cd71d1e7614e9f9a28bf2f3fbfbf",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "argon2d-chacha",
+      "credentials": "password",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": "copy",
+          "sha256": "0d4a05b34039426264cc302697dbbc30da7618630539537f16854b14d34da961",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        },
+        {
+          "phase": "continued",
+          "sha256": "9af26217355a0f04afb8a4d7355d151375cbc9e989b715da3051f19990332611",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "argon2d-chacha",
+      "credentials": "combo",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": "copy",
+          "sha256": "5ffe09c678ab7196115a4ed25242b66448c44f434a8ca8097f0c938f19780e81",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        },
+        {
+          "phase": "continued",
+          "sha256": "31527d7924c16d3794440eef402cd8a888f04c49efe6ef6011b221986235d045",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "argon2d-chacha",
+      "credentials": "keyfile",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": "copy",
+          "sha256": "69d15b86288a637ea607ecd5cf4551d90334bae1a036d5cfbb4a1a0f464c5173",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        },
+        {
+          "phase": "continued",
+          "sha256": "0319b0ed5e49ea1ee85a1be6487ca1b651fbefa23e3f88e9a9b14c8f7a27e3c6",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "argon2d-chacha",
+      "credentials": "empty-combo",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": "copy",
+          "sha256": "5a7ea8459f19feb1e7edf904a52c95df967c5167a5178aaa06429725c4d05c04",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        },
+        {
+          "phase": "continued",
+          "sha256": "7a110d23c2f52e54dcd716bf24eb96d5b8bfae46314f02cd43088e3ac16659f4",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "argon2id-aes",
+      "credentials": "password",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": "copy",
+          "sha256": "32e43ea04735e9c7ee742c145347acc9e6563cf607c008f0982a06bba6e2dc8c",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        },
+        {
+          "phase": "continued",
+          "sha256": "26db1d4d87f9020934c3e5cded2aee59e2b523d02c6dc0269ea937016983a3c0",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "argon2id-aes",
+      "credentials": "combo",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": "copy",
+          "sha256": "74fa7841dc11d8ae20ec6175723ec5821d0aaa780305a2adb90108949d0ba9f2",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        },
+        {
+          "phase": "continued",
+          "sha256": "ec0668b5f7951c0c3e77ca4cb7f45b3adfbed87b241e99a2a9e02dd81fa07a43",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "argon2id-aes",
+      "credentials": "keyfile",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": "copy",
+          "sha256": "aa0c3f73a3ec34ed8070e9048e612ad8a5a9e07674320738ac1e67a917f6accd",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        },
+        {
+          "phase": "continued",
+          "sha256": "8b10180a40ad418dec2f45e004076b9d007e560f66ee2d93c09742aa755921bc",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "argon2id-aes",
+      "credentials": "empty-combo",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": "copy",
+          "sha256": "483c966a709fcd1cdf0da769a5247b532472ee643154c868bf5927e1b7e39e13",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        },
+        {
+          "phase": "continued",
+          "sha256": "68d060b473cbb25a29f829b828f7e2a1f5154bd661e2a4ee0c51b4a6daeecd43",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "argon2id-chacha",
+      "credentials": "password",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": "copy",
+          "sha256": "494bd31714b826ed59e95edc46c4fa248c90a0764ae39d09ca5e508563e0a725",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        },
+        {
+          "phase": "continued",
+          "sha256": "30e39018dd5e6de624bf49b0ab9779d114d88364802ee1e00d900e1c8058d476",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "argon2id-chacha",
+      "credentials": "combo",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": "copy",
+          "sha256": "5ec28ff0fd871103482c4a72962f27b29a765a0bacac9be01a86cb96dd17b5dc",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        },
+        {
+          "phase": "continued",
+          "sha256": "d7e9c251c29abb6aed7105110c4708eeb8979d694cdd3c97940526331a950e0a",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "argon2id-chacha",
+      "credentials": "keyfile",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": "copy",
+          "sha256": "cdf5f58904071fef7cb9c7f756566b175ddd5b0710d85fd99898f001b03ef4a6",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        },
+        {
+          "phase": "continued",
+          "sha256": "bd9f44b0415d76542311724a8a1deaf6ad9e02b35a99b473fc1fc278dabb7a5e",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        }
+      ]
+    },
+    {
+      "profile": "argon2id-chacha",
+      "credentials": "empty-combo",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "phase": "copy",
+          "sha256": "08a19cd61c76e668fa3c61d0c2f13dc4622993166bfa91a4e55df98c30d09cb1",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        },
+        {
+          "phase": "continued",
+          "sha256": "7f8763fd6e1c33e024fd6e2937782dcfc2f5dffb9846af18d431aeaa5e5c81bd",
+          "keepass_full_fields_history_attachments_and_resave": "passed",
+          "keepassxc_attachment_bytes": "passed"
+        }
+      ]
+    }
+  ],
+  "scope": "Formal Native/production Swift ordinary4.1 Save As, exact accepted recovery retirement, old-session closure, idempotent finish, newer draft byte retention, and old-grant retirement after replacement; independent continued editing snapshots",
+  "limits": [
+    "Actual Save As GUI/App Sandbox not yet performed",
+    "Existing byte-transaction and encrypted-retirement fault evidence reused; no new SIGKILL matrix",
+    "Copy is opened locked and requires normal authentication",
+    "KeePass official source headless engine and KeePassXC CLI; packaged GUI interoperability separate",
+    "Startup recovery-conflict preserve-copy and explicit reload/conflict dialog remain pending"
+  ],
+  "verification": {
+    "application_save_as_tests": 11,
+    "storage_save_as_tests": 7,
+    "native_output_contract_tests": 1,
+    "flutter_tests": 72,
+    "flutter_analyze": "passed",
+    "foundation": "passed",
+    "release_build": "passed",
+    "strict_signature": "passed",
+    "fixture_resources_excluded": true,
+    "reader_writer_symbol_isolation": "passed",
+    "real_gui_or_app_sandbox": false
+  },
+  "build": {
+    "executable_sha256": "b70ffb44ae19df2c518c5a1f0f8167f65768243e789ca4a421bba2aabea39793",
+    "flutter_framework_sha256": "8dbb6f4b5b8278ca5c3f4a728a70019e9ea5c6432f8e987066cbd6ace53882e3",
+    "local_writer_sha256": "ba3ae9c34f04f67f2501d958e657788ed599fdc0fa1fdc53f58eeebe5e33ba91",
+    "launched_user_application": false
+  }
+}

@@ -102,6 +102,10 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         await newVault();
         return null;
       }
+      if (call.method == 'saveAsRequested') {
+        await saveAs();
+        return null;
+      }
       if (call.method == 'saveRequested') {
         await save();
         return null;
@@ -672,6 +676,87 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         setState(() {
           busy = false;
         });
+    }
+  }
+
+  Future<void> saveAs() async {
+    if (busy || editing || leaving || token?['editable'] != true) return;
+    final started = operation;
+    final arguments = {...token!, 'selection': sourceSelection};
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    var method = 'saveAs';
+    try {
+      while (mounted && started == operation) {
+        String? message;
+        try {
+          final result = await coreChannel.invokeMapMethod<String, dynamic>(
+            method,
+            arguments,
+          );
+          if (!mounted || started != operation) return;
+          if (result != null) {
+            setState(() {
+              clearView();
+              name = result['name'] as String?;
+              sourceSelection = result['selection'] as String?;
+              recovery = result['recovery'] as int? ?? 0;
+            });
+            ScaffoldMessenger.of(context)
+                .showSnackBar(const SnackBar(content: Text('副本已保存，请解锁后继续使用。')));
+            return;
+          }
+          if (method == 'saveAs') return;
+          message = '尚未检查保存结果。可以重新选择刚才的文件夹，或取消另存。';
+        } on PlatformException catch (e) {
+          if (!mounted || started != operation) return;
+          if (e.code != 'save_as_pending' && method == 'saveAs') {
+            setState(() => failure(e));
+            return;
+          }
+          message = e.message ?? '无法完成另存，请检查文件权限与可用空间。';
+        }
+        final choice = await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) {
+            editorContext = context;
+            return AlertDialog(
+              title: const Text('检查另存结果'),
+              content: Text('$message\n取消不会删除已经保存的文件。'),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('取消另存'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('检查保存结果'),
+                ),
+              ],
+            );
+          },
+        );
+        editorContext = null;
+        if (!mounted || started != operation) return;
+        if (choice != true) {
+          await coreChannel.invokeMethod<void>('cancelSaveAs', arguments);
+          return;
+        }
+        method = 'checkSaveAs';
+      }
+    } on PlatformException catch (e) {
+      if (mounted && started == operation) setState(() => failure(e));
+    } finally {
+      if (mounted && started == operation) {
+        setState(() {
+          busy = false;
+        });
+        await synchronize();
+        await loadRecentVaults();
+      }
     }
   }
 
@@ -2203,6 +2288,13 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         const SingleActivator(LogicalKeyboardKey.keyN, meta: true): () {
           unawaited(newVault());
         },
+        const SingleActivator(
+          LogicalKeyboardKey.keyS,
+          meta: true,
+          shift: true,
+        ): () {
+          unawaited(saveAs());
+        },
         const SingleActivator(LogicalKeyboardKey.keyS, meta: true): () {
           if (!editing && !leaving) unawaited(save());
         },
@@ -2241,10 +2333,15 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                     tooltip: '密码库操作',
                     enabled: !busy && !editing && !leaving,
                     onSelected: (value) {
+                      if (value == 'save-as') unawaited(saveAs());
                       if (value == 'credentials')
                         unawaited(changeCredentials());
                     },
                     itemBuilder: (_) => [
+                      const PopupMenuItem(
+                        value: 'save-as',
+                        child: Text('另存为…'),
+                      ),
                       const PopupMenuItem(
                         value: 'credentials',
                         child: Text('修改解锁凭据…'),

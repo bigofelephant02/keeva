@@ -61,10 +61,27 @@ final class NativeSaveAsBinding: @unchecked Sendable {
         guard code == KL_OK else { throw NativeCoreFailure(status: code) }
     }
     func cancel() { _ = kl_save_as_close(owner.host, owner.context) }
+    func finish(recoveryAccess: NativeWriteDirectoryAccess, recovery: WriteDirectoryCapability) throws {
+        let code: UInt32
+        do {
+            code = try recoveryAccess.withDirectory(recovery) { lease in try withLocalDirectoryScope(lease) { scope in
+                kl_save_as_finish(owner.host, owner.context, scope)
+            } }
+        } catch {
+            // The copy is already verified. Keep this request for retry of its
+            // exact archive; do not revoke the destination or assume rollback.
+            throw NativeCoreFailure(status: UInt32(KL_COMMIT_UNCERTAIN))
+        }
+        guard code == KL_OK else { throw NativeCoreFailure(status: code) }
+    }
     func create() throws { try operate(access: access, capability: capability, reconcile: false) }
     func reauthorized(access: NativeWriteDirectoryAccess, capability: WriteDirectoryCapability) throws -> NativeSaveAsBinding {
         owner.scopeFailed()
         try operate(access: access, capability: capability, reconcile: true)
-        return try Self(owner: owner, access: access, capability: capability)
+        let replacement = try Self(owner: owner, access: access, capability: capability)
+        // A retained old wrapper must not let its retired grant downgrade a
+        // result already checked under the replacement grant.
+        self.access.removeRevocationObserver(observer)
+        return replacement
     }
 }

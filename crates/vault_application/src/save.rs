@@ -93,6 +93,27 @@ pub(crate) struct Ledger {
 }
 impl Ledger {
     #[cfg(feature = "local-write")]
+    pub(crate) fn copied_recovery(
+        &self,
+        token: SessionToken,
+        revision: u64,
+    ) -> Result<Option<(RecoveryId, EncryptedIdentity)>, CoreError> {
+        let mut accepted = None;
+        for b in self
+            .bindings
+            .values()
+            .filter(|b| b.token == token && b.revision == revision)
+        {
+            if let Some(proof) = b.recovery {
+                if accepted.is_some_and(|old| old != proof) {
+                    return Err(CoreError::Conflict);
+                }
+                accepted = Some(proof);
+            }
+        }
+        Ok(accepted)
+    }
+    #[cfg(feature = "local-write")]
     pub(crate) fn has_write_authority(&self, state: &HostState, token: SessionToken) -> bool {
         self.bindings
             .keys()

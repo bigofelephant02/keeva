@@ -2,12 +2,17 @@
 use super::*;
 use vault_application::save_as::{SaveAsPhase, SaveAsPlan};
 use vault_storage::save_as::{SaveAsDestination, SaveAsError};
+struct FinishState {
+    recovery: Option<vault_application::save_as::CopiedRecovery>,
+    fingerprint: Option<[u8; 32]>,
+}
 struct SaveAsContext {
     owner: u64,
     host: Arc<CoreHost>,
     plan: SaveAsPlan,
     destination: SaveAsDestination,
     io: Mutex<()>,
+    finished: Mutex<Option<FinishState>>,
 }
 static SAVES_AS: Mutex<BTreeMap<u64, Arc<SaveAsContext>>> = Mutex::new(BTreeMap::new());
 pub(super) fn drain() {
@@ -92,10 +97,49 @@ pub unsafe extern "C" fn kl_save_as_prepare(
                 plan,
                 destination,
                 io: Mutex::new(()),
+                finished: Mutex::new(None),
             }),
         );
         out.write(handle);
         Ok(())
+    })
+}
+
+/// # Safety
+/// Complete borrowed private recovery scope. After verified creation, close the
+/// old session and archive only its exact accepted draft. Retry is idempotent;
+/// a different/newer draft is retained. No original vault IO or plaintext output.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_save_as_finish(owner: u64, handle: u64, recovery: KlLocalScope) -> u32 {
+    guard(|| {
+        let c = get(owner, handle)?;
+        let _io = c.io.try_lock().map_err(|_| Status::Conflict)?;
+        let (fd, fence) = unsafe { scope(recovery)? };
+        fence.check().map_err(|_| Status::StaleEpoch)?;
+        let mut finished = c.finished.lock().map_err(|_| Status::Internal)?;
+        if finished.is_none() {
+            let proof = c.host.finish_save_as(&c.plan).map_err(Status::from)?;
+            *finished = Some(FinishState {
+                recovery: proof,
+                fingerprint: None,
+            });
+        }
+        let finished = finished.as_mut().ok_or(Status::Internal)?;
+        let Some(proof) = &finished.recovery else {
+            return Ok(());
+        };
+        let state = RecoveryFileState::new(fd, proof.source(), &fence).map_err(storage)?;
+        let store = state.bind(fd, &fence).map_err(storage)?;
+        if finished.fingerprint.is_none() {
+            let blob = store.read().map_err(|e| fence.error(storage(e)))?;
+            if !proof.matches(&blob) {
+                return Err(Status::Conflict);
+            }
+            finished.fingerprint = Some(blob.fingerprint());
+        }
+        store
+            .retire(finished.fingerprint.ok_or(Status::Internal)?)
+            .map_err(|e| fence.error(storage(e)))
     })
 }
 
@@ -227,6 +271,7 @@ mod tests {
             );
             assert_ne!(kl_save_as_create(0, 1, scope), 0);
             assert_ne!(kl_save_as_reconcile(0, 1, scope), 0);
+            assert_ne!(kl_save_as_finish(0, 1, scope), 0);
         }
         assert_ne!(kl_save_as_close(0, 1), 0);
         assert_ne!(kl_save_as_scope_failed(0, 1), 0);

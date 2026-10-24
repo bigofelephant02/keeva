@@ -330,6 +330,11 @@ uint32_t kl_save_as_create(uint64_t host, uint64_t request, KlLocalScope destina
 uint32_t kl_save_as_reconcile(uint64_t host, uint64_t request, KlLocalScope destination);
 uint32_t kl_save_as_state(uint64_t host, uint64_t request, uint32_t *out);
 uint32_t kl_save_as_scope_failed(uint64_t host, uint64_t request);
+/* After verified creation only: atomically close old editing session, then
+ * archive only its exact accepted draft. Does not save/change the original.
+ * Retry same request/private recovery scope on uncertain accessor completion;
+ * newer/different drafts are retained and refused. No output or credentials. */
+uint32_t kl_save_as_finish(uint64_t host, uint64_t request, KlLocalScope recovery);
 uint32_t kl_save_as_close(uint64_t host, uint64_t request);
 /* Change credentials as a recoverable unsaved modification, exact revision.
  * flags1=password (including explicit empty),2=keyfile,3=both; zero refused.

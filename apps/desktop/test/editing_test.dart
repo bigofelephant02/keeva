@@ -25,6 +25,9 @@ class SyntheticCore {
     {'name': 'synthetic.bin', 'bytes': 3},
   ];
   int clearedRecents = 0;
+  int saveAsCalls = 0, saveAsChecks = 0, saveAsCancels = 0;
+  bool uncertainSaveAs = false, cancelSaveAsPanel = false;
+  Completer<Object?>? saveAsCompletion;
 
   bool failMutation = false;
   bool failGeneration = false;
@@ -59,6 +62,42 @@ class SyntheticCore {
   Future<Object?> handle(MethodCall call) async {
     final args = (call.arguments as Map?) ?? {};
     switch (call.method) {
+      case 'saveAs':
+      case 'checkSaveAs':
+        expect(args['selection'], expectedSource);
+        expect(args.containsKey('password'), isFalse);
+        if (call.method == 'saveAs') {
+          saveAsCalls++;
+          expect(args['handle'], 1);
+          expect(args['epoch'], 1);
+          if (saveAsCompletion != null) return saveAsCompletion!.future;
+          if (cancelSaveAsPanel) return null;
+          if (uncertainSaveAs)
+            throw PlatformException(
+              code: 'save_as_pending',
+              message: '请检查同一位置的保存结果',
+            );
+        } else {
+          saveAsChecks++;
+        }
+        expectedSource = 'copied-source';
+        dirty = false;
+        await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .handlePlatformMessage(
+              coreChannel.name,
+              const StandardMethodCodec().encodeMethodCall(
+                MethodCall('sourceChanging', expectedSource),
+              ),
+              (_) {},
+            );
+        return {
+          'name': 'copy.kdbx',
+          'selection': expectedSource,
+          'savedAs': true,
+        };
+      case 'cancelSaveAs':
+        saveAsCancels++;
+        return true;
       case 'changeCredentials':
         credentialChanges++;
         credentialArguments = args;
@@ -409,6 +448,140 @@ Future<void> apply(WidgetTester tester) async {
 }
 
 void main() {
+  Future<void> chooseSaveAs(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('密码库操作'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('另存为…'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets(
+    'Save As switches to a locked copy without saving or discarding the original',
+    (tester) async {
+      final core = SyntheticCore();
+      await prepare(tester, core);
+      await startEdit(tester);
+      await apply(tester);
+      await chooseSaveAs(tester);
+      expect(core.saveAsCalls, 1);
+      expect(core.saves, 0);
+      expect(core.discards, 0);
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text('copy.kdbx'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('password')), findsOneWidget);
+      expect(find.text('Synthetic title'), findsNothing);
+      expect(find.byKey(const Key('save')), findsNothing);
+    },
+  );
+  testWidgets(
+    'canceling Save As selection keeps the original and its unsaved changes',
+    (tester) async {
+      final core = SyntheticCore()..cancelSaveAsPanel = true;
+      await prepare(tester, core);
+      await startEdit(tester);
+      await apply(tester);
+      await chooseSaveAs(tester);
+      expect(core.dirty, isTrue);
+      expect(find.text('synthetic.kdbx · 未保存'), findsOneWidget);
+      expect(find.text('Synthetic title'), findsOneWidget);
+      expect(core.saves + core.discards, 0);
+      expect(find.byKey(const Key('save')), findsOneWidget);
+    },
+  );
+  testWidgets(
+    'uncertain Save As explicitly checks the same request before switching',
+    (tester) async {
+      final core = SyntheticCore()..uncertainSaveAs = true;
+      await prepare(tester, core);
+      await startEdit(tester);
+      await apply(tester);
+      await chooseSaveAs(tester);
+      expect(find.text('检查另存结果'), findsOneWidget);
+      expect(core.dirty, isTrue);
+      await tester.tap(find.text('检查保存结果'));
+      await tester.pumpAndSettle();
+      expect(core.saveAsChecks, 1);
+      expect(core.saveAsCalls, 1);
+      expect(core.saves + core.discards, 0);
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text('copy.kdbx'),
+        ),
+        findsOneWidget,
+      );
+    },
+  );
+  testWidgets(
+    'canceling uncertain Save As keeps original changes and never deletes a copy',
+    (tester) async {
+      final core = SyntheticCore()..uncertainSaveAs = true;
+      await prepare(tester, core);
+      await startEdit(tester);
+      await apply(tester);
+      await chooseSaveAs(tester);
+      await tester.tap(find.text('取消另存'));
+      await tester.pumpAndSettle();
+      expect(core.saveAsCancels, 1);
+      expect(core.dirty, isTrue);
+      expect(find.text('synthetic.kdbx · 未保存'), findsOneWidget);
+      expect(find.text('Synthetic title'), findsOneWidget);
+      expect(core.saves + core.discards + core.saveAsChecks, 0);
+    },
+  );
+  testWidgets('lock dismisses Save As recovery and ignores a late result', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..saveAsCompletion = Completer<Object?>();
+    await prepare(tester, core);
+    await tester.tap(find.byTooltip('密码库操作'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('另存为…'));
+    await tester.pump();
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+          coreChannel.name,
+          const StandardMethodCodec().encodeMethodCall(
+            const MethodCall('locked'),
+          ),
+          (_) {},
+        );
+    await tester.pumpAndSettle();
+    core.saveAsCompletion!.complete({
+      'name': 'late-copy.kdbx',
+      'selection': 'late-source',
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('late-copy.kdbx'), findsNothing);
+    expect(find.text('Synthetic title'), findsNothing);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets(
+    'lock dismisses an uncertain Save As dialog without further file operations',
+    (tester) async {
+      final core = SyntheticCore()..uncertainSaveAs = true;
+      await prepare(tester, core);
+      await chooseSaveAs(tester);
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(
+            coreChannel.name,
+            const StandardMethodCodec().encodeMethodCall(
+              const MethodCall('locked'),
+            ),
+            (_) {},
+          );
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(core.saveAsChecks + core.saveAsCancels, 0);
+    },
+  );
+
   TestWidgetsFlutterBinding.ensureInitialized();
   testWidgets(
     'entry move applies through durable mutation and remains unsaved',

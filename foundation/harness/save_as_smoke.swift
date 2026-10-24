@@ -89,9 +89,27 @@ private func history(_ host: UInt64,_ token: KlSessionToken,_ id: String) throws
         existing.cancel()
         do { _=try NativeSaveAsBinding.prepare(host:host,token:token,revision:0,access:access,capability:grant,name:"stale.kdbx"); throw Failed.invariant(#line) }
         catch let error as NativeCoreFailure { try check(error.status==KL_CONFLICT) }
-        let request=try NativeSaveAsBinding.prepare(host:host,token:token,revision:1,access:access,capability:grant,name:"copy 合成.kdbx")
+        let initialCopyAccess=NativeWriteDirectoryAccess(backend:Scope(root));defer{initialCopyAccess.shutdown()}
+        let initialCopyGrant=try initialCopyAccess.openBookmark(try DirectoryWriteBookmark.restore(Data("keeplune-directory-write-v1\0copy-initial".utf8)))
+        var request=try NativeSaveAsBinding.prepare(host:host,token:token,revision:1,access:initialCopyAccess,capability:initialCopyGrant,name:"copy 合成.kdbx")
+        do { try request.finish(recoveryAccess:workspace.recoveryAccess,recovery:workspace.recovery); throw Failed.invariant(#line) }
+        catch let error as NativeCoreFailure { try check(error.status==KL_CONFLICT) }
+        try check(kl_session_revision(host,token,&revision)==KL_OK && revision==1)
         try request.create(); try check(try request.state()==4)
         try check(try binding.state().revision==1 && binding.state().saved_revision==0)
+        let replacementAccess=NativeWriteDirectoryAccess(backend:Scope(root));defer{replacementAccess.shutdown()}
+        let replacementGrant=try replacementAccess.openBookmark(try DirectoryWriteBookmark.restore(Data("keeplune-directory-write-v1\0copy-replacement".utf8)))
+        let retainedOldRequest=request
+        request=try request.reauthorized(access:replacementAccess,capability:replacementGrant)
+        initialCopyAccess.shutdown()
+        try check(try request.state()==4 && retainedOldRequest.state()==4)
+        let beforeFinish=try NativeLocalWriteBinding.inspectRecovery(sourceID:identity,observed:original,access:workspace.recoveryAccess,capability:workspace.recovery)
+        try check(beforeFinish.disposition==1)
+        try request.finish(recoveryAccess:workspace.recoveryAccess,recovery:workspace.recovery)
+        try request.finish(recoveryAccess:workspace.recoveryAccess,recovery:workspace.recovery)
+        try check(kl_session_revision(host,token,&revision) != KL_OK)
+        let afterFinish=try NativeLocalWriteBinding.inspectRecovery(sourceID:identity,observed:original,access:workspace.recoveryAccess,capability:workspace.recovery)
+        try check(afterFinish.disposition==0)
         let copy=root.appendingPathComponent("copy 合成.kdbx"), copied=try Data(contentsOf:copy), copiedSource=try source(host,copied)
         try copied.write(to:root.appendingPathComponent("saved-copy.kdbx"),options:.withoutOverwriting)
         let copiedToken=try NativeLocalWriteBinding.unlockSource(host:host,source:copiedSource,password:p,keyfile:k)
@@ -102,6 +120,29 @@ private func history(_ host: UInt64,_ token: KlSessionToken,_ id: String) throws
         try check(try Data(contentsOf:vault)==original)
         try check(!FileManager.default.fileExists(atPath:root.appendingPathComponent("stale.kdbx").path))
         try check(!FileManager.default.fileExists(atPath:root.appendingPathComponent("canceled.kdbx").path))
+        // A newer draft from an independently restored session must survive
+        // finishing an older verified copy, even when the old revision matches.
+        var otherHost:UInt64=0;try check(kl_host_create(&otherHost)==KL_OK);defer{_=kl_host_destroy(otherHost)}
+        let firstSource=try source(otherHost,original)
+        let firstToken=try NativeLocalWriteBinding.unlockSource(host:otherHost,source:firstSource,password:p,keyfile:k)
+        let first=try NativeLocalWriteBinding(host:otherHost,token:firstToken,name:"rust.kdbx",sourceID:identity,vaultAccess:access,vault:grant,recoveryAccess:workspace.recoveryAccess,recovery:workspace.recovery)
+        try first.edit(entry:id,fields:edits("Copied generation","synthetic first draft",false))
+        let firstCopy=try NativeSaveAsBinding.prepare(host:otherHost,token:firstToken,revision:1,access:access,capability:grant,name:"older-copy.kdbx")
+        try firstCopy.create()
+        let restoredSource=try source(otherHost,original)
+        let (newer,newerToken)=try NativeLocalWriteBinding.restore(host:otherHost,source:restoredSource,name:"rust.kdbx",sourceID:identity,password:p,keyfile:k,vaultAccess:access,vault:grant,recoveryAccess:workspace.recoveryAccess,recovery:workspace.recovery)
+        try newer.edit(entry:id,fields:edits("Newer generation","synthetic newer draft",true))
+        let recoveryName="recovery-"+identity.map{String(format:"%02x",$0)}.joined()+".klr"
+        let recoveryFile=root.appendingPathComponent("private/dev.keeplune.history-probe/Recovery/"+recoveryName)
+        let newestEncrypted=try Data(contentsOf:recoveryFile)
+        let newestBefore=try NativeLocalWriteBinding.inspectRecovery(sourceID:identity,observed:original,access:workspace.recoveryAccess,capability:workspace.recovery)
+        do { try firstCopy.finish(recoveryAccess:workspace.recoveryAccess,recovery:workspace.recovery); throw Failed.invariant(#line) }
+        catch let error as NativeCoreFailure { try check(error.status==KL_CONFLICT) }
+        let newestAfter=try NativeLocalWriteBinding.inspectRecovery(sourceID:identity,observed:original,access:workspace.recoveryAccess,capability:workspace.recovery)
+        try check(newestBefore.disposition==1 && newestAfter.disposition==1 && newestEncrypted==Data(contentsOf:recoveryFile))
+        try check(kl_session_revision(otherHost,firstToken,&revision) != KL_OK)
+        try check(kl_session_revision(otherHost,newerToken,&revision)==KL_OK && revision==2)
+        try check(try Data(contentsOf:vault)==original)
         print("PASS: ordinary Save As from current dirty session, cancellation, original retention and continued editing")
     }
 }

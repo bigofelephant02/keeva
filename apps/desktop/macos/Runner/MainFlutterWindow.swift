@@ -3,6 +3,7 @@ import FlutterMacOS
 
 class MainFlutterWindow: NSWindow {
   private var core: CoreBridge?
+  var canSaveAs: Bool { core?.canSaveAs ?? false }
   var hasDirtyEdits: Bool { core?.hasDirtyEdits ?? false }
   func requestAction(_ name: String) { core?.requestAction(name) }
   func lockVault() { core?.lockNow() }
