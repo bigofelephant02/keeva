@@ -1,0 +1,234 @@
+//! Ordinary Save As. No credential input, ciphertext output or source overwrite.
+use super::*;
+use vault_application::save_as::{SaveAsPhase, SaveAsPlan};
+use vault_storage::save_as::{SaveAsDestination, SaveAsError};
+struct SaveAsContext {
+    owner: u64,
+    host: Arc<CoreHost>,
+    plan: SaveAsPlan,
+    destination: SaveAsDestination,
+    io: Mutex<()>,
+}
+static SAVES_AS: Mutex<BTreeMap<u64, Arc<SaveAsContext>>> = Mutex::new(BTreeMap::new());
+pub(super) fn drain() {
+    SAVES_AS.lock().unwrap_or_else(|e| e.into_inner()).clear();
+}
+pub(super) fn remove_host(owner: u64) {
+    SAVES_AS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .retain(|_, c| c.owner != owner);
+}
+fn get(owner: u64, handle: u64) -> Result<Arc<SaveAsContext>, Status> {
+    SAVES_AS
+        .lock()
+        .map_err(|_| Status::Internal)?
+        .get(&handle)
+        .filter(|c| c.owner == owner)
+        .cloned()
+        .ok_or(Status::InvalidHandle)
+}
+fn failure(error: SaveAsError) -> Status {
+    match error {
+        SaveAsError::Core(e) => e.into(),
+        SaveAsError::Storage(e) => storage(e),
+    }
+}
+fn save_as_phase(phase: SaveAsPhase) -> u32 {
+    match phase {
+        SaveAsPhase::Prepared => 0,
+        SaveAsPhase::Creating => 1,
+        SaveAsPhase::Reconciling => 2,
+        SaveAsPhase::NeedsReconciliation => 3,
+        SaveAsPhase::Created => 4,
+    }
+}
+/// # Safety
+/// Borrowed destination scope and exact session/revision follow local contracts. Output is
+/// nonaliasing writable u64 and is cleared on every failure after validation.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_save_as_prepare(
+    owner: u64,
+    token: KlSessionToken,
+    revision: u64,
+    destination: KlLocalScope,
+    name: *const u8,
+    name_len: usize,
+    out: *mut u64,
+) -> u32 {
+    guard(|| unsafe {
+        if out.is_null() {
+            return Err(Status::InvalidArgument);
+        }
+        out.write(0);
+        let host = host(owner)?;
+        let name = text(name, name_len, 255)?;
+        let (fd, fence) = scope(destination)?;
+        let destination =
+            SaveAsDestination::new(fd, name, &fence).map_err(|e| fence.error(failure(e)))?;
+        let token = SessionToken {
+            handle: token.handle,
+            epoch: token.epoch,
+        };
+        let plan = host
+            .prepare_save_as(token, revision)
+            .map_err(Status::from)?;
+        fence.check().map_err(|_| Status::StaleEpoch)?;
+        let owners = hosts().lock().map_err(|_| Status::Internal)?;
+        if !owners.get(&owner).is_some_and(|h| Arc::ptr_eq(h, &host)) {
+            return Err(Status::InvalidHandle);
+        }
+        let mut requests = SAVES_AS.lock().map_err(|_| Status::Internal)?;
+        if requests.len() >= 16 {
+            return Err(Status::ResourceLimit);
+        }
+        host.save_as_candidate(&plan).map_err(Status::from)?;
+        let handle = allocate_handle().map_err(Status::from)?;
+        requests.insert(
+            handle,
+            Arc::new(SaveAsContext {
+                owner,
+                host: host.clone(),
+                plan,
+                destination,
+                io: Mutex::new(()),
+            }),
+        );
+        out.write(handle);
+        Ok(())
+    })
+}
+
+/// # Safety
+/// Synchronous complete destination lease, no callback retention/reentry.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_save_as_create(
+    owner: u64,
+    handle: u64,
+    destination: KlLocalScope,
+) -> u32 {
+    operate(owner, handle, destination, false)
+}
+/// # Safety
+/// Explicit user-directed same-destination reconciliation under a fresh scope.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_save_as_reconcile(
+    owner: u64,
+    handle: u64,
+    destination: KlLocalScope,
+) -> u32 {
+    operate(owner, handle, destination, true)
+}
+fn operate(owner: u64, handle: u64, scope_value: KlLocalScope, reconcile: bool) -> u32 {
+    guard(|| {
+        let c = get(owner, handle)?;
+        let _io = c.io.try_lock().map_err(|_| Status::Conflict)?;
+        let (fd, fence) = unsafe { scope(scope_value)? };
+        let result = if reconcile {
+            c.destination.reconcile(&c.host, &c.plan, fd, &fence)
+        } else {
+            c.destination.create(&c.host, &c.plan, fd, &fence)
+        };
+        result.map(|_| ()).map_err(|e| fence.error(failure(e)))
+    })
+}
+/// # Safety
+/// Output is writable, nonaliasing u32; zeroed even when context is invalid.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_save_as_state(owner: u64, handle: u64, out: *mut u32) -> u32 {
+    guard(|| {
+        if out.is_null() {
+            return Err(Status::InvalidArgument);
+        }
+        unsafe {
+            out.write(0);
+        }
+        let c = get(owner, handle)?;
+        let phase = c.host.save_as_phase(&c.plan).map_err(Status::from)?;
+        unsafe {
+            out.write(save_as_phase(phase));
+        }
+        Ok(())
+    })
+}
+/// Called after an accessor failure or capability revocation, including after
+/// inner success. No IO gate/Core session is needed to preserve uncertainty.
+#[unsafe(no_mangle)]
+pub extern "C" fn kl_save_as_scope_failed(owner: u64, handle: u64) -> u32 {
+    guard(|| {
+        let c = get(owner, handle)?;
+        c.destination.accessor_failed(&c.plan).map_err(failure)
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn kl_save_as_close(owner: u64, handle: u64) -> u32 {
+    guard(|| {
+        let c = get(owner, handle)?;
+        c.host.cancel_save_as(&c.plan).map_err(Status::from)?;
+        SAVES_AS
+            .lock()
+            .map_err(|_| Status::Internal)?
+            .remove(&handle);
+        Ok(())
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn failed_requests_clear_outputs_and_cannot_use_foreign_or_closed_handles() {
+        let _gate = ABI_TEST_GATE.lock().unwrap_or_else(|e| e.into_inner());
+        let scope = KlLocalScope {
+            descriptor: -1,
+            reserved: 0,
+            callbacks: KlLocalCallbacks {
+                context: std::ptr::null_mut(),
+                check: None,
+                publish: None,
+                io_denied: None,
+            },
+        };
+        let mut out = 91;
+        let mut state = 91;
+        unsafe {
+            assert_ne!(
+                kl_save_as_prepare(
+                    0,
+                    KlSessionToken {
+                        handle: 1,
+                        epoch: 1
+                    },
+                    0,
+                    scope,
+                    b"synthetic.kdbx".as_ptr(),
+                    14,
+                    &mut out
+                ),
+                0
+            );
+            assert_eq!(out, 0);
+            assert_ne!(kl_save_as_state(0, 1, &mut state), 0);
+            assert_eq!(state, 0);
+            assert_ne!(
+                kl_save_as_prepare(
+                    0,
+                    KlSessionToken {
+                        handle: 1,
+                        epoch: 1
+                    },
+                    0,
+                    scope,
+                    std::ptr::null(),
+                    0,
+                    std::ptr::null_mut()
+                ),
+                0
+            );
+            assert_ne!(kl_save_as_create(0, 1, scope), 0);
+            assert_ne!(kl_save_as_reconcile(0, 1, scope), 0);
+        }
+        assert_ne!(kl_save_as_close(0, 1), 0);
+        assert_ne!(kl_save_as_scope_failed(0, 1), 0);
+    }
+}

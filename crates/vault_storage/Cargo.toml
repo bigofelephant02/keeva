@@ -13,7 +13,7 @@ copy-upgrade = ["authorized-storage", "vault_application/copy-upgrade", "dep:vau
 # Enables the independent formal-session codec in the synthetic CLI only.
 local-write = ["vault_kdbx/local-write", "vault_application/local-write"]
 # Durable encrypted edits in an explicitly authorized private app directory.
-recovery-store = ["authorized-storage", "local-write"]
+recovery-store = ["authorized-storage", "local-write", "dep:vault_domain"]
 # Prototype only: no local writer is compiled into a default/product build.
 dev-fixtures = ["dep:vault_application", "dep:sha2", "dep:tempfile", "dep:libc", "dep:rustix", "vault_application/dev-fixtures", "vault_kdbx/dev-fixtures"]
 

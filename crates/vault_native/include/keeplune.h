@@ -180,6 +180,8 @@ uint32_t kl_source_unlock(uint64_t host, uint64_t source,
     const uint8_t *password, size_t password_len, const uint8_t *keyfile, size_t keyfile_len,
     uint32_t credential_flags, KlSessionToken *out_token);
 uint32_t kl_session_status(uint64_t host, uint64_t session, KlSessionStatus *out_status);
+/* Metadata-only command witness, no fields/secret projection. Zero on error. */
+uint32_t kl_session_revision(uint64_t host, KlSessionToken token, uint64_t *out_revision);
 uint32_t kl_session_lock(uint64_t host, uint64_t session, KlSessionStatus *out_status);
 uint32_t kl_session_close(uint64_t host, uint64_t session);
 /* UTF-8 JSON, NOT NUL terminated. limit=1..100. Output contains metadata only.
@@ -314,6 +316,21 @@ uint32_t kl_group_entries_page(uint64_t host, KlSessionToken token, const uint8_
  * No plaintext output. Acceptance already durably preserves encrypted recovery;
  * lock/revoke/shutdown and concurrent revision changes reject late publication.
  */
+/* Ordinary4.1 Save As from the current qualified session; exact revision.
+ * No credentials or encrypted bytes cross the bridge; existing targets never
+ * replaced. Cancel/close this request preserves the current library session.
+ * state0=prepared,1=creating,2=reconciling,3=needs-check,4=created. An accessor
+ * failure, even after inner success, must call scope_failed; explicitly reconcile
+ * the same destination before retry. Lock/close/source or revision changes revoke
+ * all namespace publication. out handle/phase are zeroed on error.
+ */
+uint32_t kl_save_as_prepare(uint64_t host, KlSessionToken token, uint64_t revision,
+    KlLocalScope destination, const uint8_t *name, size_t name_len, uint64_t *out);
+uint32_t kl_save_as_create(uint64_t host, uint64_t request, KlLocalScope destination);
+uint32_t kl_save_as_reconcile(uint64_t host, uint64_t request, KlLocalScope destination);
+uint32_t kl_save_as_state(uint64_t host, uint64_t request, uint32_t *out);
+uint32_t kl_save_as_scope_failed(uint64_t host, uint64_t request);
+uint32_t kl_save_as_close(uint64_t host, uint64_t request);
 /* Change credentials as a recoverable unsaved modification, exact revision.
  * flags1=password (including explicit empty),2=keyfile,3=both; zero refused.
  * Accepted draft and further saves use NEW credentials; original remains OLD

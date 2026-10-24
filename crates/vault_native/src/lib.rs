@@ -476,6 +476,30 @@ pub unsafe extern "C" fn kl_session_status(
 }
 
 /// # Safety
+/// Writable nonaliasing u64, zero on error. Metadata only; no model mutex or IO.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_session_revision(
+    owner: u64,
+    token: KlSessionToken,
+    out: *mut u64,
+) -> u32 {
+    guard(|| unsafe {
+        if out.is_null() {
+            return Err(Status::InvalidArgument);
+        }
+        out.write(0);
+        let revision = host(owner)?
+            .session_revision(SessionToken {
+                handle: token.handle,
+                epoch: token.epoch,
+            })
+            .map_err(Status::from)?;
+        out.write(revision);
+        Ok(())
+    })
+}
+
+/// # Safety
 /// out_status must satisfy kl_session_status's output storage requirements.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_session_lock(

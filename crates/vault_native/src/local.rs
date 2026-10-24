@@ -5,6 +5,7 @@ mod attachments;
 mod copy;
 mod creation;
 mod credentials;
+mod save_as;
 
 use serde::Deserialize;
 use std::{
@@ -64,12 +65,14 @@ struct Context {
 static CONTEXTS: Mutex<BTreeMap<u64, Arc<Context>>> = Mutex::new(BTreeMap::new());
 pub(super) fn drain() {
     creation::drain();
+    save_as::drain();
     #[cfg(feature = "copy-product")]
     copy::drain();
     CONTEXTS.lock().unwrap_or_else(|p| p.into_inner()).clear();
 }
 pub(super) fn remove_host(host: u64) {
     creation::remove_host(host);
+    save_as::remove_host(host);
     #[cfg(feature = "copy-product")]
     copy::remove_host(host);
     CONTEXTS

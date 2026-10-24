@@ -9,6 +9,8 @@ pub mod copy_upgrade;
 
 #[cfg(feature = "local-write")]
 pub mod creation;
+#[cfg(feature = "local-write")]
+pub mod save_as;
 
 mod admission;
 pub mod attachments;
@@ -618,6 +620,21 @@ impl CoreHost {
         session.document.clone().ok_or(CoreError::Locked)
     }
 
+    /// Metadata-only witness for commands dispatched without loading projections.
+    pub fn session_revision(&self, token: SessionToken) -> Result<u64, CoreError> {
+        let state = self.state()?;
+        let session = state
+            .sessions
+            .get(&token.handle)
+            .ok_or(CoreError::InvalidHandle)?;
+        if session.epoch != token.epoch {
+            return Err(CoreError::StaleEpoch);
+        }
+        if session.document.is_none() {
+            return Err(CoreError::Locked);
+        }
+        Ok(session.revision)
+    }
     pub fn write_status(&self, token: SessionToken) -> Result<WriteStatus, CoreError> {
         let document = self.document(token)?;
         // Model work never holds the host lifecycle mutex. Encoding will use
