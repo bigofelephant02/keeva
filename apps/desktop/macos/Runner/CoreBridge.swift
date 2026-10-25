@@ -71,10 +71,10 @@ final class CoreBridge {
         preferences = preferencesStore.load()
         applyAppearance()
         channel = FlutterMethodChannel(name: "dev.keeplune/core", binaryMessenger: messenger)
-        screenLockObserver = DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in self?.systemLock() }
-        terminationObserver = NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in self?.reset() }
-        inactiveObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.sessionDidResignActiveNotification, object: nil, queue: .main) { [weak self] _ in self?.systemLock() }
-        sleepObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in self?.systemLock() }
+        screenLockObserver = NativeSystemLockEvents.observe(center: DistributedNotificationCenter.default(), name: NSNotification.Name("com.apple.screenIsLocked")) { [weak self] in self?.systemLock() }
+        terminationObserver = NativeSystemLockEvents.observe(center: NotificationCenter.default, name: NSApplication.willTerminateNotification) { [weak self] in self?.reset() }
+        inactiveObserver = NativeSystemLockEvents.observe(center: NSWorkspace.shared.notificationCenter, name: NSWorkspace.sessionDidResignActiveNotification) { [weak self] in self?.systemLock() }
+        sleepObserver = NativeSystemLockEvents.observe(center: NSWorkspace.shared.notificationCenter, name: NSWorkspace.willSleepNotification) { [weak self] in self?.systemLock() }
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.checkIdleLock() }
         RunLoop.main.add(timer, forMode: .common); idleTimer = timer
         activityMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel, .mouseMoved, .leftMouseDragged, .rightMouseDragged]) { [weak self] event in

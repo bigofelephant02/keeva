@@ -131,3 +131,18 @@ The UI shows the resulting authentication combination and manual-save semantics.
 Lock, source replacement, missing events and snapshot invalidation clear current
 editors and proposed-credential fields, close the route and reject late results.
 Default Native reader builds do not expose the credential-changing symbol.
+
+
+## System lock event delivery
+
+`SystemLockEvents.swift` observes revocation events without a main-operation-queue
+hop. Main-thread delivery is immediate; delivery from another thread is enqueued
+on the main run loop's common modes so a nested native file panel does not defer
+the callback until its enclosing main-queue block returns. The helper does not
+inspect or retain notification payloads. Callers retain the observer token,
+remove it from the originating center, and capture their owner weakly; removing
+an observer does not retroactively cancel an already scheduled run-loop action.
+The app routes screen lock, session inactivity, sleep and termination through
+this helper. Rust epoch/generation revocation and encrypted accepted drafts are
+unchanged. Private-center nested-loop regression is not evidence of actual
+physical sleep or screen-lock event delivery; those remain separate GUI checks.
