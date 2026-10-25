@@ -1,0 +1,46 @@
+{
+  "date": "2026-10-25",
+  "synthetic_only": true,
+  "feature": "Clipboard expiration in nested common run loops",
+  "before_fix": "Old DispatchQueue deadline leaves copy present after 15.8s in a nested common mode entered from the main queue",
+  "fix": "One-shot main RunLoop common-mode Timer with weak owner selector proxy; ticket and changeCount rules retained",
+  "strict_native_regressions": [
+    "real expiration and old/new copy ownership",
+    "other writer replacement retained",
+    "conceal marker and bounded input",
+    "owner immediately releases without timer cycle",
+    "15-second expiration during a nested common mode inside a main-queue block"
+  ],
+  "foundation": "passed",
+  "release_signature_and_fixture_exclusion": "passed",
+  "flutter_tests_reused": 110,
+  "no_core_or_abi_changes": true,
+  "actual_gui_previous_timer_build": {
+    "passed": [
+      "keyboard select all/copy",
+      "right-click copy from a separately reset named board",
+      "keyboard cut and empty-editor copy",
+      "cancel leaves encrypted synthetic vault unchanged",
+      "15-second preference reaches Native writer and expires"
+    ],
+    "system_clipboard": "Only general changeCount sampled for cut and empty-copy sequence; stayed 895 before/after. No content requested by verification tools. ADR070 earlier synthetic-title write remains disclosed.",
+    "owner_side_metadata": {
+      "write_present": true,
+      "write_matches_synthetic_selection": true,
+      "conceal_marker": true,
+      "requested_seconds": 15,
+      "deadline_present": false,
+      "observer_delay_seconds": 16.068
+    },
+    "lock": "Editor disappeared and board empty observed; exact immediate-copy/lock batch was not run because Mac locked again"
+  },
+  "remaining": [
+    "New Timer combined with a real system file picker still needs GUI acceptance",
+    "Exact lock timing, screen lock/sleep and all late operations still need full product coverage",
+    "Secure keyboard input, accessibility, remaining daily GUI and installation delivery incomplete"
+  ],
+  "release": {
+    "executable_sha256": "c9f951950ca60d26636252acd85789901b2a403782ad52b5fce3dccda9fc0741",
+    "flutter_framework_sha256": "a832450b529ac67444fc41db9ce41ad3b4a5d7271a78b06d9305726a7c4e9258"
+  }
+}

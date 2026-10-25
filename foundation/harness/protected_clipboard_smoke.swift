@@ -1,7 +1,8 @@
 import AppKit
+import CoreFoundation
 private enum Failed: Error { case invariant(Int) }
 private func check(_ value: Bool, line: Int = #line) throws { if !value { throw Failed.invariant(line) } }
-@main struct Probe {
+@main @MainActor struct Probe {
  static func main() {
   do { try run() }
   catch Failed.invariant(let line) { FileHandle.standardError.write(Data("CLIPBOARD_INVARIANT_\(line)\n".utf8)); exit(1) }
@@ -27,6 +28,28 @@ private func check(_ value: Bool, line: Int = #line) throws { if !value { throw 
   try check(board.string(forType:.string)=="synthetic-second")
   RunLoop.main.run(until:Date().addingTimeInterval(1.2))
   try check(board.string(forType:.string)==nil)
+  var temporary: NativeProtectedClipboard? = NativeProtectedClipboard(board:board)
+  weak let released = temporary
+  try temporary!.write("synthetic-temporary-owner",seconds:60)
+  temporary = nil
+  try check(released == nil && board.string(forType:.string) == nil)
+  var finished = false, expiredInModal = false
+  DispatchQueue.main.async {
+   do {
+    try clipboard.write("synthetic-modal",seconds:15)
+    let mode = RunLoop.Mode("KeepluneSyntheticModal")
+    CFRunLoopAddCommonMode(CFRunLoopGetMain(), CFRunLoopMode(rawValue: mode.rawValue as CFString))
+    let deadline = Date().addingTimeInterval(15.8)
+    while Date() < deadline {
+     if !RunLoop.main.run(mode:mode,before:deadline) { Thread.sleep(forTimeInterval:0.005) }
+    }
+    expiredInModal = board.string(forType:.string) == nil
+   } catch { expiredInModal = false }
+   finished = true
+  }
+  let limit = Date().addingTimeInterval(18)
+  while !finished && Date() < limit { RunLoop.main.run(until:Date().addingTimeInterval(0.05)) }
+  try check(finished && expiredInModal)
   print("PASS: private AppKit pasteboard ownership, conceal marker, bounded writes and real expiration; user clipboard untouched")
  }
 }

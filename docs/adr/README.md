@@ -70,3 +70,5 @@
 | [069](069-recovery-browser-and-detached-product-flow.md) | 保留修改列表、无原文件产品恢复与独立实际沙盒完整流程 |
 
 | [070](070-scoped-editor-clipboard-and-input-hints.md) | 统一编辑复制保护／输入配置；实际GUI及安全键盘输入仍待完成 |
+
+| [071](071-clipboard-common-runloop-expiration.md) | 嵌套事件循环到期清理、弱owner生命周期及实际复制验证进展 |
