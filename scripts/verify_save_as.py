@@ -36,7 +36,7 @@ def main():
                     original=(work/'input.kdbx').read_bytes();secret,auth,_=authentication(mode,work)
                     probe([str(binary),str(work),mode])
                     snapshots=[]
-                    for phase,file in [('copy','saved-copy.kdbx'),('continued','continued.kdbx'),('conflict','conflict-kept.kdbx')]:
+                    for phase,file in [('copy','saved-copy.kdbx'),('continued','continued.kdbx'),('conflict','conflict-kept.kdbx'),('recovery','recovered-copy.kdbx')]:
                         # The comparer uses a stable dedicated snapshot basename.
                         probe([str(SDK),str(DLL),'compare-save-as',str(work),profile,mode,phase])
                         probe([str(SDK),str(DLL),'resave-save-as',str(work),profile,mode,phase])
@@ -46,5 +46,5 @@ def main():
                         snapshots.append({'phase':phase,'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),'keepass_full_fields_history_attachments_and_resave':'passed','keepassxc_attachment_bytes':'passed'})
                     if (work/'input.kdbx').read_bytes()!=original:raise RuntimeError('Original source changed')
                     cases.append({'profile':profile,'credentials':mode,'source_unchanged':True,'snapshots':snapshots})
-    print(json.dumps({'synthetic_only':True,'engine':engine,'case_count':len(cases),'cases':cases,'scope':'Formal Native/production Swift ordinary4.1 Save As from dirty current session, exact draft retirement, idempotent finish, newer envelope byte retention, retired grant isolation, real external-save conflict preservation, and copied-library continued editing; injected scope backend','limits':['Actual Save As GUI/App Sandbox separate','Existing byte-transaction fault evidence reused','KeePass independent resave normalizes standard-field protection defaults']}))
+    print(json.dumps({'synthetic_only':True,'engine':engine,'case_count':len(cases),'cases':cases,'scope':'Formal Native/production Swift ordinary4.1 Save As from dirty current session, exact draft retirement, idempotent finish, newer envelope byte retention, retired grant isolation, real external-save conflict preservation, locked-recovery fresh authentication/copy-only creation, and copied-library continued editing; injected scope backend','limits':['Actual Save As GUI/App Sandbox separate','Existing byte-transaction fault evidence reused','KeePass independent resave normalizes standard-field protection defaults']}))
 if __name__=='__main__':main()

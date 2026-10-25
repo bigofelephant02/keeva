@@ -8,6 +8,10 @@ import 'package:keeplune/main.dart';
 
 class SyntheticCore {
   bool dirty = false, authorized = false, failEdit = false, failSave = false;
+  int recoveryDisposition = 0, recoveryPreparations = 0, recoveryCopies = 0;
+  int authorizations = 0;
+  bool failRecoveryAuthentication = false;
+  Completer<Object?>? recoveryPreparationCompletion;
   int opens = 0, saves = 0, discards = 0, reloads = 0;
   bool conflictSave = false, denyDiscardInspection = false, failDiscard = false;
   final List<Map<String, String>> recents = [];
@@ -63,6 +67,16 @@ class SyntheticCore {
   Future<Object?> handle(MethodCall call) async {
     final args = (call.arguments as Map?) ?? {};
     switch (call.method) {
+      case 'prepareRecoveryCopy':
+        recoveryPreparations++;
+        expect(args['selection'], expectedSource);
+        expect(args['ticket'], 'synthetic-observation-ticket');
+        if (recoveryPreparationCompletion != null)
+          return recoveryPreparationCompletion!.future;
+        if (failRecoveryAuthentication)
+          throw PlatformException(code: 'core_5', message: '密码或密钥文件不正确');
+        return true;
+      case 'saveRecoveryCopy':
       case 'saveAs':
       case 'checkSaveAs':
         expect(args['selection'], expectedSource);
@@ -78,6 +92,10 @@ class SyntheticCore {
               code: 'save_as_pending',
               message: '请检查同一位置的保存结果',
             );
+        } else if (call.method == 'saveRecoveryCopy') {
+          recoveryCopies++;
+          expect(args.containsKey('handle'), isFalse);
+          if (cancelSaveAsPanel) return null;
         } else {
           saveAsChecks++;
         }
@@ -148,7 +166,11 @@ class SyntheticCore {
       case 'open':
         opens++;
         if (opens > 1 && openCompletion != null) return openCompletion!.future;
-        return {'name': 'synthetic.kdbx', 'selection': expectedSource};
+        return {
+          'name': 'synthetic.kdbx',
+          'selection': expectedSource,
+          'recovery': recoveryDisposition,
+        };
       case 'unlock':
         unlocks++;
         unlockArguments = args;
@@ -198,6 +220,7 @@ class SyntheticCore {
           if (!missingCredentialRevision) 'revision': historyRevision,
         };
       case 'authorizeEditing':
+        authorizations++;
         authorized = true;
         return true;
       case 'groups':
@@ -475,6 +498,195 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> lockedRecovery(WidgetTester tester, SyntheticCore core) async {
+    tester.view.physicalSize = const Size(1120, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(coreChannel, core.handle);
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(coreChannel, null),
+    );
+    await tester.pumpWidget(const KeepluneApp());
+    await tester.tap(find.byKey(const Key('open')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('password')),
+      'synthetic-latest',
+    );
+    await tester.tap(find.byKey(const Key('unlock')));
+    await tester.pumpAndSettle();
+    expect(find.text('发现未保存的修改'), findsOneWidget);
+  }
+
+  testWidgets(
+    'locked conflict authenticates recovery and copies without original unlock or write authorization',
+    (tester) async {
+      final core = SyntheticCore()..recoveryDisposition = 3;
+      await lockedRecovery(tester, core);
+      await tester.tap(find.text('保留修改另存'));
+      await tester.pumpAndSettle();
+      expect(core.recoveryPreparations, 1);
+      expect(core.recoveryCopies, 1);
+      expect(
+        core.unlocks + core.authorizations + core.discards + core.saves,
+        0,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text('copy.kdbx'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('password')), findsOneWidget);
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('password')))
+            .controller!
+            .text
+            .isEmpty,
+        isTrue,
+      );
+    },
+  );
+  testWidgets(
+    'wrong recovery credentials create no copy and clear the password input',
+    (tester) async {
+      final core = SyntheticCore()
+        ..recoveryDisposition = 3
+        ..failRecoveryAuthentication = true;
+      await lockedRecovery(tester, core);
+      await tester.tap(find.text('保留修改另存'));
+      await tester.pumpAndSettle();
+      expect(core.recoveryPreparations, 1);
+      expect(
+        core.recoveryCopies +
+            core.unlocks +
+            core.authorizations +
+            core.discards,
+        0,
+      );
+      expect(find.text('密码或密钥文件不正确'), findsOneWidget);
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('password')))
+            .controller!
+            .text
+            .isEmpty,
+        isTrue,
+      );
+    },
+  );
+  testWidgets('canceling the recovery choice preserves the locked original', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..recoveryDisposition = 3;
+    await lockedRecovery(tester, core);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(
+      core.recoveryPreparations +
+          core.recoveryCopies +
+          core.unlocks +
+          core.discards,
+      0,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.text('synthetic.kdbx'),
+      ),
+      findsOneWidget,
+    );
+  });
+  testWidgets(
+    'canceling destination after recovery authentication keeps the original changes',
+    (tester) async {
+      final core = SyntheticCore()
+        ..recoveryDisposition = 3
+        ..cancelSaveAsPanel = true;
+      await lockedRecovery(tester, core);
+      await tester.tap(find.text('保留修改另存'));
+      await tester.pumpAndSettle();
+      expect(core.recoveryPreparations, 1);
+      expect(core.recoveryCopies, 1);
+      expect(core.discards + core.authorizations + core.unlocks, 0);
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text('synthetic.kdbx'),
+        ),
+        findsOneWidget,
+      );
+    },
+  );
+  testWidgets(
+    'lock dismisses the initial recovery choice without discarding or authenticating',
+    (tester) async {
+      final core = SyntheticCore()..recoveryDisposition = 3;
+      await lockedRecovery(tester, core);
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(
+            coreChannel.name,
+            const StandardMethodCodec().encodeMethodCall(
+              const MethodCall('locked'),
+            ),
+            (_) {},
+          );
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(core.recoveryPreparations + core.discards, 0);
+    },
+  );
+  testWidgets(
+    'lock while authenticating recovery prevents a late destination chooser',
+    (tester) async {
+      final core = SyntheticCore()
+        ..recoveryDisposition = 3
+        ..recoveryPreparationCompletion = Completer<Object?>();
+      await lockedRecovery(tester, core);
+      await tester.tap(find.text('保留修改另存'));
+      await tester.pump();
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(
+            coreChannel.name,
+            const StandardMethodCodec().encodeMethodCall(
+              const MethodCall('locked'),
+            ),
+            (_) {},
+          );
+      await tester.pumpAndSettle();
+      core.recoveryPreparationCompletion!.complete(true);
+      await tester.pumpAndSettle();
+      expect(core.recoveryCopies + core.discards + core.unlocks, 0);
+      expect(find.byKey(const Key('password')), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets(
+    'discarding locked recovery reopens the current file before requesting new credentials',
+    (tester) async {
+      final core = SyntheticCore()..recoveryDisposition = 3;
+      await lockedRecovery(tester, core);
+      await tester.tap(find.text('放弃修改'));
+      await tester.pumpAndSettle();
+      expect(core.discards, 1);
+      expect(core.reloads, 1);
+      expect(core.unlocks + core.recoveryPreparations + core.recoveryCopies, 0);
+      expect(find.byKey(const Key('password')), findsOneWidget);
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('password')))
+            .controller!
+            .text
+            .isEmpty,
+        isTrue,
+      );
+    },
+  );
   Future<void> conflict(WidgetTester tester, SyntheticCore core) async {
     await prepare(tester, core);
     await startEdit(tester);

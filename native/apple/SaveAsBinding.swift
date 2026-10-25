@@ -1,7 +1,7 @@
 import Foundation
 import KeepluneNative
 
-private final class SaveAsHandle: @unchecked Sendable {
+fileprivate final class SaveAsHandle: @unchecked Sendable {
     let host: UInt64
     let context: UInt64
     init(host: UInt64, context: UInt64) { self.host = host; self.context = context }
@@ -17,7 +17,7 @@ final class NativeSaveAsBinding: @unchecked Sendable {
     private let capability: WriteDirectoryCapability
     private let observer: UUID
 
-    private init(owner: SaveAsHandle, access: NativeWriteDirectoryAccess, capability: WriteDirectoryCapability) throws {
+    fileprivate init(owner: SaveAsHandle, access: NativeWriteDirectoryAccess, capability: WriteDirectoryCapability) throws {
         self.observer = try access.observeRevocation(capability) { owner.scopeFailed() }
         self.owner = owner; self.access = access; self.capability = capability
     }
@@ -83,5 +83,42 @@ final class NativeSaveAsBinding: @unchecked Sendable {
         // result already checked under the replacement grant.
         self.access.removeRevocationObserver(observer)
         return replacement
+    }
+}
+
+// Authentication ends before the destination chooser. Only Rust ciphertext and
+// lifecycle authority remain; no decrypted session, credentials or file locator.
+final class NativeRecoverySaveAsRequest: @unchecked Sendable {
+    private let owner: SaveAsHandle
+    private init(owner: SaveAsHandle) { self.owner = owner }
+    static func prepare(host: UInt64, source: UInt64, observation: NativeRecoveryRetirementObservation,
+                        password: Data?, keyfile: Data?, recoveryAccess: NativeWriteDirectoryAccess,
+                        recovery: WriteDirectoryCapability) throws -> NativeRecoverySaveAsRequest {
+        var p = password ?? Data(), k = keyfile ?? Data(), context: UInt64 = 0
+        defer { p.resetBytes(in: 0..<p.count); k.resetBytes(in: 0..<k.count) }
+        let flags: UInt32 = (password == nil ? 0 : 1) | (keyfile == nil ? 0 : 2)
+        let code: UInt32
+        do {
+            code = try recoveryAccess.withDirectory(recovery) { lease in try withLocalDirectoryScope(lease) { scope in
+                observation.withNativeArguments { id, hash in p.withUnsafeBytes { p in k.withUnsafeBytes { k in
+                    kl_save_as_prepare_recovery(host, source, scope, id, hash,
+                        password == nil ? nil : p.bindMemory(to: UInt8.self).baseAddress, p.count,
+                        keyfile == nil ? nil : k.bindMemory(to: UInt8.self).baseAddress, k.count, flags, &context)
+                } } }
+            } }
+        } catch { if context != 0 { _ = kl_save_as_close(host, context) }; throw error }
+        guard code == KL_OK else { throw NativeCoreFailure(status: code) }
+        return Self(owner: SaveAsHandle(host: host, context: context))
+    }
+    func cancel() { _ = kl_save_as_close(owner.host, owner.context) }
+    func destination(access: NativeWriteDirectoryAccess, capability: WriteDirectoryCapability, name: String) throws -> NativeSaveAsBinding {
+        let bytes = Array(name.utf8)
+        do {
+            let code = try access.withDirectory(capability) { lease in try withLocalDirectoryScope(lease) { scope in
+                bytes.withUnsafeBufferPointer { kl_save_as_set_destination(owner.host, owner.context, scope, $0.baseAddress, $0.count) }
+            } }
+            guard code == KL_OK else { throw NativeCoreFailure(status: code) }
+            return try NativeSaveAsBinding(owner: owner, access: access, capability: capability)
+        } catch { cancel(); throw error }
     }
 }

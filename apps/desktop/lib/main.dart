@@ -367,7 +367,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
 
   Future<void> unlockWithRecovery({String? suppliedSecret}) async {
     final opened = operation;
-    bool restore = false;
+    bool restore = false, preserveCopy = false;
+    String? copyTicket;
     if (recovery == 1 || recovery == 3) {
       final ticket = await coreChannel.invokeMethod<String>('prepareDiscard', {
         'selection': sourceSelection,
@@ -375,30 +376,38 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       if (!mounted || opened != operation) return;
       final choice = await showDialog<String>(
         context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('发现未保存的修改'),
-          content: Text(
-            recovery == 3
-                ? '原文件已改变。恢复副本仍会保留；你也可以明确放弃它并打开当前文件。'
-                : '上次修改已安全保留。恢复时请使用最后一次设置的主密码和密钥文件。是否恢复后继续？',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, 'cancel'),
-              child: const Text('取消'),
+        builder: (context) {
+          editorContext = context;
+          return AlertDialog(
+            title: const Text('发现未保存的修改'),
+            content: Text(
+              recovery == 3
+                  ? '原文件已改变。可以使用最后一次设置的主密码和密钥文件验证保留的修改，再另存为新密码库；也可以放弃修改并打开当前文件。'
+                  : '上次修改已安全保留。恢复时请使用最后一次设置的主密码和密钥文件。是否恢复后继续？',
             ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, 'discard'),
-              child: const Text('放弃修改'),
-            ),
-            if (recovery == 1)
-              FilledButton(
-                onPressed: () => Navigator.pop(context, 'restore'),
-                child: const Text('恢复修改'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, 'cancel'),
+                child: const Text('取消'),
               ),
-          ],
-        ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, 'discard'),
+                child: const Text('放弃修改'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, 'copy'),
+                child: const Text('保留修改另存'),
+              ),
+              if (recovery == 1)
+                FilledButton(
+                  onPressed: () => Navigator.pop(context, 'restore'),
+                  child: const Text('恢复修改'),
+                ),
+            ],
+          );
+        },
       );
+      editorContext = null;
       if (!mounted ||
           opened != operation ||
           choice == null ||
@@ -406,15 +415,29 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         return;
       if (choice == 'discard') {
         try {
+          final selection = sourceSelection;
           await coreChannel.invokeMethod<void>('discard', {'ticket': ticket});
+          if (!mounted || opened != operation) return;
+          final reopened = await coreChannel.invokeMapMethod<String, dynamic>(
+            'reload',
+            {'selection': selection},
+          );
+          if (!mounted || opened != operation || reopened == null) return;
+          setState(() {
+            clearView();
+            name = reopened['name'] as String?;
+            sourceSelection = reopened['selection'] as String?;
+            recovery = reopened['recovery'] as int? ?? 0;
+          });
+          ScaffoldMessenger.of(context)
+              .showSnackBar(const SnackBar(content: Text('已放弃修改，请解锁当前文件。')));
         } on PlatformException catch (e) {
-          if (mounted) setState(() => failure(e));
-          return;
+          if (mounted && opened == operation) setState(() => failure(e));
         }
-        if (!mounted) return;
-        setState(() {
-          recovery = 0;
-        });
+        return;
+      } else if (choice == 'copy') {
+        preserveCopy = true;
+        copyTicket = ticket;
       } else {
         final allowed = await coreChannel.invokeMethod<bool>(
           'authorizeEditing',
@@ -431,6 +454,22 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       error = null;
     });
     try {
+      if (preserveCopy) {
+        final prepared = await coreChannel.invokeMethod<bool>(
+          'prepareRecoveryCopy',
+          {
+            if (usePassword) 'password': secret,
+            'selection': sourceSelection,
+            'ticket': copyTicket,
+          },
+        );
+        if (!mounted || started != operation || prepared != true) return;
+        setState(() {
+          busy = false;
+        });
+        await runSaveAs('saveRecoveryCopy', {'selection': sourceSelection});
+        return;
+      }
       final result = await coreChannel.invokeMapMethod<String, dynamic>(
         'unlock',
         {
@@ -759,13 +798,20 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         (leaving && !fromConflict) ||
         token?['editable'] != true)
       return;
-    final started = operation;
     final arguments = {...token!, 'selection': sourceSelection};
+    await runSaveAs('saveAs', arguments);
+  }
+
+  Future<void> runSaveAs(
+    String initialMethod,
+    Map<String, dynamic> arguments,
+  ) async {
+    final started = operation;
     setState(() {
       busy = true;
       error = null;
     });
-    var method = 'saveAs';
+    var method = initialMethod;
     try {
       while (mounted && started == operation) {
         String? message;
@@ -786,11 +832,11 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                 .showSnackBar(const SnackBar(content: Text('副本已保存，请解锁后继续使用。')));
             return;
           }
-          if (method == 'saveAs') return;
+          if (method == initialMethod) return;
           message = '尚未检查保存结果。可以重新选择刚才的文件夹，或取消另存。';
         } on PlatformException catch (e) {
           if (!mounted || started != operation) return;
-          if (e.code != 'save_as_pending' && method == 'saveAs') {
+          if (e.code != 'save_as_pending' && method == initialMethod) {
             setState(() => failure(e));
             return;
           }

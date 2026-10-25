@@ -175,6 +175,42 @@ private func history(_ host: UInt64,_ token: KlSessionToken,_ id: String) throws
         try check(try Data(contentsOf:conflictFile)==external)
         let retired=try NativeLocalWriteBinding.inspectRecovery(sourceID:conflictIdentity,observed:external,access:workspace.recoveryAccess,capability:workspace.recovery)
         try check(retired.disposition==0)
+        // Locked recovery conflict: authenticate the selected private record,
+        // create a new file, never an original-file writer or decrypted session.
+        let lockedFile=root.appendingPathComponent("locked-source.kdbx")
+        try original.write(to:lockedFile,options:.withoutOverwriting)
+        let beforeLockSource=try source(otherHost,original)
+        let beforeLockToken=try NativeLocalWriteBinding.unlockSource(host:otherHost,source:beforeLockSource,password:p,keyfile:k)
+        let lockedIdentity=try workspace.sourceIdentity(forVaultAt:lockedFile)
+        let locked=try NativeLocalWriteBinding(host:otherHost,token:beforeLockToken,name:lockedFile.lastPathComponent,sourceID:lockedIdentity,vaultAccess:access,vault:grant,recoveryAccess:workspace.recoveryAccess,recovery:workspace.recovery)
+        try locked.edit(entry:id,fields:edits("Save As edit","synthetic preserved change",true))
+        let oldLockedObservation=try NativeLocalWriteBinding.observeRecoveryForRetirement(sourceID:lockedIdentity,access:workspace.recoveryAccess,capability:workspace.recovery)
+        try locked.edit(entry:id,fields:edits("After Save As","synthetic continued edit",false))
+        try check(kl_host_lock_all(otherHost)==KL_OK)
+        try copied.write(to:lockedFile,options:.atomic)
+        let reopenedSource=try source(otherHost,copied)
+        let observation=try NativeLocalWriteBinding.observeRecoveryForRetirement(sourceID:lockedIdentity,access:workspace.recoveryAccess,capability:workspace.recovery)
+        let recoveryConflict=try NativeLocalWriteBinding.inspectRecovery(sourceID:lockedIdentity,observed:copied,access:workspace.recoveryAccess,capability:workspace.recovery)
+        try check(recoveryConflict.disposition==3)
+        do { _=try NativeRecoverySaveAsRequest.prepare(host:otherHost,source:reopenedSource,observation:oldLockedObservation,password:p,keyfile:k,recoveryAccess:workspace.recoveryAccess,recovery:workspace.recovery); throw Failed.invariant(#line) }
+        catch let error as NativeCoreFailure { try check(error.status==KL_CONFLICT) }
+        let wrongPassword:Data?=p == nil ? nil:Data("synthetic-wrong".utf8)
+        let wrongKey:Data?=p == nil ? Data(repeating:8,count:32):k
+        do { _=try NativeRecoverySaveAsRequest.prepare(host:otherHost,source:reopenedSource,observation:observation,password:wrongPassword,keyfile:wrongKey,recoveryAccess:workspace.recoveryAccess,recovery:workspace.recovery); throw Failed.invariant(#line) }
+        catch let error as NativeCoreFailure { try check(error.status==KL_AUTHENTICATION_FAILED) }
+        let canceledRecovery=try NativeRecoverySaveAsRequest.prepare(host:otherHost,source:reopenedSource,observation:observation,password:p,keyfile:k,recoveryAccess:workspace.recoveryAccess,recovery:workspace.recovery)
+        canceledRecovery.cancel()
+        let lateRecovery=try NativeRecoverySaveAsRequest.prepare(host:otherHost,source:reopenedSource,observation:observation,password:p,keyfile:k,recoveryAccess:workspace.recoveryAccess,recovery:workspace.recovery)
+        try check(kl_host_lock_all(otherHost)==KL_OK)
+        do { _=try lateRecovery.destination(access:access,capability:grant,name:"late-recovery.kdbx"); throw Failed.invariant(#line) }
+        catch let error as NativeCoreFailure { try check(error.status==KL_STALE_EPOCH) }
+        let reopenedAfterLock=try source(otherHost,copied)
+        let preparedRecovery=try NativeRecoverySaveAsRequest.prepare(host:otherHost,source:reopenedAfterLock,observation:observation,password:p,keyfile:k,recoveryAccess:workspace.recoveryAccess,recovery:workspace.recovery)
+        let recovered=try preparedRecovery.destination(access:access,capability:grant,name:"recovered-copy.kdbx")
+        try recovered.create();try recovered.finish(recoveryAccess:workspace.recoveryAccess,recovery:workspace.recovery)
+        try check(try Data(contentsOf:lockedFile)==copied)
+        try check(!FileManager.default.fileExists(atPath:root.appendingPathComponent("late-recovery.kdbx").path))
+        try check(try NativeLocalWriteBinding.inspectRecovery(sourceID:lockedIdentity,observed:copied,access:workspace.recoveryAccess,capability:workspace.recovery).disposition==0)
         print("PASS: ordinary Save As from current dirty session, cancellation, original retention and continued editing")
     }
 }

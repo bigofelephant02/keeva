@@ -1,4 +1,4 @@
-//! Ordinary Save As. No credential input, ciphertext output or source overwrite.
+//! Session and fresh-authenticated encrypted recovery copies. No ciphertext output or source overwrite.
 use super::*;
 use vault_application::save_as::{SaveAsPhase, SaveAsPlan};
 use vault_storage::save_as::{SaveAsDestination, SaveAsError};
@@ -10,7 +10,7 @@ struct SaveAsContext {
     owner: u64,
     host: Arc<CoreHost>,
     plan: SaveAsPlan,
-    destination: SaveAsDestination,
+    destination: std::sync::OnceLock<SaveAsDestination>,
     io: Mutex<()>,
     finished: Mutex<Option<FinishState>>,
 }
@@ -79,28 +79,123 @@ pub unsafe extern "C" fn kl_save_as_prepare(
             .prepare_save_as(token, revision)
             .map_err(Status::from)?;
         fence.check().map_err(|_| Status::StaleEpoch)?;
-        let owners = hosts().lock().map_err(|_| Status::Internal)?;
-        if !owners.get(&owner).is_some_and(|h| Arc::ptr_eq(h, &host)) {
-            return Err(Status::InvalidHandle);
-        }
-        let mut requests = SAVES_AS.lock().map_err(|_| Status::Internal)?;
-        if requests.len() >= 16 {
-            return Err(Status::ResourceLimit);
-        }
-        host.save_as_candidate(&plan).map_err(Status::from)?;
-        let handle = allocate_handle().map_err(Status::from)?;
-        requests.insert(
-            handle,
-            Arc::new(SaveAsContext {
-                owner,
-                host: host.clone(),
-                plan,
-                destination,
-                io: Mutex::new(()),
-                finished: Mutex::new(None),
-            }),
-        );
+        let handle = register_request(owner, host, plan, Some(destination))?;
         out.write(handle);
+        Ok(())
+    })
+}
+
+fn register_request(
+    owner: u64,
+    host: Arc<CoreHost>,
+    plan: SaveAsPlan,
+    destination: Option<SaveAsDestination>,
+) -> Result<u64, Status> {
+    let owners = hosts().lock().map_err(|_| Status::Internal)?;
+    if !owners.get(&owner).is_some_and(|h| Arc::ptr_eq(h, &host)) {
+        return Err(Status::InvalidHandle);
+    }
+    let mut requests = SAVES_AS.lock().map_err(|_| Status::Internal)?;
+    if requests.len() >= 16 {
+        return Err(Status::ResourceLimit);
+    }
+    host.save_as_candidate(&plan).map_err(Status::from)?;
+    let handle = allocate_handle().map_err(Status::from)?;
+    let target = std::sync::OnceLock::new();
+    if let Some(destination) = destination {
+        let _ = target.set(destination);
+    }
+    requests.insert(
+        handle,
+        Arc::new(SaveAsContext {
+            owner,
+            host,
+            plan,
+            destination: target,
+            io: Mutex::new(()),
+            finished: Mutex::new(None),
+        }),
+    );
+    Ok(handle)
+}
+
+/// # Safety
+/// Borrowed private scope, ID32/fingerprint32 and fresh credential slices follow
+/// local contracts. Output is cleared first. No original write scope/session or
+/// ciphertext output; only an opaque create-only candidate request is returned.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_save_as_prepare_recovery(
+    owner: u64,
+    source: u64,
+    recovery: KlLocalScope,
+    id: *const u8,
+    expected: *const u8,
+    p: *const u8,
+    pl: usize,
+    k: *const u8,
+    kl: usize,
+    flags: u32,
+    out: *mut u64,
+) -> u32 {
+    guard(|| unsafe {
+        if out.is_null() {
+            return Err(Status::InvalidArgument);
+        }
+        out.write(0);
+        let host = host(owner)?;
+        let id = identity(id)?;
+        let expected = bytes(expected, 32, 32)?
+            .try_into()
+            .map_err(|_| Status::InvalidArgument)?;
+        let credentials = credentials(p, pl, k, kl, flags)?;
+        let (fd, fence) = scope(recovery)?;
+        let state = RecoveryFileState::new(fd, id, &fence).map_err(storage)?;
+        let store = state.bind(fd, &fence).map_err(storage)?;
+        store
+            .recover_transaction()
+            .map_err(|e| fence.error(storage(e)))?;
+        let blob = store.read().map_err(|e| fence.error(storage(e)))?;
+        let plan = host
+            .prepare_recovery_save_as(
+                &vault_kdbx::EditableKdbxCodec,
+                source,
+                id,
+                &blob,
+                expected,
+                credentials,
+            )
+            .map_err(Status::from)?;
+        fence.check().map_err(|_| Status::StaleEpoch)?;
+        out.write(register_request(owner, host, plan, None)?);
+        Ok(())
+    })
+}
+
+/// # Safety
+/// Live borrowed destination scope/name, set once before any creation. No file
+/// namespace mutation occurs. Failed outer accessor must cancel this request.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_save_as_set_destination(
+    owner: u64,
+    handle: u64,
+    destination: KlLocalScope,
+    name: *const u8,
+    len: usize,
+) -> u32 {
+    guard(|| unsafe {
+        let c = get(owner, handle)?;
+        let _io = c.io.try_lock().map_err(|_| Status::Conflict)?;
+        if c.destination.get().is_some() {
+            return Err(Status::Conflict);
+        }
+        c.host.save_as_candidate(&c.plan).map_err(Status::from)?;
+        let name = text(name, len, 255)?;
+        let (fd, fence) = scope(destination)?;
+        let destination = SaveAsDestination::new(fd, name, &fence).map_err(failure)?;
+        fence.check().map_err(|_| Status::StaleEpoch)?;
+        c.destination
+            .set(destination)
+            .map_err(|_| Status::Conflict)?;
         Ok(())
     })
 }
@@ -168,10 +263,11 @@ fn operate(owner: u64, handle: u64, scope_value: KlLocalScope, reconcile: bool) 
         let c = get(owner, handle)?;
         let _io = c.io.try_lock().map_err(|_| Status::Conflict)?;
         let (fd, fence) = unsafe { scope(scope_value)? };
+        let destination = c.destination.get().ok_or(Status::InvalidArgument)?;
         let result = if reconcile {
-            c.destination.reconcile(&c.host, &c.plan, fd, &fence)
+            destination.reconcile(&c.host, &c.plan, fd, &fence)
         } else {
-            c.destination.create(&c.host, &c.plan, fd, &fence)
+            destination.create(&c.host, &c.plan, fd, &fence)
         };
         result.map(|_| ()).map_err(|e| fence.error(failure(e)))
     })
@@ -201,7 +297,11 @@ pub unsafe extern "C" fn kl_save_as_state(owner: u64, handle: u64, out: *mut u32
 pub extern "C" fn kl_save_as_scope_failed(owner: u64, handle: u64) -> u32 {
     guard(|| {
         let c = get(owner, handle)?;
-        c.destination.accessor_failed(&c.plan).map_err(failure)
+        c.destination
+            .get()
+            .ok_or(Status::InvalidArgument)?
+            .accessor_failed(&c.plan)
+            .map_err(failure)
     })
 }
 #[unsafe(no_mangle)]
@@ -270,6 +370,44 @@ mod tests {
                 0
             );
             assert_ne!(kl_save_as_create(0, 1, scope), 0);
+            let mut recovery_request = 99;
+            assert_ne!(
+                kl_save_as_prepare_recovery(
+                    0,
+                    1,
+                    scope,
+                    std::ptr::null(),
+                    std::ptr::null(),
+                    std::ptr::null(),
+                    0,
+                    std::ptr::null(),
+                    0,
+                    0,
+                    &mut recovery_request
+                ),
+                0
+            );
+            assert_eq!(recovery_request, 0);
+            assert_ne!(
+                kl_save_as_prepare_recovery(
+                    0,
+                    1,
+                    scope,
+                    std::ptr::null(),
+                    std::ptr::null(),
+                    std::ptr::null(),
+                    0,
+                    std::ptr::null(),
+                    0,
+                    0,
+                    std::ptr::null_mut()
+                ),
+                0
+            );
+            assert_ne!(
+                kl_save_as_set_destination(0, 1, scope, b"synthetic.kdbx".as_ptr(), 14),
+                0
+            );
             assert_ne!(kl_save_as_reconcile(0, 1, scope), 0);
             assert_ne!(kl_save_as_finish(0, 1, scope), 0);
         }

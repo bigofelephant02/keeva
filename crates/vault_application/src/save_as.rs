@@ -8,7 +8,7 @@ use vault_domain::CoreError;
 /// Owns ciphertext and quota, never a decrypted model or retained credentials.
 /// No Clone/Debug/serialization and no public constructor.
 pub struct SaveAsPlan {
-    token: SessionToken,
+    origin: SaveAsOrigin,
     host_stream: u64,
     generation: u64,
     revision: u64,
@@ -19,10 +19,14 @@ pub struct SaveAsPlan {
     publication: std::sync::Mutex<CopyPublicationState>,
     canceled: std::sync::atomic::AtomicBool,
 }
+enum SaveAsOrigin {
+    Session(SessionToken),
+    Recovery(CopiedRecovery),
+}
 struct EncoderPermit<'a>(&'a CoreHost);
 
-/// Exact accepted encrypted draft represented by a verified copy. Created only
-/// while atomically closing the old editing session; never a general discard.
+/// Exact authenticated encrypted draft represented by a verified copy. Session
+/// origins close old editing work first; this is never a general discard.
 pub struct CopiedRecovery {
     source: save::RecoveryId,
     candidate: save::EncryptedIdentity,
@@ -54,12 +58,20 @@ impl CoreHost {
         if publication.phase != SaveAsPhase::Created {
             return Err(CoreError::Conflict);
         }
-        let proof = state.saves.copied_recovery(plan.token, plan.revision)?;
-        state
-            .sessions
-            .remove(&plan.token.handle)
-            .ok_or(CoreError::InvalidHandle)?;
-        state.saves.invalidate_session(plan.token.handle);
+        let proof = match &plan.origin {
+            SaveAsOrigin::Session(token) => {
+                let proof = state.saves.copied_recovery(*token, plan.revision)?;
+                state
+                    .sessions
+                    .remove(&token.handle)
+                    .ok_or(CoreError::InvalidHandle)?;
+                state.saves.invalidate_session(token.handle);
+                proof
+            }
+            SaveAsOrigin::Recovery(proof) => Some((proof.source, proof.candidate)),
+        };
+        plan.canceled
+            .store(true, std::sync::atomic::Ordering::SeqCst);
         state.changed()?;
         Ok(proof.map(|(source, candidate)| CopiedRecovery {
             source,
@@ -67,6 +79,94 @@ impl CoreHost {
             revision: plan.revision,
         }))
     }
+    fn check_recovery_copy_source(
+        state: &crate::HostState,
+        id: u64,
+        epoch: u64,
+    ) -> Result<(), CoreError> {
+        let source = state.sources.get(&id).ok_or(CoreError::StaleEpoch)?;
+        if source.epoch != epoch || !source.has_snapshot || source.pending.is_some() {
+            return Err(CoreError::StaleEpoch);
+        }
+        if state
+            .sessions
+            .values()
+            .any(|s| s.source == Some(id) && s.document.is_some())
+        {
+            return Err(CoreError::Conflict);
+        }
+        Ok(())
+    }
+
+    /// Fresh authentication of a private encrypted draft for create-only copy.
+    /// No editing session or original-file save binding is created. The exact
+    /// authenticated ciphertext is retained, never decoded fields or credentials.
+    pub fn prepare_recovery_save_as(
+        &self,
+        codec: &dyn crate::VaultCodec,
+        source: u64,
+        id: save::RecoveryId,
+        blob: &save::RecoveryBlob,
+        expected_fingerprint: [u8; 32],
+        credentials: crate::UnlockCredentials<'_>,
+    ) -> Result<SaveAsPlan, CoreError> {
+        if blob.source() != id || blob.fingerprint() != expected_fingerprint {
+            return Err(CoreError::Conflict);
+        }
+        let permit = self.begin_unlock()?;
+        let (epoch, host_stream, reservation) = {
+            let state = self.state()?;
+            if state.generation != permit.generation {
+                return Err(CoreError::StaleEpoch);
+            }
+            let epoch = state
+                .sources
+                .get(&source)
+                .ok_or(CoreError::InvalidHandle)?
+                .epoch;
+            Self::check_recovery_copy_source(&state, source, epoch)?;
+            let reservation = self
+                .plan_budget
+                .reserve(MAX_SNAPSHOT_BYTES + std::mem::size_of::<SaveAsPlan>())
+                .map_err(|_| CoreError::ResourceLimit)?;
+            (epoch, state.journal.stream, reservation)
+        };
+        {
+            let model = codec.unlock_with_credentials(blob.encrypted(), credentials)?;
+            if !model.supports_recovery_save() {
+                return Err(CoreError::UnsupportedFormat);
+            }
+        }
+        let encrypted = blob.encrypted().to_vec();
+        if encrypted.is_empty() || encrypted.capacity() > MAX_SNAPSHOT_BYTES {
+            return Err(CoreError::ResourceLimit);
+        }
+        let mut plan = SaveAsPlan {
+            origin: SaveAsOrigin::Recovery(CopiedRecovery {
+                source: id,
+                candidate: blob.candidate(),
+                revision: blob.revision(),
+            }),
+            host_stream,
+            generation: permit.generation,
+            revision: blob.revision(),
+            source_epoch: Some((source, epoch)),
+            encrypted,
+            _reservation: reservation,
+            canceled: std::sync::atomic::AtomicBool::new(false),
+            publication: std::sync::Mutex::new(CopyPublicationState {
+                target: None,
+                phase: SaveAsPhase::Prepared,
+            }),
+        };
+        plan._reservation
+            .shrink_to(plan.encrypted.capacity() + std::mem::size_of::<SaveAsPlan>())
+            .map_err(|_| CoreError::Internal)?;
+        let state = self.state()?;
+        self.save_as_check_locked(&state, &plan)?;
+        Ok(plan)
+    }
+
     /// Cancel this destination request without closing the current database.
     pub fn cancel_save_as(&self, plan: &SaveAsPlan) -> Result<(), CoreError> {
         let state = self.state.lock().map_err(|_| CoreError::Internal)?;
@@ -116,7 +216,7 @@ impl CoreHost {
             model.encode_session()?
         };
         let mut plan = SaveAsPlan {
-            token,
+            origin: SaveAsOrigin::Session(token),
             host_stream,
             generation,
             revision,
@@ -155,33 +255,7 @@ impl CoreHost {
     /// this borrow alone is not permission to write or a guarantee across IO.
     pub fn save_as_candidate<'a>(&self, plan: &'a SaveAsPlan) -> Result<&'a [u8], CoreError> {
         let state = self.state()?;
-        if state.journal.stream != plan.host_stream {
-            return Err(CoreError::InvalidHandle);
-        }
-        if plan.canceled.load(std::sync::atomic::Ordering::SeqCst) {
-            return Err(CoreError::StaleEpoch);
-        }
-        let session = state
-            .sessions
-            .get(&plan.token.handle)
-            .ok_or(CoreError::InvalidHandle)?;
-        if session.epoch != plan.token.epoch || state.generation != plan.generation {
-            return Err(CoreError::StaleEpoch);
-        }
-        if session.document.is_none() {
-            return Err(CoreError::Locked);
-        }
-        if session.revision != plan.revision
-            || save::source_epoch(&state, plan.token)? != plan.source_epoch
-        {
-            return Err(CoreError::Conflict);
-        }
-        if !plan._reservation.covers(
-            &self.plan_budget,
-            plan.encrypted.capacity() + std::mem::size_of::<SaveAsPlan>(),
-        ) {
-            return Err(CoreError::InvalidHandle);
-        }
+        self.save_as_check_locked(&state, plan)?;
         Ok(&plan.encrypted)
     }
 }
@@ -658,20 +732,31 @@ impl CoreHost {
         if state.journal.stream != plan.host_stream {
             return Err(CoreError::InvalidHandle);
         }
-        let session = state
-            .sessions
-            .get(&plan.token.handle)
-            .ok_or(CoreError::InvalidHandle)?;
-        if session.epoch != plan.token.epoch || state.generation != plan.generation {
+        if state.generation != plan.generation {
             return Err(CoreError::StaleEpoch);
         }
-        if session.document.is_none() {
-            return Err(CoreError::Locked);
-        }
-        if session.revision != plan.revision
-            || save::source_epoch(state, plan.token)? != plan.source_epoch
-        {
-            return Err(CoreError::Conflict);
+        match &plan.origin {
+            SaveAsOrigin::Session(token) => {
+                let session = state
+                    .sessions
+                    .get(&token.handle)
+                    .ok_or(CoreError::InvalidHandle)?;
+                if session.epoch != token.epoch {
+                    return Err(CoreError::StaleEpoch);
+                }
+                if session.document.is_none() {
+                    return Err(CoreError::Locked);
+                }
+                if session.revision != plan.revision
+                    || save::source_epoch(state, *token)? != plan.source_epoch
+                {
+                    return Err(CoreError::Conflict);
+                }
+            }
+            SaveAsOrigin::Recovery(_) => {
+                let (id, epoch) = plan.source_epoch.ok_or(CoreError::InvalidHandle)?;
+                Self::check_recovery_copy_source(state, id, epoch)?;
+            }
         }
         if !plan._reservation.covers(
             &self.plan_budget,

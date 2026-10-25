@@ -42,6 +42,11 @@ struct NativeRecoveryObservation: Sendable {
 struct NativeRecoveryRetirementObservation: Sendable {
     fileprivate let sourceID: Data
     fileprivate let fingerprint: Data
+    func withNativeArguments<T>(_ action: (UnsafePointer<UInt8>?, UnsafePointer<UInt8>?) throws -> T) rethrows -> T {
+        try sourceID.withUnsafeBytes { id in try fingerprint.withUnsafeBytes { hash in
+            try action(id.bindMemory(to: UInt8.self).baseAddress, hash.bindMemory(to: UInt8.self).baseAddress)
+        } }
+    }
 }
 
 // Rust owns Dirty, revision, candidate identity and uncertain outcomes. This

@@ -332,6 +332,18 @@ uint32_t kl_group_entries_page(uint64_t host, KlSessionToken token, const uint8_
  */
 uint32_t kl_save_as_prepare(uint64_t host, KlSessionToken token, uint64_t revision,
     KlLocalScope destination, const uint8_t *name, size_t name_len, uint64_t *out);
+/* Fresh-authenticated encrypted recovery copy, even if original has changed.
+ * No editing token or original write authority is created. Source epoch/global
+ * generation revoke authentication and creation. Exact private fingerprint is
+ * required; output handle is zeroed on failure. No destination/file IO yet. */
+uint32_t kl_save_as_prepare_recovery(uint64_t host, uint64_t source, KlLocalScope recovery,
+    const uint8_t *source_id32, const uint8_t *fingerprint32,
+    const uint8_t *password, size_t password_len, const uint8_t *keyfile, size_t keyfile_len,
+    uint32_t flags, uint64_t *out);
+/* Bind one new destination after authentication, before create. No file
+ * mutation. Cancel request on complete accessor failure; do not reuse it. */
+uint32_t kl_save_as_set_destination(uint64_t host, uint64_t request, KlLocalScope destination,
+    const uint8_t *name, size_t name_len);
 uint32_t kl_save_as_create(uint64_t host, uint64_t request, KlLocalScope destination);
 uint32_t kl_save_as_reconcile(uint64_t host, uint64_t request, KlLocalScope destination);
 uint32_t kl_save_as_state(uint64_t host, uint64_t request, uint32_t *out);
