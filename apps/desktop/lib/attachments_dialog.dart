@@ -122,7 +122,10 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
                                         'exportAttachment',
                                         item['name'] as String,
                                       ),
-                                icon: const Icon(Icons.download_outlined),
+                                icon: const Icon(
+                                  Icons.download_outlined,
+                                  semanticLabel: '导出附件',
+                                ),
                               ),
                               if (widget.editable)
                                 IconButton(
@@ -134,7 +137,10 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
                                           status = null;
                                           error = null;
                                         }),
-                                  icon: const Icon(Icons.delete_outline),
+                                  icon: const Icon(
+                                    Icons.delete_outline,
+                                    semanticLabel: '删除附件',
+                                  ),
                                 ),
                             ],
                           ),
@@ -179,7 +185,7 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
                 onPressed: offset > 0 && !working && !loading
                     ? () => load(offset - 100)
                     : null,
-                icon: const Icon(Icons.chevron_left),
+                icon: const Icon(Icons.chevron_left, semanticLabel: '上一页附件'),
               ),
               Expanded(child: Text('$total 个附件', textAlign: TextAlign.center)),
               IconButton(
@@ -187,7 +193,7 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
                 onPressed: offset + items.length < total && !working && !loading
                     ? () => load(offset + 100)
                     : null,
-                icon: const Icon(Icons.chevron_right),
+                icon: const Icon(Icons.chevron_right, semanticLabel: '下一页附件'),
               ),
             ],
           ),

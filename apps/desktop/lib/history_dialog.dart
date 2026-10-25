@@ -232,6 +232,9 @@ class _HistoryDialogState extends State<HistoryDialog> {
                                             shown.contains(i)
                                                 ? Icons.visibility_off_outlined
                                                 : Icons.visibility_outlined,
+                                            semanticLabel: shown.contains(i)
+                                                ? '隐藏历史字段'
+                                                : '查看历史字段',
                                           ),
                                         ),
                                       ],
@@ -287,7 +290,7 @@ class _HistoryDialogState extends State<HistoryDialog> {
                 onPressed: offset > 0 && !loading && !restoring
                     ? () => load(offset - 100)
                     : null,
-                icon: const Icon(Icons.chevron_left),
+                icon: const Icon(Icons.chevron_left, semanticLabel: '上一页历史'),
               ),
               Expanded(
                 child: Text('$total 个历史版本', textAlign: TextAlign.center),
@@ -298,7 +301,7 @@ class _HistoryDialogState extends State<HistoryDialog> {
                     offset + history.length < total && !loading && !restoring
                     ? () => load(offset + 100)
                     : null,
-                icon: const Icon(Icons.chevron_right),
+                icon: const Icon(Icons.chevron_right, semanticLabel: '下一页历史'),
               ),
             ],
           ),

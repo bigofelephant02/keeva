@@ -133,6 +133,7 @@ class _CredentialsDialogState extends State<CredentialsDialog> {
                       hidden
                           ? Icons.visibility_outlined
                           : Icons.visibility_off_outlined,
+                      semanticLabel: hidden ? '显示主密码' : '隐藏主密码',
                     ),
                   ),
                 ),
@@ -187,7 +188,7 @@ class _CredentialsDialogState extends State<CredentialsDialog> {
                               if (current) setState(() => working = false);
                             }
                           },
-                    icon: const Icon(Icons.close),
+                    icon: const Icon(Icons.close, semanticLabel: '移除新的密钥文件'),
                   ),
               ],
             ),

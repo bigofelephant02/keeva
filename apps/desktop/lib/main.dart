@@ -509,7 +509,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     key: const Key('recent-vaults'),
     tooltip: '最近打开',
     enabled: !busy && !editing && !leaving,
-    icon: const Icon(Icons.history),
+    icon: const Icon(Icons.history, semanticLabel: '最近打开'),
     onSelected: (id) {
       if (id == 'clear') {
         unawaited(clearRecentVaults());
@@ -1323,6 +1323,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                               concealed
                                   ? Icons.visibility
                                   : Icons.visibility_off,
+                              semanticLabel: concealed ? '显示内容' : '隐藏内容',
                             ),
                           ),
                         ),
@@ -1599,6 +1600,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                 hidden
                                     ? Icons.visibility_outlined
                                     : Icons.visibility_off_outlined,
+                                semanticLabel: hidden ? '显示密码' : '隐藏密码',
                               ),
                             ),
                           ),
@@ -1669,7 +1671,10 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                           dialog.mounted)
                                         update(() => chosenKeyfile = null);
                                     },
-                              icon: const Icon(Icons.close),
+                              icon: const Icon(
+                                Icons.close,
+                                semanticLabel: '移除密钥文件',
+                              ),
                             ),
                         ],
                       ),
@@ -1863,6 +1868,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                       hidden
                                           ? Icons.visibility_outlined
                                           : Icons.visibility_off_outlined,
+                                      semanticLabel: hidden ? '显示密码' : '隐藏密码',
                                     ),
                                   )
                                 : null,
@@ -2590,12 +2596,12 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                 IconButton(
                   tooltip: '附件',
                   onPressed: busy || editing ? null : showAttachments,
-                  icon: const Icon(Icons.attach_file),
+                  icon: const Icon(Icons.attach_file, semanticLabel: '附件'),
                 ),
                 IconButton(
                   tooltip: '历史记录',
                   onPressed: busy || editing ? null : showHistory,
-                  icon: const Icon(Icons.history),
+                  icon: const Icon(Icons.history, semanticLabel: '历史记录'),
                 ),
                 if (token?['editable'] == true && selectedRecycled)
                   IconButton(
@@ -2603,7 +2609,10 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                     onPressed: busy || editing
                         ? null
                         : () => changeRecycle('restore_entry'),
-                    icon: const Icon(Icons.restore_outlined),
+                    icon: const Icon(
+                      Icons.restore_outlined,
+                      semanticLabel: '恢复条目',
+                    ),
                   ),
                 if (token?['editable'] == true)
                   IconButton(
@@ -2613,13 +2622,19 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                         : () => changeRecycle(
                             selectedRecycled ? 'delete_entry' : 'trash_entry',
                           ),
-                    icon: const Icon(Icons.delete_outline),
+                    icon: Icon(
+                      Icons.delete_outline,
+                      semanticLabel: selectedRecycled ? '永久删除条目' : '移入回收站',
+                    ),
                   ),
                 if (token?['editable'] == true)
                   IconButton(
                     tooltip: '移动条目',
                     onPressed: busy || editing ? null : () => moveItem(),
-                    icon: const Icon(Icons.drive_file_move_outlined),
+                    icon: const Icon(
+                      Icons.drive_file_move_outlined,
+                      semanticLabel: '移动条目',
+                    ),
                   ),
                 if (token?['editable'] == true)
                   TextButton.icon(
@@ -2655,7 +2670,11 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                     field['name'] as String,
                                     protected: field['protected'] == true,
                                   ),
-                            icon: const Icon(Icons.edit_outlined),
+                            icon: Icon(
+                              Icons.edit_outlined,
+                              semanticLabel:
+                                  '编辑${fieldLabel(field['name'] as String)}',
+                            ),
                           ),
                         IconButton(
                           tooltip: revealed.containsKey(field['name'])
@@ -2666,13 +2685,19 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                             revealed.containsKey(field['name'])
                                 ? Icons.visibility_off_outlined
                                 : Icons.visibility_outlined,
+                            semanticLabel:
+                                '${revealed.containsKey(field['name']) ? '隐藏' : '查看'}${fieldLabel(field['name'] as String)}',
                           ),
                         ),
                         IconButton(
                           tooltip: '复制',
                           onPressed: () =>
                               fieldAction(field['name'] as String, copy: true),
-                          icon: const Icon(Icons.copy_outlined),
+                          icon: Icon(
+                            Icons.copy_outlined,
+                            semanticLabel:
+                                '复制${fieldLabel(field['name'] as String)}',
+                          ),
                         ),
                       ],
                     ),
@@ -2749,17 +2774,21 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                 key: const Key('preferences'),
                 tooltip: '设置',
                 onPressed: busy || editing || leaving ? null : showPreferences,
-                icon: const Icon(Icons.settings_outlined),
+                icon: const Icon(Icons.settings_outlined, semanticLabel: '设置'),
               ),
               IconButton(
                 key: const Key('new-vault'),
                 tooltip: '新建密码库',
                 onPressed: busy || editing ? null : newVault,
-                icon: const Icon(Icons.note_add_outlined),
+                icon: const Icon(
+                  Icons.note_add_outlined,
+                  semanticLabel: '新建密码库',
+                ),
               ),
               if (unlocked && token?['editable'] == true)
                 PopupMenuButton<String>(
                   tooltip: '密码库操作',
+                  icon: const Icon(Icons.more_vert, semanticLabel: '密码库操作'),
                   enabled: !busy && !editing && !leaving,
                   onSelected: (value) {
                     if (value == 'save-as') unawaited(saveAs());
@@ -2898,6 +2927,10 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                             trailing: token?['editable'] == true
                                                 ? PopupMenuButton<String>(
                                                     tooltip: '分组操作',
+                                                    icon: const Icon(
+                                                      Icons.more_vert,
+                                                      semanticLabel: '分组操作',
+                                                    ),
                                                     enabled: !busy && !editing,
                                                     itemBuilder: (_) => [
                                                       const PopupMenuItem(
@@ -3051,7 +3084,11 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                       onPressed: offset > 0
                                           ? () => page(offset - 100)
                                           : null,
-                                      icon: const Icon(Icons.chevron_left),
+                                      tooltip: '上一页条目',
+                                      icon: const Icon(
+                                        Icons.chevron_left,
+                                        semanticLabel: '上一页条目',
+                                      ),
                                     ),
                                     Expanded(
                                       child: Text(
@@ -3063,7 +3100,11 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                       onPressed: offset + entries.length < total
                                           ? () => page(offset + 100)
                                           : null,
-                                      icon: const Icon(Icons.chevron_right),
+                                      tooltip: '下一页条目',
+                                      icon: const Icon(
+                                        Icons.chevron_right,
+                                        semanticLabel: '下一页条目',
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -3190,7 +3231,10 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                         usePassword = true;
                                                       });
                                                   },
-                                            icon: const Icon(Icons.close),
+                                            icon: const Icon(
+                                              Icons.close,
+                                              semanticLabel: '移除密钥文件',
+                                            ),
                                           ),
                                       ],
                                     ),
