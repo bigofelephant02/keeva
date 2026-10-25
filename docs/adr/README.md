@@ -68,3 +68,5 @@
 | [068](068-detached-private-recovery-copy.md) | 无原文件source的重新认证恢复副本、空host撤销与独立120快照验证 |
 
 | [069](069-recovery-browser-and-detached-product-flow.md) | 保留修改列表、无原文件产品恢复与独立实际沙盒完整流程 |
+
+| [070](070-scoped-editor-clipboard-and-input-hints.md) | 统一编辑复制保护／输入配置；实际GUI及安全键盘输入仍待完成 |

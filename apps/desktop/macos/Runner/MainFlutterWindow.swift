@@ -18,6 +18,7 @@ class MainFlutterWindow: NSWindow {
   var canSearch: Bool { core?.canSearch ?? false }
   var canSaveAs: Bool { core?.canSaveAs ?? false }
   var hasDirtyEdits: Bool { core?.hasDirtyEdits ?? false }
+  func requestEditingCommand(_ name: String) { core?.requestEditingCommand(name) }
   func requestAction(_ name: String) { core?.requestAction(name) }
   func lockVault() { core?.lockNow() }
   private var closingApproved = false

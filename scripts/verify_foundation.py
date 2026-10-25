@@ -91,6 +91,10 @@ def main() -> None:
             str(ROOT / "native/apple/AppPreferences.swift"), str(ROOT / "foundation/harness/preferences_smoke.swift"),
             "-o", str(work / "preferences"))
         run(str(work / "preferences"), timeout=60)
+        run("swiftc", "-swift-version", "6", "-warnings-as-errors", "-parse-as-library",
+            str(ROOT / "native/apple/FileAccess.swift"), str(ROOT / "native/apple/ProtectedClipboard.swift"),
+            str(ROOT / "foundation/harness/protected_clipboard_smoke.swift"), "-o", str(work / "clipboard"))
+        run(str(work / "clipboard"), timeout=45)
         # Link static Rust directly: extension-style packaging without Flutter symbols.
         run("swiftc", source, "-I", include, str(ROOT / "target/release/libvault_native.a"),
             "-o", str(work / "native-static"))

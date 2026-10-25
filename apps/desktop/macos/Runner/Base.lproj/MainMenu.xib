@@ -129,12 +129,12 @@
                             <menuItem isSeparatorItem="YES" id="WRV-NI-Exz" />
                             <menuItem title="剪切" keyEquivalent="x" id="uRl-iY-unG">
                                 <connections>
-                                    <action selector="cut:" target="-1" id="YJe-68-I9s" />
+                                    <action selector="cutSelection:" target="Voe-Tx-rLC" id="YJe-68-I9s" />
                                 </connections>
                             </menuItem>
                             <menuItem title="复制" keyEquivalent="c" id="x3v-GG-iWU">
                                 <connections>
-                                    <action selector="copy:" target="-1" id="G1f-GL-Joy" />
+                                    <action selector="copySelection:" target="Voe-Tx-rLC" id="G1f-GL-Joy" />
                                 </connections>
                             </menuItem>
                             <menuItem title="粘贴" keyEquivalent="v" id="gVA-U4-sdL">
@@ -150,7 +150,7 @@
                             </menuItem>
                             <menuItem title="全选" keyEquivalent="a" id="Ruw-6m-B2m">
                                 <connections>
-                                    <action selector="selectAll:" target="-1" id="VNm-Mi-diN" />
+                                    <action selector="selectAllText:" target="Voe-Tx-rLC" id="VNm-Mi-diN" />
                                 </connections>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="KFI-00-010" />

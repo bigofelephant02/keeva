@@ -12,9 +12,13 @@ import 'credentials_dialog.dart';
 import 'preferences_dialog.dart';
 import 'help_dialog.dart';
 import 'recovery_picker.dart';
+import 'protected_clipboard.dart';
 
 const coreChannel = MethodChannel('dev.keeplune/core');
-void main() => runApp(const KeepluneApp());
+void main() {
+  ProtectedClipboardBinding();
+  runApp(const KeepluneApp());
+}
 
 class KeepluneApp extends StatefulWidget {
   const KeepluneApp({super.key});
@@ -117,7 +121,40 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    protectedClipboard.invalidate();
+    unawaited(protectedClipboard.refresh());
+    protectedClipboard.onFailure = () {
+      if (mounted)
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('未能复制内容。若使用了剪切，可撤销后重试。')));
+    };
     coreChannel.setMethodCallHandler((call) async {
+      if (call.method == 'editingCommand') {
+        final args = call.arguments;
+        if (args is Map && protectedClipboard.accepts(args['context'])) {
+          final focus = FocusManager.instance.primaryFocus?.context;
+          if (focus != null) {
+            final Intent? intent = switch (args['action']) {
+              'copy' => CopySelectionTextIntent.copy,
+              'cut' => const CopySelectionTextIntent.cut(
+                SelectionChangedCause.keyboard,
+              ),
+              'selectAll' => const SelectAllTextIntent(
+                SelectionChangedCause.keyboard,
+              ),
+              _ => null,
+            };
+            if (intent != null) Actions.maybeInvoke(focus, intent);
+          }
+        }
+        return null;
+      }
+      if (call.method == 'clipboardContextChanged') {
+        protectedClipboard.invalidate();
+        unawaited(protectedClipboard.refresh());
+        return null;
+      }
       if (call.method == 'sourceChanging' && mounted) {
         if (call.arguments is String)
           sourceSelection = call.arguments as String;
@@ -206,6 +243,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     revealTimers.clear();
     coreChannel.setMethodCallHandler(null);
     WidgetsBinding.instance.removeObserver(this);
+    protectedClipboard.invalidate();
+    protectedClipboard.onFailure = null;
     password.dispose();
     filter.dispose();
     searchFocus.dispose();
@@ -238,6 +277,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   }
 
   void clearView() {
+    protectedClipboard.invalidate();
+    unawaited(protectedClipboard.refresh());
     editorController?.clear();
     editorNameController?.clear();
     for (final controller in structureControllers) {
@@ -816,7 +857,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       if (copy) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('已复制，30 秒后自动清除'),
+            content: Text('已复制，将自动清除'),
             duration: Duration(seconds: 2),
           ),
         );
@@ -1242,19 +1283,33 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                     children: [
                       if (field == null)
                         TextField(
+                          autofillHints: null,
+                          enableIMEPersonalizedLearning: false,
+                          enableSuggestions: false,
+                          autocorrect: false,
+                          smartDashesType: SmartDashesType.disabled,
+                          smartQuotesType: SmartQuotesType.disabled,
+                          spellCheckConfiguration:
+                              const SpellCheckConfiguration.disabled(),
                           key: const Key('new-field-name'),
                           controller: nameController,
                           decoration: const InputDecoration(labelText: '字段名称'),
                           enabled: !applying && !generating,
                         ),
                       TextField(
+                        autofillHints: null,
+                        enableIMEPersonalizedLearning: false,
+                        enableSuggestions: false,
+                        autocorrect: false,
+                        smartDashesType: SmartDashesType.disabled,
+                        smartQuotesType: SmartQuotesType.disabled,
+                        spellCheckConfiguration:
+                            const SpellCheckConfiguration.disabled(),
                         key: const Key('field-editor'),
                         controller: controller,
                         obscureText: concealed,
                         maxLines: concealed ? 1 : 5,
                         minLines: concealed ? 1 : 2,
-                        enableSuggestions: false,
-                        autocorrect: false,
                         enabled: !applying && !generating,
                         onChanged: (_) {},
                         decoration: InputDecoration(
@@ -1489,6 +1544,14 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                       const Text('设置解锁方式，再选择保存位置。请妥善保管主密码和密钥文件。'),
                       const SizedBox(height: 20),
                       TextField(
+                        autofillHints: null,
+                        enableIMEPersonalizedLearning: false,
+                        enableSuggestions: false,
+                        autocorrect: false,
+                        smartDashesType: SmartDashesType.disabled,
+                        smartQuotesType: SmartQuotesType.disabled,
+                        spellCheckConfiguration:
+                            const SpellCheckConfiguration.disabled(),
                         key: const Key('vault-name'),
                         controller: title,
                         enabled: !saving,
@@ -1512,12 +1575,18 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                       ),
                       if (withPassword) ...[
                         TextField(
+                          autofillHints: null,
+                          enableIMEPersonalizedLearning: false,
+                          enableSuggestions: false,
+                          autocorrect: false,
+                          smartDashesType: SmartDashesType.disabled,
+                          smartQuotesType: SmartQuotesType.disabled,
+                          spellCheckConfiguration:
+                              const SpellCheckConfiguration.disabled(),
                           key: const Key('vault-password'),
                           controller: secret,
                           enabled: !saving,
                           obscureText: hidden,
-                          enableSuggestions: false,
-                          autocorrect: false,
                           decoration: InputDecoration(
                             labelText: '主密码',
                             border: const OutlineInputBorder(),
@@ -1536,12 +1605,18 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                         ),
                         const SizedBox(height: 14),
                         TextField(
+                          autofillHints: null,
+                          enableIMEPersonalizedLearning: false,
+                          enableSuggestions: false,
+                          autocorrect: false,
+                          smartDashesType: SmartDashesType.disabled,
+                          smartQuotesType: SmartQuotesType.disabled,
+                          spellCheckConfiguration:
+                              const SpellCheckConfiguration.disabled(),
                           key: const Key('vault-confirmation'),
                           controller: confirmation,
                           enabled: !saving,
                           obscureText: true,
-                          enableSuggestions: false,
-                          autocorrect: false,
                           decoration: const InputDecoration(
                             labelText: '确认主密码',
                             border: OutlineInputBorder(),
@@ -1762,6 +1837,14 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                       Padding(
                         padding: const EdgeInsets.only(bottom: 14),
                         child: TextField(
+                          autofillHints: null,
+                          enableIMEPersonalizedLearning: false,
+                          enableSuggestions: false,
+                          autocorrect: false,
+                          smartDashesType: SmartDashesType.disabled,
+                          smartQuotesType: SmartQuotesType.disabled,
+                          spellCheckConfiguration:
+                              const SpellCheckConfiguration.disabled(),
                           key: Key('new-${names[i]}'),
                           controller: controllers[i],
                           enabled: !saving && !generating,
@@ -2917,6 +3000,14 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                 Padding(
                                   padding: const EdgeInsets.all(16),
                                   child: TextField(
+                                    autofillHints: null,
+                                    enableIMEPersonalizedLearning: false,
+                                    enableSuggestions: false,
+                                    autocorrect: false,
+                                    smartDashesType: SmartDashesType.disabled,
+                                    smartQuotesType: SmartQuotesType.disabled,
+                                    spellCheckConfiguration:
+                                        const SpellCheckConfiguration.disabled(),
                                     key: const Key('filter'),
                                     controller: filter,
                                     focusNode: searchFocus,
@@ -3044,11 +3135,19 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                     const SizedBox(height: 20),
                                     if (usePassword)
                                       TextField(
+                                        autofillHints: null,
+                                        enableIMEPersonalizedLearning: false,
+                                        enableSuggestions: false,
+                                        autocorrect: false,
+                                        smartDashesType:
+                                            SmartDashesType.disabled,
+                                        smartQuotesType:
+                                            SmartQuotesType.disabled,
+                                        spellCheckConfiguration:
+                                            const SpellCheckConfiguration.disabled(),
                                         key: const Key('password'),
                                         controller: password,
                                         obscureText: true,
-                                        enableSuggestions: false,
-                                        autocorrect: false,
                                         onSubmitted: (_) {
                                           if (!busy) unlock();
                                         },

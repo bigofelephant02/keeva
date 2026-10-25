@@ -1,0 +1,252 @@
+import 'dart:async';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune/protected_clipboard.dart';
+
+import 'editing_test.dart' show SyntheticCore, prepare, startEdit;
+
+import 'package:keeplune/main.dart' show coreChannel;
+
+class Transport implements BinaryMessenger {
+  final Future<ByteData?> Function(String, ByteData?) reply;
+  final forwarded = <String>[];
+  final handlers = <String, MessageHandler?>{};
+  Transport(this.reply);
+  @override
+  Future<ByteData?> send(String name, ByteData? data) {
+    forwarded.add(name);
+    return reply(name, data);
+  }
+
+  @override
+  void setMessageHandler(String name, MessageHandler? handler) {
+    handlers[name] = handler;
+  }
+
+  @override
+  Future<void> handlePlatformMessage(
+    String channel,
+    ByteData? data,
+    ui.PlatformMessageResponseCallback? callback,
+  ) async {
+    callback?.call(data);
+  }
+}
+
+class ContextCore extends SyntheticCore {
+  @override
+  Future<Object?> handle(MethodCall call) async =>
+      call.method == 'clipboardContext'
+      ? 'synthetic-context'
+      : super.handle(call);
+}
+
+Future<void> editingCommand(String action, String context) =>
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+          coreChannel.name,
+          const StandardMethodCodec().encodeMethodCall(
+            MethodCall('editingCommand', {
+              'action': action,
+              'context': context,
+            }),
+          ),
+          (_) {},
+        );
+void main() {
+  test('all JSON clipboard writes are redirected while reads and other channels stay unchanged', () async {
+    const codec = JSONMethodCodec();
+    final copies = <String>[];
+    final delegate = Transport((_, data) async => data);
+    final policy = ClipboardPolicyMessenger(delegate, (text) async {
+      copies.add(text);
+    });
+    final channel = MethodChannel('flutter/platform', codec, policy);
+    await channel.invokeMethod<void>('Clipboard.setData', {
+      'text': 'synthetic copy',
+    });
+    expect(copies, ['synthetic copy']);
+    expect(delegate.forwarded, isEmpty);
+    final read = codec.encodeMethodCall(
+      const MethodCall('Clipboard.getData', 'text/plain'),
+    );
+    expect(await policy.send('flutter/platform', read), same(read));
+    final other = codec.encodeMethodCall(const MethodCall('Other.action'));
+    expect(await policy.send('other/channel', other), same(other));
+    policy.setMessageHandler('incoming', null);
+    expect(delegate.handlers.containsKey('incoming'), true);
+    await channel.invokeMethod<void>('Clipboard.setData', {'text': 7});
+    expect(copies.length, 1);
+    expect(delegate.forwarded, ['flutter/platform', 'other/channel']);
+  });
+  test('late context reply after invalidation cannot enable copying', () async {
+    const codec = StandardMethodCodec();
+    final pending = Completer<ByteData?>();
+    var writes = 0, failures = 0, delay = true;
+    final relay =
+        ClipboardRelay(
+            MethodChannel(
+              'owned',
+              codec,
+              Transport((_, data) async {
+                final call = codec.decodeMethodCall(data!);
+                if (call.method == 'clipboardContext')
+                  return delay
+                      ? pending.future
+                      : codec.encodeSuccessEnvelope('new-context');
+                writes++;
+                expect((call.arguments as Map)['context'], 'new-context');
+                return codec.encodeSuccessEnvelope(true);
+              }),
+            ),
+          )
+          ..onFailure = () {
+            failures++;
+          };
+    final first = relay.refresh();
+    relay.invalidate();
+    pending.complete(codec.encodeSuccessEnvelope('old-context'));
+    await first;
+    await relay.copy('synthetic');
+    expect(writes, 0);
+    expect(failures, 1);
+    delay = false;
+    await relay.refresh();
+    await relay.copy('synthetic');
+    expect(writes, 1);
+    expect(failures, 1);
+  });
+  test(
+    'copy captures its context and suppresses late failure after lock',
+    () async {
+      const codec = StandardMethodCodec();
+      final pending = Completer<ByteData?>();
+      var failures = 0;
+      final relay =
+          ClipboardRelay(
+              MethodChannel(
+                'owned',
+                codec,
+                Transport((_, data) async {
+                  final call = codec.decodeMethodCall(data!);
+                  if (call.method == 'clipboardContext')
+                    return codec.encodeSuccessEnvelope('captured-context');
+                  expect(
+                    (call.arguments as Map)['context'],
+                    'captured-context',
+                  );
+                  return pending.future;
+                }),
+              ),
+            )
+            ..onFailure = () {
+              failures++;
+            };
+      await relay.refresh();
+      final copy = relay.copy('synthetic');
+      relay.invalidate();
+      pending.complete(codec.encodeSuccessEnvelope(false));
+      await copy;
+      expect(failures, 0);
+    },
+  );
+  test('UTF8 limits reject oversized text before Native transport and do not fall back', () async {
+    const codec = StandardMethodCodec();
+    var writes = 0, failures = 0;
+    final relay =
+        ClipboardRelay(
+            MethodChannel(
+              'owned',
+              codec,
+              Transport((_, data) async {
+                final call = codec.decodeMethodCall(data!);
+                if (call.method == 'clipboardContext')
+                  return codec.encodeSuccessEnvelope('context');
+                writes++;
+                return codec.encodeSuccessEnvelope(false);
+              }),
+            ),
+          )
+          ..onFailure = () {
+            failures++;
+          };
+    await relay.refresh();
+    await relay.copy(List.filled(400000, '合').join());
+    await relay.copy(List.filled(1024 * 1024 + 1, 's').join());
+    expect(writes, 0);
+    expect(failures, 2);
+    await relay.copy('synthetic');
+    expect(writes, 1);
+    expect(failures, 3);
+  });
+  testWidgets(
+    'field editors disable correction, smart punctuation, spelling and input learning hints',
+    (tester) async {
+      await prepare(tester, SyntheticCore());
+      await startEdit(tester);
+      final field = tester.widget<TextField>(
+        find.byKey(const Key('field-editor')),
+      );
+      expect(field.autofillHints, isNull);
+      final client = tester.testTextInput.log.lastWhere(
+        (call) => call.method == 'TextInput.setClient',
+      );
+      final config = (client.arguments as List)[1] as Map;
+      expect(config['autofill'], isNull);
+      expect(field.autocorrect, false);
+      expect(field.enableSuggestions, false);
+      expect(field.enableIMEPersonalizedLearning, false);
+      expect(field.smartQuotesType, SmartQuotesType.disabled);
+      expect(field.smartDashesType, SmartDashesType.disabled);
+      expect(field.spellCheckConfiguration?.spellCheckEnabled, false);
+    },
+  );
+  testWidgets(
+    'Native select all copy and cut invoke the focused Flutter editor with the current context',
+    (tester) async {
+      await prepare(tester, ContextCore());
+      await startEdit(tester);
+      String? copied;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+            if (call.method == 'Clipboard.setData')
+              copied = (call.arguments as Map)['text'] as String;
+            return null;
+          });
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      await editingCommand('selectAll', 'synthetic-context');
+      await tester.pump();
+      final field = tester.widget<TextField>(
+        find.byKey(const Key('field-editor')),
+      );
+      expect(
+        field.controller!.selection.textInside(field.controller!.text),
+        'synthetic-change',
+      );
+      await editingCommand('copy', 'stale-context');
+      await tester.pump();
+      expect(copied, isNull);
+      await editingCommand('copy', 'synthetic-context');
+      await tester.pump();
+      expect(copied, 'synthetic-change');
+      copied = null;
+      await tester.tap(find.byTooltip('隐藏'));
+      await tester.pump();
+      await editingCommand('copy', 'synthetic-context');
+      await tester.pump();
+      expect(copied, isNull);
+      await tester.tap(find.byTooltip('显示'));
+      await tester.pump();
+      await editingCommand('cut', 'synthetic-context');
+      await tester.pump();
+      expect(copied, 'synthetic-change');
+      expect(field.controller!.text, isEmpty);
+    },
+  );
+}

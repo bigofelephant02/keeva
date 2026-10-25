@@ -1,0 +1,96 @@
+import 'dart:convert';
+import 'dart:ui' as ui;
+
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+
+// Captures a Native platform generation at each synchronous copy gesture. No
+// vault projection, session authority or copied text is retained in this relay.
+class ClipboardRelay {
+  ClipboardRelay(this.channel);
+  final MethodChannel channel;
+  String? _context;
+  int _revision = 0;
+  VoidCallback? onFailure;
+  bool accepts(Object? context) => _context != null && _context == context;
+  void invalidate() {
+    _revision++;
+    _context = null;
+  }
+
+  Future<void> refresh() async {
+    final revision = _revision;
+    try {
+      final context = await channel.invokeMethod<String>('clipboardContext');
+      if (revision == _revision) _context = context;
+    } catch (_) {
+      /* Copy stays unavailable until a fresh context is obtained. */
+    }
+  }
+
+  Future<void> copy(String text) async {
+    final revision = _revision, context = _context;
+    bool copied = false;
+    try {
+      if (context != null &&
+          text.length <= 1024 * 1024 &&
+          utf8.encode(text).length <= 1024 * 1024) {
+        copied =
+            await channel.invokeMethod<bool>('copyText', {
+              'context': context,
+              'text': text,
+            }) ==
+            true;
+      }
+    } catch (_) {
+      /* Report a task-level failure without serializing the value. */
+    }
+    if (!copied && revision == _revision) onFailure?.call();
+  }
+}
+
+final protectedClipboard = ClipboardRelay(
+  const MethodChannel('dev.keeplune/core'),
+);
+
+class ProtectedClipboardBinding extends WidgetsFlutterBinding {
+  @override
+  BinaryMessenger createBinaryMessenger() => ClipboardPolicyMessenger(
+    super.createBinaryMessenger(),
+    protectedClipboard.copy,
+  );
+}
+
+class ClipboardPolicyMessenger implements BinaryMessenger {
+  ClipboardPolicyMessenger(this.delegate, this.copy);
+  final BinaryMessenger delegate;
+  final Future<void> Function(String) copy;
+  static const _codec = JSONMethodCodec();
+  @override
+  Future<ByteData?> send(String channel, ByteData? message) async {
+    if (channel == 'flutter/platform' && message != null) {
+      final call = _codec.decodeMethodCall(message);
+      if (call.method == 'Clipboard.setData') {
+        final arguments = call.arguments;
+        if (arguments is Map && arguments['text'] is String)
+          await copy(arguments['text'] as String);
+        return _codec.encodeSuccessEnvelope(null);
+      }
+    }
+    return delegate.send(channel, message);
+  }
+
+  @override
+  void setMessageHandler(String channel, MessageHandler? handler) =>
+      delegate.setMessageHandler(channel, handler);
+  @override
+  Future<void> handlePlatformMessage(
+    String channel,
+    ByteData? data,
+    ui.PlatformMessageResponseCallback? callback,
+  ) {
+    // Preserve the deprecated BinaryMessenger compatibility entry unchanged.
+    // ignore: deprecated_member_use
+    return delegate.handlePlatformMessage(channel, data, callback);
+  }
+}

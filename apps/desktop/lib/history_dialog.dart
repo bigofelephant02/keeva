@@ -238,6 +238,16 @@ class _HistoryDialogState extends State<HistoryDialog> {
                                     ),
                                     if (shown.contains(i))
                                       TextField(
+                                        autofillHints: null,
+                                        enableIMEPersonalizedLearning: false,
+                                        enableSuggestions: false,
+                                        autocorrect: false,
+                                        smartDashesType:
+                                            SmartDashesType.disabled,
+                                        smartQuotesType:
+                                            SmartQuotesType.disabled,
+                                        spellCheckConfiguration:
+                                            const SpellCheckConfiguration.disabled(),
                                         controller: widget.controllers[i],
                                         readOnly: true,
                                         canRequestFocus: false,

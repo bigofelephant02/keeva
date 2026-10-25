@@ -55,19 +55,13 @@ final class CoreBridge {
     private var sleepObserver: NSObjectProtocol?
     private var terminationObserver: NSObjectProtocol?
     private var inactiveObserver: NSObjectProtocol?
-    private var clipboardTicket = UUID()
     private var attachmentRead: NativeFileAccess?
     private var attachmentExportAccess: NativeWriteDirectoryAccess?
     private var pending = 0
     private var keyfile: (access: NativeFileAccess, capability: FileCapability)?
-    private var clipboardCount: Int?
-    private var clipboardTimer: DispatchWorkItem?
-    private func clearClipboard() {
-        clipboardTicket = UUID()
-        clipboardTimer?.cancel(); clipboardTimer = nil
-        if let count = clipboardCount, NSPasteboard.general.changeCount == count { NSPasteboard.general.clearContents() }
-        clipboardCount = nil
-    }
+    private let clipboard = NativeProtectedClipboard()
+    private var clipboardContext = UUID().uuidString
+    private func clearClipboard() { clipboard.clear() }
 
     init(messenger: FlutterBinaryMessenger) {
         var created: UInt64 = 0
@@ -116,7 +110,7 @@ final class CoreBridge {
         guard let token = activeSession else { return }
         var status = KlSessionStatus()
         guard kl_session_status(host, token.handle, &status) == KL_OK, status.unlocked == 1, status.epoch == token.epoch else {
-            activeSession = nil; return
+            systemLock(); return
         }
         if idlePolicy.expired(at: ProcessInfo.processInfo.systemUptime, minutes: preferences.idleMinutes) { systemLock() }
     }
@@ -151,6 +145,8 @@ final class CoreBridge {
 
     private func reset() {
         generation += 1
+        clipboardContext = UUID().uuidString
+        channel?.invokeMethod("clipboardContextChanged", arguments: nil)
         interfaceBlocked = false
         detachedRecoveryName = nil; recoveryListing = [:]
         editableToken = nil; activeSession = nil
@@ -278,6 +274,9 @@ final class CoreBridge {
     var hasDirtyEdits: Bool {
         guard let state = try? local?.state() else { return false }
         return state.revision != state.saved_revision || state.phase == 7
+    }
+    func requestEditingCommand(_ name: String) {
+        channel?.invokeMethod("editingCommand", arguments: ["action": name, "context": clipboardContext])
     }
     func requestAction(_ name: String) { channel?.invokeMethod(name, arguments: nil) }
     func lockNow() { systemLock() }
@@ -712,6 +711,14 @@ final class CoreBridge {
         case "interfaceState":
             guard args["selection"] as? String == selectionID, let blocked = args["blocked"] as? Bool else { result(false); return }
             interfaceBlocked = blocked; result(true)
+        case "clipboardContext": result(clipboardContext)
+        case "copyText":
+            guard args["context"] as? String == clipboardContext, let text = args["text"] as? String else { result(false); return }
+            if let token = activeSession, !attachmentSessionIsCurrent(token.handle, token.epoch) {
+                systemLock(); result(false); return
+            }
+            do { try clipboard.write(text, seconds: preferences.clipboardSeconds); result(true) }
+            catch { result(false) }
         case "preferences": result(preferences.transport)
         case "setPreferences":
             guard let value = NativeAppPreferences(transport: args) else {
@@ -851,18 +858,8 @@ final class CoreBridge {
                     guard self.attachmentSessionIsCurrent(token.handle, token.epoch) else {
                         result(FlutterError(code: "stale", message: "操作已失效，请重新解锁密码库", details: nil)); return
                     }
-                    self.clearClipboard()
-                    NSPasteboard.general.prepareForNewContents(with: .currentHostOnly)
-                    NSPasteboard.general.setString(secret, forType: .string)
-                    NSPasteboard.general.setData(Data(), forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
-                    self.clipboardCount = NSPasteboard.general.changeCount
-                    let ticket = self.clipboardTicket
-                    let timer = DispatchWorkItem { [weak self] in
-                        guard let self, self.clipboardTicket == ticket else { return }
-                        self.clearClipboard()
-                    }
-                    self.clipboardTimer = timer
-                    DispatchQueue.main.asyncAfter(deadline: .now() + Double(self.preferences.clipboardSeconds), execute: timer)
+                    do { try self.clipboard.write(secret, seconds: self.preferences.clipboardSeconds) }
+                    catch { result(self.failure(error)); return }
                     result(nil)
                 }
                 work(proxy) { try self.fieldJSON(token, args) }
@@ -974,7 +971,10 @@ final class CoreBridge {
             guard let choice = discardChoice, choice.ticket == args["ticket"] as? String, let workspace else {
                 result(FlutterError(code: "stale", message: "确认已失效，请重新检查修改", details: nil)); return
             }
-            generation += 1; activeSession = nil; clearClipboard(); _ = kl_host_lock_all(host); local = nil; discardChoice = nil
+            generation += 1
+            clipboardContext = UUID().uuidString
+            channel?.invokeMethod("clipboardContextChanged", arguments: nil)
+            activeSession = nil; clearClipboard(); _ = kl_host_lock_all(host); local = nil; discardChoice = nil
             channel?.invokeMethod("sessionRevoked", arguments: nil)
             work(result) {
                 try NativeLocalWriteBinding.retireRecovery(choice.observation, access: workspace.recoveryAccess, capability: workspace.recovery)

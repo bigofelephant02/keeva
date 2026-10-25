@@ -136,7 +136,7 @@ class _PreferencesDialogState extends State<PreferencesDialog> {
             DropdownButtonFormField<int>(
               key: const Key('clipboard-preference'),
               initialValue: value.clipboardSeconds,
-              decoration: const InputDecoration(labelText: '条目复制内容保留时间'),
+              decoration: const InputDecoration(labelText: '复制内容保留时间'),
               items: [
                 for (final seconds in AppPreferences.clipboardChoices)
                   DropdownMenuItem(value: seconds, child: Text('$seconds 秒')),

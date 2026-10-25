@@ -109,6 +109,14 @@ class _CredentialsDialogState extends State<CredentialsDialog> {
             ),
             if (withPassword) ...[
               TextField(
+                autofillHints: null,
+                enableIMEPersonalizedLearning: false,
+                enableSuggestions: false,
+                autocorrect: false,
+                smartDashesType: SmartDashesType.disabled,
+                smartQuotesType: SmartQuotesType.disabled,
+                spellCheckConfiguration:
+                    const SpellCheckConfiguration.disabled(),
                 key: const Key('new-master-password'),
                 controller: widget.password,
                 enabled: !working,
@@ -131,6 +139,14 @@ class _CredentialsDialogState extends State<CredentialsDialog> {
               ),
               const SizedBox(height: 12),
               TextField(
+                autofillHints: null,
+                enableIMEPersonalizedLearning: false,
+                enableSuggestions: false,
+                autocorrect: false,
+                smartDashesType: SmartDashesType.disabled,
+                smartQuotesType: SmartQuotesType.disabled,
+                spellCheckConfiguration:
+                    const SpellCheckConfiguration.disabled(),
                 key: const Key('confirm-master-password'),
                 controller: widget.confirmation,
                 enabled: !working,
