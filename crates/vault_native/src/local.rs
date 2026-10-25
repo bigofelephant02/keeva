@@ -449,6 +449,11 @@ impl<'de> Deserialize<'de> for FieldList {
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 enum MutationInput {
+    RemoveField {
+        id: String,
+        name: String,
+        revision: u64,
+    },
     RemoveAttachment {
         id: String,
         name: String,
@@ -530,6 +535,13 @@ pub unsafe extern "C" fn kl_local_mutate(
             _ => Vec::new(),
         };
         let mutation = match &input {
+            MutationInput::RemoveField { id, name, revision } => {
+                vault_domain::VaultMutation::RemoveField {
+                    id,
+                    name,
+                    revision: *revision,
+                }
+            }
             MutationInput::RemoveAttachment { id, name, revision } => {
                 vault_domain::VaultMutation::RemoveAttachment {
                     id,

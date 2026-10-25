@@ -186,6 +186,7 @@ impl CoreHost {
     ) -> Result<SavePlan, CoreError> {
         let expected = match &mutation {
             vault_domain::VaultMutation::RestoreHistory { revision, .. }
+            | vault_domain::VaultMutation::RemoveField { revision, .. }
             | vault_domain::VaultMutation::AddAttachment { revision, .. }
             | vault_domain::VaultMutation::RemoveAttachment { revision, .. } => Some(*revision),
             _ => None,

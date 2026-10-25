@@ -94,6 +94,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   String? selectedGroup;
   bool selectedRecycled = false;
   bool openingURL = false;
+  int? detailRevision;
   String? selectedEntryGroup;
   bool get recycledGroup =>
       groups.any((g) => g['id'] == selectedGroup && g['recycled'] == true);
@@ -276,6 +277,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     revealTimers.clear();
     loadingDetail = false;
     openingURL = false;
+    detailRevision = null;
   }
 
   void clearView() {
@@ -817,6 +819,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       if (detail['epoch'] != current['epoch']) return;
       setState(() {
         fields = (detail['fields'] as List).cast<Map<String, dynamic>>();
+        detailRevision = detail['revision'] as int?;
         final location = detail['location'] as Map?;
         selectedRecycled = location?['recycled'] == true;
         selectedEntryGroup = location?['group'] as String?;
@@ -2349,6 +2352,122 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> removeField(String field) async {
+    final current = token, id = selected, revision = detailRevision;
+    if (busy ||
+        editing ||
+        leaving ||
+        current?['editable'] != true ||
+        id == null ||
+        revision == null ||
+        selectedRecycled ||
+        const {'Title', 'UserName', 'Password', 'URL', 'Notes'}.contains(field))
+      return;
+    final started = operation;
+    if (!authorized) {
+      await authorize();
+      if (!mounted || started != operation || !authorized) return;
+    }
+    setState(() => editing = true);
+    bool saving = false;
+    String? problem;
+    final route = DialogRoute<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialog) {
+        editorContext = dialog;
+        return StatefulBuilder(
+          builder: (dialog, update) => AlertDialog(
+            title: const Text('删除自定义字段？'),
+            content: SizedBox(
+              width: 400,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(field, maxLines: 3, overflow: TextOverflow.ellipsis),
+                  const SizedBox(height: 12),
+                  const Text('删除前的条目版本会保留在历史记录中。修改后仍需保存密码库。'),
+                  if (problem != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Text(problem!),
+                    ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: saving ? null : () => Navigator.pop(dialog, false),
+                child: const Text('取消'),
+              ),
+              FilledButton(
+                key: const Key('confirm-remove-field'),
+                onPressed: saving
+                    ? null
+                    : () async {
+                        update(() {
+                          saving = true;
+                          problem = null;
+                        });
+                        try {
+                          final value = await coreChannel
+                              .invokeMapMethod<String, dynamic>('mutate', {
+                                ...current!,
+                                'mutation': jsonEncode({
+                                  'kind': 'remove_field',
+                                  'id': id,
+                                  'name': field,
+                                  'revision': revision,
+                                }),
+                              });
+                          if (!mounted ||
+                              started != operation ||
+                              !dialog.mounted)
+                            return;
+                          setState(() {
+                            dirty = value?['dirty'] == true;
+                            authorized = value?['authorized'] == true;
+                            clearSelection();
+                          });
+                          Navigator.pop(dialog, true);
+                        } on PlatformException catch (e) {
+                          if (mounted && started == operation && dialog.mounted)
+                            update(() {
+                              saving = false;
+                              problem =
+                                  e.code == 'core_10' || e.code == 'core_11'
+                                  ? '条目已改变，请取消后重新打开条目。'
+                                  : (e.message ?? '无法删除字段，请重试');
+                            });
+                        }
+                      },
+                child: Text(saving ? '正在删除…' : '删除字段'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    try {
+      final accepted = await Navigator.of(context).push(route);
+      await route.completed;
+      if (accepted == true && mounted && started == operation) {
+        await page(0);
+        if (mounted && started == operation) await selectEntry({'id': id});
+      }
+    } finally {
+      if (started == operation) {
+        editorContext = null;
+        if (mounted) {
+          setState(() => editing = false);
+        } else {
+          editing = false;
+        }
+      }
+    }
+  }
+
   Future<void> changeCredentials() async {
     final current = token, started = operation;
     if (current == null ||
@@ -2734,6 +2853,31 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                             icon: const Icon(
                               Icons.open_in_new,
                               semanticLabel: '打开网址',
+                            ),
+                          ),
+                        if (token?['editable'] == true &&
+                            !selectedRecycled &&
+                            !const {
+                              'Title',
+                              'UserName',
+                              'Password',
+                              'URL',
+                              'Notes',
+                            }.contains(field['name']))
+                          IconButton(
+                            key: ValueKey('remove-field-${field['name']}'),
+                            tooltip: '删除自定义字段',
+                            onPressed:
+                                busy ||
+                                    editing ||
+                                    leaving ||
+                                    detailRevision == null
+                                ? null
+                                : () => removeField(field['name'] as String),
+                            icon: Icon(
+                              Icons.delete_outline,
+                              semanticLabel:
+                                  '删除${fieldLabel(field['name'] as String)}',
                             ),
                           ),
                         IconButton(

@@ -83,17 +83,44 @@ pub(super) fn stage(
         return Err(CoreError::UnsupportedFormat);
     }
     let attachment_fee = attachments::fee(document, &mutation)?;
-    let history_fee = if let VaultMutation::RestoreHistory { id, index, .. } = &mutation {
-        document
+    let history_fee = match &mutation {
+        VaultMutation::RemoveField { id, name, .. } => {
+            if name.is_empty()
+                || name.len() > 4096
+                || matches!(
+                    *name,
+                    fields::TITLE
+                        | fields::USERNAME
+                        | fields::PASSWORD
+                        | fields::URL
+                        | fields::NOTES
+                )
+            {
+                return Err(CoreError::InvalidArgument);
+            }
+            let entry = document.selected_entry(id)?;
+            if recycle::is_recycled(&document.database, entry.parent().id()) {
+                return Err(CoreError::InvalidArgument);
+            }
+            if !entry.fields.contains_key(*name) {
+                return Err(CoreError::NotFound);
+            }
+            entry
+                .field_edit_allocation_charge(0, 0)
+                .ok_or(CoreError::ResourceLimit)?
+        }
+        VaultMutation::RestoreHistory { id, index, .. } => document
             .selected_entry(id)?
             .history_restore_allocation_charge(
                 usize::try_from(*index).map_err(|_| CoreError::NotFound)?,
             )
-            .ok_or(CoreError::NotFound)?
-    } else {
-        0
+            .ok_or(CoreError::NotFound)?,
+        _ => 0,
     };
     let (target, input_bytes) = match &mutation {
+        VaultMutation::RemoveField { id, name, .. } => {
+            (document.database.root().id(), id.len() + name.len())
+        }
         VaultMutation::AddAttachment { id, name, .. }
         | VaultMutation::RemoveAttachment { id, name, .. } => {
             (document.database.root().id(), id.len() + name.len())
@@ -224,6 +251,18 @@ pub(super) fn stage(
         _resident: lease,
     };
     match mutation {
+        VaultMutation::RemoveField { id, name, .. } => {
+            let id = document.selected_entry(id)?.id();
+            let mut entry = staged.database.entry_mut(id).ok_or(CoreError::NotFound)?;
+            let history = entry.history.take();
+            let previous = (*entry).clone();
+            entry.history = history;
+            if entry.fields.remove(name).is_none() {
+                return Err(CoreError::NotFound);
+            }
+            entry.times.last_modification = Some(keepass::db::Times::now());
+            entry.history.get_or_insert_default().append_entry(previous);
+        }
         command
         @ (VaultMutation::AddAttachment { .. } | VaultMutation::RemoveAttachment { .. }) => {
             attachments::apply(&mut staged.database, command)?
@@ -390,6 +429,86 @@ mod tests {
             .unwrap(),
         );
         doc
+    }
+    #[test]
+    fn removing_custom_field_preserves_history_protection_and_original_model() {
+        let mut document = document();
+        let entry_id = {
+            let mut root = document.database.root_mut();
+            let mut entry = root.add_entry();
+            entry.set_unprotected(fields::TITLE, "synthetic title");
+            entry.set_protected("CustomSecret", "synthetic protected value");
+            entry.set_unprotected("CustomPlain", "synthetic plain value");
+            entry.id()
+        };
+        document.order.push(entry_id);
+        let actual = document_charge(&document).unwrap();
+        document
+            ._resident
+            .grow(actual.saturating_sub(document._resident.charged()))
+            .unwrap();
+        let id = entry_id.uuid().to_string();
+        let staged = stage(
+            &document,
+            VaultMutation::RemoveField {
+                id: &id,
+                name: "CustomSecret",
+                revision: 0,
+            },
+        )
+        .unwrap();
+        assert!(
+            document
+                .selected_entry(&id)
+                .unwrap()
+                .fields
+                .contains_key("CustomSecret")
+        );
+        let reopened = document
+            .session_key
+            .as_ref()
+            .unwrap()
+            .decode(&staged.encrypted)
+            .unwrap();
+        let entry = reopened.selected_entry(&id).unwrap();
+        assert!(!entry.fields.contains_key("CustomSecret"));
+        assert!(entry.fields.get("CustomPlain").unwrap().get() == "synthetic plain value");
+        assert!(!entry.fields.get("CustomPlain").unwrap().is_protected());
+        let history = entry.history.as_ref().unwrap().get_entries();
+        assert_eq!(history.len(), 1);
+        assert!(history[0].history.is_none());
+        assert!(
+            history[0]
+                .fields
+                .get("CustomSecret")
+                .unwrap()
+                .is_protected()
+        );
+        assert!(
+            history[0].fields.get("CustomSecret").unwrap().get() == "synthetic protected value"
+        );
+        for name in [
+            "Title", "UserName", "Password", "URL", "Notes", "", "missing",
+        ] {
+            assert!(
+                stage(
+                    &document,
+                    VaultMutation::RemoveField {
+                        id: &id,
+                        name,
+                        revision: 0
+                    }
+                )
+                .is_err()
+            );
+        }
+        assert!(
+            document
+                .selected_entry(&id)
+                .unwrap()
+                .fields
+                .contains_key("CustomSecret")
+        );
     }
     #[test]
     fn creation_is_private_protected_by_policy_and_has_no_fake_history() {

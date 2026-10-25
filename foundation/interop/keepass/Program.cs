@@ -284,6 +284,37 @@ class Program
         }
     }
 
+    static void CompareRemovedFields(string work, string mode, int phase, bool resaved)
+    {
+        string file = phase == 1 ? "removed-protected.kdbx" : phase == 2 ? "removed-both.kdbx" : "restored-fields.kdbx";
+        var expected = Load(work, "input.kdbx", mode);
+        var actual = Load(work, (resaved ? "independent-" : "") + file, mode);
+        var entry = expected.RootGroup.Groups.Single(g => g.Name == "Nested 合成").Entries.GetAt(0);
+        var observed = actual.RootGroup.FindEntry(entry.Uuid, true);
+        if (observed == null || observed.History.UCount != 2U + (uint)phase) throw new ManagementFailure(121);
+        entry.CreateBackup();
+        entry.Strings.Remove("Synthetic protected");
+        var first = phase == 1 ? observed : observed.History.GetAt(3);
+        if (first.LastModificationTime < Stamp || first.LastModificationTime > DateTime.UtcNow.AddMinutes(1)) throw new ManagementFailure(122);
+        entry.LastModificationTime = first.LastModificationTime;
+        if (phase >= 2) {
+            entry.CreateBackup(); entry.Strings.Remove("Synthetic empty");
+            var second = phase == 2 ? observed : observed.History.GetAt(4);
+            if (second.LastModificationTime < first.LastModificationTime || second.LastModificationTime > DateTime.UtcNow.AddMinutes(1)) throw new ManagementFailure(123);
+            entry.LastModificationTime = second.LastModificationTime;
+        }
+        if (phase == 3) {
+            entry.RestoreFromBackup(2); entry.Touch(true, false);
+            if (observed.LastModificationTime != observed.LastAccessTime) throw new ManagementFailure(124);
+            entry.LastModificationTime = observed.LastModificationTime;
+            entry.LastAccessTime = observed.LastAccessTime;
+        }
+        if (!XNode.DeepEquals(Canonical(expected), Canonical(actual))) {
+            Console.Error.WriteLine("Field removal comparison failed: " + Difference(Canonical(expected), Canonical(actual)));
+            throw new ManagementFailure(125);
+        }
+    }
+
     static void CompareHistory(string work, string mode, bool undo, bool resaved)
     {
         string file = (undo ? "undone.kdbx" : "restored.kdbx");
@@ -645,6 +676,11 @@ class Program
             }
             else if (args[0] == "compare-attachments") CompareAttachments(work, mode, int.Parse(args[4]), args.Length > 5 && args[5] == "resaved");
             else if (args[0] == "resave-attachments") { string file = args[4] == "1" ? "added.kdbx" : args[4] == "2" ? "removed.kdbx" : "restored.kdbx"; var database = Load(work, file, mode); SaveNew(database, Path.Combine(work, "independent-" + file)); }
+            else if (args[0] == "compare-removed-fields") CompareRemovedFields(work, mode, int.Parse(args[4]), args.Length > 5 && args[5] == "resaved");
+            else if (args[0] == "resave-removed-fields") {
+                string file = args[4] == "1" ? "removed-protected.kdbx" : args[4] == "2" ? "removed-both.kdbx" : "restored-fields.kdbx";
+                SaveNew(Load(work, file, mode), Path.Combine(work, "independent-" + file));
+            }
             else if (args[0] == "compare-history") CompareHistory(work, mode, args[4] == "undo", args.Length > 5 && args[5] == "resaved");
             else if (args[0] == "resave-history") {
                 string file = args[4] == "undo" ? "undone.kdbx" : "restored.kdbx";

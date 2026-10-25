@@ -166,6 +166,11 @@ impl Drop for FieldEdit {
 
 /// User-requested recoverable changes. Borrowed inputs, never log commands.
 pub enum VaultMutation<'a> {
+    RemoveField {
+        id: &'a str,
+        name: &'a str,
+        revision: u64,
+    },
     AddAttachment {
         id: &'a str,
         name: &'a str,

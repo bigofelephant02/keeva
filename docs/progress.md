@@ -526,3 +526,6 @@ F1 首次完整输出为 `target/foundation-verification.log`；后续 F2 输出
 
 
 2026-10-26 ADR077：补齐此前缺失的“打开网址”，Flutter仅传条目身份，Native按需读固定URL字段并在OS交接前重新核对会话／epoch／revision；仅HTTP(S)，拒绝userinfo／控制符／超限，错误有明确说明。原生策略回归、实际Core只读URI／版本／锁后拒绝探针、119项组件／分析、Foundation与Release构建6／DMG检查通过。无Core／C ABI／writer变化；真实默认浏览器GUI仍待解锁验收，没有把模拟启动当实际浏览器通过。完整目标未完成。
+
+
+2026-10-26 ADR078：补齐自定义字段删除，确切revision、克隆前完整历史预留、标准字段／回收站拒绝，接受前加密恢复及删除前完整快照；只传名称的确认／取消／失败／迟到锁定处理接入。24组合72快照官方KeePass完整比较再保存及XC历史／附件字节、实际新候选48点SIGKILL、Core回归、Foundation、123项组件／分析及构建7／DMG通过。C布局不变，新增JSON命令合同及Swiftharness／生命周期同步维护。实际GUI／沙盒仍待，完整目标未完成。

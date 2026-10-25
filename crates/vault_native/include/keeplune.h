@@ -313,6 +313,10 @@ uint32_t kl_group_entries_page(uint64_t host, KlSessionToken token, const uint8_
  * {kind:trash_entry|trash_group|restore_entry|restore_group|delete_entry|delete_group,id:uuid},
  * {kind:restore_history,id:uuid,index:u64,revision:u64} requires exact revision;
  * restores complete contents, keeps location and appends former current history.
+ * {kind:remove_field,id:uuid,name:string,revision:u64} requires exact revision;
+ * custom text fields only, name1..4096 UTF8 bytes, not recycled entries.
+ * Title/UserName/Password/URL/Notes cannot be removed. The former current entry
+ * is appended to history before removal; other fields/protection/binaries remain.
  * {kind:empty_recycle_bin}. Permanent deletion only accepts recycled objects;
  * root and recycle container cannot be deleted. Restoration uses a live original
  * parent outside the bin or root. Group/detail projections include recycle state;

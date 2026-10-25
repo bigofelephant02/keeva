@@ -21,7 +21,7 @@ class HelpDialog extends StatelessWidget {
             Text('管理与使用', style: TextStyle(fontWeight: FontWeight.bold)),
             SizedBox(height: 8),
             Text(
-              '左侧选择分组，中间查找条目，右侧查看或编辑详情。搜索会查找全库的标题、用户名、网址和分组名称，不搜索密码。可以生成密码、复制字段、查看历史、管理附件，以及在回收站恢复条目。',
+              '左侧选择分组，中间查找条目，右侧查看或编辑详情。搜索会查找全库的标题、用户名、网址和分组名称，不搜索密码。可以生成密码、复制字段、打开网址、增删自定义字段、查看历史、管理附件，以及在回收站恢复条目。',
             ),
             SizedBox(height: 20),
             Text('保存与恢复', style: TextStyle(fontWeight: FontWeight.bold)),

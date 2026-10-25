@@ -160,3 +160,16 @@ address. The policy is also checked at the launch boundary. No clipboard or
 password request is used. Once handed to the default browser, an already-started
 external open cannot be recalled by locking this app. Internal harnesses inject
 a launch closure and never open a browser or make a network request.
+
+
+## Custom field removal
+
+The existing local ABI1 mutation JSON additionally accepts
+`{kind:remove_field,id,name,revision}`. The Rust application checks the exact
+model revision before staging. The adapter refuses standard fields, missing
+fields and recycled entries, reserves the complete prior-entry/history growth
+before cloning, and appends the pre-removal snapshot. Acceptance still requires
+the durable encrypted recovery record; failures do not publish a partial model.
+No field values are needed by the UI or mutation payload. Field removal is
+recoverable by restoring the entry's historical version; it is not a purge of
+historical secrets. The C layout and local extension version are unchanged.

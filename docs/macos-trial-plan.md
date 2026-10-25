@@ -4,11 +4,11 @@
 
 ## 当前验收位置（2026-10-26）
 
-最新可运行产物为 Keeplune 0.1.0+6 的 Release 应用及本地 arm64 DMG，使用说明见 [中文使用说明](user-guide.zh-CN.md)。保存后重开修复见 [ADR074](adr/074-refresh-read-location-after-save.md)，表单改进见 [ADR075](adr/075-explicit-form-input-labels.md)，锁定事件改进见 [ADR076](adr/076-common-runloop-system-lock-events.md)，当前网址打开能力与包哈希见 [ADR077](adr/077-open-entry-website.md) 和 [证据](macos-website-opening-evidence.json)。以下以当前源码和实际证据区分完成程度，后面的历史日志不代表仍要重复开发。
+最新可运行产物为 Keeplune 0.1.0+7 的 Release 应用及本地 arm64 DMG，使用说明见 [中文使用说明](user-guide.zh-CN.md)。保存后重开修复见 [ADR074](adr/074-refresh-read-location-after-save.md)，表单改进见 [ADR075](adr/075-explicit-form-input-labels.md)，锁定事件改进见 [ADR076](adr/076-common-runloop-system-lock-events.md)，网址打开见 [ADR077](adr/077-open-entry-website.md)，当前字段删除与包哈希见 [ADR078](adr/078-recoverable-custom-field-removal.md) 和 [证据](macos-custom-field-removal-evidence.json)。以下以当前源码和实际证据区分完成程度，后面的历史日志不代表仍要重复开发。
 
 | 验收面 | 当前证据 | 仍需完成 |
 |---|---|---|
-| 录入、修改、保存与重开 | 正式Core／Native、独立客户端矩阵；实际GUI创建分组／条目、历史、附件、移动及回收站恢复、⌘S、最近重开和冷启动通过 | 建库与不同认证方式的完整GUI闭环 |
+| 录入、修改、保存与重开 | 正式Core／Native、独立客户端矩阵；实际GUI创建分组／条目、历史、附件、移动及回收站恢复、⌘S、最近重开和冷启动通过 | 建库、不同认证方式与自定义字段删除的完整GUI闭环 |
 | 凭据与格式 | 仅4.1；主密码、密钥文件、组合认证及凭据变更的Core／Native与独立客户端往返通过 | 产品密钥选择及凭据修改GUI补验；3.x／4.0不在范围 |
 | 搜索与密码使用 | 全库跨页搜索和分组路径验证；生成与隐藏、原生专属板复制／到期及实际编辑复制通过；Native按需打开HTTP(S)及无值传UI回归通过 | 实际默认浏览器、完整键盘／VoiceOver与文件窗口组合、实际跨页搜索 |
 | 保存故障与恢复 | 外部冲突／权限／事务退出／字节恢复矩阵；实际只读降级与原文件缺失恢复通过 | 其余冲突／重新授权／恢复产品GUI场景 |
