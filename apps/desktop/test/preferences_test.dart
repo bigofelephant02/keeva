@@ -1,0 +1,218 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune/main.dart';
+import 'package:keeplune/preferences_dialog.dart';
+
+class PreferencesBackend {
+  Map<String, dynamic> preferences = {
+    'appearance': 'system',
+    'idleMinutes': 5,
+    'clipboardSeconds': 30,
+  };
+  bool fail = false;
+  int writes = 0;
+  Completer<Object?>? pending;
+  Future<Object?> handle(MethodCall call) async {
+    switch (call.method) {
+      case 'preferences':
+        return preferences;
+      case 'setPreferences':
+        writes++;
+        final value = Map<String, dynamic>.from(call.arguments as Map);
+        expect(value.keys.toSet(), {
+          'appearance',
+          'idleMinutes',
+          'clipboardSeconds',
+        });
+        if (fail)
+          throw PlatformException(code: 'preferences', message: '无法保存设置，请重试');
+        if (pending != null) return pending!.future;
+        preferences = value;
+        return preferences;
+      case 'recentVaults':
+        return [];
+      default:
+        return null;
+    }
+  }
+}
+
+Future<void> setup(
+  WidgetTester tester,
+  PreferencesBackend backend, {
+  Size size = const Size(1120, 760),
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .setMockMethodCallHandler(coreChannel, backend.handle);
+  addTearDown(
+    () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(coreChannel, null),
+  );
+  await tester.pumpWidget(const KeepluneApp());
+  await tester.pumpAndSettle();
+}
+
+Future<void> choose(WidgetTester tester, String key, String text) async {
+  await tester.tap(find.byKey(Key(key)));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(text).last);
+  await tester.pumpAndSettle();
+}
+
+Future<void> openPreferences(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('preferences')));
+  await tester.pumpAndSettle();
+}
+
+Future<void> native(String name, [Object? value]) =>
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+          coreChannel.name,
+          const StandardMethodCodec().encodeMethodCall(MethodCall(name, value)),
+          (_) {},
+        );
+void main() {
+  test('malformed preferences fall back to bounded defaults', () {
+    final value = AppPreferences.fromMap({
+      'appearance': true,
+      'idleMinutes': 2.0,
+      'clipboardSeconds': false,
+    });
+    expect(value.toMap(), {
+      'appearance': 'system',
+      'idleMinutes': 5,
+      'clipboardSeconds': 30,
+    });
+  });
+  testWidgets(
+    'preferences save appearance and bounded security choices without secret data',
+    (tester) async {
+      final backend = PreferencesBackend();
+      await setup(tester, backend, size: const Size(900, 640));
+      await openPreferences(tester);
+      await choose(tester, 'appearance-preference', '深色');
+      await choose(tester, 'idle-preference', '2 分钟');
+      await choose(tester, 'clipboard-preference', '15 秒');
+      await tester.ensureVisible(find.byKey(const Key('save-preferences')));
+      await tester.tap(find.byKey(const Key('save-preferences')));
+      await tester.pumpAndSettle();
+      expect(backend.preferences, {
+        'appearance': 'dark',
+        'idleMinutes': 2,
+        'clipboardSeconds': 15,
+      });
+      expect(
+        tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+        ThemeMode.dark,
+      );
+      expect(find.byType(PreferencesDialog), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets(
+    'canceling settings leaves appearance and native preferences unchanged',
+    (tester) async {
+      final backend = PreferencesBackend();
+      await setup(tester, backend);
+      await openPreferences(tester);
+      await choose(tester, 'appearance-preference', '深色');
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      expect(backend.writes, 0);
+      expect(
+        tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+        ThemeMode.system,
+      );
+    },
+  );
+  testWidgets('settings failure keeps choices and permits retry', (
+    tester,
+  ) async {
+    final backend = PreferencesBackend()..fail = true;
+    await setup(tester, backend);
+    await openPreferences(tester);
+    await choose(tester, 'appearance-preference', '浅色');
+    await tester.tap(find.byKey(const Key('save-preferences')));
+    await tester.pumpAndSettle();
+    expect(find.text('无法保存设置，请重试'), findsOneWidget);
+    backend.fail = false;
+    await tester.tap(find.byKey(const Key('save-preferences')));
+    await tester.pumpAndSettle();
+    expect(backend.writes, 2);
+    expect(backend.preferences['appearance'], 'light');
+  });
+  testWidgets('saved appearance is loaded by a new application state', (
+    tester,
+  ) async {
+    final backend = PreferencesBackend()
+      ..preferences = {
+        'appearance': 'dark',
+        'idleMinutes': 10,
+        'clipboardSeconds': 60,
+      };
+    await setup(tester, backend);
+    expect(
+      tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+      ThemeMode.dark,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const KeepluneApp());
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+      ThemeMode.dark,
+    );
+    await openPreferences(tester);
+    expect(find.text('10 分钟'), findsOneWidget);
+    expect(find.text('60 秒'), findsOneWidget);
+  });
+  testWidgets(
+    'lock dismisses settings and a late save cannot close a later dialog',
+    (tester) async {
+      final backend = PreferencesBackend()..pending = Completer<Object?>();
+      await setup(tester, backend);
+      await openPreferences(tester);
+      await tester.tap(find.byKey(const Key('save-preferences')));
+      await tester.pump();
+      await native('locked');
+      await tester.pumpAndSettle();
+      expect(find.byType(PreferencesDialog), findsNothing);
+      await openPreferences(tester);
+      backend.pending!.complete({
+        'appearance': 'dark',
+        'idleMinutes': 5,
+        'clipboardSeconds': 30,
+      });
+      await tester.pumpAndSettle();
+      expect(find.byType(PreferencesDialog), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+    },
+  );
+  testWidgets('native settings and help commands open useful views', (
+    tester,
+  ) async {
+    await setup(tester, PreferencesBackend());
+    final settings = native('settingsRequested');
+    await tester.pumpAndSettle();
+    expect(find.byType(PreferencesDialog), findsOneWidget);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    await settings;
+    final help = native('helpRequested');
+    await tester.pumpAndSettle();
+    expect(find.text('使用 Keeplune'), findsOneWidget);
+    await tester.tap(find.text('完成'));
+    await tester.pumpAndSettle();
+    await help;
+  });
+}

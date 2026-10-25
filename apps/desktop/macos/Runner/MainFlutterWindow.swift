@@ -3,6 +3,8 @@ import FlutterMacOS
 
 class MainFlutterWindow: NSWindow {
   private var core: CoreBridge?
+  var canUseCommands: Bool { core?.canUseCommands ?? false }
+  var canSearch: Bool { core?.canSearch ?? false }
   var canSaveAs: Bool { core?.canSaveAs ?? false }
   var hasDirtyEdits: Bool { core?.hasDirtyEdits ?? false }
   func requestAction(_ name: String) { core?.requestAction(name) }

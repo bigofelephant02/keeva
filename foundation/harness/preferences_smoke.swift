@@ -1,0 +1,51 @@
+import Foundation
+private enum Check: Error { case failed(Int) }
+private func check(_ value: @autoclosure () -> Bool, _ line: Int = #line) throws { if !value() { throw Check.failed(line) } }
+@main struct Probe {
+    static func main() throws {
+        if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--cold" {
+            guard let defaults = UserDefaults(suiteName: CommandLine.arguments[2]) else { throw Check.failed(#line) }
+            let value = NativePreferencesStore(defaults: defaults).load()
+            try check(value.appearance == .dark && value.idleMinutes == 2 && value.clipboardSeconds == 15)
+            return
+        }
+        let suite = "dev.keeplune.preferences-probe-" + UUID().uuidString
+        guard let defaults = UserDefaults(suiteName: suite) else { throw Check.failed(#line) }
+        defer { defaults.removePersistentDomain(forName: suite); defaults.synchronize() }
+        let store = NativePreferencesStore(defaults: defaults)
+        try check(store.load() == NativeAppPreferences())
+        for a in ["system", "light", "dark"] {
+            for minutes in NativeAppPreferences.idleChoices {
+                for seconds in NativeAppPreferences.clipboardChoices {
+                    guard let value = NativeAppPreferences(transport: ["appearance":a,"idleMinutes":minutes,"clipboardSeconds":seconds]) else { throw Check.failed(#line) }
+                    try store.save(value); try check(store.load() == value)
+                }
+            }
+        }
+        for bad: [String: Any] in [
+            ["appearance":"other","idleMinutes":5,"clipboardSeconds":30],
+            ["appearance":"system","idleMinutes":0,"clipboardSeconds":30],
+            ["appearance":"system","idleMinutes":5,"clipboardSeconds":0],
+            ["appearance":"system","idleMinutes":true,"clipboardSeconds":30],
+            ["appearance":"system","idleMinutes":5.5,"clipboardSeconds":30],
+            ["appearance":"system","idleMinutes":Double.nan,"clipboardSeconds":30],
+            ["appearance":"system","idleMinutes":5,"clipboardSeconds":30,"extra":"refused"]
+        ] { try check(NativeAppPreferences(transport: bad) == nil) }
+        defaults.set(Data("invalid".utf8), forKey:"KeeplunePreferences.v1")
+        try check(store.load() == NativeAppPreferences())
+        defaults.set(Data(repeating:0,count:1025), forKey:"KeeplunePreferences.v1")
+        try check(store.load() == NativeAppPreferences())
+        var chosen = NativeAppPreferences(); chosen.appearance = .dark; chosen.idleMinutes = 2; chosen.clipboardSeconds = 15
+        try store.save(chosen); defaults.synchronize()
+        let child = Process(); child.executableURL = URL(fileURLWithPath: CommandLine.arguments[0]); child.arguments = ["--cold",suite]
+        try child.run(); child.waitUntilExit(); try check(child.terminationStatus == 0)
+        var idle = NativeIdleLockPolicy(now: 100)
+        try check(!idle.expired(at:399,minutes:5)); try check(idle.expired(at:400,minutes:5))
+        idle.activity(at:399); try check(!idle.expired(at:698,minutes:5)); try check(idle.expired(at:699,minutes:5))
+        idle.activity(at:Double.nan); idle.activity(at:Double.infinity); idle.activity(at:1)
+        try check(idle.lastActivity == 399)
+        try check(!idle.expired(at:Double.nan,minutes:5)); try check(!idle.expired(at:700,minutes:0))
+        try check(idle.expired(at:459,minutes:1)); try check(!idle.expired(at:398,minutes:1))
+        print("PASS: bounded app preferences, defaults, cold process and monotonic idle policy")
+    }
+}

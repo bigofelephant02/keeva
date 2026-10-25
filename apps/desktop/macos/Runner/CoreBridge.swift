@@ -18,10 +18,17 @@ final class CoreBridge {
     private var readBookmark: Data?
     private var writeAccess: NativeWriteDirectoryAccess?
     private var writeCapability: WriteDirectoryCapability?
+    private let preferencesStore = NativePreferencesStore()
+    private var preferences = NativeAppPreferences()
+    private var activeSession: KlSessionToken?
+    private var idlePolicy = NativeIdleLockPolicy(now: ProcessInfo.processInfo.systemUptime)
+    private var idleTimer: Timer?
+    private var activityMonitor: Any?
     private var editableToken: KlSessionToken?
     private var local: NativeLocalWriteBinding?
     private var discardChoice: (ticket: String, observation: NativeRecoveryRetirementObservation)?
     private var closePending = false
+    private var interfaceBlocked = false
     private var creationKeyfile: (access: NativeFileAccess, capability: FileCapability, name: String, url: URL)?
     private var creatingRequest: NativeNewVaultRequest?
     private struct NewLocation { let url: URL; let access: NativeWriteDirectoryAccess; let capability: WriteDirectoryCapability; let bookmark: DirectoryWriteBookmark }
@@ -55,17 +62,27 @@ final class CoreBridge {
         var created: UInt64 = 0
         _ = kl_host_create(&created)
         host = created
+        preferences = preferencesStore.load()
+        applyAppearance()
         channel = FlutterMethodChannel(name: "dev.keeplune/core", binaryMessenger: messenger)
         screenLockObserver = DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in self?.systemLock() }
         terminationObserver = NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in self?.reset() }
         inactiveObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.sessionDidResignActiveNotification, object: nil, queue: .main) { [weak self] _ in self?.systemLock() }
         sleepObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in self?.systemLock() }
+        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.checkIdleLock() }
+        RunLoop.main.add(timer, forMode: .common); idleTimer = timer
+        activityMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel, .mouseMoved, .leftMouseDragged, .rightMouseDragged]) { [weak self] event in
+            self?.idlePolicy.activity(at: ProcessInfo.processInfo.systemUptime)
+            return event
+        }
         channel?.setMethodCallHandler { [weak self] call, result in
             guard let self else { result(FlutterError(code: "closed", message: "应用已关闭", details: nil)); return }
             self.handle(call, result)
         }
     }
     deinit {
+        idleTimer?.invalidate()
+        if let activityMonitor { NSEvent.removeMonitor(activityMonitor) }
         if let screenLockObserver { DistributedNotificationCenter.default().removeObserver(screenLockObserver) }
         if let sleepObserver { NSWorkspace.shared.notificationCenter.removeObserver(sleepObserver) }
         if let terminationObserver { NotificationCenter.default.removeObserver(terminationObserver) }
@@ -76,6 +93,21 @@ final class CoreBridge {
         savingAs?.cancel(); saveAsLocation?.access.shutdown()
         creatingRequest?.cancel(); creationKeyfile?.access.shutdown(); creationLocation?.access.shutdown()
         access?.shutdown(); keyfile?.access.shutdown(); writeAccess?.shutdown(); workspace?.recoveryAccess.shutdown(); _ = kl_host_destroy(host)
+    }
+    private func applyAppearance() {
+        switch preferences.appearance {
+        case .system: NSApp?.appearance = nil
+        case .light: NSApp?.appearance = NSAppearance(named: .aqua)
+        case .dark: NSApp?.appearance = NSAppearance(named: .darkAqua)
+        }
+    }
+    private func checkIdleLock() {
+        guard let token = activeSession else { return }
+        var status = KlSessionStatus()
+        guard kl_session_status(host, token.handle, &status) == KL_OK, status.unlocked == 1, status.epoch == token.epoch else {
+            activeSession = nil; return
+        }
+        if idlePolicy.expired(at: ProcessInfo.processInfo.systemUptime, minutes: preferences.idleMinutes) { systemLock() }
     }
     private func systemLock() { reset(); channel?.invokeMethod("locked", arguments: nil) }
 
@@ -108,7 +140,8 @@ final class CoreBridge {
 
     private func reset() {
         generation += 1
-        editableToken = nil
+        interfaceBlocked = false
+        editableToken = nil; activeSession = nil
         pendingRecoveryCopy?.cancel(); pendingRecoveryCopy = nil
         savingAs?.cancel(); savingAs = nil
         saveAsLocation?.access.shutdown(); saveAsLocation = nil; savedCopyBookmark = nil
@@ -208,6 +241,11 @@ final class CoreBridge {
 
     private func editingState(_ state: KlLocalState) -> [String: Any] {
         ["dirty": state.revision != state.saved_revision || state.phase == 7, "authorized": state.phase < 5, "needsRecovery": state.phase >= 5, "revision": state.revision]
+    }
+    var canUseCommands: Bool { !interfaceBlocked }
+    var canSearch: Bool {
+        guard let token = activeSession else { return false }
+        return attachmentSessionIsCurrent(token.handle, token.epoch)
     }
     var canSaveAs: Bool {
         guard let token = editableToken else { return false }
@@ -647,6 +685,22 @@ final class CoreBridge {
         guard host != 0, kl_abi_version() == 6 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
         let args = call.arguments as? [String: Any] ?? [:]
         switch call.method {
+        case "interfaceState":
+            guard args["selection"] as? String == selectionID, let blocked = args["blocked"] as? Bool else { result(false); return }
+            interfaceBlocked = blocked; result(true)
+        case "preferences": result(preferences.transport)
+        case "setPreferences":
+            guard let value = NativeAppPreferences(transport: args) else {
+                result(FlutterError(code: "preferences", message: "设置无效，请重新选择", details: nil)); return
+            }
+            do {
+                try preferencesStore.save(value)
+                if value.clipboardSeconds != preferences.clipboardSeconds { clearClipboard() }
+                preferences = value
+                applyAppearance()
+                channel?.invokeMethod("preferencesChanged", arguments: value.transport)
+                result(value.transport)
+            } catch { result(FlutterError(code: "preferences", message: "无法保存设置，请重试", details: nil)) }
         case "open": select(args, result)
         case "reload":
             guard args["selection"] as? String == selectionID, local == nil, let url = vaultURL, let bookmark = readBookmark else {
@@ -728,8 +782,11 @@ final class CoreBridge {
                           let data = text.data(using: .utf8),
                           let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                           let secret = object["value"] as? String else { result(value); return }
+                    guard self.attachmentSessionIsCurrent(token.handle, token.epoch) else {
+                        result(FlutterError(code: "stale", message: "操作已失效，请重新解锁密码库", details: nil)); return
+                    }
                     self.clearClipboard()
-                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.prepareForNewContents(with: .currentHostOnly)
                     NSPasteboard.general.setString(secret, forType: .string)
                     NSPasteboard.general.setData(Data(), forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
                     self.clipboardCount = NSPasteboard.general.changeCount
@@ -739,7 +796,7 @@ final class CoreBridge {
                         self.clearClipboard()
                     }
                     self.clipboardTimer = timer
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 30, execute: timer)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + Double(self.preferences.clipboardSeconds), execute: timer)
                     result(nil)
                 }
                 work(proxy) { try self.fieldJSON(token, args) }
@@ -851,7 +908,7 @@ final class CoreBridge {
             guard let choice = discardChoice, choice.ticket == args["ticket"] as? String, let workspace else {
                 result(FlutterError(code: "stale", message: "确认已失效，请重新检查修改", details: nil)); return
             }
-            generation += 1; clearClipboard(); _ = kl_host_lock_all(host); local = nil; discardChoice = nil
+            generation += 1; activeSession = nil; clearClipboard(); _ = kl_host_lock_all(host); local = nil; discardChoice = nil
             channel?.invokeMethod("sessionRevoked", arguments: nil)
             work(result) {
                 try NativeLocalWriteBinding.retireRecovery(choice.observation, access: workspace.recoveryAccess, capability: workspace.recovery)
@@ -868,6 +925,8 @@ final class CoreBridge {
             work(result, publish: { payload in
                 guard let value = payload as? UnlockPayload else { throw FileAccessFailure.unavailable }
                 self.local = value.local
+                self.activeSession = value.token
+                self.idlePolicy = NativeIdleLockPolicy(now: ProcessInfo.processInfo.systemUptime)
                 self.editableToken = value.editable ? value.token : nil
                 return ["handle": value.token.handle, "epoch": value.token.epoch, "editable": value.editable, "selection": self.selectionID ?? ""]
             }) {
