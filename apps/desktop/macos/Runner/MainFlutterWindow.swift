@@ -3,6 +3,17 @@ import FlutterMacOS
 
 class MainFlutterWindow: NSWindow {
   private var core: CoreBridge?
+  private var presentationTimer: Timer?
+  deinit { presentationTimer?.invalidate() }
+  private func updateDocumentPresentation() {
+    let url = core?.representedVaultURL
+    let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Keeplune"
+    let desiredTitle = url.map { $0.lastPathComponent + " — " + appName } ?? appName
+    if title != desiredTitle { title = desiredTitle }
+    if representedURL != url { representedURL = url }
+    let dirty = core?.hasDirtyEdits ?? false
+    if isDocumentEdited != dirty { isDocumentEdited = dirty }
+  }
   var canUseCommands: Bool { core?.canUseCommands ?? false }
   var canSearch: Bool { core?.canSearch ?? false }
   var canSaveAs: Bool { core?.canSaveAs ?? false }
@@ -23,6 +34,8 @@ class MainFlutterWindow: NSWindow {
     }
   }
   override func awakeFromNib() {
+    isRestorable = false
+    disableSnapshotRestoration()
     let flutterViewController = FlutterViewController()
     let windowFrame = self.frame
     self.contentViewController = flutterViewController
@@ -30,8 +43,15 @@ class MainFlutterWindow: NSWindow {
 
     RegisterGeneratedPlugins(registry: flutterViewController)
     core = CoreBridge(messenger: flutterViewController.engine.binaryMessenger)
-    minSize = NSSize(width: 900, height: 640)
-    setContentSize(NSSize(width: 1120, height: 760))
+    contentMinSize = NSSize(width: 900, height: 640)
+    if !setFrameUsingName("KeepluneMainWindow") { setContentSize(NSSize(width: 1120, height: 760)) }
+    if let content = contentView?.frame.size, content.width < 900 || content.height < 640 {
+      setContentSize(NSSize(width: max(content.width, 900), height: max(content.height, 640)))
+    }
+    setFrameAutosaveName("KeepluneMainWindow")
+    let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.updateDocumentPresentation() }
+    RunLoop.main.add(timer, forMode: .common); presentationTimer = timer
+    updateDocumentPresentation()
 
     super.awakeFromNib()
   }

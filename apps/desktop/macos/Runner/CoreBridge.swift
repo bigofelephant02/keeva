@@ -242,6 +242,7 @@ final class CoreBridge {
     private func editingState(_ state: KlLocalState) -> [String: Any] {
         ["dirty": state.revision != state.saved_revision || state.phase == 7, "authorized": state.phase < 5, "needsRecovery": state.phase >= 5, "revision": state.revision]
     }
+    var representedVaultURL: URL? { vaultURL }
     var canUseCommands: Bool { !interfaceBlocked }
     var canSearch: Bool {
         guard let token = activeSession else { return false }

@@ -13,6 +13,7 @@ class PreferencesBackend {
     'clipboardSeconds': 30,
   };
   bool fail = false;
+  String? vaultName;
   int writes = 0;
   Completer<Object?>? pending;
   Future<Object?> handle(MethodCall call) async {
@@ -32,6 +33,12 @@ class PreferencesBackend {
         if (pending != null) return pending!.future;
         preferences = value;
         return preferences;
+      case 'open':
+        return vaultName == null
+            ? null
+            : {'name': vaultName, 'selection': 'synthetic-branding-source'};
+      case 'selectKeyfile':
+        return '${List.filled(30, '合成').join()}.keyx';
       case 'recentVaults':
         return [];
       default:
@@ -91,6 +98,24 @@ void main() {
       'clipboardSeconds': 30,
     });
   });
+  testWidgets(
+    'branded unlock stays usable at minimum size with long selected names',
+    (tester) async {
+      final backend = PreferencesBackend()
+        ..vaultName = '${List.filled(30, '合成').join()}.kdbx';
+      await setup(tester, backend, size: const Size(900, 640));
+      await tester.tap(find.byKey(const Key('open')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('选择密钥文件'));
+      await tester.tap(find.text('选择密钥文件'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('unlock')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('unlock')), findsOneWidget);
+      expect(find.byType(Image), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
   testWidgets(
     'preferences save appearance and bounded security choices without secret data',
     (tester) async {

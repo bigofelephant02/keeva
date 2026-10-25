@@ -1,7 +1,7 @@
 name: keeplune
 description: Keeplune local password manager for macOS.
 publish_to: none
-version: 0.1.0+1
+version: 0.1.0+2
 environment:
   sdk: ^3.13.5
 dependencies:
@@ -16,3 +16,5 @@ dev_dependencies:
     sdk: flutter
 flutter:
   uses-material-design: true
+  assets:
+    - branding/keeplune-mark.png

@@ -2909,114 +2909,126 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                         ],
                       )
                     : Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 400),
-                          child: Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(Icons.lock_outline, size: 56),
-                                const SizedBox(height: 20),
-                                Text(
-                                  name == null ? '你的密码，安心收好' : '解锁密码库',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .headlineSmall,
-                                ),
-                                const SizedBox(height: 12),
-                                if (name == null)
-                                  Column(
-                                    children: [
-                                      const Text('创建密码库，或打开已有的本地密码库。'),
-                                      const SizedBox(height: 20),
-                                      FilledButton.icon(
-                                        onPressed: busy || editing
-                                            ? null
-                                            : newVault,
-                                        icon: const Icon(Icons.add),
-                                        label: const Text('新建密码库'),
-                                      ),
-                                    ],
-                                  )
-                                else ...[
-                                  Text(name!, maxLines: 2),
+                        child: SingleChildScrollView(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 400),
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Image.asset(
+                                    'branding/keeplune-mark.png',
+                                    width: 88,
+                                    height: 88,
+                                    excludeFromSemantics: true,
+                                  ),
                                   const SizedBox(height: 20),
-                                  if (usePassword)
-                                    TextField(
-                                      key: const Key('password'),
-                                      controller: password,
-                                      obscureText: true,
-                                      enableSuggestions: false,
-                                      autocorrect: false,
-                                      onSubmitted: (_) {
-                                        if (!busy) unlock();
-                                      },
-                                      decoration: const InputDecoration(
-                                        labelText: '主密码',
-                                        border: OutlineInputBorder(),
-                                      ),
-                                    ),
-                                  const SizedBox(height: 8),
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: TextButton.icon(
-                                          onPressed: busy
+                                  Text(
+                                    name == null ? '你的密码，安心收好' : '解锁密码库',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .headlineSmall,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  if (name == null)
+                                    Column(
+                                      children: [
+                                        const Text('创建密码库，或打开已有的本地密码库。'),
+                                        const SizedBox(height: 20),
+                                        FilledButton.icon(
+                                          onPressed: busy || editing
                                               ? null
-                                              : chooseKeyfile,
-                                          icon: const Icon(
-                                            Icons.description_outlined,
-                                          ),
-                                          label: Text(
-                                            keyfile ?? '选择密钥文件',
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
+                                              : newVault,
+                                          icon: const Icon(Icons.add),
+                                          label: const Text('新建密码库'),
+                                        ),
+                                      ],
+                                    )
+                                  else ...[
+                                    Text(
+                                      name!,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    const SizedBox(height: 20),
+                                    if (usePassword)
+                                      TextField(
+                                        key: const Key('password'),
+                                        controller: password,
+                                        obscureText: true,
+                                        enableSuggestions: false,
+                                        autocorrect: false,
+                                        onSubmitted: (_) {
+                                          if (!busy) unlock();
+                                        },
+                                        decoration: const InputDecoration(
+                                          labelText: '主密码',
+                                          border: OutlineInputBorder(),
                                         ),
                                       ),
-                                      if (keyfile != null)
-                                        IconButton(
-                                          tooltip: '移除密钥文件',
-                                          onPressed: busy
-                                              ? null
-                                              : () async {
-                                                  await coreChannel
-                                                      .invokeMethod<void>(
-                                                        'clearKeyfile',
-                                                      );
-                                                  if (mounted)
-                                                    setState(() {
-                                                      keyfile = null;
-                                                      usePassword = true;
-                                                    });
-                                                },
-                                          icon: const Icon(Icons.close),
+                                    const SizedBox(height: 8),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: TextButton.icon(
+                                            onPressed: busy
+                                                ? null
+                                                : chooseKeyfile,
+                                            icon: const Icon(
+                                              Icons.description_outlined,
+                                            ),
+                                            label: Text(
+                                              keyfile ?? '选择密钥文件',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
                                         ),
-                                    ],
-                                  ),
-                                  if (keyfile != null)
-                                    CheckboxListTile(
-                                      contentPadding: EdgeInsets.zero,
-                                      title: const Text('同时使用主密码'),
-                                      value: usePassword,
-                                      onChanged: busy
-                                          ? null
-                                          : (value) => setState(() {
-                                              usePassword = value ?? true;
-                                              password.clear();
-                                            }),
+                                        if (keyfile != null)
+                                          IconButton(
+                                            tooltip: '移除密钥文件',
+                                            onPressed: busy
+                                                ? null
+                                                : () async {
+                                                    await coreChannel
+                                                        .invokeMethod<void>(
+                                                          'clearKeyfile',
+                                                        );
+                                                    if (mounted)
+                                                      setState(() {
+                                                        keyfile = null;
+                                                        usePassword = true;
+                                                      });
+                                                  },
+                                            icon: const Icon(Icons.close),
+                                          ),
+                                      ],
                                     ),
-                                  const SizedBox(height: 16),
-                                  SizedBox(
-                                    width: double.infinity,
-                                    child: FilledButton(
-                                      key: const Key('unlock'),
-                                      onPressed: busy ? null : unlock,
-                                      child: Text(busy ? '正在解锁…' : '解锁'),
+                                    if (keyfile != null)
+                                      CheckboxListTile(
+                                        contentPadding: EdgeInsets.zero,
+                                        title: const Text('同时使用主密码'),
+                                        value: usePassword,
+                                        onChanged: busy
+                                            ? null
+                                            : (value) => setState(() {
+                                                usePassword = value ?? true;
+                                                password.clear();
+                                              }),
+                                      ),
+                                    const SizedBox(height: 16),
+                                    SizedBox(
+                                      width: double.infinity,
+                                      child: FilledButton(
+                                        key: const Key('unlock'),
+                                        onPressed: busy ? null : unlock,
+                                        child: Text(busy ? '正在解锁…' : '解锁'),
+                                      ),
                                     ),
-                                  ),
+                                  ],
                                 ],
-                              ],
+                              ),
                             ),
                           ),
                         ),

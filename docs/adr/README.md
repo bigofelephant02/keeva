@@ -60,3 +60,5 @@
 | [057](057-group-path-search-and-keyboard-focus.md) | 有预算全库分组路径搜索、回收站排除与⌘F搜索聚焦 |
 | [058](058-attachments-and-scoped-plaintext-export.md) | 附件增删／完整历史、精确revision及联合撤销的新文件导出 |
 | [059](059-recoverable-credential-changes.md) | 可恢复主密码／密钥文件变更、最新凭据恢复及文件选择防锁库 |
+
+| [066](066-branding-and-mac-document-window.md) | 自有图标、欢迎标记、Mac文档窗口与部分实际GUI验证 |
