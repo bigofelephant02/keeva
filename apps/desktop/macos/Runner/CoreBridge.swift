@@ -29,6 +29,7 @@ final class CoreBridge {
     private var pendingRecoveryCopy: NativeRecoverySaveAsRequest?
     private var savingAs: NativeSaveAsBinding?
     private var saveAsLocation: NewLocation?
+    private var savedCopyBookmark: Data?
     private struct OpenPayload { let workspace: NativeRecoveryWorkspace; let id: Data; let recovery: UInt32 }
     private struct UnlockPayload { let token: KlSessionToken; let editable: Bool; let local: NativeLocalWriteBinding? }
     private var generation: UInt64 = 0
@@ -110,7 +111,7 @@ final class CoreBridge {
         editableToken = nil
         pendingRecoveryCopy?.cancel(); pendingRecoveryCopy = nil
         savingAs?.cancel(); savingAs = nil
-        saveAsLocation?.access.shutdown(); saveAsLocation = nil
+        saveAsLocation?.access.shutdown(); saveAsLocation = nil; savedCopyBookmark = nil
         attachmentRead?.shutdown(); attachmentRead = nil
         attachmentExportAccess?.shutdown(); attachmentExportAccess = nil
         creatingRequest?.cancel(); creatingRequest = nil
@@ -486,22 +487,37 @@ final class CoreBridge {
             }
         } catch { saveAsLocation?.access.shutdown(); saveAsLocation = nil; result(failure(error)) }
     }
+    private func pendingSaveAsFailure(_ error: FlutterError) -> FlutterError {
+        if savedCopyBookmark != nil {
+            return FlutterError(code: "save_as_saved", message: "副本已保存，暂时无法完成切换。可以打开副本继续使用，原库的未保存修改仍会保留。", details: nil)
+        }
+        return FlutterError(code: "save_as_pending", message: "另存尚未完成。请检查同一位置的保存结果。\n" + (error.message ?? "请检查文件权限与可用空间。"), details: nil)
+    }
+    private func openSavedCopy(_ args: [String: Any], _ result: @escaping FlutterResult) {
+        guard args["selection"] as? String == selectionID, savingAs != nil,
+              let bookmark = savedCopyBookmark, let location = saveAsLocation else {
+            result(FlutterError(code: "stale", message: "请使用“打开密码库”重新选择副本", details: nil)); return
+        }
+        savingAs = nil; saveAsLocation = nil; savedCopyBookmark = nil
+        openLocation(url: location.url, bookmark: bookmark, selectedWrites: location, result: result)
+    }
     private func completeSaveAs(_ request: NativeSaveAsBinding, location: NewLocation, _ result: @escaping FlutterResult) {
         guard let workspace else { result(FlutterError(code: "closed", message: "请重新打开密码库", details: nil)); return }
         let completion: FlutterResult = { payload in
             if let bookmark = payload as? Data {
-                self.savingAs = nil; self.saveAsLocation = nil
+                self.savingAs = nil; self.saveAsLocation = nil; self.savedCopyBookmark = nil
                 self.openLocation(url: location.url, bookmark: bookmark, selectedWrites: location) { value in
                     if var opened = value as? [String: Any] { opened["savedAs"] = true; result(opened) }
                     else if value is FlutterError { result(FlutterError(code: "saved_not_opened", message: "副本已写入，但未能打开。请检查所选文件，或使用“打开密码库”重新打开它。", details: nil)) }
                     else { result(value) }
                 }
             } else if let error = payload as? FlutterError {
-                result(FlutterError(code: "save_as_pending", message: "另存尚未完成。请检查同一位置的保存结果。\n" + (error.message ?? "请检查文件权限与可用空间。"), details: nil))
+                result(self.pendingSaveAsFailure(error))
             } else { result(payload) }
         }
         work(completion, publish: { payload in
             guard let bookmark = payload as? Data else { throw FileAccessFailure.unavailable }
+            self.savedCopyBookmark = bookmark
             self.channel?.invokeMethod("sessionRevoked", arguments: nil)
             self.work(completion) {
                 try request.finish(recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
@@ -532,14 +548,18 @@ final class CoreBridge {
             let writes = NativeWriteDirectoryAccess(), bookmark = try DirectoryWriteBookmark.forSelectedDirectory(directory)
             let grant = try writes.openBookmark(bookmark)
             let location = NewLocation(url: previous.url, access: writes, capability: grant, bookmark: bookmark)
-            work(result, publish: { payload in
+            let checked: FlutterResult = { value in
+                if let error = value as? FlutterError { result(self.pendingSaveAsFailure(error)) }
+                else { result(value) }
+            }
+            work(checked, publish: { payload in
                 guard let refreshed = payload as? NativeSaveAsBinding else { throw FileAccessFailure.unavailable }
                 self.savingAs = refreshed; self.saveAsLocation = location
                 previous.access.shutdown()
                 self.completeSaveAs(refreshed, location: location, result)
                 return DeferredResult.pending
             }) { try request.reauthorized(access: writes, capability: grant) }
-        } catch { result(failure(error)) }
+        } catch { result(pendingSaveAsFailure(failure(error))) }
     }
 
     private func fieldJSON(_ token: KlSessionToken, _ args: [String: Any]) throws -> String {
@@ -661,10 +681,11 @@ final class CoreBridge {
         case "saveRecoveryCopy": saveRecoveryCopy(args, result)
         case "saveAs": saveAs(args, result)
         case "checkSaveAs": checkSaveAs(args, result)
+        case "openSavedCopy": openSavedCopy(args, result)
         case "cancelSaveAs":
             guard args["selection"] as? String == selectionID else { result(false); return }
             savingAs?.cancel(); savingAs = nil
-            saveAsLocation?.access.shutdown(); saveAsLocation = nil; result(true)
+            saveAsLocation?.access.shutdown(); saveAsLocation = nil; savedCopyBookmark = nil; result(true)
         case "createVault": createVault(args, result)
         case "recoverCreation": recoverCreation(result)
         case "cancelCreate":

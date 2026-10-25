@@ -812,6 +812,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       error = null;
     });
     var method = initialMethod;
+    var savedCopyAvailable = false;
     try {
       while (mounted && started == operation) {
         String? message;
@@ -836,13 +837,20 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
           message = '尚未检查保存结果。可以重新选择刚才的文件夹，或取消另存。';
         } on PlatformException catch (e) {
           if (!mounted || started != operation) return;
-          if (e.code != 'save_as_pending' && method == initialMethod) {
+          if (method == 'openSavedCopy') {
             setState(() => failure(e));
             return;
           }
+          if (e.code != 'save_as_pending' &&
+              e.code != 'save_as_saved' &&
+              method == initialMethod) {
+            setState(() => failure(e));
+            return;
+          }
+          if (e.code == 'save_as_saved') savedCopyAvailable = true;
           message = e.message ?? '无法完成另存，请检查文件权限与可用空间。';
         }
-        final choice = await showDialog<bool>(
+        final choice = await showDialog<String>(
           context: context,
           barrierDismissible: false,
           builder: (context) {
@@ -852,11 +860,16 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
               content: Text('$message\n取消不会删除已经保存的文件。'),
               actions: [
                 TextButton(
-                  onPressed: () => Navigator.pop(context, false),
+                  onPressed: () => Navigator.pop(context, 'cancel'),
                   child: const Text('取消另存'),
                 ),
+                if (savedCopyAvailable)
+                  TextButton(
+                    onPressed: () => Navigator.pop(context, 'open'),
+                    child: const Text('打开已保存副本'),
+                  ),
                 FilledButton(
-                  onPressed: () => Navigator.pop(context, true),
+                  onPressed: () => Navigator.pop(context, 'check'),
                   child: const Text('检查保存结果'),
                 ),
               ],
@@ -865,7 +878,11 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         );
         editorContext = null;
         if (!mounted || started != operation) return;
-        if (choice != true) {
+        if (choice == 'open') {
+          method = 'openSavedCopy';
+          continue;
+        }
+        if (choice != 'check') {
           await coreChannel.invokeMethod<void>('cancelSaveAs', arguments);
           return;
         }

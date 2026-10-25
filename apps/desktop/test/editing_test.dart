@@ -30,7 +30,8 @@ class SyntheticCore {
     {'name': 'synthetic.bin', 'bytes': 3},
   ];
   int clearedRecents = 0;
-  int saveAsCalls = 0, saveAsChecks = 0, saveAsCancels = 0;
+  int saveAsCalls = 0, saveAsChecks = 0, saveAsCancels = 0, savedCopyOpens = 0;
+  bool savedCopyHandoffFailed = false, failSavedCopyOpen = false;
   bool uncertainSaveAs = false, cancelSaveAsPanel = false;
   Completer<Object?>? saveAsCompletion;
 
@@ -76,6 +77,7 @@ class SyntheticCore {
         if (failRecoveryAuthentication)
           throw PlatformException(code: 'core_5', message: '密码或密钥文件不正确');
         return true;
+      case 'openSavedCopy':
       case 'saveRecoveryCopy':
       case 'saveAs':
       case 'checkSaveAs':
@@ -87,6 +89,22 @@ class SyntheticCore {
           expect(args['epoch'], 1);
           if (saveAsCompletion != null) return saveAsCompletion!.future;
           if (cancelSaveAsPanel) return null;
+          if (savedCopyHandoffFailed) {
+            await TestDefaultBinaryMessengerBinding
+                .instance
+                .defaultBinaryMessenger
+                .handlePlatformMessage(
+                  coreChannel.name,
+                  const StandardMethodCodec().encodeMethodCall(
+                    const MethodCall('sessionRevoked'),
+                  ),
+                  (_) {},
+                );
+            throw PlatformException(
+              code: 'save_as_saved',
+              message: '副本已保存，暂时无法完成切换',
+            );
+          }
           if (uncertainSaveAs)
             throw PlatformException(
               code: 'save_as_pending',
@@ -96,6 +114,13 @@ class SyntheticCore {
           recoveryCopies++;
           expect(args.containsKey('handle'), isFalse);
           if (cancelSaveAsPanel) return null;
+        } else if (call.method == 'openSavedCopy') {
+          savedCopyOpens++;
+          if (failSavedCopyOpen)
+            throw PlatformException(
+              code: 'file_access',
+              message: '副本暂时无法打开，请重新选择文件',
+            );
         } else {
           saveAsChecks++;
         }
@@ -498,6 +523,52 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets(
+    'a verified saved copy remains usable when original recovery handoff fails',
+    (tester) async {
+      final core = SyntheticCore()..savedCopyHandoffFailed = true;
+      await prepare(tester, core);
+      await startEdit(tester);
+      await apply(tester);
+      await chooseSaveAs(tester);
+      expect(find.text('打开已保存副本'), findsOneWidget);
+      expect(find.text('Synthetic title'), findsNothing);
+      expect(find.byKey(const Key('save')), findsNothing);
+      await tester.tap(find.text('打开已保存副本'));
+      await tester.pumpAndSettle();
+      expect(core.savedCopyOpens, 1);
+      expect(core.discards + core.saveAsChecks + core.saves, 0);
+      expect(find.byKey(const Key('password')), findsOneWidget);
+    },
+  );
+  testWidgets(
+    'an uncertain copy cannot offer opening as a confirmed saved copy',
+    (tester) async {
+      final core = SyntheticCore()..uncertainSaveAs = true;
+      await prepare(tester, core);
+      await chooseSaveAs(tester);
+      expect(find.text('打开已保存副本'), findsNothing);
+      await tester.tap(find.text('取消另存'));
+      await tester.pumpAndSettle();
+      expect(core.savedCopyOpens, 0);
+    },
+  );
+  testWidgets(
+    'failure opening a saved copy ends the old request instead of looping against it',
+    (tester) async {
+      final core = SyntheticCore()
+        ..savedCopyHandoffFailed = true
+        ..failSavedCopyOpen = true;
+      await prepare(tester, core);
+      await chooseSaveAs(tester);
+      await tester.tap(find.text('打开已保存副本'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('副本暂时无法打开，请重新选择文件'), findsOneWidget);
+      expect(core.savedCopyOpens, 1);
+      expect(core.saveAsChecks + core.discards, 0);
+    },
+  );
   Future<void> lockedRecovery(WidgetTester tester, SyntheticCore core) async {
     tester.view.physicalSize = const Size(1120, 760);
     tester.view.devicePixelRatio = 1;
