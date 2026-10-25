@@ -1,0 +1,18 @@
+{
+  "date": "2026-10-26",
+  "before": "new entry input semantics label empty despite visible decoration label",
+  "after": "11 TextField construction sites have explicit task labels; decorative label excluded to prevent duplicate announcements",
+  "regressions": [
+    "new entry field labels and editable input semantics, without fetching fields",
+    "new vault labels, protected semantics flag and masked synthetic value"
+  ],
+  "flutter_tests": 115,
+  "analysis": "passed",
+  "isolated_release": "passed",
+  "product_release": "0.1.0+4",
+  "image_sha256": "5e3e80a45d002c0ae9ee96ab0fd76f608c63a2f960d039136715ced838cc97b3",
+  "image_mount_signature_and_byte_identity": "passed",
+  "actual_native_ax_and_voiceover": "pending; Mac locked during attempt; user asked to keep Mac unlocked for a continuous batch",
+  "core_sdk_abi_changed": false,
+  "goal_complete": false
+}

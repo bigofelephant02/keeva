@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'editing_test.dart' show SyntheticCore, prepare;
@@ -18,6 +19,65 @@ class AccessibleCore extends SyntheticCore {
 }
 
 void main() {
+  testWidgets(
+    'new vault names and credential fields stay identifiable and masked',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      try {
+        await prepare(tester, AccessibleCore());
+        await tester.tap(find.bySemanticsLabel('新建密码库'));
+        await tester.pumpAndSettle();
+        for (final pair in const {
+          'vault-name': '密码库名称',
+          'vault-password': '主密码',
+          'vault-confirmation': '确认主密码',
+        }.entries) {
+          final node = tester.getSemantics(find.byKey(Key(pair.key)));
+          expect(node.label, pair.value);
+          expect(node.getSemanticsData().flagsCollection.isTextField, isTrue);
+        }
+        await tester.enterText(
+          find.byKey(const Key('vault-password')),
+          'synthetic-a11y-input',
+        );
+        await tester.pump();
+        final node = tester.getSemantics(
+          find.byKey(const Key('vault-password')),
+        );
+        expect(node.label, '主密码');
+        expect(node.getSemanticsData().flagsCollection.isObscured, isTrue);
+        expect(node.value.contains('synthetic-a11y-input'), isFalse);
+      } finally {
+        semantics.dispose();
+      }
+    },
+  );
+  testWidgets(
+    'new entry inputs identify their purpose without reading fields',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      try {
+        final core = AccessibleCore();
+        await prepare(tester, core);
+        await tester.tap(find.text('新建条目'));
+        await tester.pumpAndSettle();
+        for (final pair in const {
+          'Title': '标题',
+          'UserName': '用户名',
+          'Password': '密码',
+          'URL': '网址',
+          'Notes': '备注',
+        }.entries) {
+          final node = tester.getSemantics(find.byKey(Key('new-${pair.key}')));
+          expect(node.label, pair.value, reason: pair.key);
+          expect(node.getSemanticsData().flagsCollection.isTextField, isTrue);
+        }
+        expect(core.fieldReads, 0);
+      } finally {
+        semantics.dispose();
+      }
+    },
+  );
   testWidgets(
     'icon actions have task names and protected field names without fetching values',
     (tester) async {

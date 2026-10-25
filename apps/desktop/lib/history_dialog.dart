@@ -240,26 +240,29 @@ class _HistoryDialogState extends State<HistoryDialog> {
                                       ],
                                     ),
                                     if (shown.contains(i))
-                                      TextField(
-                                        autofillHints: null,
-                                        enableIMEPersonalizedLearning: false,
-                                        enableSuggestions: false,
-                                        autocorrect: false,
-                                        smartDashesType:
-                                            SmartDashesType.disabled,
-                                        smartQuotesType:
-                                            SmartQuotesType.disabled,
-                                        spellCheckConfiguration:
-                                            const SpellCheckConfiguration.disabled(),
-                                        controller: widget.controllers[i],
-                                        readOnly: true,
-                                        canRequestFocus: false,
-                                        enableInteractiveSelection: false,
-                                        maxLines: 3,
-                                        minLines: 1,
-                                        decoration: const InputDecoration(
-                                          hintText: '（空）',
-                                          border: InputBorder.none,
+                                      Semantics(
+                                        label: '历史字段内容',
+                                        child: TextField(
+                                          autofillHints: null,
+                                          enableIMEPersonalizedLearning: false,
+                                          enableSuggestions: false,
+                                          autocorrect: false,
+                                          smartDashesType:
+                                              SmartDashesType.disabled,
+                                          smartQuotesType:
+                                              SmartQuotesType.disabled,
+                                          spellCheckConfiguration:
+                                              const SpellCheckConfiguration.disabled(),
+                                          controller: widget.controllers[i],
+                                          readOnly: true,
+                                          canRequestFocus: false,
+                                          enableInteractiveSelection: false,
+                                          maxLines: 3,
+                                          minLines: 1,
+                                          decoration: const InputDecoration(
+                                            hintText: '（空）',
+                                            border: InputBorder.none,
+                                          ),
                                         ),
                                       )
                                     else
