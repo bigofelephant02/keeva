@@ -93,6 +93,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   int groupTotal = 0, groupRequest = 0;
   String? selectedGroup;
   bool selectedRecycled = false;
+  bool openingURL = false;
   String? selectedEntryGroup;
   bool get recycledGroup =>
       groups.any((g) => g['id'] == selectedGroup && g['recycled'] == true);
@@ -274,6 +275,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     }
     revealTimers.clear();
     loadingDetail = false;
+    openingURL = false;
   }
 
   void clearView() {
@@ -827,6 +829,28 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         setState(() {
           loadingDetail = false;
         });
+    }
+  }
+
+  Future<void> openWebsite() async {
+    final current = token, id = selected;
+    if (current == null ||
+        id == null ||
+        busy ||
+        editing ||
+        leaving ||
+        openingURL)
+      return;
+    final started = operation, request = selectionRequest;
+    setState(() => openingURL = true);
+    try {
+      await coreChannel.invokeMethod<bool>('openURL', {...current, 'id': id});
+    } on PlatformException catch (e) {
+      if (mounted && started == operation && request == selectionRequest)
+        setState(() => failure(e));
+    } finally {
+      if (mounted && started == operation && request == selectionRequest)
+        setState(() => openingURL = false);
     }
   }
 
@@ -2698,6 +2722,18 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                               Icons.edit_outlined,
                               semanticLabel:
                                   '编辑${fieldLabel(field['name'] as String)}',
+                            ),
+                          ),
+                        if (field['name'] == 'URL')
+                          IconButton(
+                            key: const Key('open-entry-url'),
+                            tooltip: '打开网址',
+                            onPressed: busy || editing || leaving || openingURL
+                                ? null
+                                : openWebsite,
+                            icon: const Icon(
+                              Icons.open_in_new,
+                              semanticLabel: '打开网址',
                             ),
                           ),
                         IconButton(

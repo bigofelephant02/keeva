@@ -24,6 +24,7 @@
 		AD0000000000000000000009 /* AppPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000009 /* AppPreferences.swift */; };
 		AD000000000000000000000A /* ProtectedClipboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC000000000000000000000A /* ProtectedClipboard.swift */; };
 		AD000000000000000000000B /* SystemLockEvents.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC000000000000000000000B /* SystemLockEvents.swift */; };
+		AD000000000000000000000C /* WebsiteLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC000000000000000000000C /* WebsiteLink.swift */; };
 		AD0000000000000000000008 /* SaveAsBinding.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000008 /* SaveAsBinding.swift */; };
 		335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */ = {isa = PBXBuildFile; fileRef = 335BBD1A22A9A15E00E9071D /* GeneratedPluginRegistrant.swift */; };
 		33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33CC10F02044A3C60003C045 /* AppDelegate.swift */; };
@@ -67,6 +68,7 @@
 		AC0000000000000000000009 /* AppPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppPreferences.swift; path = "../../../native/apple/AppPreferences.swift"; sourceTree = SOURCE_ROOT; };
 		AC000000000000000000000A /* ProtectedClipboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProtectedClipboard.swift; path = "../../../native/apple/ProtectedClipboard.swift"; sourceTree = SOURCE_ROOT; };
 		AC000000000000000000000B /* SystemLockEvents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SystemLockEvents.swift; path = "../../../native/apple/SystemLockEvents.swift"; sourceTree = SOURCE_ROOT; };
+		AC000000000000000000000C /* WebsiteLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WebsiteLink.swift; path = "../../../native/apple/WebsiteLink.swift"; sourceTree = SOURCE_ROOT; };
 		AC0000000000000000000008 /* SaveAsBinding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SaveAsBinding.swift; path = "../../../native/apple/SaveAsBinding.swift"; sourceTree = SOURCE_ROOT; };
 		333000ED22D3DE5D00554162 /* Warnings.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Warnings.xcconfig; sourceTree = "<group>"; };
 		335BBD1A22A9A15E00E9071D /* GeneratedPluginRegistrant.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = GeneratedPluginRegistrant.swift; sourceTree = "<group>"; };
@@ -321,6 +323,7 @@
 				AD0000000000000000000009 /* AppPreferences.swift in Sources */,
 				AD000000000000000000000A /* ProtectedClipboard.swift in Sources */,
 				AD000000000000000000000B /* SystemLockEvents.swift in Sources */,
+				AD000000000000000000000C /* WebsiteLink.swift in Sources */,
 				AD0000000000000000000002 /* ReadSourceBinding.swift in Sources */,
 				AD0000000000000000000001 /* FileAccess.swift in Sources */,
 				AD0000000000000000000000 /* CoreBridge.swift in Sources */,

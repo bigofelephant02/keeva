@@ -190,3 +190,6 @@ ADR042：正式edit_prepare_recoverable在持久写入／完整核对加密副�
 
 
 2026-10-26 ADR076：复现后台通知在主队列嵌套common循环内延后；新平台通知桥在主线程即时执行或转主run-loop common，锁屏／会话失活／睡眠／终止仍调用原撤销逻辑。相同严格Swift回归旧实现退出2、新实现0；线程／时序／移除观察者、完整Foundation、Release构建5及DMG挂载／签名／资源排除通过。没有向系统发送测试事件；不把私有通知回归当作实际OS锁屏或睡眠证据。Dart115项复用，无C ABI变化；继续原生辅助／认证／错误恢复／系统事件GUI，完整目标未完成。
+
+
+2026-10-26 ADR077：补齐此前缺失的“打开网址”，Flutter仅传条目身份，Native按需读固定URL字段并在OS交接前重新核对会话／epoch／revision；仅HTTP(S)，拒绝userinfo／控制符／超限，错误有明确说明。原生策略回归、实际Core只读URI／版本／锁后拒绝探针、119项组件／分析、Foundation与Release构建6／DMG检查通过。无Core／C ABI／writer变化；真实默认浏览器GUI仍待解锁验收，没有把模拟启动当实际浏览器通过。完整目标未完成。

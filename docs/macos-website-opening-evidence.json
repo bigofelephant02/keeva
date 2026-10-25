@@ -1,0 +1,29 @@
+{
+  "date": "2026-10-26",
+  "previous_gap": "URL field had view/copy only; no website launch path",
+  "release_version": "0.1.0+6",
+  "image_sha256": "df819e8f9409207b71fef9efebebad51830b25666fbcbc44dcf9e447947b3c94",
+  "native_policy": "passed: bounded HTTP(S), host/port, control characters, credentials, stale guard, failed launcher",
+  "actual_core_reader_probe": {
+    "reader_url_read": true,
+    "epoch_revision_match": true,
+    "ordinary_reader_cannot_save": true,
+    "after_lock_status_refused": true,
+    "input_ciphertext_sha256": "4177372396bcc389bedfd7bc6578f51204f5196aea1059d6414e34b6ebe53ebf"
+  },
+  "flutter_tests": 119,
+  "analysis": "passed",
+  "foundation": "passed",
+  "ui_regressions": [
+    "read-only identity-only action with no URL field value in Dart",
+    "900x640 layout",
+    "duplicate suppression during in-flight request",
+    "actionable unsupported-address failure",
+    "late failure ignored after lock"
+  ],
+  "release_and_mounted_image_identity_signature": "passed",
+  "resource_exclusion": "passed",
+  "core_c_abi_or_writer_changed": false,
+  "actual_default_browser_gui": "pending; launch closure was injected for internal verification, no actual browser opened",
+  "goal_complete": false
+}

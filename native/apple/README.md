@@ -146,3 +146,17 @@ The app routes screen lock, session inactivity, sleep and termination through
 this helper. Rust epoch/generation revocation and encrypted accepted drafts are
 unchanged. Private-center nested-loop regression is not evidence of actual
 physical sleep or screen-lock event delivery; those remain separate GUI checks.
+
+
+## Explicit website opening
+
+`WebsiteLink.swift` allows bounded HTTP(S) addresses only, with a host and valid
+port, and refuses embedded credentials or control characters. CoreBridge reads
+only the selected entry's URL through the existing Rust field API. Transport
+generation, active session/epoch and the exact returned revision are rechecked
+on the main thread immediately before the OS handoff. Flutter sends identity
+only and receives a boolean acknowledgement or an actionable error, never the
+address. The policy is also checked at the launch boundary. No clipboard or
+password request is used. Once handed to the default browser, an already-started
+external open cannot be recalled by locking this app. Internal harnesses inject
+a launch closure and never open a browser or make a network request.

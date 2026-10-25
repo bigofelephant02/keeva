@@ -51,6 +51,7 @@ final class CoreBridge {
     }
     private struct UnlockPayload { let token: KlSessionToken; let editable: Bool; let local: NativeLocalWriteBinding? }
     private struct SavedPayload { let state: KlLocalState; let bookmark: Data? }
+    private struct WebsitePayload { let url: URL; let revision: UInt64 }
     private var generation: UInt64 = 0
     private var screenLockObserver: NSObjectProtocol?
     private var sleepObserver: NSObjectProtocol?
@@ -118,6 +119,18 @@ final class CoreBridge {
     private func systemLock() { reset(); channel?.invokeMethod("locked", arguments: nil) }
 
     private func failure(_ error: Error) -> FlutterError {
+        if let error = error as? NativeWebsiteFailure {
+            let message: String
+            switch error {
+            case .invalidAddress: message = "请先填写完整有效的 http:// 或 https:// 网址"
+            case .unsupportedScheme: message = "仅支持打开 http:// 或 https:// 网址"
+            case .credentials: message = "网址不能包含用户名或密码，请使用条目的登录字段"
+            case .tooLong: message = "网址内容超出当前处理限制，请缩短网址或稍后重试"
+            case .stale: message = "密码库已锁定或条目已改变，请重新打开条目"
+            case .launchFailed: message = "无法打开网址，请检查默认浏览器设置后重试"
+            }
+            return FlutterError(code: "website", message: message, details: nil)
+        }
         if error is CredentialKeyfileFailure { return FlutterError(code: "keyfile", message: "密钥文件不能使用当前密码库或应用使用的备份、临时文件。请选择其他文件。", details: nil) }
         if let e = error as? NativeCoreFailure {
             let messages: [UInt32: String] = [1: "参数无效", 2: "数据库已关闭，请重新打开", 3: "数据库已锁定",
@@ -843,6 +856,31 @@ final class CoreBridge {
                 result(url.lastPathComponent)
             } catch { result(failure(error)) }
         case "clearKeyfile": keyfile?.access.shutdown(); keyfile = nil; result(nil)
+        case "openURL":
+            guard let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
+                  let id = args["id"] as? String, !id.isEmpty, id.utf8.count <= 256 else {
+                result(failure(NativeWebsiteFailure.stale)); return
+            }
+            let token = KlSessionToken(handle: handle, epoch: epoch)
+            work(result, publish: { payload in
+                guard let payload = payload as? WebsitePayload else { throw NativeWebsiteFailure.invalidAddress }
+                try NativeWebsiteLink.open(payload.url, isCurrent: {
+                    guard self.activeSession?.handle == handle, self.activeSession?.epoch == epoch,
+                          self.attachmentSessionIsCurrent(handle, epoch) else { return false }
+                    let status = try self.json { kl_session_write_status(self.host, token, $0, $1, $2) }
+                    guard let object = try JSONSerialization.jsonObject(with: Data(status.utf8)) as? [String: Any] else { return false }
+                    return object["epoch"] as? UInt64 == epoch && object["revision"] as? UInt64 == payload.revision
+                })
+                return true
+            }) {
+                let text: String
+                do { text = try self.fieldJSON(token, ["id": id, "field": "URL"]) }
+                catch let error as NativeCoreFailure where error.status == KL_RESOURCE_LIMIT { throw NativeWebsiteFailure.tooLong }
+                guard let object = try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any],
+                      object["epoch"] as? UInt64 == epoch, let revision = object["revision"] as? UInt64,
+                      let value = object["value"] as? String else { throw NativeWebsiteFailure.stale }
+                return WebsitePayload(url: try NativeWebsiteLink.parse(value), revision: revision)
+            }
         case "detail", "field", "copyField", "search", "groups", "groupPage", "history", "historyDetail", "historyField", "attachments":
             guard let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64 else {
                 result(FlutterError(code: "closed", message: "请先解锁密码库", details: nil)); return
