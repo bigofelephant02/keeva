@@ -217,8 +217,8 @@ class Program
 
     static void CompareSaveAs(string work, string mode, string phase, bool resaved)
     {
-        bool continued = phase == "continued" || phase == "recovery";
-        string file = phase == "recovery" ? "recovered-copy.kdbx" : continued ? "continued.kdbx" : phase == "conflict" ? "conflict-kept.kdbx" : "saved-copy.kdbx";
+        bool continued = phase == "continued" || phase == "recovery" || phase == "detached";
+        string file = phase == "detached" ? "detached-copy.kdbx" : phase == "recovery" ? "recovered-copy.kdbx" : continued ? "continued.kdbx" : phase == "conflict" ? "conflict-kept.kdbx" : "saved-copy.kdbx";
         var expected = Load(work, "input.kdbx", mode);
         var actual = Load(work, (resaved ? "independent-" : "") + file, mode);
         var entry = expected.RootGroup.Groups.Single(g => g.Name == "Nested 合成").Entries.GetAt(0);
@@ -637,7 +637,7 @@ class Program
                 SaveNew(db, Path.Combine(work, "input.kdbx"), args[0] == "create-four-zero" ? 0x00040000U : 0U);
             }
             else if (args[0] == "compare-save-as") CompareSaveAs(work, mode, args[4], args.Length > 5 && args[5] == "resaved");
-            else if (args[0] == "resave-save-as") { string file = args[4] == "recovery" ? "recovered-copy.kdbx" : args[4] == "continued" ? "continued.kdbx" : args[4] == "conflict" ? "conflict-kept.kdbx" : "saved-copy.kdbx"; SaveNew(Load(work, file, mode), Path.Combine(work, "independent-" + file)); }
+            else if (args[0] == "resave-save-as") { string file = args[4] == "detached" ? "detached-copy.kdbx" : args[4] == "recovery" ? "recovered-copy.kdbx" : args[4] == "continued" ? "continued.kdbx" : args[4] == "conflict" ? "conflict-kept.kdbx" : "saved-copy.kdbx"; SaveNew(Load(work, file, mode), Path.Combine(work, "independent-" + file)); }
             else if (args[0] == "compare-credentials") CompareCredentials(work, mode, args[4], int.Parse(args[5]), args.Length > 6 && args[6] == "resaved");
             else if (args[0] == "resave-credentials") {
                 string file = args[5] == "1" ? "changed.kdbx" : args[5] == "2" ? "edited.kdbx" : "reverted.kdbx";

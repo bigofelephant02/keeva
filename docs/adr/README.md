@@ -64,3 +64,5 @@
 | [066](066-branding-and-mac-document-window.md) | 自有图标、欢迎标记、Mac文档窗口与部分实际GUI验证 |
 
 | [067](067-private-recovery-readonly-fallback.md) | 私有恢复元数据不可用时明确选择文件只读降级与实际权限故障验证 |
+
+| [068](068-detached-private-recovery-copy.md) | 无原文件source的重新认证恢复副本、空host撤销与独立120快照验证 |

@@ -137,6 +137,85 @@ pub unsafe extern "C" fn kl_save_as_prepare_recovery(
     flags: u32,
     out: *mut u64,
 ) -> u32 {
+    unsafe {
+        prepare_recovery_request(
+            owner,
+            Some(source),
+            recovery,
+            id,
+            expected,
+            BorrowedRecoveryCredentials {
+                p,
+                pl,
+                k,
+                kl,
+                flags,
+            },
+            out,
+        )
+    }
+}
+
+/// # Safety
+/// Same private-scope, exact observation and fresh-credential contract as the
+/// source-bound recovery entry. Requires an empty host, reads no original file,
+/// and creates only an opaque candidate for a new destination. Lock/shutdown,
+/// cancellation or host reuse invalidates pending work before publication.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_save_as_prepare_detached_recovery(
+    owner: u64,
+    recovery: KlLocalScope,
+    id: *const u8,
+    expected: *const u8,
+    p: *const u8,
+    pl: usize,
+    k: *const u8,
+    kl: usize,
+    flags: u32,
+    out: *mut u64,
+) -> u32 {
+    unsafe {
+        prepare_recovery_request(
+            owner,
+            None,
+            recovery,
+            id,
+            expected,
+            BorrowedRecoveryCredentials {
+                p,
+                pl,
+                k,
+                kl,
+                flags,
+            },
+            out,
+        )
+    }
+}
+
+struct BorrowedRecoveryCredentials {
+    p: *const u8,
+    pl: usize,
+    k: *const u8,
+    kl: usize,
+    flags: u32,
+}
+unsafe fn prepare_recovery_request(
+    owner: u64,
+    source: Option<u64>,
+    recovery: KlLocalScope,
+    id: *const u8,
+    expected: *const u8,
+    input: BorrowedRecoveryCredentials,
+    out: *mut u64,
+) -> u32 {
+    let BorrowedRecoveryCredentials {
+        p,
+        pl,
+        k,
+        kl,
+        flags,
+    } = input;
     guard(|| unsafe {
         if out.is_null() {
             return Err(Status::InvalidArgument);
@@ -155,16 +234,13 @@ pub unsafe extern "C" fn kl_save_as_prepare_recovery(
             .recover_transaction()
             .map_err(|e| fence.error(storage(e)))?;
         let blob = store.read().map_err(|e| fence.error(storage(e)))?;
-        let plan = host
-            .prepare_recovery_save_as(
-                &vault_kdbx::EditableKdbxCodec,
-                source,
-                id,
-                &blob,
-                expected,
-                credentials,
-            )
-            .map_err(Status::from)?;
+        let codec = &vault_kdbx::EditableKdbxCodec;
+        let plan = if let Some(source) = source {
+            host.prepare_recovery_save_as(codec, source, id, &blob, expected, credentials)
+        } else {
+            host.prepare_detached_recovery_save_as(codec, id, &blob, expected, credentials)
+        }
+        .map_err(Status::from)?;
         fence.check().map_err(|_| Status::StaleEpoch)?;
         out.write(register_request(owner, host, plan, None)?);
         Ok(())
@@ -388,6 +464,38 @@ mod tests {
                 0
             );
             assert_eq!(recovery_request, 0);
+            recovery_request = 99;
+            assert_ne!(
+                kl_save_as_prepare_detached_recovery(
+                    0,
+                    scope,
+                    std::ptr::null(),
+                    std::ptr::null(),
+                    std::ptr::null(),
+                    0,
+                    std::ptr::null(),
+                    0,
+                    0,
+                    &mut recovery_request
+                ),
+                0
+            );
+            assert_eq!(recovery_request, 0);
+            assert_ne!(
+                kl_save_as_prepare_detached_recovery(
+                    0,
+                    scope,
+                    std::ptr::null(),
+                    std::ptr::null(),
+                    std::ptr::null(),
+                    0,
+                    std::ptr::null(),
+                    0,
+                    0,
+                    std::ptr::null_mut()
+                ),
+                0
+            );
             assert_ne!(
                 kl_save_as_prepare_recovery(
                     0,

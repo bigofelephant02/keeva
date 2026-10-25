@@ -342,6 +342,14 @@ uint32_t kl_save_as_prepare_recovery(uint64_t host, uint64_t source, KlLocalScop
     uint32_t flags, uint64_t *out);
 /* Bind one new destination after authentication, before create. No file
  * mutation. Cancel request on complete accessor failure; do not reuse it. */
+/* Fresh-authenticated private recovery when the original cannot be opened.
+ * Requires no live source/session in this host. Reads no original and grants
+ * no overwrite/session authority. Exact draft fingerprint, empty-on-failure,
+ * bounded authentication and lock/shutdown/cancel contracts remain unchanged. */
+uint32_t kl_save_as_prepare_detached_recovery(uint64_t host, KlLocalScope recovery,
+    const uint8_t *source_id32, const uint8_t *expected_fingerprint32,
+    const uint8_t *password, size_t password_len, const uint8_t *keyfile, size_t keyfile_len,
+    uint32_t credential_flags, uint64_t *out_request);
 uint32_t kl_save_as_set_destination(uint64_t host, uint64_t request, KlLocalScope destination,
     const uint8_t *name, size_t name_len);
 uint32_t kl_save_as_create(uint64_t host, uint64_t request, KlLocalScope destination);

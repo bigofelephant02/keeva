@@ -211,6 +211,40 @@ private func history(_ host: UInt64,_ token: KlSessionToken,_ id: String) throws
         try check(try Data(contentsOf:lockedFile)==copied)
         try check(!FileManager.default.fileExists(atPath:root.appendingPathComponent("late-recovery.kdbx").path))
         try check(try NativeLocalWriteBinding.inspectRecovery(sourceID:lockedIdentity,observed:copied,access:workspace.recoveryAccess,capability:workspace.recovery).disposition==0)
+        // The original is physically absent. A detached private-record request
+        // must not invent an original snapshot, editing session or write binding.
+        try check(kl_host_lock_all(otherHost)==KL_OK)
+        let missingFile=root.appendingPathComponent("missing-source.kdbx")
+        try original.write(to:missingFile,options:.withoutOverwriting)
+        let missingSource=try source(otherHost,original)
+        let missingToken=try NativeLocalWriteBinding.unlockSource(host:otherHost,source:missingSource,password:p,keyfile:k)
+        let missingIdentity=try workspace.sourceIdentity(forVaultAt:missingFile)
+        let missing=try NativeLocalWriteBinding(host:otherHost,token:missingToken,name:missingFile.lastPathComponent,sourceID:missingIdentity,vaultAccess:access,vault:grant,recoveryAccess:workspace.recoveryAccess,recovery:workspace.recovery)
+        try missing.edit(entry:id,fields:edits("Save As edit","synthetic preserved change",true))
+        let staleMissing=try NativeLocalWriteBinding.observeRecoveryForRetirement(sourceID:missingIdentity,access:workspace.recoveryAccess,capability:workspace.recovery)
+        try missing.edit(entry:id,fields:edits("After Save As","synthetic continued edit",false))
+        try check(kl_host_lock_all(otherHost)==KL_OK)
+        try FileManager.default.removeItem(at:missingFile)
+        let missingObservation=try NativeLocalWriteBinding.observeRecoveryForRetirement(sourceID:missingIdentity,access:workspace.recoveryAccess,capability:workspace.recovery)
+        do { _=try NativeRecoverySaveAsRequest.prepare(host:otherHost,source:nil,observation:staleMissing,password:p,keyfile:k,recoveryAccess:workspace.recoveryAccess,recovery:workspace.recovery); throw Failed.invariant(#line) }
+        catch let error as NativeCoreFailure { try check(error.status==KL_CONFLICT) }
+        do { _=try NativeRecoverySaveAsRequest.prepare(host:otherHost,source:nil,observation:missingObservation,password:wrongPassword,keyfile:wrongKey,recoveryAccess:workspace.recoveryAccess,recovery:workspace.recovery); throw Failed.invariant(#line) }
+        catch let error as NativeCoreFailure { try check(error.status==KL_AUTHENTICATION_FAILED) }
+        let canceledMissing=try NativeRecoverySaveAsRequest.prepare(host:otherHost,source:nil,observation:missingObservation,password:p,keyfile:k,recoveryAccess:workspace.recoveryAccess,recovery:workspace.recovery)
+        canceledMissing.cancel()
+        do { _=try canceledMissing.destination(access:access,capability:grant,name:"canceled-missing.kdbx"); throw Failed.invariant(#line) }
+        catch let error as NativeCoreFailure { try check(error.status==KL_INVALID_HANDLE) }
+        let lateMissing=try NativeRecoverySaveAsRequest.prepare(host:otherHost,source:nil,observation:missingObservation,password:p,keyfile:k,recoveryAccess:workspace.recoveryAccess,recovery:workspace.recovery)
+        try check(kl_host_lock_all(otherHost)==KL_OK)
+        do { _=try lateMissing.destination(access:access,capability:grant,name:"late-missing.kdbx"); throw Failed.invariant(#line) }
+        catch let error as NativeCoreFailure { try check(error.status==KL_STALE_EPOCH) }
+        let detached=try NativeRecoverySaveAsRequest.prepare(host:otherHost,source:nil,observation:missingObservation,password:p,keyfile:k,recoveryAccess:workspace.recoveryAccess,recovery:workspace.recovery)
+        let missingCopy=try detached.destination(access:access,capability:grant,name:"detached-copy.kdbx")
+        try missingCopy.create();try missingCopy.finish(recoveryAccess:workspace.recoveryAccess,recovery:workspace.recovery)
+        try check(!FileManager.default.fileExists(atPath:missingFile.path))
+        try check(!FileManager.default.fileExists(atPath:root.appendingPathComponent("late-missing.kdbx").path))
+        try check(!FileManager.default.fileExists(atPath:root.appendingPathComponent("canceled-missing.kdbx").path))
+        try check(try NativeLocalWriteBinding.inspectRecovery(sourceID:missingIdentity,observed:original,access:workspace.recoveryAccess,capability:workspace.recovery).disposition==0)
         print("PASS: ordinary Save As from current dirty session, cancellation, original retention and continued editing")
     }
 }

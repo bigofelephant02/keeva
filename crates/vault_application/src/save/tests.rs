@@ -841,6 +841,7 @@ mod recovery_copy {
         atomic::{AtomicUsize, Ordering},
         mpsc,
     };
+    use std::time::Duration;
     type DecodeGate = (mpsc::Sender<()>, Arc<(Mutex<bool>, Condvar)>);
     struct CopyCodec {
         calls: Arc<AtomicUsize>,
@@ -903,6 +904,164 @@ mod recovery_copy {
         UnlockCredentials {
             password: Some("synthetic-latest"),
             keyfile: None,
+        }
+    }
+    #[test]
+    fn detached_recovery_needs_no_source_or_session_and_retains_exact_ciphertext() {
+        let host = isolated_host();
+        let blob = blob();
+        let codec = decoder();
+        let plan = host
+            .prepare_detached_recovery_save_as(
+                &codec,
+                blob.source(),
+                &blob,
+                blob.fingerprint(),
+                fresh(),
+            )
+            .unwrap();
+        assert_eq!(codec.calls.load(Ordering::SeqCst), 1);
+        let snapshot = host.host_snapshot().unwrap();
+        assert!(snapshot.sources.is_empty() && snapshot.sessions.is_empty());
+        assert!(host.state().unwrap().saves.bindings.is_empty());
+        assert_eq!(host.save_as_candidate(&plan).unwrap(), blob.encrypted());
+        assert_eq!(host.finish_save_as(&plan).err(), Some(CoreError::Conflict));
+        let publication = host.begin_save_as(&plan, 42).unwrap();
+        let observed = EncryptedSnapshot {
+            bytes: publication.encrypted().to_vec(),
+            version: StorageVersion(1),
+        };
+        publication.complete(Some(observed)).unwrap();
+        assert!(host.finish_save_as(&plan).unwrap().unwrap().matches(&blob));
+        assert!(host.save_as_candidate(&plan).is_err());
+    }
+    #[test]
+    fn detached_recovery_refuses_stale_wrong_auth_busy_host_and_budget_before_decode() {
+        let host = isolated_host();
+        let blob = blob();
+        let codec = decoder();
+        assert_eq!(
+            host.prepare_detached_recovery_save_as(&codec, blob.source(), &blob, [0; 32], fresh())
+                .err(),
+            Some(CoreError::Conflict)
+        );
+        assert_eq!(codec.calls.load(Ordering::SeqCst), 0);
+        assert_eq!(
+            host.prepare_detached_recovery_save_as(
+                &codec,
+                blob.source(),
+                &blob,
+                blob.fingerprint(),
+                UnlockCredentials {
+                    password: Some("synthetic-wrong"),
+                    keyfile: None
+                }
+            )
+            .err(),
+            Some(CoreError::AuthenticationFailed)
+        );
+        let occupied = isolated_host();
+        let source = occupied.source_create().unwrap();
+        let untouched = decoder();
+        assert_eq!(
+            occupied
+                .prepare_detached_recovery_save_as(
+                    &untouched,
+                    blob.source(),
+                    &blob,
+                    blob.fingerprint(),
+                    fresh()
+                )
+                .err(),
+            Some(CoreError::Conflict)
+        );
+        assert_eq!(untouched.calls.load(Ordering::SeqCst), 0);
+        occupied.source_revoke(source).unwrap();
+        let tiny = CoreHost {
+            plan_budget: Arc::new(crate::byte_budget::ByteBudget::new(16)),
+            ..CoreHost::default()
+        };
+        assert_eq!(
+            tiny.prepare_detached_recovery_save_as(
+                &untouched,
+                blob.source(),
+                &blob,
+                blob.fingerprint(),
+                fresh()
+            )
+            .err(),
+            Some(CoreError::ResourceLimit)
+        );
+        assert_eq!(untouched.calls.load(Ordering::SeqCst), 0);
+    }
+    #[test]
+    fn detached_recovery_authentication_late_result_is_revoked_without_waiting() {
+        for action in 0..3 {
+            let host = Arc::new(isolated_host());
+            let blob = blob();
+            let (entered, notified) = mpsc::channel();
+            let resume = Arc::new((Mutex::new(false), Condvar::new()));
+            let codec = CopyCodec {
+                calls: Arc::new(AtomicUsize::new(0)),
+                gate: Some((entered, resume.clone())),
+            };
+            let worker_host = host.clone();
+            let worker = std::thread::spawn(move || {
+                worker_host
+                    .prepare_detached_recovery_save_as(
+                        &codec,
+                        blob.source(),
+                        &blob,
+                        blob.fingerprint(),
+                        fresh(),
+                    )
+                    .err()
+            });
+            notified.recv_timeout(Duration::from_secs(5)).unwrap();
+            let lifecycle = host.clone();
+            let (finished, done) = mpsc::channel();
+            let controller = std::thread::spawn(move || {
+                match action {
+                    0 => lifecycle.lock_all().unwrap(),
+                    1 => lifecycle.shutdown(),
+                    _ => {
+                        lifecycle.source_create().unwrap();
+                    }
+                }
+                finished.send(()).unwrap();
+            });
+            let immediate = done.recv_timeout(Duration::from_secs(5)).is_ok();
+            *resume.0.lock().unwrap() = true;
+            resume.1.notify_all();
+            assert!(immediate);
+            controller.join().unwrap();
+            assert!(worker.join().unwrap().is_some());
+        }
+    }
+    #[test]
+    fn detached_recovery_ready_candidate_is_revoked_by_cancel_lock_and_host_reuse() {
+        for action in 0..3 {
+            let host = isolated_host();
+            let blob = blob();
+            let plan = host
+                .prepare_detached_recovery_save_as(
+                    &decoder(),
+                    blob.source(),
+                    &blob,
+                    blob.fingerprint(),
+                    fresh(),
+                )
+                .unwrap();
+            match action {
+                0 => host.cancel_save_as(&plan).unwrap(),
+                1 => host.lock_all().unwrap(),
+                _ => {
+                    host.source_create().unwrap();
+                }
+            }
+            assert!(host.save_as_candidate(&plan).is_err());
+            assert!(host.begin_save_as(&plan, 42).is_err());
+            assert!(host.finish_save_as(&plan).is_err());
         }
     }
     #[test]

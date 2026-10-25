@@ -22,6 +22,7 @@ pub struct SaveAsPlan {
 enum SaveAsOrigin {
     Session(SessionToken),
     Recovery(CopiedRecovery),
+    DetachedRecovery(CopiedRecovery),
 }
 struct EncoderPermit<'a>(&'a CoreHost);
 
@@ -68,7 +69,9 @@ impl CoreHost {
                 state.saves.invalidate_session(token.handle);
                 proof
             }
-            SaveAsOrigin::Recovery(proof) => Some((proof.source, proof.candidate)),
+            SaveAsOrigin::Recovery(proof) | SaveAsOrigin::DetachedRecovery(proof) => {
+                Some((proof.source, proof.candidate))
+            }
         };
         plan.canceled
             .store(true, std::sync::atomic::Ordering::SeqCst);
@@ -110,26 +113,72 @@ impl CoreHost {
         expected_fingerprint: [u8; 32],
         credentials: crate::UnlockCredentials<'_>,
     ) -> Result<SaveAsPlan, CoreError> {
+        self.prepare_recovery_copy(
+            codec,
+            Some(source),
+            id,
+            blob,
+            expected_fingerprint,
+            credentials,
+        )
+    }
+
+    /// Recover a private draft when the original file cannot be opened. This
+    /// exclusive host has no source or session and can only create a new copy.
+    /// Authentication grants no original-file read or overwrite authority.
+    pub fn prepare_detached_recovery_save_as(
+        &self,
+        codec: &dyn crate::VaultCodec,
+        id: save::RecoveryId,
+        blob: &save::RecoveryBlob,
+        expected_fingerprint: [u8; 32],
+        credentials: crate::UnlockCredentials<'_>,
+    ) -> Result<SaveAsPlan, CoreError> {
+        self.prepare_recovery_copy(codec, None, id, blob, expected_fingerprint, credentials)
+    }
+
+    fn check_detached_recovery_host(state: &crate::HostState) -> Result<(), CoreError> {
+        if !state.sources.is_empty() || !state.sessions.is_empty() {
+            return Err(CoreError::Conflict);
+        }
+        Ok(())
+    }
+
+    fn prepare_recovery_copy(
+        &self,
+        codec: &dyn crate::VaultCodec,
+        source: Option<u64>,
+        id: save::RecoveryId,
+        blob: &save::RecoveryBlob,
+        expected_fingerprint: [u8; 32],
+        credentials: crate::UnlockCredentials<'_>,
+    ) -> Result<SaveAsPlan, CoreError> {
         if blob.source() != id || blob.fingerprint() != expected_fingerprint {
             return Err(CoreError::Conflict);
         }
         let permit = self.begin_unlock()?;
-        let (epoch, host_stream, reservation) = {
+        let (source_epoch, host_stream, reservation) = {
             let state = self.state()?;
             if state.generation != permit.generation {
                 return Err(CoreError::StaleEpoch);
             }
-            let epoch = state
-                .sources
-                .get(&source)
-                .ok_or(CoreError::InvalidHandle)?
-                .epoch;
-            Self::check_recovery_copy_source(&state, source, epoch)?;
+            let source_epoch = if let Some(source) = source {
+                let epoch = state
+                    .sources
+                    .get(&source)
+                    .ok_or(CoreError::InvalidHandle)?
+                    .epoch;
+                Self::check_recovery_copy_source(&state, source, epoch)?;
+                Some((source, epoch))
+            } else {
+                Self::check_detached_recovery_host(&state)?;
+                None
+            };
             let reservation = self
                 .plan_budget
                 .reserve(MAX_SNAPSHOT_BYTES + std::mem::size_of::<SaveAsPlan>())
                 .map_err(|_| CoreError::ResourceLimit)?;
-            (epoch, state.journal.stream, reservation)
+            (source_epoch, state.journal.stream, reservation)
         };
         {
             let model = codec.unlock_with_credentials(blob.encrypted(), credentials)?;
@@ -142,15 +191,22 @@ impl CoreHost {
             return Err(CoreError::ResourceLimit);
         }
         let mut plan = SaveAsPlan {
-            origin: SaveAsOrigin::Recovery(CopiedRecovery {
-                source: id,
-                candidate: blob.candidate(),
-                revision: blob.revision(),
-            }),
+            origin: {
+                let proof = CopiedRecovery {
+                    source: id,
+                    candidate: blob.candidate(),
+                    revision: blob.revision(),
+                };
+                if source.is_some() {
+                    SaveAsOrigin::Recovery(proof)
+                } else {
+                    SaveAsOrigin::DetachedRecovery(proof)
+                }
+            },
             host_stream,
             generation: permit.generation,
             revision: blob.revision(),
-            source_epoch: Some((source, epoch)),
+            source_epoch,
             encrypted,
             _reservation: reservation,
             canceled: std::sync::atomic::AtomicBool::new(false),
@@ -756,6 +812,12 @@ impl CoreHost {
             SaveAsOrigin::Recovery(_) => {
                 let (id, epoch) = plan.source_epoch.ok_or(CoreError::InvalidHandle)?;
                 Self::check_recovery_copy_source(state, id, epoch)?;
+            }
+            SaveAsOrigin::DetachedRecovery(_) => {
+                if plan.source_epoch.is_some() {
+                    return Err(CoreError::InvalidHandle);
+                }
+                Self::check_detached_recovery_host(state)?;
             }
         }
         if !plan._reservation.covers(
