@@ -50,6 +50,7 @@ final class CoreBridge {
         }
     }
     private struct UnlockPayload { let token: KlSessionToken; let editable: Bool; let local: NativeLocalWriteBinding? }
+    private struct SavedPayload { let state: KlLocalState; let bookmark: Data? }
     private var generation: UInt64 = 0
     private var screenLockObserver: NSObjectProtocol?
     private var sleepObserver: NSObjectProtocol?
@@ -953,7 +954,44 @@ final class CoreBridge {
                   local.acceptsSession(handle: handle, epoch: epoch) else {
                 result(FlutterError(code: "stale", message: "操作已失效，请重新解锁密码库", details: nil)); return
             }
-            work(result) { try local.save(); return self.editingState(try local.state()) }
+            // Atomic replacement changes the file object referenced by a read
+            // bookmark. Renew it under the already selected directory grant;
+            // never reinterpret a stale file bookmark or widen read authority.
+            let workspace = self.workspace, identity = sourceID, url = vaultURL
+            let writes = writeAccess, grant = writeCapability
+            work(result, publish: { payload in
+                guard let saved = payload as? SavedPayload else { throw FileAccessFailure.unavailable }
+                if let bookmark = saved.bookmark { self.readBookmark = bookmark }
+                return self.editingState(saved.state)
+            }) {
+                try local.save()
+                let state = try local.state()
+                var fresh: Data?
+                if state.revision == state.saved_revision, state.phase < 5,
+                   let workspace, let identity, let url, let writes, let grant {
+                    // Recents are optional. A metadata failure must not report
+                    // an already committed vault save as failed.
+                    fresh = try? writes.withDirectory(grant) { lease in try lease.withDescriptor { _ in
+                        guard let previous = try workspace.location(sourceID: identity),
+                              previous.location.filename == url.lastPathComponent,
+                              try workspace.sourceIdentity(forVaultAt: url) == identity else {
+                            throw FileAccessFailure.conflict
+                        }
+                        // Discard URL resource caches for the replaced inode.
+                        let currentURL = URL(fileURLWithPath: url.path)
+                        let bookmark = try SecurityScopedBookmarks.bookmarkForReadSelection(currentURL)
+                        let resolved = try SecurityScopedBookmarks().resolve(bookmark)
+                        guard !resolved.stale, resolved.url.standardizedFileURL == url.standardizedFileURL else {
+                            throw FileAccessFailure.staleBookmark
+                        }
+                        try workspace.rememberSelection(.init(sourceID: identity, filename: url.lastPathComponent,
+                            readBookmark: bookmark, writeDirectoryBookmark: previous.location.writeDirectoryBookmark,
+                            lastOpened: previous.location.lastOpened), replacing: previous.version)
+                        return bookmark
+                    } }
+                }
+                return SavedPayload(state: state, bookmark: fresh)
+            }
         case "editingState":
             do { result(try local.map { self.editingState(try $0.state()) } ?? ["dirty":false,"authorized":false]) }
             catch { result(failure(error)) }
