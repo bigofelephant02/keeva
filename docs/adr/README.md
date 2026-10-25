@@ -66,3 +66,5 @@
 | [067](067-private-recovery-readonly-fallback.md) | 私有恢复元数据不可用时明确选择文件只读降级与实际权限故障验证 |
 
 | [068](068-detached-private-recovery-copy.md) | 无原文件source的重新认证恢复副本、空host撤销与独立120快照验证 |
+
+| [069](069-recovery-browser-and-detached-product-flow.md) | 保留修改列表、无原文件产品恢复与独立实际沙盒完整流程 |

@@ -1,0 +1,228 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune/main.dart';
+import 'package:keeplune/recovery_picker.dart';
+
+import 'editing_test.dart' show SyntheticCore;
+
+class RecoveryCore extends SyntheticCore {
+  int selected = 0;
+  Completer<Object?>? listing, selection;
+  @override
+  Future<Object?> handle(MethodCall call) async {
+    if (call.method == 'recoveryDrafts') {
+      if (listing != null) return listing!.future;
+      return {
+        'items': [
+          {
+            'id': 'synthetic-draft',
+            'name': 'retained.kdbx',
+            'unavailable': false,
+          },
+        ],
+      };
+    }
+    if (call.method == 'openRecovery') {
+      selected++;
+      expect((call.arguments as Map)['id'], 'synthetic-draft');
+      if (selection != null) return selection!.future;
+      expectedSource = 'detached-source';
+      return {
+        'name': 'retained.kdbx',
+        'selection': expectedSource,
+        'recovery': 4,
+      };
+    }
+    return super.handle(call);
+  }
+}
+
+Future<void> setup(WidgetTester tester, RecoveryCore core) async {
+  tester.view.physicalSize = const Size(900, 640);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .setMockMethodCallHandler(coreChannel, core.handle);
+  addTearDown(
+    () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(coreChannel, null),
+  );
+  await tester.pumpWidget(const KeepluneApp());
+  await tester.pumpAndSettle();
+  await tester.ensureVisible(find.byKey(const Key('recover-drafts')));
+  await tester.tap(find.byKey(const Key('recover-drafts')));
+  await tester.pumpAndSettle();
+}
+
+Future<void> lock(WidgetTester tester) async {
+  await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .handlePlatformMessage(
+        coreChannel.name,
+        const StandardMethodCodec().encodeMethodCall(
+          const MethodCall('locked'),
+        ),
+        (_) {},
+      );
+  await tester.pumpAndSettle();
+}
+
+Future<void> authenticateRecovery(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('recovery-item-0')));
+  await tester.pumpAndSettle();
+  expect(find.text('恢复保留的修改'), findsOneWidget);
+  await tester.enterText(find.byKey(const Key('password')), 'synthetic-only');
+  await tester.tap(find.byKey(const Key('unlock')));
+  await tester.pumpAndSettle();
+  expect(find.text('放弃修改'), findsNothing);
+  expect(find.text('恢复修改'), findsNothing);
+  await tester.tap(find.text('保留修改另存'));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets(
+    'detached recovery authenticates and creates a locked copy without original authorization or unlock',
+    (tester) async {
+      final core = RecoveryCore();
+      await setup(tester, core);
+      await authenticateRecovery(tester);
+      expect(core.selected, 1);
+      expect(core.recoveryPreparations, 1);
+      expect(core.recoveryCopies, 1);
+      expect(core.authorizations, 0);
+      expect(core.unlocks, 0);
+      expect(find.text('copy.kdbx'), findsWidgets);
+      expect(find.text('副本已保存，请解锁后继续使用。'), findsOneWidget);
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('password')))
+            .controller!
+            .text,
+        isEmpty,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets(
+    'wrong recovery credentials leave the record selected and never choose a target',
+    (tester) async {
+      final core = RecoveryCore()..failRecoveryAuthentication = true;
+      await setup(tester, core);
+      await authenticateRecovery(tester);
+      expect(core.recoveryCopies, 0);
+      expect(core.authorizations, 0);
+      expect(core.unlocks, 0);
+      expect(find.text('密码或密钥文件不正确'), findsOneWidget);
+      expect(find.text('验证并恢复'), findsOneWidget);
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('password')))
+            .controller!
+            .text,
+        isEmpty,
+      );
+    },
+  );
+  testWidgets(
+    'lock dismisses a loading recovery list and ignores its late reply',
+    (tester) async {
+      final core = RecoveryCore()..listing = Completer<Object?>();
+      // Avoid waiting for an intentional loading spinner to settle.
+      tester.view.physicalSize = const Size(1120, 760);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(coreChannel, core.handle);
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(coreChannel, null),
+      );
+      await tester.pumpWidget(const KeepluneApp());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('recover-drafts')));
+      await tester.pump();
+      await lock(tester);
+      core.listing!.complete({
+        'items': [
+          {'id': 'synthetic-draft', 'name': 'late.kdbx'},
+        ],
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('late.kdbx'), findsNothing);
+      expect(find.byType(RecoveryPicker), findsNothing);
+      expect(core.selected, 0);
+    },
+  );
+  testWidgets(
+    'locking during recovery selection rejects the late library view',
+    (tester) async {
+      final core = RecoveryCore()..selection = Completer<Object?>();
+      await setup(tester, core);
+      await tester.tap(find.byKey(const Key('recovery-item-0')));
+      await tester.pump();
+      await lock(tester);
+      core.selection!.complete({
+        'name': 'late.kdbx',
+        'selection': 'late',
+        'recovery': 4,
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('late.kdbx'), findsNothing);
+      expect(find.byKey(const Key('password')), findsNothing);
+      expect(core.recoveryPreparations, 0);
+    },
+  );
+  testWidgets(
+    'recovery pagination retries the failed page and preserves back navigation',
+    (tester) async {
+      final offsets = <int>[];
+      var fail = true;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => showDialog<String>(
+                  context: context,
+                  builder: (_) => RecoveryPicker(
+                    load: (offset) async {
+                      offsets.add(offset);
+                      if (offset == 20 && fail)
+                        throw PlatformException(
+                          code: 'unavailable',
+                          message: '暂时无法读取',
+                        );
+                      return {
+                        'items': <Map<String, dynamic>>[],
+                        if (offset == 0) 'next': 20,
+                      };
+                    },
+                  ),
+                ),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('继续查找'));
+      await tester.pumpAndSettle();
+      expect(find.text('暂时无法读取'), findsOneWidget);
+      fail = false;
+      await tester.tap(find.text('重试'));
+      await tester.pumpAndSettle();
+      expect(offsets, [0, 20, 20]);
+      await tester.tap(find.text('上一页'));
+      await tester.pumpAndSettle();
+      expect(offsets, [0, 20, 20, 0]);
+      expect(tester.takeException(), isNull);
+    },
+  );
+}

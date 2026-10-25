@@ -11,6 +11,7 @@ import 'attachments_dialog.dart';
 import 'credentials_dialog.dart';
 import 'preferences_dialog.dart';
 import 'help_dialog.dart';
+import 'recovery_picker.dart';
 
 const coreChannel = MethodChannel('dev.keeplune/core');
 void main() => runApp(const KeepluneApp());
@@ -147,6 +148,10 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       }
       if (call.method == 'settingsRequested') {
         await showPreferences();
+        return null;
+      }
+      if (call.method == 'recoveryRequested') {
+        await showRecoveries();
         return null;
       }
       if (call.method == 'helpRequested') {
@@ -376,6 +381,57 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       });
   }
 
+  Future<void> showRecoveries() async {
+    if (busy || editing || leaving || !await mayLeave() || !mounted) return;
+    final started = operation, selection = sourceSelection;
+    setState(() {
+      editing = true;
+    });
+    final id = await showDialog<String>(
+      context: context,
+      builder: (context) {
+        editorContext = context;
+        return RecoveryPicker(
+          load: (offset) => coreChannel.invokeMapMethod<String, dynamic>(
+            'recoveryDrafts',
+            {'selection': selection, 'offset': offset},
+          ),
+        );
+      },
+    );
+    if (!mounted || started != operation) return;
+    editorContext = null;
+    setState(() {
+      editing = false;
+    });
+    if (id == null) return;
+    final request = ++operation;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final opened = await coreChannel.invokeMapMethod<String, dynamic>(
+        'openRecovery',
+        {'selection': selection, 'id': id},
+      );
+      if (!mounted || request != operation || opened == null) return;
+      setState(() {
+        clearView();
+        name = opened['name'] as String?;
+        sourceSelection = opened['selection'] as String?;
+        recovery = opened['recovery'] as int? ?? 0;
+      });
+    } on PlatformException catch (e) {
+      if (mounted && request == operation) setState(() => failure(e));
+    } finally {
+      if (mounted && request == operation)
+        setState(() {
+          busy = false;
+        });
+    }
+  }
+
   Future<void> loadRecentVaults() async {
     final request = ++recentRequest;
     try {
@@ -500,7 +556,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     final opened = operation;
     bool restore = false, preserveCopy = false;
     String? copyTicket;
-    if (recovery == 1 || recovery == 3) {
+    if (recovery == 1 || recovery == 3 || recovery == 4) {
       final ticket = await coreChannel.invokeMethod<String>('prepareDiscard', {
         'selection': sourceSelection,
       });
@@ -512,7 +568,9 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
           return AlertDialog(
             title: const Text('发现未保存的修改'),
             content: Text(
-              recovery == 3
+              recovery == 4
+                  ? '这份修改可以恢复到新密码库。请使用最后一次设置的主密码和密钥文件验证。原文件不会被打开或替换。'
+                  : recovery == 3
                   ? '原文件已改变。可以使用最后一次设置的主密码和密钥文件验证保留的修改，再另存为新密码库；也可以放弃修改并打开当前文件。'
                   : '上次修改已安全保留。恢复时请使用最后一次设置的主密码和密钥文件。是否恢复后继续？',
             ),
@@ -521,10 +579,11 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                 onPressed: () => Navigator.pop(context, 'cancel'),
                 child: const Text('取消'),
               ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, 'discard'),
-                child: const Text('放弃修改'),
-              ),
+              if (recovery != 4)
+                TextButton(
+                  onPressed: () => Navigator.pop(context, 'discard'),
+                  child: const Text('放弃修改'),
+                ),
               TextButton(
                 onPressed: () => Navigator.pop(context, 'copy'),
                 child: const Text('保留修改另存'),
@@ -2941,7 +3000,11 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                   ),
                                   const SizedBox(height: 20),
                                   Text(
-                                    name == null ? '你的密码，安心收好' : '解锁密码库',
+                                    name == null
+                                        ? '你的密码，安心收好'
+                                        : recovery == 4
+                                        ? '恢复保留的修改'
+                                        : '解锁密码库',
                                     style: Theme.of(context)
                                         .textTheme
                                         .headlineSmall,
@@ -2958,6 +3021,17 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                               : newVault,
                                           icon: const Icon(Icons.add),
                                           label: const Text('新建密码库'),
+                                        ),
+                                        const SizedBox(height: 12),
+                                        TextButton.icon(
+                                          key: const Key('recover-drafts'),
+                                          onPressed: busy || editing
+                                              ? null
+                                              : showRecoveries,
+                                          icon: const Icon(
+                                            Icons.restore_outlined,
+                                          ),
+                                          label: const Text('恢复未保存的修改'),
                                         ),
                                       ],
                                     )
@@ -3039,7 +3113,13 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                       child: FilledButton(
                                         key: const Key('unlock'),
                                         onPressed: busy ? null : unlock,
-                                        child: Text(busy ? '正在解锁…' : '解锁'),
+                                        child: Text(
+                                          busy
+                                              ? '正在验证…'
+                                              : recovery == 4
+                                              ? '验证并恢复'
+                                              : '解锁',
+                                        ),
                                       ),
                                     ),
                                   ],

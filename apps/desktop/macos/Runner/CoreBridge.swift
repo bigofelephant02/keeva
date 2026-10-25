@@ -11,6 +11,8 @@ final class CoreBridge {
     private var access: NativeFileAccess?
     private var binding: NativeReadSourceBinding?
     private var workspace: NativeRecoveryWorkspace?
+    private var detachedRecoveryName: String?
+    private var recoveryListing: [Data: String] = [:]
     private var sourceID: Data?
     private var selectionID: String?
     private var vaultURL: URL?
@@ -37,6 +39,8 @@ final class CoreBridge {
     private var savingAs: NativeSaveAsBinding?
     private var saveAsLocation: NewLocation?
     private var savedCopyBookmark: Data?
+    private struct RecoveryListItem { let id: Data; let name: String; let unavailable: Bool }
+    private struct RecoveryPage { let items: [RecoveryListItem]; let next: Int? }
     private struct OpenPayload {
         let workspace: NativeRecoveryWorkspace?
         let id: Data?
@@ -148,6 +152,7 @@ final class CoreBridge {
     private func reset() {
         generation += 1
         interfaceBlocked = false
+        detachedRecoveryName = nil; recoveryListing = [:]
         editableToken = nil; activeSession = nil
         pendingRecoveryCopy?.cancel(); pendingRecoveryCopy = nil
         savingAs?.cancel(); savingAs = nil
@@ -443,11 +448,11 @@ final class CoreBridge {
     }
 
     private func chooseSaveAsLocation() throws -> NewLocation? {
-        guard let original = vaultURL else { throw FileAccessFailure.invalidGrant }
+        guard let filename = vaultURL?.lastPathComponent ?? detachedRecoveryName else { throw FileAccessFailure.invalidGrant }
         let started = generation
         let panel = NSSavePanel(); panel.title = "密码库另存为"; panel.canCreateDirectories = true
         panel.message = "保存当前内容到新文件。原文件保持不变，现有文件不会被覆盖。"
-        panel.nameFieldStringValue = original.deletingPathExtension().lastPathComponent + " 副本.kdbx"
+        panel.nameFieldStringValue = (filename as NSString).deletingPathExtension + " 副本.kdbx"
         guard panel.runModal() == .OK, let url = panel.url else { return nil }
         guard started == generation else { throw FileAccessFailure.revoked }
         let directory = NSOpenPanel(); directory.title = "允许保存密码库"
@@ -462,11 +467,11 @@ final class CoreBridge {
     }
     private func prepareRecoveryCopy(_ args: [String: Any], _ result: @escaping FlutterResult) {
         guard args["selection"] as? String == selectionID, let choice = discardChoice,
-              args["ticket"] as? String == choice.ticket, let source = binding, let workspace,
-              local == nil, savingAs == nil, pendingRecoveryCopy == nil else {
+              args["ticket"] as? String == choice.ticket, let workspace,
+              (binding != nil || detachedRecoveryName != nil), local == nil, savingAs == nil, pendingRecoveryCopy == nil else {
             result(FlutterError(code: "stale", message: "恢复选择已失效，请重新打开密码库", details: nil)); return
         }
-        let chosenKey = keyfile
+        let chosenKey = keyfile, source = binding?.source
         work(result, publish: { payload in
             guard let request = payload as? NativeRecoverySaveAsRequest else { throw FileAccessFailure.unavailable }
             self.pendingRecoveryCopy = request
@@ -479,7 +484,7 @@ final class CoreBridge {
                 password?.resetBytes(in: 0..<passwordSize); key?.resetBytes(in: 0..<keySize)
             }
             if let chosenKey { key = try chosenKey.access.read(chosenKey.capability).bytes }
-            return try NativeRecoverySaveAsRequest.prepare(host: self.host, source: source.source, observation: choice.observation,
+            return try NativeRecoverySaveAsRequest.prepare(host: self.host, source: source, observation: choice.observation,
                 password: password, keyfile: key, recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
         }
     }
@@ -750,6 +755,46 @@ final class CoreBridge {
                 return location
             }
 
+        case "recoveryDrafts":
+            guard args["selection"] as? String == selectionID, let offset = args["offset"] as? Int else {
+                result(FlutterError(code: "stale", message: "请重新打开恢复列表", details: nil)); return
+            }
+            work(result, publish: { payload in
+                guard let page = payload as? RecoveryPage else { throw FileAccessFailure.unavailable }
+                self.recoveryListing = Dictionary(uniqueKeysWithValues: page.items.map { ($0.id, $0.name) })
+                var response: [String: Any] = ["items": page.items.map { ["id": $0.id.base64EncodedString(), "name": $0.name, "unavailable": $0.unavailable] as [String: Any] }]
+                if let next = page.next { response["next"] = next }
+                return response
+            }) {
+                let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
+                let page = try workspace.recoveryCandidatePage(offset: offset)
+                var items: [RecoveryListItem] = []
+                for candidate in page.items {
+                    do {
+                        _ = try NativeLocalWriteBinding.observeRecoveryForRetirement(sourceID: candidate.sourceID, access: workspace.recoveryAccess, capability: workspace.recovery)
+                        items.append(RecoveryListItem(id: candidate.sourceID, name: candidate.filename, unavailable: false))
+                    } catch let error as NativeCoreFailure where error.status == KL_NOT_FOUND { continue }
+                    catch { items.append(RecoveryListItem(id: candidate.sourceID, name: candidate.filename, unavailable: true)) }
+                }
+                return RecoveryPage(items: items, next: page.next)
+            }
+        case "openRecovery":
+            guard args["selection"] as? String == selectionID, let encoded = args["id"] as? String, encoded.utf8.count <= 64,
+                  let id = Data(base64Encoded: encoded), let name = recoveryListing[id] else {
+                result(FlutterError(code: "stale", message: "恢复列表已改变，请重新选择", details: nil)); return
+            }
+            reset()
+            let selection = UUID().uuidString; selectionID = selection
+            channel?.invokeMethod("sourceChanging", arguments: selection)
+            work(result, publish: { payload in
+                guard let workspace = payload as? NativeRecoveryWorkspace else { throw FileAccessFailure.unavailable }
+                self.workspace = workspace; self.sourceID = id; self.detachedRecoveryName = name
+                return ["name": name, "selection": selection, "recovery": 4]
+            }) {
+                let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
+                _ = try NativeLocalWriteBinding.observeRecoveryForRetirement(sourceID: id, access: workspace.recoveryAccess, capability: workspace.recovery)
+                return workspace
+            }
         case "prepareRecoveryCopy": prepareRecoveryCopy(args, result)
         case "saveRecoveryCopy": saveRecoveryCopy(args, result)
         case "saveAs": saveAs(args, result)
@@ -780,8 +825,10 @@ final class CoreBridge {
         case "clearCreationKeyfile": creationKeyfile?.access.shutdown(); creationKeyfile = nil; result(nil)
         case "selectKeyfile":
             do {
+                let started = generation
                 let panel = NSOpenPanel(); panel.canChooseDirectories = false; panel.allowsMultipleSelection = false
                 guard panel.runModal() == .OK, let url = panel.url else { result(nil); return }
+                guard started == generation else { throw FileAccessFailure.revoked }
                 let access = NativeFileAccess()
                 let grant = try access.openBookmark(SecurityScopedBookmarks.bookmarkForReadSelection(url))
                 keyfile?.access.shutdown(); keyfile = (access, grant)

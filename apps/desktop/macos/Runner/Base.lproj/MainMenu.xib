@@ -84,6 +84,11 @@
                                     <action selector="openVault:" target="Voe-Tx-rLC" id="KFA-00-001" />
                                 </connections>
                             </menuItem>
+                            <menuItem title="恢复未保存的修改…" id="KFI-00-010A">
+                                <connections>
+                                    <action selector="recoverDrafts:" target="Voe-Tx-rLC" id="KFA-00-010A" />
+                                </connections>
+                            </menuItem>
                             <menuItem title="保存" keyEquivalent="s" id="KFI-00-002">
                                 <connections>
                                     <action selector="saveVault:" target="Voe-Tx-rLC" id="KFA-00-002" />

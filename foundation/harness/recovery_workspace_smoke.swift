@@ -73,6 +73,25 @@ struct RecoveryWorkspaceSmoke {
             try store.clearRecentLocations()
             try check(store.recentLocations().isEmpty && store.location(sourceID: identity)?.location == refreshed)
             try check(Data(contentsOf: draftMarker) == Data([7, 9, 11]))
+            var candidateIDs = Set<Data>(), offset = 0
+            repeat {
+                let page = try store.recoveryCandidatePage(offset: offset, limit: 3)
+                try check(page.items.count <= 3)
+                candidateIDs.formUnion(page.items.map { $0.sourceID })
+                guard let next = page.next else { break }
+                try check(next > offset); offset = next
+            } while true
+            try check(candidateIDs.contains(identity) && candidateIDs.count == 13)
+            try refuses { _ = try store.recoveryCandidatePage(offset: -1) }
+            try refuses { _ = try store.recoveryCandidatePage(offset: 0, limit: 21) }
+            let orphan = Data(repeating: 77, count: 32)
+            let orphanName = "recovery-" + orphan.map { String(format: "%02x", $0) }.joined() + ".klr"
+            let orphanURL = root.appendingPathComponent(appID + "/Recovery/" + orphanName)
+            try Data([1]).write(to: orphanURL); try check(chmod(orphanURL.path, 0o600) == 0)
+            let orphanCandidate = try store.recoveryCandidatePage(offset: 0).items.first { $0.sourceID == orphan }
+            try check(orphanCandidate?.filename == "未命名密码库")
+            // This is locator discovery only, not a claim that dummy bytes are a draft.
+            try FileManager.default.removeItem(at: orphanURL)
             updated = try store.rememberSelection(refreshed, replacing: updated.version)
             let recentPath = root.appendingPathComponent(appID + "/Sources/recent.index")
             let validRecent = try Data(contentsOf: recentPath)
