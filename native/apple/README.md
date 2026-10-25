@@ -173,3 +173,15 @@ the durable encrypted recovery record; failures do not publish a partial model.
 No field values are needed by the UI or mutation payload. Field removal is
 recoverable by restoring the entry's historical version; it is not a purge of
 historical secrets. The C layout and local extension version are unchanged.
+
+## Interactive field limits
+
+`FieldInputLimits.swift` validates entry creation and field edits before the
+formal local bridge accepts them: names at most 4096 UTF-8 bytes and values at
+most 8192. The header publishes these transport bounds without changing ABI
+layout or version. Rust's current/history field readers retain the same 8192
+byte limit; oversized imported values stay intact in storage and history.
+The bridge returns an actionable field-specific error without logging content.
+Neither history restoration nor unrelated mutation commands are narrowed by
+this UI policy. All results still use the existing generation/epoch revocation
+gate; a failed input check cannot advance the business revision.

@@ -3275,10 +3275,14 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                               title: Text(
                                                 entry['title'] as String? ??
                                                     '受保护的标题',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
                                               ),
                                               subtitle: Text(
                                                 entry['username'] as String? ??
                                                     '受保护的用户名',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
                                               ),
                                               onTap: () => selectEntry(entry),
                                             );

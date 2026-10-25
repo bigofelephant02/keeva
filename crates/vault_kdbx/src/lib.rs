@@ -436,7 +436,7 @@ impl VaultDocument for KdbxDocument {
     fn history_value(&self, id: &str, index: u64, field: &str) -> Result<String, CoreError> {
         let entry = history::selected(self, id, index)?;
         let value = entry.fields.get(field).ok_or(CoreError::NotFound)?.get();
-        if value.len() > 8192 {
+        if value.len() > vault_domain::MAX_INTERACTIVE_FIELD_BYTES {
             return Err(CoreError::ResourceLimit);
         }
         Ok(value.clone())
@@ -447,7 +447,7 @@ impl VaultDocument for KdbxDocument {
     fn field_value(&self, id: &str, field: &str) -> Result<String, CoreError> {
         let entry = self.selected_entry(id)?;
         let value = entry.fields.get(field).ok_or(CoreError::NotFound)?.get();
-        if value.len() > 8192 {
+        if value.len() > vault_domain::MAX_INTERACTIVE_FIELD_BYTES {
             return Err(CoreError::ResourceLimit);
         }
         Ok(value.clone())

@@ -37,6 +37,9 @@ enum { KL_CREDENTIAL_PASSWORD = 1, KL_CREDENTIAL_KEY_FILE = 2 };
 
 typedef struct { uint64_t handle; uint64_t epoch; } KlSessionToken;
 typedef struct { uint64_t epoch; uint32_t unlocked; uint32_t reserved; } KlSessionStatus;
+/* Interactive field transport limits. Larger stored fields remain preserved;
+ * UI adapters must reject new inputs beyond these bounds, never truncate them. */
+enum { KL_FIELD_VALUE_MAX_UTF8_BYTES = 8192, KL_FIELD_NAME_MAX_UTF8_BYTES = 4096 };
 
 /* V6 selected-entry metadata/explicit field value and whole-document search.
  * Detail/field JSON <=64 KiB, search <=2 MiB; UTF-8, no partial output.

@@ -431,6 +431,43 @@ mod tests {
         doc
     }
     #[test]
+    fn interactive_field_limits_refuse_without_truncating_stored_values() {
+        let mut document = document();
+        let limit = vault_domain::MAX_INTERACTIVE_FIELD_BYTES;
+        let entry_id = {
+            let mut root = document.database.root_mut();
+            let mut entry = root.add_entry();
+            entry.set_protected("At limit", "x".repeat(limit));
+            entry.set_protected("Over limit", "x".repeat(limit + 1));
+            entry.id()
+        };
+        document.order.push(entry_id);
+        let actual = document_charge(&document).unwrap();
+        document
+            ._resident
+            .grow(actual.saturating_sub(document._resident.charged()))
+            .unwrap();
+        let id = entry_id.uuid().to_string();
+        assert_eq!(document.field_value(&id, "At limit").unwrap().len(), limit);
+        assert_eq!(
+            document.field_value(&id, "Over limit"),
+            Err(CoreError::ResourceLimit)
+        );
+        let bytes = session_codec::encode(&document).unwrap();
+        let reopened = document
+            .session_key
+            .as_ref()
+            .unwrap()
+            .decode(&bytes)
+            .unwrap();
+        let entry = reopened.selected_entry(&id).unwrap();
+        assert_eq!(
+            entry.fields.get("Over limit").unwrap().get().len(),
+            limit + 1
+        );
+        assert!(entry.fields.get("Over limit").unwrap().is_protected());
+    }
+    #[test]
     fn removing_custom_field_preserves_history_protection_and_original_model() {
         let mut document = document();
         let entry_id = {

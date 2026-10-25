@@ -1,6 +1,10 @@
 //! Transport-independent errors and deliberately limited UI projections.
 #![forbid(unsafe_code)]
 
+/// Maximum UTF-8 bytes in an interactive field-value response. Stored fields
+/// may be larger; readers reject oversized values without truncating them.
+pub const MAX_INTERACTIVE_FIELD_BYTES: usize = 8192;
+
 use serde::Serialize;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -100,6 +100,10 @@ def main() -> None:
             "-o", str(work / "website-link"))
         run(str(work / "website-link"), timeout=8)
         run("swiftc", "-swift-version", "6", "-warnings-as-errors", "-parse-as-library",
+            str(ROOT / "native/apple/FieldInputLimits.swift"), str(ROOT / "foundation/harness/field_input_limits_smoke.swift"),
+            "-I", include, "-o", str(work / "field-input-limits"))
+        run(str(work / "field-input-limits"), timeout=8)
+        run("swiftc", "-swift-version", "6", "-warnings-as-errors", "-parse-as-library",
             str(ROOT / "native/apple/FileAccess.swift"), str(ROOT / "native/apple/ProtectedClipboard.swift"),
             str(ROOT / "foundation/harness/protected_clipboard_smoke.swift"), "-o", str(work / "clipboard"))
         run(str(work / "clipboard"), timeout=45)

@@ -119,6 +119,16 @@ final class CoreBridge {
     private func systemLock() { reset(); channel?.invokeMethod("locked", arguments: nil) }
 
     private func failure(_ error: Error) -> FlutterError {
+        if let error = error as? NativeFieldInputFailure {
+            let message: String
+            switch error {
+            case .nameTooLong: message = "字段名称太长，请缩短名称后重试"
+            case .valueTooLong: message = "字段内容太长，请精简后再应用。输入内容已保留，没有被截断。"
+            case .invalidInput: message = "无法识别字段内容，请重新打开编辑器后重试"
+            case .displayTooLarge: message = "此字段超出当前显示大小限制，内容没有被截断。请使用其他客户端查看或精简后重试。"
+            }
+            return FlutterError(code: "field_limit", message: message, details: nil)
+        }
         if let error = error as? NativeWebsiteFailure {
             let message: String
             switch error {
@@ -639,9 +649,11 @@ final class CoreBridge {
 
     private func fieldJSON(_ token: KlSessionToken, _ args: [String: Any]) throws -> String {
         let id = Array((args["id"] as? String ?? "").utf8), field = Array((args["field"] as? String ?? "").utf8)
-        return try id.withUnsafeBufferPointer { identity in try field.withUnsafeBufferPointer { name in
+        do { return try id.withUnsafeBufferPointer { identity in try field.withUnsafeBufferPointer { name in
             try self.json { kl_entry_field(self.host, token, identity.baseAddress, identity.count, name.baseAddress, name.count, $0, $1, $2) }
-        } }
+        } } } catch let error as NativeCoreFailure where error.status == KL_RESOURCE_LIMIT {
+            throw NativeFieldInputFailure.displayTooLarge
+        }
     }
 
     private func attachmentSessionIsCurrent(_ handle: UInt64, _ epoch: UInt64) -> Bool {
@@ -875,6 +887,7 @@ final class CoreBridge {
             }) {
                 let text: String
                 do { text = try self.fieldJSON(token, ["id": id, "field": "URL"]) }
+                catch NativeFieldInputFailure.displayTooLarge { throw NativeWebsiteFailure.tooLong }
                 catch let error as NativeCoreFailure where error.status == KL_RESOURCE_LIMIT { throw NativeWebsiteFailure.tooLong }
                 guard let object = try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any],
                       object["epoch"] as? UInt64 == epoch, let revision = object["revision"] as? UInt64,
@@ -927,7 +940,11 @@ final class CoreBridge {
                             guard let index = args["index"] as? UInt64, let revision = args["revision"] as? UInt64 else { throw NativeCoreFailure(status: UInt32(KL_INVALID_ARGUMENT)) }
                             if call.method == "historyDetail" { return try self.json { kl_history_detail(self.host, token, entry.baseAddress, entry.count, index, revision, $0,$1,$2) } }
                             let field = Array((args["field"] as? String ?? "").utf8)
-                            return try field.withUnsafeBufferPointer { key in try self.json { kl_history_field(self.host, token, entry.baseAddress, entry.count, index, revision, key.baseAddress, key.count, $0,$1,$2) } }
+                            do {
+                                return try field.withUnsafeBufferPointer { key in try self.json { kl_history_field(self.host, token, entry.baseAddress, entry.count, index, revision, key.baseAddress, key.count, $0,$1,$2) } }
+                            } catch let failure as NativeCoreFailure where failure.status == UInt32(KL_RESOURCE_LIMIT) {
+                                throw NativeFieldInputFailure.displayTooLarge
+                            }
                         }
                     }
                     let id = Array((args["id"] as? String ?? "").utf8)
@@ -977,16 +994,27 @@ final class CoreBridge {
         case "edit":
             guard let local, let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
                   local.acceptsSession(handle: handle, epoch: epoch),
-                  let entry = args["id"] as? String, let fields = args["fields"] as? String,
-                  fields.utf8.count <= 5 * 1024 * 1024 else { result(FlutterError(code: "authorization", message: "请先授权编辑此密码库", details: nil)); return }
-            work(result) { try local.edit(entry: entry, fields: Data(fields.utf8)); return self.editingState(try local.state()) }
+                  let entry = args["id"] as? String, let fields = args["fields"] as? String else { result(FlutterError(code: "authorization", message: "请先授权编辑此密码库", details: nil)); return }
+            guard fields.utf8.count <= 5 * 1024 * 1024 else { result(failure(NativeFieldInputFailure.valueTooLong)); return }
+            work(result) {
+                let input = Data(fields.utf8)
+                try NativeFieldInputLimits.validate(input)
+                try local.edit(entry: entry, fields: input)
+                return self.editingState(try local.state())
+            }
         case "mutate":
             guard let local, let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
                   local.acceptsSession(handle: handle, epoch: epoch),
-                  let json = args["mutation"] as? String, json.utf8.count <= 5 * 1024 * 1024 else {
+                  let json = args["mutation"] as? String else {
                 result(FlutterError(code: "authorization", message: "请先授权编辑此密码库", details: nil)); return
             }
-            work(result) { try local.mutate(Data(json.utf8)); return self.editingState(try local.state()) }
+            guard json.utf8.count <= 5 * 1024 * 1024 else { result(failure(NativeFieldInputFailure.valueTooLong)); return }
+            work(result) {
+                let input = Data(json.utf8)
+                try NativeFieldInputLimits.validateMutation(input)
+                try local.mutate(input)
+                return self.editingState(try local.state())
+            }
         case "save":
             guard let local, let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
                   local.acceptsSession(handle: handle, epoch: epoch) else {
