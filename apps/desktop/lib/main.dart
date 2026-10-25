@@ -83,7 +83,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   Timer? timer, searchTimer;
   final Map<String, Timer> revealTimers = {};
   final Map<String, int> fieldRequests = {};
-  String? name, error, keyfile, selected, sourceSelection;
+  String? name, error, keyfile, selected, sourceSelection, sourceNotice;
   int recovery = 0;
   int groupTotal = 0, groupRequest = 0;
   String? selectedGroup;
@@ -246,6 +246,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     dirty = false;
     authorized = false;
     recovery = 0;
+    sourceNotice = null;
     entries = [];
     total = 0;
     offset = 0;
@@ -459,6 +460,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
             name = result['name'] as String?;
             sourceSelection = result['selection'] as String?;
             recovery = result['recovery'] as int? ?? 0;
+            sourceNotice = result['readOnlyNotice'] as String?;
           }
         });
     } on PlatformException catch (e) {
@@ -557,6 +559,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
             name = reopened['name'] as String?;
             sourceSelection = reopened['selection'] as String?;
             recovery = reopened['recovery'] as int? ?? 0;
+            sourceNotice = reopened['readOnlyNotice'] as String?;
           });
           ScaffoldMessenger.of(context)
               .showSnackBar(const SnackBar(content: Text('已放弃修改，请解锁当前文件。')));
@@ -914,6 +917,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
           name = reopened['name'] as String?;
           sourceSelection = reopened['selection'] as String?;
           recovery = reopened['recovery'] as int? ?? 0;
+          sourceNotice = reopened['readOnlyNotice'] as String?;
         });
       } on PlatformException catch (e) {
         if (mounted && started == operation) setState(() => failure(e));
@@ -957,6 +961,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
               name = result['name'] as String?;
               sourceSelection = result['selection'] as String?;
               recovery = result['recovery'] as int? ?? 0;
+              sourceNotice = result['readOnlyNotice'] as String?;
             });
             ScaffoldMessenger.of(context)
                 .showSnackBar(const SnackBar(content: Text('副本已保存，请解锁后继续使用。')));
@@ -2666,6 +2671,17 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
           ),
           body: Column(
             children: [
+              if (sourceNotice != null)
+                MaterialBanner(
+                  key: const Key('read-only-notice'),
+                  content: Text(sourceNotice!),
+                  actions: [
+                    TextButton(
+                      onPressed: busy || editing ? null : () => open(),
+                      child: const Text('重新打开'),
+                    ),
+                  ],
+                ),
               if (error != null)
                 MaterialBanner(
                   key: const Key('error'),

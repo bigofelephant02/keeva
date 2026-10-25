@@ -62,3 +62,5 @@
 | [059](059-recoverable-credential-changes.md) | 可恢复主密码／密钥文件变更、最新凭据恢复及文件选择防锁库 |
 
 | [066](066-branding-and-mac-document-window.md) | 自有图标、欢迎标记、Mac文档窗口与部分实际GUI验证 |
+
+| [067](067-private-recovery-readonly-fallback.md) | 私有恢复元数据不可用时明确选择文件只读降级与实际权限故障验证 |

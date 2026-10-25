@@ -37,7 +37,14 @@ final class CoreBridge {
     private var savingAs: NativeSaveAsBinding?
     private var saveAsLocation: NewLocation?
     private var savedCopyBookmark: Data?
-    private struct OpenPayload { let workspace: NativeRecoveryWorkspace; let id: Data; let recovery: UInt32 }
+    private struct OpenPayload {
+        let workspace: NativeRecoveryWorkspace?
+        let id: Data?
+        let recovery: UInt32
+        var readOnlyNotice: String? {
+            workspace == nil ? "当前以只读方式打开，暂时无法检查此前未保存的修改。请检查本机存储空间与权限，然后重新打开以恢复编辑。" : nil
+        }
+    }
     private struct UnlockPayload { let token: KlSessionToken; let editable: Bool; let local: NativeLocalWriteBinding? }
     private var generation: UInt64 = 0
     private var screenLockObserver: NSObjectProtocol?
@@ -223,18 +230,29 @@ final class CoreBridge {
             work(result, publish: { payload in
                 guard let value = payload as? OpenPayload else { throw FileAccessFailure.unavailable }
                 self.workspace = value.workspace; self.sourceID = value.id
-                return ["name": url.lastPathComponent, "recovery": value.recovery, "selection": selection]
+                var opened: [String: Any] = ["name": url.lastPathComponent, "recovery": value.recovery, "selection": selection]
+                if let notice = value.readOnlyNotice { opened["readOnlyNotice"] = notice }
+                return opened
             }) {
                 _ = try source.refresh()
-                let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
-                let id = try workspace.sourceIdentity(forVaultAt: url)
-                if let expectedSource, expectedSource != id { throw FileAccessFailure.conflict }
-                let previous = try workspace.location(sourceID: id)
-                try workspace.rememberSelection(.init(sourceID: id, filename: url.lastPathComponent, readBookmark: bookmark,
-                    writeDirectoryBookmark: selectedWrites?.bookmark.storedData() ?? previous?.location.writeDirectoryBookmark, lastOpened: Date()), replacing: previous?.version)
-                let observation = try NativeLocalWriteBinding.inspectRecovery(sourceID: id, observed: fileAccess.read(capability).bytes,
-                    access: workspace.recoveryAccess, capability: workspace.recovery)
-                return OpenPayload(workspace: workspace, id: id, recovery: observation.disposition)
+                // File errors stay file errors. Only app-private metadata may
+                // degrade an explicit selection to the ordinary reader.
+                let observed = try fileAccess.read(capability).bytes
+                do {
+                    let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
+                    let id = try workspace.sourceIdentity(forVaultAt: url)
+                    if let expectedSource, expectedSource != id { throw FileAccessFailure.conflict }
+                    let previous = try workspace.location(sourceID: id)
+                    try workspace.rememberSelection(.init(sourceID: id, filename: url.lastPathComponent, readBookmark: bookmark,
+                        writeDirectoryBookmark: selectedWrites?.bookmark.storedData() ?? previous?.location.writeDirectoryBookmark, lastOpened: Date()), replacing: previous?.version)
+                    let observation = try NativeLocalWriteBinding.inspectRecovery(sourceID: id, observed: observed,
+                        access: workspace.recoveryAccess, capability: workspace.recovery)
+                    return OpenPayload(workspace: workspace, id: id, recovery: observation.disposition)
+                } catch {
+                    // A recent-item identity check must never be bypassed.
+                    if expectedSource != nil { throw error }
+                    return OpenPayload(workspace: nil, id: nil, recovery: 0)
+                }
             }
         } catch { result(failure(error)) }
     }
@@ -937,6 +955,10 @@ final class CoreBridge {
                 defer {
                     if keyData != nil { keyData!.resetBytes(in: 0..<keyData!.count) }
                     if secret != nil { secret!.resetBytes(in: 0..<secret!.count) }
+                }
+                if recovery == nil || id == nil {
+                    guard !restoring else { throw FileAccessFailure.unavailable }
+                    return UnlockPayload(token: try source.unlock(password: secret, keyfile: keyData), editable: false, local: nil)
                 }
                 if restoring {
                     guard let recovery, let id, let url, let write, let writes else { throw FileAccessFailure.permissionDenied }
