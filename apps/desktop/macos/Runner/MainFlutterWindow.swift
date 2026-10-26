@@ -1,7 +1,14 @@
 import Cocoa
 import FlutterMacOS
 
-class MainFlutterWindow: NSWindow {
+private enum VaultToolbarItem {
+  static let sidebar = NSToolbarItem.Identifier("dev.keeplune.toolbar.sidebar")
+  static let search = NSToolbarItem.Identifier("dev.keeplune.toolbar.search")
+  static let entry = NSToolbarItem.Identifier("dev.keeplune.toolbar.entry")
+  static let lock = NSToolbarItem.Identifier("dev.keeplune.toolbar.lock")
+}
+
+class MainFlutterWindow: NSWindow, NSToolbarDelegate, NSToolbarItemValidation {
   private var core: CoreBridge?
   private var secureInputs: NativeSecureInputFactory?
   var secureInputEditor: NSTextView? { secureInputs?.editor(in: self) }
@@ -20,14 +27,61 @@ class MainFlutterWindow: NSWindow {
     if title != desiredTitle { title = desiredTitle }
     let dirty = core?.hasDirtyEdits ?? false
     if isDocumentEdited != dirty { isDocumentEdited = dirty }
+    toolbar?.validateVisibleItems()
   }
   var canUseCommands: Bool { core?.canUseCommands ?? false }
   var canSearch: Bool { core?.canSearch ?? false }
   var canSaveAs: Bool { core?.canSaveAs ?? false }
+  var canCreateEntry: Bool { canUseCommands && canSaveAs }
   var hasDirtyEdits: Bool { core?.hasDirtyEdits ?? false }
   func requestEditingCommand(_ name: String) { core?.requestEditingCommand(name) }
   func requestAction(_ name: String) { core?.requestAction(name) }
   func lockVault() { core?.lockNow() }
+  @objc private func toggleSidebar(_ sender: Any?) { requestAction("toggleSidebarRequested") }
+  @objc private func findInVault(_ sender: Any?) { requestAction("findRequested") }
+  @objc private func newEntry(_ sender: Any?) { requestAction("newEntryRequested") }
+  @objc private func lockFromToolbar(_ sender: Any?) { lockVault() }
+  func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+    [.toggleSidebar, VaultToolbarItem.sidebar, .flexibleSpace, VaultToolbarItem.search,
+     VaultToolbarItem.entry, VaultToolbarItem.lock]
+  }
+  func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+    [VaultToolbarItem.sidebar, .flexibleSpace, VaultToolbarItem.search,
+     VaultToolbarItem.entry, VaultToolbarItem.lock]
+  }
+  func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier identifier: NSToolbarItem.Identifier,
+               willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
+    let item = NSToolbarItem(itemIdentifier: identifier)
+    switch identifier {
+    case VaultToolbarItem.sidebar:
+      item.label = "侧边栏"; item.toolTip = "显示或隐藏侧边栏"
+      item.image = NSImage(systemSymbolName: "sidebar.left", accessibilityDescription: item.label)
+      item.action = #selector(toggleSidebar(_:))
+    case VaultToolbarItem.search:
+      item.label = "搜索"; item.toolTip = "搜索当前密码库 (⌘F)"
+      item.image = NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: item.label)
+      item.action = #selector(findInVault(_:))
+    case VaultToolbarItem.entry:
+      item.label = "新建条目"; item.toolTip = "新建条目 (⌘N)"
+      item.image = NSImage(systemSymbolName: "plus", accessibilityDescription: item.label)
+      item.action = #selector(newEntry(_:))
+    case VaultToolbarItem.lock:
+      item.label = "锁定"; item.toolTip = "锁定密码库 (⌘L)"
+      item.image = NSImage(systemSymbolName: "lock", accessibilityDescription: item.label)
+      item.action = #selector(lockFromToolbar(_:))
+    default: return nil
+    }
+    item.target = self
+    return item
+  }
+  func validateToolbarItem(_ item: NSToolbarItem) -> Bool {
+    guard canUseCommands else { return false }
+    switch item.itemIdentifier {
+    case VaultToolbarItem.sidebar, VaultToolbarItem.search, VaultToolbarItem.lock: return canSearch
+    case VaultToolbarItem.entry: return canCreateEntry
+    default: return false
+    }
+  }
   override func performKeyEquivalent(with event: NSEvent) -> Bool {
     // Flutter's revealed text editor can consume the menu equivalent before
     // the application menu sees it. Lock must also work inside that editor.
@@ -73,6 +127,12 @@ class MainFlutterWindow: NSWindow {
       setContentSize(NSSize(width: max(content.width, 900), height: max(content.height, 640)))
     }
     setFrameAutosaveName("KeepluneMainWindow")
+    let nativeToolbar = NSToolbar(identifier: "dev.keeplune.main")
+    nativeToolbar.delegate = self
+    nativeToolbar.displayMode = .iconOnly
+    nativeToolbar.allowsUserCustomization = false
+    toolbarStyle = .unified
+    toolbar = nativeToolbar
     let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.updateDocumentPresentation() }
     RunLoop.main.add(timer, forMode: .common); presentationTimer = timer
     updateDocumentPresentation()

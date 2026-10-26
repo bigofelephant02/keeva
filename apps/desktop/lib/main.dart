@@ -89,7 +89,13 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   Timer? timer, searchTimer;
   final Map<String, Timer> revealTimers = {};
   final Map<String, int> fieldRequests = {};
-  String? name, vaultName, error, keyfile, selected, sourceSelection, sourceNotice;
+  String? name,
+      vaultName,
+      error,
+      keyfile,
+      selected,
+      sourceSelection,
+      sourceNotice;
   int recovery = 0;
   int groupTotal = 0, groupRequest = 0;
   String? selectedGroup;
@@ -107,6 +113,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   List<TextEditingController> structureControllers = [];
   List<TextEditingController> historyControllers = [];
   bool dirty = false, authorized = false, editing = false, leaving = false;
+  bool sidebarVisible = true;
   bool creatingVault = false;
   String? reportedInterfaceState;
   TextEditingController? editorController, editorNameController;
@@ -201,6 +208,23 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       }
       if (call.method == 'findRequested') {
         focusSearch();
+        return null;
+      }
+      if (call.method == 'newEntryRequested') {
+        if (token != null &&
+            token?['editable'] == true &&
+            !busy &&
+            !editing &&
+            !leaving &&
+            !recycledGroup) {
+          unawaited(createItem('create_entry'));
+        }
+        return null;
+      }
+      if (call.method == 'toggleSidebarRequested') {
+        if (mounted && token != null && !busy && !editing && !leaving) {
+          setState(() => sidebarVisible = !sidebarVisible);
+        }
         return null;
       }
       if (call.method == 'requestClose') return await mayLeave();
@@ -2962,6 +2986,20 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
           unawaited(showPreferences());
         },
         const SingleActivator(LogicalKeyboardKey.keyN, meta: true): () {
+          if (token != null &&
+              token?['editable'] == true &&
+              !busy &&
+              !editing &&
+              !leaving &&
+              !recycledGroup) {
+            unawaited(createItem('create_entry'));
+          }
+        },
+        const SingleActivator(
+          LogicalKeyboardKey.keyN,
+          meta: true,
+          shift: true,
+        ): () {
           unawaited(newVault());
         },
         const SingleActivator(
@@ -3091,162 +3129,176 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                 child: unlocked
                     ? Row(
                         children: [
-                          SizedBox(
-                            width: 190,
-                            child: Padding(
-                              padding: const EdgeInsets.all(20),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    '密码库',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleMedium,
-                                  ),
-                                  const SizedBox(height: 20),
-                                  ListTile(
-                                    contentPadding: EdgeInsets.zero,
-                                    selected: selectedGroup == null,
-                                    leading: const Icon(Icons.key_outlined),
-                                    title: const Text('全部条目'),
-                                    onTap: () => chooseGroup(null),
-                                  ),
-                                  Expanded(
-                                    child: ListView(
-                                      children: [
-                                        for (final group in groups)
-                                          ListTile(
-                                            key: ValueKey(
-                                              'group-${group['id']}',
-                                            ),
-                                            dense: true,
-                                            selected:
-                                                selectedGroup == group['id'],
-                                            contentPadding: EdgeInsets.only(
-                                              left:
-                                                  ((group['depth'] as int?) ??
-                                                          0)
-                                                      .clamp(0, 5) *
-                                                  8.0,
-                                            ),
-                                            leading: Icon(
-                                              group['recycle_bin'] == true
-                                                  ? Icons.delete_outline
-                                                  : Icons.folder_outlined,
-                                              size: 18,
-                                            ),
-                                            title: Text(
-                                              (group['name'] as String).isEmpty
-                                                  ? '密码库'
-                                                  : group['name'] as String,
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                            onTap: () => chooseGroup(
-                                              group['id'] as String,
-                                            ),
-                                            trailing: token?['editable'] == true
-                                                ? PopupMenuButton<String>(
-                                                    tooltip: '分组操作',
-                                                    icon: const Icon(
-                                                      Icons.more_vert,
-                                                      semanticLabel: '分组操作',
-                                                    ),
-                                                    enabled: !busy && !editing,
-                                                    itemBuilder: (_) => [
-                                                      const PopupMenuItem(
-                                                        value: 'rename',
-                                                        child: Text('重命名'),
+                          if (sidebarVisible)
+                            SizedBox(
+                              width: 190,
+                              child: Padding(
+                                padding: const EdgeInsets.all(20),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '密码库',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleMedium,
+                                    ),
+                                    const SizedBox(height: 20),
+                                    ListTile(
+                                      contentPadding: EdgeInsets.zero,
+                                      selected: selectedGroup == null,
+                                      leading: const Icon(Icons.key_outlined),
+                                      title: const Text('全部条目'),
+                                      onTap: () => chooseGroup(null),
+                                    ),
+                                    Expanded(
+                                      child: ListView(
+                                        children: [
+                                          for (final group in groups)
+                                            ListTile(
+                                              key: ValueKey(
+                                                'group-${group['id']}',
+                                              ),
+                                              dense: true,
+                                              selected:
+                                                  selectedGroup == group['id'],
+                                              contentPadding: EdgeInsets.only(
+                                                left:
+                                                    ((group['depth'] as int?) ??
+                                                            0)
+                                                        .clamp(0, 5) *
+                                                    8.0,
+                                              ),
+                                              leading: Icon(
+                                                group['recycle_bin'] == true
+                                                    ? Icons.delete_outline
+                                                    : Icons.folder_outlined,
+                                                size: 18,
+                                              ),
+                                              title: Text(
+                                                (group['name'] as String)
+                                                        .isEmpty
+                                                    ? '密码库'
+                                                    : group['name'] as String,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                              onTap: () => chooseGroup(
+                                                group['id'] as String,
+                                              ),
+                                              trailing:
+                                                  token?['editable'] == true
+                                                  ? PopupMenuButton<String>(
+                                                      tooltip: '分组操作',
+                                                      icon: const Icon(
+                                                        Icons.more_vert,
+                                                        semanticLabel: '分组操作',
                                                       ),
-                                                      if (group['parent'] !=
-                                                              null &&
-                                                          group['recycle_bin'] !=
-                                                              true)
+                                                      enabled:
+                                                          !busy && !editing,
+                                                      itemBuilder: (_) => [
                                                         const PopupMenuItem(
-                                                          value: 'move',
-                                                          child: Text('移动到…'),
+                                                          value: 'rename',
+                                                          child: Text('重命名'),
                                                         ),
-                                                      if (group['recycle_bin'] ==
-                                                          true)
-                                                        const PopupMenuItem(
-                                                          value: 'empty_recycle_bin',
-                                                          child: Text('清空回收站…'),
-                                                        )
-                                                      else if (group['parent'] !=
-                                                              null &&
-                                                          group['recycled'] ==
-                                                              true) ...[
-                                                        const PopupMenuItem(
-                                                          value:
-                                                              'restore_group',
-                                                          child: Text('恢复分组'),
-                                                        ),
-                                                        const PopupMenuItem(
-                                                          value: 'delete_group',
-                                                          child: Text('永久删除…'),
-                                                        ),
-                                                      ] else if (group['parent'] !=
-                                                          null)
-                                                        const PopupMenuItem(
-                                                          value: 'trash_group',
-                                                          child: Text('移入回收站'),
-                                                        ),
-                                                    ],
-                                                    onSelected: (action) =>
-                                                        action == 'move'
-                                                        ? moveItem(group: group)
-                                                        : action == 'rename'
-                                                        ? createItem(
-                                                            'rename_group',
-                                                            group: group,
-                                                          )
-                                                        : changeRecycle(
-                                                            action,
-                                                            group: group,
+                                                        if (group['parent'] !=
+                                                                null &&
+                                                            group['recycle_bin'] !=
+                                                                true)
+                                                          const PopupMenuItem(
+                                                            value: 'move',
+                                                            child: Text('移动到…'),
                                                           ),
-                                                    iconSize: 16,
-                                                  )
-                                                : null,
-                                            onLongPress:
-                                                token?['editable'] == true &&
-                                                    !busy
-                                                ? () => createItem(
-                                                    'rename_group',
-                                                    group: group,
-                                                  )
-                                                : null,
-                                          ),
-                                        if (groups.length < groupTotal)
-                                          TextButton(
-                                            onPressed: () =>
-                                                loadGroups(more: true),
-                                            child: const Text('更多分组'),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                  if (token?['editable'] == true)
-                                    TextButton.icon(
-                                      key: const Key('new-group'),
-                                      onPressed:
-                                          busy || editing || recycledGroup
-                                          ? null
-                                          : () => createItem('create_group'),
-                                      icon: const Icon(
-                                        Icons.create_new_folder_outlined,
+                                                        if (group['recycle_bin'] ==
+                                                            true)
+                                                          const PopupMenuItem(
+                                                            value: 'empty_recycle_bin',
+                                                            child: Text(
+                                                              '清空回收站…',
+                                                            ),
+                                                          )
+                                                        else if (group['parent'] !=
+                                                                null &&
+                                                            group['recycled'] ==
+                                                                true) ...[
+                                                          const PopupMenuItem(
+                                                            value:
+                                                                'restore_group',
+                                                            child: Text('恢复分组'),
+                                                          ),
+                                                          const PopupMenuItem(
+                                                            value:
+                                                                'delete_group',
+                                                            child: Text(
+                                                              '永久删除…',
+                                                            ),
+                                                          ),
+                                                        ] else if (group['parent'] !=
+                                                            null)
+                                                          const PopupMenuItem(
+                                                            value:
+                                                                'trash_group',
+                                                            child: Text(
+                                                              '移入回收站',
+                                                            ),
+                                                          ),
+                                                      ],
+                                                      onSelected: (action) =>
+                                                          action == 'move'
+                                                          ? moveItem(
+                                                              group: group,
+                                                            )
+                                                          : action == 'rename'
+                                                          ? createItem(
+                                                              'rename_group',
+                                                              group: group,
+                                                            )
+                                                          : changeRecycle(
+                                                              action,
+                                                              group: group,
+                                                            ),
+                                                      iconSize: 16,
+                                                    )
+                                                  : null,
+                                              onLongPress:
+                                                  token?['editable'] == true &&
+                                                      !busy
+                                                  ? () => createItem(
+                                                      'rename_group',
+                                                      group: group,
+                                                    )
+                                                  : null,
+                                            ),
+                                          if (groups.length < groupTotal)
+                                            TextButton(
+                                              onPressed: () =>
+                                                  loadGroups(more: true),
+                                              child: const Text('更多分组'),
+                                            ),
+                                        ],
                                       ),
-                                      label: const Text('新建分组'),
                                     ),
-                                  Text(
-                                    token?['editable'] == true
-                                        ? (dirty ? '未保存修改已安全保留' : '手动保存 · ⌘S')
-                                        : '此格式暂为只读',
-                                  ),
-                                ],
+                                    if (token?['editable'] == true)
+                                      TextButton.icon(
+                                        key: const Key('new-group'),
+                                        onPressed:
+                                            busy || editing || recycledGroup
+                                            ? null
+                                            : () => createItem('create_group'),
+                                        icon: const Icon(
+                                          Icons.create_new_folder_outlined,
+                                        ),
+                                        label: const Text('新建分组'),
+                                      ),
+                                    Text(
+                                      token?['editable'] == true
+                                          ? (dirty ? '未保存修改已安全保留' : '手动保存 · ⌘S')
+                                          : '此格式暂为只读',
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
-                          const VerticalDivider(width: 1),
+                          if (sidebarVisible) const VerticalDivider(width: 1),
                           SizedBox(
                             width: 340,
                             child: Column(

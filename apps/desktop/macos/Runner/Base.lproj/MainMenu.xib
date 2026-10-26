@@ -74,7 +74,12 @@
                     <modifierMask key="keyEquivalentModifierMask" />
                     <menu key="submenu" title="文件" id="KFL-00-002">
                         <items>
-                            <menuItem title="新建密码库…" keyEquivalent="n" id="KFI-00-006">
+                            <menuItem title="新建条目" keyEquivalent="n" id="KFI-V1-101">
+                                <connections>
+                                    <action selector="newEntry:" target="Voe-Tx-rLC" id="KFA-V1-101" />
+                                </connections>
+                            </menuItem>
+                            <menuItem title="新建密码库…" keyEquivalent="N" id="KFI-00-006">
                                 <connections>
                                     <action selector="newVault:" target="Voe-Tx-rLC" id="KFA-00-006" />
                                 </connections>

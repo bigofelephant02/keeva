@@ -8,6 +8,7 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
   @objc private func showHelp(_ sender: Any?) { vaultWindow?.requestAction("helpRequested") }
   @objc private func findVault(_ sender: Any?) { vaultWindow?.requestAction("findRequested") }
   @objc private func newVault(_ sender: Any?) { vaultWindow?.requestAction("newRequested") }
+  @objc private func newEntry(_ sender: Any?) { vaultWindow?.requestAction("newEntryRequested") }
   @objc private func recoverDrafts(_ sender: Any?) { vaultWindow?.requestAction("recoveryRequested") }
   @objc private func openVault(_ sender: Any?) { vaultWindow?.requestAction("openRequested") }
   @objc private func saveAsVault(_ sender: Any?) { vaultWindow?.requestAction("saveAsRequested") }
@@ -47,6 +48,7 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
     if menuItem.action == #selector(lockVault(_:)) { return vaultWindow != nil }
     guard vaultWindow?.canUseCommands == true else { return false }
     if menuItem.action == #selector(findVault(_:)) { return vaultWindow?.canSearch == true }
+    if menuItem.action == #selector(newEntry(_:)) { return vaultWindow?.canCreateEntry == true }
     if menuItem.action == #selector(saveAsVault(_:)) { return vaultWindow?.canSaveAs == true }
     if menuItem.action == #selector(saveVault(_:)) { return vaultWindow?.hasDirtyEdits == true && vaultWindow?.canSaveAs == true }
     return vaultWindow != nil

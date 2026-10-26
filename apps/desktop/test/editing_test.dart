@@ -520,6 +520,33 @@ Future<void> apply(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets(
+    'native toolbar routes sidebar and new entry through current session',
+    (tester) async {
+      final core = SyntheticCore();
+      await prepare(tester, core);
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      Future<void> native(String name) async {
+        await messenger.handlePlatformMessage(
+          coreChannel.name,
+          StandardMethodCodec().encodeMethodCall(MethodCall(name)),
+          (_) {},
+        );
+        await tester.pumpAndSettle();
+      }
+
+      expect(find.byKey(const Key('new-group')), findsOneWidget);
+      await native('toggleSidebarRequested');
+      expect(find.byKey(const Key('new-group')), findsNothing);
+      await native('toggleSidebarRequested');
+      expect(find.byKey(const Key('new-group')), findsOneWidget);
+      await native('newEntryRequested');
+      expect(find.byKey(const Key('new-Title')), findsOneWidget);
+      expect(core.mutations, 0);
+    },
+  );
+
   Future<void> chooseSaveAs(WidgetTester tester) async {
     await tester.tap(find.byTooltip('密码库操作'));
     await tester.pumpAndSettle();

@@ -15,10 +15,15 @@
 - 历史双上限切片：对当前库原有 `HistoryMaxItems`/`HistoryMaxSize` 按条目独立应用，`-1` 为无限制、`0` 禁用，未知负值拒绝编辑；快照容量按 KDBX XML 语义计入 UTF-8 字段/标签/自定义数据/Auto-Type、解码附件字节及 128 字节其他元数据估值，不用压缩文件大小。编辑后从最旧历史修剪，只回收因此成为孤儿的附件，原有共享或未引用的池成员保留。字段编辑、附件变更、历史恢复及既有标题编辑路径已接入；定向重开、禁用/无限制、无效值回滚及共享附件测试通过。`verify_history_compatibility.py` 使用 KeePassXC 创建带两条历史的 KDBX 4.1 合成库，Rust 编辑并加密写候选，KeePassXC 重开：数量上限 1 保留最新旧版，容量上限 1 字节清空历史，当前附件和库内参数均通过验证；原始报告 `target/v1-history-interop.json`。这不覆盖所有客户端的特殊值解释或历史参数变更 UI。
 - 历史修剪的临时大小数组与受影响附件引用集合已在编辑前预留预算。最后一次 `RUST_TEST_THREADS=1 cargo test -p vault_kdbx --features local-write --locked` 为 75 项通过，vendor 专项 18 项通过；新增跨客户端脚本在资源预留修正后复跑通过（`target/v1-history-interop-final.json`）。`KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml' python3 scripts/verify_foundation.py` 完整通过，日志 `target/v1-history-foundation-final2.log`。首次 Foundation 运行曾由新增标题编辑路径的 Clippy 嵌套条件警告中止，修正后全流程成功。合成验证不能代表真实用户库覆盖写资格。
 
+## 2026-10-27：阶段 B 原生工具栏切片
+
+- macOS 主窗口接入真正的 `NSToolbar`，提供侧边栏、搜索、新建条目与锁定动作；命令经既有 Native/Core 通道转到当前 Flutter 会话。搜索聚焦现有搜索框，未创建第二个搜索输入。文件菜单将 ⌘N 用于新建条目，⇧⌘N 用于新建密码库；无可编辑密码库时禁用条目动作。Flutter 可响应侧边栏显示切换，新建条目仍进入原有草稿确认流程。
+- `fvm flutter analyze --no-pub` 无问题，Flutter 全套 134 项通过。隔离 Release 构建成功，真实 macOS 辅助功能树显示四个原生工具栏按钮及文件菜单；启动页尚未打开密码库，按钮按预期禁用。隔离应用已正常退出、注销并移入废纸篓。本次没有完成已解锁状态的工具栏点击截图验收；三/二/一栏自适应、独立设置窗口与顶栏重复动作仍待处理，阶段 B 未完成。
+
 ## 后续任务与放行条件
 
 1. **A：兼容性门槛**。构造更完整的 KeePassXC 4.1 合成库，覆盖深层分组、Protected 字段、当前和历史附件、TOTP、标签、回收站与未知扩展；读、改、加密写、XC 重开后按结构和字节逐项比较。AES-KDF 已扩大有界准入并通过本机样本，仍需跨设备资源界限；历史双限已实现并完成定向独立验证，继续覆盖其他特殊取值和参数变更。未知数据始终拒绝危险写入，并完成适用的故障恢复验证。
-2. **B：macOS 宿主与 Shell**。已完成 Rust 认证库名到原生窗口/Flutter 顶栏的标题链路；继续原生 Toolbar、独立设置窗口与三/二/一栏窗口尺寸及截图验收。
+2. **B：macOS 宿主与 Shell**。已完成 Rust 认证库名到原生窗口/Flutter 顶栏的标题链路，以及原生工具栏基本路由；继续解锁态工具栏点击验收、去除顶栏重复动作、独立设置窗口与三/二/一栏窗口尺寸及截图验收。
 3. **C：单条目闭环**。引入 Riverpod 与类型化 FRB 边界，保持 Rust 为状态源；编辑草稿确认后一次安全持久化，失败保留草稿。再做 Protected、自定义字段、附件、历史和搜索。
 4. **D–G**。按交接文件完成内容组织、备份/冲突、TOTP/生成器、全 P0 矩阵与真实 macOS 操作。每项只按实际独立证据标记通过。
 
