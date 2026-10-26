@@ -3,6 +3,13 @@ import FlutterMacOS
 
 class MainFlutterWindow: NSWindow {
   private var core: CoreBridge?
+  private var secureInputs: NativeSecureInputFactory?
+  var secureInputEditor: NSTextView? { secureInputs?.editor(in: self) }
+  override func accessibilityChildren() -> [Any]? {
+    // This SDK does not merge AppKit platform-view accessibility into Flutter's
+    // semantics tree. Publish only our live secure controls through public AX.
+    (super.accessibilityChildren() ?? []) + (secureInputs?.accessibilityFields(in: self) ?? [])
+  }
   private var presentationTimer: Timer?
   deinit { presentationTimer?.invalidate() }
   private func updateDocumentPresentation() {
@@ -43,7 +50,11 @@ class MainFlutterWindow: NSWindow {
     self.setFrame(windowFrame, display: true)
 
     RegisterGeneratedPlugins(registry: flutterViewController)
-    core = CoreBridge(messenger: flutterViewController.engine.binaryMessenger)
+    let messenger = flutterViewController.engine.binaryMessenger
+    let inputs = NativeSecureInputFactory(messenger: messenger) { [weak self] in self?.core?.inputPrivacyContext }
+    secureInputs = inputs
+    flutterViewController.registrar(forPlugin: "KeepluneSecureInput").register(inputs, withId: "dev.keeplune/secure-input")
+    core = CoreBridge(messenger: messenger, revokeInputs: { [weak inputs] in inputs?.revokeAll() })
     contentMinSize = NSSize(width: 900, height: 640)
     if !setFrameUsingName("KeepluneMainWindow") { setContentSize(NSSize(width: 1120, height: 760)) }
     if let content = contentView?.frame.size, content.width < 900 || content.height < 640 {

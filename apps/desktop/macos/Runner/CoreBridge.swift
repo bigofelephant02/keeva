@@ -8,6 +8,8 @@ final class CoreBridge {
     private let host: UInt64
     private let queue = DispatchQueue(label: "dev.keeplune.core", qos: .userInitiated)
     private var channel: FlutterMethodChannel?
+    private let revokeInputs: () -> Void
+    var inputPrivacyContext: String { clipboardContext }
     private var access: NativeFileAccess?
     private var binding: NativeReadSourceBinding?
     private var workspace: NativeRecoveryWorkspace?
@@ -65,7 +67,8 @@ final class CoreBridge {
     private var clipboardContext = UUID().uuidString
     private func clearClipboard() { clipboard.clear() }
 
-    init(messenger: FlutterBinaryMessenger) {
+    init(messenger: FlutterBinaryMessenger, revokeInputs: @escaping () -> Void = {}) {
+        self.revokeInputs = revokeInputs
         var created: UInt64 = 0
         _ = kl_host_create(&created)
         host = created
@@ -88,6 +91,7 @@ final class CoreBridge {
         }
     }
     deinit {
+        revokeInputs()
         idleTimer?.invalidate()
         if let activityMonitor { NSEvent.removeMonitor(activityMonitor) }
         if let screenLockObserver { DistributedNotificationCenter.default().removeObserver(screenLockObserver) }
@@ -170,6 +174,7 @@ final class CoreBridge {
     private func reset() {
         generation += 1
         clipboardContext = UUID().uuidString
+        revokeInputs()
         channel?.invokeMethod("clipboardContextChanged", arguments: nil)
         interfaceBlocked = false
         detachedRecoveryName = nil; recoveryListing = [:]

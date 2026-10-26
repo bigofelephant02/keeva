@@ -72,3 +72,5 @@
 | [070](070-scoped-editor-clipboard-and-input-hints.md) | 统一编辑复制保护／输入配置；实际GUI及安全键盘输入仍待完成 |
 
 | [071](071-clipboard-common-runloop-expiration.md) | 嵌套事件循环到期清理、弱owner生命周期及实际复制验证进展 |
+
+| [087](087-native-secure-password-input.md) | 原生安全密码输入、上下文撤销与实际辅助功能隐私验证 |

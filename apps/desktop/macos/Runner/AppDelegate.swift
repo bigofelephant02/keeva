@@ -23,6 +23,10 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
   private var editingWindow: NSWindow? { NSApp.modalWindow ?? NSApp.keyWindow ?? NSApp.mainWindow ?? vaultWindow }
   private func routeEditing(_ name: String, native: Selector, sender: Any?) {
     if let window = editingWindow as? MainFlutterWindow {
+      if let editor = window.secureInputEditor {
+        if name == "selectAll" { NSApp.sendAction(native, to: editor, from: sender) }
+        return
+      }
       window.requestEditingCommand(name)
     } else { NSApp.sendAction(native, to: nil, from: sender) }
   }
@@ -32,6 +36,7 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
     if let selector = editingSelector(menuItem.action) {
       if let window = editingWindow as? MainFlutterWindow {
+        if window.secureInputEditor != nil { return selector == NSSelectorFromString("selectAll:") }
         guard let editor = window.firstResponder as? NSTextView else { return false }
         return selector == NSSelectorFromString("selectAll:") || editor.selectedRange().length > 0
       }

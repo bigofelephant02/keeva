@@ -104,6 +104,10 @@ def main() -> None:
             "-I", include, "-o", str(work / "field-input-limits"))
         run(str(work / "field-input-limits"), timeout=8)
         run("swiftc", "-swift-version", "6", "-warnings-as-errors", "-parse-as-library",
+            str(ROOT / "native/apple/SecureInputLifecycle.swift"), str(ROOT / "foundation/harness/secure_input_lifecycle_smoke.swift"),
+            "-o", str(work / "secure-input-lifecycle"))
+        run(str(work / "secure-input-lifecycle"), timeout=8)
+        run("swiftc", "-swift-version", "6", "-warnings-as-errors", "-parse-as-library",
             str(ROOT / "native/apple/FileAccess.swift"), str(ROOT / "native/apple/ProtectedClipboard.swift"),
             str(ROOT / "foundation/harness/protected_clipboard_smoke.swift"), "-o", str(work / "clipboard"))
         run(str(work / "clipboard"), timeout=45)

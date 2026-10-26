@@ -13,6 +13,7 @@ import 'preferences_dialog.dart';
 import 'help_dialog.dart';
 import 'recovery_picker.dart';
 import 'protected_clipboard.dart';
+import 'secure_input.dart';
 
 const coreChannel = MethodChannel('dev.keeplune/core');
 void main() {
@@ -154,6 +155,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       }
       if (call.method == 'clipboardContextChanged') {
         protectedClipboard.invalidate();
+        if (mounted) setState(() => reportedInterfaceState = null);
         unawaited(protectedClipboard.refresh());
         return null;
       }
@@ -1330,34 +1332,36 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                         ),
                       Semantics(
                         label: '内容',
-                        child: TextField(
-                          autofillHints: null,
-                          enableIMEPersonalizedLearning: false,
-                          enableSuggestions: false,
-                          autocorrect: false,
-                          smartDashesType: SmartDashesType.disabled,
-                          smartQuotesType: SmartQuotesType.disabled,
-                          spellCheckConfiguration:
-                              const SpellCheckConfiguration.disabled(),
-                          key: const Key('field-editor'),
-                          controller: controller,
-                          obscureText: concealed,
-                          maxLines: concealed ? 1 : 5,
-                          minLines: concealed ? 1 : 2,
-                          enabled: !applying && !generating,
-                          onChanged: (_) {},
-                          decoration: InputDecoration(
-                            label: ExcludeSemantics(child: Text('内容')),
-                            suffixIcon: IconButton(
-                              tooltip: concealed ? '显示' : '隐藏',
-                              onPressed: () => update(() {
-                                concealed = !concealed;
-                              }),
-                              icon: Icon(
-                                concealed
-                                    ? Icons.visibility
-                                    : Icons.visibility_off,
-                                semanticLabel: concealed ? '显示内容' : '隐藏内容',
+                        child: protectedTextField(
+                          TextField(
+                            autofillHints: null,
+                            enableIMEPersonalizedLearning: false,
+                            enableSuggestions: false,
+                            autocorrect: false,
+                            smartDashesType: SmartDashesType.disabled,
+                            smartQuotesType: SmartQuotesType.disabled,
+                            spellCheckConfiguration:
+                                const SpellCheckConfiguration.disabled(),
+                            key: const Key('field-editor'),
+                            controller: controller,
+                            obscureText: concealed,
+                            maxLines: concealed ? 1 : 5,
+                            minLines: concealed ? 1 : 2,
+                            enabled: !applying && !generating,
+                            onChanged: (_) {},
+                            decoration: InputDecoration(
+                              label: ExcludeSemantics(child: Text('内容')),
+                              suffixIcon: IconButton(
+                                tooltip: concealed ? '显示' : '隐藏',
+                                onPressed: () => update(() {
+                                  concealed = !concealed;
+                                }),
+                                icon: Icon(
+                                  concealed
+                                      ? Icons.visibility
+                                      : Icons.visibility_off,
+                                  semanticLabel: concealed ? '显示内容' : '隐藏内容',
+                                ),
                               ),
                             ),
                           ),
@@ -1615,32 +1619,34 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                       if (withPassword) ...[
                         Semantics(
                           label: '主密码',
-                          child: TextField(
-                            autofillHints: null,
-                            enableIMEPersonalizedLearning: false,
-                            enableSuggestions: false,
-                            autocorrect: false,
-                            smartDashesType: SmartDashesType.disabled,
-                            smartQuotesType: SmartQuotesType.disabled,
-                            spellCheckConfiguration:
-                                const SpellCheckConfiguration.disabled(),
-                            key: const Key('vault-password'),
-                            controller: secret,
-                            enabled: !saving,
-                            obscureText: hidden,
-                            decoration: InputDecoration(
-                              label: ExcludeSemantics(child: Text('主密码')),
-                              border: const OutlineInputBorder(),
-                              suffixIcon: IconButton(
-                                tooltip: hidden ? '显示密码' : '隐藏密码',
-                                onPressed: saving
-                                    ? null
-                                    : () => update(() => hidden = !hidden),
-                                icon: Icon(
-                                  hidden
-                                      ? Icons.visibility_outlined
-                                      : Icons.visibility_off_outlined,
-                                  semanticLabel: hidden ? '显示密码' : '隐藏密码',
+                          child: protectedTextField(
+                            TextField(
+                              autofillHints: null,
+                              enableIMEPersonalizedLearning: false,
+                              enableSuggestions: false,
+                              autocorrect: false,
+                              smartDashesType: SmartDashesType.disabled,
+                              smartQuotesType: SmartQuotesType.disabled,
+                              spellCheckConfiguration:
+                                  const SpellCheckConfiguration.disabled(),
+                              key: const Key('vault-password'),
+                              controller: secret,
+                              enabled: !saving,
+                              obscureText: hidden,
+                              decoration: InputDecoration(
+                                label: ExcludeSemantics(child: Text('主密码')),
+                                border: const OutlineInputBorder(),
+                                suffixIcon: IconButton(
+                                  tooltip: hidden ? '显示密码' : '隐藏密码',
+                                  onPressed: saving
+                                      ? null
+                                      : () => update(() => hidden = !hidden),
+                                  icon: Icon(
+                                    hidden
+                                        ? Icons.visibility_outlined
+                                        : Icons.visibility_off_outlined,
+                                    semanticLabel: hidden ? '显示密码' : '隐藏密码',
+                                  ),
                                 ),
                               ),
                             ),
@@ -1649,22 +1655,24 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                         const SizedBox(height: 14),
                         Semantics(
                           label: '确认主密码',
-                          child: TextField(
-                            autofillHints: null,
-                            enableIMEPersonalizedLearning: false,
-                            enableSuggestions: false,
-                            autocorrect: false,
-                            smartDashesType: SmartDashesType.disabled,
-                            smartQuotesType: SmartQuotesType.disabled,
-                            spellCheckConfiguration:
-                                const SpellCheckConfiguration.disabled(),
-                            key: const Key('vault-confirmation'),
-                            controller: confirmation,
-                            enabled: !saving,
-                            obscureText: true,
-                            decoration: const InputDecoration(
-                              label: ExcludeSemantics(child: Text('确认主密码')),
-                              border: OutlineInputBorder(),
+                          child: protectedTextField(
+                            TextField(
+                              autofillHints: null,
+                              enableIMEPersonalizedLearning: false,
+                              enableSuggestions: false,
+                              autocorrect: false,
+                              smartDashesType: SmartDashesType.disabled,
+                              smartQuotesType: SmartQuotesType.disabled,
+                              spellCheckConfiguration:
+                                  const SpellCheckConfiguration.disabled(),
+                              key: const Key('vault-confirmation'),
+                              controller: confirmation,
+                              enabled: !saving,
+                              obscureText: true,
+                              decoration: const InputDecoration(
+                                label: ExcludeSemantics(child: Text('确认主密码')),
+                                border: OutlineInputBorder(),
+                              ),
                             ),
                           ),
                         ),
@@ -1887,41 +1895,45 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                         padding: const EdgeInsets.only(bottom: 14),
                         child: Semantics(
                           label: entry ? fieldLabel(names[i]) : '分组名称',
-                          child: TextField(
-                            autofillHints: null,
-                            enableIMEPersonalizedLearning: false,
-                            enableSuggestions: false,
-                            autocorrect: false,
-                            smartDashesType: SmartDashesType.disabled,
-                            smartQuotesType: SmartQuotesType.disabled,
-                            spellCheckConfiguration:
-                                const SpellCheckConfiguration.disabled(),
-                            key: Key('new-${names[i]}'),
-                            controller: controllers[i],
-                            enabled: !saving && !generating,
-                            autofocus: i == 0,
-                            obscureText: names[i] == 'Password' && hidden,
-                            maxLines: names[i] == 'Notes' ? 3 : 1,
-                            decoration: InputDecoration(
-                              label: ExcludeSemantics(
-                                child: Text(
-                                  entry ? fieldLabel(names[i]) : '分组名称',
+                          child: protectedTextField(
+                            TextField(
+                              autofillHints: null,
+                              enableIMEPersonalizedLearning: false,
+                              enableSuggestions: false,
+                              autocorrect: false,
+                              smartDashesType: SmartDashesType.disabled,
+                              smartQuotesType: SmartQuotesType.disabled,
+                              spellCheckConfiguration:
+                                  const SpellCheckConfiguration.disabled(),
+                              key: Key('new-${names[i]}'),
+                              controller: controllers[i],
+                              enabled: !saving && !generating,
+                              autofocus: i == 0,
+                              obscureText: names[i] == 'Password' && hidden,
+                              maxLines: names[i] == 'Notes' ? 3 : 1,
+                              decoration: InputDecoration(
+                                label: ExcludeSemantics(
+                                  child: Text(
+                                    entry ? fieldLabel(names[i]) : '分组名称',
+                                  ),
                                 ),
+                                border: const OutlineInputBorder(),
+                                suffixIcon: names[i] == 'Password'
+                                    ? IconButton(
+                                        tooltip: hidden ? '显示密码' : '隐藏密码',
+                                        onPressed: () =>
+                                            update(() => hidden = !hidden),
+                                        icon: Icon(
+                                          hidden
+                                              ? Icons.visibility_outlined
+                                              : Icons.visibility_off_outlined,
+                                          semanticLabel: hidden
+                                              ? '显示密码'
+                                              : '隐藏密码',
+                                        ),
+                                      )
+                                    : null,
                               ),
-                              border: const OutlineInputBorder(),
-                              suffixIcon: names[i] == 'Password'
-                                  ? IconButton(
-                                      tooltip: hidden ? '显示密码' : '隐藏密码',
-                                      onPressed: () =>
-                                          update(() => hidden = !hidden),
-                                      icon: Icon(
-                                        hidden
-                                            ? Icons.visibility_outlined
-                                            : Icons.visibility_off_outlined,
-                                        semanticLabel: hidden ? '显示密码' : '隐藏密码',
-                                      ),
-                                    )
-                                  : null,
                             ),
                           ),
                         ),
@@ -3388,28 +3400,31 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                     if (usePassword)
                                       Semantics(
                                         label: '主密码',
-                                        child: TextField(
-                                          autofillHints: null,
-                                          enableIMEPersonalizedLearning: false,
-                                          enableSuggestions: false,
-                                          autocorrect: false,
-                                          smartDashesType:
-                                              SmartDashesType.disabled,
-                                          smartQuotesType:
-                                              SmartQuotesType.disabled,
-                                          spellCheckConfiguration:
-                                              const SpellCheckConfiguration.disabled(),
-                                          key: const Key('password'),
-                                          controller: password,
-                                          obscureText: true,
-                                          onSubmitted: (_) {
-                                            if (!busy) unlock();
-                                          },
-                                          decoration: const InputDecoration(
-                                            label: ExcludeSemantics(
-                                              child: Text('主密码'),
+                                        child: protectedTextField(
+                                          TextField(
+                                            autofillHints: null,
+                                            enableIMEPersonalizedLearning:
+                                                false,
+                                            enableSuggestions: false,
+                                            autocorrect: false,
+                                            smartDashesType:
+                                                SmartDashesType.disabled,
+                                            smartQuotesType:
+                                                SmartQuotesType.disabled,
+                                            spellCheckConfiguration:
+                                                const SpellCheckConfiguration.disabled(),
+                                            key: const Key('password'),
+                                            controller: password,
+                                            obscureText: true,
+                                            onSubmitted: (_) {
+                                              if (!busy) unlock();
+                                            },
+                                            decoration: const InputDecoration(
+                                              label: ExcludeSemantics(
+                                                child: Text('主密码'),
+                                              ),
+                                              border: OutlineInputBorder(),
                                             ),
-                                            border: OutlineInputBorder(),
                                           ),
                                         ),
                                       ),

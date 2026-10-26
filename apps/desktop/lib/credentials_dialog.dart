@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'secure_input.dart';
+
 class CredentialsDialog extends StatefulWidget {
   const CredentialsDialog({
     super.key,
@@ -110,32 +112,34 @@ class _CredentialsDialogState extends State<CredentialsDialog> {
             if (withPassword) ...[
               Semantics(
                 label: '新的主密码',
-                child: TextField(
-                  autofillHints: null,
-                  enableIMEPersonalizedLearning: false,
-                  enableSuggestions: false,
-                  autocorrect: false,
-                  smartDashesType: SmartDashesType.disabled,
-                  smartQuotesType: SmartQuotesType.disabled,
-                  spellCheckConfiguration:
-                      const SpellCheckConfiguration.disabled(),
-                  key: const Key('new-master-password'),
-                  controller: widget.password,
-                  enabled: !working,
-                  obscureText: hidden,
-                  autofocus: true,
-                  decoration: InputDecoration(
-                    label: ExcludeSemantics(child: Text('新的主密码')),
-                    suffixIcon: IconButton(
-                      tooltip: hidden ? '显示主密码' : '隐藏主密码',
-                      onPressed: working
-                          ? null
-                          : () => setState(() => hidden = !hidden),
-                      icon: Icon(
-                        hidden
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined,
-                        semanticLabel: hidden ? '显示主密码' : '隐藏主密码',
+                child: protectedTextField(
+                  TextField(
+                    autofillHints: null,
+                    enableIMEPersonalizedLearning: false,
+                    enableSuggestions: false,
+                    autocorrect: false,
+                    smartDashesType: SmartDashesType.disabled,
+                    smartQuotesType: SmartQuotesType.disabled,
+                    spellCheckConfiguration:
+                        const SpellCheckConfiguration.disabled(),
+                    key: const Key('new-master-password'),
+                    controller: widget.password,
+                    enabled: !working,
+                    obscureText: hidden,
+                    autofocus: true,
+                    decoration: InputDecoration(
+                      label: ExcludeSemantics(child: Text('新的主密码')),
+                      suffixIcon: IconButton(
+                        tooltip: hidden ? '显示主密码' : '隐藏主密码',
+                        onPressed: working
+                            ? null
+                            : () => setState(() => hidden = !hidden),
+                        icon: Icon(
+                          hidden
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                          semanticLabel: hidden ? '显示主密码' : '隐藏主密码',
+                        ),
                       ),
                     ),
                   ),
@@ -144,21 +148,23 @@ class _CredentialsDialogState extends State<CredentialsDialog> {
               const SizedBox(height: 12),
               Semantics(
                 label: '再次输入新的主密码',
-                child: TextField(
-                  autofillHints: null,
-                  enableIMEPersonalizedLearning: false,
-                  enableSuggestions: false,
-                  autocorrect: false,
-                  smartDashesType: SmartDashesType.disabled,
-                  smartQuotesType: SmartQuotesType.disabled,
-                  spellCheckConfiguration:
-                      const SpellCheckConfiguration.disabled(),
-                  key: const Key('confirm-master-password'),
-                  controller: widget.confirmation,
-                  enabled: !working,
-                  obscureText: true,
-                  decoration: const InputDecoration(
-                    label: ExcludeSemantics(child: Text('再次输入新的主密码')),
+                child: protectedTextField(
+                  TextField(
+                    autofillHints: null,
+                    enableIMEPersonalizedLearning: false,
+                    enableSuggestions: false,
+                    autocorrect: false,
+                    smartDashesType: SmartDashesType.disabled,
+                    smartQuotesType: SmartQuotesType.disabled,
+                    spellCheckConfiguration:
+                        const SpellCheckConfiguration.disabled(),
+                    key: const Key('confirm-master-password'),
+                    controller: widget.confirmation,
+                    enabled: !working,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      label: ExcludeSemantics(child: Text('再次输入新的主密码')),
+                    ),
                   ),
                 ),
               ),

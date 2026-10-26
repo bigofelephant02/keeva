@@ -1,0 +1,295 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:keeplune/protected_clipboard.dart';
+import 'package:keeplune/secure_input.dart';
+
+class InputSlot {
+  InputSlot(this.id);
+  final int id;
+  int revision = 0;
+  bool disposed = false;
+  final values = <String>[];
+  Completer<Object?>? heldReplace;
+  String get name => 'dev.keeplune/secure-input/$id';
+}
+
+class InputHost {
+  final slots = <InputSlot>[];
+  final creationParameters = <Map>[];
+  Completer<Object?>? heldCreation;
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  void install() {
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('dev.keeplune/core'),
+      (call) async {
+        if (call.method == 'clipboardContext') return 'synthetic-input-context';
+        return null;
+      },
+    );
+    messenger.setMockMethodCallHandler(SystemChannels.platform_views, (
+      call,
+    ) async {
+      if (call.method == 'create') {
+        final args = call.arguments as Map;
+        final slot = InputSlot(args['id'] as int);
+        slots.add(slot);
+        final params = args['params'] as Uint8List;
+        creationParameters.add(
+          const StandardMessageCodec().decodeMessage(
+            ByteData.sublistView(params),
+          ) as Map,
+        );
+        messenger.setMockMethodCallHandler(MethodChannel(slot.name), (
+          call,
+        ) async {
+          if (call.method == 'replace') {
+            slot.values.add((call.arguments as Map)['value'] as String);
+            slot.revision++;
+            if (slot.heldReplace != null) return slot.heldReplace!.future;
+            return {'revision': slot.revision};
+          }
+          if (call.method == 'dispose') slot.disposed = true;
+          return null;
+        });
+        if (heldCreation != null) return heldCreation!.future;
+      }
+      return null;
+    });
+  }
+
+  Future<void> event(InputSlot slot, String method, [Object? arguments]) async {
+    final done = Completer<void>();
+    // ignore: deprecated_member_use
+    messenger.handlePlatformMessage(
+      slot.name,
+      const StandardMethodCodec().encodeMethodCall(
+        MethodCall(method, arguments),
+      ),
+      (_) => done.complete(),
+    );
+    await done.future;
+  }
+
+  void uninstall() {
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('dev.keeplune/core'),
+      null,
+    );
+    messenger.setMockMethodCallHandler(SystemChannels.platform_views, null);
+    for (final slot in slots) {
+      messenger.setMockMethodCallHandler(MethodChannel(slot.name), null);
+    }
+  }
+}
+
+Widget input(
+  TextEditingController controller, {
+  bool concealed = true,
+  ValueChanged<String>? submitted,
+}) => MaterialApp(
+  home: Scaffold(
+    body: Center(
+      child: SizedBox(
+        width: 320,
+        child: protectedTextField(
+          TextField(
+            controller: controller,
+            obscureText: concealed,
+            onSubmitted: submitted,
+            decoration: const InputDecoration(
+              label: ExcludeSemantics(child: Text('主密码')),
+            ),
+          ),
+        ),
+      ),
+    ),
+  ),
+);
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() {
+    protectedClipboard.invalidate();
+  });
+
+  testWidgets(
+    'concealed Mac inputs use the platform surface and never create editable Flutter semantics',
+    (tester) async {
+      final host = InputHost()..install();
+      final controller = TextEditingController(text: 'synthetic-initial');
+      await tester.pumpWidget(input(controller));
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsNothing);
+      expect(find.byType(EditableText), findsNothing);
+      expect(find.text('synthetic-initial'), findsNothing);
+      expect(host.slots.single.values, ['synthetic-initial']);
+      expect(host.creationParameters.single['label'], '主密码');
+      expect(host.creationParameters.single.containsKey('value'), isFalse);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      expect(host.slots.single.disposed, isTrue);
+      expect(controller.text, 'synthetic-initial');
+      controller.dispose();
+      host.uninstall();
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
+
+  testWidgets(
+    'native user edits and submission update the UI controller without echoing values',
+    (tester) async {
+      final host = InputHost()..install();
+      final controller = TextEditingController();
+      String? submitted;
+      await tester.pumpWidget(
+        input(controller, submitted: (value) => submitted = value),
+      );
+      await tester.pumpAndSettle();
+      final slot = host.slots.single;
+      await host.event(slot, 'changed', {
+        'revision': 2,
+        'value': 'synthetic-typed',
+      });
+      await tester.pump();
+      expect(controller.text, 'synthetic-typed');
+      expect(slot.values, ['']);
+      await host.event(slot, 'submitted');
+      expect(submitted, 'synthetic-typed');
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      controller.dispose();
+      host.uninstall();
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
+
+  testWidgets(
+    'older native edits cannot overwrite a pending explicit controller replacement',
+    (tester) async {
+      final host = InputHost()..install();
+      final controller = TextEditingController();
+      await tester.pumpWidget(input(controller));
+      await tester.pumpAndSettle();
+      final slot = host.slots.single;
+      slot.heldReplace = Completer<Object?>();
+      controller.text = 'synthetic-generated';
+      await tester.pump();
+      await host.event(slot, 'changed', {
+        'revision': 1,
+        'value': 'older-input',
+      });
+      slot.heldReplace!.complete({'revision': 2});
+      await tester.pumpAndSettle();
+      expect(controller.text, 'synthetic-generated');
+      await host.event(slot, 'changed', {
+        'revision': 3,
+        'value': 'newer-input',
+      });
+      await tester.pump();
+      expect(controller.text, 'newer-input');
+      expect(slot.values, ['', 'synthetic-generated']);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      controller.dispose();
+      host.uninstall();
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
+
+  testWidgets(
+    'revocation clears the controller and rejects delayed native edits and replacements',
+    (tester) async {
+      final host = InputHost()..install();
+      final controller = TextEditingController(text: 'synthetic-secret');
+      await tester.pumpWidget(input(controller));
+      await tester.pumpAndSettle();
+      final slot = host.slots.single;
+      await host.event(slot, 'revoked');
+      await tester.pump();
+      expect(controller.text, isEmpty);
+      await host.event(slot, 'changed', {
+        'revision': 99,
+        'value': 'late-input',
+      });
+      await tester.pump();
+      expect(controller.text, isEmpty);
+      controller.text = 'late-controller-change';
+      await tester.pump();
+      expect(slot.values, ['synthetic-secret']);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      controller.dispose();
+      host.uninstall();
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
+
+  testWidgets(
+    'a delayed platform creation after context revocation is disposed without sending input',
+    (tester) async {
+      final host = InputHost()..install();
+      host.heldCreation = Completer<Object?>();
+      final controller = TextEditingController(text: 'synthetic-secret');
+      await tester.pumpWidget(input(controller));
+      await tester.pumpAndSettle();
+      expect(host.slots.length, 1);
+      protectedClipboard.invalidate();
+      await tester.pumpWidget(const SizedBox.shrink());
+      host.heldCreation!.complete(null);
+      await tester.pumpAndSettle();
+      expect(host.slots.single.values, isEmpty);
+      expect(host.slots.single.disposed, isTrue);
+      controller.dispose();
+      host.uninstall();
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
+
+  testWidgets(
+    'submission waits for an in-flight replacement and the latest native edit',
+    (tester) async {
+      final host = InputHost()..install();
+      final controller = TextEditingController();
+      String? submitted;
+      await tester.pumpWidget(
+        input(controller, submitted: (value) => submitted = value),
+      );
+      await tester.pumpAndSettle();
+      final slot = host.slots.single;
+      slot.heldReplace = Completer<Object?>();
+      controller.text = 'synthetic-generated';
+      await tester.pump();
+      await host.event(slot, 'changed', {
+        'revision': 3,
+        'value': 'newer-typed',
+      });
+      await host.event(slot, 'submitted');
+      expect(submitted, isNull);
+      slot.heldReplace!.complete({'revision': 2});
+      await tester.pumpAndSettle();
+      expect(submitted, 'newer-typed');
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      controller.dispose();
+      host.uninstall();
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
+
+  testWidgets('an explicit reveal retains normal Flutter editing behavior', (
+    tester,
+  ) async {
+    final controller = TextEditingController();
+    await tester.pumpWidget(input(controller, concealed: false));
+    expect(find.byType(TextField), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'synthetic-visible');
+    expect(controller.text, 'synthetic-visible');
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+}

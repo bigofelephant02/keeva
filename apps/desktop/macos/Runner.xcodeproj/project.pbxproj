@@ -40,6 +40,8 @@
 		AD0000000000000000000004 /* RecoveryWorkspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000004 /* RecoveryWorkspace.swift */; };
 		AD0000000000000000000006 /* NewVaultBinding.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000006 /* NewVaultBinding.swift */; };
 		AD0000000000000000000005 /* LocalWriteBinding.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000005 /* LocalWriteBinding.swift */; };
+		AD000000000000000000000E /* NativeSecureInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC000000000000000000000E /* NativeSecureInput.swift */; };
+		AD000000000000000000000F /* SecureInputLifecycle.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC000000000000000000000F /* SecureInputLifecycle.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -96,6 +98,8 @@
 		AC0000000000000000000004 /* RecoveryWorkspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RecoveryWorkspace.swift; path = "../../../native/apple/RecoveryWorkspace.swift"; sourceTree = SOURCE_ROOT; };
 		AC0000000000000000000006 /* NewVaultBinding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NewVaultBinding.swift; path = "../../../native/apple/NewVaultBinding.swift"; sourceTree = SOURCE_ROOT; };
 		AC0000000000000000000005 /* LocalWriteBinding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalWriteBinding.swift; path = "../../../native/apple/LocalWriteBinding.swift"; sourceTree = SOURCE_ROOT; };
+		AC000000000000000000000E /* NativeSecureInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NativeSecureInput.swift; path = "Runner/NativeSecureInput.swift"; sourceTree = SOURCE_ROOT; };
+		AC000000000000000000000F /* SecureInputLifecycle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SecureInputLifecycle.swift; path = "../../../native/apple/SecureInputLifecycle.swift"; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -326,6 +330,8 @@
 				AD000000000000000000000A /* ProtectedClipboard.swift in Sources */,
 				AD000000000000000000000B /* SystemLockEvents.swift in Sources */,
 				AD000000000000000000000C /* WebsiteLink.swift in Sources */,
+				AD000000000000000000000E /* NativeSecureInput.swift in Sources */,
+				AD000000000000000000000F /* SecureInputLifecycle.swift in Sources */,
 				AD000000000000000000000D /* FieldInputLimits.swift in Sources */,
 				AD0000000000000000000002 /* ReadSourceBinding.swift in Sources */,
 				AD0000000000000000000001 /* FileAccess.swift in Sources */,

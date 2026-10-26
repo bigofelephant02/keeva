@@ -12,6 +12,13 @@ class ClipboardRelay {
   String? _context;
   int _revision = 0;
   VoidCallback? onFailure;
+  int get revision => _revision;
+  Future<String?> contextForInput() async {
+    final started = _revision;
+    if (_context == null) await refresh();
+    return started == _revision ? _context : null;
+  }
+
   bool accepts(Object? context) => _context != null && _context == context;
   void invalidate() {
     _revision++;

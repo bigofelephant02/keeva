@@ -185,3 +185,17 @@ The bridge returns an actionable field-specific error without logging content.
 Neither history restoration nor unrelated mutation commands are narrowed by
 this UI policy. All results still use the existing generation/epoch revocation
 gate; a failed input check cannot advance the business revision.
+
+
+## Concealed macOS input
+
+Hidden fields use public NSSecureTextField platform views. The view creation
+arguments contain a task label and existing bridge privacy context only.
+NativeSecureInputLifecycle rejects wrong-context, replayed and revoked
+operations; CoreBridge resets revoke all controls synchronously before UI
+notification. View disposal clears the native editor; explicit reveal keeps the
+parent UI controller. No credential persistence or business authority is added.
+The Dart protocol serializes controller replacements, fences native edits and
+defers submission while a replacement is in flight. Initialization failure
+disables input rather than falling back to the generic Flutter semantics proxy.
+See ADR087 for native accessibility evidence and remaining GUI limitations.
