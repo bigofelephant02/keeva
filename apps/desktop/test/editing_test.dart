@@ -520,6 +520,32 @@ Future<void> apply(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('deep KDBX groups stay reachable through disclosure', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    core.groupItems.clear();
+    for (var depth = 0; depth <= 9; depth++) {
+      core.groupItems.add({
+        'id': 'depth-$depth',
+        'parent': depth == 0 ? null : 'depth-${depth - 1}',
+        'name': 'Deep $depth',
+        'depth': depth,
+        'entries': 0,
+        'has_children': depth < 9,
+      });
+    }
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('group-disclosure-depth-0')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('group-depth-1')), findsNothing);
+    await tester.tap(find.byKey(const Key('group-disclosure-depth-0')));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).first, const Offset(0, -330));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('group-depth-9')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets(
     'native toolbar routes sidebar and new entry through current session',
     (tester) async {

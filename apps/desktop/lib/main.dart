@@ -108,6 +108,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   bool get recycledGroup =>
       groups.any((g) => g['id'] == selectedGroup && g['recycled'] == true);
   List<Map<String, dynamic>> groups = [];
+  final Set<String> collapsedGroups = {};
   List<Map<String, dynamic>> recentVaults = [];
   String? recentError;
   int recentRequest = 0;
@@ -331,6 +332,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     token = null;
     vaultName = null;
     groups = [];
+    collapsedGroups.clear();
     selectedGroup = null;
     narrowPane = 1;
     mediumSidebarRequested = false;
@@ -1888,6 +1890,30 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     }
   }
 
+  Iterable<Map<String, dynamic>> visibleGroups() sync* {
+    final hiddenAtDepth = <bool>[];
+    for (final group in groups) {
+      final depth = (group['depth'] as int?) ?? 0;
+      while (hiddenAtDepth.length > depth) {
+        hiddenAtDepth.removeLast();
+      }
+      final hidden = hiddenAtDepth.isNotEmpty && hiddenAtDepth.last;
+      if (!hidden) yield group;
+      hiddenAtDepth.add(hidden || collapsedGroups.contains(group['id']));
+    }
+  }
+
+  bool groupHasChildren(Map<String, dynamic> group) {
+    if (group['has_children'] is bool) return group['has_children'] as bool;
+    // Older synthetic projections can omit the new field.
+    return groups.any((candidate) => candidate['parent'] == group['id']);
+  }
+
+  double groupIndent(Map<String, dynamic> group) =>
+      (((group['depth'] as int?) ?? 0) * 4.0)
+          .clamp(0.0, sidebarWidth * 0.1)
+          .toDouble();
+
   Future<void> chooseGroup(String? id) async {
     if (busy || editing || leaving) return;
     setState(() {
@@ -3296,7 +3322,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                         Expanded(
                                           child: ListView(
                                             children: [
-                                              for (final group in groups)
+                                              for (final group
+                                                  in visibleGroups())
                                                 ListTile(
                                                   key: ValueKey(
                                                     'group-${group['id']}',
@@ -3305,34 +3332,81 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                   selected:
                                                       selectedGroup ==
                                                       group['id'],
-                                                  contentPadding: EdgeInsets.only(
-                                                    left:
-                                                        ((group['depth']
-                                                                    as int?) ??
-                                                                0)
-                                                            .clamp(0, 5) *
-                                                        8.0,
-                                                  ),
-                                                  leading: Icon(
-                                                    group['recycle_bin'] == true
-                                                        ? Icons.delete_outline
-                                                        : Icons.folder_outlined,
-                                                    size: 18,
-                                                  ),
-                                                  title: Text(
-                                                    (group['name'] as String)
-                                                            .isEmpty
-                                                        ? '密码库'
-                                                        : group['name']
-                                                              as String,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
+                                                  contentPadding:
+                                                      EdgeInsets.only(
+                                                        left: groupIndent(
+                                                          group,
+                                                        ),
+                                                      ),
+                                                  leading:
+                                                      groupHasChildren(group)
+                                                      ? IconButton(
+                                                          key: Key(
+                                                            'group-disclosure-${group['id']}',
+                                                          ),
+                                                          tooltip:
+                                                              collapsedGroups
+                                                                  .contains(
+                                                                    group['id'],
+                                                                  )
+                                                              ? '展开分组'
+                                                              : '折叠分组',
+                                                          onPressed: () => setState(() {
+                                                            final id =
+                                                                group['id']
+                                                                    as String;
+                                                            if (!collapsedGroups
+                                                                .add(id)) {
+                                                              collapsedGroups
+                                                                  .remove(id);
+                                                            }
+                                                          }),
+                                                          icon: Icon(
+                                                            collapsedGroups
+                                                                    .contains(
+                                                                      group['id'],
+                                                                    )
+                                                                ? Icons
+                                                                      .chevron_right
+                                                                : Icons
+                                                                      .expand_more,
+                                                            size: 18,
+                                                          ),
+                                                        )
+                                                      : Icon(
+                                                          group['recycle_bin'] ==
+                                                                  true
+                                                              ? Icons
+                                                                    .delete_outline
+                                                              : Icons
+                                                                    .folder_outlined,
+                                                          size: 18,
+                                                        ),
+                                                  title: Tooltip(
+                                                    message:
+                                                        '${group['name']} · 第 ${group['depth']} 层',
+                                                    child: Text(
+                                                      (group['name'] as String)
+                                                              .isEmpty
+                                                          ? '密码库'
+                                                          : group['name']
+                                                                as String,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                    ),
                                                   ),
                                                   onTap: () => chooseGroup(
                                                     group['id'] as String,
                                                   ),
                                                   trailing:
-                                                      token?['editable'] == true
+                                                      token?['editable'] ==
+                                                              true &&
+                                                          (((group['depth']
+                                                                          as int?) ??
+                                                                      0) <=
+                                                                  1 ||
+                                                              selectedGroup ==
+                                                                  group['id'])
                                                       ? PopupMenuButton<String>(
                                                           tooltip: '分组操作',
                                                           icon: const Icon(

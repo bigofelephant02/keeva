@@ -24,7 +24,7 @@ pub(super) fn groups(
     let mut total = 0u64;
     let mut result = Vec::new();
     while let Some((id, depth)) = stack.pop() {
-        if total >= 100_000 || depth > 64 {
+        if total >= 100_000 {
             return Err(CoreError::ResourceLimit);
         }
         let g = document.database.group(id).ok_or(CoreError::Internal)?;
@@ -37,6 +37,7 @@ pub(super) fn groups(
                 parent: g.parent().map(|p| p.id().uuid().to_string()),
                 name: g.name.clone(),
                 depth,
+                has_children: g.group_ids().next().is_some(),
                 entries: g.entry_ids().count() as u64,
                 recycle_bin: recycle::bin(&document.database) == Some(id),
                 recycled: recycle::is_recycled(&document.database, id),
@@ -627,6 +628,8 @@ mod tests {
         assert_eq!(groups(&document, 0, 100).unwrap().0, 1);
         let g = created.document.groups(0, 100).unwrap();
         assert_eq!(g.0, 2);
+        assert!(g.1[0].has_children);
+        assert!(!g.1[1].has_children);
         let id = &g.1[1].id;
         let renamed = created
             .document
@@ -652,6 +655,41 @@ mod tests {
                 .count(),
             2
         );
+    }
+    #[test]
+    fn group_projection_keeps_deep_parent_links_without_truncation() {
+        let mut document = document();
+        let mut parent = document.database.root().id();
+        for depth in 1..=80 {
+            let mut parent_node = document.database.group_mut(parent).unwrap();
+            let mut node = parent_node.add_group();
+            node.name = format!("Synthetic depth {depth}");
+            parent = node.id();
+        }
+        let (total, page) = groups(&document, 0, 100).unwrap();
+        assert_eq!(total, 81);
+        assert_eq!(page[80].depth, 80);
+        assert_eq!(page[80].parent.as_deref(), Some(page[79].id.as_str()));
+        assert!(page[79].has_children);
+        assert!(!page[80].has_children);
+        let mut encrypted = Vec::new();
+        document
+            .database
+            .save(
+                &mut encrypted,
+                DatabaseKey::new().with_password("synthetic-deep-only"),
+            )
+            .unwrap();
+        let reopened = decode_document(
+            &encrypted,
+            UnlockCredentials {
+                password: Some("synthetic-deep-only"),
+                keyfile: None,
+            },
+        )
+        .unwrap();
+        let reopened_groups = reopened.groups(0, 100).unwrap().1;
+        assert_eq!(reopened_groups[80].parent, page[80].parent);
     }
     #[test]
     fn invalid_inputs_do_not_change_original_and_no_key_means_no_mutation() {

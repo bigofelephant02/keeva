@@ -30,12 +30,12 @@ pub(super) fn matching(database: &Database, query: &str) -> Result<Matches, Core
         })?;
     let lease = resident::shared().reserve(charge)?;
     let mut ids = HashSet::new();
-    let mut stack = vec![(database.root().id(), false, 0u32)];
+    let mut stack = vec![(database.root().id(), false)];
     let mut visited = 0u64;
     let bin = recycle::bin(database);
-    while let Some((id, ancestor_matches, depth)) = stack.pop() {
+    while let Some((id, ancestor_matches)) = stack.pop() {
         visited += 1;
-        if visited > 100_000 || depth > 64 {
+        if visited > 100_000 {
             return Err(CoreError::ResourceLimit);
         }
         if bin == Some(id) {
@@ -46,7 +46,7 @@ pub(super) fn matching(database: &Database, query: &str) -> Result<Matches, Core
         if matched {
             ids.insert(id);
         }
-        stack.extend(group.group_ids().map(|child| (child, matched, depth + 1)));
+        stack.extend(group.group_ids().map(|child| (child, matched)));
     }
     Ok(Matches { ids, _lease: lease })
 }

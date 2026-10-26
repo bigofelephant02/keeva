@@ -237,6 +237,7 @@ pub struct GroupSummary {
     pub parent: Option<String>,
     pub name: String,
     pub depth: u32,
+    pub has_children: bool,
     pub entries: u64,
     pub recycle_bin: bool,
     pub recycled: bool,

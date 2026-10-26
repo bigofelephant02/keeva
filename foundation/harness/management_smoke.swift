@@ -66,7 +66,11 @@ private func groups(_ host: UInt64, _ token: KlSessionToken) throws -> [[String:
         let binding = try NativeLocalWriteBinding(host: host, token: token, name: "rust.kdbx", sourceID: identity, vaultAccess: access, vault: grant, recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
         let movedEntry = moving ? try entry(host, token) : nil
         try binding.mutate(try JSONSerialization.data(withJSONObject: ["kind": "create_group", "parent": NSNull(), "name": "SYNTHETIC_CREATED_GROUP"]))
-        guard let group = try groups(host, token).first(where: { $0["name"] as? String == "SYNTHETIC_CREATED_GROUP" }), let id = group["id"] as? String else { throw Failed.invariant(#line) }
+        let projectedGroups = try groups(host, token)
+        try check(projectedGroups.first?["has_children"] as? Bool == true)
+        guard let group = projectedGroups.first(where: { $0["name"] as? String == "SYNTHETIC_CREATED_GROUP" }),
+              let id = group["id"] as? String else { throw Failed.invariant(#line) }
+        try check(group["has_children"] as? Bool == false)
         let fields: [[String: Any]] = [
             ["name":"Title", "value":"SYNTHETIC_CREATED_TITLE", "protected":false],
             ["name":"UserName", "value":"SYNTHETIC_CREATED_USERNAME", "protected":NSNull()],

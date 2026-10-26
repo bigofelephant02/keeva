@@ -308,7 +308,9 @@ uint32_t kl_local_file_recover(KlLocalScope vault, const uint8_t *name, size_t n
 uint32_t kl_local_draft_recover(KlLocalScope recovery, const uint8_t *source_id32);
 
 /* Additive ABI6 paged group metadata and direct-group entry list, limit1..100.
- * Same bounded JSON/zero-length/epoch/revision contracts as entries_page.
+ * Group JSON includes has_children (boolean) for paged tree disclosure.
+ * Same bounded JSON/zero-length/epoch/revision contracts as entries_page;
+ * status mapping and token revocation are unchanged.
  */
 uint32_t kl_groups_page(uint64_t host, KlSessionToken token, uint64_t offset, uint32_t limit,
     uint8_t *buffer, size_t capacity, size_t *out_len);

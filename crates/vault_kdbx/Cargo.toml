@@ -28,6 +28,10 @@ name = "make_fixture"
 required-features = ["dev-fixtures"]
 
 [[example]]
+name = "make_deep_group_fixture"
+required-features = ["dev-fixtures"]
+
+[[example]]
 name = "check_synthetic_fixture"
 required-features = ["dev-fixtures"]
 
