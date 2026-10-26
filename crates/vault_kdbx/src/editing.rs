@@ -14,11 +14,13 @@ pub(super) fn edit_title(
         .binary_search_by_key(&uuid, |id| id.uuid())
         .map_err(|_| CoreError::NotFound)?;
     let entry_id = document.order[position];
+    let scratch = history::prune_scratch_charge(&document.database, entry_id)?;
     let additional = document
         .database
         .entry(entry_id)
         .ok_or(CoreError::NotFound)?
         .title_edit_allocation_charge(title.len())
+        .and_then(|n| n.checked_add(scratch))
         .ok_or(CoreError::ResourceLimit)?;
     document._resident.grow(additional)?;
     let mut entry = document
@@ -42,13 +44,18 @@ pub(super) fn edit_title(
     }
     entry.times.last_modification = Some(keepass::db::Times::now());
     entry.history.get_or_insert_default().append_entry(previous);
-    let actual = document_charge(document);
-    if actual
-        .as_ref()
-        .is_ok_and(|actual| *actual <= document._resident.charged())
+    let mut failure = CoreError::Internal;
+    if let Ok(actual) = document_charge(document)
+        && actual <= document._resident.charged()
     {
-        document._resident.shrink(actual?)?;
-        return Ok(());
+        match history::enforce_limits(&mut document.database, entry_id) {
+            Ok(()) => {
+                // Retain the pre-trim charge conservatively until the next edit.
+                document._resident.shrink(actual)?;
+                return Ok(());
+            }
+            Err(error) => failure = error,
+        }
     }
     // A charging-invariant failure must not leave an untracked user edit. Restore
     // the exact pre-edit fields/history before reporting failure to Core. The
@@ -69,7 +76,7 @@ pub(super) fn edit_title(
     };
     *entry = previous;
     document._resident.shrink(document_charge(document)?)?;
-    Err(CoreError::Internal)
+    Err(failure)
 }
 
 #[cfg(feature = "local-write")]
@@ -116,8 +123,10 @@ pub(super) fn stage_fields(
     if entry.fields.len().saturating_add(additional_fields) > 256 {
         return Err(CoreError::ResourceLimit);
     }
+    let scratch = history::prune_scratch_charge(&document.database, entry_id)?;
     let additional = entry
         .field_edit_allocation_charge(bytes, changes.len())
+        .and_then(|n| n.checked_add(scratch))
         .ok_or(CoreError::ResourceLimit)?;
     // Pay the full model clone BEFORE cloning, in the original model's pool.
     // Original and staged model own distinct leases; no cancellation returns
@@ -171,6 +180,7 @@ pub(super) fn stage_fields(
         entry.times.last_modification = Some(keepass::db::Times::now());
         entry.history.get_or_insert_default().append_entry(previous);
     }
+    history::enforce_limits(&mut staged.database, entry_id)?;
     let actual = document_charge(&staged)?;
     if actual > staged._resident.charged() {
         return Err(CoreError::Internal);

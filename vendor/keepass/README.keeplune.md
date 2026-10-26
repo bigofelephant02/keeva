@@ -37,6 +37,8 @@ API once one provides equivalent guarantees.
 
 2026-10-22: opt-in History::append_entry preserves KeePass chronological history when editing synthetic fixtures; existing add_entry/track_changes behavior is unchanged. The adapter temporarily takes existing history before cloning the current snapshot to avoid recursively copying all prior histories. No crypto/KDF algorithm changes.
 
+2026-10-26: opt-in `Database::prune_entry_history_oldest` drops only adapter-selected oldest snapshots, rebuilds resource references and removes binary pool members orphaned by that trim. Shared and previously unreferenced binaries are preserved. The adapter computes KDBX history count/byte policy; the vendor method does not reinterpret metadata or change upstream `track_changes` behavior.
+
 2026-10-22: opt-in capacity-based heap charging covers retained model containers,
 protected values, histories, pooled binaries/icons and metadata without copying
 or logging contents. A separate reviewed resource_charge.rs file is included in

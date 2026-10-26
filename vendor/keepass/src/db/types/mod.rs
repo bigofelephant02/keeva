@@ -364,6 +364,34 @@ impl Database {
     }
 }
 
+#[cfg(all(test, feature = "save_kdbx4"))]
+mod keeplune_history_prune_tests {
+    use super::*;
+
+    #[test]
+    fn trimming_history_removes_only_newly_orphaned_binaries() {
+        let mut db = Database::new();
+        let id = db.root_mut().add_entry().id();
+        let binary = db.entry_mut(id).unwrap().add_attachment("old", Value::unprotected(vec![7])).id();
+        let shared = db.root_mut().add_entry().id();
+        db.entries.get_mut(&shared).unwrap().attachments.insert("shared".into(), binary);
+        assert!(db.change_entry_attachment(id, "old", None));
+        assert!(db.prune_entry_history_oldest(id, 1));
+        assert!(db.attachment(binary).is_some());
+        assert!(db.entry(id).unwrap().history.as_ref().unwrap().get_entries().is_empty());
+        assert_eq!(db.attachments[&binary].entries.len(), 1);
+
+        let isolated = db.root_mut().add_entry().id();
+        let orphan = db.entry_mut(isolated).unwrap().add_attachment("orphan", Value::unprotected(vec![8])).id();
+        assert!(db.change_entry_attachment(isolated, "orphan", None));
+        // A parsed database may have empty derived reverse-reference sets.
+        db.attachments.get_mut(&orphan).unwrap().entries.clear();
+        assert!(db.prune_entry_history_oldest(isolated, 1));
+        assert!(db.attachment(orphan).is_none());
+        assert!(db.attachment(binary).is_some());
+    }
+}
+
 impl Database {
     /// Opt-in permanent deletion with tombstones and one pass over reference
     /// owners. Returns false for missing entries. Callers prepay working memory.
@@ -660,6 +688,38 @@ impl Database {
                 }
             }
         }
+    }
+    /// Drop the oldest snapshots after the adapter applies KDBX history limits.
+    /// Rebuild derived references and remove only binaries orphaned by this trim.
+    #[cfg(feature = "save_kdbx4")]
+    pub fn prune_entry_history_oldest(&mut self, id: EntryId, count: usize) -> bool {
+        let Some(entry) = self.entries.get_mut(&id) else { return false };
+        let Some(history) = entry.history.as_mut() else { return count == 0 };
+        if count > history.entries.len() { return false; }
+        if count == 0 { return true; }
+        let affected: std::collections::HashSet<AttachmentId> = history.entries[..count]
+            .iter().flat_map(|entry| entry.attachments.values().copied()).collect();
+        history.entries.drain(..count);
+        self.rebuild_entry_resource_references(id);
+        for binary in &affected {
+            if let Some(value) = self.attachments.get_mut(binary) { value.entries.clear(); }
+        }
+        for (entry_id, entry) in &self.entries {
+            let versions = std::iter::once((None, entry)).chain(entry.history.iter()
+                .flat_map(|history| history.entries.iter().enumerate())
+                .map(|(index, version)| (Some(index), version)));
+            for (index, version) in versions {
+                for binary in version.attachments.values() {
+                    if affected.contains(binary) {
+                        if let Some(value) = self.attachments.get_mut(binary) {
+                            value.entries.insert((*entry_id, index));
+                        }
+                    }
+                }
+            }
+        }
+        self.attachments.retain(|id, value| !affected.contains(id) || !value.entries.is_empty());
+        true
     }
     /// Caller prepays the snapshot, input binary, bucket growth and ref rebuild.
     /// Existing binary pool contents remain referenced by the new history record.

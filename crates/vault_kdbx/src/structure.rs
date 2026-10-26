@@ -82,6 +82,13 @@ pub(super) fn stage(
     if document.session_key.is_none() {
         return Err(CoreError::UnsupportedFormat);
     }
+    let history_target = match &mutation {
+        VaultMutation::RemoveField { id, .. }
+        | VaultMutation::AddAttachment { id, .. }
+        | VaultMutation::RemoveAttachment { id, .. }
+        | VaultMutation::RestoreHistory { id, .. } => Some(document.selected_entry(id)?.id()),
+        _ => None,
+    };
     let attachment_fee = attachments::fee(document, &mutation)?;
     let history_fee = match &mutation {
         VaultMutation::RemoveField { id, name, .. } => {
@@ -194,6 +201,10 @@ pub(super) fn stage(
     }
     let entries = document.database.iter_all_entries().count();
     let groups = document.database.iter_all_groups().count();
+    let history_scratch = history_target
+        .map(|id| history::prune_scratch_charge(&document.database, id))
+        .transpose()?
+        .unwrap_or(0);
     if entries + groups >= 100_000
         && matches!(
             &mutation,
@@ -236,6 +247,7 @@ pub(super) fn stage(
             }
         })
         .and_then(|n| n.checked_add(history_fee))
+        .and_then(|n| n.checked_add(history_scratch))
         .and_then(|n| n.checked_add(attachment_fee))
         .and_then(|n| n.checked_add(65536))
         .ok_or(CoreError::ResourceLimit)?;
@@ -365,6 +377,9 @@ pub(super) fn stage(
                 }
             }
         }
+    }
+    if let Some(id) = history_target {
+        history::enforce_limits(&mut staged.database, id)?;
     }
     staged.order = staged
         .database

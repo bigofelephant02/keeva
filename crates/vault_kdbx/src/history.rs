@@ -1,5 +1,110 @@
 //! History metadata and explicitly requested values; never return a full entry.
 use super::*;
+#[cfg(any(feature = "local-write", feature = "dev-fixtures"))]
+fn snapshot_size(entry: keepass::db::EntryRef<'_>) -> Result<usize, CoreError> {
+    use keepass::db::CustomDataValue;
+    // KDBX XML history size: UTF-8 keys/values, decoded binary bytes and a
+    // fixed allowance for remaining entry metadata. Never use file size.
+    let mut size = 128usize;
+    let mut add = |bytes: usize| {
+        size = size.checked_add(bytes).ok_or(CoreError::ResourceLimit)?;
+        Ok::<(), CoreError>(())
+    };
+    for (key, value) in &entry.fields {
+        add(key.len())?;
+        add(value.get().len())?;
+    }
+    for (key, value) in &entry.custom_data {
+        add(key.len())?;
+        if let Some(value) = &value.value {
+            add(match value {
+                CustomDataValue::String(value) => value.len(),
+                CustomDataValue::Binary(value) => value.len(),
+            })?;
+        }
+    }
+    for (name, binary) in entry.attachments_named() {
+        add(name.len())?;
+        add(binary.data.get().len())?;
+    }
+    for tag in &entry.tags {
+        add(tag.len())?;
+    }
+    if !entry.tags.is_empty() {
+        add(entry.tags.len() - 1)?; // KDBX semicolon separators
+    }
+    if let Some(url) = &entry.override_url {
+        add(url.len())?;
+    }
+    if let Some(auto) = &entry.autotype {
+        if let Some(sequence) = &auto.default_sequence {
+            add(sequence.len())?;
+        }
+        for association in &auto.associations {
+            add(association.window.len())?;
+            add(association.sequence.len())?;
+        }
+    }
+    Ok(size)
+}
+
+#[cfg(any(feature = "local-write", feature = "dev-fixtures"))]
+pub(super) fn enforce_limits(database: &mut Database, id: EntryId) -> Result<(), CoreError> {
+    let items = match database.meta.history_max_items {
+        None | Some(-1) => None,
+        Some(value) if value >= 0 => Some(value as usize),
+        _ => return Err(CoreError::UnsupportedFormat),
+    };
+    let bytes = match database.meta.history_max_size {
+        None | Some(-1) => None,
+        Some(value) if value >= 0 => Some(value as usize),
+        _ => return Err(CoreError::UnsupportedFormat),
+    };
+    let entry = database.entry(id).ok_or(CoreError::NotFound)?;
+    let count = entry
+        .history
+        .as_ref()
+        .map_or(0, |history| history.get_entries().len());
+    let mut sizes = Vec::with_capacity(count);
+    let mut total = 0usize;
+    for index in 0..count {
+        let size = snapshot_size(entry.historical(index).ok_or(CoreError::Internal)?)?;
+        total = total.checked_add(size).ok_or(CoreError::ResourceLimit)?;
+        sizes.push(size);
+    }
+    let mut remove = 0;
+    while remove < count
+        && (items.is_some_and(|limit| count - remove > limit)
+            || bytes.is_some_and(|limit| total > limit))
+    {
+        total -= sizes[remove];
+        remove += 1;
+    }
+    if !database.prune_entry_history_oldest(id, remove) {
+        return Err(CoreError::Internal);
+    }
+    Ok(())
+}
+#[cfg(any(feature = "local-write", feature = "dev-fixtures"))]
+pub(super) fn prune_scratch_charge(database: &Database, id: EntryId) -> Result<usize, CoreError> {
+    let history = database
+        .entry(id)
+        .ok_or(CoreError::NotFound)?
+        .history
+        .as_ref()
+        .map_or(0, |history| history.get_entries().len());
+    history
+        .checked_add(1)
+        .and_then(|n| n.checked_mul(std::mem::size_of::<usize>()))
+        .and_then(|n| {
+            database
+                .num_attachments()
+                .checked_mul(512)
+                .and_then(|m| n.checked_add(m))
+        })
+        .and_then(|n| n.checked_add(4096))
+        .ok_or(CoreError::ResourceLimit)
+}
 pub(super) fn selected<'a>(
     document: &'a KdbxDocument,
     id: &str,
@@ -73,7 +178,7 @@ pub(super) fn page(
 #[cfg(all(test, feature = "local-write"))]
 mod tests {
     use super::*;
-    use vault_domain::VaultMutation;
+    use vault_domain::{FieldEdit, VaultMutation};
     fn open(bytes: &[u8]) -> KdbxDocument {
         let credentials = UnlockCredentials {
             password: Some("synthetic history only"),
@@ -121,6 +226,102 @@ mod tests {
         )
         .unwrap();
         (open(&bytes), id.uuid().to_string())
+    }
+    fn rename(doc: &KdbxDocument, id: &str) -> KdbxDocument {
+        let change = [FieldEdit {
+            name: "Title".into(),
+            value: "synthetic next".into(),
+            protected: None,
+        }];
+        open(&editing::stage_fields(doc, id, &change).unwrap().encrypted)
+    }
+    #[test]
+    fn edited_history_obeys_existing_count_size_and_disabled_values() {
+        let (mut counted, id) = fixture(false);
+        counted.database.meta.history_max_items = Some(1);
+        counted.database.meta.history_max_size = Some(-1);
+        let counted = rename(&counted, &id);
+        let current = counted.selected_entry(&id).unwrap();
+        assert_eq!(current.history.as_ref().unwrap().get_entries().len(), 1);
+        assert_eq!(
+            current.historical(0).unwrap().get_title(),
+            Some("synthetic current")
+        );
+        assert_eq!(counted.database.meta.history_max_items, Some(1));
+        assert_eq!(counted.database.meta.history_max_size, Some(-1));
+
+        let (mut sized, id) = fixture(false);
+        sized.database.meta.history_max_items = Some(-1);
+        let current_size = snapshot_size(sized.selected_entry(&id).unwrap()).unwrap();
+        sized.database.meta.history_max_size = Some(current_size as isize);
+        let sized = rename(&sized, &id);
+        let current = sized.selected_entry(&id).unwrap();
+        assert_eq!(current.history.as_ref().unwrap().get_entries().len(), 1);
+        assert_eq!(
+            current.historical(0).unwrap().get_title(),
+            Some("synthetic current")
+        );
+        assert_eq!(
+            sized.database.meta.history_max_size,
+            Some(current_size as isize)
+        );
+
+        let (mut disabled, id) = fixture(false);
+        disabled.database.meta.history_max_items = Some(0);
+        disabled.database.meta.history_max_size = Some(-1);
+        let disabled = rename(&disabled, &id);
+        assert!(
+            disabled
+                .selected_entry(&id)
+                .unwrap()
+                .history
+                .as_ref()
+                .unwrap()
+                .get_entries()
+                .is_empty()
+        );
+    }
+    #[test]
+    fn attachment_edit_with_disabled_history_discards_only_orphaned_binary() {
+        let (mut doc, id) = fixture(false);
+        doc.database.meta.history_max_items = Some(0);
+        doc.database.meta.history_max_size = Some(-1);
+        let staged = structure::stage(
+            &doc,
+            VaultMutation::RemoveAttachment {
+                id: &id,
+                name: "new.bin",
+                revision: 0,
+            },
+        )
+        .unwrap();
+        let reopened = open(&staged.encrypted);
+        let current = reopened.selected_entry(&id).unwrap();
+        assert!(current.history.as_ref().unwrap().get_entries().is_empty());
+        assert!(current.attachment_data_by_name("new.bin").is_none());
+        assert!(current.attachment_data_by_name("old.bin").is_some());
+        assert_eq!(reopened.database.num_attachments(), 1);
+        assert_eq!(reopened.database.meta.history_max_items, Some(0));
+    }
+    #[test]
+    fn in_place_title_edit_also_obeys_history_policy() {
+        let (mut doc, id) = fixture(false);
+        doc.database.meta.history_max_items = Some(0);
+        doc.database.meta.history_max_size = Some(-1);
+        editing::edit_title(&mut doc, &id, "synthetic changed").unwrap();
+        let entry = doc.selected_entry(&id).unwrap();
+        assert_eq!(entry.get_title(), Some("synthetic changed"));
+        assert!(entry.history.as_ref().unwrap().get_entries().is_empty());
+
+        let (mut invalid, id) = fixture(false);
+        invalid.database.meta.history_max_items = Some(-2);
+        assert!(matches!(
+            editing::edit_title(&mut invalid, &id, "synthetic rejected"),
+            Err(CoreError::UnsupportedFormat)
+        ));
+        let entry = invalid.selected_entry(&id).unwrap();
+        assert_eq!(entry.get_title(), Some("synthetic current"));
+        assert_eq!(entry.history.as_ref().unwrap().get_entries().len(), 1);
     }
     #[test]
     fn history_metadata_is_separate_from_values_and_limits_are_not_silent_truncation() {
