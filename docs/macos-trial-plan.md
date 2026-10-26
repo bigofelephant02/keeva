@@ -4,6 +4,8 @@
 
 ## 当前验收位置（2026-10-26）
 
+用户日常应用仅保留一个：用户目录下的 `Applications/Keeplune.app`（构建15）。旧版及独立验证应用已退出、注销并移入废纸篓；后文的旧应用路径仅为历史证据，不再作为可运行交付。密码库、密钥与数据容器未清理。
+
 当前交付为 **Keeplune 0.1.0+15** Release与arm64 DMG。旧构建8包已撤回并由新版替代。原生隐藏输入隐私修复见[ADR087](adr/087-native-secure-password-input.md)，显示编辑器⌘L修复见[ADR088](adr/088-lock-shortcut-before-text-editor.md)，认证组合与最终镜像实际验证见[ADR089](adr/089-secure-input-authentication-and-package.md)和[构建10历史交付证据](macos-secure-release-package-evidence.json)；构建13历史包哈希见[重载证据](macos-external-reload-evidence.json)；当前构建15包及主密码修改保真见[最新交付证据](macos-credential-gui-preservation-evidence.json)。完整目标仍未完成；后文构建8包哈希仅为历史证据。 构建11实际重验未通过，构建12补独立语义边界后实际AX显隐操作通过（[ADR091](adr/091-password-action-semantics-boundary.md)），完整键盘／VoiceOver仍待；已随构建13安装包交付。构建13另完成外部替换后冲突重新载入的实际修复／重验（[ADR092](adr/092-reload-after-external-file-replacement.md)），完整目标继续。确认密码框的焦点抢占与重挂插入位置已修复（[ADR093](adr/093-secure-input-focus-ownership.md)），用户实际两框输入／主密码修改保存及独立保真通过，最终构建15包已验证（[ADR094](adr/094-credential-gui-preservation-and-focus-release.md)）。
 
 最新可运行产物为 Keeplune 0.1.0+15 的 Release 应用及本地 arm64 DMG，使用说明见 [中文使用说明](user-guide.zh-CN.md)。保存后重开修复见 [ADR074](adr/074-refresh-read-location-after-save.md)，表单改进见 [ADR075](adr/075-explicit-form-input-labels.md)，锁定事件改进见 [ADR076](adr/076-common-runloop-system-lock-events.md)，网址打开见 [ADR077](adr/077-open-entry-website.md)，字段删除见 [ADR078](adr/078-recoverable-custom-field-removal.md)，交互字段边界与当前包哈希见 [ADR079](adr/079-interactive-field-size-admission.md) 和 [证据](macos-field-size-evidence.json)。以下以当前源码和实际证据区分完成程度，后面的历史日志不代表仍要重复开发。
