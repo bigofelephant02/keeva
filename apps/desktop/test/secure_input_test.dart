@@ -297,20 +297,23 @@ void main() {
               child: SizedBox(
                 width: 320,
                 child: StatefulBuilder(
-                  builder: (context, update) => protectedTextField(
-                    TextField(
-                      controller: controller,
-                      obscureText: hidden,
-                      decoration: const InputDecoration(
-                        suffixIcon: SizedBox(width: 48),
+                  builder: (context, update) => Semantics(
+                    label: '内容',
+                    child: protectedTextField(
+                      TextField(
+                        controller: controller,
+                        obscureText: hidden,
+                        decoration: const InputDecoration(
+                          suffixIcon: SizedBox(width: 48),
+                        ),
                       ),
-                    ),
-                    visibilityControl: IconButton(
-                      tooltip: hidden ? '显示密码' : '隐藏密码',
-                      onPressed: () => update(() => hidden = !hidden),
-                      icon: Icon(
-                        Icons.visibility,
-                        semanticLabel: hidden ? '显示密码' : '隐藏密码',
+                      visibilityControl: IconButton(
+                        tooltip: hidden ? '显示密码' : '隐藏密码',
+                        onPressed: () => update(() => hidden = !hidden),
+                        icon: Icon(
+                          Icons.visibility,
+                          semanticLabel: hidden ? '显示密码' : '隐藏密码',
+                        ),
                       ),
                     ),
                   ),
@@ -331,6 +334,13 @@ void main() {
         findsNothing,
       );
       expect(tester.getSemantics(hide).label, contains('隐藏密码'));
+      var node = tester.getSemantics(hide);
+      while (true) {
+        expect(node.getSemanticsData().flagsCollection.isTextField, isFalse);
+        final parent = node.parent;
+        if (parent == null) break;
+        node = parent;
+      }
       expect(controller.text, 'synthetic-visible-toggle');
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pumpAndSettle();

@@ -15,17 +15,29 @@ Widget protectedTextField(TextField field, {Widget? visibilityControl}) {
   if (visibilityControl == null) return input;
   // Keep this action outside the text-input semantics proxy. On macOS that
   // proxy hides decoration children when the ordinary editor is active.
-  return Stack(
-    children: [
-      input,
-      PositionedDirectional(
-        top: 0,
-        bottom: 0,
-        end: 0,
-        child: Center(child: visibilityControl),
-      ),
-    ],
+  return Semantics(
+    container: true,
+    explicitChildNodes: true,
+    child: Stack(
+      children: [
+        Semantics(label: _inputLabel(field), child: input),
+        PositionedDirectional(
+          top: 0,
+          bottom: 0,
+          end: 0,
+          child: Center(child: visibilityControl),
+        ),
+      ],
+    ),
   );
+}
+
+String _inputLabel(TextField field) {
+  final label = field.decoration?.label;
+  final text = label is ExcludeSemantics ? label.child : label;
+  return text is Text
+      ? (text.data ?? '密码')
+      : (field.decoration?.labelText ?? '密码');
 }
 
 Widget _protectedTextField(TextField field) {
@@ -34,16 +46,12 @@ Widget _protectedTextField(TextField field) {
       !field.obscureText) {
     return field;
   }
-  final label = field.decoration?.label;
-  final text = label is ExcludeSemantics ? label.child : label;
   return KeyedSubtree(
     key: ValueKey(protectedClipboard.revision),
     child: _SecureInput(
       key: field.key,
       field: field,
-      label: text is Text
-          ? (text.data ?? '密码')
-          : (field.decoration?.labelText ?? '密码'),
+      label: _inputLabel(field),
     ),
   );
 }

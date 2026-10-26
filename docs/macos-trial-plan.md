@@ -4,7 +4,7 @@
 
 ## 当前验收位置（2026-10-26）
 
-当前交付为 **Keeplune 0.1.0+10** Release与arm64 DMG。旧构建8包已撤回并由新版替代。原生隐藏输入隐私修复见[ADR087](adr/087-native-secure-password-input.md)，显示编辑器⌘L修复见[ADR088](adr/088-lock-shortcut-before-text-editor.md)，认证组合与最终镜像实际验证见[ADR089](adr/089-secure-input-authentication-and-package.md)和[当前交付证据](macos-secure-release-package-evidence.json)。完整目标仍未完成；后文构建8包哈希仅为历史证据。 源码构建11已将显隐按钮移到输入代理外（[ADR090](adr/090-independent-password-visibility-action.md)），组件／构建通过，实际窗口重验待Mac解锁；尚未替换构建10安装包。
+当前交付为 **Keeplune 0.1.0+10** Release与arm64 DMG。旧构建8包已撤回并由新版替代。原生隐藏输入隐私修复见[ADR087](adr/087-native-secure-password-input.md)，显示编辑器⌘L修复见[ADR088](adr/088-lock-shortcut-before-text-editor.md)，认证组合与最终镜像实际验证见[ADR089](adr/089-secure-input-authentication-and-package.md)和[当前交付证据](macos-secure-release-package-evidence.json)。完整目标仍未完成；后文构建8包哈希仅为历史证据。 构建11实际重验未通过，构建12补独立语义边界后实际AX显隐操作通过（[ADR091](adr/091-password-action-semantics-boundary.md)），完整键盘／VoiceOver仍待；尚未替换构建10安装包。
 
 最新可运行产物为 Keeplune 0.1.0+10 的 Release 应用及本地 arm64 DMG，使用说明见 [中文使用说明](user-guide.zh-CN.md)。保存后重开修复见 [ADR074](adr/074-refresh-read-location-after-save.md)，表单改进见 [ADR075](adr/075-explicit-form-input-labels.md)，锁定事件改进见 [ADR076](adr/076-common-runloop-system-lock-events.md)，网址打开见 [ADR077](adr/077-open-entry-website.md)，字段删除见 [ADR078](adr/078-recoverable-custom-field-removal.md)，交互字段边界与当前包哈希见 [ADR079](adr/079-interactive-field-size-admission.md) 和 [证据](macos-field-size-evidence.json)。以下以当前源码和实际证据区分完成程度，后面的历史日志不代表仍要重复开发。
 
