@@ -15,8 +15,7 @@ target/interop-tools/dotnet/dotnet build foundation/interop/gui/GuiRoundtrip.csp
 Invoke `GuiRoundtrip.dll BEFORE AFTER xc` for the independent client's title
 edit and `GuiRoundtrip.dll BEFORE AFTER keeplune` for Keeplune's subsequent note
 edit. Both input directories must carry `.keeplune-interop-fixture` containing
-`synthetic-only-v1` followed by a newline. Only the marked fixture credential is
-accepted. Do not point this tool at real databases or credential files.
+`synthetic-only-v1` followed by a newline. The two edit modes use the fixed marked-fixture credential. Do not point this tool at real databases or credential files.
 
 Every pre-existing field value/protection flag, parent group, history snapshot,
 current/history attachment byte sequence and public custom header is compared.
@@ -40,3 +39,19 @@ never XML, values, master passwords or decrypted projections.
 Actual application isolation, signing adjustments and GUI observations for the
 2026-10-26 run are recorded in ADR086 and its evidence. Packaged KeePass GUI,
 other platforms and full-product acceptance remain separate.
+
+## Credential change snapshots
+
+`GuiRoundtrip.dll BEFORE AFTER credentials` reads the new synthetic password
+from standard input; the baseline uses the fixed fixture credential. Both
+parents require the synthetic marker. Never supply a real password or database.
+The comparison uses the existing pinned official engine canonical projection,
+normalizes only the intended MasterKeyChanged timestamp, and separately checks
+current/history attachment protection and bytes. No entry history may be added
+or removed. Cipher and compression are also preserved. Five in-memory negative
+probes must fail the expected field/header, binary-byte, binary-protection or
+history check. The official engine then saves a fresh 4.1 file under a generated
+`independent-credential-roundtrip-*.kdbx` name alongside AFTER and reopens it with
+the new synthetic credential; existing files are never overwritten. Output
+contains no credential, XML or field values. This is independent preservation
+evidence for user-completed GUI operations, not a GUI test by itself (ADR094).

@@ -166,6 +166,7 @@ class GuiRoundtrip
     {
         try
         {
+            if (args.Length == 3 && args[2] == "credentials") return CredentialRoundtrip.Run(args[0],args[1]);
             Require(args.Length == 3 && (args[2] == "xc" || args[2] == "keeplune"), "args");
             bool xc = args[2] == "xc";
             var before = Load(args[0]);

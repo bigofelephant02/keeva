@@ -86,3 +86,5 @@
 | [092](092-reload-after-external-file-replacement.md) | 外部原子替换后重新取得只读授权并完成冲突重载 |
 
 | [093](093-secure-input-focus-ownership.md) | 确认密码框焦点抢占、重挂与插入位置保留 |
+
+| [094](094-credential-gui-preservation-and-focus-release.md) | 主密码修改实际保存保真与最终输入修复包 |
