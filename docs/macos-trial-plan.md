@@ -4,7 +4,7 @@
 
 ## 当前验收位置（2026-10-26）
 
-当前交付为 **Keeplune 0.1.0+10** Release与arm64 DMG。旧构建8包已撤回并由新版替代。原生隐藏输入隐私修复见[ADR087](adr/087-native-secure-password-input.md)，显示编辑器⌘L修复见[ADR088](adr/088-lock-shortcut-before-text-editor.md)，认证组合与最终镜像实际验证见[ADR089](adr/089-secure-input-authentication-and-package.md)和[当前交付证据](macos-secure-release-package-evidence.json)。完整目标仍未完成；后文构建8包哈希仅为历史证据。 构建11实际重验未通过，构建12补独立语义边界后实际AX显隐操作通过（[ADR091](adr/091-password-action-semantics-boundary.md)），完整键盘／VoiceOver仍待；尚未替换构建10安装包。
+当前交付为 **Keeplune 0.1.0+10** Release与arm64 DMG。旧构建8包已撤回并由新版替代。原生隐藏输入隐私修复见[ADR087](adr/087-native-secure-password-input.md)，显示编辑器⌘L修复见[ADR088](adr/088-lock-shortcut-before-text-editor.md)，认证组合与最终镜像实际验证见[ADR089](adr/089-secure-input-authentication-and-package.md)和[当前交付证据](macos-secure-release-package-evidence.json)。完整目标仍未完成；后文构建8包哈希仅为历史证据。 构建11实际重验未通过，构建12补独立语义边界后实际AX显隐操作通过（[ADR091](adr/091-password-action-semantics-boundary.md)），完整键盘／VoiceOver仍待；尚未替换构建10安装包。构建13另完成外部替换后冲突重新载入的实际修复／重验（[ADR092](adr/092-reload-after-external-file-replacement.md)），完整目标继续。
 
 最新可运行产物为 Keeplune 0.1.0+10 的 Release 应用及本地 arm64 DMG，使用说明见 [中文使用说明](user-guide.zh-CN.md)。保存后重开修复见 [ADR074](adr/074-refresh-read-location-after-save.md)，表单改进见 [ADR075](adr/075-explicit-form-input-labels.md)，锁定事件改进见 [ADR076](adr/076-common-runloop-system-lock-events.md)，网址打开见 [ADR077](adr/077-open-entry-website.md)，字段删除见 [ADR078](adr/078-recoverable-custom-field-removal.md)，交互字段边界与当前包哈希见 [ADR079](adr/079-interactive-field-size-admission.md) 和 [证据](macos-field-size-evidence.json)。以下以当前源码和实际证据区分完成程度，后面的历史日志不代表仍要重复开发。
 
@@ -13,7 +13,7 @@
 | 录入、修改、保存与重开 | 正式Core／Native、独立客户端矩阵；实际GUI创建分组／条目、历史、附件、移动及回收站恢复、⌘S、最近重开和冷启动通过 | 当前Release实际建库／录入／保存／冷启动最近重开、四认证及自定义字段删除通过（ADR080）；继续其余完整组合 |
 | 凭据与格式 | 仅4.1；主密码、密钥文件、组合认证及凭据变更的Core／Native与独立客户端往返通过 | 产品四认证及密钥选择GUI已通过；凭据修改GUI仍待，3.x／4.0不在范围 |
 | 搜索与密码使用 | 全库跨页搜索和分组路径验证；生成与隐藏、原生专属板复制／到期及实际编辑复制通过；Native按需打开HTTP(S)及无值传UI回归通过 | 实际默认Chrome网址打开已通过；205条跨页／祖先分组搜索实际通过（ADR081）；完整键盘／VoiceOver与文件窗口组合仍待 |
-| 保存故障与恢复 | 外部冲突／权限／事务退出／字节恢复矩阵；实际只读降级与原文件缺失恢复通过 | 实际外部变更→冲突取消／保留修改另存／副本认证及原库不变通过；实际权限拒绝／修改保留／原库不变及重新授权保存通过（ADR082）；其余重载／恢复场景仍待 |
+| 保存故障与恢复 | 外部冲突／权限／事务退出／字节恢复矩阵；实际只读降级与原文件缺失恢复通过 | 实际外部变更→冲突取消／保留修改另存／副本认证及原库不变通过；实际权限拒绝／修改保留／原库不变及重新授权保存通过（ADR082）；实际4.1外部替换后的重新载入／重新认证及外部密文不变通过（ADR092）；其余恢复场景仍待 |
 | 锁定与资源 | 手动锁定实际通过；迟到拒绝、资源预算、嵌套循环剪贴板与通知投递回归通过 | 编辑器内⌘L及一分钟空闲撤销实际通过；真实系统锁屏及加密dirty恢复通过（ADR083）；原生另存窗口跨空闲／迟到保存拒绝及恢复通过（ADR084）；睡眠、即时模态遮蔽及资源／响应仍待；有效超长字段实际提示、其他字段编辑保存且大字段完整保留通过（ADR085）；超限输入仍只有Native／组件回归 |
 | 独立互操作 | 官方KeePass引擎与KeePassXC CLI多轮完整字段／保护／历史／附件比较、再保存通过 | 实际XC窗口交替修改再保存与官方KeePass核心严格比较通过（ADR086）；完整KeePass GUI仍待 |
 | 安装与产品体验 | 菜单设置／图标／浅深色、原生文档窗口、高清拖入安装DMG；最终镜像字节／签名检查，隔离安装副本启动通过 | 表单名称组件修复已通过，原生辅助及剩余全场景体验；正式标识不替换用户实例 |

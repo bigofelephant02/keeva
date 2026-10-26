@@ -82,3 +82,5 @@
 | [090](090-independent-password-visibility-action.md) | 显隐按钮独立于活动输入代理，原生辅助重验待续 |
 
 | [091](091-password-action-semantics-boundary.md) | 显隐动作独立语义边界与实际AX重验 |
+
+| [092](092-reload-after-external-file-replacement.md) | 外部原子替换后重新取得只读授权并完成冲突重载 |

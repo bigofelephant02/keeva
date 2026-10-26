@@ -768,7 +768,28 @@ final class CoreBridge {
             guard args["selection"] as? String == selectionID, local == nil, let url = vaultURL, let bookmark = readBookmark else {
                 result(FlutterError(code: "stale", message: "密码库已切换，请重新打开文件", details: nil)); return
             }
-            openLocation(url: url, bookmark: bookmark, result: result)
+            if let writes = writeAccess, let grant = writeCapability {
+                // An independent client may atomically replace the file. The
+                // old file bookmark then names the retired object. Borrow only
+                // the already selected directory authority for a fresh reader.
+                work(result, publish: { payload in
+                    guard let fresh = payload as? Data else { throw FileAccessFailure.unavailable }
+                    self.openLocation(url: url, bookmark: fresh, result: result)
+                    return DeferredResult.pending
+                }) {
+                    try writes.withDirectory(grant) { lease in try lease.withDescriptor { _ in
+                        let currentURL = URL(fileURLWithPath: url.path)
+                        let fresh = try SecurityScopedBookmarks.bookmarkForReadSelection(currentURL)
+                        let resolved = try SecurityScopedBookmarks().resolve(fresh)
+                        guard !resolved.stale, resolved.url.standardizedFileURL == url.standardizedFileURL else {
+                            throw FileAccessFailure.staleBookmark
+                        }
+                        return fresh
+                    } }
+                }
+            } else {
+                openLocation(url: url, bookmark: bookmark, result: result)
+            }
         case "recentVaults":
             work(result) {
                 let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
@@ -1082,6 +1103,7 @@ final class CoreBridge {
             }
             generation += 1
             clipboardContext = UUID().uuidString
+            revokeInputs()
             channel?.invokeMethod("clipboardContextChanged", arguments: nil)
             activeSession = nil; clearClipboard(); _ = kl_host_lock_all(host); local = nil; discardChoice = nil
             channel?.invokeMethod("sessionRevoked", arguments: nil)
