@@ -332,7 +332,9 @@ void main() {
       );
       expect(tester.getSemantics(hide).label, contains('隐藏密码'));
       expect(controller.text, 'synthetic-visible-toggle');
-      await tester.tap(hide);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
       await tester.pumpAndSettle();
       expect(find.byType(TextField), findsNothing);
       expect(find.byTooltip('显示密码'), findsOneWidget);
