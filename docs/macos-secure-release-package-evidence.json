@@ -1,0 +1,62 @@
+{
+  "date": "2026-10-26",
+  "build": "0.1.0+10",
+  "synthetic_only": true,
+  "authentication_gui": {
+    "password_native_creation_and_independent_authentication": "ADR087",
+    "password_unlock_final_dmg": true,
+    "combo_wrong_key_rejected": true,
+    "failed_authentication_clears_password": true,
+    "combo_correct_key_and_reentered_password_unlock": true,
+    "keyfile_only_unlock_and_password_control_removed": true,
+    "explicit_empty_password_with_keyfile_unlock": true,
+    "four_fixed_source_ciphertexts_unchanged": true
+  },
+  "package": {
+    "version": "0.1.0",
+    "build": "10",
+    "architecture": "arm64",
+    "minimum_macos": "12.0",
+    "image": "Keeplune-0.1.0-arm64.dmg",
+    "sha256": "5d370e96dd5d2738cc3873266bdd0ec929938b4d431e3f4675a384acb774f0ef",
+    "signing": "ad-hoc; local personal trial; not notarized",
+    "app_files_verified": 29,
+    "verification_scope": [
+      "image-checksum",
+      "mounted-app-byte-identity",
+      "code-signature",
+      "resource-exclusion"
+    ]
+  },
+  "isolated_final_image_copy": {
+    "build": 10,
+    "strict_signature": true,
+    "from_final_dmg": true,
+    "app_framework_exact": true,
+    "main_executable_exact_after_signature_removal": true,
+    "image_sha256": "5d370e96dd5d2738cc3873266bdd0ec929938b4d431e3f4675a384acb774f0ef"
+  },
+  "final_image_actual_gui": {
+    "native_secure_role": true,
+    "concealed_password_absent_from_accessibility": true,
+    "password_unlock_with_return": true,
+    "saved_entry_editor_native_secure_role": true,
+    "concealed_saved_value_absent": true,
+    "explicit_reveal_saved_value_exact": true,
+    "command_l_from_revealed_editor_returns_welcome": true,
+    "secret_absent_after_lock": true,
+    "application_quit": true
+  },
+  "product_resources": {
+    "no_fixed_synthetic_credentials_or_markers": true,
+    "no_development_save_bridge": true,
+    "no_kdbx_or_keyfiles_or_test_resource_directories": true,
+    "guide_exact": true
+  },
+  "limitations": [
+    "Earlier prepackaging build used a different Cargo registry configuration and its main executable was not byte-identical after rebuilding. No byte-identity claim is made across those two builds. The final DMG copy was compared independently and actually exercised.",
+    "Full credential-change GUI, sleep, VoiceOver, remaining complete-trial acceptance and full KeePass GUI remain pending.",
+    "Ad-hoc local personal trial on arm64, no public notarization or actual macOS12 compatibility qualification."
+  ],
+  "complete_goal": false
+}

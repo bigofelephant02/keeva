@@ -4,9 +4,9 @@
 
 ## 当前验收位置（2026-10-26）
 
-**交付暂停更新：旧构建8安装包已撤回。实际发现隐藏输入原生辅助功能泄露，构建9改用原生安全控件，所列实际验证已通过，显示编辑器拦截⌘L的问题已在构建10修复并实际重验（[ADR088](adr/088-lock-shortcut-before-text-editor.md)）；其余键盘／凭据组合与重新打包仍在进行。当前无可交付的新DMG。** 见[ADR087](adr/087-native-secure-password-input.md)及[证据](macos-native-secure-input-evidence.json)。下文构建8包哈希仅为历史证据。
+当前交付为 **Keeplune 0.1.0+10** Release与arm64 DMG。旧构建8包已撤回并由新版替代。原生隐藏输入隐私修复见[ADR087](adr/087-native-secure-password-input.md)，显示编辑器⌘L修复见[ADR088](adr/088-lock-shortcut-before-text-editor.md)，认证组合与最终镜像实际验证见[ADR089](adr/089-secure-input-authentication-and-package.md)和[当前交付证据](macos-secure-release-package-evidence.json)。完整目标仍未完成；后文构建8包哈希仅为历史证据。
 
-最新可运行产物为 Keeplune 0.1.0+8 的 Release 应用及本地 arm64 DMG，使用说明见 [中文使用说明](user-guide.zh-CN.md)。保存后重开修复见 [ADR074](adr/074-refresh-read-location-after-save.md)，表单改进见 [ADR075](adr/075-explicit-form-input-labels.md)，锁定事件改进见 [ADR076](adr/076-common-runloop-system-lock-events.md)，网址打开见 [ADR077](adr/077-open-entry-website.md)，字段删除见 [ADR078](adr/078-recoverable-custom-field-removal.md)，交互字段边界与当前包哈希见 [ADR079](adr/079-interactive-field-size-admission.md) 和 [证据](macos-field-size-evidence.json)。以下以当前源码和实际证据区分完成程度，后面的历史日志不代表仍要重复开发。
+最新可运行产物为 Keeplune 0.1.0+10 的 Release 应用及本地 arm64 DMG，使用说明见 [中文使用说明](user-guide.zh-CN.md)。保存后重开修复见 [ADR074](adr/074-refresh-read-location-after-save.md)，表单改进见 [ADR075](adr/075-explicit-form-input-labels.md)，锁定事件改进见 [ADR076](adr/076-common-runloop-system-lock-events.md)，网址打开见 [ADR077](adr/077-open-entry-website.md)，字段删除见 [ADR078](adr/078-recoverable-custom-field-removal.md)，交互字段边界与当前包哈希见 [ADR079](adr/079-interactive-field-size-admission.md) 和 [证据](macos-field-size-evidence.json)。以下以当前源码和实际证据区分完成程度，后面的历史日志不代表仍要重复开发。
 
 | 验收面 | 当前证据 | 仍需完成 |
 |---|---|---|

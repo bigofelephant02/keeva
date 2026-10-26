@@ -76,3 +76,5 @@
 | [087](087-native-secure-password-input.md) | 原生安全密码输入、上下文撤销与实际辅助功能隐私验证 |
 
 | [088](088-lock-shortcut-before-text-editor.md) | 显示密码编辑器中原生优先处理锁定快捷键 |
+
+| [089](089-secure-input-authentication-and-package.md) | 原生安全输入认证组合与最终Release镜像实际验证 |
