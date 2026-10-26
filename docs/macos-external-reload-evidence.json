@@ -36,5 +36,24 @@
     "isolated_copy_framework_and_unsigned_main_exact": true
   },
   "complete_goal": false,
-  "replacement_installer_created": false
+  "replacement_installer_created": true,
+  "package": {
+    "version": "0.1.0",
+    "build": "13",
+    "architecture": "arm64",
+    "minimum_macos": "12.0",
+    "image": "Keeplune-0.1.0-arm64.dmg",
+    "sha256": "142ae0772ca6d112373942416c71f499070b907dd8dd18b98797903f46f42871",
+    "signing": "ad-hoc; local personal trial; not notarized",
+    "app_files_verified": 29,
+    "verification_scope": [
+      "image-checksum",
+      "mounted-app-byte-identity",
+      "code-signature",
+      "resource-exclusion"
+    ]
+  },
+  "packaged_framework_and_unsigned_main_exact_to_actual_gui_copy": true,
+  "fixed_fixture_markers_and_development_bridge_absent": true,
+  "guide_exact": true
 }
