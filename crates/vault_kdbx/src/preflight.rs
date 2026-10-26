@@ -8,7 +8,9 @@ const MAX_HEADER_BYTES: usize = 64 * 1024;
 const MAX_HEADER_FIELDS: usize = 64;
 const MAX_DICTIONARY_ENTRIES: usize = 64;
 const MAX_KEY_BYTES: usize = 128;
-const MAX_AES_ROUNDS: u64 = 10_000_000;
+// KeePassXC's minimum 100 ms calibration exceeds 10M rounds on current Macs.
+// Keep a finite work bound while admitting ordinary independently made vaults.
+const MAX_AES_ROUNDS: u64 = 20_000_000;
 const MAX_ARGON_MEMORY: u64 = 256 * 1024 * 1024;
 const MAX_ARGON_ITERATIONS: u64 = 100;
 const MAX_ARGON_LANES: u32 = 8;

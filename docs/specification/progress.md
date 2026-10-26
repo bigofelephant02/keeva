@@ -10,10 +10,12 @@
 - `verify_preservation.py` 首次未到达往返比较：此机 KeePassXC 100 ms AES-KDF 校准连续八次高于 Core 的 1000 万轮限额。加上公开 KDF 轮数诊断后复跑，第七次正好 1000 万轮，被 Core 接纳；该次 7 种算法/密文配置的 KeePassXC 往返语义与附件字节检查通过。之前六次校准为约 1034 万–1111 万轮，说明准入具有硬件/负载敏感性，不能视为一般 KeePassXC 文件均兼容。需测量解锁成本与资源界限，再决定兼容准入；不得无依据提高生产上限。
 - `verify_foundation.py` 的 workspace、各 Rust 功能测试矩阵通过至 `vault_native/copy-product`；随后独立 vendor Cargo 测试等待 crates.io 索引而中止。离线复跑该单项缺少锁定的 `clap_derive 4.6.7`。完整 Foundation、后续 Swift harness 与产品构建未通过本轮门槛。
 - macOS 标题切片：Rust 从解锁后认证的 `DatabaseName` 返回有界库名，ABI v7 经 epoch 校验暴露给 Swift；原生窗口与 Flutter 顶栏显示库名，锁定后清除。原生 Swift harness 验证合成库名与旧 epoch 拒绝；`vault_kdbx` 72 项、`vault_native` 3 项、Flutter 全套 133 项通过，Flutter analyze 无问题。隔离 Release 构建与实际界面检查通过：合成库解锁后窗口标题和顶栏均为 `Synthetic vault`，系统交通灯与菜单仍可见。隔离应用已正常退出、注销并移入废纸篓。此结果仅覆盖标题，不代表 B 阶段 Toolbar、设置窗口和自适应布局完成。
+- AES-KDF 准入切片：KeePassXC CLI 的最短导入校准目标为 100 ms，实测生成 1111 万轮样本；将 Core 有界上限从 1000 万提高到 2000 万轮。`preflight` 边界测试、固定 vendor 补丁核验及 KDBX 72 项测试通过。新的 2000 万轮合成库在本机 3 次 Release 解锁均为 0.19 秒、最大 RSS 约 6.75 MiB（原始报告 `target/v1-aes20m-resource-profile.json`）。KeePassXC 独立导入本次校准 10344828 轮，一次命中；七种 Rust 加密往返配置、独立客户端重开、结构比较与附件字节检查均通过（`target/v1-aes20m-preservation.json`）。此上限仍可能拒绝更快机器生成的库，且单机测量不证明跨设备的解锁延迟。
+- 使用 `KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml' python3 scripts/verify_foundation.py` 完整通过：固定 vendor 补丁与其 17 项测试、Rust 各功能矩阵及 Clippy、Release Native、独立桥、Swift 静态/动态 ABI v7、原生文件/事务 harness 均完成，日志 `target/v1-aes20m-foundation-china.log`。默认 crates.io 源运行至 vendor 索引更新时等待，已中止该次运行并用仓库已有的可选镜像重跑；镜像参数没有提交为默认值。Foundation 是合成验证，不代替真实 GUI、跨设备性能和全部 V1 P0 验收。
 
 ## 后续任务与放行条件
 
-1. **A：兼容性门槛**。构造 KeePassXC 4.1 合成库，覆盖深层分组、Protected 字段、当前和历史附件、TOTP、标签、回收站与未知扩展；读、改、加密写、XC 重开后按结构和字节逐项比较。解决 AES-KDF 校准超限；验证既有库 `HistoryMaxItems/HistoryMaxSize` 特殊值和双限修剪。未知数据始终拒绝危险写入。重跑适用的 Foundation 与故障恢复验证。
+1. **A：兼容性门槛**。构造 KeePassXC 4.1 合成库，覆盖深层分组、Protected 字段、当前和历史附件、TOTP、标签、回收站与未知扩展；读、改、加密写、XC 重开后按结构和字节逐项比较。AES-KDF 已扩大有界准入并通过本机样本、Foundation 已重跑，仍需跨设备资源界限；验证既有库 `HistoryMaxItems/HistoryMaxSize` 特殊值和双限修剪。未知数据始终拒绝危险写入，并完成适用的故障恢复验证。
 2. **B：macOS 宿主与 Shell**。已完成 Rust 认证库名到原生窗口/Flutter 顶栏的标题链路；继续原生 Toolbar、独立设置窗口与三/二/一栏窗口尺寸及截图验收。
 3. **C：单条目闭环**。引入 Riverpod 与类型化 FRB 边界，保持 Rust 为状态源；编辑草稿确认后一次安全持久化，失败保留草稿。再做 Protected、自定义字段、附件、历史和搜索。
 4. **D–G**。按交接文件完成内容组织、备份/冲突、TOTP/生成器、全 P0 矩阵与真实 macOS 操作。每项只按实际独立证据标记通过。

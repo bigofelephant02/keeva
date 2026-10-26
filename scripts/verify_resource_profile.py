@@ -106,7 +106,7 @@ def run_profile(output):
         report["finished_at_utc"] = datetime.now(timezone.utc).isoformat()
         report["current_case"] = None
         report["limits"] = ["individual synthetic stress cases, not exhaustive combinations or process-wide RSS bound",
-                            "AES10 is explicit fixture-only; separate AES10M and Argon256MiB/8GiB-work cases retained",
+                            "AES10 is explicit fixture-only; separate AES20M and Argon256MiB/8GiB-work cases retained",
                             "single machine, ordered samples, wall time affected by scheduling; not signed GUI/extension certification",
                             "no claim all decrypted temporary buffers are zeroized"]
         save()

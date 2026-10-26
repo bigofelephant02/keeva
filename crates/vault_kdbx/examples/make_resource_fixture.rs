@@ -22,7 +22,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         "nodes" => entries = 3000,
         "text" => entries = 22,
         "binary" => database.config.compression_config = CompressionConfig::None,
-        "aes-limit" => database.config.kdf_config = KdfConfig::Aes { rounds: 10_000_000 },
+        "aes-limit" => database.config.kdf_config = KdfConfig::Aes { rounds: 20_000_000 },
         "argon-memory" | "argon-work" => {
             let KdfConfig::Argon2 { version, .. } = DatabaseConfig::default().kdf_config else {
                 return Err("unexpected pinned synthetic default".into());

@@ -236,8 +236,8 @@ def main():
         xml = work / "synthetic.xml"
         xml.write_bytes(rich_xml(exported))
         database = work / "input.kdbx"
-        # KeePassXC's minimum is 100ms; load-dependent AES calibration can
-        # exceed Core's fixed 10M-round cap. Generate distinct disposable inputs
+        # KeePassXC's minimum is 100ms; load-dependent AES calibration may
+        # exceed Core's finite 20M-round cap. Generate distinct disposable inputs
         # until one fits, at most eight tries. Never alter a generated source or
         # weaken Core limits; record rejected public KDF metadata explicitly.
         calibration = []
@@ -248,7 +248,7 @@ def main():
             if parameters[b"$UUID"].hex() not in ("c9d9f39a628a4460bf740d08c18a4fea", "7c02bb8279a74ac0927d114a00648238"):
                 raise RuntimeError("Synthetic import no longer uses expected AES KDF")
             rounds = int.from_bytes(parameters[b"R"], "little")
-            accepted = 0 < rounds <= 10_000_000
+            accepted = 0 < rounds <= 20_000_000
             calibration.append({"attempt": attempt, "aes_rounds": rounds, "accepted_within_fixture_budget": accepted})
             if accepted:
                 shutil.copyfile(candidate, database)
@@ -257,7 +257,7 @@ def main():
             rounds = [item["aes_rounds"] for item in calibration]
             raise RuntimeError(
                 "Independent fixture calibration exceeded Core budget in all eight attempts "
-                f"(observed AES rounds {min(rounds)}..{max(rounds)}, Core limit 10000000)"
+                f"(observed AES rounds {min(rounds)}..{max(rounds)}, Core limit 20000000)"
             )
         before = database.read_bytes()
         if struct.unpack_from("<I", before, 8)[0] != 0x00040001:
