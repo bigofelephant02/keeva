@@ -129,18 +129,19 @@ class _CredentialsDialogState extends State<CredentialsDialog> {
                     autofocus: true,
                     decoration: InputDecoration(
                       label: ExcludeSemantics(child: Text('新的主密码')),
-                      suffixIcon: IconButton(
-                        tooltip: hidden ? '显示主密码' : '隐藏主密码',
-                        onPressed: working
-                            ? null
-                            : () => setState(() => hidden = !hidden),
-                        icon: Icon(
-                          hidden
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_off_outlined,
-                          semanticLabel: hidden ? '显示主密码' : '隐藏主密码',
-                        ),
-                      ),
+                      suffixIcon: const SizedBox(width: 48),
+                    ),
+                  ),
+                  visibilityControl: IconButton(
+                    tooltip: hidden ? '显示主密码' : '隐藏主密码',
+                    onPressed: working
+                        ? null
+                        : () => setState(() => hidden = !hidden),
+                    icon: Icon(
+                      hidden
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                      semanticLabel: hidden ? '显示主密码' : '隐藏主密码',
                     ),
                   ),
                 ),

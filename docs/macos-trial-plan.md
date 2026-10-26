@@ -4,7 +4,7 @@
 
 ## 当前验收位置（2026-10-26）
 
-当前交付为 **Keeplune 0.1.0+10** Release与arm64 DMG。旧构建8包已撤回并由新版替代。原生隐藏输入隐私修复见[ADR087](adr/087-native-secure-password-input.md)，显示编辑器⌘L修复见[ADR088](adr/088-lock-shortcut-before-text-editor.md)，认证组合与最终镜像实际验证见[ADR089](adr/089-secure-input-authentication-and-package.md)和[当前交付证据](macos-secure-release-package-evidence.json)。完整目标仍未完成；后文构建8包哈希仅为历史证据。
+当前交付为 **Keeplune 0.1.0+10** Release与arm64 DMG。旧构建8包已撤回并由新版替代。原生隐藏输入隐私修复见[ADR087](adr/087-native-secure-password-input.md)，显示编辑器⌘L修复见[ADR088](adr/088-lock-shortcut-before-text-editor.md)，认证组合与最终镜像实际验证见[ADR089](adr/089-secure-input-authentication-and-package.md)和[当前交付证据](macos-secure-release-package-evidence.json)。完整目标仍未完成；后文构建8包哈希仅为历史证据。 源码构建11已将显隐按钮移到输入代理外（[ADR090](adr/090-independent-password-visibility-action.md)），组件／构建通过，实际窗口重验待Mac解锁；尚未替换构建10安装包。
 
 最新可运行产物为 Keeplune 0.1.0+10 的 Release 应用及本地 arm64 DMG，使用说明见 [中文使用说明](user-guide.zh-CN.md)。保存后重开修复见 [ADR074](adr/074-refresh-read-location-after-save.md)，表单改进见 [ADR075](adr/075-explicit-form-input-labels.md)，锁定事件改进见 [ADR076](adr/076-common-runloop-system-lock-events.md)，网址打开见 [ADR077](adr/077-open-entry-website.md)，字段删除见 [ADR078](adr/078-recoverable-custom-field-removal.md)，交互字段边界与当前包哈希见 [ADR079](adr/079-interactive-field-size-admission.md) 和 [证据](macos-field-size-evidence.json)。以下以当前源码和实际证据区分完成程度，后面的历史日志不代表仍要重复开发。
 
@@ -60,7 +60,7 @@
 | 编号 | 完成标准 | 当前实际状态 |
 |---|---|---|
 | 1 | 新建库、分组、条目，保存退出重开一致 | 4.1建库、分组／条目创建、分组重命名、编辑保存恢复已接入；Core／独立客户端及组件通过，实际GUI新建库／分组／条目→保存→退出冷启动最近重开及XC字段核对通过（ADR080），其他组合仍分项验收 |
-| 2 | 主密码、密钥文件、组合解锁，错误凭据拒绝 | 底层已验证；本轮产品接入密钥文件，四种实际UI认证及错误主密码拒绝通过（ADR080）；错误密钥及凭据变更GUI仍待 |
+| 2 | 主密码、密钥文件、组合解锁，错误凭据拒绝 | 底层已验证；本轮产品接入密钥文件，四种实际UI认证及错误主密码拒绝通过（ADR080）；错误密钥拒绝、失败清空及四认证已在构建10重验（ADR089）；凭据变更GUI仍待 |
 | 3 | KDBX4.1另存副本后可重开并继续编辑，原文件不变 | 普通4.1另存菜单／核对／确切归档后切到锁定副本已接入，24组合48快照与组件通过；普通副本与缺失原文件恢复另存已完成部分实际GUI，继续完整场景验收；旧4.0转换验收已取消 |
 | 4 | 跨页搜索、复制、生成密码、快捷键 | 全库非保护标题／用户名／网址搜索、原生复制和打开／保存／锁定／关闭快捷键已接入；密码生成已接入创建／编辑并经组件和原生验证；分组路径搜索与⌘F已接入；其余键盘体验及真实GUI完整流程待完成 |
 | 5 | 编辑／回收站／历史恢复／附件保存重开正确 | 4.1字段编辑、自动记录历史、移动、回收站／恢复及永久删除／清空已接入并独立验证；历史查看／恢复和附件增删／导出已接入并通过独立验证；新增实际GUI完整流程待完成 |

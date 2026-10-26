@@ -1351,18 +1351,19 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                             onChanged: (_) {},
                             decoration: InputDecoration(
                               label: ExcludeSemantics(child: Text('内容')),
-                              suffixIcon: IconButton(
-                                tooltip: concealed ? '显示' : '隐藏',
-                                onPressed: () => update(() {
-                                  concealed = !concealed;
-                                }),
-                                icon: Icon(
-                                  concealed
-                                      ? Icons.visibility
-                                      : Icons.visibility_off,
-                                  semanticLabel: concealed ? '显示内容' : '隐藏内容',
-                                ),
-                              ),
+                              suffixIcon: const SizedBox(width: 48),
+                            ),
+                          ),
+                          visibilityControl: IconButton(
+                            tooltip: concealed ? '显示' : '隐藏',
+                            onPressed: () => update(() {
+                              concealed = !concealed;
+                            }),
+                            icon: Icon(
+                              concealed
+                                  ? Icons.visibility
+                                  : Icons.visibility_off,
+                              semanticLabel: concealed ? '显示内容' : '隐藏内容',
                             ),
                           ),
                         ),
@@ -1636,18 +1637,19 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                               decoration: InputDecoration(
                                 label: ExcludeSemantics(child: Text('主密码')),
                                 border: const OutlineInputBorder(),
-                                suffixIcon: IconButton(
-                                  tooltip: hidden ? '显示密码' : '隐藏密码',
-                                  onPressed: saving
-                                      ? null
-                                      : () => update(() => hidden = !hidden),
-                                  icon: Icon(
-                                    hidden
-                                        ? Icons.visibility_outlined
-                                        : Icons.visibility_off_outlined,
-                                    semanticLabel: hidden ? '显示密码' : '隐藏密码',
-                                  ),
-                                ),
+                                suffixIcon: const SizedBox(width: 48),
+                              ),
+                            ),
+                            visibilityControl: IconButton(
+                              tooltip: hidden ? '显示密码' : '隐藏密码',
+                              onPressed: saving
+                                  ? null
+                                  : () => update(() => hidden = !hidden),
+                              icon: Icon(
+                                hidden
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                                semanticLabel: hidden ? '显示密码' : '隐藏密码',
                               ),
                             ),
                           ),
@@ -1919,22 +1921,23 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                 ),
                                 border: const OutlineInputBorder(),
                                 suffixIcon: names[i] == 'Password'
-                                    ? IconButton(
-                                        tooltip: hidden ? '显示密码' : '隐藏密码',
-                                        onPressed: () =>
-                                            update(() => hidden = !hidden),
-                                        icon: Icon(
-                                          hidden
-                                              ? Icons.visibility_outlined
-                                              : Icons.visibility_off_outlined,
-                                          semanticLabel: hidden
-                                              ? '显示密码'
-                                              : '隐藏密码',
-                                        ),
-                                      )
+                                    ? const SizedBox(width: 48)
                                     : null,
                               ),
                             ),
+                            visibilityControl: names[i] == 'Password'
+                                ? IconButton(
+                                    tooltip: hidden ? '显示密码' : '隐藏密码',
+                                    onPressed: () =>
+                                        update(() => hidden = !hidden),
+                                    icon: Icon(
+                                      hidden
+                                          ? Icons.visibility_outlined
+                                          : Icons.visibility_off_outlined,
+                                      semanticLabel: hidden ? '显示密码' : '隐藏密码',
+                                    ),
+                                  )
+                                : null,
                           ),
                         ),
                       ),

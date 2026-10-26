@@ -78,3 +78,5 @@
 | [088](088-lock-shortcut-before-text-editor.md) | 显示密码编辑器中原生优先处理锁定快捷键 |
 
 | [089](089-secure-input-authentication-and-package.md) | 原生安全输入认证组合与最终Release镜像实际验证 |
+
+| [090](090-independent-password-visibility-action.md) | 显隐按钮独立于活动输入代理，原生辅助重验待续 |

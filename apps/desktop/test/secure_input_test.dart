@@ -281,6 +281,71 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),
   );
 
+  testWidgets(
+    'visibility remains a separate actionable control while the editor has focus',
+    (tester) async {
+      final host = InputHost()..install();
+      final controller = TextEditingController(
+        text: 'synthetic-visible-toggle',
+      );
+      final semantics = tester.ensureSemantics();
+      var hidden = true;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 320,
+                child: StatefulBuilder(
+                  builder: (context, update) => protectedTextField(
+                    TextField(
+                      controller: controller,
+                      obscureText: hidden,
+                      decoration: const InputDecoration(
+                        suffixIcon: SizedBox(width: 48),
+                      ),
+                    ),
+                    visibilityControl: IconButton(
+                      tooltip: hidden ? '显示密码' : '隐藏密码',
+                      onPressed: () => update(() => hidden = !hidden),
+                      icon: Icon(
+                        Icons.visibility,
+                        semanticLabel: hidden ? '显示密码' : '隐藏密码',
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('显示密码'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(TextField));
+      await tester.pumpAndSettle();
+      final hide = find.byTooltip('隐藏密码');
+      expect(
+        find.ancestor(of: hide, matching: find.byType(TextField)),
+        findsNothing,
+      );
+      expect(tester.getSemantics(hide).label, contains('隐藏密码'));
+      expect(controller.text, 'synthetic-visible-toggle');
+      await tester.tap(hide);
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsNothing);
+      expect(find.byTooltip('显示密码'), findsOneWidget);
+      expect(controller.text, 'synthetic-visible-toggle');
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      semantics.dispose();
+      controller.dispose();
+      host.uninstall();
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
+
   testWidgets('an explicit reveal retains normal Flutter editing behavior', (
     tester,
   ) async {
