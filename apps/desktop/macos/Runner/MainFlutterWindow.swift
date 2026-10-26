@@ -121,10 +121,10 @@ class MainFlutterWindow: NSWindow, NSToolbarDelegate, NSToolbarItemValidation {
     secureInputs = inputs
     flutterViewController.registrar(forPlugin: "KeepluneSecureInput").register(inputs, withId: "dev.keeplune/secure-input")
     core = CoreBridge(messenger: messenger, revokeInputs: { [weak inputs] in inputs?.revokeAll() })
-    contentMinSize = NSSize(width: 900, height: 640)
+    contentMinSize = NSSize(width: 700, height: 600)
     if !setFrameUsingName("KeepluneMainWindow") { setContentSize(NSSize(width: 1120, height: 760)) }
     if let content = contentView?.frame.size, content.width < 900 || content.height < 640 {
-      setContentSize(NSSize(width: max(content.width, 900), height: max(content.height, 640)))
+      setContentSize(NSSize(width: max(content.width, 700), height: max(content.height, 600)))
     }
     setFrameAutosaveName("KeepluneMainWindow")
     let nativeToolbar = NSToolbar(identifier: "dev.keeplune.main")

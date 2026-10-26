@@ -61,6 +61,55 @@ void main() {
     _ => null,
   };
   testWidgets(
+    'vault panes adapt without overflow at wide, medium and narrow widths',
+    (tester) async {
+      await prepare(tester, (method, args) async => base(method));
+      expect(find.byKey(const Key('filter')), findsOneWidget);
+      expect(find.text('密码库'), findsWidgets);
+      final sidebar = find.byKey(const Key('sidebar-pane'));
+      final originalWidth = tester.getSize(sidebar).width;
+      await tester.drag(
+        find.byKey(const Key('sidebar-divider')),
+        const Offset(64, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.getSize(sidebar).width, greaterThan(originalWidth));
+      for (final width in [900.0, 700.0]) {
+        tester.view.physicalSize = Size(width, 760);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.byKey(const Key('filter')), findsOneWidget);
+      }
+      await tester.tap(find.byKey(const Key('compact-actions')));
+      await tester.pumpAndSettle();
+      expect(find.text('打开密码库…'), findsOneWidget);
+      await tester.tapAt(const Offset(200, 400));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('list-to-groups')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('list-to-groups')));
+      await tester.pumpAndSettle();
+      expect(find.text('全部条目'), findsOneWidget);
+      expect(find.byKey(const Key('filter')), findsNothing);
+      await tester.tap(find.byKey(const Key('groups-to-list')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('entry-0')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('detail-to-list')), findsOneWidget);
+      expect(find.byKey(const Key('filter')), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets('medium window keeps a selected entry visible', (tester) async {
+    await prepare(tester, (method, args) async => base(method));
+    await tester.tap(find.byKey(const Key('entry-0')));
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(900, 760);
+    await tester.pumpAndSettle();
+    expect(find.text('条目详情'), findsOneWidget);
+    expect(find.byKey(const Key('filter')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets(
     'selected field is explicit and late secret is discarded after lock',
     (tester) async {
       final pending = Completer<String>();
