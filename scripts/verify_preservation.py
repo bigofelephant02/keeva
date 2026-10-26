@@ -254,7 +254,11 @@ def main():
                 shutil.copyfile(candidate, database)
                 break
         else:
-            raise RuntimeError("Independent fixture calibration exceeded Core budget in all eight attempts")
+            rounds = [item["aes_rounds"] for item in calibration]
+            raise RuntimeError(
+                "Independent fixture calibration exceeded Core budget in all eight attempts "
+                f"(observed AES rounds {min(rounds)}..{max(rounds)}, Core limit 10000000)"
+            )
         before = database.read_bytes()
         if struct.unpack_from("<I", before, 8)[0] != 0x00040001:
             raise RuntimeError("Independent fixture did not remain KDBX 4.1")

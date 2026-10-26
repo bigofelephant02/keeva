@@ -1,0 +1,20 @@
+# Keelune V1 实施记录
+
+基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
+
+## 2026-10-26：阶段 A 开始
+
+- 已盘点：`vault_kdbx` 使用固定 `keepass-rs 0.17.0` 的仓库补丁，Rust Core 与存储边界可复用；Swift `NSWindow`、菜单、文件授权与安全输入可复用。Flutter 当前为大型 `StatefulWidget` + `MethodChannel`，没有 Riverpod/FRB；主窗口标题使用文件名，编辑后还要求第二次整库保存，与 V1 不符。先保留已验证的安全 Core 和原生能力，分切片替换 UI/桥接，不以旧界面作为设计约束。
+- 新建库只设置自身 KDBX `HistoryMaxItems=10`、`HistoryMaxSize=6 MiB`。Rust 解码定向测试通过；`verify_new_vault.py` 通过四种合成凭据模式、KeePassXC XML 元数据核对、独立引擎重开与 48 个既有存储故障点。现有库元数据没有在此切片修改。
+- `verify_unknown_preservation.py` 通过：合成的未知 XML/属性/注释、歧义字典与引用共 17 类保持拒写，原密文不变。这证明当前拒写策略的一个范围，不证明所有未知 KDBX 扩展均覆盖。
+- `verify_preservation.py` 首次未到达往返比较：此机 KeePassXC 100 ms AES-KDF 校准连续八次高于 Core 的 1000 万轮限额。加上公开 KDF 轮数诊断后复跑，第七次正好 1000 万轮，被 Core 接纳；该次 7 种算法/密文配置的 KeePassXC 往返语义与附件字节检查通过。之前六次校准为约 1034 万–1111 万轮，说明准入具有硬件/负载敏感性，不能视为一般 KeePassXC 文件均兼容。需测量解锁成本与资源界限，再决定兼容准入；不得无依据提高生产上限。
+- `verify_foundation.py` 的 workspace、各 Rust 功能测试矩阵通过至 `vault_native/copy-product`；随后独立 vendor Cargo 测试等待 crates.io 索引而中止。离线复跑该单项缺少锁定的 `clap_derive 4.6.7`。完整 Foundation、后续 Swift harness 与产品构建未通过本轮门槛。
+
+## 后续任务与放行条件
+
+1. **A：兼容性门槛**。构造 KeePassXC 4.1 合成库，覆盖深层分组、Protected 字段、当前和历史附件、TOTP、标签、回收站与未知扩展；读、改、加密写、XC 重开后按结构和字节逐项比较。解决 AES-KDF 校准超限；验证既有库 `HistoryMaxItems/HistoryMaxSize` 特殊值和双限修剪。未知数据始终拒绝危险写入。重跑适用的 Foundation 与故障恢复验证。
+2. **B：macOS 宿主与 Shell**。复用真 `NSWindow`、系统交通灯、菜单与文件能力；取得 Rust 库名而非文件名作为标题；原生 Toolbar、独立设置窗口与三/二/一栏窗口尺寸及截图验收。
+3. **C：单条目闭环**。引入 Riverpod 与类型化 FRB 边界，保持 Rust 为状态源；编辑草稿确认后一次安全持久化，失败保留草稿。再做 Protected、自定义字段、附件、历史和搜索。
+4. **D–G**。按交接文件完成内容组织、备份/冲突、TOTP/生成器、全 P0 矩阵与真实 macOS 操作。每项只按实际独立证据标记通过。
+
+当前 V1 状态：**未完成**。没有对正式应用或真实用户密码库进行操作。

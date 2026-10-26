@@ -23,6 +23,10 @@ impl NewVaultCodec for NewKdbxVault {
         };
         database.meta.generator = Some("Keeplune".into());
         database.meta.database_name = Some(name.to_owned());
+        // V1 defaults apply only to newly created vaults. An opened vault keeps
+        // its own KDBX metadata, including disabled or unlimited history values.
+        database.meta.history_max_items = Some(10);
+        database.meta.history_max_size = Some(6 * 1024 * 1024);
         // Persist all metadata clocks at creation. Independent clients otherwise
         // invent different defaults on every load for absent optional clocks.
         let now = Some(keepass::db::Times::now());
@@ -73,6 +77,8 @@ mod tests {
             let doc = decode_document(&bytes, credentials()).unwrap();
             assert_eq!(doc.database.iter_all_entries().count(), 0);
             assert_eq!(doc.database.root().name, "合成新密码库");
+            assert_eq!(doc.database.meta.history_max_items, Some(10));
+            assert_eq!(doc.database.meta.history_max_size, Some(6 * 1024 * 1024));
             assert!(matches!(
                 doc.database.config.kdf_config,
                 keepass::config::KdfConfig::Argon2id {

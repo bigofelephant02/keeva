@@ -43,7 +43,10 @@ def main():
             checked([str(SDK),str(DLL),'inspect-new',str(work),'argon2id-aes',mode])
             secret,auth,core=authentication(mode,work)
             xml=ET.fromstring(xc_export(XC,work/'input.kdbx',auth,secret))
-            if xml.findtext('Meta/DatabaseName')!='SYNTHETIC_NEW_VAULT' or xml.findall('.//Entry'): raise RuntimeError('Independent empty new vault differs')
+            if (xml.findtext('Meta/DatabaseName')!='SYNTHETIC_NEW_VAULT'
+                or xml.findtext('Meta/HistoryMaxItems')!='10'
+                or xml.findtext('Meta/HistoryMaxSize')!=str(6 * 1024 * 1024)
+                or xml.findall('.//Entry')): raise RuntimeError('Independent empty new vault differs')
             checked_secret([str(ROOT/'target/release/examples/check_synthetic_fixture'),str(work/'input.kdbx'),'0',*core],secret=secret)
             checked([str(target/'management-smoke'),str(work),mode])
             independent_compare([str(SDK),str(DLL),'compare-new-management',str(work),'argon2id-aes',mode])
