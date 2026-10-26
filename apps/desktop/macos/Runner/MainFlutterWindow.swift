@@ -28,6 +28,18 @@ class MainFlutterWindow: NSWindow {
   func requestEditingCommand(_ name: String) { core?.requestEditingCommand(name) }
   func requestAction(_ name: String) { core?.requestAction(name) }
   func lockVault() { core?.lockNow() }
+  override func performKeyEquivalent(with event: NSEvent) -> Bool {
+    // Flutter's revealed text editor can consume the menu equivalent before
+    // the application menu sees it. Lock must also work inside that editor.
+    let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+      .subtracting([.capsLock, .numericPad, .function])
+    if event.type == .keyDown, modifiers == .command,
+       event.charactersIgnoringModifiers?.lowercased() == "l" {
+      lockVault()
+      return true
+    }
+    return super.performKeyEquivalent(with: event)
+  }
   private var closingApproved = false
   func requestTermination(_ completion: @escaping (Bool) -> Void) {
     guard !closingApproved, let core else { completion(true); return }
