@@ -1,0 +1,32 @@
+{
+  "date": "2026-10-26",
+  "source_build": 15,
+  "synthetic_only": true,
+  "before": {
+    "user_confirmation_input_cannot_continue": true,
+    "ax_focus_alone_did_not_prove_typing": true,
+    "production_adapter_offscreen_focus_steal_reproduced": true
+  },
+  "regressions": {
+    "inactive_first_reattachment_does_not_steal_second_focus": true,
+    "active_reattachment_retains_focus": true,
+    "insertion_position_preserved": true,
+    "existing_text_preserved": true,
+    "ordinary_editor_not_overridden": true,
+    "revoked_and_delayed_focus_refused": true,
+    "framework_linked_actual_production_adapter": true
+  },
+  "actual_gui": {
+    "build": 14,
+    "user_confirmed_both_inputs_continue": true,
+    "user_applied_credentials": true,
+    "first_save_shortcut_did_not_commit": true,
+    "user_clicked_save_clean": true,
+    "independent_new_credential_accepted": true,
+    "independent_old_credential_rejected": true,
+    "product_new_credential_reopen": true
+  },
+  "release_build_15_and_signature": "passed",
+  "installer_updated": false,
+  "complete_goal": false
+}

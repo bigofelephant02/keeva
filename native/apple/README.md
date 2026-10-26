@@ -205,3 +205,15 @@ UI notification. Conflict reload may derive a fresh read-only file bookmark
 while borrowing an existing selected directory lease; it never derives write
 authority from the old file reader. The existing generation publication gate
 remains mandatory before opening the refreshed location (ADR092).
+
+
+Secure input focus requests are consumed once. A weak UI-only owner prevents
+reattached inactive fields from stealing the active editor. Actual AppKit
+become-first-responder events announce focus before typing. A transient
+compositor detach preserves the active field and bounded insertion selection;
+end-edit notifications are deferred and fenced against renewed focus and
+revocation. Run `python3 scripts/verify_native_secure_input.py` after building
+the Mac application. This separately links the product adapter to the built
+Flutter framework and creates only its own offscreen AppKit controls, without
+global AX, keyboard injection, databases or other-app access. It is not a
+substitute for user GUI input verification; see ADR093.

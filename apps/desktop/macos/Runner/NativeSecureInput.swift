@@ -1,6 +1,10 @@
 import Cocoa
 import FlutterMacOS
 
+private final class SecureInputFocusOwner {
+    weak var view: NSView?
+}
+
 // AppKit owns the concealed editing surface and its secure accessibility value.
 // No Flutter runtime swizzling, private engine pointers or credential storage.
 final class NativeSecureInputFactory: NSObject, FlutterPlatformViewFactory {
@@ -10,6 +14,7 @@ final class NativeSecureInputFactory: NSObject, FlutterPlatformViewFactory {
     }
     private let messenger: FlutterBinaryMessenger
     private let context: () -> String?
+    private let focusOwner = SecureInputFocusOwner()
     private var views: [WeakView] = []
 
     init(messenger: FlutterBinaryMessenger, context: @escaping () -> String?) {
@@ -23,7 +28,7 @@ final class NativeSecureInputFactory: NSObject, FlutterPlatformViewFactory {
         let birth = data["context"] as? String ?? ""
         let label = data["label"] as? String ?? "密码"
         let view = NativeSecureInputView(id: viewId, label: String(label.prefix(4096)),
-            context: birth, currentContext: context, messenger: messenger)
+            context: birth, currentContext: context, focusOwner: focusOwner, messenger: messenger)
         views.removeAll { $0.value == nil }
         views.append(WeakView(view))
         return view
@@ -42,6 +47,12 @@ final class NativeSecureInputFactory: NSObject, FlutterPlatformViewFactory {
 }
 
 private final class AccessibleSecureTextField: NSSecureTextField {
+    var onFocus: (() -> Void)?
+    override func becomeFirstResponder() -> Bool {
+        let accepted = super.becomeFirstResponder()
+        if accepted { onFocus?() }
+        return accepted
+    }
     override func accessibilityParent() -> Any? { window ?? super.accessibilityParent() }
 }
 
@@ -50,14 +61,19 @@ private final class NativeSecureInputView: NSView, NSTextFieldDelegate {
     private let lifecycle: NativeSecureInputLifecycle
     private let currentContext: () -> String?
     private let channel: FlutterMethodChannel
+    private let focusOwner: SecureInputFocusOwner
     private var enabled = true
     private var wantsFocus = false
+    private var detaching = false
+    private var focusSerial: UInt64 = 0
+    private var selectionBeforeEnd: NSRange?
     var isCurrent: Bool { lifecycle.accepts(currentContext()) }
 
     init(id: Int64, label: String, context: String, currentContext: @escaping () -> String?,
-         messenger: FlutterBinaryMessenger) {
+         focusOwner: SecureInputFocusOwner, messenger: FlutterBinaryMessenger) {
         lifecycle = NativeSecureInputLifecycle(context: context)
         self.currentContext = currentContext
+        self.focusOwner = focusOwner
         channel = FlutterMethodChannel(name: "dev.keeplune/secure-input/\(id)", binaryMessenger: messenger)
         super.init(frame: .zero)
         field.font = NSFont.systemFont(ofSize: 16)
@@ -65,6 +81,7 @@ private final class NativeSecureInputView: NSView, NSTextFieldDelegate {
         field.focusRingType = .none; field.textColor = .labelColor
         field.setAccessibilityLabel(label)
         field.delegate = self
+        field.onFocus = { [weak self] in self?.beganFocus() }
         field.isEnabled = false
         field.translatesAutoresizingMaskIntoConstraints = false
         addSubview(field)
@@ -109,6 +126,8 @@ private final class NativeSecureInputView: NSView, NSTextFieldDelegate {
                 result(nil)
             case "focus": self.focus(); result(nil)
             case "blur":
+                self.wantsFocus = false
+                if self.focusOwner.view === self { self.focusOwner.view = nil }
                 if self.field.currentEditor() === self.window?.firstResponder { self.window?.makeFirstResponder(nil) }
                 result(nil)
             default: result(FlutterMethodNotImplemented)
@@ -116,19 +135,46 @@ private final class NativeSecureInputView: NSView, NSTextFieldDelegate {
         }
     }
     required init?(coder: NSCoder) { nil }
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        if newWindow == nil {
+            detaching = true
+            // Preserve only the editor that actually owned focus before a
+            // compositor reparent, never an earlier autofocus request.
+            wantsFocus = isCurrent && focusOwner.view === self
+        }
+        super.viewWillMove(toWindow: newWindow)
+    }
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        if wantsFocus { focus() }
+        guard window != nil else { return }
+        let anotherEditor = detaching && window?.firstResponder is NSTextView &&
+            field.currentEditor() !== window?.firstResponder
+        let restoredSelection = detaching ? selectionBeforeEnd : nil
+        detaching = false
+        if wantsFocus && focusOwner.view === self && !anotherEditor {
+            focus()
+            if let range = restoredSelection, let editor = field.currentEditor() as? NSTextView {
+                let length = (editor.string as NSString).length
+                if range.location <= length, range.length <= length - range.location { editor.setSelectedRange(range) }
+            }
+        }
+        else { wantsFocus = false }
+        selectionBeforeEnd = nil
     }
     private func focus() {
         guard isCurrent, enabled else { return }
-        wantsFocus = true
-        if field.currentEditor() !== window?.firstResponder { window?.makeFirstResponder(field) }
+        guard let window else { wantsFocus = true; focusOwner.view = self; return }
+        // Attachment can recur during Flutter composition. Consume the request
+        // once, so a previously focused field cannot steal a sibling's editor.
+        wantsFocus = false
+        if field.currentEditor() !== window.firstResponder { window.makeFirstResponder(field) }
     }
     func revoke(notify: Bool) {
         guard !lifecycle.revoked else { return }
         lifecycle.revoke()
+        selectionBeforeEnd = nil
         wantsFocus = false; enabled = false
+        if focusOwner.view === self { focusOwner.view = nil }
         if let editor = field.currentEditor() as? NSTextView {
             editor.string = ""
             if window?.firstResponder === editor { window?.makeFirstResponder(nil) }
@@ -136,8 +182,11 @@ private final class NativeSecureInputView: NSView, NSTextFieldDelegate {
         field.stringValue = ""; field.isEnabled = false
         if notify { channel.invokeMethod("revoked", arguments: nil) }
     }
-    func controlTextDidBeginEditing(_ obj: Notification) {
+    private func beganFocus() {
         guard isCurrent else { revoke(notify: true); return }
+        focusSerial &+= 1
+        wantsFocus = false
+        focusOwner.view = self
         if let editor = field.currentEditor() as? NSTextView {
             editor.allowsUndo = false
             editor.isAutomaticTextCompletionEnabled = false
@@ -149,9 +198,22 @@ private final class NativeSecureInputView: NSView, NSTextFieldDelegate {
         }
         channel.invokeMethod("focus", arguments: true)
     }
+    func controlTextDidBeginEditing(_ obj: Notification) { beganFocus() }
     func controlTextDidEndEditing(_ obj: Notification) {
-        guard isCurrent else { return }
-        channel.invokeMethod("focus", arguments: false)
+        if focusOwner.view === self, let editor = obj.userInfo?["NSFieldEditor"] as? NSTextView {
+            selectionBeforeEnd = editor.selectedRange()
+        }
+        // AppKit ends editing before viewWillMove when a compositor detaches
+        // a view. Let an immediate reattachment renew focus before notifying
+        // Flutter; a real move to another editor still reports focus loss.
+        let serial = focusSerial
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.isCurrent, self.focusSerial == serial,
+                  self.field.currentEditor() == nil else { return }
+            self.wantsFocus = false
+            if self.focusOwner.view === self { self.focusOwner.view = nil }
+            self.channel.invokeMethod("focus", arguments: false)
+        }
     }
     func controlTextDidChange(_ obj: Notification) {
         guard lifecycle.edited(current: currentContext()) else { revoke(notify: true); return }
