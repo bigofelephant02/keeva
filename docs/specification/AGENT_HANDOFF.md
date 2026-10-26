@@ -1,0 +1,75 @@
+# Keelune V1 — 开发 Agent 执行交接
+
+## 你要做什么
+
+在现有仓库上实现或重建一个符合 `Keelune_V1_SPEC.md` 的 Flutter + Rust 本地 KeePass 客户端。当前只是批准的设计基线，**没有证据表明功能已经实现**。
+
+**阅读优先级**：`Keelune_V1_SPEC.md` > 本文 > 当前仓库中的旧 UI 与历史实现。当前用户明确允许：能安全复用就复用，不值得维护就重写；不要为保留旧设计牺牲目标。
+
+## 不可更改的已决策项
+
+1. 名称：Keelune；已认可的是最初深海军蓝 + 银白月牙 + 钥匙孔 + 蓝色波浪/星光的高质感图标。不要重新生成极简青绿 Logo；附带参考 PNG 是低分辨率**参考**而非正式 App Icon。
+2. macOS 首发；Linux、Android 后续，整体架构通用；macOS 全 UI 以 Apple HIG 为主。**系统原生标题栏、交通灯、菜单和窗口行为优先**。
+3. 主窗口三栏；窗口仅显示人类可读库名，不显示 `.kdbx`、Logo 或“已解锁”；不要在 Toolbar 和列表重复搜索框。
+4. 技术栈：Flutter + Riverpod + flutter_rust_bridge + Rust，KDBX 第三方库 `sseemayer/keepass-rs`。不重新做技术栈优选，不自行重写完整 KDBX 引擎。
+5. V1 单个本地 KDBX，主密码解锁。编辑草稿明确保存后自动安全写 KDBX；没有第二次“保存密码库”步骤。
+6. 保留 KDBX 原生 `HistoryMaxItems`（新库默认 10）和 `HistoryMaxSize`（新库默认 6 MiB）；读取既有库时不覆盖原参数。
+7. 自动备份新库默认开启，最多 12 份；按日常每日快照 + 高风险操作前快照，按时间分层轮换。手动备份不参与轮换。
+8. 条目模板只是 UI 初始字段。收藏、最近使用为本地元数据；标签、分组、历史、回收站在 KDBX 中。
+9. 保存失败保留草稿；外部修改不静默覆盖；锁定时禁用秘密操作；未知 KDBX 元数据不能默默损坏。
+
+## 先做的事
+
+**不要直接开始堆页面。**
+
+1. 检查仓库内容、当前依赖/锁定版本以及现有 Flutter/Rust 桥接；列出能复用的模块与需要删除重建的旧 UI。
+2. 构建兼容性 fixtures：KeePassXC 创建并含深层分组、Protected 字段、附件、历史、TOTP、回收站、标签的 KDBX；验证 Rust 读取→修改→加密写入→KeePassXC 再读取。
+3. 确认 Rust 后端能在不丢失未知数据的前提下实现目标操作；凡 KDBX 4.1 写入不安全的情形进入明确的只读/阻断策略。
+4. 建立 macOS 原生窗口宿主和最薄的跨平台抽象，之后才进入 Flutter 三栏 UI。
+5. 用真实 macOS 运行截图和 P0 测试来驱动迭代，不以 mockup、DIL 演示、Widget 单测代替实机验收。
+
+## 初始模块拆分（以职责而非文件数为准）
+
+```text
+app/
+  ui/                      # Flutter Widgets, design tokens, navigation, drafts
+  application/             # Riverpod state, ActionRegistry, command orchestration
+  bridge/                  # typed FRB contracts and adapters
+core/
+  domain/                  # Vault/Entry/Group/History models and invariants
+  services/                # unlock, generator, TOTP, mutation, persistence, backup
+  infrastructure/kdbx/    # thin keepass-rs adapter, no second KDBX engine
+platform/
+  macos/                   # native NSWindow/Toolbar/Menu/FileCoordinator/security
+  capability_interfaces/  # capabilities for later Linux/Android
+```
+
+此目录只是建议；已经存在更清楚的模块划分可沿用。
+
+## 实施批次与每批交付
+
+- **A — 核心可靠性**：真实 KDBX 读写、元数据与未知字段往返、安全保存、错误类型、测试报告。
+- **B — macOS 窗口 + Shell**：原生标题栏/Toolbar/Menu、主题/Accent、三栏/窄窗、搜索与键盘选中、实机截图。
+- **C — 单条目闭环**：创建/编辑草稿、Protected 字段、附件、历史，成功/失败场景。
+- **D — 内容组织**：分组、标签、收藏、最近、回收站、多选、批量事务、Undo/Redo。
+- **E — 备份与冲突**：自动备份份数/时间轮换、恢复、外部修改发现、故障注入。
+- **F — 实用工具/设置**：安全随机密码生成器、TOTP、独立设置窗口、条件性生物识别。
+- **G — 验收**：Apple HIG 真机、KeePassXC 跨客户端互操作、P0 验收矩阵。
+
+每批完成时输出：变更的路径、已验证的行为、测试结果、真实截图、尚存风险；不把构建成功当成产品完成。
+
+## 开发 Agent 禁止行为
+
+- 不得改品牌风格为青绿扁平；不得制造假的 macOS 标题栏/交通灯。
+- 不得显示 `.kdbx` 扩展名或“已解锁”作为正常状态的固定标题信息。
+- 不得把 `HistoryMaxSize` 取消或替换成自创的附件上传限制。
+- 不得把自动备份变回“每次保存就备份”；默认不采用机械最近 N 次备份轮换。
+- 不得自动将既有库的 KDBX 元数据改成 Keelune 默认值。
+- 不得把用户每次浏览、收藏、最近使用写回 KDBX。
+- 不得以“已经显示 UI”为由声称数据保存/恢复已打通。
+- 不得记录主密码、OTP 秘钥、Protected 值到日志/Crash 事件或应用配置。
+- 不得绕过外部修改冲突检测或静默覆盖原文件。
+
+## Definition of Done
+
+`Keelune_V1_SPEC.md` 第 15 节中所有 **P0** 测试通过，KDBX 往返测试与保存故障注入有可复现报告，macOS 原生窗口和完整流程能在实机稳定运行；其余风险已在 Release Notes 中披露。否则只称为阶段性实现或技术预览。

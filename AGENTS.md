@@ -1,6 +1,7 @@
 # Keeplune 开发约定
 
-- 先阅读 `docs/development-plan.md`、`docs/progress.md` 及相关 ADR，按验收关卡推进，完成后更新实际进度。
+- Keelune V1 当前基线是 `docs/specification/Keelune_V1_SPEC.md` 与 `docs/specification/AGENT_HANDOFF.md`；按其中的验收关卡推进。旧计划和 ADR 仅作可复用实现的历史证据，冲突时以 V1 规格为准。
+- 旧 `docs/development-plan.md`、`docs/progress.md` 与 ADR 若仍存在，按需读取其实现证据；完成切片后更新 `docs/specification/progress.md` 的实际进度。
 - Rust 为业务状态源。Domain/Application 不依赖 Flutter、FRB、Swift/Kotlin 或具体 KDBX 库。第三方类型在适配器内转换。
 - 只使用合成数据库和合成凭据验证，不读取真实用户密码库，不记录主密码、字段内容、解密模型或完整投影。
 - 未经 F2 独立客户端互操作与故障恢复验证，不增加真实用户数据库覆盖写入路径。测试低成本 KDF 只能存在于测试/显式开发 fixture 中。
