@@ -1,0 +1,77 @@
+{
+  "date": "2026-10-26",
+  "keeplune_build": "0.1.0+8",
+  "synthetic_only": true,
+  "official_engine": {
+    "engine": "KeePassLib 2.61.1",
+    "sdk": "10.0.401",
+    "source_archive_sha256": "711bd9ec7076661678469e51bae876debac07a08c32f1b1c6b3b8fe5e761c13a",
+    "upstream_cs_sources": "verified unchanged",
+    "headless_adaptation": "see foundation/interop/keepass/README.md",
+    "synthetic_in_memory_4_1_save_load": "passed",
+    "comparator_negative_mutations": 9,
+    "packaged_client_or_full_interoperability_gate": "not performed"
+  },
+  "gui": {
+    "xc_gui_unlock": true,
+    "xc_gui_edit_title": true,
+    "xc_gui_save_completed": true,
+    "saved_version": "4.1",
+    "history_count": 4,
+    "source_unchanged": true,
+    "xc_saved_sha256": "626d31b6e3086979ab03c922a645ac1bbbe77e4ca22ef52363b82eddf8dd3895",
+    "gui_final_xc_reopen_shows_keeplune_note": true,
+    "independent_client_locked_and_quit": true
+  },
+  "xc_stage_comparison": {
+    "entries": 2,
+    "previous_history": 3,
+    "current_binary_references": 2,
+    "historical_binary_references": 5,
+    "materialized_empty_standard_fields": 18,
+    "binary_memory_protection_false_to_true": 8,
+    "negative_probes": 3
+  },
+  "keeplune_stage_comparison": {
+    "entries": 2,
+    "previous_history": 4,
+    "current_binary_references": 2,
+    "historical_binary_references": 6,
+    "materialized_empty_standard_fields": 0,
+    "binary_memory_protection_changes": 0,
+    "negative_probes": 4
+  },
+  "checks": [
+    "existing field values and protection",
+    "entry identities and parent groups",
+    "old history fields/protection/current and history-only attachment bytes",
+    "one complete prior snapshot for each edit",
+    "current attachments and memory-protection policy",
+    "typed public custom header",
+    "database field-protection defaults"
+  ],
+  "snapshots": {
+    "xc-saved.kdbx": "626d31b6e3086979ab03c922a645ac1bbbe77e4ca22ef52363b82eddf8dd3895",
+    "keeplune-saved.kdbx": "13e79e5a19b1a336c38585ba7b12a97aeaceadf347cb2d73090d29587ce5147b"
+  },
+  "isolation": {
+    "explicit_config_and_localconfig_verified_in_process_args": true,
+    "single_instance_false_in_private_config": true,
+    "blank_welcome_no_recent_databases": true,
+    "original_pinned_fixture_unchanged": true,
+    "launcher_and_outer_identity_changed_in_internal_copy_only": true,
+    "original_macho_resigned_to_match_changed_info_plist": true,
+    "strict_signature_verified": true,
+    "source_qt_and_client_logic_not_modified": true,
+    "not_user_delivery": true
+  },
+  "limitations": [
+    "Packaged KeePass GUI not performed; official KeePass core comparator is separate",
+    "Window tool transient noWindows/timeout resolved by re-observing same live process; no restart based on timeout",
+    "XC screen-capture protection returned a white screenshot; navigation used actual AX and keyboard, no protection disabled",
+    "Early search observation before debounce returned zero; later completed one-result state used",
+    "XC title edit initially disappeared under old-title search, save completion and independent file verified separately",
+    "Timestamps and every presentation property not covered by new comparison; older full canonical format matrices remain separate"
+  ],
+  "goal_complete": false
+}
