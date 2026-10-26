@@ -208,6 +208,7 @@ class SyntheticCore {
           'epoch': 1,
           'editable': !readOnly && !metadataUnavailable,
           'selection': expectedSource,
+          'vaultName': 'Synthetic Vault',
         };
       case 'selectCreationKeyfile':
         return 'synthetic.keyx';
@@ -781,7 +782,7 @@ void main() {
       expect(core.dirty, isTrue);
       expect(core.saves, 1);
       expect(core.discards + core.reloads + core.saveAsCalls, 0);
-      expect(find.text('synthetic.kdbx · 未保存'), findsOneWidget);
+      expect(find.text('Synthetic Vault · 未保存'), findsOneWidget);
     },
   );
   testWidgets(
@@ -921,7 +922,7 @@ void main() {
       await apply(tester);
       await chooseSaveAs(tester);
       expect(core.dirty, isTrue);
-      expect(find.text('synthetic.kdbx · 未保存'), findsOneWidget);
+      expect(find.text('Synthetic Vault · 未保存'), findsOneWidget);
       expect(find.text('Synthetic title'), findsOneWidget);
       expect(core.saves + core.discards, 0);
       expect(find.byKey(const Key('save')), findsOneWidget);
@@ -963,7 +964,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(core.saveAsCancels, 1);
       expect(core.dirty, isTrue);
-      expect(find.text('synthetic.kdbx · 未保存'), findsOneWidget);
+      expect(find.text('Synthetic Vault · 未保存'), findsOneWidget);
       expect(find.text('Synthetic title'), findsOneWidget);
       expect(core.saves + core.discards + core.saveAsChecks, 0);
     },
@@ -2401,7 +2402,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(core.creates, 1);
       expect(core.unlocks, 2);
-      expect(find.text('created.kdbx'), findsOneWidget);
+      expect(find.text('Synthetic Vault'), findsOneWidget);
       expect(find.byKey(const Key('vault-password')), findsNothing);
       expect(find.textContaining('· 未保存'), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
@@ -2428,7 +2429,7 @@ void main() {
     expect(find.text('两次输入的密码不一致'), findsOneWidget);
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
-    expect(find.text('synthetic.kdbx'), findsOneWidget);
+    expect(find.text('Synthetic Vault'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
   testWidgets(

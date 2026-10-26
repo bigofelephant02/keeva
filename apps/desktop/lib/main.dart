@@ -89,7 +89,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   Timer? timer, searchTimer;
   final Map<String, Timer> revealTimers = {};
   final Map<String, int> fieldRequests = {};
-  String? name, error, keyfile, selected, sourceSelection, sourceNotice;
+  String? name, vaultName, error, keyfile, selected, sourceSelection, sourceNotice;
   int recovery = 0;
   int groupTotal = 0, groupRequest = 0;
   String? selectedGroup;
@@ -291,6 +291,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       controller.clear();
     }
     token = null;
+    vaultName = null;
     groups = [];
     selectedGroup = null;
     groupTotal = 0;
@@ -724,6 +725,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       }
       setState(() {
         token = result;
+        vaultName = (result['vaultName'] as String?)?.trim();
       });
       await refreshEditingState();
       await loadGroups();
@@ -2984,7 +2986,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         child: Scaffold(
           appBar: AppBar(
             title: Text(
-              '${name ?? 'Keeplune · 月匣'}${dirty ? ' · 未保存' : ''}',
+              '${token == null ? (name ?? 'Keeplune') : (vaultName?.isNotEmpty == true ? vaultName! : '密码库')}${dirty ? ' · 未保存' : ''}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),

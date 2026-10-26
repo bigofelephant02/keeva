@@ -13,11 +13,11 @@ class MainFlutterWindow: NSWindow {
   private var presentationTimer: Timer?
   deinit { presentationTimer?.invalidate() }
   private func updateDocumentPresentation() {
-    let url = core?.representedVaultURL
     let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Keeplune"
-    let desiredTitle = url.map { $0.lastPathComponent + " — " + appName } ?? appName
-    if title != desiredTitle { title = desiredTitle }
+    let desiredTitle = core?.representedVaultName ?? appName
+    let url = core?.representedVaultURL
     if representedURL != url { representedURL = url }
+    if title != desiredTitle { title = desiredTitle }
     let dirty = core?.hasDirtyEdits ?? false
     if isDocumentEdited != dirty { isDocumentEdited = dirty }
   }

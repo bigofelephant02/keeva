@@ -51,10 +51,11 @@ final class CoreBridge {
             workspace == nil ? "当前以只读方式打开，暂时无法检查此前未保存的修改。请检查本机存储空间与权限，然后重新打开以恢复编辑。" : nil
         }
     }
-    private struct UnlockPayload { let token: KlSessionToken; let editable: Bool; let local: NativeLocalWriteBinding? }
+    private struct UnlockPayload { let token: KlSessionToken; let editable: Bool; let local: NativeLocalWriteBinding?; let vaultName: String? }
     private struct SavedPayload { let state: KlLocalState; let bookmark: Data? }
     private struct WebsitePayload { let url: URL; let revision: UInt64 }
     private var generation: UInt64 = 0
+    private var displayVaultName: String?
     private var screenLockObserver: NSObjectProtocol?
     private var sleepObserver: NSObjectProtocol?
     private var terminationObserver: NSObjectProtocol?
@@ -179,6 +180,7 @@ final class CoreBridge {
         interfaceBlocked = false
         detachedRecoveryName = nil; recoveryListing = [:]
         editableToken = nil; activeSession = nil
+        displayVaultName = nil
         pendingRecoveryCopy?.cancel(); pendingRecoveryCopy = nil
         savingAs?.cancel(); savingAs = nil
         saveAsLocation?.access.shutdown(); saveAsLocation = nil; savedCopyBookmark = nil
@@ -229,6 +231,11 @@ final class CoreBridge {
         let code = bytes.withUnsafeMutableBufferPointer { query($0.baseAddress, $0.count, &length) }
         guard code == KL_OK else { throw NativeCoreFailure(status: code) }
         return String(decoding: bytes.prefix(length), as: UTF8.self)
+    }
+    private func unlockPayload(_ token: KlSessionToken, editable: Bool, local: NativeLocalWriteBinding?) -> UnlockPayload {
+        let encoded = try? json(capacity: 8192) { kl_session_vault_name(host, token, $0, $1, $2) }
+        let name = encoded.flatMap { try? JSONDecoder().decode(String?.self, from: Data($0.utf8)) } ?? nil
+        return UnlockPayload(token: token, editable: editable, local: local, vaultName: name)
     }
 
     private func select(_ args: [String: Any], _ result: @escaping FlutterResult) {
@@ -291,6 +298,7 @@ final class CoreBridge {
         ["dirty": state.revision != state.saved_revision || state.phase == 7, "authorized": state.phase < 5, "needsRecovery": state.phase >= 5, "revision": state.revision]
     }
     var representedVaultURL: URL? { vaultURL }
+    var representedVaultName: String? { activeSession == nil ? nil : displayVaultName }
     var canUseCommands: Bool { !interfaceBlocked }
     var canSearch: Bool {
         guard let token = activeSession else { return false }
@@ -736,7 +744,7 @@ final class CoreBridge {
     }
 
     private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
-        guard host != 0, kl_abi_version() == 6 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
+        guard host != 0, kl_abi_version() == 7 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
         let args = call.arguments as? [String: Any] ?? [:]
         switch call.method {
         case "interfaceState":
@@ -1123,9 +1131,10 @@ final class CoreBridge {
                 guard let value = payload as? UnlockPayload else { throw FileAccessFailure.unavailable }
                 self.local = value.local
                 self.activeSession = value.token
+                self.displayVaultName = value.vaultName
                 self.idlePolicy = NativeIdleLockPolicy(now: ProcessInfo.processInfo.systemUptime)
                 self.editableToken = value.editable ? value.token : nil
-                return ["handle": value.token.handle, "epoch": value.token.epoch, "editable": value.editable, "selection": self.selectionID ?? ""]
+                return ["handle": value.token.handle, "epoch": value.token.epoch, "editable": value.editable, "selection": self.selectionID ?? "", "vaultName": value.vaultName ?? ""]
             }) {
                 var secret = (args["password"] as? String).map { Data($0.utf8) }
                 var keyData: Data?
@@ -1136,25 +1145,25 @@ final class CoreBridge {
                 }
                 if recovery == nil || id == nil {
                     guard !restoring else { throw FileAccessFailure.unavailable }
-                    return UnlockPayload(token: try source.unlock(password: secret, keyfile: keyData), editable: false, local: nil)
+                    return self.unlockPayload(try source.unlock(password: secret, keyfile: keyData), editable: false, local: nil)
                 }
                 if restoring {
                     guard let recovery, let id, let url, let write, let writes else { throw FileAccessFailure.permissionDenied }
                     let (local, token) = try NativeLocalWriteBinding.restore(host: self.host, source: source.source, name: url.lastPathComponent,
                         sourceID: id, password: secret, keyfile: keyData, vaultAccess: writes, vault: write,
                         recoveryAccess: recovery.recoveryAccess, recovery: recovery.recovery)
-                    return UnlockPayload(token: token, editable: true, local: local)
+                    return self.unlockPayload(token, editable: true, local: local)
                 }
                 do {
                     let token = try NativeLocalWriteBinding.unlockSource(host: self.host, source: source.source, password: secret, keyfile: keyData)
                     if let write, let writes, let recovery, let id, let url {
                         let binding = try NativeLocalWriteBinding(host: self.host, token: token, name: url.lastPathComponent, sourceID: id,
                             vaultAccess: writes, vault: write, recoveryAccess: recovery.recoveryAccess, recovery: recovery.recovery)
-                        return UnlockPayload(token: token, editable: true, local: binding)
+                        return self.unlockPayload(token, editable: true, local: binding)
                     }
-                    return UnlockPayload(token: token, editable: true, local: nil)
+                    return self.unlockPayload(token, editable: true, local: nil)
                 } catch let failure as NativeCoreFailure where failure.status == KL_UNSUPPORTED_FORMAT {
-                    return UnlockPayload(token: try source.unlock(password: secret, keyfile: keyData), editable: false, local: nil)
+                    return self.unlockPayload(try source.unlock(password: secret, keyfile: keyData), editable: false, local: nil)
                 }
             }
         case "page":

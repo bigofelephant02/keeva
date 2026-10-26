@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-/* Foundation ABI v6. Not yet a stable public SDK. V1/V2/V3/V4/V5 entrypoints remain available.
+/* Foundation ABI v7. Not yet a stable public SDK. Earlier entrypoints remain available.
  * Calls are synchronous: run crypto/queries on a background native queue.
  * Inputs are borrowed only for the call; caller owns/clears all input/output memory.
  * All pointers must be valid, aligned and nonoverlapping for their declared lengths.
@@ -185,6 +185,11 @@ uint32_t kl_source_unlock(uint64_t host, uint64_t source,
 uint32_t kl_session_status(uint64_t host, uint64_t session, KlSessionStatus *out_status);
 /* Metadata-only command witness, no fields/secret projection. Zero on error. */
 uint32_t kl_session_revision(uint64_t host, KlSessionToken token, uint64_t *out_revision);
+/* Authenticated human-readable DatabaseName as JSON string or null, <= 4 KiB
+ * before JSON escaping. Same output/error contract as kl_entries_page.
+ * Stale/locked results must be discarded; no filename or secret fields. */
+uint32_t kl_session_vault_name(uint64_t host, KlSessionToken token,
+    uint8_t *buffer, size_t capacity, size_t *out_len);
 uint32_t kl_session_lock(uint64_t host, uint64_t session, KlSessionStatus *out_status);
 uint32_t kl_session_close(uint64_t host, uint64_t session);
 /* UTF-8 JSON, NOT NUL terminated. limit=1..100. Output contains metadata only.

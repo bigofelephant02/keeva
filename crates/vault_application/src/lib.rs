@@ -46,6 +46,10 @@ pub struct StagedEdit {
 }
 
 pub trait VaultDocument: Send {
+    /// Human-readable name from authenticated vault metadata. Never a path.
+    fn vault_name(&self) -> Option<&str> {
+        None
+    }
     fn attachments(
         &self,
         _id: &str,
@@ -817,6 +821,15 @@ impl CoreHost {
                 total,
                 groups,
             })
+        })
+    }
+    pub fn vault_name(&self, token: SessionToken) -> Result<Option<String>, CoreError> {
+        self.query_document(token, |model, _| {
+            let name = model.vault_name().filter(|name| !name.trim().is_empty());
+            if name.is_some_and(|name| name.len() > 4096) {
+                return Err(CoreError::ResourceLimit);
+            }
+            Ok(name.map(str::to_owned))
         })
     }
     pub fn page_in_group(

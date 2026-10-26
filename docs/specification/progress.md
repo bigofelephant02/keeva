@@ -9,11 +9,12 @@
 - `verify_unknown_preservation.py` 通过：合成的未知 XML/属性/注释、歧义字典与引用共 17 类保持拒写，原密文不变。这证明当前拒写策略的一个范围，不证明所有未知 KDBX 扩展均覆盖。
 - `verify_preservation.py` 首次未到达往返比较：此机 KeePassXC 100 ms AES-KDF 校准连续八次高于 Core 的 1000 万轮限额。加上公开 KDF 轮数诊断后复跑，第七次正好 1000 万轮，被 Core 接纳；该次 7 种算法/密文配置的 KeePassXC 往返语义与附件字节检查通过。之前六次校准为约 1034 万–1111 万轮，说明准入具有硬件/负载敏感性，不能视为一般 KeePassXC 文件均兼容。需测量解锁成本与资源界限，再决定兼容准入；不得无依据提高生产上限。
 - `verify_foundation.py` 的 workspace、各 Rust 功能测试矩阵通过至 `vault_native/copy-product`；随后独立 vendor Cargo 测试等待 crates.io 索引而中止。离线复跑该单项缺少锁定的 `clap_derive 4.6.7`。完整 Foundation、后续 Swift harness 与产品构建未通过本轮门槛。
+- macOS 标题切片：Rust 从解锁后认证的 `DatabaseName` 返回有界库名，ABI v7 经 epoch 校验暴露给 Swift；原生窗口与 Flutter 顶栏显示库名，锁定后清除。原生 Swift harness 验证合成库名与旧 epoch 拒绝；`vault_kdbx` 72 项、`vault_native` 3 项、Flutter 全套 133 项通过，Flutter analyze 无问题。隔离 Release 构建与实际界面检查通过：合成库解锁后窗口标题和顶栏均为 `Synthetic vault`，系统交通灯与菜单仍可见。隔离应用已正常退出、注销并移入废纸篓。此结果仅覆盖标题，不代表 B 阶段 Toolbar、设置窗口和自适应布局完成。
 
 ## 后续任务与放行条件
 
 1. **A：兼容性门槛**。构造 KeePassXC 4.1 合成库，覆盖深层分组、Protected 字段、当前和历史附件、TOTP、标签、回收站与未知扩展；读、改、加密写、XC 重开后按结构和字节逐项比较。解决 AES-KDF 校准超限；验证既有库 `HistoryMaxItems/HistoryMaxSize` 特殊值和双限修剪。未知数据始终拒绝危险写入。重跑适用的 Foundation 与故障恢复验证。
-2. **B：macOS 宿主与 Shell**。复用真 `NSWindow`、系统交通灯、菜单与文件能力；取得 Rust 库名而非文件名作为标题；原生 Toolbar、独立设置窗口与三/二/一栏窗口尺寸及截图验收。
+2. **B：macOS 宿主与 Shell**。已完成 Rust 认证库名到原生窗口/Flutter 顶栏的标题链路；继续原生 Toolbar、独立设置窗口与三/二/一栏窗口尺寸及截图验收。
 3. **C：单条目闭环**。引入 Riverpod 与类型化 FRB 边界，保持 Rust 为状态源；编辑草稿确认后一次安全持久化，失败保留草稿。再做 Protected、自定义字段、附件、历史和搜索。
 4. **D–G**。按交接文件完成内容组织、备份/冲突、TOTP/生成器、全 P0 矩阵与真实 macOS 操作。每项只按实际独立证据标记通过。
 

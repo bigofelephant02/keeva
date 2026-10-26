@@ -348,6 +348,9 @@ impl KdbxDocument {
     }
 }
 impl VaultDocument for KdbxDocument {
+    fn vault_name(&self) -> Option<&str> {
+        self.database.meta.database_name.as_deref()
+    }
     fn attachments(
         &self,
         id: &str,

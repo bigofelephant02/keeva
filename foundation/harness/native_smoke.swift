@@ -85,7 +85,7 @@ func checkGeneratedPasswords(_ host: UInt64, _ token: KlSessionToken) throws {
 
 func run() throws {
     try require(CommandLine.arguments.count == 4, "expected three synthetic fixture paths")
-    try require(kl_abi_version() == 6, "ABI version mismatch")
+    try require(kl_abi_version() == 7, "ABI version mismatch")
     let encrypted = [UInt8](try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
     var host: UInt64 = 0
     try expect(kl_host_create(&host), Int(KL_OK), "create host")
@@ -110,6 +110,8 @@ func run() throws {
     try checkGeneratedPasswords(host, token)
     let readOnly = try lifecycleJSON(SessionWriteStatus.self) { kl_session_write_status(host, token, $0, $1, $2) }
     try require(readOnly.epoch == token.epoch && !readOnly.can_save && readOnly.read_only_reasons.contains("writer_unavailable") && readOnly.read_only_reasons.contains("format_not_fully_validated") && readOnly.read_only_reasons.contains("no_storage_source"), "Rust write restrictions")
+    let vaultName = try lifecycleJSON(String?.self) { kl_session_vault_name(host, token, $0, $1, $2) }
+    try require(vaultName != nil && !vaultName!.isEmpty && !vaultName!.contains(".kdbx"), "authenticated vault name")
 
     var length = 0
     try expect(kl_entries_page(host, token, 0, 100, nil, 0, &length), Int(KL_BUFFER_TOO_SMALL), "size probe")
@@ -159,6 +161,9 @@ func run() throws {
     try expect(kl_session_status(other, token.handle, &status), Int(KL_INVALID_HANDLE), "cross-host handle")
     try expect(kl_session_lock(host, token.handle, &status), Int(KL_OK), "lock")
     try require(status.epoch > token.epoch && status.unlocked == 0, "lock did not revoke epoch")
+    var nameLength = 99
+    try expect(kl_session_vault_name(host, token, nil, 0, &nameLength), Int(KL_STALE_EPOCH), "vault name stale epoch")
+    try require(nameLength == 0, "stale name length cleared")
     var generatedLength = 99
     try expect(kl_password_generate(host, token, 24, 15, 1, nil, 0, &generatedLength), Int(KL_STALE_EPOCH), "generator revoked token")
     try require(generatedLength == 0, "revoked generation output cleared")
@@ -311,7 +316,7 @@ func run() throws {
     try require(!empty.resync_required && empty.events.isEmpty, "resume from recovered snapshot cursor")
     // Metadata is caller-owned and must be cleared independently of Rust lock.
     _ = buffer.withUnsafeMutableBytes { $0.initializeMemory(as: UInt8.self, repeating: 0) }
-    print("PASS: ABI v6, password/keyfile/combined unlock, checksum, bounded projection, lifecycle events/overflow recovery and lock/revoke")
+    print("PASS: ABI v7, authenticated vault name, password/keyfile/combined unlock, bounded projection and lock/revoke")
 }
 
 do { try run() } catch {

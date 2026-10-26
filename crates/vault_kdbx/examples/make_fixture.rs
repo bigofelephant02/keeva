@@ -37,6 +37,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         key = key.with_keyfile(&mut xml.as_bytes())?;
     }
     let mut database = Database::new();
+    database.meta.database_name = Some("Synthetic vault".into());
     database.config.kdf_config = KdfConfig::Aes { rounds: 10 };
     for (title, username) in [
         ("Synthetic mail", "demo@example.invalid"),

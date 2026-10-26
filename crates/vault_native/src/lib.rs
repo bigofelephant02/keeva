@@ -139,7 +139,7 @@ pub struct KlSessionStatus {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_abi_version() -> u32 {
-    6
+    7
 }
 
 /// # Safety
@@ -496,6 +496,30 @@ pub unsafe extern "C" fn kl_session_revision(
             .map_err(Status::from)?;
         out.write(revision);
         Ok(())
+    })
+}
+
+/// # Safety
+/// Caller-owned UTF-8 JSON output follows kl_entries_page. The name comes
+/// from authenticated metadata; lock/shutdown revoke the query by epoch.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_session_vault_name(
+    owner: u64,
+    token: KlSessionToken,
+    buffer: *mut u8,
+    capacity: usize,
+    out_len: *mut usize,
+) -> u32 {
+    guard(|| unsafe {
+        json_output(buffer, capacity, out_len, || {
+            let name = host(owner)?
+                .vault_name(SessionToken {
+                    handle: token.handle,
+                    epoch: token.epoch,
+                })
+                .map_err(Status::from)?;
+            serde_json::to_vec(&name).map_err(|_| Status::Internal)
+        })
     })
 }
 
@@ -935,7 +959,7 @@ mod tests {
                 Status::InvalidArgument as u32
             );
             assert_eq!(token.handle, 0);
-            assert_eq!(kl_abi_version(), 6);
+            assert_eq!(kl_abi_version(), 7);
             let mut lifecycle_len = 99;
             assert_eq!(
                 kl_session_write_status(handle, token, std::ptr::null_mut(), 1, &mut lifecycle_len),
