@@ -1,0 +1,26 @@
+{
+  "build": "0.1.0+8",
+  "synthetic_only": true,
+  "accepted_dirty_before_screen_lock": true,
+  "synthetic_password_revealed_before_request": true,
+  "source_file_sha256_before_lock": "55aacf616bc8c4d8cf2f282425eb8cd6ef4603e9babe49d0e01f7cb54fb73404",
+  "manual_action": "user confirmed physical Control+Command+Q lock and manual unlock",
+  "status": "passed selected screen-lock scenario",
+  "observed_seconds_after_preparation": 57,
+  "welcome_after_unlock": true,
+  "details_and_editor_gone": true,
+  "revealed_password_absent": true,
+  "recovery_discovered_after_reauthentication": true,
+  "directory_reauthorized": true,
+  "accepted_note_recovered": true,
+  "saved_clean": true,
+  "independent_xc_reopen_exact_note": true,
+  "saved_sha256": "2ae25b1a236c5568bf8ed793a4c172f069110cc860b36ed49cdf81373cfabd1a",
+  "date": "2026-10-26",
+  "scope_limits": [
+    "OS physical action confirmed by user; app post-unlock state observed through CUA",
+    "No injected system notifications",
+    "No claim about sleep or native-modal immediate concealment from this case alone"
+  ],
+  "goal_complete": false
+}
