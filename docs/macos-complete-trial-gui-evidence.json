@@ -1,0 +1,111 @@
+{
+  "date": "2026-10-26",
+  "build": "0.1.0+8",
+  "synthetic_only": true,
+  "app_identity": "dev.keeplune.integration.final-trial-20261026",
+  "release_equivalence": {
+    "product_build": "0.1.0+8",
+    "outer_identity_only": true,
+    "app_framework_exact": true,
+    "executable_excluding_signature_and_signature_size_metadata_exact": true,
+    "strict_signature": true,
+    "actual_launch": "passed",
+    "ui_acceptance": "partial; detailed cases below"
+  },
+  "creation": {
+    "independent_reopen": true,
+    "entries": 1,
+    "title_correct": true,
+    "username_correct": true,
+    "password_correct": true,
+    "url_correct": true,
+    "notes_correct": true,
+    "automation_credential_has_trailing_space": false,
+    "gui": {
+      "new_vault": true,
+      "group_and_entry_created": true,
+      "cmd_s_clean": true,
+      "quit_and_cold_restart": true,
+      "recent_open": true,
+      "wrong_password_rejected": true,
+      "correct_password_reopens_entry_and_group": true
+    }
+  },
+  "authentication": {
+    "password": true,
+    "combo": true,
+    "keyfile": true,
+    "empty_combo": true,
+    "wrong_password_rejected": true,
+    "default_browser_example_page_opened_and_closed": true,
+    "new_vault_created_saved_cold_recent_reopen": true,
+    "build": "0.1.0+8"
+  },
+  "custom_field_independent": {
+    "removed_current_field": true,
+    "previous_value_in_history": true,
+    "previous_protection_retained": true,
+    "history_count": 2,
+    "sha256": "c1a690be538488e7628cc956d21fce2e74e156a5a12fc8e8545eac6913505ae0"
+  },
+  "conflict": {
+    "external_edit_succeeded": true,
+    "external_sha256": "f4d232d564d4e8c74f1333dd2c9cfa88a8340f8a9cab954dcd88343351340d7d",
+    "original_external_bytes_unchanged": true,
+    "original_external_title_preserved": true,
+    "copy_local_title_and_notes_preserved": true,
+    "gui_conflict_dialog": true,
+    "gui_cancel_retains_dirty": true,
+    "gui_save_as_copy_and_reauthenticate": true,
+    "copy_sha256": "f46bd63dba5ca4428f781059b5db6a4bf2d1f4683910cee77b2b162a7cc4b9fa"
+  },
+  "custom_field_gui": {
+    "add_protected": true,
+    "delete_cancel_retains": true,
+    "confirm_delete_and_save": true
+  },
+  "manual_lock_inside_editor": {
+    "editor_cleared": true,
+    "details_cleared": true,
+    "welcome_visible": true
+  },
+  "idle_editor_lock": {
+    "configured_minutes": 1,
+    "observed_after_seconds": 95,
+    "editor_cleared": true,
+    "details_cleared": true,
+    "welcome_visible": true
+  },
+  "remaining": [
+    "actual system screen lock/sleep combinations",
+    "native accessibility and full keyboard coverage",
+    "remaining authorization/recovery errors",
+    "actual cross-page search",
+    "independent client GUI alternate save",
+    "full resource/responsiveness acceptance"
+  ],
+  "goal_complete": false,
+  "initial_window_observation": {
+    "after_browser_and_authorization": "field editor not visible in initial AX/screenshots, repeated commands showed no visible change; window zoom exposed editor; cancel then welcome appeared",
+    "main_thread_sample": "idle in normal AppKit event loop; not evidence of busy Core worker",
+    "without_browser_repeat": "reopen, authorize, add/delete, save, edit and shortcut lock passed",
+    "root_cause": "unresolved; retain as responsiveness acceptance gap, no production fix claimed"
+  },
+  "idle_file_panel_lock": {
+    "configured_minutes": 1,
+    "panel_still_open_at_seconds": 124,
+    "cancel_then_welcome": true,
+    "cancel_then_details_and_revealed_note_absent": true,
+    "scope_limit": "Underlying main-window pixels and Core epoch were not independently observed while the panel remained open; not proof of immediate visual concealment during native modal"
+  },
+  "private_preferences_restored": {
+    "idle_minutes": 5,
+    "app_quit": true
+  },
+  "runtime_observation": {
+    "sample_seconds": 1,
+    "physical_footprint_mib": 74.8,
+    "peak_mib": 255.2,
+    "scope": "single synthetic scenario; not a worst-case resource qualification"
+  }
+}
