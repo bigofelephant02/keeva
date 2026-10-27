@@ -95,7 +95,9 @@ pub(super) fn stage(
                 | VaultMutation::DeleteEntry { id }
                 | VaultMutation::TrashGroup { id }
                 | VaultMutation::RestoreGroup { id }
-                | VaultMutation::DeleteGroup { id } => id,
+                | VaultMutation::DeleteGroup { id }
+                | VaultMutation::MoveEntry { id, .. }
+                | VaultMutation::MoveGroup { id, .. } => id,
                 _ => return Err(CoreError::InvalidArgument),
             };
             if !seen.insert(*id) {
@@ -111,6 +113,20 @@ pub(super) fn stage(
                 | VaultMutation::RestoreGroup { .. }
                 | VaultMutation::DeleteGroup { .. } => {
                     group(document, Some(id))?;
+                }
+                VaultMutation::MoveEntry { group: destination, .. } => {
+                    document.selected_entry(id)?;
+                    let destination = group(document, Some(destination))?;
+                    if recycle::is_recycled(&document.database, destination) {
+                        return Err(CoreError::InvalidArgument);
+                    }
+                }
+                VaultMutation::MoveGroup { id: source, parent, .. } => {
+                    let source = group(document, Some(source))?;
+                    if source == document.database.root().id() {
+                        return Err(CoreError::InvalidArgument);
+                    }
+                    group(document, Some(parent))?;
                 }
                 _ => return Err(CoreError::InvalidArgument),
             }
@@ -200,21 +216,23 @@ pub(super) fn stage(
         VaultMutation::RenameGroup { id, name } => {
             (group(document, Some(id))?, checked_name(name)?)
         }
-        VaultMutation::Batch { operations } => (
-            document.database.root().id(),
-            operations.iter().try_fold(0usize, |bytes, operation| {
-                let id = match operation {
+        VaultMutation::Batch { operations } => {
+            let bytes = operations.iter().try_fold(0usize, |bytes, operation| {
+                let add = match operation {
                     VaultMutation::TrashEntry { id }
                     | VaultMutation::RestoreEntry { id }
                     | VaultMutation::DeleteEntry { id }
                     | VaultMutation::TrashGroup { id }
                     | VaultMutation::RestoreGroup { id }
-                    | VaultMutation::DeleteGroup { id } => id,
+                    | VaultMutation::DeleteGroup { id } => id.len(),
+                    VaultMutation::MoveEntry { id, group } => id.len() + group.len(),
+                    VaultMutation::MoveGroup { id, parent } => id.len() + parent.len(),
                     _ => return Err(CoreError::InvalidArgument),
                 };
-                bytes.checked_add(id.len()).ok_or(CoreError::ResourceLimit)
-            })?,
-        ),
+                bytes.checked_add(add).ok_or(CoreError::ResourceLimit)
+            })?;
+            (document.database.root().id(), bytes)
+        }
         VaultMutation::CreateEntry {
             group: parent,
             fields,
@@ -404,7 +422,47 @@ pub(super) fn stage(
         }
         VaultMutation::Batch { operations } => {
             for operation in operations {
-                recycle::apply(&mut staged.database, *operation)?;
+                match operation {
+                    recycle_operation
+                    @ (VaultMutation::TrashEntry { .. }
+                    | VaultMutation::RestoreEntry { .. }
+                    | VaultMutation::DeleteEntry { .. }
+                    | VaultMutation::TrashGroup { .. }
+                    | VaultMutation::RestoreGroup { .. }
+                    | VaultMutation::DeleteGroup { .. }) => {
+                        recycle::apply(&mut staged.database, *recycle_operation)?;
+                    }
+                    VaultMutation::MoveEntry { id, group: destination } => {
+                        let id = document.selected_entry(id)?.id();
+                        let mut entry = staged.database.entry_mut(id).ok_or(CoreError::NotFound)?;
+                        if document
+                            .database
+                            .entry(id)
+                            .ok_or(CoreError::NotFound)?
+                            .parent()
+                            .id()
+                            == group(document, Some(destination))?
+                        {
+                            return Err(CoreError::InvalidArgument);
+                        }
+                        entry
+                            .move_to(group(document, Some(destination))?)
+                            .map_err(|_| CoreError::InvalidArgument)?;
+                        entry.times.location_changed = Some(keepass::db::Times::now());
+                    }
+                    VaultMutation::MoveGroup { id, parent } => {
+                        let source = group(document, Some(id))?;
+                        let destination = group(document, Some(parent))?;
+                        staged
+                            .database
+                            .group_mut(source)
+                            .ok_or(CoreError::NotFound)?
+                            .track_changes()
+                            .move_to(destination)
+                            .map_err(|_| CoreError::InvalidArgument)?;
+                    }
+                    _ => return Err(CoreError::InvalidArgument),
+                }
             }
         }
         VaultMutation::CreateEntry {

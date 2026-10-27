@@ -3795,4 +3795,45 @@ void main() {
     );
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('batch move sends one move mutation for chosen entries', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    core.groupItems.add({
+      'id': 'destination',
+      'parent': 'root',
+      'name': 'Destination',
+      'depth': 1,
+      'entries': 0,
+    });
+    core.created.addAll([
+      {'id': 'batch-one', 'title': 'Batch one', 'username': 'u1'},
+      {'id': 'batch-two', 'title': 'Batch two', 'username': 'u2'},
+    ]);
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('batch-select-toggle')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('batch-check-synthetic-id')));
+    await tester.tap(find.byKey(const Key('batch-check-batch-one')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('batch-move')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('batch-move-target')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Destination').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('batch-move-confirm')));
+    await tester.pumpAndSettle();
+    expect(core.batchOperations.length, 2);
+    expect(
+      core.batchOperations.every(
+        (operation) =>
+            operation['kind'] == 'move_entry' &&
+            operation['group'] == 'destination',
+      ),
+      isTrue,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }

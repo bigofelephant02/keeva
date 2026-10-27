@@ -589,6 +589,18 @@ pub unsafe extern "C" fn kl_local_mutate(
                         }
                         vault_domain::VaultMutation::DeleteGroup { id }
                     }
+                    MutationInput::MoveEntry { id, group } => {
+                        if !seen.insert(id) {
+                            return Err(Status::InvalidArgument);
+                        }
+                        vault_domain::VaultMutation::MoveEntry { id, group }
+                    }
+                    MutationInput::MoveGroup { id, parent } => {
+                        if !seen.insert(id) {
+                            return Err(Status::InvalidArgument);
+                        }
+                        vault_domain::VaultMutation::MoveGroup { id, parent }
+                    }
                     _ => return Err(Status::InvalidArgument),
                 };
                 batch.push(mutation);

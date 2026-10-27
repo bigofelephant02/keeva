@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：批量移动事务（D-04b）
+
+- Batch 扩展 move_entry/move_group：先验证源/目标存在且目标未回收，在单克隆内移动，最后一次性 publish/save；失败丢弃克隆。Flutter 批量栏增加“移动”与目标分组对话框，发送单个 batch。`verify_batch.py` recycle/move 2/2，KeePassXC 重开确认两条目同目标；184 项 Flutter 测试、clippy all-features 通过。
+- 批量标签仍未实现；批量选择仅当前页。
+
 ## 2026-10-27：批量回收站事务（D-04a）
 
 - Domain/Structure 增加 `VaultMutation::Batch`：只允许 1–100 个唯一 entry/group 的 trash/restore/delete，先对原文档校验，再在单个克隆上应用，最后一次性 publish/save；失败不落部分结果。Native ABI 解析 `{kind:batch,operations:[...]}`；Flutter 列表提供批量选择/取消与“移入回收站/恢复”，发送单个 batch mutation。

@@ -395,7 +395,7 @@ uint32_t kl_group_entries_page(uint64_t host, KlSessionToken token, const uint8_
  * {kind:create_group,parent:null|uuid,name:string}, {kind:rename_group,id:uuid,name:string},
  * {kind:create_entry,group:null|uuid,fields:[same bounded fields as local_edit]},
  * {kind:move_entry,id:uuid,group:uuid}, {kind:move_group,id:uuid,parent:uuid}.
- * {kind:batch,operations:[trash_entry|trash_group|restore_entry|restore_group|delete_entry|delete_group]},
+ * {kind:batch,operations:[trash_entry|trash_group|restore_entry|restore_group|delete_entry|delete_group|move_entry|move_group]},
  *   1..100 unique existing entries/groups, no nesting; one cloned staged edit and one save.
  * {kind:trash_entry|trash_group|restore_entry|restore_group|delete_entry|delete_group,id:uuid},
  * {kind:restore_history,id:uuid,index:u64,revision:u64} requires exact revision;

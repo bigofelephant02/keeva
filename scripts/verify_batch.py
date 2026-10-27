@@ -28,21 +28,32 @@ def main():
              "-I", str(ROOT / "crates/vault_native/include"),
              str(target / "release/libvault_native.a"), "-o", str(binary)])
     with tempfile.TemporaryDirectory(prefix="keeplune-batch-") as temporary:
-        work = Path(temporary)
-        (work / ".keeplune-interop-fixture").write_bytes(b"synthetic-only-v1\n")
-        checked([str(ROOT / "target/release/examples/make_fixture"), str(work / "input.kdbx")])
-        checked([str(binary), str(work)])
-        xml = xc_checked([XC, "export", str(work / "rust.kdbx")], secret=b"fixture-only\n").stdout
-        root = ET.fromstring(xml)
-        entries = root.findall(".//Entry")
-        if len(entries) != 2:
-            raise RuntimeError("batch recycle changed entry cardinality")
-        grouped = [g for g in root.findall(".//Group") if len(g.findall("Entry")) == 2]
-        if len(grouped) != 1 or len(root.findall("./Group")) != 0:
-            raise RuntimeError("batch result was not moved together into one recycle group")
-        print(json.dumps({"synthetic_only": True, "batch": "two entries trashed",
-                          "single_save": "passed", "keepassxc_reopen": "passed",
-                          "entries": len(entries)}))
+        base = Path(temporary)
+        cases = []
+        for mode in ["recycle", "move"]:
+            work = base / mode
+            work.mkdir()
+            (work / ".keeplune-interop-fixture").write_bytes(b"synthetic-only-v1\n")
+            checked([str(ROOT / "target/release/examples/make_fixture"), str(work / "input.kdbx")])
+            checked([str(binary), str(work), mode])
+            xml = xc_checked([XC, "export", str(work / "rust.kdbx")], secret=b"fixture-only\n").stdout
+            root = ET.fromstring(xml)
+            entries = root.findall(".//Entry")
+            if len(entries) != 2:
+                raise RuntimeError("batch changed entry cardinality")
+            if mode == "recycle":
+                grouped = [g for g in root.findall(".//Group") if len(g.findall("Entry")) == 2]
+                if len(grouped) != 1 or len(root.findall("./Group")) != 0:
+                    raise RuntimeError("batch trash did not move both entries into one recycle group")
+            else:
+                destination = [g for g in root.findall(".//Group")
+                               if (g.findtext("Name") or "") == "BATCH_DEST"]
+                if len(destination) != 1 or len(destination[0].findall("Entry")) != 2:
+                    raise RuntimeError("batch move did not place both entries in the destination")
+            cases.append({"mode": mode, "batch": "two entries", "single_save": "passed",
+                          "keepassxc_reopen": "passed"})
+        print(json.dumps({"synthetic_only": True, "cases": cases,
+                          "case_count": len(cases)}))
 
 if __name__ == "__main__":
     main()

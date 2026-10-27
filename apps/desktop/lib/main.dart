@@ -1112,10 +1112,14 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     });
   }
 
-  Future<void> batchRecycle(String kind) async {
+  Future<void> batchMutate(
+    List<Map<String, dynamic>> operations,
+    String message,
+  ) async {
     final current = token;
-    if (current == null || current['editable'] != true || batchIDs.isEmpty) return;
-    final ids = batchIDs.toList();
+    if (current == null || current['editable'] != true || operations.isEmpty) {
+      return;
+    }
     setState(() => busy = true);
     try {
       final result = await coreChannel.invokeMapMethod<String, dynamic>(
@@ -1124,9 +1128,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
           ...current,
           'mutation': jsonEncode({
             'kind': 'batch',
-            'operations': [
-              for (final id in ids) {'kind': kind, 'id': id},
-            ],
+            'operations': operations,
           }),
         },
       );
@@ -1139,19 +1141,86 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       await page(offset);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            kind == 'trash_entry'
-                ? '已将 ${ids.length} 个条目移入回收站，保存后生效'
-                : '已恢复 ${ids.length} 个条目，保存后生效',
-          ),
-        ),
+        SnackBar(content: Text(message)),
       );
     } on PlatformException catch (e) {
       if (mounted) setState(() => failure(e));
     } finally {
       if (mounted) setState(() => busy = false);
     }
+  }
+
+  Future<void> batchRecycle(String kind) async {
+    if (batchIDs.isEmpty) return;
+    final ids = batchIDs.toList();
+    await batchMutate(
+      [
+        for (final id in ids) {'kind': kind, 'id': id},
+      ],
+      kind == 'trash_entry'
+          ? '已将 ${ids.length} 个条目移入回收站，保存后生效'
+          : '已恢复 ${ids.length} 个条目，保存后生效',
+    );
+  }
+
+  Future<void> batchMove() async {
+    if (batchIDs.isEmpty) return;
+    final candidates = groups
+        .where(
+          (group) =>
+              group['recycled'] != true && group['recycle_bin'] != true,
+        )
+        .toList();
+    String? destination;
+    final chosen = await showDialog<String>(
+      context: context,
+      builder: (dialog) => StatefulBuilder(
+        builder: (dialog, update) => AlertDialog(
+          key: const Key('batch-move-dialog'),
+          title: Text('移动 ${batchIDs.length} 个条目'),
+          content: SizedBox(
+            width: 360,
+            child: DropdownButtonFormField<String>(
+              key: const Key('batch-move-target'),
+              initialValue: destination,
+              decoration: const InputDecoration(labelText: '目标分组'),
+              items: [
+                for (final group in candidates)
+                  DropdownMenuItem(
+                    value: group['id'] as String,
+                    child: Text(
+                      group['name'] as String,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+              onChanged: (value) => update(() => destination = value),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              key: const Key('batch-move-confirm'),
+              onPressed: destination == null
+                  ? null
+                  : () => Navigator.pop(dialog, destination),
+              child: const Text('移动'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || chosen == null) return;
+    final ids = batchIDs.toList();
+    await batchMutate(
+      [
+        for (final id in ids) {'kind': 'move_entry', 'id': id, 'group': chosen},
+      ],
+      '已移动 ${ids.length} 个条目，保存后生效',
+    );
   }
 
   Future<void> loadFavorites() async {
@@ -5116,6 +5185,18 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                               else ...[
                                                 Text('已选 ${batchIDs.length}'),
                                                 const Spacer(),
+                                                if (!recycledGroup)
+                                                  TextButton(
+                                                    key: const Key(
+                                                      'batch-move',
+                                                    ),
+                                                    onPressed:
+                                                        batchIDs.isEmpty ||
+                                                            busy
+                                                        ? null
+                                                        : batchMove,
+                                                    child: const Text('移动'),
+                                                  ),
                                                 TextButton(
                                                   key: const Key(
                                                     'batch-recycle',
