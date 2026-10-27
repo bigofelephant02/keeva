@@ -29,8 +29,8 @@ private func source(_ host: UInt64, _ encrypted: Data) throws -> UInt64 {
         let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         try check(try String(contentsOf: root.appendingPathComponent(".keeplune-interop-fixture"), encoding: .utf8) == "synthetic-only-v1\n")
         let password = Data("fixture-only".utf8)
-        let backupPassword = CommandLine.arguments.count > 4
-            ? Data(CommandLine.arguments[4].utf8) : password
+        let backupPassword = CommandLine.arguments.count > 3
+            ? Data(CommandLine.arguments[3].utf8) : password
         let vaultID = "0123456789abcdef"
         let current = try Data(contentsOf: root.appendingPathComponent("input.kdbx"))
         let backupSource = try Data(contentsOf: root.appendingPathComponent("backup-source.kdbx"))

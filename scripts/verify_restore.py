@@ -43,7 +43,7 @@ def main():
             if mode == "different-password":
                 xc_checked([XC, "db-edit", "-p", str(work / "backup-source.kdbx")],
                         secret=b"fixture-only\nbackup-only\nbackup-only\n")
-                arguments += [str(work / "backups"), "backup-only"]
+                arguments += ["backup-only"]
             backup = (work / "backup-source.kdbx").read_bytes()
             result = checked(arguments)
             if not result.stdout.startswith(b"PASS:"):
