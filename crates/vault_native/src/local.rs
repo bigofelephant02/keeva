@@ -507,6 +507,9 @@ enum MutationInput {
         #[serde(default)]
         tags: Vec<String>,
     },
+    Batch {
+        operations: Vec<MutationInput>,
+    },
 }
 /// # Safety
 /// Bounded JSON<=5MiB; no values/IDs are returned. Every accepted mutation has
@@ -542,7 +545,59 @@ pub unsafe extern "C" fn kl_local_mutate(
         if edits.iter().any(|edit| edit.remove) {
             return Err(Status::InvalidArgument);
         }
+        let mut batch = Vec::new();
+        if let MutationInput::Batch { operations } = &input {
+            if operations.is_empty() || operations.len() > 100 {
+                return Err(Status::InvalidArgument);
+            }
+            let mut seen = std::collections::BTreeSet::new();
+            for operation in operations {
+                let mutation = match operation {
+                    MutationInput::TrashEntry { id } => {
+                        if !seen.insert(id) {
+                            return Err(Status::InvalidArgument);
+                        }
+                        vault_domain::VaultMutation::TrashEntry { id }
+                    }
+                    MutationInput::RestoreEntry { id } => {
+                        if !seen.insert(id) {
+                            return Err(Status::InvalidArgument);
+                        }
+                        vault_domain::VaultMutation::RestoreEntry { id }
+                    }
+                    MutationInput::DeleteEntry { id } => {
+                        if !seen.insert(id) {
+                            return Err(Status::InvalidArgument);
+                        }
+                        vault_domain::VaultMutation::DeleteEntry { id }
+                    }
+                    MutationInput::TrashGroup { id } => {
+                        if !seen.insert(id) {
+                            return Err(Status::InvalidArgument);
+                        }
+                        vault_domain::VaultMutation::TrashGroup { id }
+                    }
+                    MutationInput::RestoreGroup { id } => {
+                        if !seen.insert(id) {
+                            return Err(Status::InvalidArgument);
+                        }
+                        vault_domain::VaultMutation::RestoreGroup { id }
+                    }
+                    MutationInput::DeleteGroup { id } => {
+                        if !seen.insert(id) {
+                            return Err(Status::InvalidArgument);
+                        }
+                        vault_domain::VaultMutation::DeleteGroup { id }
+                    }
+                    _ => return Err(Status::InvalidArgument),
+                };
+                batch.push(mutation);
+            }
+        }
         let mutation = match &input {
+            MutationInput::Batch { .. } => vault_domain::VaultMutation::Batch {
+                operations: &batch,
+            },
             MutationInput::RemoveField { id, name, revision } => {
                 vault_domain::VaultMutation::RemoveField {
                     id,

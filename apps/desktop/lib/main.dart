@@ -175,6 +175,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   bool favoritesOnly = false;
   List<String> recentEntryIDs = [];
   bool recentOnly = false;
+  bool batchSelecting = false;
+  final Set<String> batchIDs = {};
   Map<String, dynamic>? totp;
   Timer? totpTimer;
   int totpRemaining = 0, totpRequest = 0;
@@ -413,6 +415,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     favoritesOnly = false;
     recentEntryIDs = [];
     recentOnly = false;
+    batchSelecting = false;
+    batchIDs.clear();
     narrowPane = 1;
     mediumSidebarRequested = false;
     groupTotal = 0;
@@ -1099,6 +1103,54 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         setState(() {
           busy = false;
         });
+    }
+  }
+
+  void toggleBatchSelection(String id) {
+    setState(() {
+      if (!batchIDs.remove(id)) batchIDs.add(id);
+    });
+  }
+
+  Future<void> batchRecycle(String kind) async {
+    final current = token;
+    if (current == null || current['editable'] != true || batchIDs.isEmpty) return;
+    final ids = batchIDs.toList();
+    setState(() => busy = true);
+    try {
+      final result = await coreChannel.invokeMapMethod<String, dynamic>(
+        'mutate',
+        {
+          ...current,
+          'mutation': jsonEncode({
+            'kind': 'batch',
+            'operations': [
+              for (final id in ids) {'kind': kind, 'id': id},
+            ],
+          }),
+        },
+      );
+      if (!mounted || result == null) return;
+      setState(() {
+        batchSelecting = false;
+        batchIDs.clear();
+      });
+      await refreshEditingState();
+      await page(offset);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            kind == 'trash_entry'
+                ? '已将 ${ids.length} 个条目移入回收站，保存后生效'
+                : '已恢复 ${ids.length} 个条目，保存后生效',
+          ),
+        ),
+      );
+    } on PlatformException catch (e) {
+      if (mounted) setState(() => failure(e));
+    } finally {
+      if (mounted) setState(() => busy = false);
     }
   }
 
@@ -5035,6 +5087,67 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                             ),
                                           ),
                                         ),
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 16,
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              if (!batchSelecting)
+                                                TextButton.icon(
+                                                  key: const Key(
+                                                    'batch-select-toggle',
+                                                  ),
+                                                  onPressed:
+                                                      token?['editable'] !=
+                                                              true ||
+                                                          busy ||
+                                                          editing
+                                                      ? null
+                                                      : () => setState(() {
+                                                          batchSelecting = true;
+                                                          batchIDs.clear();
+                                                        }),
+                                                  icon: const Icon(
+                                                    Icons.checklist,
+                                                  ),
+                                                  label: const Text('批量选择'),
+                                                )
+                                              else ...[
+                                                Text('已选 ${batchIDs.length}'),
+                                                const Spacer(),
+                                                TextButton(
+                                                  key: const Key(
+                                                    'batch-recycle',
+                                                  ),
+                                                  onPressed: batchIDs.isEmpty ||
+                                                          busy
+                                                      ? null
+                                                      : () => batchRecycle(
+                                                          recycledGroup
+                                                              ? 'restore_entry'
+                                                              : 'trash_entry',
+                                                        ),
+                                                  child: Text(
+                                                    recycledGroup
+                                                        ? '恢复'
+                                                        : '移入回收站',
+                                                  ),
+                                                ),
+                                                TextButton(
+                                                  onPressed: busy
+                                                      ? null
+                                                      : () => setState(() {
+                                                          batchSelecting =
+                                                              false;
+                                                          batchIDs.clear();
+                                                        }),
+                                                  child: const Text('取消'),
+                                                ),
+                                              ],
+                                            ],
+                                          ),
+                                        ),
                                         Expanded(
                                           child: Builder(
                                             builder: (context) {
@@ -5088,20 +5201,36 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                       selected:
                                                           selected ==
                                                           entry['id'],
-                                                      leading: Icon(
-                                                        favoriteIDs.contains(
-                                                              entry['id'],
+                                                      leading: batchSelecting
+                                                          ? Checkbox(
+                                                              key: Key(
+                                                                'batch-check-${entry['id']}',
+                                                              ),
+                                                              value: batchIDs
+                                                                  .contains(
+                                                                    entry['id'],
+                                                                  ),
+                                                              onChanged: busy
+                                                                  ? null
+                                                                  : (_) => toggleBatchSelection(
+                                                                        entry['id']
+                                                                            as String,
+                                                                      ),
                                                             )
-                                                            ? Icons.star
-                                                            : Icons
-                                                                  .key_outlined,
-                                                        semanticLabel:
-                                                            favoriteIDs.contains(
-                                                              entry['id'],
-                                                            )
-                                                            ? '已收藏'
-                                                            : '条目',
-                                                      ),
+                                                          : Icon(
+                                                              favoriteIDs.contains(
+                                                                    entry['id'],
+                                                                  )
+                                                                  ? Icons.star
+                                                                  : Icons
+                                                                        .key_outlined,
+                                                              semanticLabel:
+                                                                  favoriteIDs.contains(
+                                                                    entry['id'],
+                                                                  )
+                                                                  ? '已收藏'
+                                                                  : '条目',
+                                                            ),
                                                       title: Text(
                                                         entry['title']
                                                                 as String? ??
@@ -5124,8 +5253,16 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                                       .ellipsis,
                                                             )
                                                           : null,
-                                                      onTap: () =>
-                                                          selectEntry(entry),
+                                                      onTap: batchSelecting
+                                                          ? busy
+                                                                ? null
+                                                                : () => toggleBatchSelection(
+                                                                    entry['id']
+                                                                        as String,
+                                                                  )
+                                                          : () => selectEntry(
+                                                              entry,
+                                                            ),
                                                     );
                                                   },
                                                 );

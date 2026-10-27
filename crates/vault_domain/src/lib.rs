@@ -174,6 +174,7 @@ impl Drop for FieldEdit {
 }
 
 /// User-requested recoverable changes. Borrowed inputs, never log commands.
+#[derive(Clone, Copy)]
 pub enum VaultMutation<'a> {
     RemoveField {
         id: &'a str,
@@ -235,6 +236,11 @@ pub enum VaultMutation<'a> {
         group: Option<&'a str>,
         fields: &'a [FieldEdit],
         tags: &'a [String],
+    },
+    /// Recycle operations applied to one cloned document and published once.
+    /// Only existing entries/groups; nesting is rejected.
+    Batch {
+        operations: &'a [VaultMutation<'a>],
     },
 }
 #[derive(Serialize)]

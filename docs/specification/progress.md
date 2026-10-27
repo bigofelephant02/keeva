@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：批量回收站事务（D-04a）
+
+- Domain/Structure 增加 `VaultMutation::Batch`：只允许 1–100 个唯一 entry/group 的 trash/restore/delete，先对原文档校验，再在单个克隆上应用，最后一次性 publish/save；失败不落部分结果。Native ABI 解析 `{kind:batch,operations:[...]}`；Flutter 列表提供批量选择/取消与“移入回收站/恢复”，发送单个 batch mutation。
+- 验证：`verify_batch.py` 两条目一次 batch→一次 save，KeePassXC 重开确认两条目同组回收；Widget 批量选择测试通过；183 项 Flutter 测试、clippy all-features、macOS Release 构建通过。批量移动/标签与真实 GUI/Sandbox 仍未完成。
+
 ## 2026-10-27：撤销/重做与回收站边界（D-05）
 
 - 重新运行 `scripts/verify_recycle.py`：24 个合成场景、192 份快照，覆盖回收站、恢复、缺失父级回退、永久删除、空回收站；KeePassXC 逐快照的 structure/protection/attachments 检查全部 passed。工作区撤销/重做已有 Widget 测试覆盖文本、字段增删、分组、标签、模板切换。

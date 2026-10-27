@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""Native/Swift batch recycle transaction: one mutation and one save."""
+import json, os
+from pathlib import Path
+import shlex
+import subprocess
+import tempfile
+import xml.etree.ElementTree as ET
+
+from verify_local_product import ROOT, checked
+from verify_keepass_preservation import XC
+from verify_keepassxc import checked as xc_checked
+
+def main():
+    target = ROOT / "target/local-product"
+    checked(["cargo", "build", *shlex.split(os.environ.get("KEEPLUNE_CARGO_ARGS", "")),
+             "--locked", "-p", "vault_native", "--features", "local-product",
+             "--release", "--target-dir", str(target)])
+    checked(["cargo", "build", *shlex.split(os.environ.get("KEEPLUNE_CARGO_ARGS", "")),
+             "--locked", "-p", "vault_kdbx", "--features", "dev-fixtures",
+             "--example", "make_fixture", "--release"])
+    binary = target / "batch-smoke"
+    sources = ["FileAccess.swift", "WriteDirectoryAccess.swift", "ReadSourceBinding.swift",
+               "LocalWriteBinding.swift", "RecoveryWorkspace.swift"]
+    checked(["swiftc", "-swift-version", "6", "-warnings-as-errors", "-parse-as-library",
+             *[str(ROOT / "native/apple" / s) for s in sources],
+             str(ROOT / "foundation/harness/batch_smoke.swift"),
+             "-I", str(ROOT / "crates/vault_native/include"),
+             str(target / "release/libvault_native.a"), "-o", str(binary)])
+    with tempfile.TemporaryDirectory(prefix="keeplune-batch-") as temporary:
+        work = Path(temporary)
+        (work / ".keeplune-interop-fixture").write_bytes(b"synthetic-only-v1\n")
+        checked([str(ROOT / "target/release/examples/make_fixture"), str(work / "input.kdbx")])
+        checked([str(binary), str(work)])
+        xml = xc_checked([XC, "export", str(work / "rust.kdbx")], secret=b"fixture-only\n").stdout
+        root = ET.fromstring(xml)
+        entries = root.findall(".//Entry")
+        if len(entries) != 2:
+            raise RuntimeError("batch recycle changed entry cardinality")
+        grouped = [g for g in root.findall(".//Group") if len(g.findall("Entry")) == 2]
+        if len(grouped) != 1 or len(root.findall("./Group")) != 0:
+            raise RuntimeError("batch result was not moved together into one recycle group")
+        print(json.dumps({"synthetic_only": True, "batch": "two entries trashed",
+                          "single_save": "passed", "keepassxc_reopen": "passed",
+                          "entries": len(entries)}))
+
+if __name__ == "__main__":
+    main()

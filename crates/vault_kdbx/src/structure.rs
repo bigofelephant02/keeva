@@ -83,6 +83,39 @@ pub(super) fn stage(
     if document.session_key.is_none() {
         return Err(CoreError::UnsupportedFormat);
     }
+    if let VaultMutation::Batch { operations } = &mutation {
+        if operations.is_empty() || operations.len() > 100 {
+            return Err(CoreError::InvalidArgument);
+        }
+        let mut seen = std::collections::BTreeSet::new();
+        for operation in *operations {
+            let id = match operation {
+                VaultMutation::TrashEntry { id }
+                | VaultMutation::RestoreEntry { id }
+                | VaultMutation::DeleteEntry { id }
+                | VaultMutation::TrashGroup { id }
+                | VaultMutation::RestoreGroup { id }
+                | VaultMutation::DeleteGroup { id } => id,
+                _ => return Err(CoreError::InvalidArgument),
+            };
+            if !seen.insert(*id) {
+                return Err(CoreError::InvalidArgument);
+            }
+            match operation {
+                VaultMutation::TrashEntry { .. }
+                | VaultMutation::RestoreEntry { .. }
+                | VaultMutation::DeleteEntry { .. } => {
+                    document.selected_entry(id)?;
+                }
+                VaultMutation::TrashGroup { .. }
+                | VaultMutation::RestoreGroup { .. }
+                | VaultMutation::DeleteGroup { .. } => {
+                    group(document, Some(id))?;
+                }
+                _ => return Err(CoreError::InvalidArgument),
+            }
+        }
+    }
     let history_target = match &mutation {
         VaultMutation::RemoveField { id, .. }
         | VaultMutation::AddAttachment { id, .. }
@@ -167,6 +200,21 @@ pub(super) fn stage(
         VaultMutation::RenameGroup { id, name } => {
             (group(document, Some(id))?, checked_name(name)?)
         }
+        VaultMutation::Batch { operations } => (
+            document.database.root().id(),
+            operations.iter().try_fold(0usize, |bytes, operation| {
+                let id = match operation {
+                    VaultMutation::TrashEntry { id }
+                    | VaultMutation::RestoreEntry { id }
+                    | VaultMutation::DeleteEntry { id }
+                    | VaultMutation::TrashGroup { id }
+                    | VaultMutation::RestoreGroup { id }
+                    | VaultMutation::DeleteGroup { id } => id,
+                    _ => return Err(CoreError::InvalidArgument),
+                };
+                bytes.checked_add(id.len()).ok_or(CoreError::ResourceLimit)
+            })?,
+        ),
         VaultMutation::CreateEntry {
             group: parent,
             fields,
@@ -237,7 +285,9 @@ pub(super) fn stage(
                 VaultMutation::DeleteEntry { .. }
                     | VaultMutation::DeleteGroup { .. }
                     | VaultMutation::EmptyRecycleBin
-            ) {
+            ) || matches!(&mutation, VaultMutation::Batch { operations }
+                if operations.iter().any(|operation| matches!(operation,
+                    VaultMutation::DeleteEntry { .. } | VaultMutation::DeleteGroup { .. } | VaultMutation::EmptyRecycleBin))) {
                 document
                     .database
                     .deleted_objects
@@ -351,6 +401,11 @@ pub(super) fn stage(
                 .ok_or(CoreError::NotFound)?;
             g.name = name.to_owned();
             g.times.last_modification = Some(keepass::db::Times::now());
+        }
+        VaultMutation::Batch { operations } => {
+            for operation in operations {
+                recycle::apply(&mut staged.database, *operation)?;
+            }
         }
         VaultMutation::CreateEntry {
             fields: changes,

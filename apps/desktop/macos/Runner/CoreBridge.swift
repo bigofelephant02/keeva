@@ -283,6 +283,12 @@ class CoreBridge {
     private static func isHighRiskMutation(_ input: Data) -> Bool {
         guard let object = try? JSONSerialization.jsonObject(with: input) as? [String: Any],
               let kind = object["kind"] as? String else { return false }
+        if kind == "batch" {
+            let highRisk = Set(["delete_entry", "delete_group", "empty_recycle_bin"])
+            return (object["operations"] as? [[String: Any]] ?? []).contains {
+                highRisk.contains($0["kind"] as? String ?? "")
+            }
+        }
         return ["delete_entry", "delete_group", "empty_recycle_bin"].contains(kind)
     }
 
