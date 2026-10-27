@@ -31,6 +31,10 @@ def main():
     subprocess.run(["ditto", "-c", "-k", "--sequesterRsrc", "--keepParent",
                     str(APP), str(archive)], check=True)
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+    signature = subprocess.run(["codesign", "--verify", "--strict", "--deep", str(APP)],
+                               capture_output=True, text=True)
+    if signature.returncode != 0:
+        raise SystemExit("Release bundle failed codesign verification")
     entitlements = subprocess.run(["codesign", "-d", "--entitlements", ":-", str(APP)],
                                   capture_output=True, text=True).stdout
     manifest = {
@@ -41,6 +45,7 @@ def main():
         "archive": str(archive.relative_to(ROOT)),
         "archive_bytes": archive.stat().st_size,
         "sha256": digest,
+        "signature_verified": True,
         "signing": "ad-hoc" if "adhoc" in subprocess.run(
             ["codesign", "-dv", "--verbose=2", str(APP)], stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT, text=True, check=False).stdout else "unknown",

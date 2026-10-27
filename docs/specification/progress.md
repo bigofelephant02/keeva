@@ -4,7 +4,7 @@
 
 ## 2026-10-28：Release 归档与清单（G-02f）
 
-- 新增 `scripts/build_release_artifact.py`：构建 Release、`ditto` 归档、记录版本 0.1.0 (15)、bundle `dev.keeplune.desktop`、SHA-256、ad-hoc 签名、Sandbox。归档 `target/release-artifacts/Keeplune-0.1.0-15.zip` 13,508,438 B；未安装正式应用、未提交产物。
+- 新增 `scripts/build_release_artifact.py`：构建 Release、`ditto` 归档、记录版本 0.1.0 (15)、bundle `dev.keeplune.desktop`、SHA-256、ad-hoc 签名、Sandbox。归档 `target/release-artifacts/Keeplune-0.1.0-15.zip` 13,508,438 B，`codesign --verify --strict --deep` 通过，SHA-256 `f3dfdbfd…`；未安装正式应用、未提交产物。
 - 签名/公证、人工 GUI/Sandbox/VoiceOver 仍未完成，G-02 不勾选。
 
 ## 2026-10-28：FRB 合同差距记录（A-05）
