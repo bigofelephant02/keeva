@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -45,6 +46,19 @@ class PreferencesBackend {
             : {'name': vaultName, 'selection': 'synthetic-branding-source'};
       case 'selectKeyfile':
         return '${List.filled(30, '合成').join()}.keyx';
+      case 'backupList':
+        return jsonEncode([
+          {
+            'name': 'keeplune-backup-0123456789abcdef-1700000000-a-1.kdbx',
+            'unixSeconds': 1700000000,
+            'kind': 'automatic',
+          },
+          {
+            'name': 'keeplune-backup-0123456789abcdef-1700000100-h-2.kdbx',
+            'unixSeconds': 1700000100,
+            'kind': 'highRisk',
+          },
+        ]);
       case 'recentVaults':
         return [];
       default:
@@ -266,5 +280,21 @@ void main() {
     await tester.tap(find.text('完成'));
     await tester.pumpAndSettle();
     await help;
+  });
+
+  testWidgets('backup list shows daily and high-risk snapshots', (
+    tester,
+  ) async {
+    final backend = PreferencesBackend();
+    await setup(tester, backend);
+    unawaited(native('backupListRequested'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('backup-list-dialog')), findsOneWidget);
+    expect(find.textContaining('高风险操作前'), findsOneWidget);
+    expect(find.textContaining('每日自动'), findsOneWidget);
+    await tester.tap(find.text('关闭'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('backup-list-dialog')), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 }

@@ -192,6 +192,22 @@ class CoreBridge {
         try createBackup(bytes: current, highRisk: true)
     }
 
+    private func backupListJSON() throws -> String {
+        guard let vault = backupVaultID() else { return "[]" }
+        let root = try backupRoot().path
+        let rootBytes = Array(root.utf8), vaultBytes = Array(vault.utf8)
+        return try self.json(capacity: 64 * 1024) { out, capacity, length in
+            rootBytes.withUnsafeBufferPointer { root in
+                vaultBytes.withUnsafeBufferPointer { identity in
+                    kl_backup_list(root.baseAddress, root.count,
+                                   identity.baseAddress, identity.count,
+                                   UInt32(preferences.backupLimit),
+                                   out, capacity, length)
+                }
+            }
+        }
+    }
+
     private static func isHighRiskMutation(_ input: Data) -> Bool {
         guard let object = try? JSONSerialization.jsonObject(with: input) as? [String: Any],
               let kind = object["kind"] as? String else { return false }
@@ -918,6 +934,8 @@ class CoreBridge {
             } else {
                 openLocation(url: url, bookmark: bookmark, result: result)
             }
+        case "backupList":
+            work(result) { try self.backupListJSON() }
         case "recentVaults":
             work(result) {
                 let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()

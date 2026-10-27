@@ -131,6 +131,9 @@ uint32_t kl_host_lock_sessions(uint64_t host);
 uint32_t kl_backup_due(const uint8_t *root, size_t root_len,
     const uint8_t *vault_id, size_t vault_id_len, uint32_t limit, uint64_t now,
     uint32_t *out_due);
+uint32_t kl_backup_list(const uint8_t *root, size_t root_len,
+    const uint8_t *vault_id, size_t vault_id_len, uint32_t limit,
+    uint8_t *buffer, size_t capacity, size_t *out_len);
 uint32_t kl_backup_create(const uint8_t *root, size_t root_len,
     const uint8_t *vault_id, size_t vault_id_len, uint32_t limit, uint64_t now,
     uint32_t high_risk, const uint8_t *payload, size_t payload_len,

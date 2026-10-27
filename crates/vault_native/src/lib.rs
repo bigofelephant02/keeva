@@ -220,6 +220,59 @@ pub unsafe extern "C" fn kl_backup_due(
     })
 }
 
+/// List automatic/high-risk backups as a bounded JSON array
+/// [{name,unixSeconds,kind}]. Manual backups are never included.
+///
+/// # Safety
+/// Same bounded root/vault contract; output follows json_output_limited.
+#[cfg(all(unix, feature = "local-product"))]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_backup_list(
+    root: *const u8,
+    root_len: usize,
+    vault_id: *const u8,
+    vault_id_len: usize,
+    limit: u32,
+    buffer: *mut u8,
+    capacity: usize,
+    out_len: *mut usize,
+) -> u32 {
+    guard(|| unsafe {
+        if limit > 100 {
+            return Err(Status::InvalidArgument);
+        }
+        json_output_limited(buffer, capacity, out_len, 64 * 1024, || {
+            let root = std::str::from_utf8(bytes(root, root_len, 4096)?)
+                .map_err(|_| Status::InvalidArgument)?;
+            let vault = std::str::from_utf8(bytes(vault_id, vault_id_len, 32)?)
+                .map_err(|_| Status::InvalidArgument)?;
+            let workspace = vault_storage::backup::BackupWorkspace::open(
+                std::path::Path::new(root),
+                vault,
+                limit as usize,
+            )
+            .map_err(backup_status)?;
+            let index = workspace.load_index().map_err(backup_status)?;
+            let values: Vec<_> = index
+                .entries()
+                .iter()
+                .filter_map(|entry| {
+                    Some(serde_json::json!({
+                        "name": entry.file_name().ok()?,
+                        "unixSeconds": entry.unix_seconds,
+                        "kind": match entry.kind {
+                            vault_application::backup::BackupKind::Automatic => "automatic",
+                            vault_application::backup::BackupKind::HighRisk => "highRisk",
+                            vault_application::backup::BackupKind::Manual => return None,
+                        },
+                    }))
+                })
+                .collect();
+            serde_json::to_vec(&values).map_err(|_| Status::Internal)
+        })
+    })
+}
+
 /// Create one encrypted automatic/high-risk backup and return its bounded
 /// filename. The caller supplies bytes already read from the current vault.
 ///
@@ -1134,6 +1187,25 @@ mod tests {
         assert!(name.starts_with("keeplune-backup-0123456789abcdef-"));
         assert!(name.contains("-h-"));
         assert_eq!(std::fs::read(root.join(name)).unwrap(), payload);
+        let mut list = [0u8; 4096];
+        let mut list_len = 0usize;
+        let status = unsafe {
+            kl_backup_list(
+                root_bytes.as_ptr(),
+                root_bytes.len(),
+                vault.as_ptr(),
+                vault.len(),
+                12,
+                list.as_mut_ptr(),
+                list.len(),
+                &mut list_len,
+            )
+        };
+        assert_eq!(status, 0);
+        let entries: serde_json::Value = serde_json::from_slice(&list[..list_len]).unwrap();
+        assert_eq!(entries.as_array().unwrap().len(), 1);
+        assert_eq!(entries[0]["name"], name);
+        assert_eq!(entries[0]["kind"], "highRisk");
         let status = unsafe {
             kl_backup_due(
                 root_bytes.as_ptr(),

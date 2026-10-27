@@ -2,6 +2,12 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：备份浏览列表
+
+- 新增 `kl_backup_list`：从私有索引返回 `[{name,unixSeconds,kind}]`，手动备份排除、输出 ≤64 KiB。Native `backupList` 通道与 SwiftUI 设置窗口“浏览备份…”按钮接入；Flutter 对话框按时间列出每日/高风险备份，显示文件名，空状态提示。暂无解除备份密码/恢复操作。
+- 验证：备份 ABI 测试覆盖 create→list 内容；Flutter 新增对话框列表/关闭测试；`fvm flutter analyze` 无问题、177 项测试通过；macOS Release 构建通过；`cargo clippy --all-features` 通过。
+- E-01 仍缺备份解锁/只读检查、恢复前当前版本快照、替换范围确认与真实 Sandbox 验收。
+
 ## 2026-10-27：高风险备份与备份设置
 
 - 高风险操作前快照：Swift 对 `delete_entry`、`delete_group`、`empty_recycle_bin` 与修改解锁凭据强制创建 high-risk 备份；备份失败取消操作并显示明确错误。每日保存 hook 与高风险 hook 共用 ABI/存储，默认开启。

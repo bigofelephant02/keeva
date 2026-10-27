@@ -246,6 +246,10 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         );
         return null;
       }
+      if (call.method == 'backupListRequested' && mounted) {
+        await showBackupList();
+        return null;
+      }
       if (call.method == 'settingsRequested') {
         await showPreferences();
         return null;
@@ -528,6 +532,61 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         setState(() {
           editing = false;
         });
+    }
+  }
+
+  Future<void> showBackupList() async {
+    if (busy || editing || leaving) return;
+    final started = operation;
+    setState(() => editing = true);
+    try {
+      final raw = await coreChannel.invokeMethod<String>('backupList');
+      if (!mounted || started != operation) return;
+      final items = raw == null ? <Map<String, dynamic>>[] : (jsonDecode(raw) as List).cast<Map<String, dynamic>>();
+      await showDialog<void>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          key: const Key('backup-list-dialog'),
+          title: const Text('密码库备份'),
+          content: SizedBox(
+            width: 520,
+            height: 300,
+            child: items.isEmpty
+                ? const Center(child: Text('还没有自动备份。'))
+                : ListView(
+                    children: [
+                      for (final item in items)
+                        ListTile(
+                          key: ValueKey('backup-${item['name']}'),
+                          leading: const Icon(Icons.inventory_2_outlined),
+                          title: Text(
+                            DateTime.fromMillisecondsSinceEpoch(
+                              (item['unixSeconds'] as num).toInt() * 1000,
+                            ).toLocal().toString(),
+                          ),
+                          subtitle: Text(
+                            item['kind'] == 'highRisk'
+                                ? '高风险操作前 · ${item['name']}'
+                                : '每日自动 · ${item['name']}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                  ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog),
+              child: const Text('关闭'),
+            ),
+          ],
+        ),
+      );
+    } on PlatformException catch (e) {
+      if (mounted) setState(() => failure(e));
+    } finally {
+      if (mounted && started == operation) setState(() => editing = false);
     }
   }
 

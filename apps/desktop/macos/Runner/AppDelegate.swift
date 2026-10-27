@@ -63,6 +63,10 @@ private struct SettingsView: View {
         }
         Text("每日首次保存及高风险操作前创建独立加密备份。")
           .font(.footnote).foregroundStyle(.secondary)
+        Button("浏览备份…") {
+          model.vaultWindow?.requestAction("backupListRequested")
+        }
+        .disabled(model.vaultWindow?.canSearch != true)
       }
       Section("安全") {
         Picker("空闲后锁定", selection: Binding(
