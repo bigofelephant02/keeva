@@ -20,6 +20,7 @@ import 'entry_workspace.dart';
 import 'entry_templates.dart';
 import 'bridge/editing_state.dart';
 import 'bridge/host_state.dart';
+import 'bridge/open_result.dart';
 import 'keelune_theme.dart';
 
 const coreChannel = MethodChannel('dev.keeplune/core');
@@ -949,14 +950,17 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         recentID == null ? 'open' : 'openRecent',
         {'selection': sourceSelection, if (recentID != null) 'id': recentID},
       );
+      final opened = BridgeOpenResult.parse(result);
       if (mounted && started == operation)
         setState(() {
-          if (result != null) {
+          if (opened != null) {
             clearView();
-            name = result['name'] as String?;
-            sourceSelection = result['selection'] as String?;
-            recovery = result['recovery'] as int? ?? 0;
-            sourceNotice = result['readOnlyNotice'] as String?;
+            name = opened.name;
+            sourceSelection = opened.selection;
+            recovery = opened.recovery;
+            sourceNotice = opened.readOnlyNotice;
+          } else if (result != null) {
+            failure(PlatformException(code: 'invalid', message: '打开结果无效，请重试'));
           }
         });
     } on PlatformException catch (e) {

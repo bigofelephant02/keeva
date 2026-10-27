@@ -19,7 +19,7 @@ void main() {
         .setMockMethodCallHandler(coreChannel, (call) async {
           switch (call.method) {
             case 'open':
-              return {'name': 'synthetic', 'read_only': true};
+              return {'name': 'synthetic', 'selection': 'synthetic', 'recovery': 0, 'read_only': true};
             case 'unlock':
               expect(
                 (call.arguments as Map)['password'] == 'synthetic-only',
@@ -69,7 +69,7 @@ void main() {
         .setMockMethodCallHandler(coreChannel, (call) async {
           switch (call.method) {
             case 'open':
-              return {'name': 'synthetic', 'read_only': true};
+              return {'name': 'synthetic', 'selection': 'synthetic', 'recovery': 0, 'read_only': true};
             case 'unlock':
               return {'handle': 1, 'epoch': 1, 'editable': true, 'selection': 'synthetic'};
             case 'writeStatus':
