@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：安全/性能审计切片（G-02b）
+
+- Release entitlements 仅 Sandbox、用户选择文件读写、app-scope bookmark，无网络；源码/`.app` 无测试凭据字符串，无 NSLog/os_log/debugPrint，主二进制仅链接系统框架。欢迎页 6 s RSS 131,840 KiB、CPU 0%、可执行 4.46 MiB、包 29.7 MiB。新增 `security-performance-audit.md`。
+- 未安装 cargo audit、未做 Instruments/leaks、Sandbox 拒绝/ENOSPC、签名公证；G-02 不勾选。
+
 ## 2026-10-27：发布证据索引与特性门控修复（G-02a）
 
 - 新增 `scripts/verify_release_evidence.py` 与 `release-evidence.md`：校验 9 张真实窗口截图、Foundation 日志、剩余 G-02 门槛。首次运行 Foundation 发现 `kl_local`/`VaultDocument` 的 `stage_edit_with_tags_and_removals` 实现缺少 `local-write` cfg，默认特性 workspace 测试无法编译；已加门控并 `cargo test --workspace --locked`、Foundation 全量通过。
