@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-28：全量发布验证复跑
+
+- `verify_release.py --full` 首次在 `cargo fmt --check` 失败：标签筛选/分组标签改动未格式化；`cargo fmt --all` 后 workspace tests、clippy、Foundation、Flutter 全通过。说明发布入口确实能捕获格式问题。
+- 结果写 `target/release-verification.json`，passed=true；201 项 Flutter 测试仍为基线。
+
 ## 2026-10-28：类型化只读 HostState（A-05a）
 
 - 新增 `bridge/host_state.dart`：严格解析 generation/sessions/handle/epoch/unlocked，`synchronize` 用它判断当前会话是否仍存在；畸形/缺字段拒绝。仍为 MethodChannel，不是 FRB；`A-05` 不勾选。201 项 Flutter 测试通过。
