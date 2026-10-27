@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-28：FRB 合同差距记录（A-05）
+
+- 核对规格：V1 指定 flutter_rust_bridge；当前实现是 Swift C ABI/MethodChannel + 手写 JSON，不是 FRB。新增 `frb-gap.md`，列出迁移门槛：bridge crate/codegen、只读垂直切片、epoch 撤销、双桥并存、回归后再删旧路径。A-05 不勾选，不能把手写通道称为类型化 FRB 合同。
+- 无代码行为变更。
+
 ## 2026-10-28：XC 重存 KDF/cipher 矩阵（A-03l）
 
 - 18 组 SDK 生成 KDF/cipher（AES/ChaCha × Argon2d/Argon2id × password/combo/keyfile）经 KeePassXC `db-edit` 重存后，产品 staged edit 与 XC 重开全部通过，源文件不变。结合 XC 4.1 四凭据，A-03 矩阵收口。
