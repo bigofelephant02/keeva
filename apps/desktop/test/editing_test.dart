@@ -3978,4 +3978,25 @@ void main() {
     expect(find.byKey(const Key('favorite-entry')), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('tab moves focus through login fields in order', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('workspace-Title')));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    final password = tester.widget<EditableText>(
+      find.descendant(
+        of: find.byKey(const Key('workspace-Password')),
+        matching: find.byType(EditableText),
+      ),
+    );
+    expect(password.focusNode.hasFocus, isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }

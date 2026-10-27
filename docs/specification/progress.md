@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：键盘焦点顺序切片（B-06g）
+
+- Widget 在编辑工作区点击标题后按 Tab，EditableText 焦点进入密码字段，未跳过主登录字段；192 项 Flutter 测试通过。
+- 该测试不替代 macOS 全窗口 Tab/Shift-Tab 焦点链、VoiceOver 或高对比实机。
+
 ## 2026-10-27：键盘快捷键切片（B-06f）
 
 - 新增 Escape 关闭活动编辑工作区；Widget 验证 `Cmd+F` 聚焦搜索、`Cmd+L` 锁定回欢迎、`Escape` 关闭工作区且保留条目详情。191 项 Flutter 测试、macOS Release 构建通过。
