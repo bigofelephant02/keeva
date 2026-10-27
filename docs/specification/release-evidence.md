@@ -2,6 +2,10 @@
 
 日期：2026-10-27。仅合成库、合成凭据和隔离 Release；不包含真实用户密码库。
 
+## 发布验证入口
+
+`python3 scripts/verify_release.py --full` 已通过，结果：`target/release-verification.json`（fmt、workspace tests、Flutter analyze/test、证据索引、clippy all-features、Foundation）。
+
 ## 自动验证
 
 | 项目 | 证据 | 结果 |

@@ -4,7 +4,7 @@
 
 ## 2026-10-27：发布验证入口（G-02d）
 
-- 新增 `scripts/verify_release.py`：快速档串行执行 cargo fmt --check、workspace tests、Flutter analyze/test、发布证据索引；`--full` 追加 clippy all-features 与 Foundation；JSON 结果写 `target/release-verification.json`。快速档通过。
+- 新增 `scripts/verify_release.py`：快速档串行执行 cargo fmt --check、workspace tests、Flutter analyze/test、发布证据索引；`--full` 追加 clippy all-features 与 Foundation；JSON 结果写 `target/release-verification.json`。快速档与 `--full` 档均通过（含 Foundation 749.5 s）。
 - 该入口不替代人工 GUI/Sandbox/VoiceOver/签名公证；G-02 不勾选。
 
 ## 2026-10-27：生物识别决策（F-04）
