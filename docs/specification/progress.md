@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-28：KeePassXC 4.1 凭据矩阵（A-03j）
+
+- 发现 `db-create` 写 3.1，但 `import` 富 XML 可生成 4.1；用该路径生成 password/combo/keyfile 三种 4.1 库，产品 staged-field edit 后 XC 重开标题正确、源文件不变。empty-combo 与 KDF/cipher 组合仍缺（CLI 无选项）。
+- 新增 `scripts/verify_keepassxc_credentials.py`；3/3 通过。A-03 不勾选。
+
 ## 2026-10-28：人工授权阻塞清单
 
 - 记录 App Sandbox 保存授权、VoiceOver Quickstart/自动化、真实 ENOSPC/竞态、KeePassXC 4.1 KDF 来源与签名公证的人工步骤和当前限制。尝试用 KeePassXC CLI import 生成 4.1 仍得到 3.1，确认 CLI 不能承担该矩阵；未提交不可用脚本。
