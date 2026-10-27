@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-28：XC 重存 KDF/cipher 矩阵（A-03l）
+
+- 18 组 SDK 生成 KDF/cipher（AES/ChaCha × Argon2d/Argon2id × password/combo/keyfile）经 KeePassXC `db-edit` 重存后，产品 staged edit 与 XC 重开全部通过，源文件不变。结合 XC 4.1 四凭据，A-03 矩阵收口。
+- 限制：KeePassXC CLI 不能选择 KDF/cipher，矩阵由 SDK 生成、XC 重存；empty-combo 仅默认 profile。A-04 F2 真实 Sandbox 仍开放。
+
 ## 2026-10-28：KeePassXC 4.1 四凭据矩阵（A-03k）
 
 - 补全 empty-combo：XC `db-edit -p -k` 使用 `fixture-only\n\ny\n` 设置空密码；password/combo/keyfile/empty-combo 四种 4.1 均经产品 staged-field edit 与 XC 重开，4/4 通过、源文件不变。KDF/cipher 仍为 XC CLI 默认，完整组合仍缺。
