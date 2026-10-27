@@ -14,6 +14,7 @@ pub mod save_as;
 
 mod admission;
 pub mod attachments;
+pub mod backup;
 mod byte_budget;
 mod cache_budget;
 pub mod events;

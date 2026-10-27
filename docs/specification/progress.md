@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：自动备份轮换策略
+
+- 新增 `vault_application::backup` 纯策略：输入自动/高风险备份点，输出保留的 sequence。优先级为最新高风险保护点、最新点、近 7 天每日代表、较早每 7 天周代表，最后按时间补齐；手动备份永不进入轮换。上限 0–100，新库默认 12；去重且不超限。定向测试覆盖 limit=0/1、高风险不可丢、日/周分布和重复 sequence。
+- 这是 E-01 的策略切片，未创建任何备份文件、索引、每日首次判定或设置 UI，也未接入 Native/Swift；不能视为自动备份已可用。`cargo test -p vault_application` 与 clippy 通过。
+
 ## 2026-10-27：TOTP 编辑的独立客户端验证
 
 - 扩展 `edit_synthetic_fixture`/`verify_edit_move.py`：在同一次字段+分组编辑中加入 `otp` URI 并标记 `protected:true`。KeePassXC 2.7.12 独立重开确认 URI 精确值、`ProtectInMemory=True`、六个编辑字段、父组移动、历史 2→3、标签/附件/图标保持，源文件不变。
