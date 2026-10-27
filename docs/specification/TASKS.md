@@ -47,7 +47,8 @@
 - [x] **A-03h** 分组标签编辑：`RenameGroup` 增加可选 `tags`，分组对话框可编辑“分组标签（逗号分隔）”，与重命名同一次 staged mutation/save；`GroupSummary` 返回 tags。`verify_deep_group_edit.py` 在 80 层库写入 `deep-tag/group-tag`，KeePassXC 重开确认分组标签；Widget 测试覆盖提交参数。证据：`structure.rs`、`local.rs`、`main.dart`、`verify_deep_group_edit.py`。
 - [x] **A-03i** 按标签筛选：新增 `kl_entries_by_tag`/Host 查询，匹配条目直接标签或任意祖先分组标签，分页返回同一 EntrySummary；侧栏“按标签筛选”对话框输入标签，筛选时清空分组以确保全库。Rust 测试覆盖直接/继承/无匹配；Widget 覆盖查询与状态。证据：`structure.rs`、`lib.rs`、`keeplune.h`、`main.dart`。
 - [x] **A-03j** KeePassXC 4.1 凭据矩阵：通过 KeePassXC CLI `import` 富 XML 生成 4.1（而非 `db-create` 的 3.1），分别验证 password/combo/keyfile 三种凭据；产品 staged-field edit 后 KeePassXC 重开确认标题修改、源文件不变。证据：`scripts/verify_keepassxc_credentials.py`。
-- [ ] **A-03** 补全独立客户端 fixture 矩阵：深层分组、Protected 字段、附件、历史、TOTP、回收站、标签、未知扩展按项列明现有覆盖与缺口；逐项 Rust 读取、修改、加密写入、KeePassXC 再读，并报告原样保留或明确拒写。矩阵、跨客户端编辑、80 层修改、标签继承/编辑/筛选、KeePassXC 4.1 三凭据已完成；仍缺 empty-combo 与 KeePassXC 来源的完整 KDF/cipher 组合（CLI 仅默认）。
+- [x] **A-03k** KeePassXC 4.1 四凭据矩阵：`verify_keepassxc_credentials.py` 通过 `import` 富 XML 生成 4.1，验证 password/combo/keyfile/empty-combo 四种凭据；产品 staged-field edit 后 XC 重开确认标题、源文件不变。4/4 通过。
+- [ ] **A-03** 补全独立客户端 fixture 矩阵：深层分组、Protected 字段、附件、历史、TOTP、回收站、标签、未知扩展按项列明现有覆盖与缺口；逐项 Rust 读取、修改、加密写入、KeePassXC 再读，并报告原样保留或明确拒写。矩阵、跨客户端编辑、80 层修改、标签继承/编辑/筛选、KeePassXC 4.1 四凭据已完成；仍缺 KeePassXC 来源的完整 KDF/cipher 组合（CLI 仅默认）与独立来源+产品操作同一 fixture。
 - [x] **A-04a** 复验正式 Native/Swift 合成字段编辑与安全保存：24 组算法/凭据组合、KeePassXC 与独立 KeePass 引擎重开、编辑候选与恢复封套各 48 个故障点。真实 App Sandbox/GUI 与完整 F2 放行仍缺。证据：`progress.md` 最新记录。
 - [ ] **A-04** 完成 KDBX 4.1 写入准入、F2 独立客户端互操作和故障恢复门槛；未达到前不增加真实用户库覆盖写入路径。涵盖权限、空间不足、崩溃/掉电模拟与未知元数据。
 - [ ] **A-05** 建立规格指定的类型化 FRB 合同并迁移一个完整垂直切片；保持 Rust 为业务状态源，验证 lock/shutdown 后 epoch 撤销。

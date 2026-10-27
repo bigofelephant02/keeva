@@ -33,7 +33,7 @@ def main():
         seed_xml.write_bytes(xc_checked([XC, "export", str(seed)], secret=PASSWORD).stdout)
         rich = base / "rich.xml"
         rich.write_bytes(rich_xml(seed_xml.read_bytes()))
-        for mode in ["password", "combo", "keyfile"]:
+        for mode in ["password", "combo", "keyfile", "empty-combo"]:
             work = base / mode
             work.mkdir()
             (work / ".keeplune-interop-fixture").write_bytes(b"synthetic-only-v1\n")
@@ -49,6 +49,10 @@ def main():
                     args.append("--unset-password")
                 args.append(str(db))
                 xc_checked(args, secret=PASSWORD)
+            elif mode == "empty-combo":
+                xc_checked([XC, "db-edit", "--set-key-file", str(keyfile), str(db)], secret=PASSWORD)
+                xc_checked([XC, "db-edit", "-p", "-k", str(keyfile), str(db)],
+                           secret=PASSWORD + b"\ny\n")
             original = db.read_bytes()
             checked([str(editor), str(work), mode, "--staged-fields"])
             output = work / "rust-edited.kdbx"
@@ -57,7 +61,7 @@ def main():
                 auth += ["-k", str(keyfile)]
             if mode == "keyfile":
                 auth.append("--no-password")
-            secret = b"" if mode == "keyfile" else PASSWORD
+            secret = b"\n" if mode == "empty-combo" else (b"" if mode == "keyfile" else PASSWORD)
             try:
                 xml = xc_checked([XC, "export", *auth, str(output)], secret=secret).stdout
             except Exception:
@@ -71,7 +75,6 @@ def main():
                           "source_unchanged": True})
         print(json.dumps({"synthetic_only": True, "cases": cases, "case_count": len(cases),
                           "limits": ["KeePassXC default KDF/cipher only",
-                                     "empty-combo omitted",
                                      "KDF algorithm/cipher matrix from SDK remains separate"]}))
 
 if __name__ == "__main__":

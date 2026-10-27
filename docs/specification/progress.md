@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-28：KeePassXC 4.1 四凭据矩阵（A-03k）
+
+- 补全 empty-combo：XC `db-edit -p -k` 使用 `fixture-only\n\ny\n` 设置空密码；password/combo/keyfile/empty-combo 四种 4.1 均经产品 staged-field edit 与 XC 重开，4/4 通过、源文件不变。KDF/cipher 仍为 XC CLI 默认，完整组合仍缺。
+- A-03 不勾选。
+
 ## 2026-10-28：KeePassXC 4.1 凭据矩阵（A-03j）
 
 - 发现 `db-create` 写 3.1，但 `import` 富 XML 可生成 4.1；用该路径生成 password/combo/keyfile 三种 4.1 库，产品 staged-field edit 后 XC 重开标题正确、源文件不变。empty-combo 与 KDF/cipher 组合仍缺（CLI 无选项）。
