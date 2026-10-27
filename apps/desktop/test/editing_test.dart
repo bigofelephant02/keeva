@@ -526,7 +526,8 @@ Future<void> apply(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> stageGroup(WidgetTester tester) async {
+Future<void> stageGroup(WidgetTester tester, SyntheticCore core) async {
+  core.failSave = true;
   await tester.tap(find.byKey(const Key('new-group')));
   await tester.pumpAndSettle();
   await tester.enterText(
@@ -535,6 +536,11 @@ Future<void> stageGroup(WidgetTester tester) async {
   );
   await tester.tap(find.byKey(const Key('apply-create')));
   await tester.pumpAndSettle();
+  expect(find.textContaining('尚未写入密码库'), findsOneWidget);
+  await tester.tap(find.text('保留修改并关闭'));
+  await tester.pumpAndSettle();
+  core.failSave = false;
+  core.saves = 0;
 }
 
 void main() {
@@ -603,7 +609,7 @@ void main() {
     (tester) async {
       final core = SyntheticCore()..savedCopyHandoffFailed = true;
       await prepare(tester, core);
-      await stageGroup(tester);
+      await stageGroup(tester, core);
       await chooseSaveAs(tester);
       expect(find.text('打开已保存副本'), findsOneWidget);
       expect(find.text('Synthetic title'), findsNothing);
@@ -834,7 +840,7 @@ void main() {
   );
   Future<void> conflict(WidgetTester tester, SyntheticCore core) async {
     await prepare(tester, core);
-    await stageGroup(tester);
+    await stageGroup(tester, core);
     core.conflictSave = true;
     await tester.tap(find.byKey(const Key('save')));
     await tester.pumpAndSettle();
@@ -938,7 +944,7 @@ void main() {
     (tester) async {
       final core = SyntheticCore();
       await prepare(tester, core);
-      await stageGroup(tester);
+      await stageGroup(tester, core);
       core.conflictSave = true;
       await tester.tap(find.byKey(const Key('open')));
       await tester.pumpAndSettle();
@@ -963,7 +969,7 @@ void main() {
     (tester) async {
       final core = SyntheticCore();
       await prepare(tester, core);
-      await stageGroup(tester);
+      await stageGroup(tester, core);
       await chooseSaveAs(tester);
       expect(core.saveAsCalls, 1);
       expect(core.saves, 0);
@@ -985,7 +991,7 @@ void main() {
     (tester) async {
       final core = SyntheticCore()..cancelSaveAsPanel = true;
       await prepare(tester, core);
-      await stageGroup(tester);
+      await stageGroup(tester, core);
       await chooseSaveAs(tester);
       expect(core.dirty, isTrue);
       expect(find.text('Synthetic Vault · 未保存'), findsOneWidget);
@@ -999,7 +1005,7 @@ void main() {
     (tester) async {
       final core = SyntheticCore()..uncertainSaveAs = true;
       await prepare(tester, core);
-      await stageGroup(tester);
+      await stageGroup(tester, core);
       await chooseSaveAs(tester);
       expect(find.text('检查另存结果'), findsOneWidget);
       expect(core.dirty, isTrue);
@@ -1022,7 +1028,7 @@ void main() {
     (tester) async {
       final core = SyntheticCore()..uncertainSaveAs = true;
       await prepare(tester, core);
-      await stageGroup(tester);
+      await stageGroup(tester, core);
       await chooseSaveAs(tester);
       await tester.tap(find.text('取消另存'));
       await tester.pumpAndSettle();
@@ -1580,7 +1586,7 @@ void main() {
         'name': 'Synthetic recent.kdbx',
       });
     await prepare(tester, core);
-    await stageGroup(tester);
+    await stageGroup(tester, core);
     await tester.tap(find.byKey(const Key('recent-vaults')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Synthetic recent.kdbx'));
@@ -2498,7 +2504,7 @@ void main() {
   ) async {
     final core = SyntheticCore()..notifyRevocation = true;
     await prepare(tester, core);
-    await stageGroup(tester);
+    await stageGroup(tester, core);
     await tester.tap(find.byKey(const Key('open')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('放弃修改'));
@@ -2545,7 +2551,7 @@ void main() {
   testWidgets('save choice completes before switching vault', (tester) async {
     final core = SyntheticCore();
     await prepare(tester, core);
-    await stageGroup(tester);
+    await stageGroup(tester, core);
     await tester.tap(find.byKey(const Key('open')));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, '保存'));
@@ -2901,7 +2907,9 @@ void main() {
   ) async {
     final core = SyntheticCore();
     await prepare(tester, core);
-    await tester.tap(find.byKey(const Key('new-group')));
+    await tester.tap(find.byTooltip('分组操作').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('新建子分组…'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('new-name')),
@@ -2909,6 +2917,7 @@ void main() {
     );
     await tester.tap(find.byKey(const Key('apply-create')));
     await tester.pumpAndSettle();
+    expect(core.lastMutation?['parent'], 'root');
     await tester.tap(find.byKey(const Key('group-created-group')));
     await tester.pumpAndSettle();
     expect(core.lastGroup, 'created-group');
@@ -2920,7 +2929,9 @@ void main() {
     (tester) async {
       final core = SyntheticCore()..failMutation = true;
       await prepare(tester, core);
-      await tester.tap(find.byKey(const Key('new-group')));
+      await tester.tap(find.byTooltip('分组操作').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('新建子分组…'));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('new-name')),
@@ -2942,6 +2953,60 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+  testWidgets('group save failure retries disk write without duplicate group', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..failSave = true;
+    await prepare(tester, core);
+    await tester.tap(find.byTooltip('分组操作').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('新建子分组…'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('new-name')),
+      'Synthetic pending group',
+    );
+    await tester.tap(find.byKey(const Key('apply-create')));
+    await tester.pumpAndSettle();
+    expect(core.mutations, 1);
+    expect(core.saves, 1);
+    expect(find.textContaining('尚未写入密码库'), findsOneWidget);
+    expect(find.text('重试保存'), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byKey(const Key('new-name'))).enabled,
+      isFalse,
+    );
+    core.failSave = false;
+    await tester.tap(find.byKey(const Key('apply-create')));
+    await tester.pumpAndSettle();
+    expect(core.mutations, 1);
+    expect(core.saves, 2);
+    expect(core.dirty, isFalse);
+    expect(find.byKey(const Key('new-name')), findsNothing);
+  });
+  testWidgets('group save conflict offers recovery without another mutation', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..conflictSave = true;
+    await prepare(tester, core);
+    await tester.tap(find.byTooltip('分组操作').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('新建子分组…'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('new-name')),
+      'Synthetic conflicting group',
+    );
+    await tester.tap(find.byKey(const Key('apply-create')));
+    await tester.pumpAndSettle();
+    expect(find.text('密码库文件已改变'), findsOneWidget);
+    expect(core.mutations, 1);
+    expect(core.saves, 1);
+    expect(core.dirty, isTrue);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(core.mutations, 1);
+  });
   testWidgets(
     'lock clears every new entry controller and rejects late creation',
     (tester) async {

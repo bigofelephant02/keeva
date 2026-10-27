@@ -2339,7 +2339,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     await page(0);
   }
 
-  Future<void> editGroup({Map<String, dynamic>? group}) async {
+  Future<void> editGroup({Map<String, dynamic>? group, String? parent}) async {
     if (busy ||
         editing ||
         leaving ||
@@ -2347,6 +2347,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         token?['editable'] != true)
       return;
     final started = operation, current = token;
+    final parentID = parent ?? selectedGroup;
     if (!authorized) {
       await authorize();
       if (!mounted || started != operation || !authorized) return;
@@ -2356,7 +2357,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       text: group?['name'] as String? ?? '',
     );
     structureControllers = [controller];
-    bool saving = false;
+    bool saving = false, staged = false, conflict = false;
     String? dialogError;
     final route = DialogRoute<bool>(
       context: context,
@@ -2376,7 +2377,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                     child: TextField(
                       key: const Key('new-name'),
                       controller: controller,
-                      enabled: !saving,
+                      enabled: !saving && !staged,
                       autofocus: true,
                       autofillHints: null,
                       enableIMEPersonalizedLearning: false,
@@ -2406,18 +2407,19 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
             actions: [
               TextButton(
                 onPressed: saving ? null : () => Navigator.pop(dialog, false),
-                child: const Text('取消'),
+                child: Text(staged ? '保留修改并关闭' : '取消'),
               ),
               FilledButton(
                 key: const Key('apply-create'),
                 onPressed: saving
                     ? null
                     : () async {
-                        if (utf8.encode(controller.text).length > 8192) {
+                        if (!staged &&
+                            utf8.encode(controller.text).length > 8192) {
                           update(() => dialogError = '内容过长，请缩短后重试');
                           return;
                         }
-                        if (controller.text.trim().isEmpty) {
+                        if (!staged && controller.text.trim().isEmpty) {
                           update(() => dialogError = '请输入分组名称');
                           return;
                         }
@@ -2426,24 +2428,43 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                           dialogError = null;
                         });
                         try {
-                          final state = await coreChannel
-                              .invokeMapMethod<String, dynamic>('mutate', {
-                                ...current!,
-                                'mutation': jsonEncode({
-                                  'kind': group == null
-                                      ? 'create_group'
-                                      : 'rename_group',
-                                  if (group == null) 'parent': selectedGroup,
-                                  if (group != null) 'id': group['id'],
-                                  'name': controller.text,
-                                }),
-                              });
+                          if (!staged) {
+                            final state = await coreChannel
+                                .invokeMapMethod<String, dynamic>('mutate', {
+                                  ...current!,
+                                  'mutation': jsonEncode({
+                                    'kind': group == null
+                                        ? 'create_group'
+                                        : 'rename_group',
+                                    if (group == null) 'parent': parentID,
+                                    if (group != null) 'id': group['id'],
+                                    'name': controller.text,
+                                  }),
+                                });
+                            if (!mounted ||
+                                started != operation ||
+                                !dialog.mounted)
+                              return;
+                            setState(() => dirty = state?['dirty'] == true);
+                            staged = true;
+                          }
+                          final saved = await coreChannel
+                              .invokeMapMethod<String, dynamic>(
+                                'save',
+                                current,
+                              );
                           if (!mounted ||
                               started != operation ||
                               !dialog.mounted)
                             return;
+                          if (saved?['dirty'] != false) {
+                            throw PlatformException(
+                              code: 'save_pending',
+                              message: '尚未确认写入磁盘，请重试保存',
+                            );
+                          }
                           setState(() {
-                            dirty = state?['dirty'] == true;
+                            dirty = false;
                             clearSelection();
                           });
                           controller.clear();
@@ -2452,14 +2473,27 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                           if (mounted &&
                               started == operation &&
                               dialog.mounted) {
+                            if (e.code == 'core_10' && staged) {
+                              conflict = true;
+                              Navigator.pop(dialog, false);
+                              return;
+                            }
                             update(() {
                               saving = false;
-                              dialogError = e.message ?? '无法保存修改，请重试';
+                              dialogError = staged
+                                  ? '修改已保留，但尚未写入密码库。${e.message ?? '请重试保存'}'
+                                  : e.message ?? '无法保留修改，请重试';
                             });
                           }
                         }
                       },
-                child: Text(saving ? '正在保留修改…' : '应用'),
+                child: Text(
+                  saving
+                      ? '正在保存…'
+                      : staged
+                      ? '重试保存'
+                      : '保存',
+                ),
               ),
             ],
           ),
@@ -2469,7 +2503,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     try {
       final accepted = await Navigator.of(context).push(route);
       await route.completed;
-      if (accepted == true && mounted && started == operation) {
+      if ((accepted == true || staged) && mounted && started == operation) {
         await loadGroups();
         await page(0);
       }
@@ -2483,6 +2517,9 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       } else {
         editing = false;
       }
+    }
+    if (conflict && mounted && started == operation) {
+      await resolveSaveConflict(started);
     }
   }
 
@@ -3887,6 +3924,16 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                                 !busy &&
                                                                 !editing,
                                                             itemBuilder: (_) => [
+                                                              if (group['recycle_bin'] !=
+                                                                      true &&
+                                                                  group['recycled'] !=
+                                                                      true)
+                                                                const PopupMenuItem(
+                                                                  value: 'new-child',
+                                                                  child: Text(
+                                                                    '新建子分组…',
+                                                                  ),
+                                                                ),
                                                               const PopupMenuItem(
                                                                 value: 'rename',
                                                                 child: Text(
@@ -3937,7 +3984,15 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                                 ),
                                                             ],
                                                             onSelected: (action) =>
-                                                                action == 'move'
+                                                                action ==
+                                                                    'new-child'
+                                                                ? editGroup(
+                                                                    parent:
+                                                                        group['id']
+                                                                            as String,
+                                                                  )
+                                                                : action ==
+                                                                      'move'
                                                                 ? moveItem(
                                                                     group:
                                                                         group,
@@ -3974,7 +4029,9 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                               ],
                                             ),
                                           ),
-                                          if (token?['editable'] == true)
+                                          if (token?['editable'] == true &&
+                                              defaultTargetPlatform !=
+                                                  TargetPlatform.macOS)
                                             TextButton.icon(
                                               key: const Key('new-group'),
                                               onPressed:
