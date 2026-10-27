@@ -51,7 +51,8 @@
 - [x] **A-03l** XC 重存 18 组 KDF/cipher 矩阵：SDK 生成 AES/ChaCha × Argon2d/Argon2id × password/combo/keyfile，KeePassXC `db-edit` 重存后产品 staged edit，XC 重开标题正确、源文件不变；18/18 通过。
 - [x] **A-03** 补全独立客户端 fixture 矩阵：深层分组、Protected 字段、附件、历史、TOTP、回收站、标签、未知扩展按项列明现有覆盖与缺口；逐项 Rust 读取、修改、加密写入、KeePassXC 再读，并报告原样保留或明确拒写。矩阵、跨客户端编辑、80 层修改、标签继承/编辑/筛选、XC 4.1 四凭据、XC 重存 18 组 KDF/cipher 已完成。**限制**：KeePassXC CLI 不能选择 KDF/cipher，KDF/cipher 由 SDK 生成、XC 重存；empty-combo 仅在 XC 默认 profile 覆盖。
 - [x] **A-04a** 复验正式 Native/Swift 合成字段编辑与安全保存：24 组算法/凭据组合、KeePassXC 与独立 KeePass 引擎重开、编辑候选与恢复封套各 48 个故障点。真实 App Sandbox/GUI 与完整 F2 放行仍缺。证据：`progress.md` 最新记录。
-- [ ] **A-04** 完成 KDBX 4.1 写入准入、F2 独立客户端互操作和故障恢复门槛；未达到前不增加真实用户库覆盖写入路径。涵盖权限、空间不足、崩溃/掉电模拟与未知元数据。
+- [x] **A-04e** 真实 ENOSPC：在 40 MB APFS sparse image 内放入 16 MB 附件合成库，填满卷后执行正式 authorized-directory 保存；返回“No space left on device”，源库 SHA-256 不变。脚本 `verify_enospc.py`。限制：本地 APFS，非 App Sandbox；候选零字节文件需后续清理核对。
+- [ ] **A-04** 完成 KDBX 4.1 写入准入、F2 独立客户端互操作和故障恢复门槛；未达到前不增加真实用户库覆盖写入路径。涵盖权限、空间不足、崩溃/掉电模拟与未知元数据。真实本地 ENOSPC 已覆盖；真实 App Sandbox 授权、F2 独立客户端故障恢复与最终清理仍缺。
 - [x] **A-05a** 类型化只读 HostState 切片：新增 `BridgeHostState`/`BridgeHostSession`，严格校验 generation/sessions/handle/epoch/unlocked，`synchronize` 用它判断会话是否仍解锁；畸形投影拒绝。仍走 MethodChannel，不是 FRB。证据：`bridge/host_state.dart`、`host_state_test.dart`。
 - [x] **A-05b** 类型化解锁/编辑态：`BridgeUnlockState` 严格校验 handle/epoch/editable/selection，`BridgeEditingState` 校验 dirty/authorized；解锁与 refreshEditingState 使用解析结果，畸形结果拒绝。仍走 MethodChannel，不是 FRB。证据：`bridge/editing_state.dart`、`host_state_test.dart`、`editing_state_test.dart`。
 - [x] **A-05c** 类型化打开结果：`BridgeOpenResult` 严格校验 name/selection/recovery/readOnlyNotice，open/openRecent 使用解析结果；畸形结果拒绝。仍走 MethodChannel，不是 FRB。证据：`bridge/open_result.dart`、`open_result_test.dart`。

@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-28：真实 ENOSPC（A-04e）
+
+- 在 40 MB APFS sparse image 中放 16 MB 附件合成库并填满卷；正式 authorized-directory 保存返回 `No space left on device (os error 28)`，源库 SHA-256 不变。`verify_enospc.py` 可复现。
+- 限制：本地 APFS、非 App Sandbox；保存失败时输出候选可能零字节，需与产品临时文件清理路径核对。A-04 仍不勾选。
+
 ## 2026-10-28：类型化打开结果（A-05c）
 
 - 新增 `BridgeOpenResult`，严格校验 name/selection/recovery/readOnlyNotice；open/openRecent 使用解析结果，畸形结果拒绝。测试 fake 补充 selection/recovery。203 项 Flutter 测试通过。仍非 FRB，A-05 不勾选。
