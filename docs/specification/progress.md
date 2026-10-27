@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：恢复后自动重开
+
+- 恢复成功后 Native 重新创建同一路径的读取 bookmark，调用 `openLocation` 重新注册 source；Flutter 使用返回的 name/selection 显示解锁页，而不是回到欢迎页。用户用该备份密码解锁后继续使用当前路径。Widget 测试覆盖二次确认→恢复→解锁页。
+- `fvm flutter analyze` 无问题，179 项 Flutter 测试通过；macOS Release 构建与 `cargo clippy --all-features` 通过。真实 GUI 中 Atomic replace 后 bookmark 解析、自动重开与再次解锁尚未实机验证；E-01 未完成。
+
 ## 2026-10-27：Native 备份恢复实机验证
 
 - 新增 `restore_smoke.swift` + `verify_restore.py`：两个不同合成 KDBX（当前库/待恢复备份），通过 `kl_backup_create` 建立规范备份，解锁当前库后调用 `NativeLocalWriteBinding.restoreBackup`。验证恢复后的 `rust.kdbx` 字节与备份完全一致、原 `input.kdbx` 不变、KeePassXC 独立重开成功、`backups/` 中存在恢复前 `-h-` 高风险快照、旧 session/source 已被锁定。
