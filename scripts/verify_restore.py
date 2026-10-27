@@ -32,7 +32,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="keeplune-restore-") as temporary:
         base = Path(temporary)
         cases = []
-        for mode in ["normal", "wrong-password", "corrupt-backup"]:
+        for mode in ["normal", "wrong-password", "corrupt-backup", "read-only-vault"]:
             work = base / mode
             work.mkdir()
             (work / ".keeplune-interop-fixture").write_bytes(b"synthetic-only-v1\n")
@@ -61,9 +61,13 @@ def main():
             else:
                 if (work / "rust.kdbx").read_bytes() != original:
                     raise RuntimeError("refused restore changed the current vault")
-                if high:
+                if mode == "read-only-vault":
+                    if not high:
+                        raise RuntimeError("failed restore did not keep its pre-restore snapshot")
+                elif high:
                     raise RuntimeError("refused restore created a pre-restore snapshot")
-                cases.append({"mode": mode, "restore": "refused", "current_unchanged": True})
+                cases.append({"mode": mode, "restore": "refused", "current_unchanged": True,
+                              "protection_snapshot": bool(high)})
         print(json.dumps({"synthetic_only": True, "cases": cases, "case_count": len(cases),
                           "normal_source_unchanged": True}))
 

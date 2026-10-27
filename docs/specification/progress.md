@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：恢复写失败矩阵
+
+- 扩展 restore harness 的 `read-only-vault` 模式：解锁后把当前目录设为 0500，恢复在写入阶段被拒绝；当前文件字节不变，替换前的高风险快照仍保留，目录权限恢复。wrong-password/corrupt-backup/normal 继续通过，矩阵 4/4。
+- 运行：`KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml' python3 scripts/verify_restore.py`。外部客户端在观察与提交之间改写造成的 Conflict、真实 ENOSPC、GUI 自动重开与 Sandbox 仍未覆盖。
+
 ## 2026-10-27：恢复失败矩阵（密码/损坏）
 
 - 扩展 `restore_smoke.swift` 与 `verify_restore.py` 为三模式矩阵：正常恢复、错误密码、损坏备份。错误密码与损坏备份均在验证阶段拒绝，当前 `rust.kdbx` 字节不变、未创建恢复前高风险快照；正常模式仍完成替换、保留高风险快照并由 KeePassXC 重开。

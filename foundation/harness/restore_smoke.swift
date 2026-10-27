@@ -23,7 +23,7 @@ private func source(_ host: UInt64, _ encrypted: Data) throws -> UInt64 {
         do { try run() }
         catch Failed.invariant(let line) { FileHandle.standardError.write(Data("RESTORE_INVARIANT_\(line)\n".utf8)); exit(1) }
         catch let failure as NativeCoreFailure { FileHandle.standardError.write(Data("RESTORE_CORE_\(failure.status)\n".utf8)); exit(1) }
-        catch { FileHandle.standardError.write(Data("RESTORE_PLATFORM_FAILURE\n".utf8)); exit(1) }
+        catch { FileHandle.standardError.write(Data("RESTORE_PLATFORM_FAILURE: \(error)\n".utf8)); exit(1) }
     }
     static func run() throws {
         let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
@@ -59,7 +59,7 @@ private func source(_ host: UInt64, _ encrypted: Data) throws -> UInt64 {
         } == KL_OK)
         let backupName = String(decoding: name[..<nameLength], as: UTF8.self)
         let mode = CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : "normal"
-        try check(["normal", "wrong-password", "corrupt-backup"].contains(mode))
+        try check(["normal", "wrong-password", "corrupt-backup", "read-only-vault"].contains(mode))
         if mode == "corrupt-backup" {
             try Data("not a kdbx".utf8).write(to: backups.appendingPathComponent(backupName))
         } else {
@@ -80,6 +80,9 @@ private func source(_ host: UInt64, _ encrypted: Data) throws -> UInt64 {
         let binding = try NativeLocalWriteBinding(host: host, token: token, name: "rust.kdbx", sourceID: identity,
                                                   vaultAccess: access, vault: grant,
                                                   recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
+        if mode == "read-only-vault" {
+            try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: root.path)
+        }
         var refused = false
         do {
             try binding.restoreBackup(root: backups.path, vaultID: vaultID, limit: 12,
@@ -87,6 +90,9 @@ private func source(_ host: UInt64, _ encrypted: Data) throws -> UInt64 {
                                       password: mode == "wrong-password" ? Data("wrong-password".utf8) : password)
         } catch let failure as NativeCoreFailure {
             try check(failure.status != KL_OK)
+            refused = true
+        } catch FileAccessFailure.permissionDenied {
+            try check(mode == "read-only-vault")
             refused = true
         }
         let files = try FileManager.default.contentsOfDirectory(atPath: backups.path)
@@ -101,7 +107,13 @@ private func source(_ host: UInt64, _ encrypted: Data) throws -> UInt64 {
         } else {
             try check(refused)
             try check(try Data(contentsOf: root.appendingPathComponent("rust.kdbx")) == current)
-            try check(!files.contains { $0.contains("-h-") && $0.hasSuffix(".kdbx") })
+            if mode != "read-only-vault" {
+                try check(!files.contains { $0.contains("-h-") && $0.hasSuffix(".kdbx") })
+            } else {
+                // The protection snapshot is written before the failing commit.
+                try check(files.contains { $0.contains("-h-") && $0.hasSuffix(".kdbx") })
+                try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: root.path)
+            }
             print("PASS: restore refused \(mode) without changing the current vault")
         }
     }
