@@ -3944,4 +3944,38 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     handle.dispose();
   });
+
+  testWidgets('primary keyboard shortcuts focus search and lock', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byKey(const Key('filter'))).focusNode!.hasFocus,
+      isTrue,
+    );
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyL);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('open')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('escape closes the active edit workspace', (tester) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('workspace-save')), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('workspace-save')), findsNothing);
+    expect(find.byKey(const Key('favorite-entry')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }

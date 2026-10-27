@@ -63,7 +63,8 @@
 - [x] **B-06c** 系统高对比接入：`KeepluneApp` 读取 `PlatformDispatcher.accessibilityFeatures.highContrast` 并在系统辅助功能变化时刷新；高对比主题提高次要文字/描边对比、输入框描边 2 px。单元/Widget 测试覆盖明暗两套高对比色与描边宽度。真实 macOS 辅助功能开关截图仍缺。证据：`keelune_theme.dart`、`main.dart`、`theme_test.dart`。
 - [x] **B-06d** 150% 文本缩放布局：Widget 在标准 1120×760 与紧凑 900×640 下以 `textScaleFactor=1.5` 打开宽编辑工作区，保存/标题字段可见、无 RenderFlex 溢出或异常。证据：`editing_test.dart`。
 - [x] **B-06e** 语义标签审计：Flutter Semantics 测试确认条目“收藏/附件/历史记录/锁定”和编辑器“撤销/重做/保存”都有可读标签，未发现命名空白的首屏主操作。证据：`editing_test.dart`。真实 VoiceOver 朗读/焦点顺序仍未实测。
-- [ ] **B-06** 按原 PRD 参考完成整套视觉复核：深海军蓝/银白月牙图标、克制的中性色界面、全部真实窗口截图、深浅色/高对比/文本缩放/VoiceOver/键盘操作；清理旧 UI 多余按钮和入口。深色、全屏、系统高对比、150% 文本缩放、语义标签切片已通过；高对比实机截图/真实 VoiceOver/键盘全流程/全部入口清理仍缺。
+- [x] **B-06f** 键盘操作切片：Widget 验证 `Cmd+F` 聚焦搜索、`Cmd+L` 锁定回欢迎，并新增 `Escape` 关闭活动编辑工作区（不提交草稿）；快捷键路径无异常。证据：`main.dart`、`editing_test.dart`。真实 macOS 菜单/键盘焦点顺序仍未实测。
+- [ ] **B-06** 按原 PRD 参考完成整套视觉复核：深海军蓝/银白月牙图标、克制的中性色界面、全部真实窗口截图、深浅色/高对比/文本缩放/VoiceOver/键盘操作；清理旧 UI 多余按钮和入口。深色、全屏、系统高对比、150% 文本缩放、语义标签、快捷键切片已通过；高对比实机截图/真实 VoiceOver/完整键盘焦点/全部入口清理仍缺。
 - [ ] **B-07** 用 Riverpod 管理会话/导航/草稿状态和 ActionRegistry，替换 `main.dart` 集中编排；分别验证菜单、Toolbar、快捷键触发同一动作。
 
 ### C — 单条目闭环

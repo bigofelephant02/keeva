@@ -4543,6 +4543,13 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     final compactWindow = MediaQuery.sizeOf(context).width < 820;
     return CallbackShortcuts(
       bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): () {
+          if (workspaceOpen) {
+            unawaited(closeEntryWorkspace());
+          } else if (editing) {
+            dismissEditor();
+          }
+        },
         const SingleActivator(LogicalKeyboardKey.keyF, meta: true): focusSearch,
         const SingleActivator(LogicalKeyboardKey.comma, meta: true): () {
           unawaited(showPreferences());

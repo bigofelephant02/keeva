@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：键盘快捷键切片（B-06f）
+
+- 新增 Escape 关闭活动编辑工作区；Widget 验证 `Cmd+F` 聚焦搜索、`Cmd+L` 锁定回欢迎、`Escape` 关闭工作区且保留条目详情。191 项 Flutter 测试、macOS Release 构建通过。
+- 真实 macOS 菜单命令、键盘焦点顺序与 VoiceOver 仍未实测。
+
 ## 2026-10-27：语义标签审计（B-06e）
 
 - Flutter Semantics 测试在解锁后的条目详情与编辑工作区检查“收藏、附件、历史记录、锁定、撤销、重做、保存”语义标签全部存在；测试显式释放 SemanticsHandle，189 项 Flutter 测试通过。
