@@ -146,7 +146,8 @@
 ### G — V1 发布门槛
 
 - [ ] **G-01** 对照规格第 15 节逐条完成全部 P0：WIN-01、UI-01/02、VAULT-01/02、ENTRY-01/02、HIST-01/02、FILE-01/02、BACKUP-01/02、TOTP-01、RNG-01、ORG-01、MULTI-01、SEC-01、CROSS-01，并保存可复现证据。
-- [ ] **G-02** 真实 macOS 原生窗口全流程截图/操作记录、KeePassXC 双向 fixture 回归、性能与安全审计、Release Notes 风险披露；构建成功或 Widget 测试不能替代。
+- [x] **G-02a** 发布证据索引与自动校验：`verify_release_evidence.py` 检查 9 张真实窗口截图、Foundation 全量日志和缺口清单；本轮 Foundation 修复了一个 `local-write` 特性门控编译错误（默认特性 workspace 测试未覆盖）。证据：`release-evidence.md`、`scripts/verify_release_evidence.py`。
+- [ ] **G-02** 真实 macOS 原生窗口全流程截图/操作记录、KeePassXC 双向 fixture 回归、性能与安全审计、Release Notes 风险披露；构建成功或 Widget 测试不能替代。证据索引已建立；人工走查、Sandbox/ENOSPC、VoiceOver、性能/安全审计、签名公证仍缺。
 - [ ] **G-03** 完成 Release 应用验收后，确认正式应用无未保存用户内容，再交付唯一的 `~/Applications/Keeplune.app`；清理隔离 `.app`，不删除密码库、密钥或应用数据。
 
 ## 下一次接手

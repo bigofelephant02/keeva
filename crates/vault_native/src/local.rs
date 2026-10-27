@@ -620,9 +620,9 @@ pub unsafe extern "C" fn kl_local_mutate(
             MutationInput::AddTags { id, tags } => {
                 vault_domain::VaultMutation::AddTags { id, tags }
             }
-            MutationInput::Batch { .. } => vault_domain::VaultMutation::Batch {
-                operations: &batch,
-            },
+            MutationInput::Batch { .. } => {
+                vault_domain::VaultMutation::Batch { operations: &batch }
+            }
             MutationInput::RemoveField { id, name, revision } => {
                 vault_domain::VaultMutation::RemoveField {
                     id,

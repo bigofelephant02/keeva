@@ -1,0 +1,50 @@
+# V1 发布证据索引（G-02）
+
+日期：2026-10-27。仅合成库、合成凭据和隔离 Release；不包含真实用户密码库。
+
+## 自动验证
+
+| 项目 | 证据 | 结果 |
+| --- | --- | --- |
+| Foundation（Rust/ABI/Swift harness） | `target/foundation-g02.log` | 见运行记录 |
+| Flutter 测试 | 195 项 | 通过 |
+| Rust clippy all-features | `-D warnings` | 通过 |
+| 附件互操作 | `scripts/verify_attachments.py` | 24/24 |
+| 历史互操作 | `scripts/verify_history.py` | 24/24 |
+| 管理/新建 | `scripts/verify_management.py` | 24/24 |
+| 标签/移动 | `scripts/verify_edit_move.py --tags` | 通过 |
+| 回收站 | `scripts/verify_recycle.py` | 24/24 |
+| 恢复 | `scripts/verify_restore.py` | 5/5 |
+| 批量 | `scripts/verify_batch.py` | 3/3 |
+| 深组闭环 | `scripts/verify_deep_group_edit.py` | 82 节点 |
+
+## 真实 macОS 窗口截图
+
+| 场景 | 文件 |
+| --- | --- |
+| 浅色条目详情 | `target/b06-light.png` |
+| 深色条目详情 | `target/b06-dark2.png` |
+| 全屏三栏 | `target/b06-fullscreen.png` |
+| 设置窗口 520×552 | `target/settings-window3.png` |
+| 保存成功后详情 | `target/c07-saved2.png` |
+| 保存失败保留草稿 | `target/c07-failed2.png` |
+| 历史浏览 | `target/c07-history.png` |
+| 历史恢复并保存 | `target/c07-history-saved.png` |
+| 历史撤销 | `target/c07-history-undone.png` |
+
+截图由隔离 Release 自动打开/解锁/操作后抓取，不是人工逐步点击。窗口为合成库；不含真实用户数据。
+
+## 仍未完成的 G-02 门槛
+
+1. 人工逐步 GUI 走查（当前为隔离自动化触发）。
+2. 真实 App Sandbox 拒绝/重试、真实 ENOSPC、外部写入精确时序。
+3. VoiceOver 朗读、完整键盘焦点链、高对比实机截图。
+4. 性能基线与安全审计。
+5. Developer ID 签名/公证、正式安装包与发布说明定稿。
+
+## 风险披露草案
+
+- 产品仍为本地优先 KeePass 客户端；不提供云同步、浏览器扩展或生物识别解锁。
+- 部分 macOS 辅助功能与 App Sandbox 场景尚未完成实机验收。
+- 自动备份/恢复默认开启；真实磁盘满、外部非协作写入与恢复后自动重开仍需实机验证。
+- 所有当前证据来自合成库；不得把测试凭据或 fixture 打包进用户应用。

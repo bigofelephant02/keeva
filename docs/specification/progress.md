@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：发布证据索引与特性门控修复（G-02a）
+
+- 新增 `scripts/verify_release_evidence.py` 与 `release-evidence.md`：校验 9 张真实窗口截图、Foundation 日志、剩余 G-02 门槛。首次运行 Foundation 发现 `kl_local`/`VaultDocument` 的 `stage_edit_with_tags_and_removals` 实现缺少 `local-write` cfg，默认特性 workspace 测试无法编译；已加门控并 `cargo test --workspace --locked`、Foundation 全量通过。
+- 证据索引校验通过（无缺图/日志）。人工 GUI、Sandbox/ENOSPC、VoiceOver、性能/安全审计、签名公证仍未完成；G-02 不勾选。
+
 ## 2026-10-27：历史撤销实机（C-07e）
 
 - 隔离 Release 执行历史恢复→保存→再次恢复上一版本→保存；截图无可见布局变化，但 KeePassXC 导出确认最终条目全部字段值与原始库一致（Title/Notes/Password/自定义字段），历史版本计数按预期增长。C-07 的成功/失败/浏览/恢复/撤销实机证据齐备；点击由隔离自动化触发，不是人工操作。

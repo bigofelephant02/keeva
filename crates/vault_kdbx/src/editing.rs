@@ -242,11 +242,11 @@ pub(super) fn stage_fields(
             }
         }
     }
-    let attachment_bytes = remove_attachments
-        .iter()
-        .try_fold(0usize, |total, name| {
-            total.checked_add(name.len() + 1).ok_or(CoreError::ResourceLimit)
-        })?;
+    let attachment_bytes = remove_attachments.iter().try_fold(0usize, |total, name| {
+        total
+            .checked_add(name.len() + 1)
+            .ok_or(CoreError::ResourceLimit)
+    })?;
     let scratch = history::prune_scratch_charge(&document.database, entry_id)?;
     let additional = entry
         .field_edit_allocation_charge(bytes, changes.len())

@@ -239,9 +239,8 @@ impl CoreHost {
             true,
             Some(RecoveryTarget { id: source, store }),
             |model| {
-                let staged = model.stage_edit_with_tags_and_removals(
-                    entry, fields, group, tags, removals,
-                )?;
+                let staged = model
+                    .stage_edit_with_tags_and_removals(entry, fields, group, tags, removals)?;
                 Ok(EncodedCandidate {
                     encrypted: staged.encrypted,
                     replacement: Some(staged.document),

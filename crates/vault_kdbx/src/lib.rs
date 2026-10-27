@@ -410,6 +410,7 @@ impl VaultDocument for KdbxDocument {
         editing::stage_fields(self, id, fields, group, tags, &[])
     }
 
+    #[cfg(feature = "local-write")]
     fn stage_edit_with_tags_and_removals(
         &self,
         id: &str,

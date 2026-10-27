@@ -49,7 +49,11 @@ pub(super) fn groups(
         total += 1;
         let start = stack.len();
         stack.extend(g.group_ids().map(|id| {
-            let name = document.database.group(id).map(|g| g.name.clone()).unwrap_or_default();
+            let name = document
+                .database
+                .group(id)
+                .map(|g| g.name.clone())
+                .unwrap_or_default();
             (id, depth + 1, format!("{path}/{name}"))
         }));
         stack[start..].reverse();
@@ -121,14 +125,18 @@ pub(super) fn stage(
                 | VaultMutation::DeleteGroup { .. } => {
                     group(document, Some(id))?;
                 }
-                VaultMutation::MoveEntry { group: destination, .. } => {
+                VaultMutation::MoveEntry {
+                    group: destination, ..
+                } => {
                     document.selected_entry(id)?;
                     let destination = group(document, Some(destination))?;
                     if recycle::is_recycled(&document.database, destination) {
                         return Err(CoreError::InvalidArgument);
                     }
                 }
-                VaultMutation::MoveGroup { id: source, parent, .. } => {
+                VaultMutation::MoveGroup {
+                    id: source, parent, ..
+                } => {
                     let source = group(document, Some(source))?;
                     if source == document.database.root().id() {
                         return Err(CoreError::InvalidArgument);
@@ -230,7 +238,9 @@ pub(super) fn stage(
         VaultMutation::AddTags { id, tags } => {
             let bytes = id.len()
                 + tags.iter().try_fold(0usize, |bytes, tag| {
-                    bytes.checked_add(tag.len() + 1).ok_or(CoreError::ResourceLimit)
+                    bytes
+                        .checked_add(tag.len() + 1)
+                        .ok_or(CoreError::ResourceLimit)
                 })?;
             (document.database.root().id(), bytes)
         }
@@ -248,7 +258,9 @@ pub(super) fn stage(
                     VaultMutation::AddTags { id, tags } => {
                         id.len()
                             + tags.iter().try_fold(0usize, |bytes, tag| {
-                                bytes.checked_add(tag.len() + 1).ok_or(CoreError::ResourceLimit)
+                                bytes
+                                    .checked_add(tag.len() + 1)
+                                    .ok_or(CoreError::ResourceLimit)
                             })?
                     }
                     _ => return Err(CoreError::InvalidArgument),
@@ -447,7 +459,10 @@ pub(super) fn stage(
         VaultMutation::AddTags { id, tags } => {
             let entry_id = document.selected_entry(id)?.id();
             let changed = {
-                let mut entry = staged.database.entry_mut(entry_id).ok_or(CoreError::NotFound)?;
+                let mut entry = staged
+                    .database
+                    .entry_mut(entry_id)
+                    .ok_or(CoreError::NotFound)?;
                 let additions: Vec<_> = tags
                     .iter()
                     .filter(|tag| !entry.tags.iter().any(|existing| existing == *tag))
@@ -473,8 +488,7 @@ pub(super) fn stage(
             let mut tag_history = Vec::new();
             for operation in operations {
                 match operation {
-                    recycle_operation
-                    @ (VaultMutation::TrashEntry { .. }
+                    recycle_operation @ (VaultMutation::TrashEntry { .. }
                     | VaultMutation::RestoreEntry { .. }
                     | VaultMutation::DeleteEntry { .. }
                     | VaultMutation::TrashGroup { .. }
@@ -482,7 +496,10 @@ pub(super) fn stage(
                     | VaultMutation::DeleteGroup { .. }) => {
                         recycle::apply(&mut staged.database, *recycle_operation)?;
                     }
-                    VaultMutation::MoveEntry { id, group: destination } => {
+                    VaultMutation::MoveEntry {
+                        id,
+                        group: destination,
+                    } => {
                         let id = document.selected_entry(id)?.id();
                         let mut entry = staged.database.entry_mut(id).ok_or(CoreError::NotFound)?;
                         if document
@@ -513,7 +530,10 @@ pub(super) fn stage(
                     }
                     VaultMutation::AddTags { id, tags } => {
                         let entry_id = document.selected_entry(id)?.id();
-                        let mut entry = staged.database.entry_mut(entry_id).ok_or(CoreError::NotFound)?;
+                        let mut entry = staged
+                            .database
+                            .entry_mut(entry_id)
+                            .ok_or(CoreError::NotFound)?;
                         let additions: Vec<_> = tags
                             .iter()
                             .filter(|tag| !entry.tags.iter().any(|existing| existing == *tag))
@@ -607,7 +627,9 @@ fn check_tags(tags: &[String]) -> Result<(), CoreError> {
         {
             return Err(CoreError::InvalidArgument);
         }
-        total = total.checked_add(tag.len() + 1).ok_or(CoreError::ResourceLimit)?;
+        total = total
+            .checked_add(tag.len() + 1)
+            .ok_or(CoreError::ResourceLimit)?;
     }
     if total > 2048 {
         return Err(CoreError::ResourceLimit);
