@@ -37,10 +37,13 @@ class _KeepluneAppState extends State<KeepluneApp> with WidgetsBindingObserver {
   String listDensity = 'standard';
   Color accent = KeepluneTheme.fallbackAccent;
   int appearanceRevision = 0;
+  bool highContrast = false;
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    highContrast =
+        WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.highContrast;
     refreshAccent();
     final revision = appearanceRevision;
     coreChannel
@@ -64,6 +67,13 @@ class _KeepluneAppState extends State<KeepluneApp> with WidgetsBindingObserver {
     } catch (_) {
       // Preview and widget tests have no macOS bridge.
     }
+  }
+
+  @override
+  void didChangeAccessibilityFeatures() {
+    final value =
+        WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.highContrast;
+    if (mounted && value != highContrast) setState(() => highContrast = value);
   }
 
   @override
@@ -94,8 +104,16 @@ class _KeepluneAppState extends State<KeepluneApp> with WidgetsBindingObserver {
     locale: const Locale('zh', 'CN'),
     supportedLocales: const [Locale('zh', 'CN')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
-    theme: KeepluneTheme.create(Brightness.light, accent: accent),
-    darkTheme: KeepluneTheme.create(Brightness.dark, accent: accent),
+    theme: KeepluneTheme.create(
+      Brightness.light,
+      accent: accent,
+      highContrast: highContrast,
+    ),
+    darkTheme: KeepluneTheme.create(
+      Brightness.dark,
+      accent: accent,
+      highContrast: highContrast,
+    ),
     home: VaultWindow(
       onPreferencesChanged: changePreferences,
       listDensity: listDensity,

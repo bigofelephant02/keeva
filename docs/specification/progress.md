@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：系统高对比主题（B-06c）
+
+- `KeepluneApp` 从 PlatformDispatcher 读取系统 `highContrast`，在 `didChangeAccessibilityFeatures` 时刷新；高对比主题提高 `onSurfaceVariant`/`outline` 对比并把输入框描边改为 2 px。明暗两套主题单测通过。
+- 187 项 Flutter 测试、macOS Release 构建通过。未修改系统辅助功能设置，因此没有高对比实机截图；文本缩放/VoiceOver/键盘全流程仍未验证。
+
 ## 2026-10-27：新建条目标签独立复核（C-06h）
 
 - `management_smoke` 新的 create_entry 带 `synthetic-new-tag`；`verify_management.py` 在 24 个 KDF/凭据组合中让 KeePassXC 独立重开，确认新条目 `<Tags>` 含该标签，原库标准化比较、附件与源文件保持。24/24 通过。

@@ -60,7 +60,8 @@
 - [x] **B-05** 实现并验证紧凑欢迎/解锁原生窗口及尺寸切换，排查真实 macOS 缩放稳定性；保留标准交通灯和系统窗口行为。真实合成库验证欢迎/解锁紧凑、解锁 1120 宽、锁定回紧凑、再次解锁与 TOTP 恢复；纯 resize 与 Toolbar 显隐探针多次存活。全屏/多显示器与持续手动缩放仍归 B-06。
 - [x] **B-06a** 深色模式实机复核切片：隔离 Release 打开合成富 4.1 库并选中 TOTP 条目，分别截图浅色/深色三栏界面；将 TOTP 倒计时与“点击查看”占位从 `outline` 提升为 `onSurfaceVariant`，深色上次要文字可读。窗口 1120×812，原生交通灯/标题栏保留。证据：`target/b06-light.png`、`target/b06-dark2.png`、`progress.md`。
 - [x] **B-06b** 全屏实机布局：隔离 Release 在 1512×897 全屏下自动打开合成库并选中 TOTP 条目；三栏、侧栏收藏/最近、批量选择、顶部工具栏与分页均无溢出或裁切。证据：`target/b06-fullscreen.png`、`progress.md`。
-- [ ] **B-06** 按原 PRD 参考完成整套视觉复核：深海军蓝/银白月牙图标、克制的中性色界面、全部真实窗口截图、深浅色/高对比/文本缩放/VoiceOver/键盘操作；清理旧 UI 多余按钮和入口。深色、全屏基础切片已通过；高对比/文本缩放/VoiceOver/全部入口清理仍缺。
+- [x] **B-06c** 系统高对比接入：`KeepluneApp` 读取 `PlatformDispatcher.accessibilityFeatures.highContrast` 并在系统辅助功能变化时刷新；高对比主题提高次要文字/描边对比、输入框描边 2 px。单元/Widget 测试覆盖明暗两套高对比色与描边宽度。真实 macOS 辅助功能开关截图仍缺。证据：`keelune_theme.dart`、`main.dart`、`theme_test.dart`。
+- [ ] **B-06** 按原 PRD 参考完成整套视觉复核：深海军蓝/银白月牙图标、克制的中性色界面、全部真实窗口截图、深浅色/高对比/文本缩放/VoiceOver/键盘操作；清理旧 UI 多余按钮和入口。深色、全屏、系统高对比切片已通过；高对比实机截图/文本缩放/VoiceOver/全部入口清理仍缺。
 - [ ] **B-07** 用 Riverpod 管理会话/导航/草稿状态和 ActionRegistry，替换 `main.dart` 集中编排；分别验证菜单、Toolbar、快捷键触发同一动作。
 
 ### C — 单条目闭环

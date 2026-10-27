@@ -9,14 +9,20 @@ abstract final class KeepluneTheme {
   static ThemeData create(
     Brightness brightness, {
     Color accent = fallbackAccent,
+    bool highContrast = false,
   }) {
     final dark = brightness == Brightness.dark;
     final surface = dark ? const Color(0xFF252528) : Colors.white;
     final scaffold = dark ? const Color(0xFF202023) : const Color(0xFFF5F5F7);
     final sidebar = dark ? const Color(0xFF2C2C30) : const Color(0xFFEDEEF1);
     final text = dark ? const Color(0xFFF5F5F7) : const Color(0xFF202127);
-    final muted = dark ? const Color(0xFFAFB0BA) : const Color(0xFF62646E);
-    final outline = dark ? const Color(0xFF4B4B50) : const Color(0xFFD6D7DD);
+    final muted = highContrast
+        ? (dark ? const Color(0xFFE6E6EA) : const Color(0xFF34353C))
+        : (dark ? const Color(0xFFAFB0BA) : const Color(0xFF62646E));
+    final outline = highContrast
+        ? (dark ? const Color(0xFF9A9AA2) : const Color(0xFF8C8E98))
+        : (dark ? const Color(0xFF4B4B50) : const Color(0xFFD6D7DD));
+    final borderWidth = highContrast ? 2.0 : 1.0;
     final scheme =
         ColorScheme.fromSeed(
           seedColor: accent,
@@ -66,11 +72,11 @@ abstract final class KeepluneTheme {
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide(color: outline),
+          borderSide: BorderSide(color: outline, width: borderWidth),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide(color: outline),
+          borderSide: BorderSide(color: outline, width: borderWidth),
         ),
       ),
       listTileTheme: ListTileThemeData(
