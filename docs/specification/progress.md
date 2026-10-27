@@ -2,6 +2,12 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：KeePassXC 来源富内容库的产品编辑保留
+
+- 新增 `verify_keepassxc_edit_preservation.py`：KeePassXC 2.7.12 将 Rust 合成富 XML 独立导入为 KDBX 4.1（含 `otp` URI、条目/分组标签、Protected 自定义字段、自定义图标、删除对象、共享附件与历史）；随后用 `vault_storage` 的 staged-field 产品路径修改目标条目的 Title/UserName/Password/URL/Notes/自定义字段，加密写出新文件。KeePassXC 重新认证并导出后，TOTP URI（含所属条目 UUID）、条目/分组标签、Protected 值与 `ProtectInMemory`、密码保护位、自定义图标、删除对象、当前附件字节和历史数量/顺序全部保持；六个字段为预期新值，语义比较无多余差异。Rust 有界读取再开输出、原源文件字节不变。
+- 运行：`KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml' python3 scripts/verify_keepassxc_edit_preservation.py`，一次校准命中 10,344,828 AES 轮，通过。该切片只覆盖 AES-AES + 密码一种配置；TOTP 仅验证 URI 存储，不验证验证码计算、6/8 位算法或锁定撤销。未知扩展仍由独立拒写探针覆盖，不能据此放行真实用户库覆盖写入。
+- 新增 `interop-matrix.md`，把深层分组、Protected 字段、附件、历史、TOTP、回收站、标签、未知扩展八类 fixture 的读取/修改/写入/独立重开状态、结论与缺口集中列明。剩余缺口：80 层分组修改、产品标签编辑与 4.1 分组标签继承、同一 fixture 上的“独立来源 + 产品操作”、KeePassXC 来源的完整 KDF/凭据矩阵，以及 F2 故障恢复门槛。
+
 ## 2026-10-27：正式 Native/Swift 合成编辑保存复验
 
 - 复跑 `KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml' python3 scripts/verify_edited_preservation.py --local-product`：24 组 KDF/密文/凭据组合通过，Rust/Native/Swift 路径编辑六个字段（含受保护密码和自定义字段）并追加一次旧版本历史；KeePass 独立引擎精确比较、重新保存，KeePassXC 重开核对编辑语义和当前附件字节。所有独立源文件保持原样。编辑候选及恢复封套各覆盖 48 个故障点。

@@ -40,7 +40,9 @@
 - [x] **A-03a** KeePassXC 合成 KDBX 4.1 的 `otp` URI 保留往返：独立导入、Rust 保存、7 种配置下 KeePassXC 重开并比较语义。仅验证存储，未验证验证码计算或 TOTP UI。证据：`progress.md` 最新记录。
 - [x] **A-03b** 80 层合成分组由 KeePassXC 独立导入为 KDBX 4.1，Rust 读取并另存后由 KeePassXC 重开；整个分组树及标签一致，原源文件未改动。证据：`progress.md` 最新记录。
 - [x] **A-03c** KeePassXC 将合成条目移入真实回收站后，Rust 读取并另存；KeePassXC 重开确认回收站 UUID、原分组引用与完整 XML 语义不变。证据：`progress.md` 最新记录。
-- [ ] **A-03** 补全独立客户端 fixture 矩阵：深层分组、Protected 字段、附件、历史、TOTP、回收站、标签、未知扩展按项列明现有覆盖与缺口；逐项 Rust 读取、修改、加密写入、KeePassXC 再读，并报告原样保留或明确拒写。已有部分富 XML 往返脚本，仍缺完整矩阵。
+- [x] **A-03d** KeePassXC 独立导入的富内容 KDBX 4.1 由 Rust 产品 staged-field 命令修改六个字段并加密写出，KeePassXC 重开确认 TOTP URI、条目/分组标签、Protected 值及标志、自定义图标、删除对象、当前附件字节和历史顺序均保留，源文件不变。证据：`verify_keepassxc_edit_preservation.py`、`progress.md`。
+- [x] **A-03e** 建立 [interop-matrix.md](interop-matrix.md)，逐项列明八类 fixture 的读取/修改/写入/独立重开覆盖、原样保留或明确拒写结论与剩余缺口。证据：该矩阵文档。
+- [ ] **A-03** 补全独立客户端 fixture 矩阵：深层分组、Protected 字段、附件、历史、TOTP、回收站、标签、未知扩展按项列明现有覆盖与缺口；逐项 Rust 读取、修改、加密写入、KeePassXC 再读，并报告原样保留或明确拒写。矩阵与跨客户端编辑切片已完成；仍缺 80 层分组修改、产品标签编辑/继承、独立来源与产品操作同一 fixture，以及 KeePassXC 来源的完整 KDF/凭据矩阵。
 - [x] **A-04a** 复验正式 Native/Swift 合成字段编辑与安全保存：24 组算法/凭据组合、KeePassXC 与独立 KeePass 引擎重开、编辑候选与恢复封套各 48 个故障点。真实 App Sandbox/GUI 与完整 F2 放行仍缺。证据：`progress.md` 最新记录。
 - [ ] **A-04** 完成 KDBX 4.1 写入准入、F2 独立客户端互操作和故障恢复门槛；未达到前不增加真实用户库覆盖写入路径。涵盖权限、空间不足、崩溃/掉电模拟与未知元数据。
 - [ ] **A-05** 建立规格指定的类型化 FRB 合同并迁移一个完整垂直切片；保持 Rust 为业务状态源，验证 lock/shutdown 后 epoch 撤销。
@@ -94,4 +96,4 @@
 
 ## 下一次接手
 
-继续 **A-03**：先审计现有 `verify_preservation.py`、`verify_history_compatibility.py`、`verify_deep_groups.py`、`verify_unknown_preservation.py` 对各 fixture 的覆盖，再补一个缺失类别。每完成一个类别即验证、更新此表与 `progress.md`、提交并推送。C-05 设计可先检查现有 Rust 移动/编辑命令，但不得因 UI 优先级跳过 A-03/A-04 写入可靠性门槛。现有正式应用尚未更新；任何实际 UI 验证使用隔离 Release 与合成库。
+继续 **A-03**：矩阵已在 [interop-matrix.md](interop-matrix.md)，下一步补 80 层分组修改（重命名/移动后 KeePassXC 逐层重开），再考虑把 KeePassXC 来源编辑探针扩展到至少 AES/Argon2 与密码/组合凭据。A-04 的 F2 故障恢复与真实 App Sandbox 放行不得由这些合成分片替代。UI 侧下一项仍是 **B-05** 紧凑欢迎/解锁窗口；本机当前没有可用的辅助功能/屏幕录制授权，实机窗口验收需在获得授权或用户在场时进行。现有正式应用尚未更新；任何实际 UI 验证使用隔离 Release 与合成库。
