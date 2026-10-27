@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：KeePassXC 创建的回收站往返保留
+
+- 新增 `verify_keepassxc_recycle.py`，只在临时合成库运行 KeePassXC `rm`，确认其产生真正的回收站组、UUID 和条目的 `PreviousParentGroup`。Rust 有界读取并另存新 KDBX 后，由 KeePassXC 独立重开；回收站身份与原分组引用不变，规范化 XML 完整语义比较无差异，源文件字节不变。运行：`KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml' python3 scripts/verify_keepassxc_recycle.py`，通过。
+- 本切片验证独立客户端来源的回收站保留，不证明产品 UI 回收/恢复操作或 F2 故障恢复放行。Core 分页总数包含回收站条目，因此验证期望为 2 条，不是可见列表的 1 条。
+
 ## 2026-10-27：80 层分组的独立客户端双向往返
 
 - 扩展 `verify_deep_groups.py`：先核对 Rust 生成的 80 层合成 KDBX 可由 KeePassXC 读取，再将其 XML 加合成分组标签交给 KeePassXC 独立导入为 KDBX 4.1；Rust 有界读取、写出新文件后，KeePassXC 再次重开。逐层名称、整个分组树/标签、零条目数量一致，独立源文件字节不变。运行：`KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml' python3 scripts/verify_deep_groups.py`，最终通过；`python3 -m py_compile scripts/verify_deep_groups.py` 通过。

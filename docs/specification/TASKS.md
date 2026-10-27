@@ -39,6 +39,7 @@
 - [x] **A-02** 合成库验证 KDBX 历史条目数/大小双上限与 KeePassXC 重开。证据：`progress.md` 历史双上限记录。
 - [x] **A-03a** KeePassXC 合成 KDBX 4.1 的 `otp` URI 保留往返：独立导入、Rust 保存、7 种配置下 KeePassXC 重开并比较语义。仅验证存储，未验证验证码计算或 TOTP UI。证据：`progress.md` 最新记录。
 - [x] **A-03b** 80 层合成分组由 KeePassXC 独立导入为 KDBX 4.1，Rust 读取并另存后由 KeePassXC 重开；整个分组树及标签一致，原源文件未改动。证据：`progress.md` 最新记录。
+- [x] **A-03c** KeePassXC 将合成条目移入真实回收站后，Rust 读取并另存；KeePassXC 重开确认回收站 UUID、原分组引用与完整 XML 语义不变。证据：`progress.md` 最新记录。
 - [ ] **A-03** 补全独立客户端 fixture 矩阵：深层分组、Protected 字段、附件、历史、TOTP、回收站、标签、未知扩展按项列明现有覆盖与缺口；逐项 Rust 读取、修改、加密写入、KeePassXC 再读，并报告原样保留或明确拒写。已有部分富 XML 往返脚本，仍缺完整矩阵。
 - [ ] **A-04** 完成 KDBX 4.1 写入准入、F2 独立客户端互操作和故障恢复门槛；未达到前不增加真实用户库覆盖写入路径。涵盖权限、空间不足、崩溃/掉电模拟与未知元数据。
 - [ ] **A-05** 建立规格指定的类型化 FRB 合同并迁移一个完整垂直切片；保持 Rust 为业务状态源，验证 lock/shutdown 后 epoch 撤销。
