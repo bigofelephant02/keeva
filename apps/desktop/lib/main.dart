@@ -1468,6 +1468,18 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     await selectEntry(refreshed ?? {'id': id});
   }
 
+  void moveSelectionBy(int delta) {
+    if (token == null || busy || editing || entries.isEmpty) return;
+    final focused = FocusManager.instance.primaryFocus?.context?.widget;
+    if (focused is EditableText) return;
+    final index = entries.indexWhere((entry) => entry['id'] == selected);
+    final next = index < 0
+        ? (delta > 0 ? 0 : entries.length - 1)
+        : (index + delta).clamp(0, entries.length - 1);
+    if (next == index) return;
+    unawaited(selectEntry(entries[next]));
+  }
+
   Future<void> selectEntry(Map<String, dynamic> entry) async {
     final current = token, generation = operation;
     if (current == null) return;
@@ -4655,6 +4667,12 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     final compactWindow = MediaQuery.sizeOf(context).width < 820;
     return CallbackShortcuts(
       bindings: {
+        const SingleActivator(LogicalKeyboardKey.arrowDown): () {
+          moveSelectionBy(1);
+        },
+        const SingleActivator(LogicalKeyboardKey.arrowUp): () {
+          moveSelectionBy(-1);
+        },
         const SingleActivator(LogicalKeyboardKey.escape): () {
           if (workspaceOpen) {
             unawaited(closeEntryWorkspace());

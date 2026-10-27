@@ -4078,4 +4078,24 @@ void main() {
     expect(find.text('条目'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('arrow keys move selection without capturing text fields', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    core.created.add({
+      'id': 'second-entry',
+      'title': 'Second entry',
+      'username': 'second-user',
+    });
+    await prepare(tester, core);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('favorite-entry')), findsOneWidget);
+    expect(find.text('Second entry'), findsWidgets);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(find.text('Synthetic title'), findsWidgets);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }

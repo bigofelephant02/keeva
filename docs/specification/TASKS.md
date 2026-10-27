@@ -67,7 +67,8 @@
 - [x] **B-06g** 键盘焦点顺序：Widget 验证编辑工作区从标题按 Tab 进入密码字段（EditableText 焦点有效），未跳过主登录字段。证据：`editing_test.dart`。真实 macOS 全窗口 Tab/Shift-Tab 焦点链仍未穷举。
 - [x] **B-06h** 高对比实机截图：隔离 Release 强制高对比主题打开合成库，搜索框 2 px 高对比描边、次要文字加深、三栏无溢出；截图为强制主题，不是 macOS 辅助功能开关实机。证据：`target/b06-high-contrast.png`。
 - [x] **B-06i** 错误提示 live region：工作区保存错误与主窗口 MaterialBanner 增加 `Semantics(liveRegion: true)`，VoiceOver/读屏在出现错误时有机会主动播报。195 项 Flutter 测试通过；真实 VoiceOver 播报仍未实测。
-- [ ] **B-06** 按原 PRD 参考完成整套视觉复核：深海军蓝/银白月牙图标、克制的中性色界面、全部真实窗口截图、深浅色/高对比/文本缩放/VoiceOver/键盘操作；清理旧 UI 多余按钮和入口。深色、全屏、高对比主题、150% 文本缩放、语义标签、快捷键、焦点顺序与错误 live region 已通过；真实辅助功能开关、VoiceOver、完整焦点链、全部入口清理仍缺。
+- [x] **B-06j** 列表方向键导航：非文本编辑焦点下 `↑/↓` 在条目列表移动选择并加载详情；焦点在 `EditableText` 时不拦截方向键。Widget 测试覆盖向上/向下切换。证据：`main.dart`、`editing_test.dart`。
+- [ ] **B-06** 按原 PRD 参考完成整套视觉复核：深海军蓝/银白月牙图标、克制的中性色界面、全部真实窗口截图、深浅色/高对比/文本缩放/VoiceOver/键盘操作；清理旧 UI 多余按钮和入口。深色、全屏、高对比主题、150% 文本缩放、语义标签、快捷键、焦点顺序、错误 live region 与方向键导航已通过；真实辅助功能开关、VoiceOver、完整焦点链、全部入口清理仍缺。
 - [ ] **B-07** 用 Riverpod 管理会话/导航/草稿状态和 ActionRegistry，替换 `main.dart` 集中编排；分别验证菜单、Toolbar、快捷键触发同一动作。
 
 ### C — 单条目闭环

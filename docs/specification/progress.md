@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：列表方向键导航（B-06j）
+
+- 非文本焦点下 `↑/↓` 在条目列表移动选择并加载详情；`EditableText` 聚焦时不拦截方向键。Widget 测试覆盖上/下切换。196 项 Flutter 测试、macOS Release 构建通过。
+- 真实 VoiceOver/完整焦点链仍未验证。
+
 ## 2026-10-27：错误提示 live region（B-06i）
 
 - 工作区保存错误与主窗口 MaterialBanner 加入 `Semantics(liveRegion: true)`，让读屏在错误出现时可主动播报；195 项 Flutter 测试通过。未实际启动 VoiceOver 验证播报，B-06 不勾选。
