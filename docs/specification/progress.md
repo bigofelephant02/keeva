@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-28：Release 归档与清单（G-02f）
+
+- 新增 `scripts/build_release_artifact.py`：构建 Release、`ditto` 归档、记录版本 0.1.0 (15)、bundle `dev.keeplune.desktop`、SHA-256、ad-hoc 签名、Sandbox。归档 `target/release-artifacts/Keeplune-0.1.0-15.zip` 13,508,438 B；未安装正式应用、未提交产物。
+- 签名/公证、人工 GUI/Sandbox/VoiceOver 仍未完成，G-02 不勾选。
+
 ## 2026-10-28：FRB 合同差距记录（A-05）
 
 - 核对规格：V1 指定 flutter_rust_bridge；当前实现是 Swift C ABI/MethodChannel + 手写 JSON，不是 FRB。新增 `frb-gap.md`，列出迁移门槛：bridge crate/codegen、只读垂直切片、epoch 撤销、双桥并存、回归后再删旧路径。A-05 不勾选，不能把手写通道称为类型化 FRB 合同。
