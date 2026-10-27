@@ -34,6 +34,7 @@ class SyntheticCore {
   bool savedCopyHandoffFailed = false, failSavedCopyOpen = false;
   bool uncertainSaveAs = false, cancelSaveAsPanel = false;
   Completer<Object?>? saveAsCompletion;
+  Completer<Object?>? saveCompletion;
 
   bool failMutation = false;
   bool failGeneration = false;
@@ -433,6 +434,7 @@ class SyntheticCore {
       case 'save':
         expect(args['handle'] == 1 && args['epoch'] == 1, isTrue);
         saves++;
+        if (saveCompletion != null) await saveCompletion!.future;
         if (conflictSave)
           throw PlatformException(code: 'core_10', message: '文件状态已改变');
         if (failSave)
@@ -1351,6 +1353,7 @@ void main() {
       expect(field.controller!.text.length, 24);
       expect(field.obscureText, isTrue);
       expect(core.mutations, 0);
+      expect(core.saves, 0);
       await tester.tap(find.byKey(const Key('apply-create')));
       await tester.pumpAndSettle();
       final fields = core.lastMutation!['fields'] as List;
@@ -1359,7 +1362,7 @@ void main() {
             .length,
         24,
       );
-      expect(core.saves, 0);
+      expect(core.saves, 1);
     },
   );
   testWidgets(
@@ -2308,33 +2311,127 @@ void main() {
     expect(find.textContaining('· 未保存'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+  testWidgets('new entry saves to disk once before appearing in library', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('new-entry')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('new-Title')),
+      'Synthetic created',
+    );
+    await tester.enterText(
+      find.byKey(const Key('new-Password')),
+      'synthetic-new-secret',
+    );
+    await tester.tap(find.byKey(const Key('apply-create')));
+    await tester.pumpAndSettle();
+    expect(core.mutations, 1);
+    expect(core.saves, 1);
+    expect(find.text('Synthetic created'), findsOneWidget);
+    expect(find.textContaining('· 未保存'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
   testWidgets(
-    'new entry applies all fields then saves and appears in library',
+    'failed new entry save keeps draft and retry does not duplicate mutation',
     (tester) async {
-      final core = SyntheticCore();
+      final core = SyntheticCore()..failSave = true;
       await prepare(tester, core);
       await tester.tap(find.byKey(const Key('new-entry')));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('new-Title')),
-        'Synthetic created',
-      );
-      await tester.enterText(
-        find.byKey(const Key('new-Password')),
-        'synthetic-new-secret',
+        'Synthetic pending',
       );
       await tester.tap(find.byKey(const Key('apply-create')));
       await tester.pumpAndSettle();
       expect(core.mutations, 1);
-      expect(find.text('Synthetic created'), findsOneWidget);
-      expect(find.textContaining('· 未保存'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('save')));
-      await tester.pumpAndSettle();
       expect(core.saves, 1);
+      expect(core.dirty, isTrue);
+      expect(find.textContaining('尚未写入密码库'), findsOneWidget);
+      expect(find.byKey(const Key('new-Title')), findsOneWidget);
+      expect(find.textContaining('· 未保存'), findsOneWidget);
+      core.failSave = false;
+      await tester.tap(find.byKey(const Key('apply-create')));
+      await tester.pumpAndSettle();
+      expect(core.mutations, 1);
+      expect(core.saves, 2);
+      expect(find.byKey(const Key('new-Title')), findsNothing);
       expect(find.textContaining('· 未保存'), findsNothing);
-      await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+  testWidgets('canceling a new entry draft never starts a disk write', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('new-entry')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('new-Title')),
+      'Synthetic canceled',
+    );
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(core.mutations, 0);
+    expect(core.saves, 0);
+    expect(core.dirty, isFalse);
+    expect(find.text('Synthetic canceled'), findsNothing);
+  });
+  testWidgets('new entry editor waits for confirmed disk save', (tester) async {
+    final core = SyntheticCore()..saveCompletion = Completer<Object?>();
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('new-entry')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('new-Title')),
+      'Synthetic delayed',
+    );
+    await tester.tap(find.byKey(const Key('apply-create')));
+    await tester.pump();
+    expect(core.mutations, 1);
+    expect(core.saves, 1);
+    expect(core.dirty, isTrue);
+    expect(find.byKey(const Key('new-Title')), findsOneWidget);
+    core.saveCompletion!.complete(null);
+    await tester.pumpAndSettle();
+    expect(core.dirty, isFalse);
+    expect(find.byKey(const Key('new-Title')), findsNothing);
+  });
+  testWidgets('lock during new entry save revokes the late result', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..saveCompletion = Completer<Object?>();
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('new-entry')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('new-Title')),
+      'Synthetic delayed',
+    );
+    final controller = tester
+        .widget<TextField>(find.byKey(const Key('new-Title')))
+        .controller!;
+    await tester.tap(find.byKey(const Key('apply-create')));
+    await tester.pump();
+    expect(core.saves, 1);
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+          coreChannel.name,
+          const StandardMethodCodec().encodeMethodCall(
+            const MethodCall('locked'),
+          ),
+          (_) {},
+        );
+    await tester.pump();
+    expect(controller.text, isEmpty);
+    core.saveCompletion!.complete(null);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('new-Title')), findsNothing);
+    expect(find.byKey(const Key('new-entry')), findsNothing);
+  });
   testWidgets('new group is selectable and filters through the group query', (
     tester,
   ) async {

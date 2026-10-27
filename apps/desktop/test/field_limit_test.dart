@@ -60,7 +60,7 @@ void main() {
     );
     final input = List.filled(8193, 'x').join();
     await tester.enterText(find.byKey(const Key('new-Notes')), input);
-    await tester.tap(find.text('应用'));
+    await tester.tap(find.byKey(const Key('apply-create')));
     await tester.pumpAndSettle();
     expect(find.text('内容过长，请缩短后重试'), findsOneWidget);
     expect(core.attemptedCreations, 0);

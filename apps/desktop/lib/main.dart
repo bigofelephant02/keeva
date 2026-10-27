@@ -1950,7 +1950,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     );
     if (group != null) controllers.first.text = group['name'] as String;
     structureControllers = controllers;
-    bool saving = false, generating = false, hidden = true;
+    bool saving = false, generating = false, hidden = true, staged = false;
     String? dialogError;
     final route = DialogRoute<bool>(
       context: context,
@@ -1969,7 +1969,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                     if (entry)
                       const Padding(
                         padding: EdgeInsets.only(bottom: 16),
-                        child: Text('保存到当前分组；应用后仍需保存密码库。'),
+                        child: Text('保存到当前分组。写入磁盘成功后才会完成。'),
                       ),
                     for (var i = 0; i < names.length; i++)
                       Padding(
@@ -1988,7 +1988,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                   const SpellCheckConfiguration.disabled(),
                               key: Key('new-${names[i]}'),
                               controller: controllers[i],
-                              enabled: !saving && !generating,
+                              enabled: !saving && !generating && !staged,
                               autofocus: i == 0,
                               obscureText: names[i] == 'Password' && hidden,
                               maxLines: names[i] == 'Notes' ? 3 : 1,
@@ -2023,7 +2023,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                     if (entry)
                       PasswordGenerator(
                         generate: generatePassword,
-                        enabled: !saving,
+                        enabled: !saving && !staged,
                         onBusyChanged: (value) {
                           if (dialog.mounted &&
                               (ModalRoute.of(dialog)?.isCurrent ?? false))
@@ -2051,20 +2051,21 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
             actions: [
               TextButton(
                 onPressed: saving ? null : () => Navigator.pop(dialog, false),
-                child: const Text('取消'),
+                child: Text(staged ? '保留修改并关闭' : '取消'),
               ),
               FilledButton(
                 key: const Key('apply-create'),
                 onPressed: saving || generating
                     ? null
                     : () async {
-                        if (controllers.any(
-                          (c) => utf8.encode(c.text).length > 8192,
-                        )) {
+                        if (!staged &&
+                            controllers.any(
+                              (c) => utf8.encode(c.text).length > 8192,
+                            )) {
                           update(() => dialogError = '内容过长，请缩短后重试');
                           return;
                         }
-                        if (controllers.first.text.trim().isEmpty) {
+                        if (!staged && controllers.first.text.trim().isEmpty) {
                           update(
                             () => dialogError = entry ? '请输入标题' : '请输入分组名称',
                           );
@@ -2075,38 +2076,66 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                           dialogError = null;
                         });
                         try {
-                          final mutation = <String, dynamic>{
-                            'kind': kind,
-                            if (entry) 'group': selectedGroup,
-                            if (entry)
-                              'fields': List.generate(
-                                names.length,
-                                (i) => {
-                                  'name': names[i],
-                                  'value': controllers[i].text,
-                                  'protected': names[i] == 'Password'
-                                      ? true
-                                      : null,
-                                },
-                              ),
-                            if (!entry && group == null)
-                              'parent': selectedGroup,
-                            if (!entry && group != null) 'id': group['id'],
-                            if (!entry) 'name': controllers.first.text,
-                          };
-                          final state = await coreChannel
-                              .invokeMapMethod<String, dynamic>('mutate', {
-                                ...current!,
-                                'mutation': jsonEncode(mutation),
+                          if (!staged) {
+                            final mutation = <String, dynamic>{
+                              'kind': kind,
+                              if (entry) 'group': selectedGroup,
+                              if (entry)
+                                'fields': List.generate(
+                                  names.length,
+                                  (i) => {
+                                    'name': names[i],
+                                    'value': controllers[i].text,
+                                    'protected': names[i] == 'Password'
+                                        ? true
+                                        : null,
+                                  },
+                                ),
+                              if (!entry && group == null)
+                                'parent': selectedGroup,
+                              if (!entry && group != null) 'id': group['id'],
+                              if (!entry) 'name': controllers.first.text,
+                            };
+                            final state = await coreChannel
+                                .invokeMapMethod<String, dynamic>('mutate', {
+                                  ...current!,
+                                  'mutation': jsonEncode(mutation),
+                                });
+                            if (!mounted ||
+                                started != operation ||
+                                !dialog.mounted)
+                              return;
+                            if (entry) {
+                              staged = true;
+                              setState(() => dirty = state?['dirty'] == true);
+                            } else {
+                              setState(() {
+                                dirty = state?['dirty'] == true;
+                                clearSelection();
                               });
-                          if (!mounted ||
-                              started != operation ||
-                              !dialog.mounted)
-                            return;
-                          setState(() {
-                            dirty = state?['dirty'] == true;
-                            clearSelection();
-                          });
+                            }
+                          }
+                          if (entry) {
+                            final saved = await coreChannel
+                                .invokeMapMethod<String, dynamic>(
+                                  'save',
+                                  current,
+                                );
+                            if (!mounted ||
+                                started != operation ||
+                                !dialog.mounted)
+                              return;
+                            if (saved?['dirty'] != false) {
+                              throw PlatformException(
+                                code: 'save_pending',
+                                message: '尚未确认写入磁盘，请重试保存',
+                              );
+                            }
+                            setState(() {
+                              dirty = false;
+                              clearSelection();
+                            });
+                          }
                           for (final c in controllers) {
                             c.clear();
                           }
@@ -2115,11 +2144,21 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                           if (mounted && started == operation && dialog.mounted)
                             update(() {
                               saving = false;
-                              dialogError = e.message ?? '无法保存修改，请重试';
+                              dialogError = staged
+                                  ? '修改已安全保留，但尚未写入密码库。${e.message ?? '请重试保存'}'
+                                  : e.message ?? '无法保存修改，请重试';
                             });
                         }
                       },
-                child: Text(saving ? '正在保留修改…' : '应用'),
+                child: Text(
+                  saving
+                      ? (staged ? '正在写入密码库…' : '正在保留修改…')
+                      : staged
+                      ? '重试保存'
+                      : entry
+                      ? '保存'
+                      : '应用',
+                ),
               ),
             ],
           ),
