@@ -3870,4 +3870,42 @@ void main() {
     );
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('workspace custom field order moves up and is undoable', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..existingCustomField = true;
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('workspace-add-field')));
+    await tester.tap(find.byKey(const Key('workspace-add-field')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('workspace-new-field-name')),
+      'Field A',
+    );
+    await tester.tap(find.byKey(const Key('workspace-confirm-field')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('workspace-order-Field A')));
+    await tester.tap(find.byKey(const Key('workspace-order-Field A')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('上移'));
+    await tester.pumpAndSettle();
+    final a = tester.getTopLeft(find.byKey(const Key('workspace-Field A')));
+    final existing = tester.getTopLeft(
+      find.byKey(const Key('workspace-Synthetic custom')),
+    );
+    expect(a.dy, lessThan(existing.dy));
+    await tester.tap(find.byKey(const Key('workspace-undo')));
+    await tester.pumpAndSettle();
+    final restoredA = tester.getTopLeft(
+      find.byKey(const Key('workspace-Field A')),
+    );
+    final restoredExisting = tester.getTopLeft(
+      find.byKey(const Key('workspace-Synthetic custom')),
+    );
+    expect(restoredA.dy, greaterThan(restoredExisting.dy));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }

@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：草稿自定义字段排序（C-06g）
+
+- 工作区自定义字段新增“上移/下移”，重排 `workspaceFields` 并立即记录撤销快照；标准字段顺序不动。Widget 测试验证移动后位置变化及撤销恢复。
+- 186 项 Flutter 测试通过，macOS Release 构建通过。KDBX 字段为无序映射，排序是草稿/展示层行为；附件同草稿仍未实现。
+
 ## 2026-10-27：分组闭环与深层同名路径（D-02）
 
 - `GroupSummary` 增加完整 `path`（root/…/name，≤64 KiB），分组列表 tooltip 显示路径。`deep_group_smoke.swift` 扩展为完整的重命名→同名→创建目标组→移动→移入回收站→恢复→保存闭环；KeePassXC 独立重开确认 82 个分组节点、两个 `Synthetic depth 40` 路径可区分、深层组位于 `SYNTHETIC_GROUP_CLOSURE_DEST` 下、源文件不变。

@@ -1992,6 +1992,18 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     recordWorkspaceChange(immediate: true);
   }
 
+  void moveWorkspaceField(int index, int delta) {
+    final next = index + delta;
+    if (index < 0 || index >= workspaceFields.length || next < 0 || next >= workspaceFields.length) {
+      return;
+    }
+    setState(() {
+      final field = workspaceFields.removeAt(index);
+      workspaceFields.insert(next, field);
+    });
+    recordWorkspaceChange(immediate: true);
+  }
+
   Future<bool> _validateTotp(String uri) async {
     try {
       final raw = await coreChannel.invokeMethod<String>('totpValidate', {
@@ -4806,6 +4818,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                     onRedo: redoWorkspace,
                                     onDraftChanged: recordWorkspaceChange,
                                     onAddTotp: addWorkspaceTotp,
+                                    onMoveField: moveWorkspaceField,
                                     tags: workspaceTags,
                                     onTagsChanged: setWorkspaceTags,
                                   );

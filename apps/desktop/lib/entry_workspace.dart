@@ -49,6 +49,7 @@ class EntryWorkspace extends StatefulWidget {
     required this.onRedo,
     required this.onDraftChanged,
     required this.onAddTotp,
+    required this.onMoveField,
     required this.tags,
     required this.onTagsChanged,
   });
@@ -72,6 +73,7 @@ class EntryWorkspace extends StatefulWidget {
   final VoidCallback onRedo;
   final VoidCallback onDraftChanged;
   final VoidCallback onAddTotp;
+  final void Function(int index, int delta) onMoveField;
   final List<String> tags;
   final void Function(List<String> tags) onTagsChanged;
 
@@ -269,6 +271,21 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
             icon: const Icon(Icons.remove_circle_outline),
           )
         : null;
+    final orderAction = custom
+        ? PopupMenuButton<String>(
+            key: Key('workspace-order-${field.name}'),
+            tooltip: '调整${label(field.name)}顺序',
+            enabled: !widget.saving && !widget.staged,
+            onSelected: (value) {
+              final index = widget.fields.indexOf(field);
+              if (index >= 0) widget.onMoveField(index, value == 'up' ? -1 : 1);
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'up', child: Text('上移')),
+              PopupMenuItem(value: 'down', child: Text('下移')),
+            ],
+          )
+        : null;
     final sensitive = field.protected || field.name == 'otp';
     final hidden = sensitive && !field.visible;
     final input = Semantics(
@@ -330,6 +347,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
             Row(
               children: [
                 Expanded(child: Text(label(field.name))),
+                if (orderAction != null) orderAction,
                 if (removeAction != null) removeAction,
               ],
             ),
@@ -352,6 +370,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
             ),
           ),
           Expanded(child: input),
+          if (orderAction != null) orderAction,
           if (removeAction != null) removeAction,
         ],
       ),
