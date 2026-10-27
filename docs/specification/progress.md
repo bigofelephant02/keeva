@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：外部写入冲突（E-03）
+
+- 新增 `conflict_smoke.swift` 与 `verify_conflict.py`：Native 首次创建分组并保存成功后，用外部字节直接替换当前文件；再次创建分组保存返回 `KL_CONFLICT`，外部字节原样保留、源文件不变，未静默覆盖。Flutter 既有取消/另存/重载/锁定与冲突保留测试继续覆盖用户恢复流程（FILE-01/02 的 UI 部分）。
+- E 阶段实现项全部勾选；真实 GUI 中非协作外部写入、App Sandbox 权限/错误映射仍归 G-02。运行 `python3 scripts/verify_conflict.py` 通过。
+
 ## 2026-10-27：不同主密码备份恢复（E-02）
 
 - `verify_restore.py` 新增 different-password：用 KeePassXC 将备份改为主密码 `backup-only`，当前库仍为 `fixture-only`；恢复只接受备份密码，替换后文件字节与改密后的备份一致，KeePassXC 用 `backup-only` 重开成功，恢复前高风险快照保留。矩阵 5/5（正常/不同密码/错误密码/损坏/只读目录）。
