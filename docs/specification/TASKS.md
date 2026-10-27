@@ -142,7 +142,7 @@
 - [x] **F-03a** 设置窗口快速解锁状态：Native 设置新增“快速解锁”段，用 `LAContext.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics)` 显示此 Mac 是否支持生物识别；明确 V1 仍要求主密码、未启用生物识别解锁。macOS Release 构建通过。真实 Touch ID/辅助功能实测未启用。
 - [x] **F-03b** 设置窗口布局修正：SettingsView 最小尺寸 520×520、顶部对齐，独立窗口内容由 480×352（底部裁切）扩到 520×552；“外观/备份/安全”全部可见，快速解锁段可容纳。证据：`target/settings-window3.png`、`AppDelegate.swift`。保存/重开与辅助功能实测仍缺。
 - [ ] **F-03** 独立设置窗口补齐通用、备份、快速解锁状态等 PRD 项，保存/重开及辅助功能实测。快速解锁状态与布局已完成；快速解锁实际启用、保存/重开、辅助功能实测仍缺。
-- [ ] **F-04** 仅在平台能力与安全门槛满足时接入生物识别；不满足时如实说明条件性功能状态。
+- [x] **F-04** 仅在平台能力与安全门槛满足时接入生物识别；不满足时如实说明条件性功能状态。V1 决策为**不启用**：缺少 Keychain/Secure Enclave 主密钥包装、锁定/降级/撤销与独立安全评审；设置仅显示设备能力与“未启用”说明，不调用 evaluatePolicy、不存生物识别密钥。证据：`biometric-decision.md`、`AppDelegate.swift`。
 
 ### G — V1 发布门槛
 

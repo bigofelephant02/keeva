@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：生物识别决策（F-04）
+
+- V1 明确不启用 Touch ID 快速解锁：没有 Keychain/Secure Enclave 主密钥包装、失败锁定/降级/撤销与安全评审；设置只显示设备能力与未启用说明，不调用 evaluatePolicy、不存生物识别密钥。新增 `biometric-decision.md`，列出启用前门槛。
+- F-04 以“条件不满足、如实披露”收口；F-03 的设置保存/重开/辅助功能实机仍未完成。
+
 ## 2026-10-27：发布元数据与风险披露草案（G-02c）
 
 - Release 元数据：bundle `dev.keeplune.desktop`、版本 0.1.0 (15)、arm64、ad-hoc 签名、Sandbox + 用户选择文件/bookmark、无网络。新增 `release-notes-0.1.0.md`，明确未签名/未公证、Sandbox/ENOSPC、VoiceOver、安全审计等发布前限制。
