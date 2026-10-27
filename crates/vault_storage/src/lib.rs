@@ -8,6 +8,8 @@ pub mod fixture;
 pub mod attachment;
 #[cfg(all(unix, feature = "authorized-storage"))]
 pub mod authorized;
+#[cfg(all(unix, feature = "backup-store"))]
+pub mod backup;
 #[cfg(all(unix, feature = "copy-upgrade"))]
 pub mod copy_upgrade;
 #[cfg(all(unix, feature = "recovery-store"))]

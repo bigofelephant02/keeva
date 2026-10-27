@@ -2,6 +2,12 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：自动备份文件存储
+
+- 新增 `vault_storage::backup::BackupWorkspace`（feature `backup-store`）：私有 0700 目录、O_NOFOLLOW、0600、单文件 ≤32 MiB；自动/高风险快照写入后原子更新 `index.json`，再删除轮换项。索引损坏时拒绝静默重建；路径穿越、symlink、手动 kind 与非法名称均拒绝。重开索引与文件字节一致。
+- 测试覆盖：8 天 snapshot + 高风险点保留、索引持久化/重开、symlink/路径拒绝、损坏索引阻断新增。`cargo test -p vault_storage --features backup-store` 通过，clippy 通过。
+- 仍未接入 Native 保存前 hook、设置 UI 或恢复浏览；E-01 未完成。
+
 ## 2026-10-27：自动备份索引持久化
 
 - 新增 `BackupIndex`：版本 1、库身份、上限与自动/高风险 descriptor 列表；`add` 拒绝手动、重复 sequence、错库或非法文件名；`prune` 复用 `rotation_keep` 并返回移除项；`encode`/`decode` 限制 64 KiB，解码拒绝版本/上限/条目数异常、手动/重复/错库/非法名称。测试覆盖索引往返、prune 保留高风险、重复/错库/手动/篡改拒绝。

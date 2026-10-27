@@ -158,6 +158,14 @@ impl BackupIndex {
         &self.entries
     }
 
+    pub fn vault_id(&self) -> &str {
+        &self.vault_id
+    }
+
+    pub fn limit(&self) -> usize {
+        self.limit
+    }
+
     pub fn encode(&self) -> Result<Vec<u8>, CoreError> {
         let bytes = serde_json::to_vec(self).map_err(|_| CoreError::Internal)?;
         if bytes.len() > MAX_INDEX_BYTES {
