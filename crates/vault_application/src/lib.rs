@@ -189,6 +189,9 @@ pub trait VaultDocument: Send {
     fn entry_fields(&self, _id: &str) -> Result<Vec<vault_domain::EntryField>, CoreError> {
         Err(CoreError::UnsupportedFormat)
     }
+    fn entry_inherited_tags(&self, _id: &str) -> Result<Vec<String>, CoreError> {
+        Ok(Vec::new())
+    }
     fn entry_tags(&self, _id: &str) -> Result<Vec<String>, CoreError> {
         Ok(Vec::new())
     }
@@ -974,6 +977,7 @@ impl CoreHost {
                 id: id.to_owned(),
                 fields: model.entry_fields(id)?,
                 tags: model.entry_tags(id)?,
+                inherited_tags: model.entry_inherited_tags(id)?,
                 location: model.entry_location(id)?,
             })
         })

@@ -478,6 +478,30 @@ impl VaultDocument for KdbxDocument {
     fn entry_fields(&self, id: &str) -> Result<Vec<vault_domain::EntryField>, CoreError> {
         history::fields(self.selected_entry(id)?)
     }
+    fn entry_inherited_tags(&self, id: &str) -> Result<Vec<String>, CoreError> {
+        let parent = self.selected_entry(id)?.parent().id();
+        let root = self.database.root().id();
+        let mut current = parent;
+        let mut tags = Vec::new();
+        let mut seen = std::collections::BTreeSet::new();
+        loop {
+            let (next, group_tags) = {
+                let group = self.database.group(current).ok_or(CoreError::Internal)?;
+                (group.parent().map(|parent| parent.id()), group.tags.clone())
+            };
+            for tag in group_tags {
+                if !tag.is_empty() && seen.insert(tag.clone()) {
+                    tags.push(tag);
+                }
+            }
+            if current == root {
+                break;
+            }
+            current = next.ok_or(CoreError::Internal)?;
+        }
+        Ok(tags)
+    }
+
     fn entry_tags(&self, id: &str) -> Result<Vec<String>, CoreError> {
         let entry = self.selected_entry(id)?;
         if entry.tags.len() > 64 {
@@ -623,6 +647,41 @@ mod tests {
 
     fn fixture() -> Vec<u8> {
         fixture_with_kdf(keepass::config::KdfConfig::Aes { rounds: 10 })
+    }
+
+    #[test]
+    fn inherited_tags_follow_ancestors_without_modifying_entry_tags() {
+        let mut db = Database::new();
+        db.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
+        db.root_mut().tags = vec!["root-tag".into(), "shared".into()];
+        let entry_id = {
+            let mut root = db.root_mut();
+            let mut group = root.add_group();
+            group.name = "Child".into();
+            group.tags = vec!["group-tag".into(), "shared".into()];
+            let mut entry = group.add_entry();
+            entry.tags = vec!["direct".into()];
+            entry.id().uuid().to_string()
+        };
+        let mut encrypted = Vec::new();
+        db.save(
+            &mut encrypted,
+            DatabaseKey::new().with_password("fixture-only"),
+        )
+        .unwrap();
+        let document = decode_document(
+            &encrypted,
+            UnlockCredentials {
+                password: Some("fixture-only"),
+                keyfile: None,
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            document.entry_inherited_tags(&entry_id).unwrap(),
+            vec!["group-tag", "shared", "root-tag"]
+        );
+        assert_eq!(document.entry_tags(&entry_id).unwrap(), vec!["direct"]);
     }
 
     #[test]

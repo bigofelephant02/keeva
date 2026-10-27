@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：分组标签继承呈现（A-03g）
+
+- `EntryDetail` 增加 `inherited_tags`：Kdbx 沿父链收集分组标签，最近祖先优先去重，不写回条目；详情显示直接标签 chip 与“· 继承”chip。Rust 测试覆盖 `group-tag/shared/root-tag` 顺序与直接标签不变；Widget 覆盖两种 chip。197 项 Flutter 测试、workspace/clippy、macOS Release 构建通过。
+- 分组标签编辑/按标签筛选、KeePassXC 来源完整 KDF/凭据矩阵仍缺；A-03 不勾选。
+
 ## 2026-10-27：列表方向键导航（B-06j）
 
 - 非文本焦点下 `↑/↓` 在条目列表移动选择并加载详情；`EditableText` 聚焦时不拦截方向键。Widget 测试覆盖上/下切换。196 项 Flutter 测试、macOS Release 构建通过。

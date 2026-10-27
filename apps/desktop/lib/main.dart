@@ -176,7 +176,10 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   List<Map<String, dynamic>> workspaceAttachments = [];
   List<Map<String, dynamic>> workspaceAddedAttachments = [];
   final Set<String> workspaceRemovedAttachments = {};
-  List<String> selectedTags = [], workspaceTags = [], workspaceInitialTags = [];
+  List<String> selectedTags = [],
+      selectedInheritedTags = [],
+      workspaceTags = [],
+      workspaceInitialTags = [];
   bool workspaceOpen = false, workspaceLoading = false;
   bool workspaceSaving = false, workspaceStaged = false;
   bool workspaceCreating = false;
@@ -410,6 +413,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     selectedRecycled = false;
     selectedEntryGroup = null;
     selectedTags = [];
+    selectedInheritedTags = [];
     fields = [];
     revealed.clear();
     for (final timer in revealTimers.values) {
@@ -1515,6 +1519,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         selectedRecycled = location?['recycled'] == true;
         selectedEntryGroup = location?['group'] as String?;
         selectedTags = (detail['tags'] as List?)?.cast<String>() ?? [];
+        selectedInheritedTags =
+            (detail['inheritedTags'] as List?)?.cast<String>() ?? [];
       });
       if (id != null) unawaited(recordRecentEntry(id));
       if (!selectedRecycled &&
@@ -4471,6 +4477,32 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                 ],
               ],
             ),
+            if (selectedTags.isNotEmpty ||
+                selectedInheritedTags.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  for (final tag in selectedTags)
+                    Chip(
+                      key: Key('tag-$tag'),
+                      label: Text(tag),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  for (final tag in selectedInheritedTags)
+                    Chip(
+                      key: Key('inherited-tag-$tag'),
+                      avatar: const Icon(Icons.subdirectory_arrow_right, size: 16),
+                      label: Text('$tag · 继承'),
+                      visualDensity: VisualDensity.compact,
+                      side: BorderSide(
+                        color: Theme.of(context).colorScheme.outline,
+                      ),
+                    ),
+                ],
+              ),
+            ],
             const SizedBox(height: 8),
             const Text('查看的字段会在 30 秒后隐藏'),
             const SizedBox(height: 24),

@@ -135,6 +135,8 @@ pub struct EntryDetail {
     pub id: String,
     pub fields: Vec<EntryField>,
     pub tags: Vec<String>,
+    /// Tags inherited from ancestor groups; never written back to the entry.
+    pub inherited_tags: Vec<String>,
     pub location: Option<EntryLocation>,
 }
 #[derive(Serialize)]

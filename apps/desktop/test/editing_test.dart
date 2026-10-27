@@ -47,6 +47,7 @@ class SyntheticCore {
   final List<String> stagedAttachmentTokens = [];
   int appliedAttachments = 0;
   List<String> entryTags = [];
+  List<String> inheritedTags = [];
   int fieldEdits = 0;
   Completer<Object?>? generationCompletion;
   bool entryRecycled = false, entryDeleted = false;
@@ -432,6 +433,7 @@ class SyntheticCore {
         return jsonEncode({
           'epoch': 1,
           'tags': entryTags,
+          'inheritedTags': inheritedTags,
           'location': {
             'group': entryRecycled ? 'bin' : null,
             'recycled': entryRecycled,
@@ -4096,6 +4098,17 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
     expect(find.text('Synthetic title'), findsWidgets);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('detail distinguishes direct and inherited tags', (tester) async {
+    final core = SyntheticCore()
+      ..entryTags = ['direct']
+      ..inheritedTags = ['group'];
+    await prepare(tester, core);
+    expect(find.byKey(const Key('tag-direct')), findsOneWidget);
+    expect(find.byKey(const Key('inherited-tag-group')), findsOneWidget);
+    expect(find.text('group · 继承'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }
