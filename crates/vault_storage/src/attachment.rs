@@ -103,7 +103,7 @@ impl AttachmentExport for AttachmentFile<'_> {
             let target = fs::statat(self.directory, self.name, AtFlags::SYMLINK_NOFOLLOW)?;
             if target.st_dev != staged.st_dev
                 || target.st_ino != staged.st_ino
-                || target.st_size != bytes.len() as _
+                || target.st_size != bytes.len() as i64
             {
                 return Err(io::Error::other("export target changed"));
             }
