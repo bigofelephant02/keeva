@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：发布元数据与风险披露草案（G-02c）
+
+- Release 元数据：bundle `dev.keeplune.desktop`、版本 0.1.0 (15)、arm64、ad-hoc 签名、Sandbox + 用户选择文件/bookmark、无网络。新增 `release-notes-0.1.0.md`，明确未签名/未公证、Sandbox/ENOSPC、VoiceOver、安全审计等发布前限制。
+- 未安装正式应用到 `~/Applications`；构建产物仅用于元数据核对，用后清理。G-02 仍缺人工 GUI、Sandbox/ENOSPC、VoiceOver、签名公证与正式审计。
+
 ## 2026-10-27：高对比主题实机截图（B-06h）
 
 - 隔离 Release 强制高对比主题打开合成库：搜索框 2 px 高对比描边、次要文字加深、三栏/TOTP 无溢出；截图 `target/b06-high-contrast.png`。该验证强制主题，不等同于 macOS 辅助功能 increase contrast 开关；真实 VoiceOver/键盘焦点链/旧入口清理仍未完成。
