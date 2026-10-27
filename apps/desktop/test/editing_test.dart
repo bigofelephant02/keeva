@@ -2379,6 +2379,82 @@ void main() {
     expect(find.byKey(const Key('workspace-save')), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+  testWidgets('group move draft enters safe conflict recovery', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..conflictSave = true;
+    core.groupItems.add({
+      'id': 'work',
+      'parent': 'root',
+      'name': 'Work',
+      'depth': 1,
+      'entries': 0,
+    });
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('workspace-group')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('workspace-group-work')));
+    await tester.tap(find.byKey(const Key('workspace-group-apply')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('workspace-Title')),
+      'Synthetic conflicting move',
+    );
+    await tester.tap(find.byKey(const Key('workspace-save')));
+    await tester.pumpAndSettle();
+    expect(find.text('密码库文件已改变'), findsOneWidget);
+    expect(core.dirty, isTrue);
+    expect(core.fieldEdits, 1);
+    expect(core.editedGroup, 'work');
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('workspace-save')), findsNothing);
+    expect(find.textContaining('· 未保存'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets('lock revokes a group move edit before its save', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..editCompletion = Completer<Object?>();
+    core.groupItems.add({
+      'id': 'work',
+      'parent': 'root',
+      'name': 'Work',
+      'depth': 1,
+      'entries': 0,
+    });
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('workspace-group')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('workspace-group-work')));
+    await tester.tap(find.byKey(const Key('workspace-group-apply')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('workspace-Title')),
+      'Synthetic late move',
+    );
+    await tester.tap(find.byKey(const Key('workspace-save')));
+    await tester.pump();
+    expect(core.fieldEdits, 1);
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+          coreChannel.name,
+          const StandardMethodCodec().encodeMethodCall(
+            const MethodCall('locked'),
+          ),
+          (_) {},
+        );
+    await tester.pump();
+    core.editCompletion!.complete({'dirty': true, 'authorized': true});
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('workspace-save')), findsNothing);
+    expect(core.saves, 0);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
   testWidgets('workspace adds a protected custom field in the same edit', (
     tester,
   ) async {
