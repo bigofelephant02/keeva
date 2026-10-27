@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：发布验证入口（G-02d）
+
+- 新增 `scripts/verify_release.py`：快速档串行执行 cargo fmt --check、workspace tests、Flutter analyze/test、发布证据索引；`--full` 追加 clippy all-features 与 Foundation；JSON 结果写 `target/release-verification.json`。快速档通过。
+- 该入口不替代人工 GUI/Sandbox/VoiceOver/签名公证；G-02 不勾选。
+
 ## 2026-10-27：生物识别决策（F-04）
 
 - V1 明确不启用 Touch ID 快速解锁：没有 Keychain/Secure Enclave 主密钥包装、失败锁定/降级/撤销与安全评审；设置只显示设备能力与未启用说明，不调用 evaluatePolicy、不存生物识别密钥。新增 `biometric-decision.md`，列出启用前门槛。
