@@ -835,6 +835,53 @@ pub unsafe extern "C" fn kl_entries_page(
     })
 }
 
+/// # Safety
+/// Same output contract as kl_entries_page; tag is bounded UTF-8 metadata.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_entries_by_tag(
+    host_handle: u64,
+    token: KlSessionToken,
+    tag: *const u8,
+    tag_len: usize,
+    offset: u64,
+    limit: u32,
+    buffer: *mut u8,
+    capacity: usize,
+    out_len: *mut usize,
+) -> u32 {
+    guard(|| unsafe {
+        if out_len.is_null() {
+            return Err(Status::InvalidArgument);
+        }
+        out_len.write(0);
+        if buffer.is_null() && capacity != 0 {
+            return Err(Status::InvalidArgument);
+        }
+        let tag = std::str::from_utf8(bytes(tag, tag_len, 128)?)
+            .map_err(|_| Status::InvalidArgument)?;
+        let page = host(host_handle)?
+            .entries_by_tag(
+                SessionToken {
+                    handle: token.handle,
+                    epoch: token.epoch,
+                },
+                tag,
+                offset,
+                limit,
+            )
+            .map_err(Status::from)?;
+        let json = serde_json::to_vec(&page).map_err(|_| Status::Internal)?;
+        out_len.write(json.len());
+        if capacity < json.len() {
+            return Err(Status::BufferTooSmall);
+        }
+        if !json.is_empty() {
+            std::ptr::copy_nonoverlapping(json.as_ptr(), buffer, json.len());
+        }
+        Ok(())
+    })
+}
+
 #[repr(C)]
 #[derive(Default, Debug, Clone, Copy)]
 pub struct KlHostCursor {

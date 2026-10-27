@@ -502,6 +502,14 @@ impl VaultDocument for KdbxDocument {
         Ok(tags)
     }
 
+    fn entries_by_tag(
+        &self,
+        tag: &str,
+        offset: u64,
+        limit: u32,
+    ) -> Result<(u64, Vec<vault_domain::EntrySummary>), CoreError> {
+        structure::entries_by_tag(self, tag, offset, limit)
+    }
     fn entry_tags(&self, id: &str) -> Result<Vec<String>, CoreError> {
         let entry = self.selected_entry(id)?;
         if entry.tags.len() > 64 {
@@ -682,6 +690,9 @@ mod tests {
             vec!["group-tag", "shared", "root-tag"]
         );
         assert_eq!(document.entry_tags(&entry_id).unwrap(), vec!["direct"]);
+        assert_eq!(document.entries_by_tag("direct", 0, 10).unwrap().0, 1);
+        assert_eq!(document.entries_by_tag("shared", 0, 10).unwrap().0, 1);
+        assert_eq!(document.entries_by_tag("missing", 0, 10).unwrap().0, 0);
     }
 
     #[test]

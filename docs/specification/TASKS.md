@@ -45,7 +45,8 @@
 - [x] **A-03f** 80 层分组修改：Native/Swift 通过真实 `move_group`/`rename_group` staged mutation 重命名第 80 层分组，加密恢复后保存；KeePassXC 重开逐层核对 81 个分组节点，只有最深组名改变，源文件字节不变。证据：`foundation/harness/deep_group_smoke.swift`、`scripts/verify_deep_group_edit.py`、`progress.md`。
 - [x] **A-03g** 分组标签继承呈现：`EntryDetail` 增加 `inheritedTags`，Kdbx 沿父链收集分组标签、按最近祖先优先去重、不写回条目；详情以普通 chip 显示直接标签、以“· 继承”chip 显示继承标签。Rust 测试覆盖祖先顺序/去重/直接标签不变；Widget 覆盖两种 chip。证据：`vault_domain`、`vault_kdbx`、`main.dart`、`editing_test.dart`。
 - [x] **A-03h** 分组标签编辑：`RenameGroup` 增加可选 `tags`，分组对话框可编辑“分组标签（逗号分隔）”，与重命名同一次 staged mutation/save；`GroupSummary` 返回 tags。`verify_deep_group_edit.py` 在 80 层库写入 `deep-tag/group-tag`，KeePassXC 重开确认分组标签；Widget 测试覆盖提交参数。证据：`structure.rs`、`local.rs`、`main.dart`、`verify_deep_group_edit.py`。
-- [ ] **A-03** 补全独立客户端 fixture 矩阵：深层分组、Protected 字段、附件、历史、TOTP、回收站、标签、未知扩展按项列明现有覆盖与缺口；逐项 Rust 读取、修改、加密写入、KeePassXC 再读，并报告原样保留或明确拒写。矩阵、跨客户端编辑、80 层修改、标签继承呈现与分组标签编辑已完成；仍缺按标签筛选、独立来源与产品操作同一 fixture，以及 KeePassXC 来源的完整 KDF/凭据矩阵。
+- [x] **A-03i** 按标签筛选：新增 `kl_entries_by_tag`/Host 查询，匹配条目直接标签或任意祖先分组标签，分页返回同一 EntrySummary；侧栏“按标签筛选”对话框输入标签，筛选时清空分组以确保全库。Rust 测试覆盖直接/继承/无匹配；Widget 覆盖查询与状态。证据：`structure.rs`、`lib.rs`、`keeplune.h`、`main.dart`。
+- [ ] **A-03** 补全独立客户端 fixture 矩阵：深层分组、Protected 字段、附件、历史、TOTP、回收站、标签、未知扩展按项列明现有覆盖与缺口；逐项 Rust 读取、修改、加密写入、KeePassXC 再读，并报告原样保留或明确拒写。矩阵、跨客户端编辑、80 层修改、标签继承/编辑/筛选已完成；仍缺独立来源与产品操作同一 fixture，以及 KeePassXC 来源的完整 KDF/凭据矩阵。
 - [x] **A-04a** 复验正式 Native/Swift 合成字段编辑与安全保存：24 组算法/凭据组合、KeePassXC 与独立 KeePass 引擎重开、编辑候选与恢复封套各 48 个故障点。真实 App Sandbox/GUI 与完整 F2 放行仍缺。证据：`progress.md` 最新记录。
 - [ ] **A-04** 完成 KDBX 4.1 写入准入、F2 独立客户端互操作和故障恢复门槛；未达到前不增加真实用户库覆盖写入路径。涵盖权限、空间不足、崩溃/掉电模拟与未知元数据。
 - [ ] **A-05** 建立规格指定的类型化 FRB 合同并迁移一个完整垂直切片；保持 Rust 为业务状态源，验证 lock/shutdown 后 epoch 撤销。

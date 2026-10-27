@@ -198,6 +198,14 @@ pub trait VaultDocument: Send {
     fn field_value(&self, _id: &str, _field: &str) -> Result<String, CoreError> {
         Err(CoreError::UnsupportedFormat)
     }
+    fn entries_by_tag(
+        &self,
+        _tag: &str,
+        _offset: u64,
+        _limit: u32,
+    ) -> Result<(u64, Vec<vault_domain::EntrySummary>), CoreError> {
+        Err(CoreError::UnsupportedFormat)
+    }
     fn search(
         &self,
         _query: &str,
@@ -961,6 +969,18 @@ impl CoreHost {
                 value: model.history_value(id, index, field)?,
             })
         })
+    }
+    pub fn entries_by_tag(
+        &self,
+        token: SessionToken,
+        tag: &str,
+        offset: u64,
+        limit: u32,
+    ) -> Result<(u64, Vec<vault_domain::EntrySummary>), CoreError> {
+        if tag.is_empty() || tag.len() > 128 {
+            return Err(CoreError::InvalidArgument);
+        }
+        self.query_document(token, |model, _| model.entries_by_tag(tag, offset, limit))
     }
     pub fn entry_detail(
         &self,

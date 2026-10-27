@@ -60,7 +60,7 @@ class SyntheticCore {
   bool uncertainCreation = false;
   Map<dynamic, dynamic>? creationArguments, unlockArguments;
   Completer<Object?>? creationCompletion;
-  String? lastGroup;
+  String? lastGroup, lastTag;
   Map? lastMutation;
   final List<Map<String, dynamic>> groupItems = [
     {
@@ -367,6 +367,19 @@ class SyntheticCore {
                   },
                 ]
               : created,
+        });
+      case 'tagPage':
+        lastTag = args['tag'] as String;
+        return jsonEncode({
+          'epoch': 1,
+          'total': 1,
+          'entries': [
+            {
+              'id': 'synthetic-id',
+              'title': 'Synthetic title',
+              'username': 'Synthetic user',
+            },
+          ],
         });
       case 'page':
         return jsonEncode({
@@ -4124,6 +4137,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(core.lastMutation?['kind'], 'rename_group');
     expect(core.lastMutation?['tags'], ['GroupTag', 'Other']);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('tag filter queries entries by tag', (tester) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('tag-filter')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('tag-filter-input')),
+      'GroupTag',
+    );
+    await tester.tap(find.byKey(const Key('tag-filter-apply')));
+    await tester.pumpAndSettle();
+    expect(core.lastTag, 'GroupTag');
+    expect(find.text('标签：GroupTag'), findsOneWidget);
+    expect(find.text('Synthetic title'), findsWidgets);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

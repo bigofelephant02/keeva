@@ -1526,6 +1526,22 @@ class CoreBridge {
             work(result) {
                 try self.json { kl_entries_search(self.host, KlSessionToken(handle: handle, epoch: epoch), nil, 0, offset, 100, $0, $1, $2) }
             }
+        case "tagPage":
+            guard let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
+                  let offset = args["offset"] as? UInt64, let tag = args["tag"] as? String,
+                  !tag.isEmpty, tag.utf8.count <= 128 else {
+                result(FlutterError(code: "invalid", message: "标签筛选无效", details: nil)); return
+            }
+            let tagBytes = Array(tag.utf8)
+            work(result) {
+                try self.json { out, capacity, length in
+                    tagBytes.withUnsafeBufferPointer { value in
+                        kl_entries_by_tag(self.host, KlSessionToken(handle: handle, epoch: epoch),
+                                          value.baseAddress, value.count, offset, 100,
+                                          out, capacity, length)
+                    }
+                }
+            }
         case "writeStatus":
             guard let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64 else {
                 result(FlutterError(code: "invalid", message: "参数无效", details: nil)); return

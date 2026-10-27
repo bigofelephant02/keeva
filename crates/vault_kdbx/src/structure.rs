@@ -61,6 +61,43 @@ pub(super) fn groups(
     }
     Ok((total, result))
 }
+pub(super) fn entries_by_tag(
+    document: &KdbxDocument,
+    tag: &str,
+    offset: u64,
+    limit: u32,
+) -> Result<(u64, Vec<EntrySummary>), CoreError> {
+    let mut total = 0;
+    let mut entries = Vec::new();
+    for id in &document.order {
+        let entry = document.database.entry(*id).ok_or(CoreError::Internal)?;
+        let mut matched = entry.tags.iter().any(|value| value == tag);
+        if !matched {
+            let mut current = Some(entry.parent().id());
+            while let Some(group_id) = current {
+                let group = document.database.group(group_id).ok_or(CoreError::Internal)?;
+                if group.tags.iter().any(|value| value == tag) {
+                    matched = true;
+                    break;
+                }
+                current = group.parent().map(|parent| parent.id());
+            }
+        }
+        if !matched {
+            continue;
+        }
+        if total >= offset && entries.len() < limit as usize {
+            entries.push(EntrySummary {
+                id: id.uuid().to_string(),
+                title: summary_field(entry.fields.get(fields::TITLE)),
+                username: summary_field(entry.fields.get(fields::USERNAME)),
+            });
+        }
+        total += 1;
+    }
+    Ok((total, entries))
+}
+
 pub(super) fn page(
     document: &KdbxDocument,
     id: &str,

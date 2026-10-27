@@ -197,6 +197,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   List<Map<String, dynamic>> entries = [], fields = [];
   final Set<String> favoriteIDs = {};
   bool favoritesOnly = false;
+  String? tagFilter;
   List<String> recentEntryIDs = [];
   bool recentOnly = false;
   bool batchSelecting = false;
@@ -441,6 +442,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     selectedGroup = null;
     favoriteIDs.clear();
     favoritesOnly = false;
+    tagFilter = null;
     recentEntryIDs = [];
     recentOnly = false;
     batchSelecting = false;
@@ -1348,6 +1350,51 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     );
   }
 
+  Future<void> filterByTag() async {
+    final controller = TextEditingController(text: tagFilter ?? '');
+    final tag = await showDialog<String>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        key: const Key('tag-filter-dialog'),
+        title: const Text('按标签筛选'),
+        content: TextField(
+          key: const Key('tag-filter-input'),
+          controller: controller,
+          autofocus: true,
+          autofillHints: null,
+          enableIMEPersonalizedLearning: false,
+          decoration: const InputDecoration(
+            labelText: '标签',
+            border: OutlineInputBorder(),
+          ),
+          onSubmitted: (value) => Navigator.pop(dialog, value.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            key: const Key('tag-filter-apply'),
+            onPressed: () => Navigator.pop(dialog, controller.text.trim()),
+            child: const Text('筛选'),
+          ),
+        ],
+      ),
+    );
+    Future<void>.delayed(const Duration(milliseconds: 400), controller.dispose);
+    if (!mounted || tag == null) return;
+    setState(() {
+      tagFilter = tag.isEmpty ? null : tag;
+      selectedGroup = null;
+      favoritesOnly = false;
+      recentOnly = false;
+      filter.clear();
+      clearSelection();
+    });
+    await page(0);
+  }
+
   Future<void> loadFavorites() async {
     if (token == null) return;
     try {
@@ -1420,12 +1467,17 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     try {
       final raw = await coreChannel.invokeMethod<String>(
         query.isEmpty
-            ? (selectedGroup == null ? 'page' : 'groupPage')
+            ? (tagFilter != null
+                  ? 'tagPage'
+                  : selectedGroup == null
+                  ? 'page'
+                  : 'groupPage')
             : 'search',
         {
           ...current,
           'offset': next,
           'query': query,
+          if (tagFilter != null) 'tag': tagFilter,
           if (selectedGroup != null) 'group': selectedGroup,
         },
       );
@@ -1454,6 +1506,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
 
   void searchChanged(String _) {
     searchTimer?.cancel();
+    if (tagFilter != null) tagFilter = null;
     searchRequest++;
     setState(() {
       entries = [];
@@ -3439,6 +3492,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       selectedGroup = id;
       favoritesOnly = false;
       recentOnly = false;
+      tagFilter = null;
       filter.clear();
       clearSelection();
       narrowPane = 1;
@@ -5157,6 +5211,23 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                     });
                                                     await page(0);
                                                   },
+                                          ),
+                                          ListTile(
+                                            key: const Key('tag-filter'),
+                                            contentPadding: EdgeInsets.zero,
+                                            selected: tagFilter != null,
+                                            leading: const Icon(
+                                              Icons.label_outline,
+                                            ),
+                                            title: Text(
+                                              tagFilter == null
+                                                  ? '按标签筛选'
+                                                  : '标签：$tagFilter',
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                            onTap: busy || editing
+                                                ? null
+                                                : filterByTag,
                                           ),
                                           Expanded(
                                             child: ListView(
