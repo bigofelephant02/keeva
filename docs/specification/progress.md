@@ -2,6 +2,12 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：Native 备份恢复实机验证
+
+- 新增 `restore_smoke.swift` + `verify_restore.py`：两个不同合成 KDBX（当前库/待恢复备份），通过 `kl_backup_create` 建立规范备份，解锁当前库后调用 `NativeLocalWriteBinding.restoreBackup`。验证恢复后的 `rust.kdbx` 字节与备份完全一致、原 `input.kdbx` 不变、KeePassXC 独立重开成功、`backups/` 中存在恢复前 `-h-` 高风险快照、旧 session/source 已被锁定。
+- 运行：`KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml' python3 scripts/verify_restore.py`，通过。该结果证明 Native/Swift 文件替换与快照路径，不覆盖 App Sandbox、外部冲突、恢复后自动重开或故障注入。
+- E-01 剩余：恢复后自动重开/重新授权、冲突/损坏/空间不足故障矩阵、真实 Sandbox 与备份信息 UI；未完成。
+
 ## 2026-10-27：备份恢复闭环（实现切片）
 
 - 新增 `kl_local_restore_backup`：定位并读取备份 → 用备份密码验证 → 为当前文件创建高风险快照 → 通过 AuthorizedFileProvider 以观测版本为 expected 原子替换 → 锁全部会话/source。密码错误、备份损坏、外部改变或备份写入失败都会在替换前中止。
