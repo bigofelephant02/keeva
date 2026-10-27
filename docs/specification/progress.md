@@ -2,6 +2,12 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：TOTP 编辑的独立客户端验证
+
+- 扩展 `edit_synthetic_fixture`/`verify_edit_move.py`：在同一次字段+分组编辑中加入 `otp` URI 并标记 `protected:true`。KeePassXC 2.7.12 独立重开确认 URI 精确值、`ProtectInMemory=True`、六个编辑字段、父组移动、历史 2→3、标签/附件/图标保持，源文件不变。
+- 运行：`KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml' python3 scripts/verify_edit_move.py --totp`，通过。该切片只验证存储与保护位，不验证 KeePassXC 的验证码计算或界面展示（后者已有 RFC/领域/Widget 证据）。
+- C-06 剩余：附件同草稿、字段排序、新建标签独立客户端核对；仍未完成。
+
 ## 2026-10-27：新建条目标签与标签对话框
 
 - `create_entry` mutation 增加有界 `tags`；Native JSON 用 `#[serde(default)]` 保持旧输入兼容，结构 staging 在创建条目时写入标签。Flutter 标签编辑从内联表单改为对话框（`workspace-tags`），同时服务新建与编辑，避免标签区挤占密码生成器和备注；标签变更仍进入撤销快照并由一次 save 持久化。

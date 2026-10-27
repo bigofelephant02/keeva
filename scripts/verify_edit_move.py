@@ -59,6 +59,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cli", default=XC)
     parser.add_argument("--tags", action="store_true", help="also replace entry tags in the same edit")
+    parser.add_argument("--totp", action="store_true", help="also add a protected otp URI in the same edit")
     args = parser.parse_args()
     cli = args.cli
     cargo = shlex.split(os.environ.get("KEEPLUNE_CARGO_ARGS", ""))
@@ -89,7 +90,7 @@ def main():
         before_pool = xc_attachments(source, before_xml, auth, secret, work)
         checked([str(ROOT / "target/release/examples/edit_synthetic_fixture"), str(work),
                  "password",
-                 "--staged-fields-group-tags" if args.tags else "--staged-fields-group"],
+                 "--staged-fields-group-tags" if args.tags else "--staged-fields-group-totp" if args.totp else "--staged-fields-group"],
                 stage="product-shaped field edit plus group move")
         output = work / "rust-edited.kdbx"
         after_xml = xc_export(XC, output, auth, secret)
@@ -102,9 +103,13 @@ def main():
             "Notes": "合成修改\n第二行",
             "Synthetic edit custom": "SYNTHETIC_EDITED_CUSTOM",
         }
+        if args.totp:
+            expected["otp"] = "otpauth://totp/Synthetic:edit?secret=JBSWY3DPEHPK3PXP&algorithm=SHA256&digits=8&period=30"
         for name, value in expected.items():
             if after["fields"].get(name) != value:
                 raise RuntimeError("edited field missing after independent reopen: " + name)
+        if args.totp and after["protected"].get("otp") != "True":
+            raise RuntimeError("TOTP field was not stored protected")
         if after["path"] != [""]:
             raise RuntimeError("edited entry did not move to the root group")
         if before["path"] == after["path"]:

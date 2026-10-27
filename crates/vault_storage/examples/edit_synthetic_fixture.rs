@@ -113,7 +113,12 @@ mod unix {
         let with_tags = args
             .get(3)
             .is_some_and(|v| v == "--staged-fields-group-tags");
-        let group_move = with_tags || args.get(3).is_some_and(|v| v == "--staged-fields-group");
+        let with_totp = args
+            .get(3)
+            .is_some_and(|v| v == "--staged-fields-group-totp");
+        let group_move = with_tags
+            || with_totp
+            || args.get(3).is_some_and(|v| v == "--staged-fields-group");
         let authorized_directory =
             recoverable || args.get(3).is_some_and(|v| v == "--authorized-directory");
         let staged_fields = authorized_directory
@@ -227,7 +232,7 @@ mod unix {
         let plan = if staged_fields {
             #[cfg(feature = "local-write")]
             {
-                let changes = [
+                let mut changes: Vec<_> = [
                     ("Title", "SYNTHETIC_EDITED_TITLE"),
                     ("UserName", "SYNTHETIC_EDITED_USERNAME"),
                     ("Password", "SYNTHETIC_EDITED_PASSWORD"),
@@ -235,12 +240,22 @@ mod unix {
                     ("Notes", "合成修改\n第二行"),
                     ("Synthetic edit custom", "SYNTHETIC_EDITED_CUSTOM"),
                 ]
+                .into_iter()
                 .map(|(name, value)| vault_domain::FieldEdit {
                     name: name.into(),
                     value: value.into(),
                     protected: (name == "Synthetic edit custom").then_some(true),
                     remove: false,
-                });
+                })
+                .collect();
+                if with_totp {
+                    changes.push(vault_domain::FieldEdit {
+                        name: "otp".into(),
+                        value: "otpauth://totp/Synthetic:edit?secret=JBSWY3DPEHPK3PXP&algorithm=SHA256&digits=8&period=30".into(),
+                        protected: Some(true),
+                        remove: false,
+                    });
+                }
                 if recoverable {
                     #[cfg(feature = "recovery-store")]
                     {
