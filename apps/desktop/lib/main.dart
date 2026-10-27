@@ -1330,6 +1330,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         nameController = TextEditingController(text: field ?? '');
     editorController = controller;
     editorNameController = nameController;
+    bool conflictAfterEditor = false;
     try {
       if (field != null) {
         final raw = await coreChannel.invokeMethod<String>('field', {
@@ -1346,7 +1347,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       bool applying = false,
           generating = false,
           concealed = field == null || protected || field == 'Password',
-          protectNew = true;
+          protectNew = true,
+          staged = false;
       String? problem;
       final route = DialogRoute<void>(
         context: context,
@@ -1379,7 +1381,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                             decoration: const InputDecoration(
                               label: ExcludeSemantics(child: Text('字段名称')),
                             ),
-                            enabled: !applying && !generating,
+                            enabled: !applying && !generating && !staged,
                           ),
                         ),
                       Semantics(
@@ -1399,7 +1401,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                             obscureText: concealed,
                             maxLines: concealed ? 1 : 5,
                             minLines: concealed ? 1 : 2,
-                            enabled: !applying && !generating,
+                            enabled: !applying && !generating && !staged,
                             onChanged: (_) {},
                             decoration: InputDecoration(
                               label: ExcludeSemantics(child: Text('内容')),
@@ -1423,7 +1425,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                       if (field == 'Password')
                         PasswordGenerator(
                           generate: generatePassword,
-                          enabled: !applying,
+                          enabled: !applying && !staged,
                           onBusyChanged: (value) {
                             if (context.mounted &&
                                 (ModalRoute.of(context)?.isCurrent ?? false))
@@ -1440,7 +1442,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                         CheckboxListTile(
                           title: const Text('保护此字段'),
                           value: protectNew,
-                          onChanged: applying
+                          onChanged: applying || staged
                               ? null
                               : (value) => update(() {
                                   protectNew = value ?? true;
@@ -1458,14 +1460,14 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
               actions: [
                 TextButton(
                   onPressed: applying ? null : () => Navigator.pop(context),
-                  child: const Text('取消'),
+                  child: Text(staged ? '保留修改并关闭' : '取消'),
                 ),
                 FilledButton(
                   key: const Key('apply-edit'),
                   onPressed: applying || generating
                       ? null
                       : () async {
-                          if (nameController.text.isEmpty) {
+                          if (!staged && nameController.text.isEmpty) {
                             update(() {
                               problem = '请输入字段名称';
                             });
@@ -1476,41 +1478,77 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                             problem = null;
                           });
                           try {
-                            final result = await coreChannel
-                                .invokeMapMethod<String, dynamic>('edit', {
-                                  ...current,
-                                  'id': id,
-                                  'fields': jsonEncode([
-                                    {
-                                      'name': nameController.text,
-                                      'value': controller.text,
-                                      'protected': field == null
-                                          ? protectNew
-                                          : null,
-                                    },
-                                  ]),
-                                });
+                            if (!staged) {
+                              final result = await coreChannel
+                                  .invokeMapMethod<String, dynamic>('edit', {
+                                    ...current,
+                                    'id': id,
+                                    'fields': jsonEncode([
+                                      {
+                                        'name': nameController.text,
+                                        'value': controller.text,
+                                        'protected': field == null
+                                            ? protectNew
+                                            : null,
+                                      },
+                                    ]),
+                                  });
+                              if (!mounted ||
+                                  started != operation ||
+                                  !context.mounted)
+                                return;
+                              staged = true;
+                              setState(() => dirty = result?['dirty'] == true);
+                            }
+                            final saved = await coreChannel
+                                .invokeMapMethod<String, dynamic>(
+                                  'save',
+                                  current,
+                                );
                             if (!mounted ||
                                 started != operation ||
                                 !context.mounted)
                               return;
+                            if (saved?['dirty'] != false) {
+                              throw PlatformException(
+                                code: 'save_pending',
+                                message: '尚未确认写入磁盘，请重试保存',
+                              );
+                            }
                             setState(() {
-                              dirty = result?['dirty'] == true;
+                              dirty = false;
                               clearSelection();
                             });
                             controller.clear();
                             Navigator.pop(context);
                           } on PlatformException catch (e) {
+                            if (e.code == 'core_10' &&
+                                staged &&
+                                mounted &&
+                                started == operation &&
+                                context.mounted) {
+                              conflictAfterEditor = true;
+                              Navigator.pop(context);
+                              return;
+                            }
                             if (mounted &&
                                 started == operation &&
                                 context.mounted)
                               update(() {
-                                problem = e.message ?? '无法应用修改，请重试';
+                                problem = staged
+                                    ? '修改已安全保留，但尚未写入密码库。${e.message ?? '请重试保存'}'
+                                    : e.message ?? '无法应用修改，请重试';
                                 applying = false;
                               });
                           }
                         },
-                  child: Text(applying ? '正在保留修改…' : '应用修改'),
+                  child: Text(
+                    applying
+                        ? (staged ? '正在写入密码库…' : '正在保留修改…')
+                        : staged
+                        ? '重试保存'
+                        : '保存',
+                  ),
                 ),
               ],
             ),
@@ -1538,6 +1576,9 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       } else {
         editing = false;
       }
+    }
+    if (conflictAfterEditor && mounted && started == operation) {
+      await resolveSaveConflict(started);
     }
   }
 
@@ -1950,7 +1991,11 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     );
     if (group != null) controllers.first.text = group['name'] as String;
     structureControllers = controllers;
-    bool saving = false, generating = false, hidden = true, staged = false;
+    bool saving = false,
+        generating = false,
+        hidden = true,
+        staged = false,
+        conflictAfterEditor = false;
     String? dialogError;
     final route = DialogRoute<bool>(
       context: context,
@@ -2141,6 +2186,15 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                           }
                           Navigator.pop(dialog, true);
                         } on PlatformException catch (e) {
+                          if (e.code == 'core_10' &&
+                              staged &&
+                              mounted &&
+                              started == operation &&
+                              dialog.mounted) {
+                            conflictAfterEditor = true;
+                            Navigator.pop(dialog, true);
+                            return;
+                          }
                           if (mounted && started == operation && dialog.mounted)
                             update(() {
                               saving = false;
@@ -2184,6 +2238,9 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       } else {
         editing = false;
       }
+    }
+    if (conflictAfterEditor && mounted && started == operation) {
+      await resolveSaveConflict(started);
     }
   }
 

@@ -521,6 +521,17 @@ Future<void> apply(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> stageGroup(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('new-group')));
+  await tester.pumpAndSettle();
+  await tester.enterText(
+    find.byKey(const Key('new-name')),
+    'Synthetic pending group',
+  );
+  await tester.tap(find.byKey(const Key('apply-create')));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('deep KDBX groups stay reachable through disclosure', (
     tester,
@@ -587,8 +598,7 @@ void main() {
     (tester) async {
       final core = SyntheticCore()..savedCopyHandoffFailed = true;
       await prepare(tester, core);
-      await startEdit(tester);
-      await apply(tester);
+      await stageGroup(tester);
       await chooseSaveAs(tester);
       expect(find.text('打开已保存副本'), findsOneWidget);
       expect(find.text('Synthetic title'), findsNothing);
@@ -819,8 +829,7 @@ void main() {
   );
   Future<void> conflict(WidgetTester tester, SyntheticCore core) async {
     await prepare(tester, core);
-    await startEdit(tester);
-    await apply(tester);
+    await stageGroup(tester);
     core.conflictSave = true;
     await tester.tap(find.byKey(const Key('save')));
     await tester.pumpAndSettle();
@@ -924,8 +933,7 @@ void main() {
     (tester) async {
       final core = SyntheticCore();
       await prepare(tester, core);
-      await startEdit(tester);
-      await apply(tester);
+      await stageGroup(tester);
       core.conflictSave = true;
       await tester.tap(find.byKey(const Key('open')));
       await tester.pumpAndSettle();
@@ -950,8 +958,7 @@ void main() {
     (tester) async {
       final core = SyntheticCore();
       await prepare(tester, core);
-      await startEdit(tester);
-      await apply(tester);
+      await stageGroup(tester);
       await chooseSaveAs(tester);
       expect(core.saveAsCalls, 1);
       expect(core.saves, 0);
@@ -973,8 +980,7 @@ void main() {
     (tester) async {
       final core = SyntheticCore()..cancelSaveAsPanel = true;
       await prepare(tester, core);
-      await startEdit(tester);
-      await apply(tester);
+      await stageGroup(tester);
       await chooseSaveAs(tester);
       expect(core.dirty, isTrue);
       expect(find.text('Synthetic Vault · 未保存'), findsOneWidget);
@@ -988,8 +994,7 @@ void main() {
     (tester) async {
       final core = SyntheticCore()..uncertainSaveAs = true;
       await prepare(tester, core);
-      await startEdit(tester);
-      await apply(tester);
+      await stageGroup(tester);
       await chooseSaveAs(tester);
       expect(find.text('检查另存结果'), findsOneWidget);
       expect(core.dirty, isTrue);
@@ -1012,8 +1017,7 @@ void main() {
     (tester) async {
       final core = SyntheticCore()..uncertainSaveAs = true;
       await prepare(tester, core);
-      await startEdit(tester);
-      await apply(tester);
+      await stageGroup(tester);
       await chooseSaveAs(tester);
       await tester.tap(find.text('取消另存'));
       await tester.pumpAndSettle();
@@ -1566,8 +1570,7 @@ void main() {
         'name': 'Synthetic recent.kdbx',
       });
     await prepare(tester, core);
-    await startEdit(tester);
-    await apply(tester);
+    await stageGroup(tester);
     await tester.tap(find.byKey(const Key('recent-vaults')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Synthetic recent.kdbx'));
@@ -2165,20 +2168,62 @@ void main() {
       expect(core.historyReads, 0);
     },
   );
-  testWidgets('durable edit shows unsaved, explicit save clears it', (
+  testWidgets('field edit writes to disk before closing the editor', (
     tester,
   ) async {
     final core = SyntheticCore();
     await prepare(tester, core);
     await startEdit(tester);
     await apply(tester);
-    expect(core.dirty, isTrue);
-    expect(find.textContaining('· 未保存'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('save')));
-    await tester.pumpAndSettle();
     expect(core.saves, 1);
+    expect(core.dirty, isFalse);
     expect(find.textContaining('· 未保存'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets('failed field save retries without editing twice', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..failSave = true;
+    await prepare(tester, core);
+    await startEdit(tester);
+    await apply(tester);
+    expect(core.saves, 1);
+    expect(core.dirty, isTrue);
+    expect(find.textContaining('尚未写入密码库'), findsOneWidget);
+    expect(find.byKey(const Key('field-editor')), findsOneWidget);
+    core.failSave = false;
+    await apply(tester);
+    expect(core.saves, 2);
+    expect(core.dirty, isFalse);
+    expect(find.byKey(const Key('field-editor')), findsNothing);
+  });
+  testWidgets('field editor waits for confirmed disk save', (tester) async {
+    final core = SyntheticCore()..saveCompletion = Completer<Object?>();
+    await prepare(tester, core);
+    await startEdit(tester);
+    await tester.tap(find.byKey(const Key('apply-edit')));
+    await tester.pump();
+    expect(core.saves, 1);
+    expect(core.dirty, isTrue);
+    expect(find.byKey(const Key('field-editor')), findsOneWidget);
+    core.saveCompletion!.complete(null);
+    await tester.pumpAndSettle();
+    expect(core.dirty, isFalse);
+    expect(find.byKey(const Key('field-editor')), findsNothing);
+  });
+  testWidgets('field save conflict enters recovery without overwriting', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..conflictSave = true;
+    await prepare(tester, core);
+    await startEdit(tester);
+    await apply(tester);
+    expect(find.text('密码库文件已改变'), findsOneWidget);
+    expect(core.dirty, isTrue);
+    expect(core.saves, 1);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('· 未保存'), findsOneWidget);
   });
   testWidgets('failed edit keeps input and retry can accept it', (
     tester,
@@ -2198,7 +2243,8 @@ void main() {
     );
     core.failEdit = false;
     await apply(tester);
-    expect(core.dirty, isTrue);
+    expect(core.dirty, isFalse);
+    expect(core.saves, 1);
     await tester.pumpWidget(const SizedBox.shrink());
   });
   testWidgets(
@@ -2208,10 +2254,10 @@ void main() {
       await prepare(tester, core);
       await startEdit(tester);
       await apply(tester);
-      await tester.tap(find.byKey(const Key('save')));
-      await tester.pumpAndSettle();
-      expect(find.text('保存失败，请重试'), findsOneWidget);
+      expect(find.textContaining('尚未写入密码库'), findsOneWidget);
       expect(core.dirty, isTrue);
+      await tester.tap(find.text('保留修改并关闭'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('open')));
       await tester.pumpAndSettle();
       expect(find.text('保存对密码库的修改？'), findsOneWidget);
@@ -2226,8 +2272,7 @@ void main() {
   ) async {
     final core = SyntheticCore()..notifyRevocation = true;
     await prepare(tester, core);
-    await startEdit(tester);
-    await apply(tester);
+    await stageGroup(tester);
     await tester.tap(find.byKey(const Key('open')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('放弃修改'));
@@ -2274,8 +2319,7 @@ void main() {
   testWidgets('save choice completes before switching vault', (tester) async {
     final core = SyntheticCore();
     await prepare(tester, core);
-    await startEdit(tester);
-    await apply(tester);
+    await stageGroup(tester);
     await tester.tap(find.byKey(const Key('open')));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, '保存'));
@@ -2362,6 +2406,27 @@ void main() {
       expect(find.textContaining('· 未保存'), findsNothing);
     },
   );
+  testWidgets('new entry save conflict opens copy or reload recovery', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..conflictSave = true;
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('new-entry')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('new-Title')),
+      'Synthetic conflicting entry',
+    );
+    await tester.tap(find.byKey(const Key('apply-create')));
+    await tester.pumpAndSettle();
+    expect(core.mutations, 1);
+    expect(core.saves, 1);
+    expect(core.dirty, isTrue);
+    expect(find.text('密码库文件已改变'), findsOneWidget);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('· 未保存'), findsOneWidget);
+  });
   testWidgets('canceling a new entry draft never starts a disk write', (
     tester,
   ) async {
