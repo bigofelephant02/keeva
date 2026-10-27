@@ -1,0 +1,246 @@
+import 'package:flutter/material.dart';
+
+import 'password_generator.dart';
+import 'secure_input.dart';
+
+class EntryDraftField {
+  EntryDraftField(this.name, this.protected, String value)
+    : original = value,
+      controller = TextEditingController(text: value);
+
+  final String name;
+  final bool protected;
+  final String original;
+  final TextEditingController controller;
+  bool visible = false;
+
+  bool get changed => controller.text != original;
+
+  void dispose() {
+    controller.clear();
+    controller.dispose();
+  }
+}
+
+class EntryWorkspace extends StatefulWidget {
+  const EntryWorkspace({
+    super.key,
+    required this.fields,
+    required this.saving,
+    required this.staged,
+    required this.error,
+    required this.onSave,
+    required this.onCancel,
+    required this.generatePassword,
+  });
+
+  final List<EntryDraftField> fields;
+  final bool saving;
+  final bool staged;
+  final String? error;
+  final VoidCallback onSave;
+  final VoidCallback onCancel;
+  final Future<String?> Function(Map<String, dynamic>) generatePassword;
+
+  @override
+  State<EntryWorkspace> createState() => _EntryWorkspaceState();
+}
+
+class _EntryWorkspaceState extends State<EntryWorkspace> {
+  static const standard = {'Title', 'UserName', 'Password', 'URL', 'Notes'};
+  bool generating = false;
+
+  String label(String name) =>
+      const {
+        'Title': '标题',
+        'UserName': '用户名',
+        'Password': '密码',
+        'URL': '网址',
+        'Notes': '备注',
+      }[name] ??
+      name;
+
+  Widget fieldRow(EntryDraftField field, bool wide) {
+    final hidden = field.protected && !field.visible;
+    final input = Semantics(
+      label: label(field.name),
+      child: protectedTextField(
+        TextField(
+          key: Key('workspace-${field.name}'),
+          controller: field.controller,
+          enabled: !widget.saving && !widget.staged && !generating,
+          obscureText: hidden,
+          maxLines: hidden
+              ? 1
+              : field.name == 'Notes'
+              ? 5
+              : 1,
+          minLines: hidden
+              ? 1
+              : field.name == 'Notes'
+              ? 3
+              : 1,
+          autofillHints: null,
+          enableIMEPersonalizedLearning: false,
+          enableSuggestions: false,
+          autocorrect: false,
+          smartDashesType: SmartDashesType.disabled,
+          smartQuotesType: SmartQuotesType.disabled,
+          spellCheckConfiguration: const SpellCheckConfiguration.disabled(),
+          decoration: InputDecoration(
+            border: const OutlineInputBorder(),
+            suffixIcon: field.protected ? const SizedBox(width: 48) : null,
+          ),
+          onChanged: (_) => setState(() {}),
+        ),
+        visibilityControl: field.protected
+            ? IconButton(
+                tooltip: hidden
+                    ? '显示${label(field.name)}'
+                    : '隐藏${label(field.name)}',
+                onPressed: () => setState(() => field.visible = !field.visible),
+                icon: Icon(
+                  hidden
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                ),
+              )
+            : null,
+      ),
+    );
+    if (!wide) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [Text(label(field.name)), const SizedBox(height: 6), input],
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 132,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: Text(label(field.name)),
+            ),
+          ),
+          Expanded(child: input),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 640;
+        final login = widget.fields.where(
+          (f) => standard.contains(f.name) && f.name != 'Notes',
+        );
+        final notes = widget.fields.where((f) => f.name == 'Notes');
+        final custom = widget.fields.where((f) => !standard.contains(f.name));
+        final password = widget.fields.where((f) => f.name == 'Password');
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '编辑条目',
+                          style: Theme.of(context).textTheme.headlineSmall,
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: widget.saving ? null : widget.onCancel,
+                        child: Text(widget.staged ? '保留修改并关闭' : '取消'),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton.icon(
+                        key: const Key('workspace-save'),
+                        onPressed: widget.saving || generating
+                            ? null
+                            : widget.onSave,
+                        icon: const Icon(Icons.save_outlined),
+                        label: Text(
+                          widget.saving
+                              ? '正在保存…'
+                              : widget.staged
+                              ? '重试保存'
+                              : '保存',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.all(24),
+                    children: [
+                      Text(
+                        '登录信息',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 16),
+                      for (final field in login) fieldRow(field, wide),
+                      if (password.isNotEmpty)
+                        PasswordGenerator(
+                          generate: widget.generatePassword,
+                          enabled: !widget.saving && !widget.staged,
+                          onBusyChanged: (value) {
+                            if (mounted) setState(() => generating = value);
+                          },
+                          onGenerated: (value) => setState(() {
+                            password.first.controller.text = value;
+                            password.first.visible = false;
+                          }),
+                        ),
+                      if (custom.isNotEmpty) ...[
+                        const SizedBox(height: 24),
+                        Text(
+                          '自定义字段',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 16),
+                        for (final field in custom) fieldRow(field, wide),
+                      ],
+                      if (notes.isNotEmpty) ...[
+                        const SizedBox(height: 24),
+                        Text(
+                          '备注',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 16),
+                        for (final field in notes) fieldRow(field, wide),
+                      ],
+                      if (widget.error != null) ...[
+                        const SizedBox(height: 16),
+                        Text(
+                          widget.error!,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

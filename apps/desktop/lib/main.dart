@@ -16,6 +16,7 @@ import 'help_dialog.dart';
 import 'recovery_picker.dart';
 import 'protected_clipboard.dart';
 import 'secure_input.dart';
+import 'entry_workspace.dart';
 
 const coreChannel = MethodChannel('dev.keeplune/core');
 void main() {
@@ -124,6 +125,10 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   String? reportedInterfaceState;
   TextEditingController? editorController, editorNameController;
   BuildContext? editorContext;
+  List<EntryDraftField> workspaceFields = [];
+  bool workspaceOpen = false, workspaceLoading = false;
+  bool workspaceSaving = false, workspaceStaged = false;
+  String? workspaceError;
   bool busy = false, syncing = false, usePassword = true, loadingDetail = false;
   int operation = 0,
       offset = 0,
@@ -288,6 +293,10 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     protectedClipboard.invalidate();
     protectedClipboard.onFailure = null;
+    for (final field in workspaceFields) {
+      field.dispose();
+    }
+    workspaceFields = [];
     password.dispose();
     filter.dispose();
     searchFocus.dispose();
@@ -322,6 +331,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   }
 
   void clearView() {
+    retireWorkspace();
     protectedClipboard.invalidate();
     unawaited(protectedClipboard.refresh());
     editorController?.clear();
@@ -985,6 +995,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   }
 
   void dismissEditor() {
+    retireWorkspace();
     for (final controller in structureControllers) {
       controller.clear();
     }
@@ -994,6 +1005,214 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     final dialog = editorContext;
     if (dialog != null && dialog.mounted) Navigator.of(dialog).pop();
     editorContext = null;
+  }
+
+  void retireWorkspace() {
+    if (!workspaceOpen && workspaceFields.isEmpty) return;
+    final retired = workspaceFields;
+    for (final field in retired) {
+      field.controller.clear();
+    }
+    workspaceFields = [];
+    workspaceOpen = false;
+    workspaceLoading = false;
+    workspaceSaving = false;
+    workspaceStaged = false;
+    workspaceError = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final field in retired) {
+        field.dispose();
+      }
+    });
+  }
+
+  Future<void> openEntryWorkspace() async {
+    final current = token, id = selected, started = operation;
+    if (current == null ||
+        id == null ||
+        busy ||
+        editing ||
+        leaving ||
+        selectedRecycled ||
+        token?['editable'] != true)
+      return;
+    if (!authorized) {
+      await authorize();
+      if (!mounted || started != operation || !authorized) return;
+    }
+    final metadata = List<Map<String, dynamic>>.from(fields);
+    setState(() {
+      editing = true;
+      workspaceOpen = true;
+      workspaceLoading = true;
+      workspaceError = null;
+    });
+    final loaded = <EntryDraftField>[];
+    try {
+      for (final field in metadata) {
+        final fieldName = field['name'] as String;
+        final raw = await coreChannel.invokeMethod<String>('field', {
+          ...current,
+          'id': id,
+          'field': fieldName,
+        });
+        if (!mounted || started != operation || !workspaceOpen || raw == null) {
+          return;
+        }
+        final payload = jsonDecode(raw) as Map<String, dynamic>;
+        if (payload['epoch'] != current['epoch'] ||
+            (payload['revision'] != null &&
+                payload['revision'] != detailRevision)) {
+          throw PlatformException(code: 'stale', message: '条目已改变，请重新打开编辑器');
+        }
+        loaded.add(
+          EntryDraftField(
+            fieldName,
+            field['protected'] == true,
+            payload['value'] as String,
+          ),
+        );
+      }
+      if (!mounted || started != operation || !workspaceOpen) return;
+      setState(() {
+        workspaceFields = loaded;
+        workspaceLoading = false;
+      });
+    } on PlatformException catch (e) {
+      if (mounted && started == operation) {
+        setState(() {
+          workspaceOpen = false;
+          workspaceLoading = false;
+          editing = false;
+          failure(e);
+        });
+      }
+    } finally {
+      if (!identical(workspaceFields, loaded)) {
+        for (final field in loaded) {
+          field.dispose();
+        }
+      }
+    }
+  }
+
+  Future<void> closeEntryWorkspace() async {
+    if (!workspaceOpen || workspaceSaving) return;
+    final started = operation;
+    if (!workspaceStaged && workspaceFields.any((field) => field.changed)) {
+      final discard = await showDialog<bool>(
+        context: context,
+        builder: (dialog) {
+          editorContext = dialog;
+          return AlertDialog(
+            title: const Text('放弃未保存的草稿？'),
+            content: const Text('输入的修改尚未写入密码库。'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialog, false),
+                child: const Text('继续编辑'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialog, true),
+                child: const Text('放弃草稿'),
+              ),
+            ],
+          );
+        },
+      );
+      editorContext = null;
+      if (!mounted || started != operation || discard != true) return;
+    }
+    setState(() {
+      retireWorkspace();
+      editing = false;
+    });
+  }
+
+  Future<void> saveEntryWorkspace() async {
+    final current = token, id = selected, started = operation;
+    if (!workspaceOpen ||
+        workspaceSaving ||
+        workspaceLoading ||
+        current == null ||
+        id == null)
+      return;
+    final changed = workspaceFields.where((field) => field.changed).toList();
+    if (!workspaceStaged && changed.isEmpty) {
+      await closeEntryWorkspace();
+      return;
+    }
+    if (!workspaceStaged &&
+        workspaceFields.any(
+          (field) =>
+              field.name == 'Title' && field.controller.text.trim().isEmpty,
+        )) {
+      setState(() => workspaceError = '请输入标题');
+      return;
+    }
+    setState(() {
+      workspaceSaving = true;
+      workspaceError = null;
+    });
+    try {
+      if (!workspaceStaged) {
+        final result = await coreChannel.invokeMapMethod<String, dynamic>(
+          'edit',
+          {
+            ...current,
+            'id': id,
+            'fields': jsonEncode([
+              for (final field in changed)
+                {
+                  'name': field.name,
+                  'value': field.controller.text,
+                  'protected': null,
+                },
+            ]),
+          },
+        );
+        if (!mounted || started != operation || !workspaceOpen) return;
+        setState(() {
+          workspaceStaged = true;
+          dirty = result?['dirty'] == true;
+        });
+      }
+      final saved = await coreChannel.invokeMapMethod<String, dynamic>(
+        'save',
+        current,
+      );
+      if (!mounted || started != operation || !workspaceOpen) return;
+      if (saved?['dirty'] != false) {
+        throw PlatformException(
+          code: 'save_pending',
+          message: '尚未确认写入磁盘，请重试保存',
+        );
+      }
+      setState(() {
+        retireWorkspace();
+        editing = false;
+        dirty = false;
+        clearSelection();
+      });
+      await page(0);
+      if (mounted && started == operation) await selectEntry({'id': id});
+    } on PlatformException catch (e) {
+      if (!mounted || started != operation || !workspaceOpen) return;
+      if (e.code == 'core_10' && workspaceStaged) {
+        setState(() {
+          retireWorkspace();
+          editing = false;
+        });
+        await resolveSaveConflict(started);
+      } else {
+        setState(() {
+          workspaceSaving = false;
+          workspaceError = workspaceStaged
+              ? '修改已保留，但尚未写入密码库。${e.message ?? '请重试保存'}'
+              : e.message ?? '无法保留修改，请重试';
+        });
+      }
+    }
   }
 
   Future<void> refreshEditingState() async {
@@ -2995,6 +3214,15 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                   ),
                 if (token?['editable'] == true)
                   TextButton.icon(
+                    key: const Key('edit-entry-workspace'),
+                    onPressed: busy || editing || selectedRecycled
+                        ? null
+                        : openEntryWorkspace,
+                    icon: const Icon(Icons.edit_note_outlined),
+                    label: const Text('编辑条目'),
+                  ),
+                if (token?['editable'] == true)
+                  TextButton.icon(
                     onPressed: busy ? null : () => editField(null),
                     icon: const Icon(Icons.add),
                     label: const Text('添加字段'),
@@ -3160,7 +3388,11 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
           unawaited(saveAs());
         },
         const SingleActivator(LogicalKeyboardKey.keyS, meta: true): () {
-          if (!editing && !leaving) unawaited(save());
+          if (workspaceOpen) {
+            unawaited(saveEntryWorkspace());
+          } else if (!editing && !leaving) {
+            unawaited(save());
+          }
         },
         const SingleActivator(LogicalKeyboardKey.keyO, meta: true): () {
           if (!busy) unawaited(open());
@@ -3359,6 +3591,23 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                 child: unlocked
                     ? LayoutBuilder(
                         builder: (context, constraints) {
+                          if (workspaceOpen) {
+                            return workspaceLoading
+                                ? const Center(
+                                    child: CircularProgressIndicator(),
+                                  )
+                                : EntryWorkspace(
+                                    fields: workspaceFields,
+                                    saving: workspaceSaving,
+                                    staged: workspaceStaged,
+                                    error: workspaceError,
+                                    onSave: () =>
+                                        unawaited(saveEntryWorkspace()),
+                                    onCancel: () =>
+                                        unawaited(closeEntryWorkspace()),
+                                    generatePassword: generatePassword,
+                                  );
+                          }
                           final width = constraints.maxWidth;
                           final wide = width >= 1120;
                           final medium = width >= 820 && !wide;

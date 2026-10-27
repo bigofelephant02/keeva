@@ -43,6 +43,7 @@ class SyntheticCore {
   int generations = 0;
   Map? generationOptions;
   String? editedFields;
+  int fieldEdits = 0;
   Completer<Object?>? generationCompletion;
   bool entryRecycled = false, entryDeleted = false;
   Completer<Object?>? mutationCompletion;
@@ -412,6 +413,7 @@ class SyntheticCore {
               : 'synthetic-secret',
         });
       case 'edit':
+        fieldEdits++;
         editedFields = args['fields'] as String;
         if (failEdit)
           throw PlatformException(code: 'storage', message: '无法保留修改，请重试');
@@ -2176,9 +2178,148 @@ void main() {
     await startEdit(tester);
     await apply(tester);
     expect(core.saves, 1);
+    expect(core.fieldEdits, 1);
     expect(core.dirty, isFalse);
     expect(find.textContaining('· 未保存'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets('wide workspace commits two fields in one edit and one save', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    expect(find.text('登录信息'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const Key('workspace-Title')),
+      'Synthetic revised title',
+    );
+    await tester.enterText(
+      find.byKey(const Key('workspace-Password')),
+      'synthetic-revised-password',
+    );
+    expect(core.editedFields, isNull);
+    expect(core.saves, 0);
+    await tester.tap(find.byKey(const Key('workspace-save')));
+    await tester.pumpAndSettle();
+    final edits = jsonDecode(core.editedFields!) as List;
+    expect(edits.map((e) => e['name']).toSet(), {'Title', 'Password'});
+    expect(core.saves, 1);
+    expect(core.dirty, isFalse);
+    expect(find.byKey(const Key('workspace-save')), findsNothing);
+  });
+  testWidgets('workspace keeps its draft across minimum window resize', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('workspace-Title')),
+      'Synthetic resized draft',
+    );
+    tester.view.physicalSize = const Size(700, 600);
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('workspace-Title')))
+          .controller!
+          .text,
+      'Synthetic resized draft',
+    );
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byKey(const Key('workspace-save')));
+    await tester.pumpAndSettle();
+    expect(core.saves, 1);
+    expect(core.dirty, isFalse);
+  });
+  testWidgets('canceling workspace draft never writes', (tester) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('workspace-Title')),
+      'Synthetic discarded title',
+    );
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(find.text('放弃未保存的草稿？'), findsOneWidget);
+    await tester.tap(find.text('放弃草稿'));
+    await tester.pumpAndSettle();
+    expect(core.editedFields, isNull);
+    expect(core.saves, 0);
+    expect(core.dirty, isFalse);
+  });
+  testWidgets('workspace save failure retries without a second edit', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..failSave = true;
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('workspace-Title')),
+      'Synthetic pending workspace',
+    );
+    await tester.tap(find.byKey(const Key('workspace-save')));
+    await tester.pumpAndSettle();
+    expect(core.saves, 1);
+    expect(core.dirty, isTrue);
+    expect(find.textContaining('尚未写入密码库'), findsOneWidget);
+    core.failSave = false;
+    await tester.tap(find.byKey(const Key('workspace-save')));
+    await tester.pumpAndSettle();
+    expect(core.saves, 2);
+    expect(core.fieldEdits, 1);
+    expect(core.dirty, isFalse);
+    expect(find.byKey(const Key('workspace-save')), findsNothing);
+  });
+  testWidgets('workspace conflict enters safe recovery', (tester) async {
+    final core = SyntheticCore()..conflictSave = true;
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('workspace-Title')),
+      'Synthetic conflicting workspace',
+    );
+    await tester.tap(find.byKey(const Key('workspace-save')));
+    await tester.pumpAndSettle();
+    expect(find.text('密码库文件已改变'), findsOneWidget);
+    expect(core.dirty, isTrue);
+    expect(core.fieldEdits, 1);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('· 未保存'), findsOneWidget);
+  });
+  testWidgets('lock revokes a workspace save in flight', (tester) async {
+    final core = SyntheticCore()..saveCompletion = Completer<Object?>();
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('workspace-Title')),
+      'Synthetic late workspace',
+    );
+    await tester.tap(find.byKey(const Key('workspace-save')));
+    await tester.pump();
+    expect(core.saves, 1);
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+          coreChannel.name,
+          const StandardMethodCodec().encodeMethodCall(
+            const MethodCall('locked'),
+          ),
+          (_) {},
+        );
+    await tester.pump();
+    core.saveCompletion!.complete(null);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('workspace-save')), findsNothing);
+    expect(find.byKey(const Key('new-entry')), findsNothing);
   });
   testWidgets('failed field save retries without editing twice', (
     tester,
