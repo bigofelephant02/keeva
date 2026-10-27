@@ -4169,6 +4169,7 @@ void main() {
     await tester.pumpAndSettle();
     final node = tester.getSemantics(find.text('请输入标题'));
     expect(
+      // ignore: deprecated_member_use
       node.getSemanticsData().hasFlag(SemanticsFlag.isLiveRegion),
       isTrue,
     );

@@ -18,6 +18,7 @@ import 'protected_clipboard.dart';
 import 'secure_input.dart';
 import 'entry_workspace.dart';
 import 'entry_templates.dart';
+import 'bridge/host_state.dart';
 import 'keelune_theme.dart';
 
 const coreChannel = MethodChannel('dev.keeplune/core');
@@ -474,13 +475,13 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     try {
       final raw = await coreChannel.invokeMethod<String>('snapshot');
       if (!mounted || started != operation || raw == null) return;
-      final snapshot = jsonDecode(raw) as Map<String, dynamic>;
-      final valid = (snapshot['sessions'] as List).any(
-        (s) =>
-            s['handle'] == token?['handle'] &&
-            s['epoch'] == token?['epoch'] &&
-            s['unlocked'] == true,
-      );
+      final snapshot = BridgeHostState.parse(jsonDecode(raw));
+      final valid =
+          snapshot != null &&
+          snapshot.contains(
+            handle: token?['handle'] as int,
+            epoch: token?['epoch'] as int,
+          );
       if (!valid) {
         dismissEditor();
         setState(() {

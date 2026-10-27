@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-28：类型化只读 HostState（A-05a）
+
+- 新增 `bridge/host_state.dart`：严格解析 generation/sessions/handle/epoch/unlocked，`synchronize` 用它判断当前会话是否仍存在；畸形/缺字段拒绝。仍为 MethodChannel，不是 FRB；`A-05` 不勾选。201 项 Flutter 测试通过。
+- 该切片为后续 FRB 迁移建立可测试的 Dart 边界。
+
 ## 2026-10-28：Release 归档与清单（G-02f）
 
 - 新增 `scripts/build_release_artifact.py`：构建 Release、`ditto` 归档、记录版本 0.1.0 (15)、bundle `dev.keeplune.desktop`、SHA-256、ad-hoc 签名、Sandbox。归档 `target/release-artifacts/Keeplune-0.1.0-15.zip` 13,508,438 B，`codesign --verify --strict --deep` 通过，SHA-256 `f3dfdbfd…`；未安装正式应用、未提交产物。
