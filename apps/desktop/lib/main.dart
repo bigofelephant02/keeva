@@ -160,6 +160,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   bool workspaceCreating = false;
   EntryTemplate workspaceTemplate = EntryTemplate.login;
   String? workspaceGroup;
+  String? workspaceInitialGroup;
   String? workspaceError;
   bool busy = false, syncing = false, usePassword = true, loadingDetail = false;
   int operation = 0,
@@ -1065,6 +1066,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     workspaceCreating = false;
     workspaceTemplate = EntryTemplate.login;
     workspaceGroup = null;
+    workspaceInitialGroup = null;
     workspaceError = null;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       for (final field in retired) {
@@ -1162,6 +1164,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
           .toList();
       workspaceCreating = true;
       workspaceGroup = selectedGroup;
+      workspaceInitialGroup = selectedGroup;
       workspaceOpen = true;
       workspaceLoading = false;
       workspaceError = null;
@@ -1220,10 +1223,150 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     });
   }
 
+  Future<void> chooseWorkspaceGroup() async {
+    final started = operation;
+    if (!workspaceOpen ||
+        !workspaceCreating ||
+        workspaceSaving ||
+        workspaceStaged)
+      return;
+    String? destination = workspaceGroup;
+    String? dialogError;
+    final byId = {
+      for (final item in groups)
+        if (item['id'] is String) item['id'] as String: item,
+    };
+    String pathFor(Map<String, dynamic> group) {
+      final names = <String>[];
+      final visited = <String>{};
+      Map<String, dynamic>? current = group;
+      while (current != null && names.length < 256) {
+        final id = current['id'] as String?;
+        if (id == null || !visited.add(id)) break;
+        if (current['parent'] == null) {
+          names.insert(0, '密码库根目录');
+        } else {
+          names.insert(0, current['name'] as String);
+        }
+        current = byId[current['parent']];
+      }
+      return names.join(' › ');
+    }
+
+    final accepted = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialog) {
+        editorContext = dialog;
+        return StatefulBuilder(
+          builder: (dialog, update) => AlertDialog(
+            title: const Text('选择分组'),
+            content: SizedBox(
+              width: 440,
+              height: 360,
+              child: Column(
+                children: [
+                  Expanded(
+                    child: ListView(
+                      children: [
+                        ListTile(
+                          key: const Key('workspace-group-root'),
+                          title: const Text('密码库根目录'),
+                          leading: const Icon(Icons.folder_outlined),
+                          selected: destination == null,
+                          trailing: destination == null
+                              ? const Icon(Icons.check)
+                              : null,
+                          onTap: () => update(() => destination = null),
+                        ),
+                        for (final group in groups)
+                          if (group['parent'] != null &&
+                              group['recycled'] != true &&
+                              group['recycle_bin'] != true)
+                            Tooltip(
+                              message: pathFor(group),
+                              child: ListTile(
+                                key: Key('workspace-group-${group['id']}'),
+                                title: Text(
+                                  group['name'] as String,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                subtitle: Text(
+                                  pathFor(group),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                leading: const Icon(Icons.folder_outlined),
+                                selected: destination == group['id'],
+                                trailing: destination == group['id']
+                                    ? const Icon(Icons.check)
+                                    : null,
+                                onTap: () => update(
+                                  () => destination = group['id'] as String,
+                                ),
+                              ),
+                            ),
+                        if (groups.length < groupTotal)
+                          TextButton(
+                            onPressed: () async {
+                              final before = groups.length;
+                              await loadGroups(more: true);
+                              if (dialog.mounted && started == operation) {
+                                update(() {
+                                  for (final item in groups) {
+                                    if (item['id'] is String)
+                                      byId[item['id'] as String] = item;
+                                  }
+                                  if (groups.length == before) {
+                                    dialogError = '无法加载更多分组，请重试';
+                                  } else {
+                                    dialogError = null;
+                                  }
+                                });
+                              }
+                            },
+                            child: const Text('更多分组'),
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (dialogError != null)
+                    Text(
+                      dialogError!,
+                      style: TextStyle(
+                        color: Theme.of(dialog).colorScheme.error,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialog, false),
+                child: const Text('取消'),
+              ),
+              FilledButton(
+                key: const Key('workspace-group-apply'),
+                onPressed: () => Navigator.pop(dialog, true),
+                child: const Text('选择'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    editorContext = null;
+    if (accepted == true && mounted && started == operation && workspaceOpen) {
+      setState(() => workspaceGroup = destination);
+    }
+  }
+
   Future<void> closeEntryWorkspace() async {
     if (!workspaceOpen || workspaceSaving) return;
     final started = operation;
-    if (!workspaceStaged && workspaceFields.any((field) => field.changed)) {
+    if (!workspaceStaged &&
+        (workspaceFields.any((field) => field.changed) ||
+            workspaceGroup != workspaceInitialGroup)) {
       final discard = await showDialog<bool>(
         context: context,
         builder: (dialog) {
@@ -3785,6 +3928,22 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                     template: workspaceTemplate,
                                     onTemplateSelected: selectWorkspaceTemplate,
                                     generatePassword: generatePassword,
+                                    groupName: workspaceGroup == null
+                                        ? '密码库根目录'
+                                        : groups
+                                                  .where(
+                                                    (group) =>
+                                                        group['id'] ==
+                                                        workspaceGroup,
+                                                  )
+                                                  .map(
+                                                    (group) =>
+                                                        group['name'] as String,
+                                                  )
+                                                  .firstOrNull ??
+                                              '当前分组',
+                                    onChooseGroup: () =>
+                                        unawaited(chooseWorkspaceGroup()),
                                   );
                           }
                           final width = constraints.maxWidth;

@@ -2610,6 +2610,39 @@ void main() {
     expect(find.textContaining('· 未保存'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+  testWidgets('new entry chooses a destination group in the same save', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    core.groupItems.add({
+      'id': 'work',
+      'parent': 'root',
+      'name': 'Work',
+      'depth': 1,
+      'entries': 0,
+    });
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('new-entry')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('workspace-group')));
+    await tester.pumpAndSettle();
+    expect(find.text('密码库根目录 › Work'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('workspace-group-work')));
+    await tester.tap(find.byKey(const Key('workspace-group-apply')));
+    await tester.pumpAndSettle();
+    expect(find.text('Work'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const Key('workspace-Title')),
+      'Grouped synthetic',
+    );
+    await tester.tap(find.byKey(const Key('workspace-save')));
+    await tester.pumpAndSettle();
+    expect(core.lastMutation?['kind'], 'create_entry');
+    expect(core.lastMutation?['group'], 'work');
+    expect(core.mutations, 1);
+    expect(core.saves, 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
   testWidgets('new entry saves a custom field with the same transaction', (
     tester,
   ) async {

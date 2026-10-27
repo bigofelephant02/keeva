@@ -41,6 +41,8 @@ class EntryWorkspace extends StatefulWidget {
     required this.template,
     required this.onTemplateSelected,
     required this.generatePassword,
+    required this.groupName,
+    required this.onChooseGroup,
   });
 
   final List<EntryDraftField> fields;
@@ -54,6 +56,8 @@ class EntryWorkspace extends StatefulWidget {
   final EntryTemplate template;
   final Future<void> Function(EntryTemplate) onTemplateSelected;
   final Future<String?> Function(Map<String, dynamic>) generatePassword;
+  final String groupName;
+  final VoidCallback onChooseGroup;
 
   @override
   State<EntryWorkspace> createState() => _EntryWorkspaceState();
@@ -247,6 +251,27 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                 EntryTemplate.server => '服务器信息',
                 _ => '自定义字段',
               };
+        final groupButton = OutlinedButton.icon(
+          key: const Key('workspace-group'),
+          onPressed: widget.saving || widget.staged
+              ? null
+              : widget.onChooseGroup,
+          icon: const Icon(Icons.folder_outlined),
+          label: Text(widget.groupName, overflow: TextOverflow.ellipsis),
+        );
+        final templatePicker = DropdownButton<EntryTemplate>(
+          key: const Key('workspace-template'),
+          value: widget.template,
+          onChanged: widget.saving || widget.staged
+              ? null
+              : (choice) {
+                  if (choice != null) widget.onTemplateSelected(choice);
+                },
+          items: [
+            for (final choice in EntryTemplate.values)
+              DropdownMenuItem(value: choice, child: Text(choice.label)),
+          ],
+        );
         return Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
@@ -303,30 +328,30 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                     padding: const EdgeInsets.all(24),
                     children: [
                       if (widget.creating) ...[
-                        Row(
-                          children: [
-                            const Text('模板'),
-                            const SizedBox(width: 24),
-                            DropdownButton<EntryTemplate>(
-                              key: const Key('workspace-template'),
-                              value: widget.template,
-                              onChanged: widget.saving || widget.staged
-                                  ? null
-                                  : (choice) {
-                                      if (choice != null) {
-                                        widget.onTemplateSelected(choice);
-                                      }
-                                    },
-                              items: [
-                                for (final choice in EntryTemplate.values)
-                                  DropdownMenuItem(
-                                    value: choice,
-                                    child: Text(choice.label),
-                                  ),
-                              ],
-                            ),
-                          ],
-                        ),
+                        if (wide)
+                          Row(
+                            children: [
+                              const SizedBox(width: 132, child: Text('分组')),
+                              Expanded(child: groupButton),
+                              const SizedBox(width: 16),
+                              const Text('模板'),
+                              const SizedBox(width: 8),
+                              templatePicker,
+                            ],
+                          )
+                        else ...[
+                          const Text('分组'),
+                          const SizedBox(height: 6),
+                          groupButton,
+                          const SizedBox(height: 16),
+                          Row(
+                            children: [
+                              const Text('模板'),
+                              const SizedBox(width: 24),
+                              templatePicker,
+                            ],
+                          ),
+                        ],
                         const SizedBox(height: 24),
                       ],
                       Text(
