@@ -565,9 +565,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                             ).toLocal().toString(),
                           ),
                           subtitle: Text(
-                            item['kind'] == 'highRisk'
-                                ? '高风险操作前 · ${item['name']}'
-                                : '每日自动 · ${item['name']}',
+                            '${item['kind'] == 'highRisk' ? '高风险操作前' : '每日自动'} · '
+                            '${_backupSize(item['bytes'])} · ${item['name']}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -589,6 +588,13 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     } finally {
       if (mounted && started == operation) setState(() => editing = false);
     }
+  }
+
+  String _backupSize(Object? value) {
+    final bytes = value is num ? value.toInt() : 0;
+    if (bytes >= 1024 * 1024) return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    if (bytes >= 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    return '$bytes 字节';
   }
 
   Future<void> verifyBackup(Map<String, dynamic> item) async {

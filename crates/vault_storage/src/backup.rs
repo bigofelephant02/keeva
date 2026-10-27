@@ -127,6 +127,15 @@ impl BackupWorkspace {
             .all(|entry| entry.unix_seconds / 86_400 != day))
     }
 
+    pub fn snapshot_size(&self, name: &str) -> Result<u64, BackupError> {
+        validate_name(name)?;
+        let metadata = fs::symlink_metadata(self.root.join(name)).map_err(|_| BackupError::Io)?;
+        if !metadata.is_file() || metadata.len() > MAX_BACKUP_BYTES as u64 {
+            return Err(BackupError::Invalid);
+        }
+        Ok(metadata.len())
+    }
+
     pub fn read_snapshot(&self, name: &str) -> Result<Vec<u8>, BackupError> {
         validate_name(name)?;
         read_bounded(&self.root.join(name), MAX_BACKUP_BYTES).map_err(|_| BackupError::Io)

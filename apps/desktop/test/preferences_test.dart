@@ -59,11 +59,13 @@ class PreferencesBackend {
           {
             'name': 'keeplune-backup-0123456789abcdef-1700000000-a-1.kdbx',
             'unixSeconds': 1700000000,
+            'bytes': 2048,
             'kind': 'automatic',
           },
           {
             'name': 'keeplune-backup-0123456789abcdef-1700000100-h-2.kdbx',
             'unixSeconds': 1700000100,
+            'bytes': 4096,
             'kind': 'highRisk',
           },
         ]);
@@ -300,6 +302,7 @@ void main() {
     expect(find.byKey(const Key('backup-list-dialog')), findsOneWidget);
     expect(find.textContaining('高风险操作前'), findsOneWidget);
     expect(find.textContaining('每日自动'), findsOneWidget);
+    expect(find.textContaining('2.0 KB'), findsOneWidget);
     await tester.tap(find.text('关闭'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('backup-list-dialog')), findsNothing);

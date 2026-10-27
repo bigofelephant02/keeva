@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：备份列表文件大小
+
+- `BackupWorkspace::snapshot_size` 校验规范文件名/普通文件/≤32 MiB，`kl_backup_list` 返回 `bytes`；Flutter 备份列表显示“每日自动/高风险 · 2.0 KB · 文件名”。ABI 测试断言 bytes 等于实际密文长度；Widget 测试覆盖大小文本。
+- `fvm flutter analyze` 无问题，179 项 Flutter 测试通过；clippy all-features 通过。外部冲突、真实 ENOSPC、GUI 自动重开与 Sandbox 仍未完成。
+
 ## 2026-10-27：恢复写失败矩阵
 
 - 扩展 restore harness 的 `read-only-vault` 模式：解锁后把当前目录设为 0500，恢复在写入阶段被拒绝；当前文件字节不变，替换前的高风险快照仍保留，目录权限恢复。wrong-password/corrupt-backup/normal 继续通过，矩阵 4/4。

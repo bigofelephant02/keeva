@@ -259,6 +259,7 @@ pub unsafe extern "C" fn kl_backup_list(
                 .filter_map(|entry| {
                     Some(serde_json::json!({
                         "name": entry.file_name().ok()?,
+                        "bytes": entry.file_name().ok().and_then(|name| workspace.snapshot_size(&name).ok()).unwrap_or(0),
                         "unixSeconds": entry.unix_seconds,
                         "kind": match entry.kind {
                             vault_application::backup::BackupKind::Automatic => "automatic",
@@ -1263,6 +1264,7 @@ mod tests {
         assert_eq!(entries.as_array().unwrap().len(), 1);
         assert_eq!(entries[0]["name"], name);
         assert_eq!(entries[0]["kind"], "highRisk");
+        assert_eq!(entries[0]["bytes"], payload.len() as u64);
         let status = unsafe {
             kl_backup_due(
                 root_bytes.as_ptr(),
