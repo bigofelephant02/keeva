@@ -245,8 +245,6 @@ void main() {
       });
       await tester.tap(find.byKey(const Key('lock')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('open')));
-      await tester.pumpAndSettle();
       await tester.tap(find.text('选择密钥文件'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('同时使用主密码'));

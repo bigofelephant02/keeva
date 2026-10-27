@@ -1083,6 +1083,23 @@ impl CoreHost {
         Ok(status)
     }
 
+    /// Lock every session while retaining source handles and their bounded
+    /// ciphertext cache. Native uses this for "lock" so the same selected file
+    /// can be unlocked again without reopening the file panel; full close uses
+    /// `lock_all`, which also removes sources.
+    pub fn lock_sessions(&self) -> Result<(), CoreError> {
+        let mut state = self.state()?;
+        state.generation = state
+            .generation
+            .checked_add(1)
+            .ok_or(CoreError::ResourceLimit)?;
+        #[cfg(any(test, feature = "dev-fixtures", feature = "local-write"))]
+        state.saves.invalidate_all();
+        state.sessions.clear();
+        state.changed()?;
+        Ok(())
+    }
+
     pub fn lock_all(&self) -> Result<(), CoreError> {
         let mut state = self.state()?;
         // Clearing handles also avoids any possibility of old clients reattaching.
@@ -1482,6 +1499,27 @@ mod tests {
             assert_eq!(host.host_snapshot(), before_late_result);
             assert_eq!(drops.load(Ordering::SeqCst), 2);
         }
+    }
+
+    #[test]
+    fn lock_sessions_keeps_the_source_for_a_same_file_unlock() {
+        let host = CoreHost::default();
+        let codec = Codec(Arc::new(AtomicUsize::new(0)));
+        let id = populated_source(&host);
+        let first = host.unlock_source(&codec, id, credentials()).unwrap();
+        host.lock_sessions().unwrap();
+        assert_eq!(host.status(first.handle), Err(CoreError::InvalidHandle));
+        assert_eq!(
+            host.unlock_source(&codec, id, credentials())
+                .and_then(|token| host.page(token, 0, 1))
+                .map(|page| page.total),
+            Ok(0)
+        );
+        host.lock_all().unwrap();
+        assert_eq!(
+            host.unlock_source(&codec, id, credentials()),
+            Err(CoreError::InvalidHandle)
+        );
     }
 
     #[test]

@@ -50,7 +50,9 @@ void main() {
     pending.complete({'handle': 1, 'epoch': 1});
     await tester.pumpAndSettle();
     expect(pages, 0);
-    expect(find.byKey(const Key('open')), findsOneWidget);
+    expect(find.byKey(const Key('unlock')), findsOneWidget);
+    expect(find.byKey(const Key('password')), findsOneWidget);
+    expect(find.text('synthetic'), findsWidgets);
     expect(find.byKey(const Key('entry-0')), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -99,7 +101,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(pages, 0);
     expect(find.byKey(const Key('write-restrictions')), findsNothing);
-    expect(find.byKey(const Key('open')), findsOneWidget);
+    expect(find.byKey(const Key('unlock')), findsOneWidget);
+    expect(find.byKey(const Key('password')), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

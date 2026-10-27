@@ -301,12 +301,16 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         return null;
       }
       if (call.method == 'locked' && mounted) {
+        final currentName = name, selection = sourceSelection;
+        final keepKeyfile = keyfile, keepUsePassword = usePassword;
         dismissEditor();
         setState(() {
           operation++;
-          sourceSelection = null;
           clearView();
-          name = null;
+          name = currentName;
+          sourceSelection = selection;
+          keyfile = keepKeyfile;
+          usePassword = keepUsePassword;
           busy = false;
         });
       }
@@ -1100,12 +1104,16 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   }
 
   Future<void> lock() async {
+    final currentName = name, selection = sourceSelection;
+    final keepKeyfile = keyfile, keepUsePassword = usePassword;
     dismissEditor();
     ++operation;
-    sourceSelection = null;
     setState(() {
       clearView();
-      name = null;
+      name = currentName;
+      sourceSelection = selection;
+      keyfile = keepKeyfile;
+      usePassword = keepUsePassword;
       busy = false;
       error = null;
     });

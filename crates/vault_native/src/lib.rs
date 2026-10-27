@@ -187,6 +187,12 @@ pub extern "C" fn kl_host_lock_all(handle: u64) -> u32 {
     guard(|| host(handle)?.lock_all().map_err(Status::from))
 }
 
+/// Lock sessions while retaining source handles for a same-file unlock.
+#[unsafe(no_mangle)]
+pub extern "C" fn kl_host_lock_sessions(handle: u64) -> u32 {
+    guard(|| host(handle)?.lock_sessions().map_err(Status::from))
+}
+
 #[repr(C)]
 #[derive(Default, Debug, Clone, Copy)]
 pub struct KlSourceReadTicket {

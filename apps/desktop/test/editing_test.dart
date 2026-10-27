@@ -831,7 +831,7 @@ void main() {
       core.recoveryPreparationCompletion!.complete(true);
       await tester.pumpAndSettle();
       expect(core.recoveryCopies + core.discards + core.unlocks, 0);
-      expect(find.byKey(const Key('password')), findsNothing);
+      expect(find.byKey(const Key('password')), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

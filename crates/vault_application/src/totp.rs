@@ -68,7 +68,11 @@ mod tests {
     }
     struct Codec;
     impl VaultCodec for Codec {
-        fn unlock(&self, encrypted: &[u8], password: &str) -> Result<Box<dyn VaultDocument>, CoreError> {
+        fn unlock(
+            &self,
+            encrypted: &[u8],
+            password: &str,
+        ) -> Result<Box<dyn VaultDocument>, CoreError> {
             if encrypted != b"synthetic" || password != "synthetic" {
                 return Err(CoreError::AuthenticationFailed);
             }

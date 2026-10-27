@@ -129,7 +129,7 @@ final class CoreBridge {
         }
         if idlePolicy.expired(at: ProcessInfo.processInfo.systemUptime, minutes: preferences.idleMinutes) { systemLock() }
     }
-    private func systemLock() { reset(); channel?.invokeMethod("locked", arguments: nil) }
+    private func systemLock() { sessionLock(); channel?.invokeMethod("locked", arguments: nil) }
 
     private func failure(_ error: Error) -> FlutterError {
         if let error = error as? NativeFieldInputFailure {
@@ -204,6 +204,31 @@ final class CoreBridge {
         workspace?.recoveryAccess.shutdown(); workspace = nil; sourceID = nil
         vaultURL = nil; readCapability = nil; readBookmark = nil; local = nil; discardChoice = nil; selectionID = nil
         _ = kl_host_lock_all(host)
+    }
+
+    // Locking hides the session but keeps the selected source, read bookmark,
+    // keyfile capability and write authorization available for a same-file
+    // unlock. Closing the library uses reset() instead.
+    private func sessionLock() {
+        generation += 1
+        clipboardContext = UUID().uuidString
+        revokeInputs()
+        channel?.invokeMethod("clipboardContextChanged", arguments: nil)
+        interfaceBlocked = false
+        detachedRecoveryName = nil; recoveryListing = [:]
+        editableToken = nil; activeSession = nil
+        displayVaultName = nil
+        pendingRecoveryCopy?.cancel(); pendingRecoveryCopy = nil
+        savingAs?.cancel(); savingAs = nil
+        saveAsLocation?.access.shutdown(); saveAsLocation = nil; savedCopyBookmark = nil
+        attachmentRead?.shutdown(); attachmentRead = nil
+        attachmentExportAccess?.shutdown(); attachmentExportAccess = nil
+        creatingRequest?.cancel(); creatingRequest = nil
+        creationKeyfile?.access.shutdown(); creationKeyfile = nil
+        creationLocation?.access.shutdown(); creationLocation = nil
+        clearClipboard()
+        local = nil; discardChoice = nil
+        _ = kl_host_lock_sessions(host)
     }
 
     private enum DeferredResult { case pending }
@@ -1149,7 +1174,7 @@ final class CoreBridge {
                 try NativeLocalWriteBinding.retireRecovery(choice.observation, access: workspace.recoveryAccess, capability: workspace.recovery)
                 return true
             }
-        case "lock": reset(); result(nil)
+        case "lock": sessionLock(); result(nil)
         case "unlock":
             guard args["selection"] as? String == selectionID else { result(FlutterError(code: "stale", message: "密码库已切换，请重试", details: nil)); return }
             guard let source = binding else {

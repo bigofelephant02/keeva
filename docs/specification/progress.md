@@ -2,6 +2,13 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：TOTP 实机验证与锁定保留当前库
+
+- 用 KeePassXC 2.7.12 把含 `otp` URI、标签、受保护字段、附件与历史的合成富 XML 独立导入为 KDBX 4.1，放入隔离应用的私有临时目录。隔离 Release 通过同一 Native/Core 路径打开并解锁，实际窗口从 520×652 切换到 1120×812，Inspector 显示 8 位验证码与“15 秒后更新”；`otp` 不再作为普通字段出现。截图 `target/visual-otp-mail.png`。
+- 修复锁定语义：此前 `lock` 调用 `reset()`/`kl_host_lock_all`，会关闭 source 并回到欢迎页。新增 Core `lock_sessions`（只清 sessions/saves，保留 source 与有界密文）和 `kl_host_lock_sessions` ABI；Native `sessionLock()` 保留读取授权、keyfile、workspace 与 selection，Flutter 保留库名、source 与密钥文件模式。真实合成库锁定后窗口回到 520×652、显示“解锁密码库 / synthetic-otp”和主密码框；再次输入主密码后无需重新选择文件即回到 1120×812，验证码刷新且出现“5 秒后更新 · 即将更新”。截图 `target/visual-v2-locked.png`、`target/visual-v2-reunlocked.png`。
+- `cargo test -p vault_application`（含新增 `lock_sessions` 重解锁测试）、`cargo test -p vault_native`、`cargo clippy --workspace --all-targets --all-features -- -D warnings`、`fvm flutter analyze --no-pub`、163 项 Flutter 测试与 macOS Release 构建通过。隔离 `.app` 用后终止、注销并删除；未触碰正式应用或真实用户库。
+- 仍缺全屏/多显示器、持续手动缩放、深色/高对比/文本缩放/VoiceOver 截图矩阵；B-06 与 G-02 保持未完成。
+
 ## 2026-10-27：TOTP Native 与 Inspector 切片
 
 - `vault_application` 新增 session-bound `entry_totp`：在同一 revision 快照内读取条目 `otp` 字段并解析，响应只含 code/digits/period/expires_in/epoch/revision；URI 和秘钥不进入响应，缺失/非法字段与锁定 token 均拒绝。Native 增加 `kl_entry_totp`（JSON <=1024 字节，URI/秘钥不出 Core，`unix_seconds=0` 用系统时钟），同步更新 C header 与 Swift `CoreBridge` 的 `totp` 通道。

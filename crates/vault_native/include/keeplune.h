@@ -109,6 +109,10 @@ uint32_t kl_abi_version(void);
 uint32_t kl_host_create(uint64_t *out_host);
 uint32_t kl_host_destroy(uint64_t host);
 uint32_t kl_host_lock_all(uint64_t host);
+/* Lock every session but retain source handles and bounded ciphertext so the
+ * same selected file can be unlocked again. Read bindings/bookmarks stay valid.
+ * Use kl_host_lock_all for a full close that also removes sources. */
+uint32_t kl_host_lock_sessions(uint64_t host);
 /* V4: non-destructive bounded lifecycle invalidation polling, UTF-8 JSON.
  * No entry fields/paths/bookmarks/credentials occur in these responses. Max 64 KiB.
  * Same buffer/probe/error contract as entries_page; no partial writes. A probe
