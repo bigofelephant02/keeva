@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 class AppPreferences {
-  final String appearance;
+  final String appearance, listDensity;
   final int idleMinutes, clipboardSeconds;
   const AppPreferences({
     this.appearance = 'system',
+    this.listDensity = 'standard',
     this.idleMinutes = 5,
     this.clipboardSeconds = 30,
   });
@@ -15,6 +16,9 @@ class AppPreferences {
     appearance: ['system', 'light', 'dark'].contains(map?['appearance'])
         ? map!['appearance'] as String
         : 'system',
+    listDensity: ['standard', 'compact'].contains(map?['listDensity'])
+        ? map!['listDensity'] as String
+        : 'standard',
     idleMinutes:
         map?['idleMinutes'] is int && idleChoices.contains(map?['idleMinutes'])
         ? map!['idleMinutes'] as int
@@ -32,15 +36,18 @@ class AppPreferences {
   };
   Map<String, dynamic> toMap() => {
     'appearance': appearance,
+    'listDensity': listDensity,
     'idleMinutes': idleMinutes,
     'clipboardSeconds': clipboardSeconds,
   };
   AppPreferences copyWith({
     String? appearance,
+    String? listDensity,
     int? idleMinutes,
     int? clipboardSeconds,
   }) => AppPreferences(
     appearance: appearance ?? this.appearance,
+    listDensity: listDensity ?? this.listDensity,
     idleMinutes: idleMinutes ?? this.idleMinutes,
     clipboardSeconds: clipboardSeconds ?? this.clipboardSeconds,
   );
@@ -109,6 +116,24 @@ class _PreferencesDialogState extends State<PreferencesDialog> {
                       if (choice != null)
                         setState(() {
                           value = value.copyWith(appearance: choice);
+                        });
+                    },
+            ),
+            const SizedBox(height: 20),
+            DropdownButtonFormField<String>(
+              key: const Key('density-preference'),
+              initialValue: value.listDensity,
+              decoration: const InputDecoration(labelText: '列表密度'),
+              items: const [
+                DropdownMenuItem(value: 'standard', child: Text('标准')),
+                DropdownMenuItem(value: 'compact', child: Text('紧凑')),
+              ],
+              onChanged: saving
+                  ? null
+                  : (choice) {
+                      if (choice != null)
+                        setState(() {
+                          value = value.copyWith(listDensity: choice);
                         });
                     },
             ),

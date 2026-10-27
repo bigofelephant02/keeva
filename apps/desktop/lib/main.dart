@@ -34,6 +34,7 @@ class KeepluneApp extends StatefulWidget {
 
 class _KeepluneAppState extends State<KeepluneApp> with WidgetsBindingObserver {
   ThemeMode appearance = ThemeMode.system;
+  String listDensity = 'standard';
   Color accent = KeepluneTheme.fallbackAccent;
   int appearanceRevision = 0;
   @override
@@ -47,7 +48,9 @@ class _KeepluneAppState extends State<KeepluneApp> with WidgetsBindingObserver {
         .then((value) {
           if (mounted && revision == appearanceRevision)
             setState(() {
-              appearance = AppPreferences.fromMap(value).themeMode;
+              final preferences = AppPreferences.fromMap(value);
+              appearance = preferences.themeMode;
+              listDensity = preferences.listDensity;
             });
         })
         .catchError((Object _) {});
@@ -74,11 +77,12 @@ class _KeepluneAppState extends State<KeepluneApp> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  void changeAppearance(ThemeMode mode) {
+  void changePreferences(AppPreferences preferences) {
     if (!mounted) return;
     setState(() {
       appearanceRevision++;
-      appearance = mode;
+      appearance = preferences.themeMode;
+      listDensity = preferences.listDensity;
     });
   }
 
@@ -92,13 +96,21 @@ class _KeepluneAppState extends State<KeepluneApp> with WidgetsBindingObserver {
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
     theme: KeepluneTheme.create(Brightness.light, accent: accent),
     darkTheme: KeepluneTheme.create(Brightness.dark, accent: accent),
-    home: VaultWindow(onAppearanceChanged: changeAppearance),
+    home: VaultWindow(
+      onPreferencesChanged: changePreferences,
+      listDensity: listDensity,
+    ),
   );
 }
 
 class VaultWindow extends StatefulWidget {
-  final ValueChanged<ThemeMode>? onAppearanceChanged;
-  const VaultWindow({super.key, this.onAppearanceChanged});
+  final ValueChanged<AppPreferences>? onPreferencesChanged;
+  final String listDensity;
+  const VaultWindow({
+    super.key,
+    this.onPreferencesChanged,
+    this.listDensity = 'standard',
+  });
   @override
   State<VaultWindow> createState() => _VaultWindowState();
 }
@@ -218,10 +230,10 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       if (call.method == 'preferencesChanged' &&
           mounted &&
           call.arguments is Map) {
-        widget.onAppearanceChanged?.call(
+        widget.onPreferencesChanged?.call(
           AppPreferences.fromMap(
             Map<String, dynamic>.from(call.arguments as Map),
-          ).themeMode,
+          ),
         );
         return null;
       }
@@ -485,7 +497,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       );
       editorContext = null;
       if (mounted && started == operation && saved != null)
-        widget.onAppearanceChanged?.call(saved.themeMode);
+        widget.onPreferencesChanged?.call(saved);
     } on PlatformException catch (e) {
       if (mounted && started == operation) setState(() => failure(e));
     } finally {
@@ -4147,6 +4159,14 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                         entries[index];
                                                     return ListTile(
                                                       key: Key('entry-$index'),
+                                                      dense:
+                                                          widget.listDensity ==
+                                                          'compact',
+                                                      minVerticalPadding:
+                                                          widget.listDensity ==
+                                                              'compact'
+                                                          ? 4
+                                                          : 12,
                                                       selected:
                                                           selected ==
                                                           entry['id'],

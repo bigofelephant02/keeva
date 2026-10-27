@@ -9,6 +9,7 @@ import 'package:keeplune/preferences_dialog.dart';
 class PreferencesBackend {
   Map<String, dynamic> preferences = {
     'appearance': 'system',
+    'listDensity': 'standard',
     'idleMinutes': 5,
     'clipboardSeconds': 30,
   };
@@ -25,6 +26,7 @@ class PreferencesBackend {
         final value = Map<String, dynamic>.from(call.arguments as Map);
         expect(value.keys.toSet(), {
           'appearance',
+          'listDensity',
           'idleMinutes',
           'clipboardSeconds',
         });
@@ -89,11 +91,13 @@ void main() {
   test('malformed preferences fall back to bounded defaults', () {
     final value = AppPreferences.fromMap({
       'appearance': true,
+      'listDensity': 'oversized',
       'idleMinutes': 2.0,
       'clipboardSeconds': false,
     });
     expect(value.toMap(), {
       'appearance': 'system',
+      'listDensity': 'standard',
       'idleMinutes': 5,
       'clipboardSeconds': 30,
     });
@@ -123,6 +127,7 @@ void main() {
       await setup(tester, backend, size: const Size(900, 640));
       await openPreferences(tester);
       await choose(tester, 'appearance-preference', '深色');
+      await choose(tester, 'density-preference', '紧凑');
       await choose(tester, 'idle-preference', '2 分钟');
       await choose(tester, 'clipboard-preference', '15 秒');
       await tester.ensureVisible(find.byKey(const Key('save-preferences')));
@@ -130,12 +135,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(backend.preferences, {
         'appearance': 'dark',
+        'listDensity': 'compact',
         'idleMinutes': 2,
         'clipboardSeconds': 15,
       });
       expect(
         tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
         ThemeMode.dark,
+      );
+      expect(
+        tester.widget<VaultWindow>(find.byType(VaultWindow)).listDensity,
+        'compact',
       );
       expect(find.byType(PreferencesDialog), findsNothing);
       expect(tester.takeException(), isNull);
@@ -179,6 +189,7 @@ void main() {
     final backend = PreferencesBackend()
       ..preferences = {
         'appearance': 'dark',
+        'listDensity': 'compact',
         'idleMinutes': 10,
         'clipboardSeconds': 60,
       };
@@ -213,6 +224,7 @@ void main() {
       await openPreferences(tester);
       backend.pending!.complete({
         'appearance': 'dark',
+        'listDensity': 'standard',
         'idleMinutes': 5,
         'clipboardSeconds': 30,
       });

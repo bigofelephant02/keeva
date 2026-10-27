@@ -3,19 +3,30 @@ import CoreFoundation
 
 struct NativeAppPreferences: Codable, Equatable, Sendable {
     enum Appearance: String, Codable, Sendable { case system, light, dark }
+    enum ListDensity: String, Codable, Sendable { case standard, compact }
     var appearance: Appearance = .system
+    var listDensity: ListDensity = .standard
     var idleMinutes: Int = 5
     var clipboardSeconds: Int = 30
     static let idleChoices = [1, 2, 5, 10, 15, 30]
     static let clipboardChoices = [15, 30, 60]
     var valid: Bool { Self.idleChoices.contains(idleMinutes) && Self.clipboardChoices.contains(clipboardSeconds) }
-    var transport: [String: Any] { ["appearance": appearance.rawValue, "idleMinutes": idleMinutes, "clipboardSeconds": clipboardSeconds] }
+    var transport: [String: Any] { ["appearance": appearance.rawValue, "listDensity": listDensity.rawValue, "idleMinutes": idleMinutes, "clipboardSeconds": clipboardSeconds] }
     init() {}
     init?(transport: [String: Any]) {
-        guard transport.count == 3, let a = transport["appearance"] as? String, let appearance = Appearance(rawValue: a),
+        guard transport.count == 4, let a = transport["appearance"] as? String, let appearance = Appearance(rawValue: a),
+              let d = transport["listDensity"] as? String, let density = ListDensity(rawValue: d),
               let idle = Self.integer(transport["idleMinutes"]), let clipboard = Self.integer(transport["clipboardSeconds"]) else { return nil }
-        self.appearance = appearance; idleMinutes = idle; clipboardSeconds = clipboard
+        self.appearance = appearance; listDensity = density; idleMinutes = idle; clipboardSeconds = clipboard
         guard valid else { return nil }
+    }
+    private enum CodingKeys: String, CodingKey { case appearance, listDensity, idleMinutes, clipboardSeconds }
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        appearance = try values.decode(Appearance.self, forKey: .appearance)
+        listDensity = try values.decodeIfPresent(ListDensity.self, forKey: .listDensity) ?? .standard
+        idleMinutes = try values.decode(Int.self, forKey: .idleMinutes)
+        clipboardSeconds = try values.decode(Int.self, forKey: .clipboardSeconds)
     }
     private static func integer(_ value: Any?) -> Int? {
         guard let n = value as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID(), n.doubleValue.isFinite,

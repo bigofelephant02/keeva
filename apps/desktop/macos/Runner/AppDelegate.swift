@@ -38,6 +38,13 @@ private struct SettingsView: View {
           Text("浅色").tag("light")
           Text("深色").tag("dark")
         }
+        Picker("列表密度", selection: Binding(
+          get: { model.value.listDensity.rawValue },
+          set: { raw in model.change { $0.listDensity = NativeAppPreferences.ListDensity(rawValue: raw) ?? .standard } }
+        )) {
+          Text("标准").tag("standard")
+          Text("紧凑").tag("compact")
+        }
       }
       Section("安全") {
         Picker("空闲后锁定", selection: Binding(
