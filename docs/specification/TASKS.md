@@ -37,7 +37,8 @@
 
 - [x] **A-01** 固定 `keepass-rs` 适配层、建立 Rust 分层与合成 KDBX 基线；`verify_foundation.py` 可完整运行。证据：`progress.md` 阶段 A 记录。
 - [x] **A-02** 合成库验证 KDBX 历史条目数/大小双上限与 KeePassXC 重开。证据：`progress.md` 历史双上限记录。
-- [ ] **A-03** 建立 KeePassXC 独立创建的完整 fixture 矩阵：深层分组、Protected 字段、附件、历史、TOTP、回收站、标签、未知扩展；逐项 Rust 读取、修改、加密写入、KeePassXC 再读，并报告原样保留或明确拒写。
+- [x] **A-03a** KeePassXC 合成 KDBX 4.1 的 `otp` URI 保留往返：独立导入、Rust 保存、7 种配置下 KeePassXC 重开并比较语义。仅验证存储，未验证验证码计算或 TOTP UI。证据：`progress.md` 最新记录。
+- [ ] **A-03** 补全独立客户端 fixture 矩阵：深层分组、Protected 字段、附件、历史、TOTP、回收站、标签、未知扩展按项列明现有覆盖与缺口；逐项 Rust 读取、修改、加密写入、KeePassXC 再读，并报告原样保留或明确拒写。已有部分富 XML 往返脚本，仍缺完整矩阵。
 - [ ] **A-04** 完成 KDBX 4.1 写入准入、F2 独立客户端互操作和故障恢复门槛；未达到前不增加真实用户库覆盖写入路径。涵盖权限、空间不足、崩溃/掉电模拟与未知元数据。
 - [ ] **A-05** 建立规格指定的类型化 FRB 合同并迁移一个完整垂直切片；保持 Rust 为业务状态源，验证 lock/shutdown 后 epoch 撤销。
 
@@ -90,4 +91,4 @@
 
 ## 下一次接手
 
-先做 **A-03** 的最小独立 fixture（建议从标签或 TOTP 起），每完成一个 fixture 类别即验证、更新此表与 `progress.md`、提交并推送。并行需要的 C-05 设计可先检查现有 Rust 移动/编辑命令，但不得因 UI 优先级跳过 A-03/A-04 写入可靠性门槛。现有正式应用尚未更新；任何实际 UI 验证使用隔离 Release 与合成库。
+继续 **A-03**：先审计现有 `verify_preservation.py`、`verify_history_compatibility.py`、`verify_deep_groups.py`、`verify_unknown_preservation.py` 对各 fixture 的覆盖，再补一个缺失类别。每完成一个类别即验证、更新此表与 `progress.md`、提交并推送。C-05 设计可先检查现有 Rust 移动/编辑命令，但不得因 UI 优先级跳过 A-03/A-04 写入可靠性门槛。现有正式应用尚未更新；任何实际 UI 验证使用隔离 Release 与合成库。

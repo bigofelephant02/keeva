@@ -58,7 +58,7 @@ def rich_xml(xml):
     put(group, "Tags", "synthetic;合成")
     custom(group)
     entries = group.findall("Entry")
-    for entry in entries:
+    for index, entry in enumerate(entries):
         put(entry, "QualityCheck", "False")
         put(entry, "CustomIconUUID", icon_id)
         put(entry, "Tags", "fixture;unicode")
@@ -70,6 +70,10 @@ def rich_xml(xml):
         field = ET.SubElement(entry, "String")
         put(field, "Key", "Synthetic empty")
         put(field, "Value", "")
+        if index == 0:
+            otp = ET.SubElement(entry, "String")
+            put(otp, "Key", "otp")
+            put(otp, "Value", "otpauth://totp/Synthetic?secret=JBSWY3DPEHPK3PXP&issuer=Fixture&algorithm=SHA256&digits=8&period=30")
         binary = ET.SubElement(entry, "Binary")
         put(binary, "Key", "synthetic.bin")
         put(binary, "Value", None).set("Ref", "0")
@@ -265,7 +269,7 @@ def main():
         baseline_xml = checked([cli, "export", str(database)], secret=PASSWORD).stdout
         baseline = ET.fromstring(baseline_xml)
         # Prove the independent client actually retained the 4.1 fixture features.
-        for path in ["Root/Group/Tags", "Root/Group/Entry/QualityCheck", "Meta/CustomIcons/Icon/Name", "Root/Group/Entry/History/Entry/Binary", "Root/DeletedObjects/DeletedObject"]:
+        for path in ["Root/Group/Tags", "Root/Group/Entry/QualityCheck", "Root/Group/Entry/String[Key='otp']/Value", "Meta/CustomIcons/Icon/Name", "Root/Group/Entry/History/Entry/Binary", "Root/DeletedObjects/DeletedObject"]:
             if baseline.find(path) is None:
                 raise RuntimeError("Independent import omitted required synthetic feature")
         before_pool = attachment_pool(cli, database, baseline_xml, work)

@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：合成 TOTP URI 的 KDBX 往返保留
+
+- `verify_preservation.py` 的 KeePassXC 导入 fixture 在一个条目加入合成 `otp` URI，并在独立客户端导入后确认该字段存在。Rust 对 KDBX 4.1 保存后，原有完整语义比较会检查 URI 内容；7 种保留/转换配置均由 KeePassXC 独立重开，语义比较、附件字节与 Core 重开通过。原源文件未改动。运行：`KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml' python3 scripts/verify_preservation.py`。
+- 本切片只验证 URI 存储保留，不验证 RFC 向量、验证码计算、秘密遮蔽、锁定撤销或 TOTP 界面。完整 A-03 fixture 矩阵与 F2 写入放行仍未完成。
+
 ## 2026-10-27：新建条目选择目标分组
 
 - 宽编辑工作区把目标分组与模板放在同一行；窄布局纵向显示。选择器列出根目录与可写分组，展示完整路径提示并可分页加载；回收站不列为新建目标。变更目标分组也算草稿修改，取消前需确认；Rust 现有 `create_entry` 同时接收分组和字段，保持一次暂存、一次安全写盘。
