@@ -55,12 +55,18 @@ def main():
                 raise RuntimeError("save failed for an unexpected reason: " + text[-2000:])
             if before != after:
                 raise RuntimeError("source database changed during ENOSPC failure")
+            leftovers = sorted(
+                path.name for path in work.iterdir() if path.name not in {".keeplune-interop-fixture", "input.kdbx"}
+            )
+            if any(name.endswith(".tmp") or ".tmp." in name for name in leftovers):
+                raise RuntimeError("temporary save file left after ENOSPC: " + repr(leftovers))
             print(json.dumps({
                 "synthetic_only": True,
                 "filesystem": "APFS sparse image",
                 "enospc_observed": True,
                 "save_error": "No space left on device",
                 "source_unchanged": True,
+                "leftover_files": leftovers,
                 "limits": ["local APFS volume, not App Sandbox", "output candidate may remain zero bytes"],
             }))
         finally:

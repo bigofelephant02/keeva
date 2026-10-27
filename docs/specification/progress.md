@@ -5,7 +5,7 @@
 ## 2026-10-28：真实 ENOSPC（A-04e）
 
 - 在 40 MB APFS sparse image 中放 16 MB 附件合成库并填满卷；正式 authorized-directory 保存返回 `No space left on device (os error 28)`，源库 SHA-256 不变。`verify_enospc.py` 可复现。
-- 限制：本地 APFS、非 App Sandbox；保存失败时输出候选可能零字节，需与产品临时文件清理路径核对。A-04 仍不勾选。
+- 限制：本地 APFS、非 App Sandbox；失败后无 `.tmp` 残留，但输出候选 `rust-edited.kdbx` 为零字节，需与产品目标路径清理核对。A-04 仍不勾选。
 
 ## 2026-10-28：类型化打开结果（A-05c）
 
