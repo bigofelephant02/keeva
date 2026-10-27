@@ -234,6 +234,7 @@ pub enum VaultMutation<'a> {
     CreateEntry {
         group: Option<&'a str>,
         fields: &'a [FieldEdit],
+        tags: &'a [String],
     },
 }
 #[derive(Serialize)]

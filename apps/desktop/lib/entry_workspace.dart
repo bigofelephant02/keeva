@@ -50,8 +50,7 @@ class EntryWorkspace extends StatefulWidget {
     required this.onDraftChanged,
     required this.onAddTotp,
     required this.tags,
-    required this.onAddTag,
-    required this.onRemoveTag,
+    required this.onTagsChanged,
   });
 
   final List<EntryDraftField> fields;
@@ -74,8 +73,7 @@ class EntryWorkspace extends StatefulWidget {
   final VoidCallback onDraftChanged;
   final VoidCallback onAddTotp;
   final List<String> tags;
-  final void Function(String tag) onAddTag;
-  final void Function(String tag) onRemoveTag;
+  final void Function(List<String> tags) onTagsChanged;
 
   @override
   State<EntryWorkspace> createState() => _EntryWorkspaceState();
@@ -84,8 +82,6 @@ class EntryWorkspace extends StatefulWidget {
 class _EntryWorkspaceState extends State<EntryWorkspace> {
   static const standard = {'Title', 'UserName', 'Password', 'URL', 'Notes'};
   final newFieldName = TextEditingController();
-  final tagController = TextEditingController();
-  String? tagError;
   bool generating = false;
   bool addingField = false, protectNewField = true;
   String? addFieldError;
@@ -94,8 +90,6 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
   void dispose() {
     newFieldName.clear();
     newFieldName.dispose();
-    tagController.clear();
-    tagController.dispose();
     super.dispose();
   }
 
@@ -131,6 +125,113 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
         'Notes': '备注',
       }[name] ??
       name;
+
+  Future<void> editTags() async {
+    final tags = List<String>.of(widget.tags);
+    final controller = TextEditingController();
+    String? error;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialog) => StatefulBuilder(
+        builder: (dialog, update) => AlertDialog(
+          title: const Text('标签'),
+          content: SizedBox(
+            width: 420,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (tags.isEmpty)
+                  const Text('此条目还没有标签。')
+                else
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final tag in tags)
+                        InputChip(
+                          key: Key('workspace-tag-$tag'),
+                          label: Text(tag),
+                          onDeleted: () => update(() => tags.remove(tag)),
+                        ),
+                    ],
+                  ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        key: const Key('workspace-tag-input'),
+                        controller: controller,
+                        autofillHints: null,
+                        enableIMEPersonalizedLearning: false,
+                        enableSuggestions: false,
+                        autocorrect: false,
+                        decoration: const InputDecoration(
+                          labelText: '添加标签',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton(
+                      key: const Key('workspace-add-tag'),
+                      tooltip: '添加标签',
+                      onPressed: () {
+                        final tag = controller.text.trim();
+                        update(() {
+                          error = tag.isEmpty
+                              ? '请输入标签'
+                              : tag.length > 128
+                              ? '标签过长'
+                              : tag.contains(';')
+                              ? '标签不能包含分号'
+                              : tags.contains(tag)
+                              ? '标签已存在'
+                              : tags.length >= 64
+                              ? '标签数量已达上限'
+                              : null;
+                        });
+                        if (error != null) return;
+                        update(() => tags.add(tag));
+                        controller.clear();
+                      },
+                      icon: const Icon(Icons.add),
+                    ),
+                  ],
+                ),
+                if (error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      error!,
+                      style: TextStyle(color: Theme.of(dialog).colorScheme.error),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              key: const Key('workspace-tags-apply'),
+              onPressed: () {
+                widget.onTagsChanged(tags);
+                Navigator.pop(dialog);
+              },
+              child: const Text('完成'),
+            ),
+          ],
+        ),
+      ),
+    );
+    // The route's reverse transition still references the field for a frame.
+    Future<void>.delayed(const Duration(milliseconds: 400), controller.dispose);
+  }
 
   Widget fieldRow(EntryDraftField field, bool wide) {
     final custom = !standard.contains(field.name);
@@ -291,6 +392,14 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
           icon: const Icon(Icons.folder_outlined),
           label: Text(widget.groupName, overflow: TextOverflow.ellipsis),
         );
+        final tagsButton = OutlinedButton.icon(
+          key: const Key('workspace-tags'),
+          onPressed: widget.saving || widget.staged ? null : editTags,
+          icon: const Icon(Icons.label_outline),
+          label: Text(
+            widget.tags.isEmpty ? '标签' : '标签 ${widget.tags.length}',
+          ),
+        );
         final templatePicker = DropdownButton<EntryTemplate>(
           key: const Key('workspace-template'),
           value: widget.template,
@@ -380,6 +489,8 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                           children: [
                             const SizedBox(width: 132, child: Text('分组')),
                             Expanded(child: groupButton),
+                            const SizedBox(width: 8),
+                            tagsButton,
                             if (widget.creating) ...[
                               const SizedBox(width: 16),
                               const Text('模板'),
@@ -392,6 +503,8 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                         const Text('分组'),
                         const SizedBox(height: 6),
                         groupButton,
+                        const SizedBox(height: 8),
+                        tagsButton,
                         if (widget.creating) ...[
                           const SizedBox(height: 16),
                           Row(
@@ -402,85 +515,6 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                             ],
                           ),
                         ],
-                      ],
-                      const SizedBox(height: 24),
-                      if (!widget.creating) ...[
-                        Text(
-                          '标签',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 8),
-                        if (widget.tags.isNotEmpty)
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              for (final tag in widget.tags)
-                                InputChip(
-                                  key: Key('workspace-tag-$tag'),
-                                  label: Text(tag),
-                                  onDeleted: widget.saving || widget.staged
-                                      ? null
-                                      : () => widget.onRemoveTag(tag),
-                                ),
-                            ],
-                          ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: TextField(
-                                key: const Key('workspace-tag-input'),
-                                controller: tagController,
-                                enabled: !widget.saving && !widget.staged,
-                                autofillHints: null,
-                                enableIMEPersonalizedLearning: false,
-                                enableSuggestions: false,
-                                autocorrect: false,
-                                decoration: const InputDecoration(
-                                  labelText: '添加标签',
-                                  border: OutlineInputBorder(),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            IconButton(
-                              key: const Key('workspace-add-tag'),
-                              tooltip: '添加标签',
-                              onPressed: widget.saving || widget.staged
-                                  ? null
-                                  : () {
-                                      final tag = tagController.text.trim();
-                                      setState(() {
-                                        tagError = tag.isEmpty
-                                            ? '请输入标签'
-                                            : tag.length > 128
-                                            ? '标签过长'
-                                            : tag.contains(';')
-                                            ? '标签不能包含分号'
-                                            : widget.tags.contains(tag)
-                                            ? '标签已存在'
-                                            : null;
-                                      });
-                                      if (tagError != null) return;
-                                      widget.onAddTag(tag);
-                                      tagController.clear();
-                                    },
-                              icon: const Icon(Icons.add),
-                            ),
-                          ],
-                        ),
-                        if (tagError != null)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 6),
-                            child: Text(
-                              tagError!,
-                              style: TextStyle(
-                                color: Theme.of(context).colorScheme.error,
-                              ),
-                            ),
-                          ),
-                        const SizedBox(height: 24),
                       ],
                       Text(
                         primaryHeading,

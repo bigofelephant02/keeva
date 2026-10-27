@@ -1468,6 +1468,12 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     }
   }
 
+  void setWorkspaceTags(List<String> tags) {
+    if (listEquals(workspaceTags, tags)) return;
+    setState(() => workspaceTags = List.of(tags));
+    recordWorkspaceChange(immediate: true);
+  }
+
   void addWorkspaceTag(String raw) {
     final tag = raw.trim();
     if (tag.isEmpty ||
@@ -1717,6 +1723,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                 'mutation': jsonEncode({
                   'kind': 'create_entry',
                   'group': workspaceGroup,
+                  'tags': workspaceTags,
                   'fields': [
                     for (final field in workspaceFields)
                       if (!field.removed)
@@ -4295,8 +4302,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                     onDraftChanged: recordWorkspaceChange,
                                     onAddTotp: addWorkspaceTotp,
                                     tags: workspaceTags,
-                                    onAddTag: addWorkspaceTag,
-                                    onRemoveTag: removeWorkspaceTag,
+                                    onTagsChanged: setWorkspaceTags,
                                   );
                           }
                           final width = constraints.maxWidth;

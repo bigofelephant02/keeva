@@ -170,6 +170,7 @@ pub(super) fn stage(
         VaultMutation::CreateEntry {
             group: parent,
             fields,
+            tags,
         } => {
             if fields.is_empty() || fields.len() > 256 {
                 return Err(CoreError::InvalidArgument);
@@ -190,7 +191,10 @@ pub(super) fn stage(
                     .filter(|b| *b <= 4 * 1024 * 1024)
                     .ok_or(CoreError::ResourceLimit)?;
             }
-            (group(document, *parent)?, bytes)
+            (
+                group(document, *parent)?,
+                bytes + editing::checked_tags(tags)?,
+            )
         }
     };
     if matches!(
@@ -349,7 +353,9 @@ pub(super) fn stage(
             g.times.last_modification = Some(keepass::db::Times::now());
         }
         VaultMutation::CreateEntry {
-            fields: changes, ..
+            fields: changes,
+            tags,
+            ..
         } => {
             let defaults = staged
                 .database
@@ -377,6 +383,7 @@ pub(super) fn stage(
                     entry.set_unprotected(&change.name, &change.value);
                 }
             }
+            entry.tags = tags.to_vec();
         }
     }
     if let Some(id) = history_target {
@@ -591,6 +598,7 @@ mod tests {
             VaultMutation::CreateEntry {
                 group: None,
                 fields: &fields,
+                tags: &[],
             },
         )
         .unwrap();
@@ -719,7 +727,8 @@ mod tests {
                 &document,
                 VaultMutation::CreateEntry {
                     group: None,
-                    fields: &fields
+                    fields: &fields,
+                    tags: &[]
                 }
             )
             .is_err()

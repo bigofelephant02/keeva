@@ -1389,11 +1389,10 @@ void main() {
       await tester.ensureVisible(find.byKey(const Key('generate-password')));
       await tester.tap(find.byKey(const Key('generate-password')));
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.byKey(const Key('workspace-Password')),
-        -200,
-        scrollable: find.byType(Scrollable).last,
+      await tester.ensureVisible(
+        find.byKey(const Key('workspace-Password'), skipOffstage: false),
       );
+      await tester.pumpAndSettle();
       final field = tester.widget<TextField>(
         find.byKey(const Key('workspace-Password')),
       );
@@ -2568,6 +2567,8 @@ void main() {
     await prepare(tester, core);
     await tester.tap(find.byKey(const Key('edit-entry-workspace')));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('workspace-tags')));
+    await tester.pumpAndSettle();
     expect(find.byKey(const Key('workspace-tag-legacy')), findsOneWidget);
     tester
         .widget<InputChip>(find.byKey(const Key('workspace-tag-legacy')))
@@ -2580,11 +2581,40 @@ void main() {
     await tester.tap(find.byKey(const Key('workspace-add-tag')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('workspace-tag-合成标签')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('workspace-tags-apply')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
     expect(core.fieldEdits, 1);
     expect(jsonDecode(core.editedFields!) as List, isEmpty);
     expect(jsonDecode(core.editedTags!) as List, ['合成标签']);
+    expect(core.saves, 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets('new entry saves tags in the creation mutation', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('new-entry')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('workspace-Title')),
+      'Synthetic tagged entry',
+    );
+    await tester.tap(find.byKey(const Key('workspace-tags')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('workspace-tag-input')),
+      'new-entry-tag',
+    );
+    await tester.tap(find.byKey(const Key('workspace-add-tag')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('workspace-tags-apply')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('workspace-save')));
+    await tester.pumpAndSettle();
+    expect(core.lastMutation?['tags'], ['new-entry-tag']);
     expect(core.saves, 1);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -2594,6 +2624,8 @@ void main() {
     final core = SyntheticCore();
     await prepare(tester, core);
     await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('workspace-tags')));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('workspace-tag-input')),
@@ -2609,6 +2641,8 @@ void main() {
     await tester.tap(find.byKey(const Key('workspace-add-tag')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('workspace-tag-undo-tag')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('workspace-tags-apply')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('workspace-undo')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('workspace-tag-undo-tag')), findsNothing);

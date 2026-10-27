@@ -504,6 +504,8 @@ enum MutationInput {
     CreateEntry {
         group: Option<String>,
         fields: FieldList,
+        #[serde(default)]
+        tags: Vec<String>,
     },
 }
 /// # Safety
@@ -586,10 +588,13 @@ pub unsafe extern "C" fn kl_local_mutate(
             MutationInput::RenameGroup { id, name } => {
                 vault_domain::VaultMutation::RenameGroup { id, name }
             }
-            MutationInput::CreateEntry { group, .. } => vault_domain::VaultMutation::CreateEntry {
-                group: group.as_deref(),
-                fields: &edits,
-            },
+            MutationInput::CreateEntry { group, tags, .. } => {
+                vault_domain::VaultMutation::CreateEntry {
+                    group: group.as_deref(),
+                    fields: &edits,
+                    tags,
+                }
+            }
         };
         unsafe { mutate_command(&c, recovery, mutation) }
     })

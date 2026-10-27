@@ -2,6 +2,12 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：新建条目标签与标签对话框
+
+- `create_entry` mutation 增加有界 `tags`；Native JSON 用 `#[serde(default)]` 保持旧输入兼容，结构 staging 在创建条目时写入标签。Flutter 标签编辑从内联表单改为对话框（`workspace-tags`），同时服务新建与编辑，避免标签区挤占密码生成器和备注；标签变更仍进入撤销快照并由一次 save 持久化。
+- `fvm flutter analyze --no-pub` 无问题，176 项 Widget 测试通过；新增新建条目标签保存测试，标签-only 保存/无效标签/撤销测试继续通过。`cargo test --workspace --locked`、`cargo clippy --workspace --all-targets --all-features -- -D warnings` 与 macOS Release 构建通过；`verify_foundation.py` 完整通过。
+- 仍缺：新建标签的独立 KeePassXC 创建/重开核对、附件、字段排序、TOTP 跨客户端实测；C-06 保持未完成。
+
 ## 2026-10-27：模板切换纳入草稿撤销
 
 - 新建条目的模板切换不再清空撤销历史：切换前把旧模板/字段快照入栈，切换后把新状态入栈，撤销/重做可往返“登录账号 ↔ 安全笔记”等模板。历史仍受 60 步上限约束；保存/取消后清理。
