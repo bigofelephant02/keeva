@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：备份命名与每日首次判定
+
+- `vault_application::backup` 增加 `BackupDescriptor` 与 `parse_backup_name`：自动/高风险备份文件名携带 16 位小写库身份、Unix 时间、kind（a/h）和 sequence；严格拒绝路径分隔符、手动 kind、大写/错误身份、额外后缀和超长名称，保证解析回原名。`daily_snapshot_due` 按 UTC 日判断当天是否尚未创建自动快照，缺失或未来时间视为需要。
+- 6 个备份策略/命名测试通过；`cargo clippy -p vault_application --all-targets -- -D warnings` 通过。仍是纯策略层，未创建实际文件、索引文件或设置 UI；E-01 未完成。
+
 ## 2026-10-27：自动备份轮换策略
 
 - 新增 `vault_application::backup` 纯策略：输入自动/高风险备份点，输出保留的 sequence。优先级为最新高风险保护点、最新点、近 7 天每日代表、较早每 7 天周代表，最后按时间补齐；手动备份永不进入轮换。上限 0–100，新库默认 12；去重且不超限。定向测试覆盖 limit=0/1、高风险不可丢、日/周分布和重复 sequence。

@@ -5,6 +5,7 @@
 //! keep. Retention prioritises the newest high-risk protection point, the
 //! newest overall point, recent daily points, then older weekly points, and
 //! finally recency. It never keeps more than the configured limit.
+use crate::CoreError;
 use serde::Serialize;
 
 pub const DEFAULT_LIMIT: usize = 12;
@@ -82,6 +83,95 @@ pub fn rotation_keep(points: &[BackupPoint], limit: usize, now: u64) -> Vec<u64>
     selected
 }
 
+pub const MAX_BACKUP_NAME_BYTES: usize = 180;
+
+/// Stable, path-free metadata for an automatic backup file. `vault_id` is a
+/// short lowercase hex identity chosen by the storage layer; it is not a path.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BackupDescriptor {
+    pub vault_id: String,
+    pub unix_seconds: u64,
+    pub kind: BackupKind,
+    pub sequence: u64,
+}
+
+impl BackupDescriptor {
+    pub fn file_name(&self) -> Result<String, CoreError> {
+        if self.vault_id.len() != 16
+            || !self
+                .vault_id
+                .bytes()
+                .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
+            || self.unix_seconds > i64::MAX as u64
+            || self.sequence > i64::MAX as u64
+        {
+            return Err(CoreError::InvalidArgument);
+        }
+        let kind = match self.kind {
+            BackupKind::Automatic => 'a',
+            BackupKind::HighRisk => 'h',
+            BackupKind::Manual => 'm',
+        };
+        let name = format!(
+            "keeplune-backup-{}-{}-{}-{}.kdbx",
+            self.vault_id, self.unix_seconds, kind, self.sequence
+        );
+        if name.len() > MAX_BACKUP_NAME_BYTES {
+            return Err(CoreError::ResourceLimit);
+        }
+        Ok(name)
+    }
+}
+
+/// Parse only the canonical automatic/high-risk names produced by
+/// `BackupDescriptor::file_name`. Manual names are rejected from automatic
+/// rotation.
+pub fn parse_backup_name(name: &str) -> Result<BackupDescriptor, CoreError> {
+    if name.len() > MAX_BACKUP_NAME_BYTES || name.contains('/') || name.contains('\\') {
+        return Err(CoreError::InvalidArgument);
+    }
+    let rest = name
+        .strip_prefix("keeplune-backup-")
+        .and_then(|value| value.strip_suffix(".kdbx"))
+        .ok_or(CoreError::InvalidArgument)?;
+    let mut parts = rest.split('-');
+    let vault_id = parts.next().ok_or(CoreError::InvalidArgument)?;
+    let unix_seconds = parts
+        .next()
+        .ok_or(CoreError::InvalidArgument)?
+        .parse()
+        .map_err(|_| CoreError::InvalidArgument)?;
+    let kind = match parts.next().ok_or(CoreError::InvalidArgument)? {
+        "a" => BackupKind::Automatic,
+        "h" => BackupKind::HighRisk,
+        _ => return Err(CoreError::InvalidArgument),
+    };
+    let sequence = parts
+        .next()
+        .ok_or(CoreError::InvalidArgument)?
+        .parse()
+        .map_err(|_| CoreError::InvalidArgument)?;
+    if parts.next().is_some() {
+        return Err(CoreError::InvalidArgument);
+    }
+    let descriptor = BackupDescriptor {
+        vault_id: vault_id.to_owned(),
+        unix_seconds,
+        kind,
+        sequence,
+    };
+    if descriptor.file_name()? != name {
+        return Err(CoreError::InvalidArgument);
+    }
+    Ok(descriptor)
+}
+
+/// True when the first automatic snapshot for the current UTC day has not been
+/// taken yet. A future or missing timestamp is treated as due.
+pub fn daily_snapshot_due(last_snapshot: Option<u64>, now: u64) -> bool {
+    last_snapshot.is_none_or(|last| last > now || last / 86_400 != now / 86_400)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -152,5 +242,37 @@ mod tests {
             automatic(9, 3),
         ];
         assert_eq!(rotation_keep(&points, 1, 4 * 86_400), vec![7]);
+    }
+
+    #[test]
+    fn backup_names_roundtrip_and_reject_paths_or_manual_names() {
+        let descriptor = BackupDescriptor {
+            vault_id: "0123456789abcdef".into(),
+            unix_seconds: 1_700_000_000,
+            kind: BackupKind::HighRisk,
+            sequence: 42,
+        };
+        let name = descriptor.file_name().unwrap();
+        assert!(name.starts_with("keeplune-backup-0123456789abcdef-"));
+        assert_eq!(parse_backup_name(&name).unwrap(), descriptor);
+        assert!(parse_backup_name("keeplune-backup-0123456789abcdef-1700000000-m-1.kdbx").is_err());
+        assert!(
+            parse_backup_name("../keeplune-backup-0123456789abcdef-1700000000-a-1.kdbx").is_err()
+        );
+        assert!(parse_backup_name("keeplune-backup-0123456789ABCDEF-1700000000-a-1.kdbx").is_err());
+        assert!(
+            parse_backup_name("keeplune-backup-0123456789abcdef-1700000000-a-1.kdbx.extra")
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn daily_snapshot_is_due_once_per_utc_day() {
+        let day = 20_000 * 86_400;
+        assert!(daily_snapshot_due(None, day + 10));
+        assert!(daily_snapshot_due(Some(day - 1), day + 10));
+        assert!(!daily_snapshot_due(Some(day + 1), day + 10));
+        assert!(daily_snapshot_due(Some(day + 20), day + 10));
+        assert!(daily_snapshot_due(Some(day), day + 86_400));
     }
 }
