@@ -2134,6 +2134,7 @@ void main() {
       expect(core.historyTotal, 3);
       expect(core.dirty, isTrue);
       expect(core.saves, 0);
+      expect(find.text('条目'), findsNothing);
     },
   );
   testWidgets(

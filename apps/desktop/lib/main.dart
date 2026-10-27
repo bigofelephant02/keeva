@@ -1462,6 +1462,12 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     );
   }
 
+  Future<void> selectRefreshedEntry(String? id) async {
+    if (id == null) return;
+    final refreshed = entries.where((entry) => entry['id'] == id).firstOrNull;
+    await selectEntry(refreshed ?? {'id': id});
+  }
+
   Future<void> selectEntry(Map<String, dynamic> entry) async {
     final current = token, generation = operation;
     if (current == null) return;
@@ -2417,12 +2423,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       });
       if (created) await loadGroups();
       await page(0);
-      if (!created && mounted && started == operation) {
-        final refreshed = entries
-            .where((entry) => entry['id'] == id)
-            .firstOrNull;
-        await selectEntry(refreshed ?? {'id': id});
-      }
+      if (!created && mounted && started == operation)
+        await selectRefreshedEntry(id);
     } on PlatformException catch (e) {
       if (!mounted || started != operation || !workspaceOpen) return;
       if (e.code == 'core_10' && workspaceStaged) {
@@ -3011,7 +3013,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       await route.completed;
       if (mounted && started == operation) {
         await page(0);
-        if (mounted && started == operation) await selectEntry({'id': id});
+        if (mounted && started == operation) await selectRefreshedEntry(id);
       }
     } on PlatformException catch (e) {
       if (mounted && started == operation) setState(() => failure(e));
@@ -4012,7 +4014,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       await route.completed;
       if (accepted == true && mounted && started == operation) {
         await page(0);
-        if (mounted && started == operation) await selectEntry({'id': id});
+        if (mounted && started == operation) await selectRefreshedEntry(id);
       }
     } finally {
       if (started == operation) {
@@ -4193,7 +4195,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       await route.completed;
       if (changed && valid()) {
         await page(0);
-        if (mounted && started == operation) await selectEntry({'id': id});
+        if (mounted && started == operation) await selectRefreshedEntry(id);
       }
     } finally {
       editorContext = null;
@@ -4276,7 +4278,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       await route.completed;
       if (accepted == true && valid()) {
         await page(0);
-        if (mounted && started == operation) await selectEntry({'id': id});
+        if (mounted && started == operation) await selectRefreshedEntry(id);
       }
     } finally {
       editorContext = null;

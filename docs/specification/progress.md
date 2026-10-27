@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：历史恢复实机（C-07d）
+
+- 隔离 Release 打开富历史库，历史对话框自动选择版本并确认恢复、保存；截图 `target/c07-history-saved.png` 显示恢复版本字段且无未保存标记。发现恢复/附件刷新后 `selectEntry({'id'})` 丢失摘要，统一改为 `selectRefreshedEntry`，Widget 历史测试新增详情标题断言。195 项 Flutter 测试、macOS Release 构建通过。
+- 历史撤销实机仍未执行；C-07 暂不勾选。
+
 ## 2026-10-27：历史记录实机界面（C-07c）
 
 - 隔离 Release 打开 SDK 富历史合成库并打开“历史记录”：2 个版本、每版 4 字段/2 附件、分页/刷新/关闭/恢复按钮正常渲染。截图 `target/c07-history.png`。历史恢复/撤销仍由 `verify_history.py` 24 组 Native/Swift + KeePassXC 覆盖，未在 GUI 点击。
