@@ -3,7 +3,6 @@ import FlutterMacOS
 
 private enum VaultToolbarItem {
   static let sidebar = NSToolbarItem.Identifier("dev.keeplune.toolbar.sidebar")
-  static let search = NSToolbarItem.Identifier("dev.keeplune.toolbar.search")
   static let entry = NSToolbarItem.Identifier("dev.keeplune.toolbar.entry")
   static let lock = NSToolbarItem.Identifier("dev.keeplune.toolbar.lock")
 }
@@ -43,15 +42,14 @@ class MainFlutterWindow: NSWindow, NSToolbarDelegate, NSToolbarItemValidation {
   func requestAction(_ name: String) { core?.requestAction(name) }
   func lockVault() { core?.lockNow() }
   @objc private func toggleSidebar(_ sender: Any?) { requestAction("toggleSidebarRequested") }
-  @objc private func findInVault(_ sender: Any?) { requestAction("findRequested") }
   @objc private func newEntry(_ sender: Any?) { requestAction("newEntryRequested") }
   @objc private func lockFromToolbar(_ sender: Any?) { lockVault() }
   func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-    [.toggleSidebar, VaultToolbarItem.sidebar, .flexibleSpace, VaultToolbarItem.search,
+    [.toggleSidebar, VaultToolbarItem.sidebar, .flexibleSpace,
      VaultToolbarItem.entry, VaultToolbarItem.lock]
   }
   func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-    [VaultToolbarItem.sidebar, .flexibleSpace, VaultToolbarItem.search,
+    [VaultToolbarItem.sidebar, .flexibleSpace,
      VaultToolbarItem.entry, VaultToolbarItem.lock]
   }
   func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier identifier: NSToolbarItem.Identifier,
@@ -62,10 +60,6 @@ class MainFlutterWindow: NSWindow, NSToolbarDelegate, NSToolbarItemValidation {
       item.label = "侧边栏"; item.toolTip = "显示或隐藏侧边栏"
       item.image = NSImage(systemSymbolName: "sidebar.left", accessibilityDescription: item.label)
       item.action = #selector(toggleSidebar(_:))
-    case VaultToolbarItem.search:
-      item.label = "搜索"; item.toolTip = "搜索当前密码库 (⌘F)"
-      item.image = NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: item.label)
-      item.action = #selector(findInVault(_:))
     case VaultToolbarItem.entry:
       item.label = "新建条目"; item.toolTip = "新建条目 (⌘N)"
       item.image = NSImage(systemSymbolName: "plus", accessibilityDescription: item.label)
@@ -82,7 +76,7 @@ class MainFlutterWindow: NSWindow, NSToolbarDelegate, NSToolbarItemValidation {
   func validateToolbarItem(_ item: NSToolbarItem) -> Bool {
     guard canUseCommands else { return false }
     switch item.itemIdentifier {
-    case VaultToolbarItem.sidebar, VaultToolbarItem.search, VaultToolbarItem.lock: return canSearch
+    case VaultToolbarItem.sidebar, VaultToolbarItem.lock: return canSearch
     case VaultToolbarItem.entry: return canCreateEntry
     default: return false
     }
