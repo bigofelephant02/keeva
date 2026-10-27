@@ -2615,6 +2615,27 @@ void main() {
     expect(core.saves, 0);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+  testWidgets('workspace template switch is undoable and redoable', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('new-entry')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('workspace-UserName')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('workspace-template')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('安全笔记').last);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('workspace-UserName')), findsNothing);
+    await tester.tap(find.byKey(const Key('workspace-undo')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('workspace-UserName')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('workspace-redo')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('workspace-UserName')), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
   testWidgets('workspace adds a protected custom field in the same edit', (
     tester,
   ) async {

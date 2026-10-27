@@ -1314,12 +1314,15 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     }
     if (!workspaceOpen || !workspaceCreating || workspaceSaving) return;
     final retired = workspaceFields;
+    workspaceDraftTimer?.cancel();
+    _pushWorkspaceDraft();
     setState(() {
       workspaceTemplate = choice;
       workspaceFields = choice.fields
           .map((field) => EntryDraftField(field.name, field.protected, ''))
           .toList();
     });
+    _pushWorkspaceDraft();
     for (final field in retired) {
       field.controller.clear();
     }
@@ -1328,7 +1331,6 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         field.dispose();
       }
     });
-    _resetWorkspaceHistory();
   }
 
   Future<void> chooseWorkspaceGroup() async {
