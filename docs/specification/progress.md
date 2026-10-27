@@ -2,6 +2,12 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：80 层分组的 Native 修改闭环
+
+- 新增 `deep_group_smoke.swift`：用 Native/Swift 打开 Rust 生成的 80 层合成库，经 `kl_groups_page` 找到深度 80 的分组，执行真实 `rename_group` staged mutation、加密恢复、保存；脚本 `verify_deep_group_edit.py` 让 KeePassXC 独立重开后逐层核对 81 个节点，只有最深组名变为 `SYNTHETIC_DEEP_RENAMED`，源文件字节不变。
+- 运行：`KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml' python3 scripts/verify_deep_group_edit.py`，通过。该切片验证 Native 深层分组修改与保存，不覆盖 UI 拖放/重命名、批量移动或未知扩展。
+- A-03 剩余：标签编辑/继承、独立来源与产品操作同一 fixture、KeePassXC 来源多 KDF/凭据矩阵；未完成。
+
 ## 2026-10-27：深色模式实机截图与次要文字对比
 
 - 用隔离 Release + 合成富 4.1 库（含 TOTP）实际打开并选中条目，浅色/深色各截三栏窗口：1120×812，原生交通灯/标题栏保留，单一搜索框，TOTP 面板正常。深色下发现 TOTP 倒计时与“点击查看”使用 `outline` 过低对比，已改为 `onSurfaceVariant`；复截图确认可读。
