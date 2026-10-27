@@ -98,7 +98,8 @@
 - [x] **E-01e** Native 每日备份接线：新增 `kl_backup_due`/`kl_backup_create` ABI；Swift 在可编辑保存前读取当前加密字节，按 App Support/Backups/<vaultID> 检查当日快照并写入，失败则取消保存并显示明确错误。ABI 测试覆盖 due→create→due=false、密文文件落盘。证据：`CoreBridge.swift`、`lib.rs`、`keeplune.h`。
 - [x] **E-01f** 高风险前快照与备份设置：`delete_entry`/`delete_group`/`empty_recycle_bin` 和修改解锁凭据前强制创建高风险快照，失败取消操作；偏好新增“自动备份”开关与 1/3/6/12 份上限（旧四字段偏好迁移为开启/12），Native/Flutter 设置同步，保存 hook 读取偏好。测试覆盖高风险 ABI 文件名、偏好迁移/校验、设置 UI 保存。证据：`CoreBridge.swift`、`AppPreferences.swift`、`preferences_dialog.dart`、`preferences_smoke.swift`。
 - [x] **E-01g** 备份浏览入口：新增 `kl_backup_list` ABI（JSON 名称/时间/kind，手动排除），Native `backupList` 通道与设置窗口“浏览备份…”按钮，Flutter 对话框按时间列出每日/高风险备份并显示文件名。Widget 测试覆盖普通/高风险条目与关闭；ABI 测试覆盖列表内容。证据：`lib.rs`、`keeplune.h`、`CoreBridge.swift`、`main.dart`、`AppDelegate.swift`。
-- [ ] **E-01** 自动备份新库默认开启、最多 12 份；每日常规快照与高风险操作前快照、按时间分层轮换；手动备份不参与轮换。策略、存储、每日/高风险接线、设置与浏览已实现；备份解锁/只读检查、恢复前快照与替换流程、实际 GUI/App Sandbox 验收仍缺。
+- [x] **E-01h** 备份只读校验：`kl_backup_verify` 读取私有备份并用其主密码通过 `KdbxCodec` 解锁，只返回库名与条目数，不改变当前会话/source；Flutter 备份列表可输入该备份密码并显示校验结果或错误。Widget 测试覆盖成功路径与关闭；Native 构建通过。证据：`lib.rs`、`keeplune.h`、`CoreBridge.swift`、`main.dart`。
+- [ ] **E-01** 自动备份新库默认开启、最多 12 份；每日常规快照与高风险操作前快照、按时间分层轮换；手动备份不参与轮换。策略、存储、每日/高风险接线、设置、浏览与只读校验已实现；恢复前当前版本快照、替换范围确认/写入验证、真实 GUI/App Sandbox 验收仍缺。
 - [ ] **E-02** 历史快照以对应主密码校验，恢复前保护当前文件，恢复后可重开；合成故障注入与 KeePassXC 独立核对。
 - [ ] **E-03** 外部文件修改检测与用户可理解的冲突恢复流程；禁止静默覆盖，覆盖 FILE-01/02 的故障矩阵。
 

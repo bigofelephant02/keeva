@@ -46,6 +46,8 @@ class PreferencesBackend {
             : {'name': vaultName, 'selection': 'synthetic-branding-source'};
       case 'selectKeyfile':
         return '${List.filled(30, '合成').join()}.keyx';
+      case 'backupVerify':
+        return jsonEncode({'name': 'Synthetic backup', 'total': 2});
       case 'backupList':
         return jsonEncode([
           {
@@ -295,6 +297,30 @@ void main() {
     await tester.tap(find.text('关闭'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('backup-list-dialog')), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('backup verification returns only name and entry count', (
+    tester,
+  ) async {
+    final backend = PreferencesBackend();
+    await setup(tester, backend);
+    unawaited(native('backupListRequested'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('每日自动'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('backup-password-dialog')), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const Key('backup-password')),
+      'synthetic-backup-password',
+    );
+    await tester.tap(find.byKey(const Key('backup-verify')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('backup-verify-result')), findsOneWidget);
+    expect(find.textContaining('Synthetic backup'), findsOneWidget);
+    expect(find.textContaining('条目数：2'), findsOneWidget);
+    await tester.tap(find.text('关闭').last);
+    await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

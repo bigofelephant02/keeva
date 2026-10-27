@@ -571,6 +571,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
+                          onTap: () => verifyBackup(item),
                         ),
                     ],
                   ),
@@ -587,6 +588,87 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       if (mounted) setState(() => failure(e));
     } finally {
       if (mounted && started == operation) setState(() => editing = false);
+    }
+  }
+
+  Future<void> verifyBackup(Map<String, dynamic> item) async {
+    final controller = TextEditingController();
+    final password = await showDialog<String>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        key: const Key('backup-password-dialog'),
+        title: const Text('校验备份'),
+        content: TextField(
+          key: const Key('backup-password'),
+          controller: controller,
+          obscureText: true,
+          autofocus: true,
+          autofillHints: null,
+          enableIMEPersonalizedLearning: false,
+          enableSuggestions: false,
+          autocorrect: false,
+          smartDashesType: SmartDashesType.disabled,
+          smartQuotesType: SmartQuotesType.disabled,
+          decoration: const InputDecoration(
+            labelText: '该备份的主密码',
+            border: OutlineInputBorder(),
+          ),
+          onSubmitted: (value) => Navigator.pop(dialog, value),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            key: const Key('backup-verify'),
+            onPressed: () => Navigator.pop(dialog, controller.text),
+            child: const Text('校验'),
+          ),
+        ],
+      ),
+    );
+    Future<void>.delayed(const Duration(milliseconds: 400), controller.dispose);
+    if (!mounted || password == null) return;
+    try {
+      final raw = await coreChannel.invokeMethod<String>('backupVerify', {
+        'name': item['name'],
+        'password': password,
+      });
+      if (!mounted || raw == null) return;
+      final value = jsonDecode(raw) as Map<String, dynamic>;
+      await showDialog<void>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          key: const Key('backup-verify-result'),
+          title: const Text('备份可用'),
+          content: Text(
+            '库名：${(value['name'] as String?)?.trim().isNotEmpty == true ? value['name'] : '未命名'}\n'
+            '条目数：${value['total']}',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog),
+              child: const Text('关闭'),
+            ),
+          ],
+        ),
+      );
+    } on PlatformException catch (e) {
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          title: const Text('无法校验备份'),
+          content: Text(e.message ?? '密码不正确或备份已损坏'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog),
+              child: const Text('关闭'),
+            ),
+          ],
+        ),
+      );
     }
   }
 

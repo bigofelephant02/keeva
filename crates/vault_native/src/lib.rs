@@ -273,6 +273,63 @@ pub unsafe extern "C" fn kl_backup_list(
     })
 }
 
+/// Verify a backup file with a password and return only database name and entry
+/// count. The current session/source is not changed.
+///
+/// # Safety
+/// Bounded root/vault/name/password inputs; output follows json_output_limited.
+#[cfg(all(unix, feature = "local-product"))]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_backup_verify(
+    root: *const u8,
+    root_len: usize,
+    vault_id: *const u8,
+    vault_id_len: usize,
+    limit: u32,
+    name: *const u8,
+    name_len: usize,
+    password: *const u8,
+    password_len: usize,
+    buffer: *mut u8,
+    capacity: usize,
+    out_len: *mut usize,
+) -> u32 {
+    guard(|| unsafe {
+        if limit > 100 {
+            return Err(Status::InvalidArgument);
+        }
+        json_output_limited(buffer, capacity, out_len, 2048, || {
+            let root = std::str::from_utf8(bytes(root, root_len, 4096)?)
+                .map_err(|_| Status::InvalidArgument)?;
+            let vault = std::str::from_utf8(bytes(vault_id, vault_id_len, 32)?)
+                .map_err(|_| Status::InvalidArgument)?;
+            let name = std::str::from_utf8(bytes(name, name_len, 256)?)
+                .map_err(|_| Status::InvalidArgument)?;
+            let password = std::str::from_utf8(bytes(password, password_len, 1024)?)
+                .map_err(|_| Status::InvalidArgument)?;
+            let workspace = vault_storage::backup::BackupWorkspace::open(
+                std::path::Path::new(root),
+                vault,
+                limit as usize,
+            )
+            .map_err(backup_status)?;
+            let encrypted = workspace.read_snapshot(name).map_err(backup_status)?;
+            let host = CoreHost::default();
+            let token = host
+                .unlock(&KdbxCodec, &encrypted, password)
+                .map_err(Status::from)?;
+            let database_name = host.vault_name(token).map_err(Status::from)?;
+            let total = host.page(token, 0, 1).map_err(Status::from)?.total;
+            let _ = host.lock(token.handle);
+            serde_json::to_vec(&serde_json::json!({
+                "name": database_name,
+                "total": total,
+            }))
+            .map_err(|_| Status::Internal)
+        })
+    })
+}
+
 /// Create one encrypted automatic/high-risk backup and return its bounded
 /// filename. The caller supplies bytes already read from the current vault.
 ///

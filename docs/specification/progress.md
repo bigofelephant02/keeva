@@ -2,6 +2,12 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：备份密码校验
+
+- 新增 `kl_backup_verify`：读取私有备份文件，用提供的备份主密码经 `KdbxCodec` 解锁，只返回数据库名与条目总数；不改变当前会话、source 或选择，不输出字段/XML。Native `backupVerify` 通道与 Flutter 备份列表的“校验”流程接入；失败显示“密码不正确或备份已损坏”。
+- 验证：Flutter 177→178 项测试通过（备份校验成功/关闭）；`fvm flutter analyze` 无问题；macOS Release 构建与 `cargo clippy --all-features` 通过。真实备份文件的 Native 校验和恢复替换流程尚未实机覆盖。
+- E-01 剩余：恢复前当前版本安全快照、确认替换范围、写入后验证、真实 Sandbox；未完成。
+
 ## 2026-10-27：备份浏览列表
 
 - 新增 `kl_backup_list`：从私有索引返回 `[{name,unixSeconds,kind}]`，手动备份排除、输出 ≤64 KiB。Native `backupList` 通道与 SwiftUI 设置窗口“浏览备份…”按钮接入；Flutter 对话框按时间列出每日/高风险备份，显示文件名，空状态提示。暂无解除备份密码/恢复操作。

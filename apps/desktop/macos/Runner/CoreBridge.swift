@@ -192,6 +192,31 @@ class CoreBridge {
         try createBackup(bytes: current, highRisk: true)
     }
 
+    private func backupVerifyJSON(name: String, password: String) throws -> String {
+        guard let vault = backupVaultID() else { throw BackupFailure.failed }
+        let root = try backupRoot().path
+        let rootBytes = Array(root.utf8), vaultBytes = Array(vault.utf8)
+        let nameBytes = Array(name.utf8)
+        var passwordData = Data(password.utf8)
+        defer { passwordData.resetBytes(in: 0..<passwordData.count) }
+        return try self.json(capacity: 2048) { out, capacity, length in
+            rootBytes.withUnsafeBufferPointer { root in
+                vaultBytes.withUnsafeBufferPointer { identity in
+                    nameBytes.withUnsafeBufferPointer { entry in
+                        passwordData.withUnsafeBytes { secret in
+                            kl_backup_verify(root.baseAddress, root.count,
+                                             identity.baseAddress, identity.count,
+                                             UInt32(preferences.backupLimit),
+                                             entry.baseAddress, entry.count,
+                                             secret.bindMemory(to: UInt8.self).baseAddress,
+                                             secret.count, out, capacity, length)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private func backupListJSON() throws -> String {
         guard let vault = backupVaultID() else { return "[]" }
         let root = try backupRoot().path
@@ -936,6 +961,12 @@ class CoreBridge {
             }
         case "backupList":
             work(result) { try self.backupListJSON() }
+        case "backupVerify":
+            guard let name = args["name"] as? String, !name.isEmpty,
+                  let password = args["password"] as? String else {
+                result(FlutterError(code: "invalid", message: "请输入备份密码", details: nil)); return
+            }
+            work(result) { try self.backupVerifyJSON(name: name, password: password) }
         case "recentVaults":
             work(result) {
                 let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
