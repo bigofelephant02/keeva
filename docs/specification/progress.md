@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：设置窗口快速解锁状态（F-03a）
+
+- Native 设置窗口新增“快速解锁”段，使用 LocalAuthentication 的 `canEvaluatePolicy` 显示当前 Mac 是否支持生物识别，并明确 V1 仍要求主密码、尚未启用生物识别解锁。macOS Release 构建通过。
+- 未调用 evaluatePolicy，未产生生物识别提示；真实 Touch ID 解锁、设置保存/重开与辅助功能实测仍未完成，F-03/F-04 不勾选。
+
 ## 2026-10-27：键盘焦点顺序切片（B-06g）
 
 - Widget 在编辑工作区点击标题后按 Tab，EditableText 焦点进入密码字段，未跳过主登录字段；192 项 Flutter 测试通过。

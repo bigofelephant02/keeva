@@ -1,5 +1,6 @@
 import Cocoa
 import FlutterMacOS
+import LocalAuthentication
 import SwiftUI
 
 private final class SettingsModel: ObservableObject {
@@ -26,6 +27,14 @@ private final class SettingsModel: ObservableObject {
 }
 
 private struct SettingsView: View {
+  private var quickUnlockStatus: String {
+    let context = LAContext()
+    var error: NSError?
+    if context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error) {
+      return "此 Mac 支持生物识别；V1 仍要求主密码，生物识别解锁尚未启用。"
+    }
+    return "此 Mac 未提供可用的生物识别，快速解锁不可用。"
+  }
   @ObservedObject var model: SettingsModel
   var body: some View {
     Form {
@@ -67,6 +76,11 @@ private struct SettingsView: View {
           model.vaultWindow?.requestAction("backupListRequested")
         }
         .disabled(model.vaultWindow?.canSearch != true)
+      }
+      Section("快速解锁") {
+        Text(quickUnlockStatus)
+          .font(.footnote)
+          .foregroundStyle(.secondary)
       }
       Section("安全") {
         Picker("空闲后锁定", selection: Binding(
