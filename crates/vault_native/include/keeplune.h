@@ -44,7 +44,7 @@ enum { KL_FIELD_VALUE_MAX_UTF8_BYTES = 8192, KL_FIELD_NAME_MAX_UTF8_BYTES = 4096
 /* V6 selected-entry metadata/explicit field value and whole-document search.
  * Detail/field JSON <=64 KiB, search <=2 MiB; UTF-8, no partial output.
  * Same size probe/error contract.
- * detail: {epoch,revision,id,fields:[{name,protected}],location:null|{group,recycled}}, NEVER field values.
+ * detail: {epoch,revision,id,fields:[{name,protected}],tags:[string],location:null|{group,recycled}}, NEVER field values.
  * field: {epoch,revision,value}; secret, clear caller copies promptly; never log.
  * field value <=8192 UTF-8 bytes; no truncation, oversized value RESOURCE_LIMIT.
  * search: EntryPage schema; unprotected title/username/URL only, never password.
@@ -294,6 +294,14 @@ uint32_t kl_local_edit(uint64_t host, uint64_t context, KlLocalScope recovery,
 uint32_t kl_local_edit_in_group(uint64_t host, uint64_t context, KlLocalScope recovery,
     const uint8_t *entry, size_t entry_len, const uint8_t *group, size_t group_len,
     const uint8_t *json, size_t json_len);
+/* Field edits + optional group move + replacement tags in one revision/history.
+ * tags_json: ["tag", ...], 0..64 unique UTF-8 tags (empty clears), <=128 bytes each, total
+ * <=2048, no semicolon/control characters. Empty fields are accepted when tags
+ * are supplied. Same recovery/revocation contract as kl_local_edit. */
+uint32_t kl_local_edit_with_tags(uint64_t host, uint64_t context, KlLocalScope recovery,
+    const uint8_t *entry, size_t entry_len, const uint8_t *group, size_t group_len,
+    const uint8_t *tags_json, size_t tags_json_len,
+    const uint8_t *fields_json, size_t fields_json_len);
 uint32_t kl_local_save(uint64_t host, uint64_t context, KlLocalScope vault, KlLocalScope recovery);
 uint32_t kl_local_state(uint64_t host, uint64_t context, KlLocalState *out_state);
 uint32_t kl_local_revoke(uint64_t host, uint64_t context, uint64_t authority);

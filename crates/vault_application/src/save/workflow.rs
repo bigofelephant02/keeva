@@ -119,15 +119,29 @@ impl CoreHost {
         fields: &[vault_domain::FieldEdit],
         group: Option<&str>,
     ) -> Result<SavePlan, CoreError> {
+        self.edit_prepare_with_tags(token, id, entry, fields, group, None)
+    }
+    /// Field edits, optional group move and optional tags form one staged
+    /// replacement. Empty fields are accepted only when tags are supplied.
+    #[cfg(feature = "local-write")]
+    pub fn edit_prepare_with_tags(
+        &self,
+        token: SessionToken,
+        id: u64,
+        entry: &str,
+        fields: &[vault_domain::FieldEdit],
+        group: Option<&str>,
+        tags: Option<&[String]>,
+    ) -> Result<SavePlan, CoreError> {
         if entry.len() > 256
-            || fields.is_empty()
+            || (fields.is_empty() && tags.is_none())
             || fields.len() > 256
             || group.is_some_and(|value| value.is_empty() || value.len() > 256)
         {
             return Err(CoreError::InvalidArgument);
         }
         self.prepare_using(token, id, true, None, |model| {
-            let staged = model.stage_edit_in_group(entry, fields, group)?;
+            let staged = model.stage_edit_with_tags(entry, fields, group, tags)?;
             Ok(EncodedCandidate {
                 encrypted: staged.encrypted,
                 replacement: Some(staged.document),
@@ -160,8 +174,25 @@ impl CoreHost {
         source: RecoveryId,
         store: &dyn RecoveryStore,
     ) -> Result<SavePlan, CoreError> {
+        self.edit_prepare_recoverable_with_tags(
+            token, id, entry, fields, group, None, source, store,
+        )
+    }
+    #[cfg(feature = "local-write")]
+    #[allow(clippy::too_many_arguments)]
+    pub fn edit_prepare_recoverable_with_tags(
+        &self,
+        token: SessionToken,
+        id: u64,
+        entry: &str,
+        fields: &[vault_domain::FieldEdit],
+        group: Option<&str>,
+        tags: Option<&[String]>,
+        source: RecoveryId,
+        store: &dyn RecoveryStore,
+    ) -> Result<SavePlan, CoreError> {
         if entry.len() > 256
-            || fields.is_empty()
+            || (fields.is_empty() && tags.is_none())
             || fields.len() > 256
             || group.is_some_and(|value| value.is_empty() || value.len() > 256)
         {
@@ -173,7 +204,7 @@ impl CoreHost {
             true,
             Some(RecoveryTarget { id: source, store }),
             |model| {
-                let staged = model.stage_edit_in_group(entry, fields, group)?;
+                let staged = model.stage_edit_with_tags(entry, fields, group, tags)?;
                 Ok(EncodedCandidate {
                     encrypted: staged.encrypted,
                     replacement: Some(staged.document),

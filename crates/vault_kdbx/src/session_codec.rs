@@ -667,6 +667,18 @@ mod tests {
                 .err(),
             Some(CoreError::NotFound)
         );
+        let tags = vec!["synthetic".to_string(), "合成".to_string()];
+        let tagged = document
+            .stage_edit_with_tags(&entry, &[], None, Some(&tags))
+            .unwrap();
+        assert_eq!(tagged.document.entry_tags(&entry).unwrap(), tags);
+        assert_eq!(tagged.document.history_page(&entry, 0, 10).unwrap().0, 1);
+        assert_eq!(
+            document
+                .stage_edit_with_tags(&entry, &[], None, Some(&["synthetic;invalid".to_string()]))
+                .err(),
+            Some(CoreError::InvalidArgument)
+        );
     }
 
     #[test]

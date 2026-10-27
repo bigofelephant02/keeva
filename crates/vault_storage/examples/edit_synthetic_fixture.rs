@@ -110,7 +110,10 @@ mod unix {
             return Err("expected synthetic workspace and credential mode".into());
         }
         let recoverable = args.get(3).is_some_and(|v| v == "--recoverable");
-        let group_move = args.get(3).is_some_and(|v| v == "--staged-fields-group");
+        let with_tags = args
+            .get(3)
+            .is_some_and(|v| v == "--staged-fields-group-tags");
+        let group_move = with_tags || args.get(3).is_some_and(|v| v == "--staged-fields-group");
         let authorized_directory =
             recoverable || args.get(3).is_some_and(|v| v == "--authorized-directory");
         let staged_fields = authorized_directory
@@ -205,6 +208,7 @@ mod unix {
             .id
             .clone();
         drop(page);
+        let tags = with_tags.then(|| vec!["synthetic-edited".to_string(), "合成".to_string()]);
         let target_group = if group_move {
             Some(
                 host.groups(token, 0, 100)?
@@ -254,6 +258,15 @@ mod unix {
                     {
                         return Err("recovery store not built".into());
                     }
+                } else if let Some(tags) = &tags {
+                    host.edit_prepare_with_tags(
+                        token,
+                        binding,
+                        &id,
+                        &changes,
+                        target_group.as_deref(),
+                        Some(tags),
+                    )?
                 } else {
                     host.edit_prepare_in_group(
                         token,

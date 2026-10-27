@@ -1101,10 +1101,15 @@ final class CoreBridge {
             guard group.map({ !$0.isEmpty && $0.utf8.count <= 256 }) ?? true else {
                 result(FlutterError(code: "invalid", message: "请选择有效的目标分组", details: nil)); return
             }
+            let tags = args["tags"] as? String
+            guard tags.map({ !$0.isEmpty && $0.utf8.count <= 4096 }) ?? true else {
+                result(FlutterError(code: "invalid", message: "标签内容无效", details: nil)); return
+            }
             work(result) {
                 let input = Data(fields.utf8)
                 try NativeFieldInputLimits.validate(input)
-                try local.edit(entry: entry, group: group, fields: input)
+                try local.edit(entry: entry, group: group,
+                               tags: tags.map { Data($0.utf8) }, fields: input)
                 return self.editingState(try local.state())
             }
         case "mutate":

@@ -134,6 +134,7 @@ pub struct EntryDetail {
     pub revision: u64,
     pub id: String,
     pub fields: Vec<EntryField>,
+    pub tags: Vec<String>,
     pub location: Option<EntryLocation>,
 }
 #[derive(Serialize)]

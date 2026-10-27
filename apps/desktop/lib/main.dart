@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart'
-    show defaultTargetPlatform, TargetPlatform;
+    show defaultTargetPlatform, TargetPlatform, listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -155,6 +155,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   TextEditingController? editorController, editorNameController;
   BuildContext? editorContext;
   List<EntryDraftField> workspaceFields = [];
+  List<String> selectedTags = [], workspaceTags = [], workspaceInitialTags = [];
   bool workspaceOpen = false, workspaceLoading = false;
   bool workspaceSaving = false, workspaceStaged = false;
   bool workspaceCreating = false;
@@ -374,6 +375,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     selectedUsername = null;
     selectedRecycled = false;
     selectedEntryGroup = null;
+    selectedTags = [];
     fields = [];
     revealed.clear();
     for (final timer in revealTimers.values) {
@@ -953,6 +955,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         final location = detail['location'] as Map?;
         selectedRecycled = location?['recycled'] == true;
         selectedEntryGroup = location?['group'] as String?;
+        selectedTags = (detail['tags'] as List?)?.cast<String>() ?? [];
       });
       if (!selectedRecycled &&
           loaded.any((field) => field['name'] == 'otp')) {
@@ -1156,6 +1159,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     workspaceTemplate = EntryTemplate.login;
     workspaceGroup = null;
     workspaceInitialGroup = null;
+    workspaceTags = [];
+    workspaceInitialTags = [];
     workspaceError = null;
     workspaceDraftTimer?.cancel();
     workspaceDraftTimer = null;
@@ -1221,6 +1226,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         workspaceFields = loaded;
         workspaceGroup = selectedEntryGroup;
         workspaceInitialGroup = selectedEntryGroup;
+        workspaceTags = List.of(selectedTags);
+        workspaceInitialTags = List.of(selectedTags);
         workspaceLoading = false;
         _resetWorkspaceHistory();
       });
@@ -1262,6 +1269,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       workspaceCreating = true;
       workspaceGroup = selectedGroup;
       workspaceInitialGroup = selectedGroup;
+      workspaceTags = [];
+      workspaceInitialTags = [];
       workspaceOpen = true;
       workspaceLoading = false;
       workspaceError = null;
@@ -1457,6 +1466,25 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     }
   }
 
+  void addWorkspaceTag(String raw) {
+    final tag = raw.trim();
+    if (tag.isEmpty ||
+        tag.length > 128 ||
+        tag.contains(';') ||
+        workspaceTags.contains(tag) ||
+        workspaceTags.length >= 64) {
+      return;
+    }
+    setState(() => workspaceTags.add(tag));
+    recordWorkspaceChange(immediate: true);
+  }
+
+  void removeWorkspaceTag(String tag) {
+    if (!workspaceTags.remove(tag)) return;
+    setState(() {});
+    recordWorkspaceChange(immediate: true);
+  }
+
   void addWorkspaceTotp() {
     if (!workspaceOpen ||
         workspaceSaving ||
@@ -1495,6 +1523,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     ],
     group: workspaceGroup,
     template: workspaceTemplate,
+    tags: List.of(workspaceTags),
   );
 
   void _resetWorkspaceHistory() {
@@ -1558,6 +1587,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       ];
       workspaceGroup = draft.group;
       workspaceTemplate = draft.template;
+      workspaceTags = List.of(draft.tags);
       workspaceError = null;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1573,7 +1603,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     final started = operation;
     if (!workspaceStaged &&
         (workspaceFields.any((field) => field.changed) ||
-            workspaceGroup != workspaceInitialGroup)) {
+            workspaceGroup != workspaceInitialGroup ||
+            !listEquals(workspaceTags, workspaceInitialTags))) {
       final discard = await showDialog<bool>(
         context: context,
         builder: (dialog) {
@@ -1627,7 +1658,13 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         .toList();
     final groupChanged =
         !workspaceCreating && workspaceGroup != workspaceInitialGroup;
-    if (!workspaceCreating && !workspaceStaged && changed.isEmpty && !groupChanged) {
+    final tagsChanged =
+        !workspaceCreating && !listEquals(workspaceTags, workspaceInitialTags);
+    if (!workspaceCreating &&
+        !workspaceStaged &&
+        changed.isEmpty &&
+        !groupChanged &&
+        !tagsChanged) {
       await closeEntryWorkspace();
       return;
     }
@@ -1693,7 +1730,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                   ],
                 }),
               })
-            : changed.isEmpty
+            : changed.isEmpty && groupChanged && !tagsChanged
             ? await coreChannel.invokeMapMethod<String, dynamic>('mutate', {
                 ...current,
                 'mutation': jsonEncode({
@@ -1706,6 +1743,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                 ...current,
                 'id': id,
                 if (groupChanged) 'group': destination,
+                if (tagsChanged) 'tags': jsonEncode(workspaceTags),
                 'fields': jsonEncode([
                   for (final field in changed)
                     {
@@ -4254,6 +4292,9 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                     onRedo: redoWorkspace,
                                     onDraftChanged: recordWorkspaceChange,
                                     onAddTotp: addWorkspaceTotp,
+                                    tags: workspaceTags,
+                                    onAddTag: addWorkspaceTag,
+                                    onRemoveTag: removeWorkspaceTag,
                                   );
                           }
                           final width = constraints.maxWidth;
@@ -4965,16 +5006,22 @@ class _WorkspaceDraft {
     required this.fields,
     required this.group,
     required this.template,
+    required this.tags,
   });
   final List<_DraftFieldState> fields;
   final String? group;
   final EntryTemplate template;
+  final List<String> tags;
 
   bool sameAs(_WorkspaceDraft other) {
     if (group != other.group ||
         template != other.template ||
-        fields.length != other.fields.length) {
+        fields.length != other.fields.length ||
+        tags.length != other.tags.length) {
       return false;
+    }
+    for (var index = 0; index < tags.length; index++) {
+      if (tags[index] != other.tags[index]) return false;
     }
     for (var index = 0; index < fields.length; index++) {
       if (!fields[index].sameAs(other.fields[index])) return false;

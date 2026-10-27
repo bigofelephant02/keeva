@@ -42,7 +42,8 @@ class SyntheticCore {
   Completer<Object?>? historyCompletion;
   int generations = 0;
   Map? generationOptions;
-  String? editedFields, editedGroup;
+  String? editedFields, editedGroup, editedTags;
+  List<String> entryTags = [];
   int fieldEdits = 0;
   Completer<Object?>? generationCompletion;
   bool entryRecycled = false, entryDeleted = false;
@@ -391,6 +392,7 @@ class SyntheticCore {
           'epoch': 1,
           'revision': historyRevision,
           'index': args['index'],
+          'tags': entryTags,
           'fields': [
             {'name': 'Title', 'protected': false},
             {'name': 'Password', 'protected': true},
@@ -407,6 +409,7 @@ class SyntheticCore {
       case 'detail':
         return jsonEncode({
           'epoch': 1,
+          'tags': entryTags,
           'location': {
             'group': entryRecycled ? 'bin' : null,
             'recycled': entryRecycled,
@@ -441,6 +444,7 @@ class SyntheticCore {
         fieldEdits++;
         editedFields = args['fields'] as String;
         editedGroup = args['group'] as String?;
+        editedTags = args['tags'] as String?;
         if (failEdit)
           throw PlatformException(code: 'storage', message: '无法保留修改，请重试');
         if (editCompletion != null) return editCompletion!.future;
@@ -2557,6 +2561,60 @@ void main() {
     expect(find.byKey(const Key('workspace-otp')), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+  testWidgets('workspace edits tags only in one edit and one save', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..entryTags = ['legacy'];
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('workspace-tag-legacy')), findsOneWidget);
+    tester
+        .widget<InputChip>(find.byKey(const Key('workspace-tag-legacy')))
+        .onDeleted!();
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('workspace-tag-input')),
+      '合成标签',
+    );
+    await tester.tap(find.byKey(const Key('workspace-add-tag')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('workspace-tag-合成标签')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('workspace-save')));
+    await tester.pumpAndSettle();
+    expect(core.fieldEdits, 1);
+    expect(jsonDecode(core.editedFields!) as List, isEmpty);
+    expect(jsonDecode(core.editedTags!) as List, ['合成标签']);
+    expect(core.saves, 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets('workspace rejects an invalid tag and undo removes a tag', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('workspace-tag-input')),
+      'invalid;tag',
+    );
+    await tester.tap(find.byKey(const Key('workspace-add-tag')));
+    await tester.pumpAndSettle();
+    expect(find.text('标签不能包含分号'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const Key('workspace-tag-input')),
+      'undo-tag',
+    );
+    await tester.tap(find.byKey(const Key('workspace-add-tag')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('workspace-tag-undo-tag')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('workspace-undo')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('workspace-tag-undo-tag')), findsNothing);
+    expect(core.saves, 0);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
   testWidgets('workspace adds a protected custom field in the same edit', (
     tester,
   ) async {
@@ -2571,12 +2629,18 @@ void main() {
       find.byKey(const Key('workspace-new-field-name')),
       'Synthetic custom',
     );
+    await tester.ensureVisible(find.byKey(const Key('workspace-confirm-field')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('workspace-confirm-field')));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const Key('workspace-Synthetic custom')),
+    );
     await tester.enterText(
       find.byKey(const Key('workspace-Synthetic custom')),
       'synthetic-custom-value',
     );
+    await tester.ensureVisible(find.byKey(const Key('workspace-Title')));
     await tester.enterText(
       find.byKey(const Key('workspace-Title')),
       'Synthetic revised with custom',

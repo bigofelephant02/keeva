@@ -183,12 +183,28 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
         guard code == KL_OK else { throw NativeCoreFailure(status: code) }
         return state
     }
-    func edit(entry: String, group: String? = nil, fields: Data) throws {
+    func edit(entry: String, group: String? = nil, tags: Data? = nil, fields: Data) throws {
         let id = Array(entry.utf8), destination = group.map { Array($0.utf8) }
         var json = fields
-        defer { json.resetBytes(in: 0..<json.count) }
+        var tagJSON = tags
+        defer {
+            json.resetBytes(in: 0..<json.count)
+            if tagJSON != nil { tagJSON!.resetBytes(in: 0..<tagJSON!.count) }
+        }
         let code = try recoveryAccess.withDirectory(recovery) { lease in try withLocalDirectoryScope(lease) { scope in
             id.withUnsafeBufferPointer { identity in json.withUnsafeBytes { input in
+                if let tagJSON {
+                    return tagJSON.withUnsafeBytes { tags in
+                        destination?.withUnsafeBufferPointer { target in
+                            kl_local_edit_with_tags(owner.host, owner.context, scope, identity.baseAddress, identity.count,
+                                                    target.baseAddress, target.count,
+                                                    tags.bindMemory(to: UInt8.self).baseAddress, tags.count,
+                                                    input.bindMemory(to: UInt8.self).baseAddress, input.count)
+                        } ?? kl_local_edit_with_tags(owner.host, owner.context, scope, identity.baseAddress, identity.count,
+                                                     nil, 0, tags.bindMemory(to: UInt8.self).baseAddress, tags.count,
+                                                     input.bindMemory(to: UInt8.self).baseAddress, input.count)
+                    }
+                }
                 if let destination {
                     return destination.withUnsafeBufferPointer { target in
                         kl_local_edit_in_group(owner.host, owner.context, scope, identity.baseAddress, identity.count,

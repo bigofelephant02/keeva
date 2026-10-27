@@ -58,6 +58,7 @@ def feature_snapshot(xml, entry_uuid):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cli", default=XC)
+    parser.add_argument("--tags", action="store_true", help="also replace entry tags in the same edit")
     args = parser.parse_args()
     cli = args.cli
     cargo = shlex.split(os.environ.get("KEEPLUNE_CARGO_ARGS", ""))
@@ -87,7 +88,9 @@ def main():
         before = feature_snapshot(before_xml, target)
         before_pool = xc_attachments(source, before_xml, auth, secret, work)
         checked([str(ROOT / "target/release/examples/edit_synthetic_fixture"), str(work),
-                 "password", "--staged-fields-group"], stage="product-shaped field edit plus group move")
+                 "password",
+                 "--staged-fields-group-tags" if args.tags else "--staged-fields-group"],
+                stage="product-shaped field edit plus group move")
         output = work / "rust-edited.kdbx"
         after_xml = xc_export(XC, output, auth, secret)
         after = feature_snapshot(after_xml, target)
@@ -108,9 +111,13 @@ def main():
             raise RuntimeError("edited entry parent did not change")
         if after["history"] != before["history"] + 1:
             raise RuntimeError("edit and move did not produce exactly one history snapshot")
-        for name in ["tags", "attachment_names", "custom_icon"]:
-            if before[name] != after[name]:
-                raise RuntimeError("rich entry feature changed: " + name)
+        if args.tags:
+            if set(after["tags"].replace(";", ",").split(",")) != {"synthetic-edited", "合成"}:
+                raise RuntimeError("replacement tags were not preserved")
+        else:
+            for name in ["tags", "attachment_names", "custom_icon"]:
+                if before[name] != after[name]:
+                    raise RuntimeError("rich entry feature changed: " + name)
         for field in ["Password", "Synthetic protected"]:
             if after["protected"].get(field) != "True":
                 raise RuntimeError("protected field lost its protection: " + field)
@@ -129,7 +136,7 @@ def main():
             "history_before": before["history"],
             "history_after": after["history"],
             "edited_fields": sorted(expected),
-            "preserved": ["tags", "protection", "attachment names/bytes", "custom icon"],
+            "preserved": ["tags" if args.tags else "original tags", "protection", "attachment names/bytes", "custom icon"],
             "single_history_snapshot": True,
             "independent_reopen": "passed",
             "core_bounded_reopen": "passed",

@@ -660,6 +660,7 @@ pub unsafe extern "C" fn kl_local_edit(
             entry,
             entry_len,
             None,
+            None,
             json,
             json_len,
         )
@@ -691,8 +692,54 @@ pub unsafe extern "C" fn kl_local_edit_in_group(
             entry,
             entry_len,
             (group_len > 0).then_some((group, group_len)),
+            None,
             json,
             json_len,
+        )
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+/// Field edits, optional destination group and replacement tags staged as one
+/// revision. A NULL/0 group keeps the current parent.
+///
+/// # Safety
+/// Same bounded input/output contract as kl_local_edit; tags JSON is an array of
+/// unique strings, each <=128 bytes and total <=2048 bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_local_edit_with_tags(
+    host_handle: u64,
+    handle: u64,
+    recovery: KlLocalScope,
+    entry: *const u8,
+    entry_len: usize,
+    group: *const u8,
+    group_len: usize,
+    tags_json: *const u8,
+    tags_json_len: usize,
+    fields_json: *const u8,
+    fields_json_len: usize,
+) -> u32 {
+    guard(|| unsafe {
+        let tags: Vec<String> = if tags_json_len == 0 {
+            return Err(Status::InvalidArgument);
+        } else {
+            serde_json::from_slice(bytes(tags_json, tags_json_len, 4096)?)
+                .map_err(|_| Status::InvalidArgument)?
+        };
+        if tags.len() > 64 {
+            return Err(Status::ResourceLimit);
+        }
+        edit_staged(
+            host_handle,
+            handle,
+            recovery,
+            entry,
+            entry_len,
+            (group_len > 0).then_some((group, group_len)),
+            Some(&tags),
+            fields_json,
+            fields_json_len,
         )
     })
 }
@@ -705,6 +752,7 @@ unsafe fn edit_staged(
     entry: *const u8,
     entry_len: usize,
     group: Option<(*const u8, usize)>,
+    tags: Option<&[String]>,
     json: *const u8,
     json_len: usize,
 ) -> Result<(), Status> {
@@ -717,7 +765,7 @@ unsafe fn edit_staged(
     let input = unsafe { bytes(json, json_len, 5 * 1024 * 1024)? };
     let FieldList(mut fields) =
         serde_json::from_slice(input).map_err(|_| Status::InvalidArgument)?;
-    if fields.is_empty() || fields.len() > 256 {
+    if (fields.is_empty() && tags.is_none()) || fields.len() > 256 {
         return Err(Status::ResourceLimit);
     }
     let edits: Vec<_> = fields
@@ -737,7 +785,9 @@ unsafe fn edit_staged(
     };
     let plan = c
         .host
-        .edit_prepare_recoverable_in_group(c.token, c.binding, entry, &edits, group, c.id, &tracked)
+        .edit_prepare_recoverable_with_tags(
+            c.token, c.binding, entry, &edits, group, tags, c.id, &tracked,
+        )
         .map_err(|e| {
             if tracked.error.load(Ordering::Relaxed) != 0 {
                 match tracked.error.load(Ordering::Relaxed) {

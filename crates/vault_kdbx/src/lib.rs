@@ -388,7 +388,7 @@ impl VaultDocument for KdbxDocument {
         id: &str,
         fields: &[vault_domain::FieldEdit],
     ) -> Result<vault_application::StagedEdit, CoreError> {
-        editing::stage_fields(self, id, fields, None)
+        editing::stage_fields(self, id, fields, None, None)
     }
     #[cfg(feature = "local-write")]
     fn stage_edit_in_group(
@@ -397,7 +397,17 @@ impl VaultDocument for KdbxDocument {
         fields: &[vault_domain::FieldEdit],
         group: Option<&str>,
     ) -> Result<vault_application::StagedEdit, CoreError> {
-        editing::stage_fields(self, id, fields, group)
+        editing::stage_fields(self, id, fields, group, None)
+    }
+    #[cfg(feature = "local-write")]
+    fn stage_edit_with_tags(
+        &self,
+        id: &str,
+        fields: &[vault_domain::FieldEdit],
+        group: Option<&str>,
+        tags: Option<&[String]>,
+    ) -> Result<vault_application::StagedEdit, CoreError> {
+        editing::stage_fields(self, id, fields, group, tags)
     }
 
     fn groups(
@@ -455,6 +465,23 @@ impl VaultDocument for KdbxDocument {
     }
     fn entry_fields(&self, id: &str) -> Result<Vec<vault_domain::EntryField>, CoreError> {
         history::fields(self.selected_entry(id)?)
+    }
+    fn entry_tags(&self, id: &str) -> Result<Vec<String>, CoreError> {
+        let entry = self.selected_entry(id)?;
+        if entry.tags.len() > 64 {
+            return Err(CoreError::ResourceLimit);
+        }
+        let mut total = 0usize;
+        for tag in &entry.tags {
+            if tag.is_empty() || tag.len() > 128 {
+                return Err(CoreError::ResourceLimit);
+            }
+            total = total
+                .checked_add(tag.len() + 1)
+                .filter(|total| *total <= 2048)
+                .ok_or(CoreError::ResourceLimit)?;
+        }
+        Ok(entry.tags.clone())
     }
     fn field_value(&self, id: &str, field: &str) -> Result<String, CoreError> {
         let entry = self.selected_entry(id)?;

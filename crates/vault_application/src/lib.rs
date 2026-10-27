@@ -125,6 +125,16 @@ pub trait VaultDocument: Send {
     ) -> Result<StagedEdit, CoreError> {
         self.stage_edit(id, fields)
     }
+    #[cfg(feature = "local-write")]
+    fn stage_edit_with_tags(
+        &self,
+        id: &str,
+        fields: &[vault_domain::FieldEdit],
+        group: Option<&str>,
+        _tags: Option<&[String]>,
+    ) -> Result<StagedEdit, CoreError> {
+        self.stage_edit_in_group(id, fields, group)
+    }
     fn format_restrictions(&self) -> Vec<ReadOnlyReason> {
         vec![ReadOnlyReason::FormatNotFullyValidated]
     }
@@ -162,6 +172,9 @@ pub trait VaultDocument: Send {
     }
     fn entry_fields(&self, _id: &str) -> Result<Vec<vault_domain::EntryField>, CoreError> {
         Err(CoreError::UnsupportedFormat)
+    }
+    fn entry_tags(&self, _id: &str) -> Result<Vec<String>, CoreError> {
+        Ok(Vec::new())
     }
     fn field_value(&self, _id: &str, _field: &str) -> Result<String, CoreError> {
         Err(CoreError::UnsupportedFormat)
@@ -944,6 +957,7 @@ impl CoreHost {
                 revision,
                 id: id.to_owned(),
                 fields: model.entry_fields(id)?,
+                tags: model.entry_tags(id)?,
                 location: model.entry_location(id)?,
             })
         })

@@ -73,7 +73,8 @@
 - [x] **C-05** 既有条目字段编辑与分组移动合并为单个 Rust 原子命令、一次历史快照和一次安全写盘；取消、失败重试、冲突与锁定在途结果均验证。Rust/Native/Flutter、独立 KeePassXC 往返、取消、保存失败重试、冲突恢复与锁定撤销均有定向测试；真实 GUI 单击保存与 P0 端到端归 C-07/G-02。
 - [x] **C-06a** 宽编辑草稿撤销/重做：记录字段值、Protected、移除/新增、目标分组与模板快照，最多 60 步；标题栏提供撤销/重做按钮，文本编辑 350 ms 合并，分组/增删立即入栈，保存/取消后清理。Widget 测试覆盖文本改动的撤销/重做与分组变更的历史顺序。证据：`main.dart`、`entry_workspace.dart`、`editing_test.dart`。
 - [x] **C-06b** 宽编辑工作区新增 TOTP 编辑：可从零添加 `otp` 字段，`otp` 以“一次性密码 (TOTP)”标签且始终掩码；保存前通过新 ABI `kl_totp_validate` 校验标准 `otpauth://totp/`，无效 URI 阻断保存并保留草稿，有效时以 Protected 字段写入。Widget 测试覆盖添加/有效保存/无效阻断。证据：`entry_workspace.dart`、`main.dart`、`keeplune.h`、`editing_test.dart`。
-- [ ] **C-06** 在同一编辑草稿中补齐附件、标签、TOTP、字段排序和撤销/重做；Protected 显示与复制遵循规格，逐项跨客户端验证。撤销/重做与 TOTP 编辑已通过；附件、标签、字段排序、模板切换撤销及 TOTP 跨客户端实测仍缺。
+- [x] **C-06c** 既有条目标签编辑：`EntryDetail` 增加有界 `tags`，工作区以 chip 增删标签并纳入撤销快照；字段/分组/标签可在一次 `edit` 中提交，空字段 + 标签变更也允许，标签为空时清除。Native 新增 `kl_local_edit_with_tags`，校验 0–64 个唯一标签、单标签 ≤128 字节、总 ≤2048、禁止分号/控制字符；模板切换/新建条目标签暂不写入。KeePassXC 独立重开确认替换后的标签与字段/单次历史/附件/图标保持。证据：`editing.rs`、`local.rs`、`entry_workspace.dart`、`verify_edit_move.py --tags`。
+- [ ] **C-06** 在同一编辑草稿中补齐附件、标签、TOTP、字段排序和撤销/重做；Protected 显示与复制遵循规格，逐项跨客户端验证。撤销/重做、TOTP 编辑与既有条目标签已通过；附件、字段排序、模板切换撤销、新建条目标签及 TOTP 跨客户端实测仍缺。
 - [ ] **C-07** 完成 ENTRY-01/02、HIST-01/02 的端到端实机验收；保存成功才更新详情，失败不丢草稿。
 
 ### D — 内容组织

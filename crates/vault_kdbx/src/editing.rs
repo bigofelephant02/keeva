@@ -85,12 +85,34 @@ pub(super) fn stage_fields(
     id: &str,
     changes: &[vault_domain::FieldEdit],
     destination: Option<&str>,
+    tags: Option<&[String]>,
 ) -> Result<vault_application::StagedEdit, CoreError> {
     if document.session_key.is_none() {
         return Err(CoreError::UnsupportedFormat);
     }
-    if changes.is_empty() || changes.len() > 256 {
+    if changes.len() > 256 || (changes.is_empty() && tags.is_none()) {
         return Err(CoreError::InvalidArgument);
+    }
+    if let Some(tags) = tags {
+        if tags.len() > 64 {
+            return Err(CoreError::ResourceLimit);
+        }
+        let mut total = 0usize;
+        let mut seen = std::collections::BTreeSet::new();
+        for tag in tags {
+            if tag.is_empty()
+                || tag.len() > 128
+                || tag.contains(';')
+                || tag.chars().any(char::is_control)
+                || !seen.insert(tag.as_str())
+            {
+                return Err(CoreError::InvalidArgument);
+            }
+            total = total
+                .checked_add(tag.len() + 1)
+                .filter(|total| *total <= 2048)
+                .ok_or(CoreError::ResourceLimit)?;
+        }
     }
     let mut names = std::collections::BTreeSet::new();
     let mut bytes = 0usize;
@@ -175,6 +197,7 @@ pub(super) fn stage_fields(
         .field_edit_allocation_charge(bytes, changes.len())
         .and_then(|n| n.checked_add(scratch))
         .and_then(|n| n.checked_add(if destination.is_some() { 64 * 1024 } else { 0 }))
+        .and_then(|n| n.checked_add(if tags.is_some() { 4096 } else { 0 }))
         .ok_or(CoreError::ResourceLimit)?;
     // Pay the full model clone BEFORE cloning, in the original model's pool.
     // Original and staged model own distinct leases; no cancellation returns
@@ -233,6 +256,9 @@ pub(super) fn stage_fields(
         }
         entry.times.last_modification = Some(keepass::db::Times::now());
         entry.history.get_or_insert_default().append_entry(previous);
+        if let Some(tags) = tags {
+            entry.tags = tags.to_vec();
+        }
     }
     if let Some(target) = destination {
         let current = staged

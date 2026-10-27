@@ -2,6 +2,13 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：既有条目标签编辑与跨客户端保留
+
+- `EntryDetail` 增加 `tags`（最多 64 个、单个 ≤128 字节、总 ≤2048）；宽编辑工作区显示标签 chip，可增删并纳入撤销快照。字段、目标分组和标签可一次 `edit` 提交，空字段+标签变更也允许；清空标签会写回空标签列表。Native 新增 `kl_local_edit_with_tags`，严格校验唯一性、分号和控制字符；旧 `kl_local_edit`/`kl_local_edit_in_group` 保持兼容。
+- `fvm flutter analyze --no-pub` 无问题，174 项 Widget 测试通过；新增标签-only 保存、无效标签阻断、标签撤销测试。`cargo test --workspace --locked`、`cargo clippy --workspace --all-targets --all-features -- -D warnings`、macOS Release 构建与 `verify_foundation.py` 通过。
+- `verify_edit_move.py --tags`：KeePassXC 重开确认标签替换为 `synthetic-edited`、`合成`，同时字段编辑、父组移动、单次历史和附件/图标保持，源文件不变。
+- 仍缺：新建条目时设置标签、模板切换撤销、附件同草稿、字段排序，以及真实 GUI 跨客户端标签操作；C-06 保持未完成。
+
 ## 2026-10-27：编辑工作区 TOTP 输入与校验
 
 - 宽编辑工作区可在新建/编辑时添加 `otp` 字段；该字段显示为“一次性密码 (TOTP)”，沿用 Protected 掩码/查看控件。保存前调用新的无会话 ABI `kl_totp_validate` 校验 `otpauth://totp/` URI；无效时显示“一次性密码 URI 无效”并保留草稿，有效时以 `protected:true` 写入。Native 返回 `{valid,algorithm,digits,period}`，不包含 URI/秘钥；领域 `TotpAlgorithm` 增加稳定名称。
