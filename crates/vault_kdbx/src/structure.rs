@@ -20,15 +20,17 @@ pub(super) fn groups(
     offset: u64,
     limit: u32,
 ) -> Result<(u64, Vec<vault_domain::GroupSummary>), CoreError> {
-    let mut stack = vec![(document.database.root().id(), 0u32)];
+    let root_id = document.database.root().id();
+    let root_name = document.database.root().name.clone();
+    let mut stack = vec![(root_id, 0u32, root_name)];
     let mut total = 0u64;
     let mut result = Vec::new();
-    while let Some((id, depth)) = stack.pop() {
+    while let Some((id, depth, path)) = stack.pop() {
         if total >= 100_000 {
             return Err(CoreError::ResourceLimit);
         }
         let g = document.database.group(id).ok_or(CoreError::Internal)?;
-        if g.name.len() > 4096 {
+        if g.name.len() > 4096 || path.len() > 64 * 1024 {
             return Err(CoreError::ResourceLimit);
         }
         if total >= offset && result.len() < limit as usize {
@@ -36,6 +38,7 @@ pub(super) fn groups(
                 id: id.uuid().to_string(),
                 parent: g.parent().map(|p| p.id().uuid().to_string()),
                 name: g.name.clone(),
+                path: path.clone(),
                 depth,
                 has_children: g.group_ids().next().is_some(),
                 entries: g.entry_ids().count() as u64,
@@ -45,7 +48,10 @@ pub(super) fn groups(
         }
         total += 1;
         let start = stack.len();
-        stack.extend(g.group_ids().map(|id| (id, depth + 1)));
+        stack.extend(g.group_ids().map(|id| {
+            let name = document.database.group(id).map(|g| g.name.clone()).unwrap_or_default();
+            (id, depth + 1, format!("{path}/{name}"))
+        }));
         stack[start..].reverse();
     }
     Ok((total, result))

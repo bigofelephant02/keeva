@@ -85,7 +85,7 @@
 ### D — 内容组织
 
 - [x] **D-01** 分组上下文创建、一次安全保存和 80 层合成树浏览切片。提交 `8f9fa68`，证据：`progress.md` 分组记录。
-- [ ] **D-02** 分组重命名/移动/回收/恢复完整闭环与深层同名路径呈现；跨客户端复核。
+- [x] **D-02** 分组重命名/移动/回收/恢复完整闭环与深层同名路径呈现；跨客户端复核。`GroupSummary` 增加完整 `path`，分组列表 tooltip 显示路径；`deep_group_smoke.swift` 在 80 层合成库中重命名第 80 层为第 40 层同名、创建目标组、移动、移入/恢复回收站，KeePassXC 重开确认 82 个分组节点、两个同名路径可区分且深层组位于目标组下。验证：`verify_deep_group_edit.py`、`verify_recycle.py`。真实 GUI 拖放/路径展示与 Sandbox 归 G-02。
 - [x] **D-03a** 标签写入 KDBX：新建/既有条目均可设置标签，标签与字段/分组同批 staged edit 或 create mutation，KeePassXC 独立重开确认保留；标签不进入本地偏好。证据：`C-06c`、`C-06e`、`verify_edit_move.py --tags`。
 - [x] **D-03b** 收藏只存本地元数据：Native 按 vault sourceID 存 UserDefaults 条目 UUID 列表（上限 4096）；Flutter 详情星标切换、列表星标提示、侧栏“收藏”过滤当前页，锁定清空状态。Widget 测试覆盖收藏/取消/过滤/空状态。证据：`CoreBridge.swift`、`main.dart`、`editing_test.dart`。
 - [x] **D-03c** 最近使用只存本地元数据：Native 按 sourceID 维护最近 50 个条目 UUID（LRU 去重），Flutter 详情成功后记录、侧栏“最近使用”按本地顺序过滤当前页、锁定清空。Widget 测试覆盖记录/过滤；不读字段内容、不写 KDBX。证据：`CoreBridge.swift`、`main.dart`、`editing_test.dart`。

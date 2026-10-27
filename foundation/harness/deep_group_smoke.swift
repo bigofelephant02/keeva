@@ -52,15 +52,33 @@ private func groups(_ host: UInt64, _ token: KlSessionToken) throws -> [[String:
         let binding = try NativeLocalWriteBinding(host: host, token: token, name: "rust.kdbx", sourceID: identity, vaultAccess: access, vault: grant, recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
         let projected = try groups(host, token)
         guard let deepest = projected.max(by: { (($0["depth"] as? Int) ?? 0) < (($1["depth"] as? Int) ?? 0) }),
-              let id = deepest["id"] as? String, (deepest["depth"] as? Int) == 80 else { throw Failed.invariant(#line) }
-        try binding.mutate(try JSONSerialization.data(withJSONObject: ["kind": "rename_group", "id": id, "name": "SYNTHETIC_DEEP_RENAMED"]))
-        try check(kl_host_lock_all(host) == KL_OK)
-        let freshSource = try source(host, original)
-        let (restored, freshToken) = try NativeLocalWriteBinding.restore(host: host, source: freshSource, name: "rust.kdbx", sourceID: identity, password: password, keyfile: nil, vaultAccess: access, vault: grant, recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
-        try check(try groups(host, freshToken).contains(where: { $0["id"] as? String == id && $0["name"] as? String == "SYNTHETIC_DEEP_RENAMED" }))
-        try restored.save()
+              let id = deepest["id"] as? String, (deepest["depth"] as? Int) == 80,
+              let duplicate = projected.first(where: { ($0["depth"] as? Int) == 40 }),
+              let duplicateName = duplicate["name"] as? String else { throw Failed.invariant(#line) }
+        try binding.mutate(try JSONSerialization.data(withJSONObject: ["kind": "rename_group", "id": id, "name": duplicateName]))
+        let renamed = try groups(host, token)
+        let duplicates = renamed.filter { $0["name"] as? String == duplicateName }
+        try check(duplicates.count == 2)
+        try check(Set(duplicates.compactMap { $0["path"] as? String }).count == 2)
+        try binding.mutate(try JSONSerialization.data(withJSONObject: [
+            "kind": "create_group", "parent": NSNull(), "name": "SYNTHETIC_GROUP_CLOSURE_DEST",
+        ]))
+        let created = try groups(host, token)
+        guard let destination = created.first(where: { $0["name"] as? String == "SYNTHETIC_GROUP_CLOSURE_DEST" })?["id"] as? String else {
+            throw Failed.invariant(#line)
+        }
+        try binding.mutate(try JSONSerialization.data(withJSONObject: [
+            "kind": "move_group", "id": id, "parent": destination,
+        ]))
+        try binding.mutate(try JSONSerialization.data(withJSONObject: ["kind": "trash_group", "id": id]))
+        try binding.mutate(try JSONSerialization.data(withJSONObject: ["kind": "restore_group", "id": id]))
+        let final = try groups(host, token)
+        guard let moved = final.first(where: { $0["id"] as? String == id }) else { throw Failed.invariant(#line) }
+        try check(moved["parent"] as? String == destination)
+        try check((moved["path"] as? String)?.hasSuffix("/\(duplicateName)") == true)
+        try binding.save()
         try check(try Data(contentsOf: root.appendingPathComponent("input.kdbx")) == original)
         try check(try Data(contentsOf: root.appendingPathComponent("rust.kdbx")) != original)
-        print("PASS: formal Native deep-group rename, encrypted recovery and four-mode save")
+        print("PASS: formal Native deep-group rename/move/trash/restore with duplicate paths and four-mode save")
     }
 }

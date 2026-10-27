@@ -253,6 +253,8 @@ pub struct GroupSummary {
     pub id: String,
     pub parent: Option<String>,
     pub name: String,
+    /// Human-readable path from the root, e.g. `Root/Finance/Cards`.
+    pub path: String,
     pub depth: u32,
     pub has_children: bool,
     pub entries: u64,

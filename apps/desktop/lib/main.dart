@@ -4981,7 +4981,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                           ),
                                                     title: Tooltip(
                                                       message:
-                                                          '${group['name']} · 第 ${group['depth']} 层',
+                                                          '${group['path'] ?? group['name']} · 第 ${group['depth']} 层',
                                                       child: Text(
                                                         (group['name']
                                                                     as String)

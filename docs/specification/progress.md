@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：分组闭环与深层同名路径（D-02）
+
+- `GroupSummary` 增加完整 `path`（root/…/name，≤64 KiB），分组列表 tooltip 显示路径。`deep_group_smoke.swift` 扩展为完整的重命名→同名→创建目标组→移动→移入回收站→恢复→保存闭环；KeePassXC 独立重开确认 82 个分组节点、两个 `Synthetic depth 40` 路径可区分、深层组位于 `SYNTHETIC_GROUP_CLOSURE_DEST` 下、源文件不变。
+- `verify_deep_group_edit.py` 通过；`verify_recycle.py` 分组回收/恢复 24 场景仍通过；185 项 Flutter 测试、clippy all-features、macOS Release 构建通过。D 阶段实现项收口；真实 GUI 拖放/路径展示与 Sandbox 归 G-02。
+
 ## 2026-10-27：批量标签事务（D-04c）
 
 - Batch 增加 `add_tags`：保留既有标签、逐条目校验 1–64 个唯一标签、每项 ≤128 字节，追加条目历史并执行历史上限；Flutter 批量栏“标签”对话框发送单个 batch。`verify_batch.py` recycle/move/tags 3/3，KeePassXC 重开确认两条目都含 alpha/beta；185 项 Flutter 测试、clippy all-features、macOS Release 构建通过。

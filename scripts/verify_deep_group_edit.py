@@ -36,19 +36,29 @@ def main():
         xml = xc_checked([XC, "export", str(work / "rust.kdbx")], secret=b"fixture-only\n").stdout
         root = ET.fromstring(xml)
         group = root.find("Root/Group")
-        levels, renamed = 0, 0
-        while group is not None:
-            name = group.findtext("Name")
-            if levels == 80:
-                if name != "SYNTHETIC_DEEP_RENAMED":
-                    raise RuntimeError("deepest group was not renamed")
-                renamed += 1
-            elif levels > 0 and name != f"Synthetic depth {levels}":
-                raise RuntimeError(f"group path changed at depth {levels}")
-            levels += 1
-            group = group.find("Group")
-        if levels != 81 or renamed != 1:
-            raise RuntimeError("deep group cardinality changed")
+        paths = []
+
+        def walk(node, parents):
+            name = node.findtext("Name") or ""
+            current = parents + [name]
+            if name:
+                paths.append(current)
+            for child in node.findall("Group"):
+                walk(child, current)
+
+        walk(group, [])
+        duplicates = [path for path in paths if path[-1] == "Synthetic depth 40"]
+        if len(duplicates) != 2 or len({tuple(path) for path in duplicates}) != 2:
+            raise RuntimeError("duplicate deep group paths are not distinct")
+        destination = [path for path in paths if path[-1] == "SYNTHETIC_GROUP_CLOSURE_DEST"]
+        if len(destination) != 1:
+            raise RuntimeError("group closure destination missing")
+        if not any(path[-2:] == ["SYNTHETIC_GROUP_CLOSURE_DEST", "Synthetic depth 40"] for path in paths):
+            raise RuntimeError("deep group did not move under the destination")
+        if any(path[-1] == "SYNTHETIC_DEEP_RENAMED" for path in paths):
+            raise RuntimeError("stale rename survived")
+        if len(paths) != 82:
+            raise RuntimeError(f"group cardinality changed: {len(paths)}")
         if (work / "input.kdbx").read_bytes() != before:
             raise RuntimeError("independent source changed")
         print(json.dumps({"synthetic_only": True, "depth": 80, "native_rename_save": "passed",
