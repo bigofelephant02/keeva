@@ -212,6 +212,43 @@ impl CoreHost {
             },
         )
     }
+    #[cfg(feature = "local-write")]
+    #[allow(clippy::too_many_arguments)]
+    pub fn edit_prepare_recoverable_with_removals(
+        &self,
+        token: SessionToken,
+        id: u64,
+        entry: &str,
+        fields: &[vault_domain::FieldEdit],
+        group: Option<&str>,
+        tags: Option<&[String]>,
+        removals: &[&str],
+        source: RecoveryId,
+        store: &dyn RecoveryStore,
+    ) -> Result<SavePlan, CoreError> {
+        if entry.len() > 256
+            || (fields.is_empty() && tags.is_none() && removals.is_empty())
+            || fields.len() > 256
+            || group.is_some_and(|value| value.is_empty() || value.len() > 256)
+        {
+            return Err(CoreError::InvalidArgument);
+        }
+        self.prepare_using(
+            token,
+            id,
+            true,
+            Some(RecoveryTarget { id: source, store }),
+            |model| {
+                let staged = model.stage_edit_with_tags_and_removals(
+                    entry, fields, group, tags, removals,
+                )?;
+                Ok(EncodedCandidate {
+                    encrypted: staged.encrypted,
+                    replacement: Some(staged.document),
+                })
+            },
+        )
+    }
     /// New credentials become the session encoding key only together with a
     /// verified, durable encrypted draft. Recovery authenticates that draft
     /// directly with the latest credentials, without needing the former key.

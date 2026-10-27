@@ -50,6 +50,9 @@ class EntryWorkspace extends StatefulWidget {
     required this.onDraftChanged,
     required this.onAddTotp,
     required this.onMoveField,
+    required this.attachments,
+    required this.removedAttachments,
+    required this.onToggleAttachmentRemoval,
     required this.tags,
     required this.onTagsChanged,
   });
@@ -74,6 +77,9 @@ class EntryWorkspace extends StatefulWidget {
   final VoidCallback onDraftChanged;
   final VoidCallback onAddTotp;
   final void Function(int index, int delta) onMoveField;
+  final List<Map<String, dynamic>> attachments;
+  final Set<String> removedAttachments;
+  final void Function(String name) onToggleAttachmentRemoval;
   final List<String> tags;
   final void Function(List<String> tags) onTagsChanged;
 
@@ -534,6 +540,40 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                             ],
                           ),
                         ],
+                      ],
+                      if (widget.attachments.isNotEmpty) ...[
+                        Text(
+                          '附件',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            for (final attachment in widget.attachments)
+                              FilterChip(
+                                key: Key(
+                                  'workspace-attachment-${attachment['name']}',
+                                ),
+                                label: Text(attachment['name'] as String),
+                                selected: widget.removedAttachments.contains(
+                                  attachment['name'],
+                                ),
+                                onSelected: widget.saving || widget.staged
+                                    ? null
+                                    : (_) => widget.onToggleAttachmentRemoval(
+                                        attachment['name'] as String,
+                                      ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '选中的附件将在保存时移除',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: 16),
                       ],
                       Text(
                         primaryHeading,

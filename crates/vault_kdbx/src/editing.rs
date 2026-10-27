@@ -109,11 +109,14 @@ pub(super) fn stage_fields(
     changes: &[vault_domain::FieldEdit],
     destination: Option<&str>,
     tags: Option<&[String]>,
+    remove_attachments: &[&str],
 ) -> Result<vault_application::StagedEdit, CoreError> {
     if document.session_key.is_none() {
         return Err(CoreError::UnsupportedFormat);
     }
-    if changes.len() > 256 || (changes.is_empty() && tags.is_none()) {
+    if changes.len() > 256
+        || (changes.is_empty() && tags.is_none() && remove_attachments.is_empty())
+    {
         return Err(CoreError::InvalidArgument);
     }
     if let Some(tags) = tags {
@@ -215,12 +218,42 @@ pub(super) fn stage_fields(
     if destination.is_some() && recycle::is_recycled(&document.database, entry.parent().id()) {
         return Err(CoreError::InvalidArgument);
     }
+    if !remove_attachments.is_empty() {
+        if remove_attachments.len() > 1024
+            || recycle::is_recycled(&document.database, entry.parent().id())
+        {
+            return Err(CoreError::InvalidArgument);
+        }
+        let mut seen = std::collections::BTreeSet::new();
+        for name in remove_attachments {
+            if name.is_empty()
+                || name.len() > 255
+                || name.contains('/')
+                || name.contains('\\')
+                || name.chars().any(char::is_control)
+                || *name == "."
+                || *name == ".."
+                || !seen.insert(*name)
+            {
+                return Err(CoreError::InvalidArgument);
+            }
+            if entry.attachment_data_by_name(name).is_none() {
+                return Err(CoreError::NotFound);
+            }
+        }
+    }
+    let attachment_bytes = remove_attachments
+        .iter()
+        .try_fold(0usize, |total, name| {
+            total.checked_add(name.len() + 1).ok_or(CoreError::ResourceLimit)
+        })?;
     let scratch = history::prune_scratch_charge(&document.database, entry_id)?;
     let additional = entry
         .field_edit_allocation_charge(bytes, changes.len())
         .and_then(|n| n.checked_add(scratch))
         .and_then(|n| n.checked_add(if destination.is_some() { 64 * 1024 } else { 0 }))
         .and_then(|n| n.checked_add(if tags.is_some() { 4096 } else { 0 }))
+        .and_then(|n| n.checked_add(attachment_bytes * 8))
         .ok_or(CoreError::ResourceLimit)?;
     // Pay the full model clone BEFORE cloning, in the original model's pool.
     // Original and staged model own distinct leases; no cancellation returns
@@ -282,6 +315,24 @@ pub(super) fn stage_fields(
         if let Some(tags) = tags {
             entry.tags = tags.to_vec();
         }
+    }
+    if !remove_attachments.is_empty() {
+        let entry_uuid = entry_id.uuid().to_string();
+        for name in remove_attachments {
+            super::attachments::apply(
+                &mut staged.database,
+                vault_domain::VaultMutation::RemoveAttachment {
+                    id: &entry_uuid,
+                    name,
+                    revision: 0,
+                },
+            )?;
+        }
+        let mut entry = staged
+            .database
+            .entry_mut(entry_id)
+            .ok_or(CoreError::Internal)?;
+        entry.times.last_modification = Some(keepass::db::Times::now());
     }
     if let Some(target) = destination {
         let current = staged

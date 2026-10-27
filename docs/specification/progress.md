@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：附件移除与字段同草稿（C-06i）
+
+- `edit` 新增 `removeAttachments`/`kl_local_edit_with_removals`：字段、分组、标签与附件移除在同一个克隆的 staged candidate 内完成，缺失/非法附件名整体拒绝；工作区显示附件 chip，标记后随保存提交。Rust 测试验证移除成功、原模型保持、缺失名称拒绝；Widget 测试验证 chip 选择与 `removeAttachments` 参数。
+- 193 项 Flutter 测试、macOS Release 构建通过。附件**新增**同草稿、跨客户端附件移除验证仍未完成；C-06 不勾选。
+
 ## 2026-10-27：设置窗口快速解锁状态（F-03a）
 
 - Native 设置窗口新增“快速解锁”段，使用 LocalAuthentication 的 `canEvaluatePolicy` 显示当前 Mac 是否支持生物识别，并明确 V1 仍要求主密码、尚未启用生物识别解锁。macOS Release 构建通过。

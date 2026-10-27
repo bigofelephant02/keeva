@@ -43,11 +43,12 @@ class SyntheticCore {
   int generations = 0;
   Map? generationOptions;
   String? editedFields, editedGroup, editedTags;
+  List<String> removedAttachments = [];
   List<String> entryTags = [];
   int fieldEdits = 0;
   Completer<Object?>? generationCompletion;
   bool entryRecycled = false, entryDeleted = false;
-  bool existingCustomField = false;
+  bool existingCustomField = false, secondCustomField = false;
   bool totpField = false;
   int totpReads = 0;
   Completer<Object?>? mutationCompletion;
@@ -428,6 +429,8 @@ class SyntheticCore {
             if (totpField) {'name': 'otp', 'protected': true},
             if (existingCustomField)
               {'name': 'Synthetic custom', 'protected': true},
+            if (secondCustomField)
+              {'name': 'Synthetic second', 'protected': true},
           ],
         });
       case 'recentEntries':
@@ -465,6 +468,8 @@ class SyntheticCore {
       case 'edit':
         fieldEdits++;
         editedFields = args['fields'] as String;
+        removedAttachments =
+            (args['removeAttachments'] as List?)?.cast<String>() ?? [];
         editedGroup = args['group'] as String?;
         editedTags = args['tags'] as String?;
         if (failEdit)
@@ -3876,38 +3881,38 @@ void main() {
   testWidgets('workspace custom field order moves up and is undoable', (
     tester,
   ) async {
-    final core = SyntheticCore()..existingCustomField = true;
+    final core = SyntheticCore()
+      ..existingCustomField = true
+      ..secondCustomField = true;
     await prepare(tester, core);
     await tester.tap(find.byKey(const Key('edit-entry-workspace')));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(const Key('workspace-add-field')));
-    await tester.tap(find.byKey(const Key('workspace-add-field')));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const Key('workspace-new-field-name')),
-      'Field A',
+    await tester.ensureVisible(
+      find.byKey(const Key('workspace-order-Synthetic second')),
     );
-    await tester.tap(find.byKey(const Key('workspace-confirm-field')));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(const Key('workspace-order-Field A')));
-    await tester.tap(find.byKey(const Key('workspace-order-Field A')));
+    await tester.tap(find.byKey(const Key('workspace-order-Synthetic second')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('上移'));
     await tester.pumpAndSettle();
-    final a = tester.getTopLeft(find.byKey(const Key('workspace-Field A')));
-    final existing = tester.getTopLeft(
+    final first = tester.getTopLeft(
+      find.byKey(const Key('workspace-Synthetic second')),
+    );
+    final second = tester.getTopLeft(
       find.byKey(const Key('workspace-Synthetic custom')),
     );
-    expect(a.dy, lessThan(existing.dy));
+    expect(first.dy, lessThan(second.dy));
     await tester.tap(find.byKey(const Key('workspace-undo')));
     await tester.pumpAndSettle();
-    final restoredA = tester.getTopLeft(
-      find.byKey(const Key('workspace-Field A')),
+    expect(
+      tester
+          .getTopLeft(find.byKey(const Key('workspace-Synthetic second')))
+          .dy,
+      greaterThan(
+        tester
+            .getTopLeft(find.byKey(const Key('workspace-Synthetic custom')))
+            .dy,
+      ),
     );
-    final restoredExisting = tester.getTopLeft(
-      find.byKey(const Key('workspace-Synthetic custom')),
-    );
-    expect(restoredA.dy, greaterThan(restoredExisting.dy));
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -3997,6 +4002,29 @@ void main() {
       ),
     );
     expect(password.focusNode.hasFocus, isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('workspace removes an attachment in the same edit', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    core.attachmentItems
+      ..clear()
+      ..add({'name': 'remove-me.bin', 'bytes': 3});
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const Key('workspace-attachment-remove-me.bin')),
+    );
+    await tester.tap(
+      find.byKey(const Key('workspace-attachment-remove-me.bin')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('workspace-save')));
+    await tester.pumpAndSettle();
+    expect(core.removedAttachments, ['remove-me.bin']);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

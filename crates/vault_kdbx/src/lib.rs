@@ -388,7 +388,7 @@ impl VaultDocument for KdbxDocument {
         id: &str,
         fields: &[vault_domain::FieldEdit],
     ) -> Result<vault_application::StagedEdit, CoreError> {
-        editing::stage_fields(self, id, fields, None, None)
+        editing::stage_fields(self, id, fields, None, None, &[])
     }
     #[cfg(feature = "local-write")]
     fn stage_edit_in_group(
@@ -397,7 +397,7 @@ impl VaultDocument for KdbxDocument {
         fields: &[vault_domain::FieldEdit],
         group: Option<&str>,
     ) -> Result<vault_application::StagedEdit, CoreError> {
-        editing::stage_fields(self, id, fields, group, None)
+        editing::stage_fields(self, id, fields, group, None, &[])
     }
     #[cfg(feature = "local-write")]
     fn stage_edit_with_tags(
@@ -407,7 +407,18 @@ impl VaultDocument for KdbxDocument {
         group: Option<&str>,
         tags: Option<&[String]>,
     ) -> Result<vault_application::StagedEdit, CoreError> {
-        editing::stage_fields(self, id, fields, group, tags)
+        editing::stage_fields(self, id, fields, group, tags, &[])
+    }
+
+    fn stage_edit_with_tags_and_removals(
+        &self,
+        id: &str,
+        fields: &[vault_domain::FieldEdit],
+        group: Option<&str>,
+        tags: Option<&[String]>,
+        removals: &[&str],
+    ) -> Result<vault_application::StagedEdit, CoreError> {
+        editing::stage_fields(self, id, fields, group, tags, removals)
     }
 
     fn groups(

@@ -173,6 +173,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   TextEditingController? editorController, editorNameController;
   BuildContext? editorContext;
   List<EntryDraftField> workspaceFields = [];
+  List<Map<String, dynamic>> workspaceAttachments = [];
+  final Set<String> workspaceRemovedAttachments = {};
   List<String> selectedTags = [], workspaceTags = [], workspaceInitialTags = [];
   bool workspaceOpen = false, workspaceLoading = false;
   bool workspaceSaving = false, workspaceStaged = false;
@@ -371,6 +373,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       field.dispose();
     }
     workspaceFields = [];
+    workspaceAttachments = [];
+    workspaceRemovedAttachments.clear();
     password.dispose();
     filter.dispose();
     searchFocus.dispose();
@@ -1698,6 +1702,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       workspaceOpen = true;
       workspaceLoading = true;
       workspaceError = null;
+      workspaceAttachments = [];
+      workspaceRemovedAttachments.clear();
     });
     final loaded = <EntryDraftField>[];
     try {
@@ -1725,8 +1731,19 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
           ),
         );
       }
+      final attachmentRaw = await coreChannel.invokeMethod<String>(
+        'attachments',
+        {...current, 'id': id, 'offset': 0},
+      );
       if (!mounted || started != operation || !workspaceOpen) return;
+      final attachmentData = attachmentRaw == null
+          ? null
+          : jsonDecode(attachmentRaw) as Map<String, dynamic>;
       setState(() {
+        workspaceAttachments =
+            (attachmentData?['attachments'] as List?)
+                ?.cast<Map<String, dynamic>>() ??
+            const [];
         workspaceFields = loaded;
         workspaceGroup = selectedEntryGroup;
         workspaceInitialGroup = selectedEntryGroup;
@@ -2188,7 +2205,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         !workspaceStaged &&
         changed.isEmpty &&
         !groupChanged &&
-        !tagsChanged) {
+        !tagsChanged &&
+        workspaceRemovedAttachments.isEmpty) {
       await closeEntryWorkspace();
       return;
     }
@@ -2255,7 +2273,10 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                   ],
                 }),
               })
-            : changed.isEmpty && groupChanged && !tagsChanged
+            : changed.isEmpty &&
+                  groupChanged &&
+                  !tagsChanged &&
+                  workspaceRemovedAttachments.isEmpty
             ? await coreChannel.invokeMapMethod<String, dynamic>('mutate', {
                 ...current,
                 'mutation': jsonEncode({
@@ -2269,6 +2290,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                 'id': id,
                 if (groupChanged) 'group': destination,
                 if (tagsChanged) 'tags': jsonEncode(workspaceTags),
+                if (workspaceRemovedAttachments.isNotEmpty)
+                  'removeAttachments': workspaceRemovedAttachments.toList(),
                 'fields': jsonEncode([
                   for (final field in changed)
                     {
@@ -4844,6 +4867,17 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                     onDraftChanged: recordWorkspaceChange,
                                     onAddTotp: addWorkspaceTotp,
                                     onMoveField: moveWorkspaceField,
+                                    attachments: workspaceAttachments,
+                                    removedAttachments: workspaceRemovedAttachments,
+                                    onToggleAttachmentRemoval: (name) {
+                                      setState(() {
+                                        if (!workspaceRemovedAttachments.remove(
+                                          name,
+                                        )) {
+                                          workspaceRemovedAttachments.add(name);
+                                        }
+                                      });
+                                    },
                                     tags: workspaceTags,
                                     onTagsChanged: setWorkspaceTags,
                                   );

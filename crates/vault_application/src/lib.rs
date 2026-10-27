@@ -136,6 +136,21 @@ pub trait VaultDocument: Send {
     ) -> Result<StagedEdit, CoreError> {
         self.stage_edit_in_group(id, fields, group)
     }
+    #[cfg(feature = "local-write")]
+    fn stage_edit_with_tags_and_removals(
+        &self,
+        id: &str,
+        fields: &[vault_domain::FieldEdit],
+        group: Option<&str>,
+        tags: Option<&[String]>,
+        removals: &[&str],
+    ) -> Result<StagedEdit, CoreError> {
+        if removals.is_empty() {
+            self.stage_edit_with_tags(id, fields, group, tags)
+        } else {
+            Err(CoreError::UnsupportedFormat)
+        }
+    }
     fn format_restrictions(&self) -> Vec<ReadOnlyReason> {
         vec![ReadOnlyReason::FormatNotFullyValidated]
     }

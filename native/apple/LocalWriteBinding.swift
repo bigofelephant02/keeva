@@ -183,13 +183,57 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
         guard code == KL_OK else { throw NativeCoreFailure(status: code) }
         return state
     }
-    func edit(entry: String, group: String? = nil, tags: Data? = nil, fields: Data) throws {
+    func edit(entry: String, group: String? = nil, tags: Data? = nil,
+              removals: [String] = [], fields: Data) throws {
         let id = Array(entry.utf8), destination = group.map { Array($0.utf8) }
         var json = fields
         var tagJSON = tags
+        var removalJSON = removals.isEmpty ? nil : try JSONSerialization.data(withJSONObject: removals)
         defer {
             json.resetBytes(in: 0..<json.count)
             if tagJSON != nil { tagJSON!.resetBytes(in: 0..<tagJSON!.count) }
+            if removalJSON != nil { removalJSON!.resetBytes(in: 0..<removalJSON!.count) }
+        }
+        if let removalJSON {
+            let code = try recoveryAccess.withDirectory(recovery) { lease in try withLocalDirectoryScope(lease) { scope in
+                id.withUnsafeBufferPointer { identity in json.withUnsafeBytes { input in
+                    if let tagJSON {
+                        return tagJSON.withUnsafeBytes { tags in
+                            removalJSON.withUnsafeBytes { removes in
+                                destination?.withUnsafeBufferPointer { target in
+                                    kl_local_edit_with_removals(owner.host, owner.context, scope,
+                                                                identity.baseAddress, identity.count,
+                                                                target.baseAddress, target.count,
+                                                                tags.bindMemory(to: UInt8.self).baseAddress, tags.count,
+                                                                removes.bindMemory(to: UInt8.self).baseAddress, removes.count,
+                                                                input.bindMemory(to: UInt8.self).baseAddress, input.count)
+                                } ?? kl_local_edit_with_removals(owner.host, owner.context, scope,
+                                                                 identity.baseAddress, identity.count,
+                                                                 nil, 0,
+                                                                 tags.bindMemory(to: UInt8.self).baseAddress, tags.count,
+                                                                 removes.bindMemory(to: UInt8.self).baseAddress, removes.count,
+                                                                 input.bindMemory(to: UInt8.self).baseAddress, input.count)
+                            }
+                        }
+                    }
+                    return removalJSON.withUnsafeBytes { removes in
+                        destination?.withUnsafeBufferPointer { target in
+                            kl_local_edit_with_removals(owner.host, owner.context, scope,
+                                                        identity.baseAddress, identity.count,
+                                                        target.baseAddress, target.count,
+                                                        nil, 0,
+                                                        removes.bindMemory(to: UInt8.self).baseAddress, removes.count,
+                                                        input.bindMemory(to: UInt8.self).baseAddress, input.count)
+                        } ?? kl_local_edit_with_removals(owner.host, owner.context, scope,
+                                                         identity.baseAddress, identity.count,
+                                                         nil, 0, nil, 0,
+                                                         removes.bindMemory(to: UInt8.self).baseAddress, removes.count,
+                                                         input.bindMemory(to: UInt8.self).baseAddress, input.count)
+                    }
+                } }
+            } }
+            guard code == KL_OK else { throw NativeCoreFailure(status: code) }
+            return
         }
         let code = try recoveryAccess.withDirectory(recovery) { lease in try withLocalDirectoryScope(lease) { scope in
             id.withUnsafeBufferPointer { identity in json.withUnsafeBytes { input in

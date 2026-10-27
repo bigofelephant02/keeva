@@ -141,6 +141,19 @@ mod tests {
         open(&structure::stage(doc, command).unwrap().encrypted)
     }
     #[test]
+    fn staged_field_edit_removes_named_attachment_in_one_candidate() {
+        let (original, id) = fixture();
+        let staged = super::editing::stage_fields(&original, &id, &[], None, None, &["old.bin"])
+            .unwrap();
+        let changed = open(&staged.encrypted);
+        assert_eq!(changed.attachments(&id, 0, 100).unwrap().0, 0);
+        assert_eq!(original.attachments(&id, 0, 100).unwrap().0, 1);
+        assert!(matches!(
+            super::editing::stage_fields(&original, &id, &[], None, None, &["missing.bin"]),
+            Err(vault_domain::CoreError::NotFound)
+        ));
+    }
+    #[test]
     fn add_remove_and_history_restore_preserve_binary_bytes_protection_and_previous_model() {
         let (original, id) = fixture();
         let added = changed(

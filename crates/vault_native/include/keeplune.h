@@ -331,6 +331,14 @@ uint32_t kl_local_restore_backup(uint64_t host, uint64_t context, KlLocalScope v
     const uint8_t *root, size_t root_len, const uint8_t *vault_id, size_t vault_id_len,
     uint32_t limit, const uint8_t *name, size_t name_len,
     const uint8_t *password, size_t password_len);
+/* Edit fields/group/tags and remove existing attachment names in one cloned
+ * staged candidate. removals_json is a JSON string array (1..1024 unique
+ * names); missing names reject the whole edit before publish. */
+uint32_t kl_local_edit_with_removals(uint64_t host, uint64_t context, KlLocalScope recovery,
+    const uint8_t *entry, size_t entry_len, const uint8_t *group, size_t group_len,
+    const uint8_t *tags_json, size_t tags_json_len,
+    const uint8_t *removals_json, size_t removals_json_len,
+    const uint8_t *fields_json, size_t fields_json_len);
 uint32_t kl_local_edit_with_tags(uint64_t host, uint64_t context, KlLocalScope recovery,
     const uint8_t *entry, size_t entry_len, const uint8_t *group, size_t group_len,
     const uint8_t *tags_json, size_t tags_json_len,

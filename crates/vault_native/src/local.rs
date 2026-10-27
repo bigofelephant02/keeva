@@ -748,6 +748,7 @@ pub unsafe extern "C" fn kl_local_edit(
             None,
             json,
             json_len,
+            &[],
         )
     })
 }
@@ -780,6 +781,7 @@ pub unsafe extern "C" fn kl_local_edit_in_group(
             None,
             json,
             json_len,
+            &[],
         )
     })
 }
@@ -825,6 +827,63 @@ pub unsafe extern "C" fn kl_local_edit_with_tags(
             Some(&tags),
             fields_json,
             fields_json_len,
+            &[],
+        )
+    })
+}
+
+/// Edit fields/group/tags and remove named attachments in one cloned staged
+/// edit. `removals` is a bounded JSON array of existing attachment names.
+///
+/// # Safety
+/// Same bounded inputs as kl_local_edit_with_tags; removals ≤1024 names.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_local_edit_with_removals(
+    host_handle: u64,
+    handle: u64,
+    recovery: KlLocalScope,
+    entry: *const u8,
+    entry_len: usize,
+    group: *const u8,
+    group_len: usize,
+    tags_json: *const u8,
+    tags_json_len: usize,
+    removals_json: *const u8,
+    removals_json_len: usize,
+    fields_json: *const u8,
+    fields_json_len: usize,
+) -> u32 {
+    guard(|| unsafe {
+        let tags: Vec<String> = if tags_json_len == 0 {
+            Vec::new()
+        } else {
+            serde_json::from_slice(bytes(tags_json, tags_json_len, 4096)?)
+                .map_err(|_| Status::InvalidArgument)?
+        };
+        if tags.len() > 64 {
+            return Err(Status::ResourceLimit);
+        }
+        let removals: Vec<String> = if removals_json_len == 0 {
+            return Err(Status::InvalidArgument);
+        } else {
+            serde_json::from_slice(bytes(removals_json, removals_json_len, 64 * 1024)?)
+                .map_err(|_| Status::InvalidArgument)?
+        };
+        if removals.is_empty() || removals.len() > 1024 {
+            return Err(Status::ResourceLimit);
+        }
+        let removals: Vec<&str> = removals.iter().map(String::as_str).collect();
+        edit_staged(
+            host_handle,
+            handle,
+            recovery,
+            entry,
+            entry_len,
+            (group_len > 0).then_some((group, group_len)),
+            (!tags.is_empty()).then_some(tags.as_slice()),
+            fields_json,
+            fields_json_len,
+            &removals,
         )
     })
 }
@@ -840,6 +899,7 @@ unsafe fn edit_staged(
     tags: Option<&[String]>,
     json: *const u8,
     json_len: usize,
+    removals: &[&str],
 ) -> Result<(), Status> {
     let c = context(host_handle, handle)?;
     let entry = unsafe { text(entry, entry_len, 256)? };
@@ -870,8 +930,8 @@ unsafe fn edit_staged(
     };
     let plan = c
         .host
-        .edit_prepare_recoverable_with_tags(
-            c.token, c.binding, entry, &edits, group, tags, c.id, &tracked,
+        .edit_prepare_recoverable_with_removals(
+            c.token, c.binding, entry, &edits, group, tags, removals, c.id, &tracked,
         )
         .map_err(|e| {
             if tracked.error.load(Ordering::Relaxed) != 0 {

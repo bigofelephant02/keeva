@@ -1318,11 +1318,17 @@ class CoreBridge {
             guard tags.map({ !$0.isEmpty && $0.utf8.count <= 4096 }) ?? true else {
                 result(FlutterError(code: "invalid", message: "标签内容无效", details: nil)); return
             }
+            let removals = args["removeAttachments"] as? [String] ?? []
+            guard removals.count <= 1024,
+                  removals.allSatisfy({ !$0.isEmpty && $0.utf8.count <= 255 }) else {
+                result(FlutterError(code: "invalid", message: "附件名称无效", details: nil)); return
+            }
             work(result) {
                 let input = Data(fields.utf8)
                 try NativeFieldInputLimits.validate(input)
                 try local.edit(entry: entry, group: group,
-                               tags: tags.map { Data($0.utf8) }, fields: input)
+                               tags: tags.map { Data($0.utf8) },
+                               removals: removals, fields: input)
                 return self.editingState(try local.state())
             }
         case "mutate":
