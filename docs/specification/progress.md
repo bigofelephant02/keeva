@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：自动备份索引持久化
+
+- 新增 `BackupIndex`：版本 1、库身份、上限与自动/高风险 descriptor 列表；`add` 拒绝手动、重复 sequence、错库或非法文件名；`prune` 复用 `rotation_keep` 并返回移除项；`encode`/`decode` 限制 64 KiB，解码拒绝版本/上限/条目数异常、手动/重复/错库/非法名称。测试覆盖索引往返、prune 保留高风险、重复/错库/手动/篡改拒绝。
+- 仍无实际备份文件创建、索引落盘、Native 接线、设置 UI 或恢复流程；E-01 未完成。`cargo test -p vault_application` 8 个备份测试通过，clippy 通过。
+
 ## 2026-10-27：备份命名与每日首次判定
 
 - `vault_application::backup` 增加 `BackupDescriptor` 与 `parse_backup_name`：自动/高风险备份文件名携带 16 位小写库身份、Unix 时间、kind（a/h）和 sequence；严格拒绝路径分隔符、手动 kind、大写/错误身份、额外后缀和超长名称，保证解析回原名。`daily_snapshot_due` 按 UTC 日判断当天是否尚未创建自动快照，缺失或未来时间视为需要。

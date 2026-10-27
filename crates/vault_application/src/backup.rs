@@ -6,12 +6,12 @@
 //! newest overall point, recent daily points, then older weekly points, and
 //! finally recency. It never keeps more than the configured limit.
 use crate::CoreError;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 pub const DEFAULT_LIMIT: usize = 12;
 pub const MAX_LIMIT: usize = 100;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum BackupKind {
     Automatic,
     HighRisk,
@@ -84,10 +84,113 @@ pub fn rotation_keep(points: &[BackupPoint], limit: usize, now: u64) -> Vec<u64>
 }
 
 pub const MAX_BACKUP_NAME_BYTES: usize = 180;
+pub const MAX_INDEX_BYTES: usize = 64 * 1024;
+
+/// Persisted automatic-backup metadata. Manual backups are never stored here.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BackupIndex {
+    version: u8,
+    vault_id: String,
+    limit: usize,
+    entries: Vec<BackupDescriptor>,
+}
+
+impl BackupIndex {
+    pub fn new(vault_id: &str, limit: usize) -> Result<Self, CoreError> {
+        let probe = BackupDescriptor {
+            vault_id: vault_id.to_owned(),
+            unix_seconds: 0,
+            kind: BackupKind::Automatic,
+            sequence: 0,
+        };
+        probe.file_name()?;
+        Ok(Self {
+            version: 1,
+            vault_id: vault_id.to_owned(),
+            limit: limit.min(MAX_LIMIT),
+            entries: Vec::new(),
+        })
+    }
+
+    pub fn add(&mut self, descriptor: BackupDescriptor) -> Result<(), CoreError> {
+        if descriptor.vault_id != self.vault_id
+            || descriptor.kind == BackupKind::Manual
+            || self
+                .entries
+                .iter()
+                .any(|entry| entry.sequence == descriptor.sequence)
+        {
+            return Err(CoreError::InvalidArgument);
+        }
+        descriptor.file_name()?;
+        self.entries.push(descriptor);
+        self.entries
+            .sort_unstable_by_key(|entry| (entry.unix_seconds, entry.sequence));
+        Ok(())
+    }
+
+    pub fn prune(&mut self, now: u64) -> Vec<BackupDescriptor> {
+        let points: Vec<_> = self
+            .entries
+            .iter()
+            .map(|entry| BackupPoint {
+                sequence: entry.sequence,
+                unix_seconds: entry.unix_seconds,
+                kind: entry.kind,
+            })
+            .collect();
+        let keep: std::collections::BTreeSet<_> = rotation_keep(&points, self.limit, now)
+            .into_iter()
+            .collect();
+        let mut removed = Vec::new();
+        self.entries.retain(|entry| {
+            if keep.contains(&entry.sequence) {
+                true
+            } else {
+                removed.push(entry.clone());
+                false
+            }
+        });
+        removed
+    }
+
+    pub fn entries(&self) -> &[BackupDescriptor] {
+        &self.entries
+    }
+
+    pub fn encode(&self) -> Result<Vec<u8>, CoreError> {
+        let bytes = serde_json::to_vec(self).map_err(|_| CoreError::Internal)?;
+        if bytes.len() > MAX_INDEX_BYTES {
+            return Err(CoreError::ResourceLimit);
+        }
+        Ok(bytes)
+    }
+
+    pub fn decode(bytes: &[u8]) -> Result<Self, CoreError> {
+        if bytes.len() > MAX_INDEX_BYTES {
+            return Err(CoreError::ResourceLimit);
+        }
+        let index: Self = serde_json::from_slice(bytes).map_err(|_| CoreError::InvalidDatabase)?;
+        if index.version != 1 || index.limit > MAX_LIMIT || index.entries.len() > 1024 {
+            return Err(CoreError::InvalidDatabase);
+        }
+        let mut sequences = std::collections::BTreeSet::new();
+        for entry in &index.entries {
+            if entry.vault_id != index.vault_id
+                || entry.kind == BackupKind::Manual
+                || !sequences.insert(entry.sequence)
+            {
+                return Err(CoreError::InvalidDatabase);
+            }
+            entry.file_name()?;
+        }
+        Ok(index)
+    }
+}
 
 /// Stable, path-free metadata for an automatic backup file. `vault_id` is a
 /// short lowercase hex identity chosen by the storage layer; it is not a path.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BackupDescriptor {
     pub vault_id: String,
     pub unix_seconds: u64,
@@ -274,5 +377,70 @@ mod tests {
         assert!(!daily_snapshot_due(Some(day + 1), day + 10));
         assert!(daily_snapshot_due(Some(day + 20), day + 10));
         assert!(daily_snapshot_due(Some(day), day + 86_400));
+    }
+
+    #[test]
+    fn index_roundtrips_prunes_and_keeps_high_risk() {
+        let mut index = BackupIndex::new("0123456789abcdef", 4).unwrap();
+        for day in 0..10 {
+            index
+                .add(BackupDescriptor {
+                    vault_id: "0123456789abcdef".into(),
+                    unix_seconds: day * 86_400,
+                    kind: BackupKind::Automatic,
+                    sequence: day,
+                })
+                .unwrap();
+        }
+        index
+            .add(BackupDescriptor {
+                vault_id: "0123456789abcdef".into(),
+                unix_seconds: 3 * 86_400,
+                kind: BackupKind::HighRisk,
+                sequence: 99,
+            })
+            .unwrap();
+        let encoded = index.encode().unwrap();
+        let mut decoded = BackupIndex::decode(&encoded).unwrap();
+        let removed = decoded.prune(10 * 86_400);
+        assert!(!removed.is_empty());
+        assert!(decoded.entries().iter().any(|entry| entry.sequence == 99));
+        assert!(decoded.entries().len() <= 4);
+    }
+
+    #[test]
+    fn index_rejects_manual_duplicate_mismatched_or_tampered_entries() {
+        let mut index = BackupIndex::new("0123456789abcdef", 12).unwrap();
+        let automatic = BackupDescriptor {
+            vault_id: "0123456789abcdef".into(),
+            unix_seconds: 1,
+            kind: BackupKind::Automatic,
+            sequence: 1,
+        };
+        index.add(automatic.clone()).unwrap();
+        assert!(index.add(automatic).is_err());
+        assert!(
+            index
+                .add(BackupDescriptor {
+                    vault_id: "fedcba9876543210".into(),
+                    unix_seconds: 2,
+                    kind: BackupKind::Automatic,
+                    sequence: 2,
+                })
+                .is_err()
+        );
+        assert!(
+            index
+                .add(BackupDescriptor {
+                    vault_id: "0123456789abcdef".into(),
+                    unix_seconds: 3,
+                    kind: BackupKind::Manual,
+                    sequence: 3,
+                })
+                .is_err()
+        );
+        assert!(BackupIndex::decode(b"not json").is_err());
+        let tampered = br#"{"version":1,"vault_id":"0123456789abcdef","limit":12,"entries":[{"vault_id":"0123456789abcdef","unix_seconds":1,"kind":"Automatic","sequence":1},{"vault_id":"0123456789abcdef","unix_seconds":1,"kind":"Automatic","sequence":1}]}"#;
+        assert!(BackupIndex::decode(tampered).is_err());
     }
 }
