@@ -183,14 +183,21 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
         guard code == KL_OK else { throw NativeCoreFailure(status: code) }
         return state
     }
-    func edit(entry: String, fields: Data) throws {
-        let id = Array(entry.utf8)
+    func edit(entry: String, group: String? = nil, fields: Data) throws {
+        let id = Array(entry.utf8), destination = group.map { Array($0.utf8) }
         var json = fields
         defer { json.resetBytes(in: 0..<json.count) }
         let code = try recoveryAccess.withDirectory(recovery) { lease in try withLocalDirectoryScope(lease) { scope in
             id.withUnsafeBufferPointer { identity in json.withUnsafeBytes { input in
-                kl_local_edit(owner.host, owner.context, scope, identity.baseAddress, identity.count,
-                              input.bindMemory(to: UInt8.self).baseAddress, input.count)
+                if let destination {
+                    return destination.withUnsafeBufferPointer { target in
+                        kl_local_edit_in_group(owner.host, owner.context, scope, identity.baseAddress, identity.count,
+                                               target.baseAddress, target.count,
+                                               input.bindMemory(to: UInt8.self).baseAddress, input.count)
+                    }
+                }
+                return kl_local_edit(owner.host, owner.context, scope, identity.baseAddress, identity.count,
+                                     input.bindMemory(to: UInt8.self).baseAddress, input.count)
             } }
         } }
         guard code == KL_OK else { throw NativeCoreFailure(status: code) }

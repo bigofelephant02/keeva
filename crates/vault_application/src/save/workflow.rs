@@ -106,11 +106,28 @@ impl CoreHost {
         entry: &str,
         fields: &[vault_domain::FieldEdit],
     ) -> Result<SavePlan, CoreError> {
-        if entry.len() > 256 || fields.is_empty() || fields.len() > 256 {
+        self.edit_prepare_in_group(token, id, entry, fields, None)
+    }
+    /// Field edits and an optional destination group are staged into one
+    /// replacement model, encoded and committed by the same save plan.
+    #[cfg(feature = "local-write")]
+    pub fn edit_prepare_in_group(
+        &self,
+        token: SessionToken,
+        id: u64,
+        entry: &str,
+        fields: &[vault_domain::FieldEdit],
+        group: Option<&str>,
+    ) -> Result<SavePlan, CoreError> {
+        if entry.len() > 256
+            || fields.is_empty()
+            || fields.len() > 256
+            || group.is_some_and(|value| value.is_empty() || value.len() > 256)
+        {
             return Err(CoreError::InvalidArgument);
         }
         self.prepare_using(token, id, true, None, |model| {
-            let staged = model.stage_edit(entry, fields)?;
+            let staged = model.stage_edit_in_group(entry, fields, group)?;
             Ok(EncodedCandidate {
                 encrypted: staged.encrypted,
                 replacement: Some(staged.document),
@@ -129,7 +146,25 @@ impl CoreHost {
         source: RecoveryId,
         store: &dyn RecoveryStore,
     ) -> Result<SavePlan, CoreError> {
-        if entry.len() > 256 || fields.is_empty() || fields.len() > 256 {
+        self.edit_prepare_recoverable_in_group(token, id, entry, fields, None, source, store)
+    }
+    #[cfg(feature = "local-write")]
+    #[allow(clippy::too_many_arguments)]
+    pub fn edit_prepare_recoverable_in_group(
+        &self,
+        token: SessionToken,
+        id: u64,
+        entry: &str,
+        fields: &[vault_domain::FieldEdit],
+        group: Option<&str>,
+        source: RecoveryId,
+        store: &dyn RecoveryStore,
+    ) -> Result<SavePlan, CoreError> {
+        if entry.len() > 256
+            || fields.is_empty()
+            || fields.len() > 256
+            || group.is_some_and(|value| value.is_empty() || value.len() > 256)
+        {
             return Err(CoreError::InvalidArgument);
         }
         self.prepare_using(
@@ -138,7 +173,7 @@ impl CoreHost {
             true,
             Some(RecoveryTarget { id: source, store }),
             |model| {
-                let staged = model.stage_edit(entry, fields)?;
+                let staged = model.stage_edit_in_group(entry, fields, group)?;
                 Ok(EncodedCandidate {
                     encrypted: staged.encrypted,
                     replacement: Some(staged.document),

@@ -66,7 +66,11 @@
 - [x] **C-02** 五种 UI 初始模板及 Protected 默认值切片。证据：`progress.md` 模板记录；其余模板仍需逐一实机保存验收。
 - [x] **C-03** 自定义字段删除与同批字段修改、一次历史快照切片。证据：`progress.md` 字段删除记录。
 - [x] **C-04** 新建条目选择目标分组并一次保存，KeePassXC 独立重开确认。提交 `223f6b6`；深层/重名路径提示需视觉复查。
-- [ ] **C-05** 既有条目字段编辑与分组移动合并为单个 Rust 原子命令、一次历史快照和一次安全写盘；取消、失败重试、冲突与锁定在途结果均验证。
+- [x] **C-05a** Rust Core 新增 `stage_edit_in_group`/`edit_prepare_in_group`/`edit_prepare_recoverable_in_group`：字段替换、删除和目标分组移动在同一 staged model 内完成，只追加一次历史快照；缺组、回收站目标、回收站条目移出与同组移动边界有定向测试。证据：`editing.rs`、`session_codec.rs`、`progress.md`。
+- [x] **C-05b** Native 新增 `kl_local_edit_in_group`，C header、Swift `LocalWriteBinding`/`CoreBridge` 同步；保留旧 `kl_local_edit` 兼容，字段编辑与目标组走同一 recovery candidate。证据：`local.rs`、`keeplune.h`、`LocalWriteBinding.swift`。
+- [x] **C-05c** 宽编辑工作区在既有条目编辑时显示分组选择器；字段有改动时一次 `edit` 携带 group，只有分组改动时一次 `move_entry`；均只接一次安全 `save`。取消、失败重试、重名/切换条目和锁定清除沿用同一草稿路径；新增 Widget 测试覆盖一次编辑+移动、仅移动、保存失败重试和取消。证据：`entry_workspace.dart`、`main.dart`、`editing_test.dart`。
+- [x] **C-05d** 独立 KeePassXC 验证：合成 4.1 条目从嵌套分组移到根分组并修改六个字段，重开后父组、字段、单次历史、标签、保护位、附件与图标保持，源文件不变。证据：`scripts/verify_edit_move.py`、`progress.md`。
+- [ ] **C-05** 既有条目字段编辑与分组移动合并为单个 Rust 原子命令、一次历史快照和一次安全写盘；取消、失败重试、冲突与锁定在途结果均验证。原子命令、独立往返与取消/重试已通过；仍缺分组移动路径的显式冲突/锁定测试和真实 GUI 一次保存验收。
 - [ ] **C-06** 在同一编辑草稿中补齐附件、标签、TOTP、字段排序和撤销/重做；Protected 显示与复制遵循规格，逐项跨客户端验证。
 - [ ] **C-07** 完成 ENTRY-01/02、HIST-01/02 的端到端实机验收；保存成功才更新详情，失败不丢草稿。
 

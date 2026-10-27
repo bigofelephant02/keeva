@@ -42,7 +42,7 @@ class SyntheticCore {
   Completer<Object?>? historyCompletion;
   int generations = 0;
   Map? generationOptions;
-  String? editedFields;
+  String? editedFields, editedGroup;
   int fieldEdits = 0;
   Completer<Object?>? generationCompletion;
   bool entryRecycled = false, entryDeleted = false;
@@ -436,6 +436,7 @@ class SyntheticCore {
       case 'edit':
         fieldEdits++;
         editedFields = args['fields'] as String;
+        editedGroup = args['group'] as String?;
         if (failEdit)
           throw PlatformException(code: 'storage', message: '无法保留修改，请重试');
         if (editCompletion != null) return editCompletion!.future;
@@ -2240,6 +2241,143 @@ void main() {
     expect(core.saves, 1);
     expect(core.dirty, isFalse);
     expect(find.byKey(const Key('workspace-save')), findsNothing);
+  });
+  testWidgets('workspace edits and moves an entry in one edit and one save', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    core.groupItems.add({
+      'id': 'work',
+      'parent': 'root',
+      'name': 'Work',
+      'depth': 1,
+      'entries': 0,
+    });
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('workspace-group')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('workspace-group-work')));
+    await tester.tap(find.byKey(const Key('workspace-group-apply')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('workspace-Title')),
+      'Synthetic moved title',
+    );
+    await tester.tap(find.byKey(const Key('workspace-save')));
+    await tester.pumpAndSettle();
+    expect(core.fieldEdits, 1);
+    expect(core.editedGroup, 'work');
+    final edits = jsonDecode(core.editedFields!) as List;
+    expect(edits.length, 1);
+    expect(edits.single['name'], 'Title');
+    expect(core.saves, 1);
+    expect(core.mutations, 0);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets('workspace moves an entry without field edits in one save', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    core.groupItems.add({
+      'id': 'work',
+      'parent': 'root',
+      'name': 'Work',
+      'depth': 1,
+      'entries': 0,
+    });
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('workspace-group')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('workspace-group-work')));
+    await tester.tap(find.byKey(const Key('workspace-group-apply')));
+    await tester.pumpAndSettle();
+    expect(core.fieldEdits, 0);
+    await tester.tap(find.byKey(const Key('workspace-save')));
+    await tester.pumpAndSettle();
+    expect(core.lastMutation, {
+      'kind': 'move_entry',
+      'id': 'synthetic-id',
+      'group': 'work',
+    });
+    expect(core.saves, 1);
+    expect(core.fieldEdits, 0);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets('group move draft survives a failed save and retries only the write', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..failSave = true;
+    core.groupItems.add({
+      'id': 'work',
+      'parent': 'root',
+      'name': 'Work',
+      'depth': 1,
+      'entries': 0,
+    });
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('workspace-group')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('workspace-group-work')));
+    await tester.tap(find.byKey(const Key('workspace-group-apply')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('workspace-Title')),
+      'Synthetic pending move',
+    );
+    await tester.tap(find.byKey(const Key('workspace-save')));
+    await tester.pumpAndSettle();
+    expect(core.fieldEdits, 1);
+    expect(core.editedGroup, 'work');
+    expect(find.textContaining('尚未写入密码库'), findsOneWidget);
+    expect(find.byKey(const Key('workspace-group')), findsOneWidget);
+    core.failSave = false;
+    await tester.tap(find.text('重试保存'));
+    await tester.pumpAndSettle();
+    expect(core.fieldEdits, 1);
+    expect(core.editedGroup, 'work');
+    expect(core.saves, 2);
+    expect(core.dirty, isFalse);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets('canceling a group-only move discards the draft', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    core.groupItems.add({
+      'id': 'work',
+      'parent': 'root',
+      'name': 'Work',
+      'depth': 1,
+      'entries': 0,
+    });
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('workspace-group')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('workspace-group-work')));
+    await tester.tap(find.byKey(const Key('workspace-group-apply')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(find.text('放弃未保存的草稿？'), findsOneWidget);
+    await tester.tap(find.text('继续编辑'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('workspace-group')), findsOneWidget);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('放弃草稿'));
+    await tester.pumpAndSettle();
+    expect(core.fieldEdits, 0);
+    expect(core.saves, 0);
+    expect(find.byKey(const Key('workspace-save')), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
   testWidgets('workspace adds a protected custom field in the same edit', (
     tester,

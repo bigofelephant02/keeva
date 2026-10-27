@@ -652,48 +652,106 @@ pub unsafe extern "C" fn kl_local_edit(
     json: *const u8,
     json_len: usize,
 ) -> u32 {
-    guard(|| {
-        let c = context(host_handle, handle)?;
-        let entry = unsafe { text(entry, entry_len, 256)? };
-        let input = unsafe { bytes(json, json_len, 5 * 1024 * 1024)? };
-        let FieldList(mut fields) =
-            serde_json::from_slice(input).map_err(|_| Status::InvalidArgument)?;
-        if fields.is_empty() || fields.len() > 256 {
-            return Err(Status::ResourceLimit);
-        }
-        let edits: Vec<_> = fields
-            .iter_mut()
-            .map(|f| vault_domain::FieldEdit {
-                name: std::mem::take(&mut f.name),
-                value: std::mem::take(&mut f.value),
-                protected: f.protected,
-                remove: f.remove,
-            })
-            .collect();
-        let (fd, fence) = unsafe { scope(recovery)? };
-        let store = c.recovery.bind(fd, &fence).map_err(storage)?;
-        let tracked = Tracked {
-            inner: &store,
-            error: AtomicU32::new(0),
-        };
-        let plan = c
-            .host
-            .edit_prepare_recoverable(c.token, c.binding, entry, &edits, c.id, &tracked)
-            .map_err(|e| {
-                if tracked.error.load(Ordering::Relaxed) != 0 {
-                    match tracked.error.load(Ordering::Relaxed) {
-                        9 => Status::ResourceLimit,
-                        10 => Status::Conflict,
-                        _ => fence.error(Status::RecoveryRequired),
-                    }
-                } else {
-                    fence.error(Status::from(e))
-                }
-            })?;
-        c.host
-            .save_cancel_prepared(plan.ticket)
-            .map_err(Status::from)
+    guard(|| unsafe {
+        edit_staged(
+            host_handle,
+            handle,
+            recovery,
+            entry,
+            entry_len,
+            None,
+            json,
+            json_len,
+        )
     })
+}
+
+/// Field edits plus an optional destination group staged as one revision.
+/// A NULL or zero-length group keeps the current parent.
+///
+/// # Safety
+/// Same bounded input/output contract as kl_local_edit; group<=256 bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_local_edit_in_group(
+    host_handle: u64,
+    handle: u64,
+    recovery: KlLocalScope,
+    entry: *const u8,
+    entry_len: usize,
+    group: *const u8,
+    group_len: usize,
+    json: *const u8,
+    json_len: usize,
+) -> u32 {
+    guard(|| unsafe {
+        edit_staged(
+            host_handle,
+            handle,
+            recovery,
+            entry,
+            entry_len,
+            (group_len > 0).then_some((group, group_len)),
+            json,
+            json_len,
+        )
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+unsafe fn edit_staged(
+    host_handle: u64,
+    handle: u64,
+    recovery: KlLocalScope,
+    entry: *const u8,
+    entry_len: usize,
+    group: Option<(*const u8, usize)>,
+    json: *const u8,
+    json_len: usize,
+) -> Result<(), Status> {
+    let c = context(host_handle, handle)?;
+    let entry = unsafe { text(entry, entry_len, 256)? };
+    let group = match group {
+        Some((group, len)) => Some(unsafe { text(group, len, 256)? }),
+        None => None,
+    };
+    let input = unsafe { bytes(json, json_len, 5 * 1024 * 1024)? };
+    let FieldList(mut fields) =
+        serde_json::from_slice(input).map_err(|_| Status::InvalidArgument)?;
+    if fields.is_empty() || fields.len() > 256 {
+        return Err(Status::ResourceLimit);
+    }
+    let edits: Vec<_> = fields
+        .iter_mut()
+        .map(|f| vault_domain::FieldEdit {
+            name: std::mem::take(&mut f.name),
+            value: std::mem::take(&mut f.value),
+            protected: f.protected,
+            remove: f.remove,
+        })
+        .collect();
+    let (fd, fence) = unsafe { scope(recovery)? };
+    let store = c.recovery.bind(fd, &fence).map_err(storage)?;
+    let tracked = Tracked {
+        inner: &store,
+        error: AtomicU32::new(0),
+    };
+    let plan = c
+        .host
+        .edit_prepare_recoverable_in_group(c.token, c.binding, entry, &edits, group, c.id, &tracked)
+        .map_err(|e| {
+            if tracked.error.load(Ordering::Relaxed) != 0 {
+                match tracked.error.load(Ordering::Relaxed) {
+                    9 => Status::ResourceLimit,
+                    10 => Status::Conflict,
+                    _ => fence.error(Status::RecoveryRequired),
+                }
+            } else {
+                fence.error(Status::from(e))
+            }
+        })?;
+    c.host
+        .save_cancel_prepared(plan.ticket)
+        .map_err(Status::from)
 }
 /// # Safety
 /// Both scoped leases stay live for the call; callbacks never reenter registries.

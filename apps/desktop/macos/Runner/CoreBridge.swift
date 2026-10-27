@@ -1085,10 +1085,14 @@ final class CoreBridge {
                   local.acceptsSession(handle: handle, epoch: epoch),
                   let entry = args["id"] as? String, let fields = args["fields"] as? String else { result(FlutterError(code: "authorization", message: "请先授权编辑此密码库", details: nil)); return }
             guard fields.utf8.count <= 5 * 1024 * 1024 else { result(failure(NativeFieldInputFailure.valueTooLong)); return }
+            let group = args["group"] as? String
+            guard group.map({ !$0.isEmpty && $0.utf8.count <= 256 }) ?? true else {
+                result(FlutterError(code: "invalid", message: "请选择有效的目标分组", details: nil)); return
+            }
             work(result) {
                 let input = Data(fields.utf8)
                 try NativeFieldInputLimits.validate(input)
-                try local.edit(entry: entry, fields: input)
+                try local.edit(entry: entry, group: group, fields: input)
                 return self.editingState(try local.state())
             }
         case "mutate":

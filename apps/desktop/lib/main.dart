@@ -1210,6 +1210,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       if (!mounted || started != operation || !workspaceOpen) return;
       setState(() {
         workspaceFields = loaded;
+        workspaceGroup = selectedEntryGroup;
+        workspaceInitialGroup = selectedEntryGroup;
         workspaceLoading = false;
       });
     } on PlatformException catch (e) {
@@ -1310,11 +1312,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
 
   Future<void> chooseWorkspaceGroup() async {
     final started = operation;
-    if (!workspaceOpen ||
-        !workspaceCreating ||
-        workspaceSaving ||
-        workspaceStaged)
-      return;
+    if (!workspaceOpen || workspaceSaving || workspaceStaged) return;
     String? destination = workspaceGroup;
     String? dialogError;
     final byId = {
@@ -1495,7 +1493,9 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         (!workspaceCreating && id == null))
       return;
     final changed = workspaceFields.where((field) => field.changed).toList();
-    if (!workspaceCreating && !workspaceStaged && changed.isEmpty) {
+    final groupChanged =
+        !workspaceCreating && workspaceGroup != workspaceInitialGroup;
+    if (!workspaceCreating && !workspaceStaged && changed.isEmpty && !groupChanged) {
       await closeEntryWorkspace();
       return;
     }
@@ -1522,6 +1522,11 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     });
     try {
       if (!workspaceStaged) {
+        final rootGroup = groups.firstWhere(
+          (group) => group['parent'] == null && group['recycle_bin'] != true,
+          orElse: () => <String, dynamic>{'id': null},
+        )['id'] as String?;
+        final destination = workspaceGroup ?? rootGroup;
         final result = workspaceCreating
             ? await coreChannel.invokeMapMethod<String, dynamic>('mutate', {
                 ...current,
@@ -1539,9 +1544,19 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                   ],
                 }),
               })
+            : changed.isEmpty
+            ? await coreChannel.invokeMapMethod<String, dynamic>('mutate', {
+                ...current,
+                'mutation': jsonEncode({
+                  'kind': 'move_entry',
+                  'id': id,
+                  'group': destination,
+                }),
+              })
             : await coreChannel.invokeMapMethod<String, dynamic>('edit', {
                 ...current,
                 'id': id,
+                if (groupChanged) 'group': destination,
                 'fields': jsonEncode([
                   for (final field in changed)
                     {

@@ -280,6 +280,13 @@ uint32_t kl_local_bind(uint64_t host, KlSessionToken token, KlLocalScope vault,
  */
 uint32_t kl_local_edit(uint64_t host, uint64_t context, KlLocalScope recovery,
     const uint8_t *entry, size_t entry_len, const uint8_t *json, size_t json_len);
+/* Same field-edit contract plus an optional destination group (<256 bytes);
+ * NULL/0 keeps the current parent. Field replacements and the group move form
+ * one revision, one history snapshot and one durable recovery candidate. Moving
+ * into the recycle bin, a recycled entry, or a missing group is refused. */
+uint32_t kl_local_edit_in_group(uint64_t host, uint64_t context, KlLocalScope recovery,
+    const uint8_t *entry, size_t entry_len, const uint8_t *group, size_t group_len,
+    const uint8_t *json, size_t json_len);
 uint32_t kl_local_save(uint64_t host, uint64_t context, KlLocalScope vault, KlLocalScope recovery);
 uint32_t kl_local_state(uint64_t host, uint64_t context, KlLocalState *out_state);
 uint32_t kl_local_revoke(uint64_t host, uint64_t context, uint64_t authority);

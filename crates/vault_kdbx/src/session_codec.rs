@@ -594,6 +594,82 @@ mod tests {
         }
     }
     #[test]
+    fn edit_and_group_move_are_staged_as_one_history_snapshot() {
+        let mut database = Database::new();
+        database.config.version = DatabaseVersion::KDB4(1);
+        database.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
+        let target = {
+            let mut root = database.root_mut();
+            let mut group = root.add_group();
+            group.name = "Synthetic target".into();
+            group.id().uuid().to_string()
+        };
+        let entry = {
+            let mut root = database.root_mut();
+            let mut entry = root.add_entry();
+            entry.set_unprotected(fields::TITLE, "synthetic-original");
+            entry.id().uuid().to_string()
+        };
+        let root = database.root().id().uuid().to_string();
+        let mut data = Vec::new();
+        database
+            .save(&mut data, credentials_key(&credentials(0)).unwrap())
+            .unwrap();
+        let key = SessionKey::new(&credentials(0)).unwrap();
+        let mut document = key.decode(&data).unwrap();
+        document.session_key = Some(key);
+        let staged = document
+            .stage_edit_in_group(
+                &entry,
+                &[change("Title", "synthetic-moved", None)],
+                Some(&target),
+            )
+            .unwrap();
+        assert_eq!(
+            staged.document.field_value(&entry, "Title").unwrap(),
+            "synthetic-moved"
+        );
+        assert_eq!(
+            staged
+                .document
+                .entry_location(&entry)
+                .unwrap()
+                .unwrap()
+                .group,
+            target
+        );
+        assert_eq!(staged.document.history_page(&entry, 0, 10).unwrap().0, 1);
+        // The source model and its history remain untouched.
+        assert_eq!(
+            document.field_value(&entry, "Title").unwrap(),
+            "synthetic-original"
+        );
+        assert_eq!(
+            document.entry_location(&entry).unwrap().unwrap().group,
+            root
+        );
+        assert_eq!(document.history_page(&entry, 0, 10).unwrap().0, 0);
+        // Selecting the current parent is an edit, not a failed move.
+        let same = document
+            .stage_edit_in_group(&entry, &[change("Notes", "synthetic", None)], Some(&root))
+            .unwrap();
+        assert_eq!(
+            same.document.entry_location(&entry).unwrap().unwrap().group,
+            root
+        );
+        assert_eq!(
+            document
+                .stage_edit_in_group(
+                    &entry,
+                    &[change("Title", "synthetic", None)],
+                    Some("00000000000000000000000000000000")
+                )
+                .err(),
+            Some(CoreError::NotFound)
+        );
+    }
+
+    #[test]
     fn newly_added_standard_fields_follow_database_protection_unless_explicitly_overridden() {
         let bytes = fixture(0, DatabaseVersion::KDB4(1));
         let key = SessionKey::new(&credentials(0)).unwrap();

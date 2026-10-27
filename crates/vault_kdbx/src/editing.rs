@@ -84,6 +84,7 @@ pub(super) fn stage_fields(
     document: &KdbxDocument,
     id: &str,
     changes: &[vault_domain::FieldEdit],
+    destination: Option<&str>,
 ) -> Result<vault_application::StagedEdit, CoreError> {
     if document.session_key.is_none() {
         return Err(CoreError::UnsupportedFormat);
@@ -148,10 +149,32 @@ pub(super) fn stage_fields(
     if entry.fields.len().saturating_add(additional_fields) > 256 {
         return Err(CoreError::ResourceLimit);
     }
+    let destination = destination
+        .map(|value| {
+            let id = keepass::db::GroupId::from_uuid(
+                value.parse().map_err(|_| CoreError::InvalidArgument)?,
+            );
+            if document
+                .database
+                .iter_all_groups()
+                .all(|group| group.id() != id)
+            {
+                return Err(CoreError::NotFound);
+            }
+            if recycle::is_recycled(&document.database, id) {
+                return Err(CoreError::InvalidArgument);
+            }
+            Ok(id)
+        })
+        .transpose()?;
+    if destination.is_some() && recycle::is_recycled(&document.database, entry.parent().id()) {
+        return Err(CoreError::InvalidArgument);
+    }
     let scratch = history::prune_scratch_charge(&document.database, entry_id)?;
     let additional = entry
         .field_edit_allocation_charge(bytes, changes.len())
         .and_then(|n| n.checked_add(scratch))
+        .and_then(|n| n.checked_add(if destination.is_some() { 64 * 1024 } else { 0 }))
         .ok_or(CoreError::ResourceLimit)?;
     // Pay the full model clone BEFORE cloning, in the original model's pool.
     // Original and staged model own distinct leases; no cancellation returns
@@ -210,6 +233,24 @@ pub(super) fn stage_fields(
         }
         entry.times.last_modification = Some(keepass::db::Times::now());
         entry.history.get_or_insert_default().append_entry(previous);
+    }
+    if let Some(target) = destination {
+        let current = staged
+            .database
+            .entry(entry_id)
+            .ok_or(CoreError::Internal)?
+            .parent()
+            .id();
+        if current != target {
+            let mut entry = staged
+                .database
+                .entry_mut(entry_id)
+                .ok_or(CoreError::Internal)?;
+            entry
+                .move_to(target)
+                .map_err(|_| CoreError::InvalidArgument)?;
+            entry.times.location_changed = Some(keepass::db::Times::now());
+        }
     }
     history::enforce_limits(&mut staged.database, entry_id)?;
     let actual = document_charge(&staged)?;

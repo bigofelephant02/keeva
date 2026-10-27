@@ -327,22 +327,24 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                   child: ListView(
                     padding: const EdgeInsets.all(24),
                     children: [
-                      if (widget.creating) ...[
-                        if (wide)
-                          Row(
-                            children: [
-                              const SizedBox(width: 132, child: Text('分组')),
-                              Expanded(child: groupButton),
+                      if (wide)
+                        Row(
+                          children: [
+                            const SizedBox(width: 132, child: Text('分组')),
+                            Expanded(child: groupButton),
+                            if (widget.creating) ...[
                               const SizedBox(width: 16),
                               const Text('模板'),
                               const SizedBox(width: 8),
                               templatePicker,
                             ],
-                          )
-                        else ...[
-                          const Text('分组'),
-                          const SizedBox(height: 6),
-                          groupButton,
+                          ],
+                        )
+                      else ...[
+                        const Text('分组'),
+                        const SizedBox(height: 6),
+                        groupButton,
+                        if (widget.creating) ...[
                           const SizedBox(height: 16),
                           Row(
                             children: [
@@ -352,8 +354,8 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                             ],
                           ),
                         ],
-                        const SizedBox(height: 24),
                       ],
+                      const SizedBox(height: 24),
                       Text(
                         primaryHeading,
                         style: Theme.of(context).textTheme.titleMedium,

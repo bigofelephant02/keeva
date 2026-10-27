@@ -234,7 +234,11 @@ mod tests {
             protected: None,
             remove: false,
         }];
-        open(&editing::stage_fields(doc, id, &change).unwrap().encrypted)
+        open(
+            &editing::stage_fields(doc, id, &change, None)
+                .unwrap()
+                .encrypted,
+        )
     }
     #[test]
     fn edited_history_obeys_existing_count_size_and_disabled_values() {

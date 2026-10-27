@@ -2,6 +2,13 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：条目编辑与分组移动合并为单次操作
+
+- Rust Core 增加 `stage_edit_in_group`/`edit_prepare_in_group`/`edit_prepare_recoverable_in_group`：目标组在 staging 前校验（存在、非回收站、非回收站条目移出），字段替换/删除后在同一 staged model 内 `move_to`，只追加一次历史快照；同组移动视为普通编辑。Native 增加 `kl_local_edit_in_group`，保留旧 `kl_local_edit` 的数组合同，C header 与 Swift `LocalWriteBinding` 同步。
+- Flutter 宽编辑工作区对既有条目也显示分组选择器；字段有改动时一次 `edit` 带 group，只有分组变化时一次 `move_entry`，两种情况都只调用一次安全 `save`。新增 Widget 测试：一次 edit+move、仅 move、保存失败后“重试保存”不重复 edit、取消组移动恢复草稿或确认丢弃。`fvm flutter analyze --no-pub` 无问题，167 项测试通过；`cargo test`、`cargo clippy --workspace --all-targets --all-features -- -D warnings` 与 macOS Release 构建通过。
+- 新增 `verify_edit_move.py`：KeePass 官方引擎创建富 4.1（条目在“Nested 合成”、回收站含另一条），Rust 产品 staged 编辑把条目移到根组并修改六个字段；KeePassXC 2.7.12 重开确认父组变化、历史 2→3、字段/标签/Password 与自定义 Protected/附件/图标保持，源文件字节不变，Core 可重开输出。
+- 仍缺分组移动路径的显式冲突与锁定在途 Widget 测试，以及真实 GUI 单击“保存”后的 KeePassXC 独立核对；C-05 保持未完成。
+
 ## 2026-10-27：TOTP 实机验证与锁定保留当前库
 
 - 用 KeePassXC 2.7.12 把含 `otp` URI、标签、受保护字段、附件与历史的合成富 XML 独立导入为 KDBX 4.1，放入隔离应用的私有临时目录。隔离 Release 通过同一 Native/Core 路径打开并解锁，实际窗口从 520×652 切换到 1120×812，Inspector 显示 8 位验证码与“15 秒后更新”；`otp` 不再作为普通字段出现。截图 `target/visual-otp-mail.png`。

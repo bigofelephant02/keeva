@@ -114,6 +114,17 @@ pub trait VaultDocument: Send {
     ) -> Result<StagedEdit, CoreError> {
         Err(CoreError::UnsupportedFormat)
     }
+    /// Field edit and optional group move in one staged model. The default
+    /// keeps read-only/test adapters source-compatible and ignores the group.
+    #[cfg(feature = "local-write")]
+    fn stage_edit_in_group(
+        &self,
+        id: &str,
+        fields: &[vault_domain::FieldEdit],
+        _group: Option<&str>,
+    ) -> Result<StagedEdit, CoreError> {
+        self.stage_edit(id, fields)
+    }
     fn format_restrictions(&self) -> Vec<ReadOnlyReason> {
         vec![ReadOnlyReason::FormatNotFullyValidated]
     }

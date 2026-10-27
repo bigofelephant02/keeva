@@ -110,10 +110,12 @@ mod unix {
             return Err("expected synthetic workspace and credential mode".into());
         }
         let recoverable = args.get(3).is_some_and(|v| v == "--recoverable");
+        let group_move = args.get(3).is_some_and(|v| v == "--staged-fields-group");
         let authorized_directory =
             recoverable || args.get(3).is_some_and(|v| v == "--authorized-directory");
-        let staged_fields =
-            authorized_directory || args.get(3).is_some_and(|v| v == "--staged-fields");
+        let staged_fields = authorized_directory
+            || group_move
+            || args.get(3).is_some_and(|v| v == "--staged-fields");
         let session_key = staged_fields || args.get(3).is_some_and(|v| v == "--session-key");
         if args.len() == 4 && !session_key {
             return Err("invalid fixture encoder".into());
@@ -189,14 +191,32 @@ mod unix {
         };
         let token = host.unlock_source(codec, source, credentials())?;
         let binding = host.save_attach(token, &observed)?;
-        let page = host.page(token, 0, 1)?;
+        let page = host.page(token, 0, 100)?;
         let id = page
             .entries
-            .first()
-            .ok_or("fixture needs entries")?
+            .iter()
+            .find(|summary| {
+                host.entry_detail(token, &summary.id)
+                    .ok()
+                    .and_then(|detail| detail.location)
+                    .is_some_and(|location| !location.recycled)
+            })
+            .ok_or("fixture needs a non-recycled entry")?
             .id
             .clone();
         drop(page);
+        let target_group = if group_move {
+            Some(
+                host.groups(token, 0, 100)?
+                    .groups
+                    .into_iter()
+                    .find(|group| group.parent.is_none())
+                    .ok_or("synthetic destination group missing")?
+                    .id,
+            )
+        } else {
+            None
+        };
         if !staged_fields {
             host.edit_title(token, binding, &id, "SYNTHETIC_EDITED_TITLE")?;
         }
@@ -220,11 +240,12 @@ mod unix {
                 if recoverable {
                     #[cfg(feature = "recovery-store")]
                     {
-                        host.edit_prepare_recoverable(
+                        host.edit_prepare_recoverable_in_group(
                             token,
                             binding,
                             &id,
                             &changes,
+                            target_group.as_deref(),
                             recovery_id,
                             &recovery_store,
                         )?
@@ -234,7 +255,13 @@ mod unix {
                         return Err("recovery store not built".into());
                     }
                 } else {
-                    host.edit_prepare(token, binding, &id, &changes)?
+                    host.edit_prepare_in_group(
+                        token,
+                        binding,
+                        &id,
+                        &changes,
+                        target_group.as_deref(),
+                    )?
                 }
             }
             #[cfg(not(feature = "local-write"))]
@@ -354,8 +381,8 @@ fn main() {
     #[cfg(not(unix))]
     eprintln!("Synthetic borrowed-FD edit probe requires Unix; no verification performed");
     #[cfg(unix)]
-    if unix::run().is_err() {
-        eprintln!("Synthetic edit/save probe failed");
+    if let Err(error) = unix::run() {
+        eprintln!("Synthetic edit/save probe failed: {error}");
         std::process::exit(1);
     }
     #[cfg(unix)]
