@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：设置保存/冷启动重开实机（F-03c）
+
+- 隔离 Release 设置深色、紧凑、3 份备份，退出后重新启动；设置窗口仍显示深色/紧凑/3，容器 `KeeplunePreferences.v1` 存在。截图 `settings-saved.png`/`settings-reopened.png`。
+- 设置变更由隔离自动化触发，不是人工点击；VoiceOver/焦点链辅助功能与快速解锁实际启用仍未完成，F-03 不勾选。
+
 ## 2026-10-27：发布验证入口（G-02d）
 
 - 新增 `scripts/verify_release.py`：快速档串行执行 cargo fmt --check、workspace tests、Flutter analyze/test、发布证据索引；`--full` 追加 clippy all-features 与 Foundation；JSON 结果写 `target/release-verification.json`。快速档与 `--full` 档均通过（含 Foundation 749.5 s）。

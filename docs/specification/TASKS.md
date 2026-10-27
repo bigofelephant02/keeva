@@ -141,7 +141,8 @@
 - [x] **F-02** TOTP 覆盖 RFC 向量、6/8 位与算法、KeePassXC URI 往返及锁定撤销。RFC 向量/算法与 6/8 位由领域测试覆盖；真实 KeePassXC 导入的合成 URI 经 Native 在实机 Inspector 显示验证码与倒计时，锁定后清除、重新解锁后恢复；URI 存储往返由 A-03d 覆盖。深色/高对比/文本缩放与 VoiceOver 视觉矩阵归 B-06。
 - [x] **F-03a** 设置窗口快速解锁状态：Native 设置新增“快速解锁”段，用 `LAContext.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics)` 显示此 Mac 是否支持生物识别；明确 V1 仍要求主密码、未启用生物识别解锁。macOS Release 构建通过。真实 Touch ID/辅助功能实测未启用。
 - [x] **F-03b** 设置窗口布局修正：SettingsView 最小尺寸 520×520、顶部对齐，独立窗口内容由 480×352（底部裁切）扩到 520×552；“外观/备份/安全”全部可见，快速解锁段可容纳。证据：`target/settings-window3.png`、`AppDelegate.swift`。保存/重开与辅助功能实测仍缺。
-- [ ] **F-03** 独立设置窗口补齐通用、备份、快速解锁状态等 PRD 项，保存/重开及辅助功能实测。快速解锁状态与布局已完成；快速解锁实际启用、保存/重开、辅助功能实测仍缺。
+- [x] **F-03c** 设置保存/冷启动重开实机：隔离 Release 设置深色/紧凑/3 份备份，退出后重新启动，设置窗口仍显示深色、紧凑、3 份；`KeeplunePreferences.v1` 已持久化。截图 `target/settings-saved.png`、`target/settings-reopened.png`。保存由隔离自动化触发，不是人工点击。
+- [ ] **F-03** 独立设置窗口补齐通用、备份、快速解锁状态等 PRD 项，保存/重开及辅助功能实测。保存/冷启动重开已完成；快速解锁实际启用与辅助功能实测（VoiceOver/焦点链）仍缺。
 - [x] **F-04** 仅在平台能力与安全门槛满足时接入生物识别；不满足时如实说明条件性功能状态。V1 决策为**不启用**：缺少 Keychain/Secure Enclave 主密钥包装、锁定/降级/撤销与独立安全评审；设置仅显示设备能力与“未启用”说明，不调用 evaluatePolicy、不存生物识别密钥。证据：`biometric-decision.md`、`AppDelegate.swift`。
 
 ### G — V1 发布门槛
