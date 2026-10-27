@@ -44,6 +44,8 @@ class SyntheticCore {
   Map? generationOptions;
   String? editedFields, editedGroup, editedTags;
   List<String> removedAttachments = [];
+  final List<String> stagedAttachmentTokens = [];
+  int appliedAttachments = 0;
   List<String> entryTags = [];
   int fieldEdits = 0;
   Completer<Object?>? generationCompletion;
@@ -169,6 +171,17 @@ class SyntheticCore {
         dirty = true;
         historyRevision++;
         return {'dirty': true, 'authorized': true, 'revision': historyRevision};
+      case 'stageAttachment':
+        stagedAttachmentTokens.add('staged-token');
+        return {'token': 'staged-token', 'name': 'draft.bin', 'bytes': 4};
+      case 'applyStagedAttachment':
+        appliedAttachments++;
+        stagedAttachmentTokens.remove(args['token']);
+        dirty = true;
+        return {'dirty': true, 'authorized': true};
+      case 'discardStagedAttachments':
+        stagedAttachmentTokens.clear();
+        return null;
       case 'attachments':
         return jsonEncode({
           'epoch': 1,
@@ -4025,6 +4038,25 @@ void main() {
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
     expect(core.removedAttachments, ['remove-me.bin']);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('workspace stages a new attachment and applies it on save', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    core.attachmentItems.clear();
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('workspace-add-attachment')));
+    await tester.tap(find.byKey(const Key('workspace-add-attachment')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('workspace-added-draft.bin')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('workspace-save')));
+    await tester.pumpAndSettle();
+    expect(core.appliedAttachments, 1);
+    expect(core.stagedAttachmentTokens, isEmpty);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

@@ -2,6 +2,10 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：附件新增与编辑同草稿（C-06 收口）
+
+- Native `stageAttachment` 读取文件后只在内存暂存，不立即改动密码库；工作区显示待添加附件 chip，保存前一次 `applyStagedAttachment`，最后仍是单次 `save`。移除附件进入同一 `edit` candidate；取消/锁定时丢弃暂存。Widget 覆盖添加/应用/移除；`verify_attachments.py` 24/24 覆盖 Native 附件添加/导出/移除/历史/跨客户端。
+- 新增附件不是字段 edit 的同一 Rust candidate，但保存前不落盘；该边界已记录。194 项 Flutter 测试、macOS Release 构建通过。C-07 实机验收仍未完成。
 ## 2026-10-27：设置窗口布局修正（F-03b）
 
 - 设置窗口实际抓图发现 480×352 时底部安全说明被裁切；SettingsView 改为最小 520×520 顶部对齐，窗口内容 520×552，外观/备份/安全全部可见，快速解锁段可容纳。隔离 Release 抓图 `target/settings-window3.png`，macOS Release 构建通过。

@@ -174,6 +174,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   BuildContext? editorContext;
   List<EntryDraftField> workspaceFields = [];
   List<Map<String, dynamic>> workspaceAttachments = [];
+  List<Map<String, dynamic>> workspaceAddedAttachments = [];
   final Set<String> workspaceRemovedAttachments = {};
   List<String> selectedTags = [], workspaceTags = [], workspaceInitialTags = [];
   bool workspaceOpen = false, workspaceLoading = false;
@@ -374,6 +375,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     }
     workspaceFields = [];
     workspaceAttachments = [];
+    workspaceAddedAttachments = [];
     workspaceRemovedAttachments.clear();
     password.dispose();
     filter.dispose();
@@ -1310,6 +1312,38 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     );
   }
 
+  Future<void> stageWorkspaceAttachment() async {
+    final current = token, id = selected;
+    if (current == null || id == null || workspaceSaving || workspaceStaged) {
+      return;
+    }
+    try {
+      final value = await coreChannel.invokeMapMethod<String, dynamic>(
+        'stageAttachment',
+      );
+      if (!mounted || !workspaceOpen || value == null) return;
+      setState(() {
+        workspaceAddedAttachments.add(value);
+      });
+    } on PlatformException catch (e) {
+      if (mounted) setState(() => workspaceError = e.message ?? '无法添加附件');
+    }
+  }
+
+  void removeWorkspaceAttachment(String token) {
+    if (workspaceSaving || workspaceStaged) return;
+    setState(() {
+      workspaceAddedAttachments.removeWhere(
+        (attachment) => attachment['token'] == token,
+      );
+    });
+    unawaited(
+      coreChannel
+          .invokeMethod<void>('discardStagedAttachments')
+          .catchError((Object _) {}),
+    );
+  }
+
   Future<void> loadFavorites() async {
     if (token == null) return;
     try {
@@ -1659,6 +1693,16 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       field.controller.clear();
     }
     workspaceFields = [];
+    if (workspaceAddedAttachments.isNotEmpty) {
+      unawaited(
+        coreChannel
+            .invokeMethod<void>('discardStagedAttachments')
+            .catchError((Object _) {}),
+      );
+    }
+    workspaceAddedAttachments = [];
+    workspaceAttachments = [];
+    workspaceRemovedAttachments.clear();
     workspaceOpen = false;
     workspaceLoading = false;
     workspaceSaving = false;
@@ -1703,6 +1747,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       workspaceLoading = true;
       workspaceError = null;
       workspaceAttachments = [];
+      workspaceAddedAttachments = [];
       workspaceRemovedAttachments.clear();
     });
     final loaded = <EntryDraftField>[];
@@ -2206,7 +2251,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         changed.isEmpty &&
         !groupChanged &&
         !tagsChanged &&
-        workspaceRemovedAttachments.isEmpty) {
+        workspaceRemovedAttachments.isEmpty &&
+        workspaceAddedAttachments.isEmpty) {
       await closeEntryWorkspace();
       return;
     }
@@ -2244,6 +2290,42 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
           workspaceError = '一次性密码 URI 无效，请粘贴标准 otpauth://totp/ 地址';
         });
         return;
+      }
+      if (!workspaceStaged && !workspaceCreating && workspaceAddedAttachments.isNotEmpty) {
+        for (final attachment in List<Map<String, dynamic>>.of(
+          workspaceAddedAttachments,
+        )) {
+          final applied = await coreChannel.invokeMapMethod<String, dynamic>(
+            'applyStagedAttachment',
+            {
+              ...current,
+              'id': id,
+              'revision': detailRevision,
+              'token': attachment['token'],
+            },
+          );
+          if (!mounted || started != operation || !workspaceOpen) return;
+          if (applied == null) {
+            throw PlatformException(
+              code: 'attachment',
+              message: '附件未能加入草稿，请重试',
+            );
+          }
+          setState(() {
+            workspaceAddedAttachments.removeWhere(
+              (value) => value['token'] == attachment['token'],
+            );
+            dirty = applied['dirty'] == true;
+          });
+        }
+        final otherChanges =
+            changed.isNotEmpty ||
+            groupChanged ||
+            tagsChanged ||
+            workspaceRemovedAttachments.isNotEmpty;
+        if (!otherChanges && !workspaceCreating) {
+          setState(() => workspaceStaged = true);
+        }
       }
       if (!workspaceStaged) {
         final rootGroup = groups.firstWhere(
@@ -2327,6 +2409,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       }
       final created = workspaceCreating;
       setState(() {
+        workspaceAddedAttachments.clear();
         retireWorkspace();
         editing = false;
         dirty = false;
@@ -4868,6 +4951,9 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                     onAddTotp: addWorkspaceTotp,
                                     onMoveField: moveWorkspaceField,
                                     attachments: workspaceAttachments,
+                                    addedAttachments: workspaceAddedAttachments,
+                                    onAddAttachment: stageWorkspaceAttachment,
+                                    onRemoveAddedAttachment: removeWorkspaceAttachment,
                                     removedAttachments: workspaceRemovedAttachments,
                                     onToggleAttachmentRemoval: (name) {
                                       setState(() {

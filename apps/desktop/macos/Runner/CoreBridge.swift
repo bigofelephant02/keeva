@@ -72,6 +72,8 @@ class CoreBridge {
     private var inactiveObserver: NSObjectProtocol?
     private var attachmentRead: NativeFileAccess?
     private var attachmentExportAccess: NativeWriteDirectoryAccess?
+    private struct StagedAttachment { let name: String; let data: Data }
+    private var stagedAttachments: [String: StagedAttachment] = [:]
     private var pending = 0
     private var keyfile: (access: NativeFileAccess, capability: FileCapability)?
     private let clipboard = NativeProtectedClipboard()
@@ -360,6 +362,8 @@ class CoreBridge {
         saveAsLocation?.access.shutdown(); saveAsLocation = nil; savedCopyBookmark = nil
         attachmentRead?.shutdown(); attachmentRead = nil
         attachmentExportAccess?.shutdown(); attachmentExportAccess = nil
+        for (_, staged) in stagedAttachments { var data = staged.data; data.resetBytes(in: 0..<data.count) }
+        stagedAttachments.removeAll()
         creatingRequest?.cancel(); creatingRequest = nil
         creationKeyfile?.access.shutdown(); creationKeyfile = nil
         creationLocation?.access.shutdown(); creationLocation = nil
@@ -389,6 +393,8 @@ class CoreBridge {
         saveAsLocation?.access.shutdown(); saveAsLocation = nil; savedCopyBookmark = nil
         attachmentRead?.shutdown(); attachmentRead = nil
         attachmentExportAccess?.shutdown(); attachmentExportAccess = nil
+        for (_, staged) in stagedAttachments { var data = staged.data; data.resetBytes(in: 0..<data.count) }
+        stagedAttachments.removeAll()
         creatingRequest?.cancel(); creatingRequest = nil
         creationKeyfile?.access.shutdown(); creationKeyfile = nil
         creationLocation?.access.shutdown(); creationLocation = nil
@@ -882,6 +888,46 @@ class CoreBridge {
         var status = KlSessionStatus()
         return kl_session_status(host, handle, &status) == KL_OK && status.unlocked == 1 && status.epoch == epoch
     }
+    private func stageAttachment(_ result: @escaping FlutterResult) {
+        guard stagedAttachments.count < 8 else {
+            result(FlutterError(code: "resource", message: "一次最多暂存 8 个附件", details: nil)); return
+        }
+        let panel = NSOpenPanel()
+        panel.title = "添加附件"
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.message = "选择要随本次编辑保存的文件，单个文件最多 16 MB。"
+        guard panel.runModal() == .OK, let url = panel.url else { result(nil); return }
+        let started = generation
+        guard started == generation else { result(nil); return }
+        let accessing = url.startAccessingSecurityScopedResource()
+        defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+        do {
+            var data = try Data(contentsOf: url, options: .mappedIfSafe)
+            guard data.count <= 16 * 1024 * 1024 else { throw FileAccessFailure.resourceLimit }
+            let token = UUID().uuidString
+            stagedAttachments[token] = StagedAttachment(name: url.lastPathComponent, data: data)
+            data.resetBytes(in: 0..<data.count)
+            result(["token": token, "name": url.lastPathComponent, "bytes": data.count])
+        } catch {
+            result(failure(error))
+        }
+    }
+
+    private func applyStagedAttachment(_ args: [String: Any], _ result: @escaping FlutterResult) {
+        guard let local, let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
+              local.acceptsSession(handle: handle, epoch: epoch), attachmentSessionIsCurrent(handle, epoch),
+              let id = args["id"] as? String, let revision = args["revision"] as? UInt64,
+              let token = args["token"] as? String, let staged = stagedAttachments[token] else {
+            result(FlutterError(code: "authorization", message: "请重新打开编辑器后重试", details: nil)); return
+        }
+        work(result) {
+            try local.addAttachment(entry: id, name: staged.name, data: staged.data, revision: revision)
+            self.stagedAttachments.removeValue(forKey: token)
+            return self.editingState(try local.state())
+        }
+    }
+
     private func addAttachment(_ args: [String: Any], _ result: @escaping FlutterResult) {
         guard let local, let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
               local.acceptsSession(handle: handle, epoch: epoch), attachmentSessionIsCurrent(handle, epoch), let id = args["id"] as? String,
@@ -1302,6 +1348,12 @@ class CoreBridge {
                 try local.changeCredentials(password: password, keyfile: key, revision: revision)
                 return self.editingState(try local.state())
             }
+        case "stageAttachment": stageAttachment(result)
+        case "applyStagedAttachment": applyStagedAttachment(args, result)
+        case "discardStagedAttachments":
+            for (_, staged) in stagedAttachments { var data = staged.data; data.resetBytes(in: 0..<data.count) }
+            stagedAttachments.removeAll()
+            result(nil)
         case "addAttachment": addAttachment(args, result)
         case "exportAttachment": exportAttachment(args, result)
         case "authorizeEditing": authorizeEditing(args, result)
