@@ -502,10 +502,13 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                     padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
                     child: Align(
                       alignment: Alignment.centerLeft,
-                      child: Text(
-                        widget.error!,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          widget.error!,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
                         ),
                       ),
                     ),

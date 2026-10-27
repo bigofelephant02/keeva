@@ -4888,7 +4888,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
               if (error != null)
                 MaterialBanner(
                   key: const Key('error'),
-                  content: Text(error!),
+                  content: Semantics(liveRegion: true, child: Text(error!)),
                   actions: [
                     TextButton(
                       onPressed: () => setState(() {

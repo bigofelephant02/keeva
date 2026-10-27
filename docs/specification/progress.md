@@ -2,6 +2,10 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：错误提示 live region（B-06i）
+
+- 工作区保存错误与主窗口 MaterialBanner 加入 `Semantics(liveRegion: true)`，让读屏在错误出现时可主动播报；195 项 Flutter 测试通过。未实际启动 VoiceOver 验证播报，B-06 不勾选。
+
 ## 2026-10-27：设置保存/冷启动重开实机（F-03c）
 
 - 隔离 Release 设置深色、紧凑、3 份备份，退出后重新启动；设置窗口仍显示深色/紧凑/3，容器 `KeeplunePreferences.v1` 存在。截图 `settings-saved.png`/`settings-reopened.png`。
