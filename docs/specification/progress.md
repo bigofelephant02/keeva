@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：恢复失败矩阵（密码/损坏）
+
+- 扩展 `restore_smoke.swift` 与 `verify_restore.py` 为三模式矩阵：正常恢复、错误密码、损坏备份。错误密码与损坏备份均在验证阶段拒绝，当前 `rust.kdbx` 字节不变、未创建恢复前高风险快照；正常模式仍完成替换、保留高风险快照并由 KeePassXC 重开。
+- 运行：`KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml' python3 scripts/verify_restore.py`，3/3 通过。外部冲突、空间不足、真实 GUI 自动重开/Sandbox 仍未覆盖。
+
 ## 2026-10-27：恢复后自动重开
 
 - 恢复成功后 Native 重新创建同一路径的读取 bookmark，调用 `openLocation` 重新注册 source；Flutter 使用返回的 name/selection 显示解锁页，而不是回到欢迎页。用户用该备份密码解锁后继续使用当前路径。Widget 测试覆盖二次确认→恢复→解锁页。

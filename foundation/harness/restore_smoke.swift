@@ -58,7 +58,13 @@ private func source(_ host: UInt64, _ encrypted: Data) throws -> UInt64 {
             }
         } == KL_OK)
         let backupName = String(decoding: name[..<nameLength], as: UTF8.self)
-        try check(try Data(contentsOf: backups.appendingPathComponent(backupName)) == backupSource)
+        let mode = CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : "normal"
+        try check(["normal", "wrong-password", "corrupt-backup"].contains(mode))
+        if mode == "corrupt-backup" {
+            try Data("not a kdbx".utf8).write(to: backups.appendingPathComponent(backupName))
+        } else {
+            try check(try Data(contentsOf: backups.appendingPathComponent(backupName)) == backupSource)
+        }
         try current.write(to: root.appendingPathComponent("rust.kdbx"), options: .withoutOverwriting)
         var host: UInt64 = 0
         try check(kl_host_create(&host) == KL_OK)
@@ -74,14 +80,29 @@ private func source(_ host: UInt64, _ encrypted: Data) throws -> UInt64 {
         let binding = try NativeLocalWriteBinding(host: host, token: token, name: "rust.kdbx", sourceID: identity,
                                                   vaultAccess: access, vault: grant,
                                                   recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
-        try binding.restoreBackup(root: backups.path, vaultID: vaultID, limit: 12,
-                                  name: backupName, password: password)
-        try check(try Data(contentsOf: root.appendingPathComponent("rust.kdbx")) == backupSource)
-        try check(try Data(contentsOf: root.appendingPathComponent("input.kdbx")) == current)
-        var status = KlSessionStatus()
-        try check(kl_session_status(host, token.handle, &status) != KL_OK || status.unlocked == 0)
+        var refused = false
+        do {
+            try binding.restoreBackup(root: backups.path, vaultID: vaultID, limit: 12,
+                                      name: backupName,
+                                      password: mode == "wrong-password" ? Data("wrong-password".utf8) : password)
+        } catch let failure as NativeCoreFailure {
+            try check(failure.status != KL_OK)
+            refused = true
+        }
         let files = try FileManager.default.contentsOfDirectory(atPath: backups.path)
-        try check(files.contains { $0.contains("-h-") && $0.hasSuffix(".kdbx") })
-        print("PASS: native backup restore, pre-restore high-risk snapshot, source preservation and lock")
+        if mode == "normal" {
+            try check(!refused)
+            try check(try Data(contentsOf: root.appendingPathComponent("rust.kdbx")) == backupSource)
+            try check(try Data(contentsOf: root.appendingPathComponent("input.kdbx")) == current)
+            var status = KlSessionStatus()
+            try check(kl_session_status(host, token.handle, &status) != KL_OK || status.unlocked == 0)
+            try check(files.contains { $0.contains("-h-") && $0.hasSuffix(".kdbx") })
+            print("PASS: native backup restore, pre-restore high-risk snapshot, source preservation and lock")
+        } else {
+            try check(refused)
+            try check(try Data(contentsOf: root.appendingPathComponent("rust.kdbx")) == current)
+            try check(!files.contains { $0.contains("-h-") && $0.hasSuffix(".kdbx") })
+            print("PASS: restore refused \(mode) without changing the current vault")
+        }
     }
 }

@@ -104,7 +104,8 @@
 - [x] **E-01i** 备份恢复闭环：`kl_local_restore_backup` 先校验备份密码，再为当前文件创建高风险安全快照，最后用 authorized directory provider 以观测版本为 expected 原子替换；外部改变返回 Conflict，成功后锁全部会话/source。Flutter 恢复前确认、阻止未保存草稿、成功后回到欢迎页并提示重新打开。Widget 测试覆盖确认、恢复与回到欢迎页。证据：`local.rs`、`LocalWriteBinding.swift`、`CoreBridge.swift`、`main.dart`。
 - [x] **E-01j** Native/Swift 备份恢复实机验证：两个不同合成 KDBX，当前库解锁后恢复一份备份；恢复文件字节与备份完全一致、原输入不变、KeePassXC 可重开、恢复前高风险快照存在、旧会话/source 已锁定。证据：`foundation/harness/restore_smoke.swift`、`scripts/verify_restore.py`。
 - [x] **E-01k** 恢复后自动重开：Native 在替换成功后创建新的读取 bookmark，通过既有 `openLocation` 重新打开同一路径并返回名称/selection；Flutter 恢复成功显示该库解锁页，提示“备份已恢复，请使用该备份密码解锁”。Widget 测试覆盖恢复后解锁页。证据：`CoreBridge.swift`、`main.dart`、`preferences_test.dart`。
-- [ ] **E-01** 自动备份新库默认开启、最多 12 份；每日常规快照与高风险操作前快照、按时间分层轮换；手动备份不参与轮换。策略、存储、每日/高风险接线、设置、浏览、只读校验、恢复实现、Native 文件验证与自动重开已完成；真实 GUI 自动重开、冲突/损坏/空间不足故障矩阵与真实 Sandbox 仍缺。
+- [x] **E-01l** 恢复失败矩阵（密码/损坏）：`verify_restore.py` 增加 wrong-password、corrupt-backup 模式；两者均拒绝恢复、当前 `rust.kdbx` 字节不变、不会创建恢复前高风险快照；正常模式仍通过 KeePassXC 重开并保留快照。证据：`restore_smoke.swift`、`verify_restore.py`。
+- [ ] **E-01** 自动备份新库默认开启、最多 12 份；每日常规快照与高风险操作前快照、按时间分层轮换；手动备份不参与轮换。策略、存储、每日/高风险接线、设置、浏览、只读校验、恢复实现、Native 验证、自动重开与密码/损坏故障矩阵已完成；外部冲突、空间不足、真实 GUI 自动重开与 Sandbox 仍缺。
 - [ ] **E-02** 历史快照以对应主密码校验，恢复前保护当前文件，恢复后可重开；合成故障注入与 KeePassXC 独立核对。
 - [ ] **E-03** 外部文件修改检测与用户可理解的冲突恢复流程；禁止静默覆盖，覆盖 FILE-01/02 的故障矩阵。
 

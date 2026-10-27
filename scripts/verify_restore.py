@@ -30,31 +30,42 @@ def main():
              "-I", str(ROOT / "crates/vault_native/include"),
              str(target / "release/libvault_native.a"), "-o", str(binary)])
     with tempfile.TemporaryDirectory(prefix="keeplune-restore-") as temporary:
-        work = Path(temporary)
-        (work / ".keeplune-interop-fixture").write_bytes(b"synthetic-only-v1\n")
-        checked([str(ROOT / "target/release/examples/make_fixture"), str(work / "input.kdbx")])
-        checked([str(ROOT / "target/release/examples/make_fixture"), str(work / "backup-source.kdbx")])
-        original = (work / "input.kdbx").read_bytes()
-        backup = (work / "backup-source.kdbx").read_bytes()
-        checked([str(binary), str(work)])
-        restored = (work / "rust.kdbx").read_bytes()
-        if restored != backup:
-            raise RuntimeError("restored file differs from backup")
-        if (work / "input.kdbx").read_bytes() != original:
-            raise RuntimeError("original source changed")
-        xml = xc_checked([XC, "export", str(work / "rust.kdbx")], secret=b"fixture-only\n").stdout
-        entries = ET.fromstring(xml).findall(".//Group/Entry")
-        if len(entries) < 2:
-            raise RuntimeError("restored backup did not open in KeePassXC")
-        high = list((work / "backups").glob("*-h-*.kdbx"))
-        if not high:
-            raise RuntimeError("pre-restore high-risk snapshot missing")
-        print(json.dumps({"synthetic_only": True, "restore": "passed",
-                          "keepassxc_reopen": "passed",
-                          "pre_restore_high_risk": len(high),
-                          "source_unchanged": True,
-                          "original_sha256": hashlib.sha256(original).hexdigest(),
-                          "restored_sha256": hashlib.sha256(restored).hexdigest()}))
+        base = Path(temporary)
+        cases = []
+        for mode in ["normal", "wrong-password", "corrupt-backup"]:
+            work = base / mode
+            work.mkdir()
+            (work / ".keeplune-interop-fixture").write_bytes(b"synthetic-only-v1\n")
+            checked([str(ROOT / "target/release/examples/make_fixture"), str(work / "input.kdbx")])
+            checked([str(ROOT / "target/release/examples/make_fixture"), str(work / "backup-source.kdbx")])
+            original = (work / "input.kdbx").read_bytes()
+            backup = (work / "backup-source.kdbx").read_bytes()
+            result = checked([str(binary), str(work), mode])
+            if not result.stdout.startswith(b"PASS:"):
+                raise RuntimeError("restore harness did not report a pass")
+            if (work / "input.kdbx").read_bytes() != original:
+                raise RuntimeError("original source changed")
+            high = list((work / "backups").glob("*-h-*.kdbx"))
+            if mode == "normal":
+                restored = (work / "rust.kdbx").read_bytes()
+                if restored != backup:
+                    raise RuntimeError("restored file differs from backup")
+                xml = xc_checked([XC, "export", str(work / "rust.kdbx")], secret=b"fixture-only\n").stdout
+                if len(ET.fromstring(xml).findall(".//Group/Entry")) < 2:
+                    raise RuntimeError("restored backup did not open in KeePassXC")
+                if not high:
+                    raise RuntimeError("pre-restore high-risk snapshot missing")
+                cases.append({"mode": mode, "restore": "passed", "keepassxc_reopen": "passed",
+                              "pre_restore_high_risk": len(high),
+                              "restored_sha256": hashlib.sha256(restored).hexdigest()})
+            else:
+                if (work / "rust.kdbx").read_bytes() != original:
+                    raise RuntimeError("refused restore changed the current vault")
+                if high:
+                    raise RuntimeError("refused restore created a pre-restore snapshot")
+                cases.append({"mode": mode, "restore": "refused", "current_unchanged": True})
+        print(json.dumps({"synthetic_only": True, "cases": cases, "case_count": len(cases),
+                          "normal_source_unchanged": True}))
 
 if __name__ == "__main__":
     main()
