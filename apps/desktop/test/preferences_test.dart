@@ -12,6 +12,8 @@ class PreferencesBackend {
     'listDensity': 'standard',
     'idleMinutes': 5,
     'clipboardSeconds': 30,
+    'backupEnabled': true,
+    'backupLimit': 12,
   };
   bool fail = false;
   String? vaultName;
@@ -29,6 +31,8 @@ class PreferencesBackend {
           'listDensity',
           'idleMinutes',
           'clipboardSeconds',
+          'backupEnabled',
+          'backupLimit',
         });
         if (fail)
           throw PlatformException(code: 'preferences', message: '无法保存设置，请重试');
@@ -69,6 +73,8 @@ Future<void> setup(
 }
 
 Future<void> choose(WidgetTester tester, String key, String text) async {
+  await tester.ensureVisible(find.byKey(Key(key)));
+  await tester.pumpAndSettle();
   await tester.tap(find.byKey(Key(key)));
   await tester.pumpAndSettle();
   await tester.tap(find.text(text).last);
@@ -100,6 +106,8 @@ void main() {
       'listDensity': 'standard',
       'idleMinutes': 5,
       'clipboardSeconds': 30,
+      'backupEnabled': true,
+      'backupLimit': 12,
     });
   });
   testWidgets(
@@ -130,6 +138,7 @@ void main() {
       await choose(tester, 'density-preference', '紧凑');
       await choose(tester, 'idle-preference', '2 分钟');
       await choose(tester, 'clipboard-preference', '15 秒');
+      await choose(tester, 'backup-limit', '3 份');
       await tester.ensureVisible(find.byKey(const Key('save-preferences')));
       await tester.tap(find.byKey(const Key('save-preferences')));
       await tester.pumpAndSettle();
@@ -138,6 +147,8 @@ void main() {
         'listDensity': 'compact',
         'idleMinutes': 2,
         'clipboardSeconds': 15,
+        'backupEnabled': true,
+        'backupLimit': 3,
       });
       expect(
         tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
@@ -192,6 +203,8 @@ void main() {
         'listDensity': 'compact',
         'idleMinutes': 10,
         'clipboardSeconds': 60,
+        'backupEnabled': true,
+        'backupLimit': 12,
       };
     await setup(tester, backend);
     expect(
@@ -227,6 +240,8 @@ void main() {
         'listDensity': 'standard',
         'idleMinutes': 5,
         'clipboardSeconds': 30,
+        'backupEnabled': true,
+        'backupLimit': 12,
       });
       await tester.pumpAndSettle();
       expect(find.byType(PreferencesDialog), findsOneWidget);

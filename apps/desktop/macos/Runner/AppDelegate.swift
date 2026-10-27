@@ -46,6 +46,24 @@ private struct SettingsView: View {
           Text("紧凑").tag("compact")
         }
       }
+      Section("备份") {
+        Toggle("自动备份", isOn: Binding(
+          get: { model.value.backupEnabled },
+          set: { enabled in model.change { $0.backupEnabled = enabled } }
+        ))
+        if model.value.backupEnabled {
+          Picker("最多保留", selection: Binding(
+            get: { model.value.backupLimit },
+            set: { count in model.change { $0.backupLimit = count } }
+          )) {
+            ForEach(NativeAppPreferences.backupChoices, id: \.self) { value in
+              Text("\(value) 份").tag(value)
+            }
+          }
+        }
+        Text("每日首次保存及高风险操作前创建独立加密备份。")
+          .font(.footnote).foregroundStyle(.secondary)
+      }
       Section("安全") {
         Picker("空闲后锁定", selection: Binding(
           get: { model.value.idleMinutes },

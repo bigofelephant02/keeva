@@ -3,15 +3,19 @@ import 'package:flutter/services.dart';
 
 class AppPreferences {
   final String appearance, listDensity;
-  final int idleMinutes, clipboardSeconds;
+  final int idleMinutes, clipboardSeconds, backupLimit;
+  final bool backupEnabled;
   const AppPreferences({
     this.appearance = 'system',
     this.listDensity = 'standard',
     this.idleMinutes = 5,
     this.clipboardSeconds = 30,
+    this.backupEnabled = true,
+    this.backupLimit = 12,
   });
   static const idleChoices = [1, 2, 5, 10, 15, 30];
   static const clipboardChoices = [15, 30, 60];
+  static const backupChoices = [1, 3, 6, 12];
   factory AppPreferences.fromMap(Map<String, dynamic>? map) => AppPreferences(
     appearance: ['system', 'light', 'dark'].contains(map?['appearance'])
         ? map!['appearance'] as String
@@ -28,6 +32,14 @@ class AppPreferences {
             clipboardChoices.contains(map?['clipboardSeconds'])
         ? map!['clipboardSeconds'] as int
         : 30,
+    backupEnabled: map?['backupEnabled'] is bool
+        ? map!['backupEnabled'] as bool
+        : true,
+    backupLimit:
+        map?['backupLimit'] is int &&
+            backupChoices.contains(map?['backupLimit'])
+        ? map!['backupLimit'] as int
+        : 12,
   );
   ThemeMode get themeMode => switch (appearance) {
     'light' => ThemeMode.light,
@@ -39,17 +51,23 @@ class AppPreferences {
     'listDensity': listDensity,
     'idleMinutes': idleMinutes,
     'clipboardSeconds': clipboardSeconds,
+    'backupEnabled': backupEnabled,
+    'backupLimit': backupLimit,
   };
   AppPreferences copyWith({
     String? appearance,
     String? listDensity,
     int? idleMinutes,
     int? clipboardSeconds,
+    bool? backupEnabled,
+    int? backupLimit,
   }) => AppPreferences(
     appearance: appearance ?? this.appearance,
     listDensity: listDensity ?? this.listDensity,
     idleMinutes: idleMinutes ?? this.idleMinutes,
     clipboardSeconds: clipboardSeconds ?? this.clipboardSeconds,
+    backupEnabled: backupEnabled ?? this.backupEnabled,
+    backupLimit: backupLimit ?? this.backupLimit,
   );
 }
 
@@ -179,6 +197,37 @@ class _PreferencesDialogState extends State<PreferencesDialog> {
             const Text(
               '只清理由 Keeplune 复制且未被替换的内容。修改此选项会立即清除仍属于 Keeplune 的复制内容。',
             ),
+            const SizedBox(height: 24),
+            SwitchListTile(
+              key: const Key('backup-enabled'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('自动备份'),
+              subtitle: const Text('每日首次保存及高风险操作前创建独立加密 KDBX'),
+              value: value.backupEnabled,
+              onChanged: saving
+                  ? null
+                  : (enabled) => setState(() {
+                      value = value.copyWith(backupEnabled: enabled);
+                    }),
+            ),
+            if (value.backupEnabled)
+              DropdownButtonFormField<int>(
+                key: const Key('backup-limit'),
+                initialValue: value.backupLimit,
+                decoration: const InputDecoration(labelText: '自动备份份数'),
+                items: [
+                  for (final count in AppPreferences.backupChoices)
+                    DropdownMenuItem(value: count, child: Text('$count 份')),
+                ],
+                onChanged: saving
+                    ? null
+                    : (choice) {
+                        if (choice != null)
+                          setState(() {
+                            value = value.copyWith(backupLimit: choice);
+                          });
+                      },
+              ),
             if (error != null) ...[
               const SizedBox(height: 16),
               Text(

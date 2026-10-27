@@ -6,7 +6,7 @@ private func check(_ value: @autoclosure () -> Bool, _ line: Int = #line) throws
         if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--cold" {
             guard let defaults = UserDefaults(suiteName: CommandLine.arguments[2]) else { throw Check.failed(#line) }
             let value = NativePreferencesStore(defaults: defaults).load()
-            try check(value.appearance == .dark && value.listDensity == .compact && value.idleMinutes == 2 && value.clipboardSeconds == 15)
+            try check(value.appearance == .dark && value.listDensity == .compact && value.idleMinutes == 2 && value.clipboardSeconds == 15 && !value.backupEnabled && value.backupLimit == 3)
             return
         }
         let suite = "dev.keeplune.preferences-probe-" + UUID().uuidString
@@ -18,7 +18,7 @@ private func check(_ value: @autoclosure () -> Bool, _ line: Int = #line) throws
             for minutes in NativeAppPreferences.idleChoices {
                 for seconds in NativeAppPreferences.clipboardChoices {
                     for density in ["standard", "compact"] {
-                        guard let value = NativeAppPreferences(transport: ["appearance":a,"listDensity":density,"idleMinutes":minutes,"clipboardSeconds":seconds]) else { throw Check.failed(#line) }
+                        guard let value = NativeAppPreferences(transport: ["appearance":a,"listDensity":density,"idleMinutes":minutes,"clipboardSeconds":seconds,"backupEnabled":true,"backupLimit":12]) else { throw Check.failed(#line) }
                         try store.save(value); try check(store.load() == value)
                     }
                 }
@@ -37,12 +37,12 @@ private func check(_ value: @autoclosure () -> Bool, _ line: Int = #line) throws
         ] { try check(NativeAppPreferences(transport: bad) == nil) }
         defaults.set(Data(#"{"appearance":"dark","idleMinutes":2,"clipboardSeconds":15}"#.utf8), forKey:"KeeplunePreferences.v1")
         let migrated = store.load()
-        try check(migrated.appearance == .dark && migrated.listDensity == .standard && migrated.idleMinutes == 2 && migrated.clipboardSeconds == 15)
+        try check(migrated.appearance == .dark && migrated.listDensity == .standard && migrated.idleMinutes == 2 && migrated.clipboardSeconds == 15 && migrated.backupEnabled && migrated.backupLimit == 12)
         defaults.set(Data("invalid".utf8), forKey:"KeeplunePreferences.v1")
         try check(store.load() == NativeAppPreferences())
         defaults.set(Data(repeating:0,count:1025), forKey:"KeeplunePreferences.v1")
         try check(store.load() == NativeAppPreferences())
-        var chosen = NativeAppPreferences(); chosen.appearance = .dark; chosen.listDensity = .compact; chosen.idleMinutes = 2; chosen.clipboardSeconds = 15
+        var chosen = NativeAppPreferences(); chosen.appearance = .dark; chosen.listDensity = .compact; chosen.idleMinutes = 2; chosen.clipboardSeconds = 15; chosen.backupEnabled = false; chosen.backupLimit = 3
         try store.save(chosen); defaults.synchronize()
         let child = Process(); child.executableURL = URL(fileURLWithPath: CommandLine.arguments[0]); child.arguments = ["--cold",suite]
         try child.run(); child.waitUntilExit(); try check(child.terminationStatus == 0)

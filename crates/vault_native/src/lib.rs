@@ -1121,7 +1121,7 @@ mod tests {
                 vault.len(),
                 12,
                 now,
-                0,
+                1,
                 payload.as_ptr(),
                 payload.len(),
                 name.as_mut_ptr(),
@@ -1132,6 +1132,7 @@ mod tests {
         assert_eq!(status, 0);
         let name = std::str::from_utf8(&name[..length]).unwrap();
         assert!(name.starts_with("keeplune-backup-0123456789abcdef-"));
+        assert!(name.contains("-h-"));
         assert_eq!(std::fs::read(root.join(name)).unwrap(), payload);
         let status = unsafe {
             kl_backup_due(

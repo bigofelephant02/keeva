@@ -96,7 +96,8 @@
 - [x] **E-01c** 自动备份索引：`BackupIndex` 持久化有界条目（版本、库身份、上限、descriptor），新增/去重/库身份校验，`prune` 复用轮换策略并返回被移除项，JSON 编码 ≤64 KiB、解码拒绝手动/重复/错库/超限/非法名。测试覆盖往返、prune 保留高风险、重复/错库/篡改拒绝。证据：`backup.rs`。
 - [x] **E-01d** Rust 备份文件存储：`BackupWorkspace` 在私有 0700 目录中创建有界加密备份文件（O_NOFOLLOW、0600、32 MiB 上限），索引原子 `index.json` 落盘，写文件→更新索引→删除轮换项的顺序保证崩溃时最坏留下孤儿文件而非悬空索引；拒绝路径穿越、symlink、损坏索引与手动 kind。测试覆盖文件/索引持久化、轮换删除、重开、symlink 与损坏索引。证据：`crates/vault_storage/src/backup.rs`。
 - [x] **E-01e** Native 每日备份接线：新增 `kl_backup_due`/`kl_backup_create` ABI；Swift 在可编辑保存前读取当前加密字节，按 App Support/Backups/<vaultID> 检查当日快照并写入，失败则取消保存并显示明确错误。ABI 测试覆盖 due→create→due=false、密文文件落盘。证据：`CoreBridge.swift`、`lib.rs`、`keeplune.h`。
-- [ ] **E-01** 自动备份新库默认开启、最多 12 份；每日常规快照与高风险操作前快照、按时间分层轮换；手动备份不参与轮换。策略、命名、索引、文件存储、每日判定与 Native 每日保存前接线已实现；高风险前快照、份数/目录设置、恢复浏览与实际 GUI/App Sandbox 验收仍缺。
+- [x] **E-01f** 高风险前快照与备份设置：`delete_entry`/`delete_group`/`empty_recycle_bin` 和修改解锁凭据前强制创建高风险快照，失败取消操作；偏好新增“自动备份”开关与 1/3/6/12 份上限（旧四字段偏好迁移为开启/12），Native/Flutter 设置同步，保存 hook 读取偏好。测试覆盖高风险 ABI 文件名、偏好迁移/校验、设置 UI 保存。证据：`CoreBridge.swift`、`AppPreferences.swift`、`preferences_dialog.dart`、`preferences_smoke.swift`。
+- [ ] **E-01** 自动备份新库默认开启、最多 12 份；每日常规快照与高风险操作前快照、按时间分层轮换；手动备份不参与轮换。策略、命名、索引、文件存储、每日/高风险接线与设置已实现；恢复浏览、备份信息 UI、实际 GUI/App Sandbox 验收仍缺。
 - [ ] **E-02** 历史快照以对应主密码校验，恢复前保护当前文件，恢复后可重开；合成故障注入与 KeePassXC 独立核对。
 - [ ] **E-03** 外部文件修改检测与用户可理解的冲突恢复流程；禁止静默覆盖，覆盖 FILE-01/02 的故障矩阵。
 

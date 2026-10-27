@@ -2,6 +2,13 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：高风险备份与备份设置
+
+- 高风险操作前快照：Swift 对 `delete_entry`、`delete_group`、`empty_recycle_bin` 与修改解锁凭据强制创建 high-risk 备份；备份失败取消操作并显示明确错误。每日保存 hook 与高风险 hook 共用 ABI/存储，默认开启。
+- 偏好在原四字段基础上新增 `backupEnabled`（默认 true）与 `backupLimit`（1/3/6/12，默认 12）；旧 Preferences JSON 缺字段时迁移为开启/12，严格校验传输六字段与布尔类型。Native 设置窗口与 Flutter 设置对话框都提供开关与份数；保存 hook 读取偏好，关闭后不创建自动/高风险备份。
+- 验证：`swiftc` preferences harness 通过（含迁移、冷启动、无效传输）；`fvm flutter analyze` 无问题、176 项 Flutter 测试通过；Native 高风险 ABI 测试通过；macOS Release 构建与 `cargo clippy --workspace --all-targets --all-features -- -D warnings` 通过。`verify_foundation.py` 正在后台复跑。
+- 仍缺备份浏览/恢复 UI、备份信息展示、真实 GUI/App Sandbox 保存前备份与故障重试验收；E-01 未完成。
+
 ## 2026-10-27：Native 每日备份接线
 
 - 新增 `kl_backup_due`/`kl_backup_create` ABI（UTF-8 私有根目录、16 位库身份、0–100 上限、≤32 MiB 密文、失败不保留句柄），`local-product` 同时启用 `backup-store`。Swift 保存前读取当前加密文件，按 `Application Support/Keeplune/Backups/<vaultID>` 检查当日是否已备份并创建；失败时抛出明确错误、取消保存。默认上限 12、尚未接设置 UI；高风险前快照未接线。

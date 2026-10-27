@@ -146,30 +146,34 @@ class CoreBridge {
         return sourceID.prefix(8).map { String(format: "%02x", $0) }.joined()
     }
 
-    /// Snapshot the pre-save encrypted bytes once per UTC day. Failure aborts the
-    /// save instead of silently skipping a requested protection point.
-    private func createDailyBackupIfDue(bytes: Data) throws {
+    /// Snapshot the current encrypted bytes. Daily saves are checked against the
+    /// UTC day; high-risk operations force one protection point. Failure aborts
+    /// the caller instead of silently skipping a requested backup.
+    private func createBackup(bytes: Data, highRisk: Bool) throws {
+        guard preferences.backupEnabled else { return }
         guard let vault = backupVaultID() else { throw BackupFailure.failed }
         let root = try backupRoot().path
         let rootBytes = Array(root.utf8), vaultBytes = Array(vault.utf8)
-        let limit: UInt32 = 12
+        let limit = UInt32(preferences.backupLimit)
         let now = UInt64(Date().timeIntervalSince1970)
-        var due: UInt32 = 0
-        let dueStatus = rootBytes.withUnsafeBufferPointer { root in
-            vaultBytes.withUnsafeBufferPointer { identity in
-                kl_backup_due(root.baseAddress, root.count, identity.baseAddress, identity.count,
-                              limit, now, &due)
+        if !highRisk {
+            var due: UInt32 = 0
+            let dueStatus = rootBytes.withUnsafeBufferPointer { root in
+                vaultBytes.withUnsafeBufferPointer { identity in
+                    kl_backup_due(root.baseAddress, root.count, identity.baseAddress, identity.count,
+                                  limit, now, &due)
+                }
             }
+            guard dueStatus == KL_OK else { throw BackupFailure.failed }
+            guard due == 1 else { return }
         }
-        guard dueStatus == KL_OK else { throw BackupFailure.failed }
-        guard due == 1 else { return }
         var name = [UInt8](repeating: 0, count: 256)
         var length = 0
         let status = rootBytes.withUnsafeBufferPointer { root in
             vaultBytes.withUnsafeBufferPointer { identity in
                 bytes.withUnsafeBytes { payload in
                     kl_backup_create(root.baseAddress, root.count, identity.baseAddress, identity.count,
-                                     limit, now, 0,
+                                     limit, now, highRisk ? 1 : 0,
                                      payload.bindMemory(to: UInt8.self).baseAddress, payload.count,
                                      &name, name.count, &length)
                 }
@@ -178,11 +182,27 @@ class CoreBridge {
         guard status == KL_OK, length > 0 else { throw BackupFailure.failed }
     }
 
+    private func createDailyBackupIfDue(bytes: Data) throws {
+        try createBackup(bytes: bytes, highRisk: false)
+    }
+
+    private func createHighRiskBackup() throws {
+        guard let access, let readCapability else { throw BackupFailure.failed }
+        let current = try access.read(readCapability).bytes
+        try createBackup(bytes: current, highRisk: true)
+    }
+
+    private static func isHighRiskMutation(_ input: Data) -> Bool {
+        guard let object = try? JSONSerialization.jsonObject(with: input) as? [String: Any],
+              let kind = object["kind"] as? String else { return false }
+        return ["delete_entry", "delete_group", "empty_recycle_bin"].contains(kind)
+    }
+
     private func systemLock() { sessionLock(); channel?.invokeMethod("locked", arguments: nil) }
 
     private func failure(_ error: Error) -> FlutterError {
         if error is BackupFailure {
-            return FlutterError(code: "backup", message: "无法创建自动备份，保存已取消。请检查磁盘空间后重试", details: nil)
+            return FlutterError(code: "backup", message: "无法创建自动备份，操作已取消。请检查磁盘空间后重试", details: nil)
         }
         if let error = error as? NativeFieldInputFailure {
             let message: String
@@ -1138,6 +1158,7 @@ class CoreBridge {
                     guard NativeCredentialKeyfilePolicy.isDifferentFile(keyfile: read.observation, vault: vaultObservation) else { throw CredentialKeyfileFailure.managedFile }
                     key = read.bytes
                 }
+                try self.createHighRiskBackup()
                 try local.changeCredentials(password: password, keyfile: key, revision: revision)
                 return self.editingState(try local.state())
             }
@@ -1174,6 +1195,7 @@ class CoreBridge {
             work(result) {
                 let input = Data(json.utf8)
                 try NativeFieldInputLimits.validateMutation(input)
+                if Self.isHighRiskMutation(input) { try self.createHighRiskBackup() }
                 try local.mutate(input)
                 return self.editingState(try local.state())
             }
