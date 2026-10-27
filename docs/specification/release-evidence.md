@@ -30,6 +30,9 @@
 | 深色条目详情 | `target/b06-dark2.png` |
 | 全屏三栏 | `target/b06-fullscreen.png` |
 | 设置窗口 520×552 | `target/settings-window3.png` |
+| 设置深色/紧凑/3 份保存 | `target/settings-saved.png` |
+| 冷启动设置重开 | `target/settings-reopened.png` |
+| 高对比主题 | `target/b06-high-contrast.png` |
 | 保存成功后详情 | `target/c07-saved2.png` |
 | 保存失败保留草稿 | `target/c07-failed2.png` |
 | 历史浏览 | `target/c07-history.png` |

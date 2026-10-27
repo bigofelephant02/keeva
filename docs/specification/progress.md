@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-28：发布证据刷新（G-02e）
+
+- 发布证据增加设置保存、冷启动重开、高对比 3 张截图，`verify_release_evidence.py` 校验 12 张图全部存在；`release-evidence.md` 同步。另确认 KeePassXC CLI `db-create` 默认写 KDBX 3.1，不能用于 4.1 来源矩阵；该矩阵仍需 GUI/其他来源。
+- G-02 人工 GUI/Sandbox/VoiceOver/签名公证仍缺，不勾选。
+
 ## 2026-10-28：按标签筛选（A-03i）
 
 - 新增 `kl_entries_by_tag`：按直接标签或任意祖先分组标签匹配，分页返回 EntrySummary；侧栏标签筛选清空分组以确保全库。Rust 测试覆盖 direct/shared/missing；Widget 覆盖输入、状态与查询。199 项 Flutter 测试、clippy、macOS Release 构建通过。
