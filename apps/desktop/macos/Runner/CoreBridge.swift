@@ -24,6 +24,14 @@ final class CoreBridge {
     private var writeCapability: WriteDirectoryCapability?
     private let preferencesStore = NativePreferencesStore()
     private var preferences = NativeAppPreferences()
+    var currentPreferences: NativeAppPreferences { preferences }
+    func updatePreferences(_ value: NativeAppPreferences) throws {
+        try preferencesStore.save(value)
+        if value.clipboardSeconds != preferences.clipboardSeconds { clearClipboard() }
+        preferences = value
+        applyAppearance()
+        channel?.invokeMethod("preferencesChanged", arguments: value.transport)
+    }
     private var activeSession: KlSessionToken?
     private var idlePolicy = NativeIdleLockPolicy(now: ProcessInfo.processInfo.systemUptime)
     private var idleTimer: Timer?
@@ -765,16 +773,15 @@ final class CoreBridge {
             do { try clipboard.write(text, seconds: preferences.clipboardSeconds); result(true) }
             catch { result(false) }
         case "preferences": result(preferences.transport)
+        case "showSettingsWindow":
+            (NSApp.delegate as? AppDelegate)?.showPreferences(nil)
+            result(true)
         case "setPreferences":
             guard let value = NativeAppPreferences(transport: args) else {
                 result(FlutterError(code: "preferences", message: "设置无效，请重新选择", details: nil)); return
             }
             do {
-                try preferencesStore.save(value)
-                if value.clipboardSeconds != preferences.clipboardSeconds { clearClipboard() }
-                preferences = value
-                applyAppearance()
-                channel?.invokeMethod("preferencesChanged", arguments: value.transport)
+                try updatePreferences(value)
                 result(value.transport)
             } catch { result(FlutterError(code: "preferences", message: "无法保存设置，请重试", details: nil)) }
         case "open": select(args, result)

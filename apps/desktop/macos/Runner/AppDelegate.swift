@@ -1,10 +1,96 @@
 import Cocoa
 import FlutterMacOS
+import SwiftUI
+
+private final class SettingsModel: ObservableObject {
+  @Published var value: NativeAppPreferences
+  @Published var error: String?
+  weak var vaultWindow: MainFlutterWindow?
+  init(window: MainFlutterWindow) {
+    vaultWindow = window
+    value = window.currentPreferences
+  }
+  func change(_ update: (inout NativeAppPreferences) -> Void) {
+    var next = value
+    update(&next)
+    do {
+      guard let vaultWindow else {
+        self.error = "设置窗口已失去连接，请重新打开"
+        return
+      }
+      try vaultWindow.updatePreferences(next)
+      value = next
+      error = nil
+    } catch { self.error = "无法保存设置，请重试" }
+  }
+}
+
+private struct SettingsView: View {
+  @ObservedObject var model: SettingsModel
+  var body: some View {
+    Form {
+      Section("外观") {
+        Picker("界面外观", selection: Binding(
+          get: { model.value.appearance.rawValue },
+          set: { raw in model.change { $0.appearance = NativeAppPreferences.Appearance(rawValue: raw) ?? .system } }
+        )) {
+          Text("跟随系统").tag("system")
+          Text("浅色").tag("light")
+          Text("深色").tag("dark")
+        }
+      }
+      Section("安全") {
+        Picker("空闲后锁定", selection: Binding(
+          get: { model.value.idleMinutes },
+          set: { minutes in model.change { $0.idleMinutes = minutes } }
+        )) {
+          ForEach(NativeAppPreferences.idleChoices, id: \.self) { value in
+            Text("\(value) 分钟").tag(value)
+          }
+        }
+        Picker("复制内容保留时间", selection: Binding(
+          get: { model.value.clipboardSeconds },
+          set: { seconds in model.change { $0.clipboardSeconds = seconds } }
+        )) {
+          ForEach(NativeAppPreferences.clipboardChoices, id: \.self) { value in
+            Text("\(value) 秒").tag(value)
+          }
+        }
+        Text("锁屏或睡眠时立即锁定密码库。")
+          .font(.footnote).foregroundStyle(.secondary)
+        Text("只清理由 Keeplune 复制且未被替换的内容。")
+          .font(.footnote).foregroundStyle(.secondary)
+      }
+      if let error = model.error {
+        Text(error).foregroundStyle(.red).accessibilityLabel(error)
+      }
+    }
+    .frame(minWidth: 480, minHeight: 320)
+  }
+}
 
 @main
 class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
   private var vaultWindow: MainFlutterWindow? { NSApp.windows.compactMap { $0 as? MainFlutterWindow }.first }
-  @objc private func showPreferences(_ sender: Any?) { vaultWindow?.requestAction("settingsRequested") }
+  private var settingsWindow: NSWindow?
+  @objc func showPreferences(_ sender: Any?) {
+    if let settingsWindow {
+      settingsWindow.makeKeyAndOrderFront(sender)
+      NSApp.activate(ignoringOtherApps: true)
+      return
+    }
+    guard let vaultWindow else { return }
+    let model = SettingsModel(window: vaultWindow)
+    let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model)))
+    window.title = "设置"
+    window.styleMask = [.titled, .closable, .miniaturizable]
+    window.setContentSize(NSSize(width: 520, height: 360))
+    window.center()
+    window.isReleasedWhenClosed = false
+    settingsWindow = window
+    window.makeKeyAndOrderFront(sender)
+    NSApp.activate(ignoringOtherApps: true)
+  }
   @objc private func showHelp(_ sender: Any?) { vaultWindow?.requestAction("helpRequested") }
   @objc private func findVault(_ sender: Any?) { vaultWindow?.requestAction("findRequested") }
   @objc private func newVault(_ sender: Any?) { vaultWindow?.requestAction("newRequested") }
@@ -35,6 +121,7 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
   @objc private func cutSelection(_ sender: Any?) { routeEditing("cut", native: NSSelectorFromString("cut:"), sender: sender) }
   @objc private func selectAllText(_ sender: Any?) { routeEditing("selectAll", native: NSSelectorFromString("selectAll:"), sender: sender) }
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+    if menuItem.action == #selector(showPreferences(_:)) { return vaultWindow != nil }
     if let selector = editingSelector(menuItem.action) {
       if let window = editingWindow as? MainFlutterWindow {
         if window.secureInputEditor != nil { return selector == NSSelectorFromString("selectAll:") }

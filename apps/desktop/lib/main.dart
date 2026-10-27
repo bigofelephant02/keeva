@@ -443,6 +443,14 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   }
 
   Future<void> showPreferences() async {
+    if (defaultTargetPlatform == TargetPlatform.macOS) {
+      try {
+        await coreChannel.invokeMethod<bool>('showSettingsWindow');
+      } on PlatformException catch (e) {
+        if (mounted) setState(() => failure(e));
+      }
+      return;
+    }
     if (busy || editing || leaving) return;
     final started = operation;
     setState(() {

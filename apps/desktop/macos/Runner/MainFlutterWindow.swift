@@ -34,6 +34,11 @@ class MainFlutterWindow: NSWindow, NSToolbarDelegate, NSToolbarItemValidation {
   var canSaveAs: Bool { core?.canSaveAs ?? false }
   var canCreateEntry: Bool { canUseCommands && canSaveAs }
   var hasDirtyEdits: Bool { core?.hasDirtyEdits ?? false }
+  var currentPreferences: NativeAppPreferences { core?.currentPreferences ?? NativePreferencesStore().load() }
+  func updatePreferences(_ value: NativeAppPreferences) throws {
+    guard let core else { throw PreferencesFailure.invalid }
+    try core.updatePreferences(value)
+  }
   func requestEditingCommand(_ name: String) { core?.requestEditingCommand(name) }
   func requestAction(_ name: String) { core?.requestAction(name) }
   func lockVault() { core?.lockNow() }
