@@ -88,7 +88,8 @@
 - [ ] **D-02** 分组重命名/移动/回收/恢复完整闭环与深层同名路径呈现；跨客户端复核。
 - [x] **D-03a** 标签写入 KDBX：新建/既有条目均可设置标签，标签与字段/分组同批 staged edit 或 create mutation，KeePassXC 独立重开确认保留；标签不进入本地偏好。证据：`C-06c`、`C-06e`、`verify_edit_move.py --tags`。
 - [x] **D-03b** 收藏只存本地元数据：Native 按 vault sourceID 存 UserDefaults 条目 UUID 列表（上限 4096）；Flutter 详情星标切换、列表星标提示、侧栏“收藏”过滤当前页，锁定清空状态。Widget 测试覆盖收藏/取消/过滤/空状态。证据：`CoreBridge.swift`、`main.dart`、`editing_test.dart`。
-- [ ] **D-03** 标签写入 KDBX；收藏、最近使用只存本地元数据，不污染 KDBX。标签与收藏已完成；最近使用仍未实现/验证。
+- [x] **D-03c** 最近使用只存本地元数据：Native 按 sourceID 维护最近 50 个条目 UUID（LRU 去重），Flutter 详情成功后记录、侧栏“最近使用”按本地顺序过滤当前页、锁定清空。Widget 测试覆盖记录/过滤；不读字段内容、不写 KDBX。证据：`CoreBridge.swift`、`main.dart`、`editing_test.dart`。
+- [x] **D-03** 标签写入 KDBX；收藏、最近使用只存本地元数据，不污染 KDBX。标签、收藏与最近使用均已实现并测试；收藏/最近过滤当前加载页，全库跨页过滤仍可在 D-04 后补。
 - [ ] **D-04** 多选与批量移动、标签、回收站操作作为一次可靠事务；失败不允许只保存部分结果。
 - [ ] **D-05** 完成撤销/重做与回收站永久删除边界，验证历史与附件引用保持正确。
 

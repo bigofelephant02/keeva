@@ -258,6 +258,28 @@ class CoreBridge {
         return values
     }
 
+    private var recentEntriesKey: String? {
+        guard let sourceID else { return nil }
+        return "KeepluneRecentEntries.v1." + sourceID.map { String(format: "%02x", $0) }.joined()
+    }
+
+    private func recentEntryIDs() -> [String] {
+        guard let key = recentEntriesKey,
+              let values = UserDefaults.standard.array(forKey: key) as? [String] else { return [] }
+        return values.filter { !$0.isEmpty && $0.utf8.count <= 64 }.prefix(50).map { $0 }
+    }
+
+    private func recordRecentEntry(_ id: String) throws -> [String] {
+        guard let key = recentEntriesKey else { throw FileAccessFailure.revoked }
+        guard !id.isEmpty, id.utf8.count <= 64 else { throw FileAccessFailure.invalidGrant }
+        var values = recentEntryIDs()
+        values.removeAll { $0 == id }
+        values.insert(id, at: 0)
+        values = Array(values.prefix(50))
+        UserDefaults.standard.set(values, forKey: key)
+        return values
+    }
+
     private static func isHighRiskMutation(_ input: Data) -> Bool {
         guard let object = try? JSONSerialization.jsonObject(with: input) as? [String: Any],
               let kind = object["kind"] as? String else { return false }
@@ -984,6 +1006,13 @@ class CoreBridge {
             } else {
                 openLocation(url: url, bookmark: bookmark, result: result)
             }
+        case "recentEntries":
+            result(self.recentEntryIDs())
+        case "recordRecentEntry":
+            guard let id = args["id"] as? String else {
+                result(FlutterError(code: "invalid", message: "条目无效", details: nil)); return
+            }
+            work(result) { try self.recordRecentEntry(id) }
         case "favorites":
             result(self.favoriteIDs())
         case "toggleFavorite":

@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：最近使用本地元数据（D-03c）
+
+- Native 按当前 vault sourceID 在 UserDefaults 保存最近 50 个条目 UUID（选择成功去重后置顶，不写 KDBX、不读字段）；Flutter 加载后侧栏“最近使用”按本地顺序过滤当前页，锁定/切换库清空。Widget 测试覆盖记录与过滤。
+- `fvm flutter analyze` 无问题，182 项 Flutter 测试通过；macOS Release 构建通过。收藏/最近过滤仍是当前加载页；全库跨页过滤与批量事务另列。
+
 ## 2026-10-27：收藏本地元数据（D-03b）
 
 - Native 按当前 vault sourceID 在 UserDefaults 保存收藏条目 UUID（不写 KDBX，上限 4096、单项 ≤64 字节）；Flutter 解锁后加载、详情星标切换、列表星标提示、侧栏“收藏”过滤本页，锁定/切换库清空。Widget 测试覆盖收藏、取消、过滤与空状态。

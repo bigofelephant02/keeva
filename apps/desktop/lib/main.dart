@@ -173,6 +173,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   List<Map<String, dynamic>> entries = [], fields = [];
   final Set<String> favoriteIDs = {};
   bool favoritesOnly = false;
+  List<String> recentEntryIDs = [];
+  bool recentOnly = false;
   Map<String, dynamic>? totp;
   Timer? totpTimer;
   int totpRemaining = 0, totpRequest = 0;
@@ -409,6 +411,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     selectedGroup = null;
     favoriteIDs.clear();
     favoritesOnly = false;
+    recentEntryIDs = [];
+    recentOnly = false;
     narrowPane = 1;
     mediumSidebarRequested = false;
     groupTotal = 0;
@@ -1080,6 +1084,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         vaultName = (result['vaultName'] as String?)?.trim();
       });
       await loadFavorites();
+      await loadRecentEntries();
       await refreshEditingState();
       await loadGroups();
       await page(0, started: started);
@@ -1109,6 +1114,37 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       });
     } on PlatformException {
       // Favorites are optional local metadata; never block unlock or browsing.
+    }
+  }
+
+  Future<void> loadRecentEntries() async {
+    if (token == null) return;
+    try {
+      final values = await coreChannel.invokeListMethod<String>(
+        'recentEntries',
+      );
+      if (!mounted || token == null) return;
+      setState(() {
+        recentEntryIDs = values ?? const [];
+      });
+    } on PlatformException {
+      // Recent entries are optional local metadata.
+    }
+  }
+
+  Future<void> recordRecentEntry(String id) async {
+    if (token == null) return;
+    try {
+      final values = await coreChannel.invokeListMethod<String>(
+        'recordRecentEntry',
+        {'id': id},
+      );
+      if (!mounted || token == null) return;
+      setState(() {
+        recentEntryIDs = values ?? const [];
+      });
+    } on PlatformException {
+      // A failed recent update must never block opening the entry.
     }
   }
 
@@ -1220,6 +1256,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         selectedEntryGroup = location?['group'] as String?;
         selectedTags = (detail['tags'] as List?)?.cast<String>() ?? [];
       });
+      if (id != null) unawaited(recordRecentEntry(id));
       if (!selectedRecycled &&
           loaded.any((field) => field['name'] == 'otp')) {
         unawaited(loadTotp());
@@ -3055,6 +3092,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     setState(() {
       selectedGroup = id;
       favoritesOnly = false;
+      recentOnly = false;
       filter.clear();
       clearSelection();
       narrowPane = 1;
@@ -4661,6 +4699,31 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                       selectedGroup = null;
                                                       favoritesOnly =
                                                           !favoritesOnly;
+                                                      recentOnly = false;
+                                                      clearSelection();
+                                                      narrowPane = 1;
+                                                    });
+                                                    await page(0);
+                                                  },
+                                          ),
+                                          ListTile(
+                                            key: const Key('recent-filter'),
+                                            contentPadding: EdgeInsets.zero,
+                                            selected: recentOnly,
+                                            leading: const Icon(
+                                              Icons.history,
+                                            ),
+                                            title: const Text('最近使用'),
+                                            trailing: recentEntryIDs.isEmpty
+                                                ? null
+                                                : Text('${recentEntryIDs.length}'),
+                                            onTap: busy || editing
+                                                ? null
+                                                : () async {
+                                                    setState(() {
+                                                      selectedGroup = null;
+                                                      recentOnly = !recentOnly;
+                                                      favoritesOnly = false;
                                                       clearSelection();
                                                       narrowPane = 1;
                                                     });
@@ -4975,7 +5038,18 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                         Expanded(
                                           child: Builder(
                                             builder: (context) {
-                                              final shown = favoritesOnly
+                                              final byID = {
+                                                for (final entry in entries)
+                                                  entry['id']: entry,
+                                              };
+                                              final shown = recentOnly
+                                                  ? recentEntryIDs
+                                                        .map((id) => byID[id])
+                                                        .whereType<
+                                                          Map<String, dynamic>
+                                                        >()
+                                                        .toList()
+                                                  : favoritesOnly
                                                   ? entries
                                                         .where(
                                                           (entry) =>
@@ -4989,7 +5063,9 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                               if (shown.isEmpty)
                                                 return Center(
                                                   child: Text(
-                                                    favoritesOnly
+                                                    recentOnly
+                                                        ? '本页没有最近使用的条目'
+                                                        : favoritesOnly
                                                         ? '本页没有收藏条目'
                                                         : '没有匹配的条目',
                                                   ),

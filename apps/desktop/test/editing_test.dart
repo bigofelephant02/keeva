@@ -69,6 +69,7 @@ class SyntheticCore {
   ];
   final List<Map<String, dynamic>> created = [];
   final Set<String> favorites = {};
+  final List<String> recentEntries = [];
   Completer<Object?>? editCompletion, openCompletion;
   bool notifyRevocation = false;
   String expectedSource = 'synthetic-source';
@@ -423,6 +424,14 @@ class SyntheticCore {
               {'name': 'Synthetic custom', 'protected': true},
           ],
         });
+      case 'recentEntries':
+        return recentEntries;
+      case 'recordRecentEntry':
+        final id = args['id'] as String;
+        recentEntries.remove(id);
+        recentEntries.insert(0, id);
+        if (recentEntries.length > 50) recentEntries.removeRange(50, recentEntries.length);
+        return recentEntries;
       case 'favorites':
         return favorites.toList();
       case 'toggleFavorite':
@@ -3734,6 +3743,22 @@ void main() {
     await tester.tap(find.byKey(const Key('favorites-filter')));
     await tester.pumpAndSettle();
     expect(find.text('本页没有收藏条目'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('recent entries record selection and filter locally', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    expect(core.recentEntries, ['synthetic-id']);
+    await tester.tap(find.byKey(const Key('recent-filter')));
+    await tester.pumpAndSettle();
+    expect(find.text('Synthetic title'), findsOneWidget);
+    expect(find.text('本页没有最近使用的条目'), findsNothing);
+    await tester.tap(find.text('Synthetic title'));
+    await tester.pumpAndSettle();
+    expect(core.recentEntries, ['synthetic-id']);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }
