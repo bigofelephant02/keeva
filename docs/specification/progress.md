@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-28：类型化解锁/编辑态（A-05b）
+
+- 新增 `BridgeUnlockState`/`BridgeEditingState`，解锁和 `refreshEditingState` 使用严格解析；畸形结果拒绝。测试 fake 补充 selection/editable 字段。202 项 Flutter 测试通过。仍非 FRB，A-05 不勾选。
+- 该切片继续缩小手写 JSON 边界，为 FRB 迁移准备可测试模型。
+
 ## 2026-10-28：全量发布验证复跑
 
 - `verify_release.py --full` 首次在 `cargo fmt --check` 失败：标签筛选/分组标签改动未格式化；`cargo fmt --all` 后 workspace tests、clippy、Foundation、Flutter 全通过。说明发布入口确实能捕获格式问题。

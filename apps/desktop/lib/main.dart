@@ -18,6 +18,7 @@ import 'protected_clipboard.dart';
 import 'secure_input.dart';
 import 'entry_workspace.dart';
 import 'entry_templates.dart';
+import 'bridge/editing_state.dart';
 import 'bridge/host_state.dart';
 import 'keelune_theme.dart';
 
@@ -1109,6 +1110,9 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         },
       );
       if (!mounted || started != operation || result == null) return;
+      if (BridgeUnlockState.parse(result) == null) {
+        throw PlatformException(code: 'invalid', message: '解锁结果无效，请重试');
+      }
       final raw = await coreChannel.invokeMethod<String>('writeStatus', result);
       if (!mounted || started != operation) return;
       if (raw == null || (jsonDecode(raw) as Map)['epoch'] != result['epoch']) {
@@ -2527,10 +2531,11 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     final state = await coreChannel.invokeMapMethod<String, dynamic>(
       'editingState',
     );
-    if (mounted && started == operation && state != null)
+    final parsed = BridgeEditingState.parse(state);
+    if (mounted && started == operation && parsed != null)
       setState(() {
-        dirty = state['dirty'] == true;
-        authorized = state['authorized'] == true;
+        dirty = parsed.dirty;
+        authorized = parsed.authorized;
       });
   }
 
