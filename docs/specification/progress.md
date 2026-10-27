@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-28：人工授权阻塞清单
+
+- 记录 App Sandbox 保存授权、VoiceOver Quickstart/自动化、真实 ENOSPC/竞态、KeePassXC 4.1 KDF 来源与签名公证的人工步骤和当前限制。尝试用 KeePassXC CLI import 生成 4.1 仍得到 3.1，确认 CLI 不能承担该矩阵；未提交不可用脚本。
+- 这些项目仍未验收；G-02/A-03/A-04/B-06 不勾选。
+
 ## 2026-10-28：发布证据刷新（G-02e）
 
 - 发布证据增加设置保存、冷启动重开、高对比 3 张截图，`verify_release_evidence.py` 校验 12 张图全部存在；`release-evidence.md` 同步。另确认 KeePassXC CLI `db-create` 默认写 KDBX 3.1，不能用于 4.1 来源矩阵；该矩阵仍需 GUI/其他来源。

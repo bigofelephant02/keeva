@@ -1,0 +1,50 @@
+# 需要人工/系统授权的验收项
+
+日期：2026-10-28。以下项目已实现，但当前会话无法自动完成；不得用合成测试替代。
+
+## 1. 真实 App Sandbox 保存授权
+
+状态：代码与合成 Native/Swift 验证通过；`scripts/verify_mac_core_save.py` 的保存授权面板需要人工点击。
+
+人工步骤：
+
+```bash
+KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml' python3 scripts/verify_mac_core_save.py prepare
+# 在弹出的“Keeplune 内部合成保存验收”面板选择输出的 synthetic_directory
+KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml' python3 scripts/verify_mac_core_save.py select
+# 第二次启动会自动使用保存的 bookmark
+KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml' python3 scripts/verify_mac_core_save.py restore
+python3 scripts/verify_mac_core_save.py collect
+```
+
+## 2. VoiceOver 实机
+
+尝试：
+
+```bash
+open -a VoiceOver
+osascript -e 'tell application "VoiceOver" to get content of last phrase'
+```
+
+当前 VoiceOver 停在 Quickstart，AppleScript 查询阻塞；需要在“系统设置 → 隐私与安全性 → 辅助功能/自动化”授权后，人工朗读并记录：
+- 登录/解锁；
+- 条目列表与详情；
+- 编辑工作区错误 live region；
+- 设置窗口；
+- 键盘焦点链。
+
+## 3. 真实 ENOSPC 与外部写入时序
+
+需要真实小容量卷或故障注入环境；现有覆盖为只读目录、错误密码、损坏备份、外部整文件替换，不等价于 ENOSPC 或观察/提交之间的精确竞态。
+
+## 4. KeePassXC 来源的 4.1 KDF/凭据矩阵
+
+KeePassXC CLI `db-create`/`import` 当前均写 **KDBX 3.1**；GUI 才能选择 4.1 与 KDF/cipher。需要人工用 KeePassXC GUI 生成 24 组 4.1 fixture，再运行产品 edit + KeePassXC reopen。
+
+## 5. 签名、公证与正式安装
+
+当前 ad-hoc，未 Developer ID，未公证。正式交付前需要：
+- 签名证书与公证；
+- Gatekeeper 首次启动验证；
+- 只保留一个 `~/Applications/Keeplune.app`；
+- 发布说明与 SHA-256。
