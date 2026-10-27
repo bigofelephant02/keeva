@@ -4059,4 +4059,22 @@ void main() {
     expect(core.stagedAttachmentTokens, isEmpty);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('successful workspace save refreshes the detail title', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('workspace-Title')),
+      'Synthetic revised',
+    );
+    await tester.tap(find.byKey(const Key('workspace-save')));
+    await tester.pumpAndSettle();
+    expect(find.text('Synthetic title'), findsWidgets);
+    expect(find.text('条目'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }

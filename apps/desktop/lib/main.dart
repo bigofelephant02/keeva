@@ -2417,8 +2417,12 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       });
       if (created) await loadGroups();
       await page(0);
-      if (!created && mounted && started == operation)
-        await selectEntry({'id': id});
+      if (!created && mounted && started == operation) {
+        final refreshed = entries
+            .where((entry) => entry['id'] == id)
+            .firstOrNull;
+        await selectEntry(refreshed ?? {'id': id});
+      }
     } on PlatformException catch (e) {
       if (!mounted || started != operation || !workspaceOpen) return;
       if (e.code == 'core_10' && workspaceStaged) {

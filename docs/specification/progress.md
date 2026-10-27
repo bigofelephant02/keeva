@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：保存成功详情刷新（C-07a）
+
+- 隔离 Release 自动打开合成库、编辑标题并保存；截图确认列表和详情标题同步为新值。过程中发现保存后 `selectEntry({'id'})` 丢失标题/用户名，详情回退“条目”；改为从刷新后的 entries 取完整摘要。Widget 测试覆盖。195 项 Flutter 测试通过。
+- 保存失败不丢草稿仍由 Widget 覆盖，未做真实 GUI 故障注入；HIST 端到端实机仍未完成。
+
 ## 2026-10-27：附件新增与编辑同草稿（C-06 收口）
 
 - Native `stageAttachment` 读取文件后只在内存暂存，不立即改动密码库；工作区显示待添加附件 chip，保存前一次 `applyStagedAttachment`，最后仍是单次 `save`。移除附件进入同一 `edit` candidate；取消/锁定时丢弃暂存。Widget 覆盖添加/应用/移除；`verify_attachments.py` 24/24 覆盖 Native 附件添加/导出/移除/历史/跨客户端。

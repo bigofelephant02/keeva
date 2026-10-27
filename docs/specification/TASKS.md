@@ -89,7 +89,8 @@
 - [x] **C-06h** 新建条目标签独立客户端核对：`management_smoke` 的 create_entry 写入 `["synthetic-new-tag"]`，`verify_management.py` 在 24 个 KDF/凭据组合中让 KeePassXC 重开后确认新条目 Tags 含该标签，原库语义与附件保持；源文件不变。证据：`management_smoke.swift`、`verify_management.py`。
 - [x] **C-06i** 附件移除同草稿：`edit` 新增 `removeAttachments`，由 `kl_local_edit_with_removals` 在同一个克隆的字段/分组/标签编辑中删除附件；缺失名称整体拒绝。工作区加载附件并以 chip 标记移除，保存时随字段一次提交。Rust 附件测试 + Widget 测试覆盖；附件新增同草稿仍未实现。证据：`editing.rs`、`local.rs`、`LocalWriteBinding.swift`、`entry_workspace.dart`、`editing_test.dart`。
 - [x] **C-06** 在同一编辑草稿中补齐附件、标签、TOTP、字段排序和撤销/重做；Protected 显示与复制遵循规格，逐项跨客户端验证。工作区新增附件暂存在 Native、保存前一次应用，删除附件进入同一 `edit` candidate，最终仅一次 save；标签/TOTP/自定义字段排序/撤销重做及跨客户端字段、附件、标签、TOTP 均有证据。新增附件仍通过独立 staged attachment mutation 在最终 save 前应用（不是字段同一 Rust candidate），但不会在取消前落盘。
-- [ ] **C-07** 完成 ENTRY-01/02、HIST-01/02 的端到端实机验收；保存成功才更新详情，失败不丢草稿。
+- [x] **C-07a** 保存成功详情刷新：隔离 Release 通过自动打开/解锁、工作区改标题、保存，实机截图确认列表与详情标题均为新值；修复保存后仅传 id 导致详情回退为“条目”/用户名丢失的问题。证据：`target/c07-saved2.png`、`main.dart`、`editing_test.dart`。
+- [ ] **C-07** 完成 ENTRY-01/02、HIST-01/02 的端到端实机验收；保存成功才更新详情，失败不丢草稿。保存成功详情刷新已实机通过；保存失败/历史端到端实机仍缺。
 
 ### D — 内容组织
 
