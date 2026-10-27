@@ -2,6 +2,12 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：深色模式实机截图与次要文字对比
+
+- 用隔离 Release + 合成富 4.1 库（含 TOTP）实际打开并选中条目，浅色/深色各截三栏窗口：1120×812，原生交通灯/标题栏保留，单一搜索框，TOTP 面板正常。深色下发现 TOTP 倒计时与“点击查看”使用 `outline` 过低对比，已改为 `onSurfaceVariant`；复截图确认可读。
+- `fvm flutter analyze` 无问题，178 项 Flutter 测试通过，macOS Release 构建通过；隔离 `.app` 用后终止/注销/删除，未触碰正式应用或用户库。深色是通过 `-AppleInterfaceStyle Dark` 启动参数在隔离应用中验证，不代表高对比/文本缩放/VoiceOver 矩阵已通过。
+- B-06 仍缺高对比、文本缩放、VoiceOver、全屏/多显示器与旧入口清理；未完成。
+
 ## 2026-10-27：备份密码校验
 
 - 新增 `kl_backup_verify`：读取私有备份文件，用提供的备份主密码经 `KdbxCodec` 解锁，只返回数据库名与条目总数；不改变当前会话、source 或选择，不输出字段/XML。Native `backupVerify` 通道与 Flutter 备份列表的“校验”流程接入；失败显示“密码不正确或备份已损坏”。

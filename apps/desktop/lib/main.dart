@@ -3998,7 +3998,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                       style: TextStyle(
                         color: totpRemaining > 0 && totpRemaining <= 5
                             ? Theme.of(context).colorScheme.error
-                            : Theme.of(context).colorScheme.outline,
+                            : Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                     const Divider(),
@@ -4119,7 +4119,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                         Text(
                           field['protected'] == true ? '••••••••' : '点击查看',
                           style: TextStyle(
-                            color: Theme.of(context).colorScheme.outline,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),
                       const Divider(),
