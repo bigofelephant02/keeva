@@ -116,9 +116,8 @@ mod unix {
         let with_totp = args
             .get(3)
             .is_some_and(|v| v == "--staged-fields-group-totp");
-        let group_move = with_tags
-            || with_totp
-            || args.get(3).is_some_and(|v| v == "--staged-fields-group");
+        let group_move =
+            with_tags || with_totp || args.get(3).is_some_and(|v| v == "--staged-fields-group");
         let authorized_directory =
             recoverable || args.get(3).is_some_and(|v| v == "--authorized-directory");
         let staged_fields = authorized_directory
