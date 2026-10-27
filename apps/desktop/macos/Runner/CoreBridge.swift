@@ -975,14 +975,17 @@ class CoreBridge {
                 result(FlutterError(code: "invalid", message: message, details: nil)); return
             }
             let root = try? backupRoot().path
-            guard let root else {
+            guard let root, let url = vaultURL else {
                 result(FlutterError(code: "backup", message: "无法访问备份目录", details: nil)); return
             }
             var secret = Data(password.utf8)
             defer { secret.resetBytes(in: 0..<secret.count) }
             work(result, publish: { _ in
-                self.reset()
-                return ["restored": true]
+                // Reopen the restored path as a fresh read-only source. The
+                // previous read binding referred to the replaced inode.
+                let bookmark = try SecurityScopedBookmarks.bookmarkForReadSelection(url)
+                self.openLocation(url: url, bookmark: bookmark, result: result)
+                return DeferredResult.pending
             }) {
                 try local.restoreBackup(root: root, vaultID: vault,
                                         limit: UInt32(self.preferences.backupLimit),

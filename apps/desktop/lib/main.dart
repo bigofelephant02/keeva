@@ -715,15 +715,17 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         'backupRestore',
         {'name': item['name'], 'password': password},
       );
-      if (!mounted || result?['restored'] != true) return;
+      if (!mounted || result?['name'] == null) return;
       setState(() {
         clearView();
-        name = null;
-        sourceSelection = null;
+        name = result?['name'] as String?;
+        sourceSelection = result?['selection'] as String?;
+        recovery = result?['recovery'] as int? ?? 0;
+        sourceNotice = result?['readOnlyNotice'] as String?;
         busy = false;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('备份已恢复，请重新打开密码库')),
+        const SnackBar(content: Text('备份已恢复，请使用该备份密码解锁')),
       );
     } on PlatformException catch (e) {
       if (!mounted) return;

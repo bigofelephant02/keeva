@@ -49,7 +49,11 @@ class PreferencesBackend {
       case 'backupVerify':
         return jsonEncode({'name': 'Synthetic backup', 'total': 2});
       case 'backupRestore':
-        return {'restored': true};
+        return {
+          'name': 'restored.kdbx',
+          'selection': 'restored-source',
+          'recovery': 0,
+        };
       case 'backupList':
         return jsonEncode([
           {
@@ -326,7 +330,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('restoring a backup confirms, locks and returns to welcome', (
+  testWidgets('restoring a backup confirms and reopens the restored vault', (
     tester,
   ) async {
     final backend = PreferencesBackend();
@@ -349,8 +353,9 @@ void main() {
     );
     await tester.tap(find.byKey(const Key('backup-restore-confirm')));
     await tester.pumpAndSettle();
-    expect(find.text('备份已恢复，请重新打开密码库'), findsOneWidget);
-    expect(find.byKey(const Key('open')), findsOneWidget);
+    expect(find.text('备份已恢复，请使用该备份密码解锁'), findsOneWidget);
+    expect(find.byKey(const Key('unlock')), findsOneWidget);
+    expect(find.byKey(const Key('password')), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }
