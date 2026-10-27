@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：收藏本地元数据（D-03b）
+
+- Native 按当前 vault sourceID 在 UserDefaults 保存收藏条目 UUID（不写 KDBX，上限 4096、单项 ≤64 字节）；Flutter 解锁后加载、详情星标切换、列表星标提示、侧栏“收藏”过滤本页，锁定/切换库清空。Widget 测试覆盖收藏、取消、过滤与空状态。
+- `fvm flutter analyze` 无问题，181 项 Flutter 测试通过；macOS Release 构建通过。收藏过滤当前页而非全库；最近使用仍未实现。
+
 ## 2026-10-27：外部写入冲突（E-03）
 
 - 新增 `conflict_smoke.swift` 与 `verify_conflict.py`：Native 首次创建分组并保存成功后，用外部字节直接替换当前文件；再次创建分组保存返回 `KL_CONFLICT`，外部字节原样保留、源文件不变，未静默覆盖。Flutter 既有取消/另存/重载/锁定与冲突保留测试继续覆盖用户恢复流程（FILE-01/02 的 UI 部分）。

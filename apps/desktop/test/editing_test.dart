@@ -68,6 +68,7 @@ class SyntheticCore {
     },
   ];
   final List<Map<String, dynamic>> created = [];
+  final Set<String> favorites = {};
   Completer<Object?>? editCompletion, openCompletion;
   bool notifyRevocation = false;
   String expectedSource = 'synthetic-source';
@@ -422,6 +423,12 @@ class SyntheticCore {
               {'name': 'Synthetic custom', 'protected': true},
           ],
         });
+      case 'favorites':
+        return favorites.toList();
+      case 'toggleFavorite':
+        final id = args['id'] as String;
+        if (!favorites.remove(id)) favorites.add(id);
+        return favorites.toList();
       case 'totp':
         totpReads++;
         expect((args['id'] as String).isNotEmpty, isTrue);
@@ -3702,4 +3709,31 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets('favorites persist as local metadata and filter the page', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    expect(find.byKey(const Key('favorite-entry')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('favorite-entry')));
+    await tester.pumpAndSettle();
+    expect(core.favorites, {'synthetic-id'});
+    expect(find.byIcon(Icons.star), findsWidgets);
+    await tester.tap(find.byKey(const Key('favorites-filter')));
+    await tester.pumpAndSettle();
+    expect(find.text('Synthetic title'), findsOneWidget);
+    expect(find.text('本页没有收藏条目'), findsNothing);
+    await tester.tap(find.byKey(const Key('favorites-filter')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Synthetic title'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('favorite-entry')));
+    await tester.pumpAndSettle();
+    expect(core.favorites, isEmpty);
+    await tester.tap(find.byKey(const Key('favorites-filter')));
+    await tester.pumpAndSettle();
+    expect(find.text('本页没有收藏条目'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }

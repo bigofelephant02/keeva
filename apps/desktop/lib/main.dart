@@ -171,6 +171,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       selectionRequest = 0;
   Map<String, dynamic>? token;
   List<Map<String, dynamic>> entries = [], fields = [];
+  final Set<String> favoriteIDs = {};
+  bool favoritesOnly = false;
   Map<String, dynamic>? totp;
   Timer? totpTimer;
   int totpRemaining = 0, totpRequest = 0;
@@ -405,6 +407,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     groups = [];
     collapsedGroups.clear();
     selectedGroup = null;
+    favoriteIDs.clear();
+    favoritesOnly = false;
     narrowPane = 1;
     mediumSidebarRequested = false;
     groupTotal = 0;
@@ -1075,6 +1079,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         token = result;
         vaultName = (result['vaultName'] as String?)?.trim();
       });
+      await loadFavorites();
       await refreshEditingState();
       await loadGroups();
       await page(0, started: started);
@@ -1089,6 +1094,38 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         setState(() {
           busy = false;
         });
+    }
+  }
+
+  Future<void> loadFavorites() async {
+    if (token == null) return;
+    try {
+      final values = await coreChannel.invokeListMethod<String>('favorites');
+      if (!mounted || token == null) return;
+      setState(() {
+        favoriteIDs
+          ..clear()
+          ..addAll(values ?? const []);
+      });
+    } on PlatformException {
+      // Favorites are optional local metadata; never block unlock or browsing.
+    }
+  }
+
+  Future<void> toggleFavorite(String id) async {
+    if (token == null || busy) return;
+    try {
+      final values = await coreChannel.invokeListMethod<String>('toggleFavorite', {
+        'id': id,
+      });
+      if (!mounted || token == null) return;
+      setState(() {
+        favoriteIDs
+          ..clear()
+          ..addAll(values ?? const []);
+      });
+    } on PlatformException catch (e) {
+      if (mounted) setState(() => failure(e));
     }
   }
 
@@ -3017,6 +3054,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     if (busy || editing || leaving) return;
     setState(() {
       selectedGroup = id;
+      favoritesOnly = false;
       filter.clear();
       clearSelection();
       narrowPane = 1;
@@ -3920,6 +3958,23 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ),
+                IconButton(
+                  key: const Key('favorite-entry'),
+                  tooltip: favoriteIDs.contains(selected)
+                      ? '取消收藏'
+                      : '收藏',
+                  onPressed: busy || editing
+                      ? null
+                      : () => toggleFavorite(selected!),
+                  icon: Icon(
+                    favoriteIDs.contains(selected)
+                        ? Icons.star
+                        : Icons.star_border,
+                    semanticLabel: favoriteIDs.contains(selected)
+                        ? '取消收藏'
+                        : '收藏',
+                  ),
+                ),
                 if (defaultTargetPlatform == TargetPlatform.macOS) ...[
                   if (token?['editable'] == true && !selectedRecycled)
                     TextButton.icon(
@@ -4579,12 +4634,38 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                             ),
                                           ListTile(
                                             contentPadding: EdgeInsets.zero,
-                                            selected: selectedGroup == null,
+                                            selected:
+                                                selectedGroup == null &&
+                                                !favoritesOnly,
                                             leading: const Icon(
                                               Icons.key_outlined,
                                             ),
                                             title: const Text('全部条目'),
                                             onTap: () => chooseGroup(null),
+                                          ),
+                                          ListTile(
+                                            key: const Key('favorites-filter'),
+                                            contentPadding: EdgeInsets.zero,
+                                            selected: favoritesOnly,
+                                            leading: const Icon(
+                                              Icons.star_outline,
+                                            ),
+                                            title: const Text('收藏'),
+                                            trailing: favoriteIDs.isEmpty
+                                                ? null
+                                                : Text('${favoriteIDs.length}'),
+                                            onTap: busy || editing
+                                                ? null
+                                                : () async {
+                                                    setState(() {
+                                                      selectedGroup = null;
+                                                      favoritesOnly =
+                                                          !favoritesOnly;
+                                                      clearSelection();
+                                                      narrowPane = 1;
+                                                    });
+                                                    await page(0);
+                                                  },
                                           ),
                                           Expanded(
                                             child: ListView(
@@ -4892,15 +4973,32 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                           ),
                                         ),
                                         Expanded(
-                                          child: entries.isEmpty
-                                              ? const Center(
-                                                  child: Text('没有匹配的条目'),
-                                                )
-                                              : ListView.builder(
-                                                  itemCount: entries.length,
+                                          child: Builder(
+                                            builder: (context) {
+                                              final shown = favoritesOnly
+                                                  ? entries
+                                                        .where(
+                                                          (entry) =>
+                                                              favoriteIDs
+                                                                  .contains(
+                                                                    entry['id'],
+                                                                  ),
+                                                        )
+                                                        .toList()
+                                                  : entries;
+                                              if (shown.isEmpty)
+                                                return Center(
+                                                  child: Text(
+                                                    favoritesOnly
+                                                        ? '本页没有收藏条目'
+                                                        : '没有匹配的条目',
+                                                  ),
+                                                );
+                                              return ListView.builder(
+                                                  itemCount: shown.length,
                                                   itemBuilder: (context, index) {
                                                     final entry =
-                                                        entries[index];
+                                                        shown[index];
                                                     return ListTile(
                                                       key: Key('entry-$index'),
                                                       dense:
@@ -4914,8 +5012,19 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                       selected:
                                                           selected ==
                                                           entry['id'],
-                                                      leading: const Icon(
-                                                        Icons.key_outlined,
+                                                      leading: Icon(
+                                                        favoriteIDs.contains(
+                                                              entry['id'],
+                                                            )
+                                                            ? Icons.star
+                                                            : Icons
+                                                                  .key_outlined,
+                                                        semanticLabel:
+                                                            favoriteIDs.contains(
+                                                              entry['id'],
+                                                            )
+                                                            ? '已收藏'
+                                                            : '条目',
                                                       ),
                                                       title: Text(
                                                         entry['title']
@@ -4943,7 +5052,9 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                           selectEntry(entry),
                                                     );
                                                   },
-                                                ),
+                                                );
+                                            },
+                                          ),
                                         ),
                                         Row(
                                           children: [
