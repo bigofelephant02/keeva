@@ -128,6 +128,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   List<EntryDraftField> workspaceFields = [];
   bool workspaceOpen = false, workspaceLoading = false;
   bool workspaceSaving = false, workspaceStaged = false;
+  bool workspaceCreating = false;
+  String? workspaceGroup;
   String? workspaceError;
   bool busy = false, syncing = false, usePassword = true, loadingDetail = false;
   int operation = 0,
@@ -228,7 +230,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
             !editing &&
             !leaving &&
             !recycledGroup) {
-          unawaited(createItem('create_entry'));
+          unawaited(openCreateWorkspace());
         }
         return null;
       }
@@ -1018,6 +1020,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     workspaceLoading = false;
     workspaceSaving = false;
     workspaceStaged = false;
+    workspaceCreating = false;
+    workspaceGroup = null;
     workspaceError = null;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       for (final field in retired) {
@@ -1096,6 +1100,35 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> openCreateWorkspace() async {
+    final started = operation;
+    if (token?['editable'] != true ||
+        busy ||
+        editing ||
+        leaving ||
+        recycledGroup)
+      return;
+    if (!authorized) {
+      await authorize();
+      if (!mounted || started != operation || !authorized) return;
+    }
+    setState(() {
+      workspaceFields = [
+        EntryDraftField('Title', false, ''),
+        EntryDraftField('UserName', false, ''),
+        EntryDraftField('Password', true, ''),
+        EntryDraftField('URL', false, ''),
+        EntryDraftField('Notes', false, ''),
+      ];
+      workspaceCreating = true;
+      workspaceGroup = selectedGroup;
+      workspaceOpen = true;
+      workspaceLoading = false;
+      workspaceError = null;
+      editing = true;
+    });
+  }
+
   Future<void> closeEntryWorkspace() async {
     if (!workspaceOpen || workspaceSaving) return;
     final started = operation;
@@ -1123,10 +1156,15 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       editorContext = null;
       if (!mounted || started != operation || discard != true) return;
     }
+    final showStagedCreation = workspaceCreating && workspaceStaged;
     setState(() {
       retireWorkspace();
       editing = false;
     });
+    if (showStagedCreation && mounted && started == operation) {
+      await loadGroups();
+      if (mounted && started == operation) await page(0);
+    }
   }
 
   Future<void> saveEntryWorkspace() async {
@@ -1135,11 +1173,18 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         workspaceSaving ||
         workspaceLoading ||
         current == null ||
-        id == null)
+        (!workspaceCreating && id == null))
       return;
     final changed = workspaceFields.where((field) => field.changed).toList();
-    if (!workspaceStaged && changed.isEmpty) {
+    if (!workspaceCreating && !workspaceStaged && changed.isEmpty) {
       await closeEntryWorkspace();
+      return;
+    }
+    if (!workspaceStaged &&
+        workspaceFields.any(
+          (field) => utf8.encode(field.controller.text).length > 8192,
+        )) {
+      setState(() => workspaceError = '内容过长，请缩短后重试');
       return;
     }
     if (!workspaceStaged &&
@@ -1156,21 +1201,34 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     });
     try {
       if (!workspaceStaged) {
-        final result = await coreChannel.invokeMapMethod<String, dynamic>(
-          'edit',
-          {
-            ...current,
-            'id': id,
-            'fields': jsonEncode([
-              for (final field in changed)
-                {
-                  'name': field.name,
-                  'value': field.controller.text,
-                  'protected': null,
-                },
-            ]),
-          },
-        );
+        final result = workspaceCreating
+            ? await coreChannel.invokeMapMethod<String, dynamic>('mutate', {
+                ...current,
+                'mutation': jsonEncode({
+                  'kind': 'create_entry',
+                  'group': workspaceGroup,
+                  'fields': [
+                    for (final field in workspaceFields)
+                      {
+                        'name': field.name,
+                        'value': field.controller.text,
+                        'protected': field.protected ? true : null,
+                      },
+                  ],
+                }),
+              })
+            : await coreChannel.invokeMapMethod<String, dynamic>('edit', {
+                ...current,
+                'id': id,
+                'fields': jsonEncode([
+                  for (final field in changed)
+                    {
+                      'name': field.name,
+                      'value': field.controller.text,
+                      'protected': null,
+                    },
+                ]),
+              });
         if (!mounted || started != operation || !workspaceOpen) return;
         setState(() {
           workspaceStaged = true;
@@ -1188,21 +1246,30 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
           message: '尚未确认写入磁盘，请重试保存',
         );
       }
+      final created = workspaceCreating;
       setState(() {
         retireWorkspace();
         editing = false;
         dirty = false;
         clearSelection();
       });
+      if (created) await loadGroups();
       await page(0);
-      if (mounted && started == operation) await selectEntry({'id': id});
+      if (!created && mounted && started == operation)
+        await selectEntry({'id': id});
     } on PlatformException catch (e) {
       if (!mounted || started != operation || !workspaceOpen) return;
       if (e.code == 'core_10' && workspaceStaged) {
+        final created = workspaceCreating;
         setState(() {
           retireWorkspace();
           editing = false;
         });
+        if (created) {
+          await loadGroups();
+          if (mounted && started == operation) await page(0);
+        }
+        if (!mounted || started != operation) return;
         await resolveSaveConflict(started);
       } else {
         setState(() {
@@ -2187,7 +2254,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     await page(0);
   }
 
-  Future<void> createItem(String kind, {Map<String, dynamic>? group}) async {
+  Future<void> editGroup({Map<String, dynamic>? group}) async {
     if (busy ||
         editing ||
         leaving ||
@@ -2200,21 +2267,11 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       if (!mounted || started != operation || !authorized) return;
     }
     editing = true;
-    final entry = kind == 'create_entry';
-    final names = entry
-        ? ['Title', 'UserName', 'Password', 'URL', 'Notes']
-        : ['name'];
-    final controllers = List.generate(
-      names.length,
-      (_) => TextEditingController(),
+    final controller = TextEditingController(
+      text: group?['name'] as String? ?? '',
     );
-    if (group != null) controllers.first.text = group['name'] as String;
-    structureControllers = controllers;
-    bool saving = false,
-        generating = false,
-        hidden = true,
-        staged = false,
-        conflictAfterEditor = false;
+    structureControllers = [controller];
+    bool saving = false;
     String? dialogError;
     final route = DialogRoute<bool>(
       context: context,
@@ -2223,116 +2280,60 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         editorContext = dialog;
         return StatefulBuilder(
           builder: (dialog, update) => AlertDialog(
-            title: Text(entry ? '新建条目' : (group == null ? '新建分组' : '重命名分组')),
+            title: Text(group == null ? '新建分组' : '重命名分组'),
             content: SizedBox(
               width: 440,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (entry)
-                      const Padding(
-                        padding: EdgeInsets.only(bottom: 16),
-                        child: Text('保存到当前分组。写入磁盘成功后才会完成。'),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Semantics(
+                    label: '分组名称',
+                    child: TextField(
+                      key: const Key('new-name'),
+                      controller: controller,
+                      enabled: !saving,
+                      autofocus: true,
+                      autofillHints: null,
+                      enableIMEPersonalizedLearning: false,
+                      enableSuggestions: false,
+                      autocorrect: false,
+                      smartDashesType: SmartDashesType.disabled,
+                      smartQuotesType: SmartQuotesType.disabled,
+                      spellCheckConfiguration:
+                          const SpellCheckConfiguration.disabled(),
+                      decoration: const InputDecoration(
+                        label: ExcludeSemantics(child: Text('分组名称')),
+                        border: OutlineInputBorder(),
                       ),
-                    for (var i = 0; i < names.length; i++)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 14),
-                        child: Semantics(
-                          label: entry ? fieldLabel(names[i]) : '分组名称',
-                          child: protectedTextField(
-                            TextField(
-                              autofillHints: null,
-                              enableIMEPersonalizedLearning: false,
-                              enableSuggestions: false,
-                              autocorrect: false,
-                              smartDashesType: SmartDashesType.disabled,
-                              smartQuotesType: SmartQuotesType.disabled,
-                              spellCheckConfiguration:
-                                  const SpellCheckConfiguration.disabled(),
-                              key: Key('new-${names[i]}'),
-                              controller: controllers[i],
-                              enabled: !saving && !generating && !staged,
-                              autofocus: i == 0,
-                              obscureText: names[i] == 'Password' && hidden,
-                              maxLines: names[i] == 'Notes' ? 3 : 1,
-                              decoration: InputDecoration(
-                                label: ExcludeSemantics(
-                                  child: Text(
-                                    entry ? fieldLabel(names[i]) : '分组名称',
-                                  ),
-                                ),
-                                border: const OutlineInputBorder(),
-                                suffixIcon: names[i] == 'Password'
-                                    ? const SizedBox(width: 48)
-                                    : null,
-                              ),
-                            ),
-                            visibilityControl: names[i] == 'Password'
-                                ? IconButton(
-                                    tooltip: hidden ? '显示密码' : '隐藏密码',
-                                    onPressed: () =>
-                                        update(() => hidden = !hidden),
-                                    icon: Icon(
-                                      hidden
-                                          ? Icons.visibility_outlined
-                                          : Icons.visibility_off_outlined,
-                                      semanticLabel: hidden ? '显示密码' : '隐藏密码',
-                                    ),
-                                  )
-                                : null,
-                          ),
-                        ),
+                    ),
+                  ),
+                  if (dialogError != null)
+                    Text(
+                      dialogError!,
+                      key: const Key('create-error'),
+                      style: TextStyle(
+                        color: Theme.of(dialog).colorScheme.error,
                       ),
-                    if (entry)
-                      PasswordGenerator(
-                        generate: generatePassword,
-                        enabled: !saving && !staged,
-                        onBusyChanged: (value) {
-                          if (dialog.mounted &&
-                              (ModalRoute.of(dialog)?.isCurrent ?? false))
-                            update(() => generating = value);
-                        },
-                        onGenerated: (value) {
-                          update(() {
-                            controllers[names.indexOf('Password')].text = value;
-                            hidden = true;
-                          });
-                        },
-                      ),
-                    if (dialogError != null)
-                      Text(
-                        dialogError!,
-                        key: const Key('create-error'),
-                        style: TextStyle(
-                          color: Theme.of(dialog).colorScheme.error,
-                        ),
-                      ),
-                  ],
-                ),
+                    ),
+                ],
               ),
             ),
             actions: [
               TextButton(
                 onPressed: saving ? null : () => Navigator.pop(dialog, false),
-                child: Text(staged ? '保留修改并关闭' : '取消'),
+                child: const Text('取消'),
               ),
               FilledButton(
                 key: const Key('apply-create'),
-                onPressed: saving || generating
+                onPressed: saving
                     ? null
                     : () async {
-                        if (!staged &&
-                            controllers.any(
-                              (c) => utf8.encode(c.text).length > 8192,
-                            )) {
+                        if (utf8.encode(controller.text).length > 8192) {
                           update(() => dialogError = '内容过长，请缩短后重试');
                           return;
                         }
-                        if (!staged && controllers.first.text.trim().isEmpty) {
-                          update(
-                            () => dialogError = entry ? '请输入标题' : '请输入分组名称',
-                          );
+                        if (controller.text.trim().isEmpty) {
+                          update(() => dialogError = '请输入分组名称');
                           return;
                         }
                         update(() {
@@ -2340,98 +2341,40 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                           dialogError = null;
                         });
                         try {
-                          if (!staged) {
-                            final mutation = <String, dynamic>{
-                              'kind': kind,
-                              if (entry) 'group': selectedGroup,
-                              if (entry)
-                                'fields': List.generate(
-                                  names.length,
-                                  (i) => {
-                                    'name': names[i],
-                                    'value': controllers[i].text,
-                                    'protected': names[i] == 'Password'
-                                        ? true
-                                        : null,
-                                  },
-                                ),
-                              if (!entry && group == null)
-                                'parent': selectedGroup,
-                              if (!entry && group != null) 'id': group['id'],
-                              if (!entry) 'name': controllers.first.text,
-                            };
-                            final state = await coreChannel
-                                .invokeMapMethod<String, dynamic>('mutate', {
-                                  ...current!,
-                                  'mutation': jsonEncode(mutation),
-                                });
-                            if (!mounted ||
-                                started != operation ||
-                                !dialog.mounted)
-                              return;
-                            if (entry) {
-                              staged = true;
-                              setState(() => dirty = state?['dirty'] == true);
-                            } else {
-                              setState(() {
-                                dirty = state?['dirty'] == true;
-                                clearSelection();
+                          final state = await coreChannel
+                              .invokeMapMethod<String, dynamic>('mutate', {
+                                ...current!,
+                                'mutation': jsonEncode({
+                                  'kind': group == null
+                                      ? 'create_group'
+                                      : 'rename_group',
+                                  if (group == null) 'parent': selectedGroup,
+                                  if (group != null) 'id': group['id'],
+                                  'name': controller.text,
+                                }),
                               });
-                            }
-                          }
-                          if (entry) {
-                            final saved = await coreChannel
-                                .invokeMapMethod<String, dynamic>(
-                                  'save',
-                                  current,
-                                );
-                            if (!mounted ||
-                                started != operation ||
-                                !dialog.mounted)
-                              return;
-                            if (saved?['dirty'] != false) {
-                              throw PlatformException(
-                                code: 'save_pending',
-                                message: '尚未确认写入磁盘，请重试保存',
-                              );
-                            }
-                            setState(() {
-                              dirty = false;
-                              clearSelection();
-                            });
-                          }
-                          for (final c in controllers) {
-                            c.clear();
-                          }
+                          if (!mounted ||
+                              started != operation ||
+                              !dialog.mounted)
+                            return;
+                          setState(() {
+                            dirty = state?['dirty'] == true;
+                            clearSelection();
+                          });
+                          controller.clear();
                           Navigator.pop(dialog, true);
                         } on PlatformException catch (e) {
-                          if (e.code == 'core_10' &&
-                              staged &&
-                              mounted &&
+                          if (mounted &&
                               started == operation &&
                               dialog.mounted) {
-                            conflictAfterEditor = true;
-                            Navigator.pop(dialog, true);
-                            return;
-                          }
-                          if (mounted && started == operation && dialog.mounted)
                             update(() {
                               saving = false;
-                              dialogError = staged
-                                  ? '修改已安全保留，但尚未写入密码库。${e.message ?? '请重试保存'}'
-                                  : e.message ?? '无法保存修改，请重试';
+                              dialogError = e.message ?? '无法保存修改，请重试';
                             });
+                          }
                         }
                       },
-                child: Text(
-                  saving
-                      ? (staged ? '正在写入密码库…' : '正在保留修改…')
-                      : staged
-                      ? '重试保存'
-                      : entry
-                      ? '保存'
-                      : '应用',
-                ),
+                child: Text(saving ? '正在保留修改…' : '应用'),
               ),
             ],
           ),
@@ -2448,18 +2391,13 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     } finally {
       editorContext = null;
       structureControllers = [];
-      for (final c in controllers) {
-        c.clear();
-        c.dispose();
-      }
+      controller.clear();
+      controller.dispose();
       if (mounted) {
         setState(() => editing = false);
       } else {
         editing = false;
       }
-    }
-    if (conflictAfterEditor && mounted && started == operation) {
-      await resolveSaveConflict(started);
     }
   }
 
@@ -3370,7 +3308,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
               !editing &&
               !leaving &&
               !recycledGroup) {
-            unawaited(createItem('create_entry'));
+            unawaited(openCreateWorkspace());
           }
         },
         const SingleActivator(
@@ -3527,7 +3465,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                     key: const Key('new-entry'),
                     onPressed: busy || editing || recycledGroup
                         ? null
-                        : () => createItem('create_entry'),
+                        : openCreateWorkspace,
                     icon: const Icon(Icons.add),
                     label: const Text('新建条目'),
                   ),
@@ -3598,6 +3536,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                   )
                                 : EntryWorkspace(
                                     fields: workspaceFields,
+                                    creating: workspaceCreating,
                                     saving: workspaceSaving,
                                     staged: workspaceStaged,
                                     error: workspaceError,
@@ -3818,8 +3757,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                                 )
                                                               : action ==
                                                                     'rename'
-                                                              ? createItem(
-                                                                  'rename_group',
+                                                              ? editGroup(
                                                                   group: group,
                                                                 )
                                                               : changeRecycle(
@@ -3833,8 +3771,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                       token?['editable'] ==
                                                               true &&
                                                           !busy
-                                                      ? () => createItem(
-                                                          'rename_group',
+                                                      ? () => editGroup(
                                                           group: group,
                                                         )
                                                       : null,
@@ -3854,9 +3791,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                             onPressed:
                                                 busy || editing || recycledGroup
                                                 ? null
-                                                : () => createItem(
-                                                    'create_group',
-                                                  ),
+                                                : () => editGroup(),
                                             icon: const Icon(
                                               Icons.create_new_folder_outlined,
                                             ),

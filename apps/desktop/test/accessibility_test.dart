@@ -68,8 +68,10 @@ void main() {
           'URL': '网址',
           'Notes': '备注',
         }.entries) {
-          final node = tester.getSemantics(find.byKey(Key('new-${pair.key}')));
-          expect(node.label, pair.value, reason: pair.key);
+          final node = tester.getSemantics(
+            find.byKey(Key('workspace-${pair.key}')),
+          );
+          expect(node.label, startsWith(pair.value), reason: pair.key);
           expect(node.getSemanticsData().flagsCollection.isTextField, isTrue);
         }
         expect(core.fieldReads, 0);

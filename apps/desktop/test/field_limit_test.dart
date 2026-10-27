@@ -55,17 +55,17 @@ void main() {
     await tester.tap(find.text('新建条目'));
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.byKey(const Key('new-Title')),
+      find.byKey(const Key('workspace-Title')),
       'Synthetic entry',
     );
     final input = List.filled(8193, 'x').join();
-    await tester.enterText(find.byKey(const Key('new-Notes')), input);
-    await tester.tap(find.byKey(const Key('apply-create')));
+    await tester.enterText(find.byKey(const Key('workspace-Notes')), input);
+    await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
     expect(find.text('内容过长，请缩短后重试'), findsOneWidget);
     expect(core.attemptedCreations, 0);
     final controller = tester
-        .widget<TextField>(find.byKey(const Key('new-Notes')))
+        .widget<TextField>(find.byKey(const Key('workspace-Notes')))
         .controller!;
     expect(controller.text == input, isTrue);
     expect(core.dirty, isFalse);

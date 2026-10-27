@@ -26,6 +26,7 @@ class EntryWorkspace extends StatefulWidget {
   const EntryWorkspace({
     super.key,
     required this.fields,
+    required this.creating,
     required this.saving,
     required this.staged,
     required this.error,
@@ -35,6 +36,7 @@ class EntryWorkspace extends StatefulWidget {
   });
 
   final List<EntryDraftField> fields;
+  final bool creating;
   final bool saving;
   final bool staged;
   final String? error;
@@ -88,6 +90,9 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
           smartQuotesType: SmartQuotesType.disabled,
           spellCheckConfiguration: const SpellCheckConfiguration.disabled(),
           decoration: InputDecoration(
+            label: field.protected
+                ? ExcludeSemantics(child: Text(label(field.name)))
+                : null,
             border: const OutlineInputBorder(),
             suffixIcon: field.protected ? const SizedBox(width: 48) : null,
           ),
@@ -157,7 +162,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                     children: [
                       Expanded(
                         child: Text(
-                          '编辑条目',
+                          widget.creating ? '新建条目' : '编辑条目',
                           style: Theme.of(context).textTheme.headlineSmall,
                         ),
                       ),
@@ -183,6 +188,19 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                     ],
                   ),
                 ),
+                if (widget.error != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        widget.error!,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    ),
+                  ),
                 const Divider(height: 1),
                 Expanded(
                   child: ListView(
@@ -223,15 +241,6 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                         ),
                         const SizedBox(height: 16),
                         for (final field in notes) fieldRow(field, wide),
-                      ],
-                      if (widget.error != null) ...[
-                        const SizedBox(height: 16),
-                        Text(
-                          widget.error!,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
-                          ),
-                        ),
                       ],
                     ],
                   ),

@@ -583,7 +583,7 @@ void main() {
       await native('toggleSidebarRequested');
       expect(find.byKey(const Key('new-group')), findsOneWidget);
       await native('newEntryRequested');
-      expect(find.byKey(const Key('new-Title')), findsOneWidget);
+      expect(find.byKey(const Key('workspace-Title')), findsOneWidget);
       expect(core.mutations, 0);
     },
   );
@@ -1345,7 +1345,7 @@ void main() {
       await tester.tap(find.byKey(const Key('new-entry')));
       await tester.pumpAndSettle();
       await tester.enterText(
-        find.byKey(const Key('new-Title')),
+        find.byKey(const Key('workspace-Title')),
         'Synthetic generated entry',
       );
       await tester.tap(find.text('生成密码'));
@@ -1354,13 +1354,13 @@ void main() {
       await tester.tap(find.byKey(const Key('generate-password')));
       await tester.pumpAndSettle();
       final field = tester.widget<TextField>(
-        find.byKey(const Key('new-Password')),
+        find.byKey(const Key('workspace-Password')),
       );
       expect(field.controller!.text.length, 24);
       expect(field.obscureText, isTrue);
       expect(core.mutations, 0);
       expect(core.saves, 0);
-      await tester.tap(find.byKey(const Key('apply-create')));
+      await tester.tap(find.byKey(const Key('workspace-save')));
       await tester.pumpAndSettle();
       final fields = core.lastMutation!['fields'] as List;
       expect(
@@ -1440,10 +1440,10 @@ void main() {
       await tester.tap(find.byKey(const Key('new-entry')));
       await tester.pumpAndSettle();
       final field = tester.widget<TextField>(
-        find.byKey(const Key('new-Password')),
+        find.byKey(const Key('workspace-Password')),
       );
       await tester.enterText(
-        find.byKey(const Key('new-Password')),
+        find.byKey(const Key('workspace-Password')),
         'Synthetic unchanged',
       );
       final originalLength = field.controller!.text.length;
@@ -1475,7 +1475,7 @@ void main() {
     await tester.pump();
     expect(
       tester
-          .widget<FilledButton>(find.byKey(const Key('apply-create')))
+          .widget<FilledButton>(find.byKey(const Key('workspace-save')))
           .onPressed,
       isNull,
     );
@@ -1485,7 +1485,7 @@ void main() {
       jsonEncode({'epoch': 1, 'value': List.filled(24, 'G').join()}),
     );
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('new-Password')), findsNothing);
+    expect(find.byKey(const Key('workspace-Password')), findsNothing);
     expect(core.mutations, 0);
     expect(tester.takeException(), isNull);
   });
@@ -1514,7 +1514,7 @@ void main() {
       jsonEncode({'epoch': 1, 'value': List.filled(24, 'G').join()}),
     );
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('new-Password')), findsNothing);
+    expect(find.byKey(const Key('workspace-Password')), findsNothing);
     expect(find.text('Synthetic title'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -2504,14 +2504,14 @@ void main() {
     await tester.tap(find.byKey(const Key('new-entry')));
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.byKey(const Key('new-Title')),
+      find.byKey(const Key('workspace-Title')),
       'Synthetic created',
     );
     await tester.enterText(
-      find.byKey(const Key('new-Password')),
+      find.byKey(const Key('workspace-Password')),
       'synthetic-new-secret',
     );
-    await tester.tap(find.byKey(const Key('apply-create')));
+    await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
     expect(core.mutations, 1);
     expect(core.saves, 1);
@@ -2527,26 +2527,50 @@ void main() {
       await tester.tap(find.byKey(const Key('new-entry')));
       await tester.pumpAndSettle();
       await tester.enterText(
-        find.byKey(const Key('new-Title')),
+        find.byKey(const Key('workspace-Title')),
         'Synthetic pending',
       );
-      await tester.tap(find.byKey(const Key('apply-create')));
+      await tester.tap(find.byKey(const Key('workspace-save')));
       await tester.pumpAndSettle();
       expect(core.mutations, 1);
       expect(core.saves, 1);
       expect(core.dirty, isTrue);
       expect(find.textContaining('尚未写入密码库'), findsOneWidget);
-      expect(find.byKey(const Key('new-Title')), findsOneWidget);
+      expect(find.byKey(const Key('workspace-Title')), findsOneWidget);
       expect(find.textContaining('· 未保存'), findsOneWidget);
       core.failSave = false;
-      await tester.tap(find.byKey(const Key('apply-create')));
+      await tester.tap(find.byKey(const Key('workspace-save')));
       await tester.pumpAndSettle();
       expect(core.mutations, 1);
       expect(core.saves, 2);
-      expect(find.byKey(const Key('new-Title')), findsNothing);
+      expect(find.byKey(const Key('workspace-Title')), findsNothing);
       expect(find.textContaining('· 未保存'), findsNothing);
     },
   );
+  testWidgets('closing a failed new entry save shows its pending state', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..failSave = true;
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('new-entry')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('workspace-Title')),
+      'Synthetic retained entry',
+    );
+    await tester.tap(find.byKey(const Key('workspace-save')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('保留修改并关闭'));
+    await tester.pumpAndSettle();
+    expect(find.text('Synthetic retained entry'), findsOneWidget);
+    expect(find.textContaining('· 未保存'), findsOneWidget);
+    core.failSave = false;
+    await tester.tap(find.byKey(const Key('save')));
+    await tester.pumpAndSettle();
+    expect(core.mutations, 1);
+    expect(core.saves, 2);
+    expect(core.dirty, isFalse);
+  });
   testWidgets('new entry save conflict opens copy or reload recovery', (
     tester,
   ) async {
@@ -2555,10 +2579,10 @@ void main() {
     await tester.tap(find.byKey(const Key('new-entry')));
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.byKey(const Key('new-Title')),
+      find.byKey(const Key('workspace-Title')),
       'Synthetic conflicting entry',
     );
-    await tester.tap(find.byKey(const Key('apply-create')));
+    await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
     expect(core.mutations, 1);
     expect(core.saves, 1);
@@ -2576,10 +2600,13 @@ void main() {
     await tester.tap(find.byKey(const Key('new-entry')));
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.byKey(const Key('new-Title')),
+      find.byKey(const Key('workspace-Title')),
       'Synthetic canceled',
     );
     await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(find.text('放弃未保存的草稿？'), findsOneWidget);
+    await tester.tap(find.text('放弃草稿'));
     await tester.pumpAndSettle();
     expect(core.mutations, 0);
     expect(core.saves, 0);
@@ -2592,19 +2619,19 @@ void main() {
     await tester.tap(find.byKey(const Key('new-entry')));
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.byKey(const Key('new-Title')),
+      find.byKey(const Key('workspace-Title')),
       'Synthetic delayed',
     );
-    await tester.tap(find.byKey(const Key('apply-create')));
+    await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pump();
     expect(core.mutations, 1);
     expect(core.saves, 1);
     expect(core.dirty, isTrue);
-    expect(find.byKey(const Key('new-Title')), findsOneWidget);
+    expect(find.byKey(const Key('workspace-Title')), findsOneWidget);
     core.saveCompletion!.complete(null);
     await tester.pumpAndSettle();
     expect(core.dirty, isFalse);
-    expect(find.byKey(const Key('new-Title')), findsNothing);
+    expect(find.byKey(const Key('workspace-Title')), findsNothing);
   });
   testWidgets('lock during new entry save revokes the late result', (
     tester,
@@ -2614,13 +2641,13 @@ void main() {
     await tester.tap(find.byKey(const Key('new-entry')));
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.byKey(const Key('new-Title')),
+      find.byKey(const Key('workspace-Title')),
       'Synthetic delayed',
     );
     final controller = tester
-        .widget<TextField>(find.byKey(const Key('new-Title')))
+        .widget<TextField>(find.byKey(const Key('workspace-Title')))
         .controller!;
-    await tester.tap(find.byKey(const Key('apply-create')));
+    await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pump();
     expect(core.saves, 1);
     await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -2635,7 +2662,7 @@ void main() {
     expect(controller.text, isEmpty);
     core.saveCompletion!.complete(null);
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('new-Title')), findsNothing);
+    expect(find.byKey(const Key('workspace-Title')), findsNothing);
     expect(find.byKey(const Key('new-entry')), findsNothing);
   });
   testWidgets('new group is selectable and filters through the group query', (
@@ -2692,17 +2719,17 @@ void main() {
       await tester.tap(find.byKey(const Key('new-entry')));
       await tester.pumpAndSettle();
       await tester.enterText(
-        find.byKey(const Key('new-Title')),
+        find.byKey(const Key('workspace-Title')),
         'Synthetic pending',
       );
       await tester.enterText(
-        find.byKey(const Key('new-Password')),
+        find.byKey(const Key('workspace-Password')),
         'synthetic-pending-secret',
       );
       final controller = tester
-          .widget<TextField>(find.byKey(const Key('new-Password')))
+          .widget<TextField>(find.byKey(const Key('workspace-Password')))
           .controller!;
-      await tester.tap(find.byKey(const Key('apply-create')));
+      await tester.tap(find.byKey(const Key('workspace-save')));
       await tester.pump();
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -2717,7 +2744,7 @@ void main() {
       expect(controller.text.isEmpty, isTrue);
       core.mutationCompletion!.complete({'dirty': true, 'authorized': true});
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('new-Password')), findsNothing);
+      expect(find.byKey(const Key('workspace-Password')), findsNothing);
       expect(find.textContaining('· 未保存'), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
     },
