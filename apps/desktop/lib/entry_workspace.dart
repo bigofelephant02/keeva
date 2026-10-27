@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
+import 'entry_templates.dart';
 import 'password_generator.dart';
 import 'secure_input.dart';
 
@@ -37,6 +38,8 @@ class EntryWorkspace extends StatefulWidget {
     required this.onSave,
     required this.onCancel,
     required this.onAddField,
+    required this.template,
+    required this.onTemplateSelected,
     required this.generatePassword,
   });
 
@@ -48,6 +51,8 @@ class EntryWorkspace extends StatefulWidget {
   final VoidCallback onSave;
   final VoidCallback onCancel;
   final void Function(String name, bool protected) onAddField;
+  final EntryTemplate template;
+  final Future<void> Function(EntryTemplate) onTemplateSelected;
   final Future<String?> Function(Map<String, dynamic>) generatePassword;
 
   @override
@@ -227,6 +232,21 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
         final notes = widget.fields.where((f) => f.name == 'Notes');
         final custom = widget.fields.where((f) => !standard.contains(f.name));
         final password = widget.fields.where((f) => f.name == 'Password');
+        final primaryHeading = !widget.creating
+            ? '登录信息'
+            : switch (widget.template) {
+                EntryTemplate.login || EntryTemplate.server => '登录信息',
+                EntryTemplate.secureNote => '笔记信息',
+                EntryTemplate.bankCard || EntryTemplate.identity => '基本信息',
+              };
+        final customHeading = !widget.creating
+            ? '自定义字段'
+            : switch (widget.template) {
+                EntryTemplate.bankCard => '银行卡信息',
+                EntryTemplate.identity => '身份信息',
+                EntryTemplate.server => '服务器信息',
+                _ => '自定义字段',
+              };
         return Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
@@ -282,8 +302,35 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                   child: ListView(
                     padding: const EdgeInsets.all(24),
                     children: [
+                      if (widget.creating) ...[
+                        Row(
+                          children: [
+                            const Text('模板'),
+                            const SizedBox(width: 24),
+                            DropdownButton<EntryTemplate>(
+                              key: const Key('workspace-template'),
+                              value: widget.template,
+                              onChanged: widget.saving || widget.staged
+                                  ? null
+                                  : (choice) {
+                                      if (choice != null) {
+                                        widget.onTemplateSelected(choice);
+                                      }
+                                    },
+                              items: [
+                                for (final choice in EntryTemplate.values)
+                                  DropdownMenuItem(
+                                    value: choice,
+                                    child: Text(choice.label),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 24),
+                      ],
                       Text(
-                        '登录信息',
+                        primaryHeading,
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const SizedBox(height: 16),
@@ -302,7 +349,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                         ),
                       const SizedBox(height: 24),
                       Text(
-                        '自定义字段',
+                        customHeading,
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const SizedBox(height: 16),

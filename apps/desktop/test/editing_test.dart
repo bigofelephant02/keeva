@@ -2640,6 +2640,95 @@ void main() {
     expect(core.mutations, 1);
     expect(core.saves, 1);
   });
+  testWidgets('bank card template saves editable protected fields once', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('new-entry')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('workspace-template')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('银行卡').last);
+    await tester.pumpAndSettle();
+    expect(find.text('银行卡信息'), findsOneWidget);
+    expect(find.text('登录信息'), findsNothing);
+    expect(find.byKey(const Key('workspace-卡号')), findsOneWidget);
+    expect(find.byKey(const Key('workspace-安全码')), findsOneWidget);
+    expect(find.byKey(const Key('workspace-Password')), findsNothing);
+    await tester.enterText(
+      find.byKey(const Key('workspace-Title')),
+      'Synthetic card',
+    );
+    await tester.enterText(
+      find.byKey(const Key('workspace-卡号')),
+      'synthetic-card',
+    );
+    await tester.tap(find.byKey(const Key('workspace-save')));
+    await tester.pumpAndSettle();
+    final fields = core.lastMutation!['fields'] as List;
+    expect(fields.map((field) => field['name']).toSet(), {
+      'Title',
+      '持卡人',
+      '卡号',
+      '有效期',
+      '安全码',
+      'Notes',
+    });
+    expect(
+      fields.firstWhere((field) => field['name'] == '卡号')['protected'],
+      true,
+    );
+    expect(
+      fields.firstWhere((field) => field['name'] == '安全码')['protected'],
+      true,
+    );
+    expect(core.mutations, 1);
+    expect(core.saves, 1);
+  });
+  testWidgets('switching templates confirms before discarding typed draft', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('new-entry')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('workspace-Title')),
+      'Synthetic draft',
+    );
+    await tester.tap(find.byKey(const Key('workspace-template')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('安全笔记').last);
+    await tester.pumpAndSettle();
+    expect(find.text('切换模板？'), findsOneWidget);
+    await tester.tap(find.text('继续编辑'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('workspace-Password')), findsOneWidget);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('workspace-Title')))
+          .controller!
+          .text,
+      'Synthetic draft',
+    );
+    await tester.tap(find.byKey(const Key('workspace-template')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('安全笔记').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('切换模板').last);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('workspace-Password')), findsNothing);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('workspace-Title')))
+          .controller!
+          .text,
+      isEmpty,
+    );
+    expect(core.mutations, 0);
+    expect(core.saves, 0);
+  });
   testWidgets(
     'workspace rejects a duplicate custom field name before editing',
     (tester) async {

@@ -17,6 +17,7 @@ import 'recovery_picker.dart';
 import 'protected_clipboard.dart';
 import 'secure_input.dart';
 import 'entry_workspace.dart';
+import 'entry_templates.dart';
 import 'keelune_theme.dart';
 
 const coreChannel = MethodChannel('dev.keeplune/core');
@@ -145,6 +146,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   bool workspaceOpen = false, workspaceLoading = false;
   bool workspaceSaving = false, workspaceStaged = false;
   bool workspaceCreating = false;
+  EntryTemplate workspaceTemplate = EntryTemplate.login;
   String? workspaceGroup;
   String? workspaceError;
   bool busy = false, syncing = false, usePassword = true, loadingDetail = false;
@@ -1041,6 +1043,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     workspaceSaving = false;
     workspaceStaged = false;
     workspaceCreating = false;
+    workspaceTemplate = EntryTemplate.login;
     workspaceGroup = null;
     workspaceError = null;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1133,19 +1136,67 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       if (!mounted || started != operation || !authorized) return;
     }
     setState(() {
-      workspaceFields = [
-        EntryDraftField('Title', false, ''),
-        EntryDraftField('UserName', false, ''),
-        EntryDraftField('Password', true, ''),
-        EntryDraftField('URL', false, ''),
-        EntryDraftField('Notes', false, ''),
-      ];
+      workspaceTemplate = EntryTemplate.login;
+      workspaceFields = workspaceTemplate.fields
+          .map((field) => EntryDraftField(field.name, field.protected, ''))
+          .toList();
       workspaceCreating = true;
       workspaceGroup = selectedGroup;
       workspaceOpen = true;
       workspaceLoading = false;
       workspaceError = null;
       editing = true;
+    });
+  }
+
+  Future<void> selectWorkspaceTemplate(EntryTemplate choice) async {
+    if (!workspaceOpen ||
+        !workspaceCreating ||
+        workspaceSaving ||
+        workspaceStaged ||
+        choice == workspaceTemplate)
+      return;
+    final started = operation;
+    if (workspaceFields.any((field) => field.changed)) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialog) {
+          editorContext = dialog;
+          return AlertDialog(
+            title: const Text('切换模板？'),
+            content: const Text('当前草稿中的输入会被丢弃。'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialog, false),
+                child: const Text('继续编辑'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialog, true),
+                child: const Text('切换模板'),
+              ),
+            ],
+          );
+        },
+      );
+      editorContext = null;
+      if (!mounted || started != operation || confirmed != true) return;
+    }
+    if (!workspaceOpen || !workspaceCreating || workspaceSaving) return;
+    final retired = workspaceFields;
+    setState(() {
+      workspaceTemplate = choice;
+      workspaceFields = choice.fields
+          .map((field) => EntryDraftField(field.name, field.protected, ''))
+          .toList();
+    });
+    for (final field in retired) {
+      field.controller.clear();
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final field in retired) {
+        field.dispose();
+      }
     });
   }
 
@@ -3674,6 +3725,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                         ),
                                       ),
                                     ),
+                                    template: workspaceTemplate,
+                                    onTemplateSelected: selectWorkspaceTemplate,
                                     generatePassword: generatePassword,
                                   );
                           }
@@ -4043,14 +4096,20 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                         overflow: TextOverflow
                                                             .ellipsis,
                                                       ),
-                                                      subtitle: Text(
-                                                        entry['username']
-                                                                as String? ??
-                                                            '受保护的用户名',
-                                                        maxLines: 1,
-                                                        overflow: TextOverflow
-                                                            .ellipsis,
-                                                      ),
+                                                      subtitle:
+                                                          (entry['username']
+                                                                      as String?)
+                                                                  ?.isNotEmpty ==
+                                                              true
+                                                          ? Text(
+                                                              entry['username']
+                                                                  as String,
+                                                              maxLines: 1,
+                                                              overflow:
+                                                                  TextOverflow
+                                                                      .ellipsis,
+                                                            )
+                                                          : null,
                                                       onTap: () =>
                                                           selectEntry(entry),
                                                     );
