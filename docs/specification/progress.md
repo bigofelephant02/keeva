@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：分组标签编辑（A-03h）
+
+- `RenameGroup` 增加可选 tags；分组对话框编辑分组标签并随重命名一次提交；GroupSummary 返回 tags。80 层库中重命名第 80 层并写入 `deep-tag/group-tag`，KeePassXC 重开确认标签，源文件不变。Widget 测试覆盖提交参数。198 项 Flutter 测试、clippy、macOS Release 构建通过。
+- 按标签筛选、KeePassXC 来源完整 KDF/凭据矩阵仍缺；A-03 不勾选。
+
 ## 2026-10-27：分组标签继承呈现（A-03g）
 
 - `EntryDetail` 增加 `inherited_tags`：Kdbx 沿父链收集分组标签，最近祖先优先去重，不写回条目；详情显示直接标签 chip 与“· 继承”chip。Rust 测试覆盖 `group-tag/shared/root-tag` 顺序与直接标签不变；Widget 覆盖两种 chip。197 项 Flutter 测试、workspace/clippy、macOS Release 构建通过。

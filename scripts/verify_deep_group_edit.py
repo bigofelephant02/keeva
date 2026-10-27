@@ -59,6 +59,18 @@ def main():
             raise RuntimeError("stale rename survived")
         if len(paths) != 82:
             raise RuntimeError(f"group cardinality changed: {len(paths)}")
+        tagged = [
+            node
+            for node in root.iter("Group")
+            if {"deep-tag", "group-tag"}.issubset(
+                set((node.findtext("Tags") or "").replace(";", ",").split(","))
+            )
+        ]
+        if len(tagged) != 1 or (tagged[0].findtext("Name") or "") != "Synthetic depth 40":
+            raise RuntimeError(
+                "group tags were not written: "
+                + repr([(n.findtext("Name"), n.findtext("Tags")) for n in root.iter("Group") if n.findtext("Tags")])
+            )
         if (work / "input.kdbx").read_bytes() != before:
             raise RuntimeError("independent source changed")
         print(json.dumps({"synthetic_only": True, "depth": 80, "native_rename_save": "passed",

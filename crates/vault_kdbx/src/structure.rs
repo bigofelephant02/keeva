@@ -39,6 +39,7 @@ pub(super) fn groups(
                 parent: g.parent().map(|p| p.id().uuid().to_string()),
                 name: g.name.clone(),
                 path: path.clone(),
+                tags: g.tags.clone(),
                 depth,
                 has_children: g.group_ids().next().is_some(),
                 entries: g.entry_ids().count() as u64,
@@ -232,8 +233,14 @@ pub(super) fn stage(
         VaultMutation::CreateGroup { parent, name } => {
             (group(document, *parent)?, checked_name(name)?)
         }
-        VaultMutation::RenameGroup { id, name } => {
-            (group(document, Some(id))?, checked_name(name)?)
+        VaultMutation::RenameGroup { id, name, tags } => {
+            if let Some(tags) = tags {
+                editing::checked_tags(tags)?;
+            }
+            (
+                group(document, Some(id))?,
+                checked_name(name)? + tags.map(|t| t.iter().map(|s| s.len() + 1).sum()).unwrap_or(0),
+            )
         }
         VaultMutation::AddTags { id, tags } => {
             let bytes = id.len()
@@ -448,12 +455,15 @@ pub(super) fn stage(
                 .add_group()
                 .name = name.to_owned();
         }
-        VaultMutation::RenameGroup { name, .. } => {
+        VaultMutation::RenameGroup { name, tags, .. } => {
             let mut g = staged
                 .database
                 .group_mut(target)
                 .ok_or(CoreError::NotFound)?;
             g.name = name.to_owned();
+            if let Some(tags) = tags {
+                g.tags = tags.to_vec();
+            }
             g.times.last_modification = Some(keepass::db::Times::now());
         }
         VaultMutation::AddTags { id, tags } => {
@@ -874,7 +884,7 @@ mod tests {
         let id = &g.1[1].id;
         let renamed = created
             .document
-            .stage_mutation(VaultMutation::RenameGroup {
+            .stage_mutation(VaultMutation::RenameGroup { tags: None,
                 id,
                 name: "合成改名",
             })

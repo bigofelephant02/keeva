@@ -500,6 +500,8 @@ enum MutationInput {
     RenameGroup {
         id: String,
         name: String,
+        #[serde(default)]
+        tags: Option<Vec<String>>,
     },
     CreateEntry {
         group: Option<String>,
@@ -665,8 +667,12 @@ pub unsafe extern "C" fn kl_local_mutate(
                     name,
                 }
             }
-            MutationInput::RenameGroup { id, name } => {
-                vault_domain::VaultMutation::RenameGroup { id, name }
+            MutationInput::RenameGroup { id, name, tags } => {
+                vault_domain::VaultMutation::RenameGroup {
+                    id,
+                    name,
+                    tags: tags.as_deref(),
+                }
             }
             MutationInput::CreateEntry { group, tags, .. } => {
                 vault_domain::VaultMutation::CreateEntry {

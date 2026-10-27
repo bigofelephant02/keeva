@@ -3465,7 +3465,10 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     final controller = TextEditingController(
       text: group?['name'] as String? ?? '',
     );
-    structureControllers = [controller];
+    final tagsController = TextEditingController(
+      text: ((group?['tags'] as List?)?.cast<String>() ?? []).join(', '),
+    );
+    structureControllers = [controller, tagsController];
     bool saving = false, staged = false, conflict = false;
     String? dialogError;
     final route = DialogRoute<bool>(
@@ -3502,6 +3505,22 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                       ),
                     ),
                   ),
+                  if (group != null) ...[
+                    const SizedBox(height: 12),
+                    TextField(
+                      key: const Key('group-tags'),
+                      controller: tagsController,
+                      enabled: !saving && !staged,
+                      autofillHints: null,
+                      enableIMEPersonalizedLearning: false,
+                      enableSuggestions: false,
+                      autocorrect: false,
+                      decoration: const InputDecoration(
+                        labelText: '分组标签（逗号分隔）',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ],
                   if (dialogError != null)
                     Text(
                       dialogError!,
@@ -3548,6 +3567,13 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                     if (group == null) 'parent': parentID,
                                     if (group != null) 'id': group['id'],
                                     'name': controller.text,
+                                    if (group != null)
+                                      'tags': tagsController.text
+                                          .split(RegExp(r'[,，]'))
+                                          .map((value) => value.trim())
+                                          .where((value) => value.isNotEmpty)
+                                          .toSet()
+                                          .toList(),
                                   }),
                                 });
                             if (!mounted ||
@@ -3621,6 +3647,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       structureControllers = [];
       controller.clear();
       controller.dispose();
+      tagsController.clear();
+      tagsController.dispose();
       if (mounted) {
         setState(() => editing = false);
       } else {

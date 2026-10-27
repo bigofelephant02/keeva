@@ -233,6 +233,7 @@ pub enum VaultMutation<'a> {
     RenameGroup {
         id: &'a str,
         name: &'a str,
+        tags: Option<&'a [String]>,
     },
     CreateEntry {
         group: Option<&'a str>,
@@ -257,6 +258,7 @@ pub struct GroupSummary {
     pub name: String,
     /// Human-readable path from the root, e.g. `Root/Finance/Cards`.
     pub path: String,
+    pub tags: Vec<String>,
     pub depth: u32,
     pub has_children: bool,
     pub entries: u64,

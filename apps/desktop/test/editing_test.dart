@@ -4111,4 +4111,19 @@ void main() {
     expect(find.text('group · 继承'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('group rename can update group tags', (tester) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    await tester.tap(find.byTooltip('分组操作').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('重命名'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('group-tags')), 'GroupTag, Other');
+    await tester.tap(find.byKey(const Key('apply-create')));
+    await tester.pumpAndSettle();
+    expect(core.lastMutation?['kind'], 'rename_group');
+    expect(core.lastMutation?['tags'], ['GroupTag', 'Other']);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }
