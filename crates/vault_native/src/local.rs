@@ -414,6 +414,8 @@ struct FieldInput {
     name: String,
     value: String,
     protected: Option<bool>,
+    #[serde(default)]
+    remove: bool,
 }
 impl Drop for FieldInput {
     fn drop(&mut self) {
@@ -530,10 +532,14 @@ pub unsafe extern "C" fn kl_local_mutate(
                     name: std::mem::take(&mut f.name),
                     value: std::mem::take(&mut f.value),
                     protected: f.protected,
+                    remove: f.remove,
                 })
                 .collect(),
             _ => Vec::new(),
         };
+        if edits.iter().any(|edit| edit.remove) {
+            return Err(Status::InvalidArgument);
+        }
         let mutation = match &input {
             MutationInput::RemoveField { id, name, revision } => {
                 vault_domain::VaultMutation::RemoveField {
@@ -661,6 +667,7 @@ pub unsafe extern "C" fn kl_local_edit(
                 name: std::mem::take(&mut f.name),
                 value: std::mem::take(&mut f.value),
                 protected: f.protected,
+                remove: f.remove,
             })
             .collect();
         let (fd, fence) = unsafe { scope(recovery)? };

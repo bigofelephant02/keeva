@@ -116,6 +116,7 @@ mod tests {
                     name: "Notes".into(),
                     value: "synthetic next edit".into(),
                     protected: Some(true),
+                    remove: false,
                 }];
                 let edited = changed.document.stage_edit(&entry, &edits).unwrap();
                 assert!(
@@ -208,6 +209,7 @@ mod tests {
             name: "Notes".into(),
             value: "synthetic after refusal".into(),
             protected: Some(true),
+            remove: false,
         }];
         let plan = host
             .edit_prepare_recoverable(token, binding, &entry, &edits, id, &capture)

@@ -95,6 +95,7 @@ fn changes(value: &str) -> [FieldEdit; 1] {
         name: "Title".into(),
         value: value.into(),
         protected: None,
+        remove: false,
     }]
 }
 

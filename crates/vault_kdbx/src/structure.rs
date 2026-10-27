@@ -571,16 +571,19 @@ mod tests {
                 name: "Title".into(),
                 value: "synthetic-new".into(),
                 protected: None,
+                remove: false,
             },
             FieldEdit {
                 name: "Password".into(),
                 value: "synthetic-secret".into(),
                 protected: Some(false),
+                remove: false,
             },
             FieldEdit {
                 name: "UserName".into(),
                 value: "synthetic-user".into(),
                 protected: None,
+                remove: false,
             },
         ];
         let staged = stage(
@@ -702,11 +705,13 @@ mod tests {
                 name: "Title".into(),
                 value: "one".into(),
                 protected: None,
+                remove: false,
             },
             FieldEdit {
                 name: "Title".into(),
                 value: "two".into(),
                 protected: None,
+                remove: false,
             },
         ];
         assert!(

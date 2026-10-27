@@ -215,6 +215,7 @@ mod unix {
                     name: name.into(),
                     value: value.into(),
                     protected: (name == "Synthetic edit custom").then_some(true),
+                    remove: false,
                 });
                 if recoverable {
                     #[cfg(feature = "recovery-store")]

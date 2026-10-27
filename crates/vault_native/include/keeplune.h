@@ -255,6 +255,10 @@ uint32_t kl_local_bind(uint64_t host, KlSessionToken token, KlLocalScope vault,
     const uint8_t *source_id32, uint64_t *out_context, uint64_t *out_authority);
 /* At most256 unique fields, value<=1MiB, total decoded names+values<=4MiB.
  * JSON<=5MiB: [{"name":"Title","value":"...","protected":null|true|false}].
+ * Additive remove:true is accepted only for an existing custom field, with
+ * value:"" and protected:null. Standard/missing/recycled fields are rejected.
+ * Replacements and removals form one staged revision and history snapshot;
+ * pending results still obey epoch/generation revocation.
  * A successful edit has already durably persisted and verified its recovery
  * ciphertext. Core is Dirty, no in-memory SavePlan is retained by Native.
  */

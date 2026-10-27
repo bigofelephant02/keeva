@@ -232,6 +232,7 @@ mod tests {
             name: "Title".into(),
             value: "synthetic next".into(),
             protected: None,
+            remove: false,
         }];
         open(&editing::stage_fields(doc, id, &change).unwrap().encrypted)
     }

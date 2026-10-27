@@ -47,6 +47,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         name: "Title".into(),
         value: "Synthetic edited history".into(),
         protected: None,
+        remove: false,
     }];
     let plan = host.edit_prepare(token, binding, &entry.id, &changes)?;
     let output = plan.encrypted();

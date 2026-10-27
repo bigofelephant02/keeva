@@ -101,7 +101,17 @@ private func history(_ host: UInt64,_ token: KlSessionToken,_ id: String) throws
         try restored.save()
         try check(try history(host,freshToken,id)["total"] as? Int == 5)
         try Data(contentsOf:vault).write(to:root.appendingPathComponent("restored-fields.kdbx"),options:.withoutOverwriting)
+        let batch = try JSONSerialization.data(withJSONObject:[
+            ["name":"UserName","value":"batch-user","protected":NSNull()],
+            ["name":"Synthetic protected","value":"","protected":NSNull(),"remove":true]
+        ])
+        try restored.edit(entry:id,fields:batch)
+        let pending = try restored.state()
+        try check(pending.revision > pending.saved_revision)
+        try restored.save()
+        try check(try history(host,freshToken,id)["total"] as? Int == 6)
+        try Data(contentsOf:vault).write(to:root.appendingPathComponent("batch-removed.kdbx"),options:.withoutOverwriting)
         try check(try Data(contentsOf:root.appendingPathComponent("input.kdbx")) == original)
-        print("PASS: field removal, stale/standard rejection, encrypted recovery, save and history restoration")
+        print("PASS: field removal, batch replacement/removal, encrypted recovery, save and history restoration")
     }
 }

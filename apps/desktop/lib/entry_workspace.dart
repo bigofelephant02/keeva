@@ -16,8 +16,9 @@ class EntryDraftField {
   final String original;
   final TextEditingController controller;
   bool visible = false;
+  bool removed = false;
 
-  bool get changed => isNew || controller.text != original;
+  bool get changed => isNew ? !removed : removed || controller.text != original;
 
   void dispose() {
     controller.clear();
@@ -101,6 +102,35 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
       name;
 
   Widget fieldRow(EntryDraftField field, bool wide) {
+    final custom = !standard.contains(field.name);
+    final canChange = !widget.saving && !widget.staged && !generating;
+    if (field.removed) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Row(
+          children: [
+            Expanded(child: Text('${label(field.name)} · 已移除')),
+            TextButton(
+              key: Key('workspace-restore-${field.name}'),
+              onPressed: canChange
+                  ? () => setState(() => field.removed = false)
+                  : null,
+              child: const Text('撤销'),
+            ),
+          ],
+        ),
+      );
+    }
+    final removeAction = custom
+        ? IconButton(
+            key: Key('workspace-remove-${field.name}'),
+            tooltip: '移除${label(field.name)}',
+            onPressed: canChange
+                ? () => setState(() => field.removed = true)
+                : null,
+            icon: const Icon(Icons.remove_circle_outline),
+          )
+        : null;
     final hidden = field.protected && !field.visible;
     final input = Semantics(
       label: label(field.name),
@@ -154,7 +184,16 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
         padding: const EdgeInsets.only(bottom: 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: [Text(label(field.name)), const SizedBox(height: 6), input],
+          children: [
+            Row(
+              children: [
+                Expanded(child: Text(label(field.name))),
+                if (removeAction != null) removeAction,
+              ],
+            ),
+            const SizedBox(height: 6),
+            input,
+          ],
         ),
       );
     }
@@ -171,6 +210,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
             ),
           ),
           Expanded(child: input),
+          if (removeAction != null) removeAction,
         ],
       ),
     );

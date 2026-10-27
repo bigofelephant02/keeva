@@ -97,6 +97,20 @@ pub(super) fn stage_fields(
         if change.name.is_empty() || change.name.len() > 4096 || change.value.len() > 1024 * 1024 {
             return Err(CoreError::ResourceLimit);
         }
+        if change.remove
+            && (!change.value.is_empty()
+                || change.protected.is_some()
+                || matches!(
+                    change.name.as_str(),
+                    fields::TITLE
+                        | fields::USERNAME
+                        | fields::PASSWORD
+                        | fields::URL
+                        | fields::NOTES
+                ))
+        {
+            return Err(CoreError::InvalidArgument);
+        }
         if !names.insert(change.name.as_str()) {
             return Err(CoreError::InvalidArgument);
         }
@@ -116,9 +130,20 @@ pub(super) fn stage_fields(
         .database
         .entry(entry_id)
         .ok_or(CoreError::NotFound)?;
+    if changes.iter().any(|change| change.remove) {
+        if recycle::is_recycled(&document.database, entry.parent().id()) {
+            return Err(CoreError::InvalidArgument);
+        }
+        if changes
+            .iter()
+            .any(|change| change.remove && !entry.fields.contains_key(&change.name))
+        {
+            return Err(CoreError::NotFound);
+        }
+    }
     let additional_fields = changes
         .iter()
-        .filter(|f| !entry.fields.contains_key(&f.name))
+        .filter(|f| !f.remove && !entry.fields.contains_key(&f.name))
         .count();
     if entry.fields.len().saturating_add(additional_fields) > 256 {
         return Err(CoreError::ResourceLimit);
@@ -157,6 +182,12 @@ pub(super) fn stage_fields(
         let previous = (*entry).clone();
         entry.history = history;
         for change in changes {
+            if change.remove {
+                if entry.fields.remove(&change.name).is_none() {
+                    return Err(CoreError::Internal);
+                }
+                continue;
+            }
             let protected = change.name == fields::PASSWORD
                 || change.protected.unwrap_or_else(|| {
                     entry

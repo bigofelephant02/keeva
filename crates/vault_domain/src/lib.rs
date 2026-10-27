@@ -160,6 +160,8 @@ pub struct FieldEdit {
     pub name: String,
     pub value: String,
     pub protected: Option<bool>,
+    /// Remove an existing custom field in the same staged entry edit.
+    pub remove: bool,
 }
 impl Drop for FieldEdit {
     fn drop(&mut self) {

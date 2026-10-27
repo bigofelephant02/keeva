@@ -1202,7 +1202,9 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     }
     if (!workspaceStaged &&
         workspaceFields.any(
-          (field) => utf8.encode(field.controller.text).length > 8192,
+          (field) =>
+              !field.removed &&
+              utf8.encode(field.controller.text).length > 8192,
         )) {
       setState(() => workspaceError = '内容过长，请缩短后重试');
       return;
@@ -1229,11 +1231,12 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                   'group': workspaceGroup,
                   'fields': [
                     for (final field in workspaceFields)
-                      {
-                        'name': field.name,
-                        'value': field.controller.text,
-                        'protected': field.protected ? true : null,
-                      },
+                      if (!field.removed)
+                        {
+                          'name': field.name,
+                          'value': field.controller.text,
+                          'protected': field.protected ? true : null,
+                        },
                   ],
                 }),
               })
@@ -1244,8 +1247,13 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                   for (final field in changed)
                     {
                       'name': field.name,
-                      'value': field.controller.text,
-                      'protected': field.isNew ? field.protected : null,
+                      'value': field.removed ? '' : field.controller.text,
+                      'protected': field.removed
+                          ? null
+                          : field.isNew
+                          ? field.protected
+                          : null,
+                      if (field.removed) 'remove': true,
                     },
                 ]),
               });

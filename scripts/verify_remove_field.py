@@ -50,6 +50,19 @@ def main():
                         xc_attachments(path,xml,auth,secret,work,expected_exports=2,
                                        expected_bytes={'shared.bin':bytes([0,1,255,7])})
                         snapshots.append({'phase':phase,'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),'keepass_exact_all_history_fields_binaries_and_resave':'passed','keepassxc_history_and_current_attachment_bytes':'passed'})
+                    batch=work/'batch-removed.kdbx'
+                    xml=xc_export(XC,batch,auth,secret)
+                    tree=ET.fromstring(xml)
+                    entry=next(g for g in tree.iter('Group') if g.findtext('Name')=='Nested 合成').find('Entry')
+                    current={item.findtext('Key'):item.findtext('Value') for item in entry.findall('String')}
+                    if current.get('UserName')!='batch-user' or 'Synthetic protected' in current:
+                        raise RuntimeError('Independent batch field edit differs')
+                    if len(entry.findall('History/Entry'))!=6:
+                        raise RuntimeError('Independent batch history count differs')
+                    xc_attachments(batch,xml,auth,secret,work,expected_exports=2,
+                                   expected_bytes={'shared.bin':bytes([0,1,255,7])})
+                    snapshots.append({'phase':'batch','sha256':hashlib.sha256(batch.read_bytes()).hexdigest(),
+                                      'keepassxc_current_fields_history_and_attachment_bytes':'passed'})
                     if (work/'input.kdbx').read_bytes()!=original:raise RuntimeError('Original source changed')
                     cases.append({'profile':profile,'credentials':mode,'source_unchanged':True,'snapshots':snapshots})
     print(json.dumps({'synthetic_only':True,'engine':engine,'case_count':len(cases),'storage_sigkill_points':faults,'cases':cases,'scope':'Formal Native/Swift protected and plain custom-field removal, exact revision, standard-field refusal, encrypted lock/recovery/save and history restoration; injected scope backend','limits':['Actual custom-field removal GUI/App Sandbox separate','SIGKILL uses this actual deletion candidate; physical power loss separate','KeePass independent resave normalizes standard-field protection defaults']}))

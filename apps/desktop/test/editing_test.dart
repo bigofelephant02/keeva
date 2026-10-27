@@ -46,6 +46,7 @@ class SyntheticCore {
   int fieldEdits = 0;
   Completer<Object?>? generationCompletion;
   bool entryRecycled = false, entryDeleted = false;
+  bool existingCustomField = false;
   Completer<Object?>? mutationCompletion;
   int mutations = 0;
   int creates = 0, unlocks = 0, creationChecks = 0;
@@ -403,6 +404,8 @@ class SyntheticCore {
           'fields': [
             {'name': 'Title', 'protected': false},
             {'name': 'Password', 'protected': true},
+            if (existingCustomField)
+              {'name': 'Synthetic custom', 'protected': true},
           ],
         });
       case 'field':
@@ -2248,6 +2251,46 @@ void main() {
       )['protected'],
       isTrue,
     );
+    expect(core.fieldEdits, 1);
+    expect(core.saves, 1);
+  });
+  testWidgets('workspace removes a custom field in one edit and save', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..existingCustomField = true;
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const Key('workspace-remove-Synthetic custom')),
+    );
+    await tester.tap(
+      find.byKey(const Key('workspace-remove-Synthetic custom')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('workspace-Synthetic custom')), findsNothing);
+    await tester.tap(
+      find.byKey(const Key('workspace-restore-Synthetic custom')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('workspace-Synthetic custom')), findsOneWidget);
+    await tester.tap(
+      find.byKey(const Key('workspace-remove-Synthetic custom')),
+    );
+    await tester.enterText(
+      find.byKey(const Key('workspace-Title')),
+      'Synthetic revised without custom',
+    );
+    await tester.tap(find.byKey(const Key('workspace-save')));
+    await tester.pumpAndSettle();
+    final edits = jsonDecode(core.editedFields!) as List;
+    expect(edits.length, 2);
+    expect(edits.firstWhere((field) => field['name'] == 'Synthetic custom'), {
+      'name': 'Synthetic custom',
+      'value': '',
+      'protected': null,
+      'remove': true,
+    });
     expect(core.fieldEdits, 1);
     expect(core.saves, 1);
   });
