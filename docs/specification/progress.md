@@ -2,6 +2,12 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：宽编辑草稿撤销/重做
+
+- 宽编辑工作区增加草稿快照历史：字段值、Protected 标记、新增/移除状态、目标分组和当前模板；最多保留 60 步。文本输入 350 ms 合并为一步，分组切换和字段增删立即入栈；撤销/重做按钮在标题栏，保存中或已暂存时禁用。切换模板、保存成功、取消/关闭会清理历史；模板切换本身作为新的历史起点，不跨模板回退。
+- `fvm flutter analyze --no-pub` 无问题，170 项 Widget 测试通过；新增测试验证文本修改的撤销/重做、分组修改与文本历史的先后顺序。macOS Release 构建通过，构建产物用后清理。
+- 仍缺附件、标签、TOTP 编辑、字段排序及模板切换的撤销；未做真实 GUI 键盘 `⌘Z`/`⇧⌘Z` 验收（当前只提供按钮），也未做跨客户端验证。C-06 保持未完成。
+
 ## 2026-10-27：条目编辑与分组移动合并为单次操作
 
 - Rust Core 增加 `stage_edit_in_group`/`edit_prepare_in_group`/`edit_prepare_recoverable_in_group`：目标组在 staging 前校验（存在、非回收站、非回收站条目移出），字段替换/删除后在同一 staged model 内 `move_to`，只追加一次历史快照；同组移动视为普通编辑。Native 增加 `kl_local_edit_in_group`，保留旧 `kl_local_edit` 的数组合同，C header 与 Swift `LocalWriteBinding` 同步。

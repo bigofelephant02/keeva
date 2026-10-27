@@ -2455,6 +2455,53 @@ void main() {
     expect(core.saves, 0);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+  testWidgets('workspace undo and redo restore text and group changes', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    core.groupItems.add({
+      'id': 'work',
+      'parent': 'root',
+      'name': 'Work',
+      'depth': 1,
+      'entries': 0,
+    });
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    String title() => tester
+        .widget<TextField>(find.byKey(const Key('workspace-Title')))
+        .controller!
+        .text;
+    expect(title(), 'Synthetic title');
+    await tester.enterText(
+      find.byKey(const Key('workspace-Title')),
+      'Synthetic first revision',
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(title(), 'Synthetic first revision');
+    await tester.tap(find.byKey(const Key('workspace-undo')));
+    await tester.pumpAndSettle();
+    expect(title(), 'Synthetic title');
+    await tester.tap(find.byKey(const Key('workspace-redo')));
+    await tester.pumpAndSettle();
+    expect(title(), 'Synthetic first revision');
+    await tester.tap(find.byKey(const Key('workspace-group')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('workspace-group-work')));
+    await tester.tap(find.byKey(const Key('workspace-group-apply')));
+    await tester.pumpAndSettle();
+    expect(find.text('Work'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('workspace-undo')));
+    await tester.pumpAndSettle();
+    expect(find.text('密码库根目录'), findsOneWidget);
+    expect(title(), 'Synthetic first revision');
+    await tester.tap(find.byKey(const Key('workspace-redo')));
+    await tester.pumpAndSettle();
+    expect(find.text('Work'), findsOneWidget);
+    expect(title(), 'Synthetic first revision');
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
   testWidgets('workspace adds a protected custom field in the same edit', (
     tester,
   ) async {

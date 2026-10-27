@@ -173,6 +173,10 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   Map<String, dynamic>? totp;
   Timer? totpTimer;
   int totpRemaining = 0, totpRequest = 0;
+  final List<_WorkspaceDraft> workspaceUndo = [];
+  final List<_WorkspaceDraft> workspaceRedo = [];
+  Timer? workspaceDraftTimer;
+  bool workspaceRestoring = false;
   final Map<String, String> revealed = {};
   @override
   void initState() {
@@ -1153,6 +1157,11 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     workspaceGroup = null;
     workspaceInitialGroup = null;
     workspaceError = null;
+    workspaceDraftTimer?.cancel();
+    workspaceDraftTimer = null;
+    workspaceUndo.clear();
+    workspaceRedo.clear();
+    workspaceRestoring = false;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       for (final field in retired) {
         field.dispose();
@@ -1213,6 +1222,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         workspaceGroup = selectedEntryGroup;
         workspaceInitialGroup = selectedEntryGroup;
         workspaceLoading = false;
+        _resetWorkspaceHistory();
       });
     } on PlatformException catch (e) {
       if (mounted && started == operation) {
@@ -1256,6 +1266,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       workspaceLoading = false;
       workspaceError = null;
       editing = true;
+      _resetWorkspaceHistory();
     });
   }
 
@@ -1308,6 +1319,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         field.dispose();
       }
     });
+    _resetWorkspaceHistory();
   }
 
   Future<void> chooseWorkspaceGroup() async {
@@ -1441,7 +1453,94 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     editorContext = null;
     if (accepted == true && mounted && started == operation && workspaceOpen) {
       setState(() => workspaceGroup = destination);
+      recordWorkspaceChange(immediate: true);
     }
+  }
+
+  _WorkspaceDraft _snapshotWorkspace() => _WorkspaceDraft(
+    fields: [
+      for (final field in workspaceFields)
+        _DraftFieldState(
+          name: field.name,
+          protected: field.protected,
+          value: field.controller.text,
+          removed: field.removed,
+          isNew: field.isNew,
+        ),
+    ],
+    group: workspaceGroup,
+    template: workspaceTemplate,
+  );
+
+  void _resetWorkspaceHistory() {
+    workspaceDraftTimer?.cancel();
+    workspaceDraftTimer = null;
+    workspaceUndo
+      ..clear()
+      ..add(_snapshotWorkspace());
+    workspaceRedo.clear();
+    workspaceRestoring = false;
+  }
+
+  void _pushWorkspaceDraft() {
+    if (!workspaceOpen || workspaceRestoring) return;
+    final draft = _snapshotWorkspace();
+    if (workspaceUndo.isNotEmpty && workspaceUndo.last.sameAs(draft)) return;
+    workspaceUndo.add(draft);
+    if (workspaceUndo.length > 60) workspaceUndo.removeAt(0);
+    workspaceRedo.clear();
+    if (mounted) setState(() {});
+  }
+
+  void recordWorkspaceChange({bool immediate = false}) {
+    if (!workspaceOpen || workspaceRestoring || workspaceSaving) return;
+    if (immediate) {
+      workspaceDraftTimer?.cancel();
+      workspaceDraftTimer = null;
+      _pushWorkspaceDraft();
+      return;
+    }
+    workspaceDraftTimer?.cancel();
+    workspaceDraftTimer = Timer(const Duration(milliseconds: 350), () {
+      if (mounted && workspaceOpen) _pushWorkspaceDraft();
+    });
+  }
+
+  void undoWorkspace() {
+    workspaceDraftTimer?.cancel();
+    _pushWorkspaceDraft();
+    if (workspaceUndo.length < 2) return;
+    workspaceRedo.add(workspaceUndo.removeLast());
+    _restoreWorkspaceDraft(workspaceUndo.last);
+  }
+
+  void redoWorkspace() {
+    if (workspaceRedo.isEmpty) return;
+    workspaceDraftTimer?.cancel();
+    final draft = workspaceRedo.removeLast();
+    workspaceUndo.add(draft);
+    _restoreWorkspaceDraft(draft);
+  }
+
+  void _restoreWorkspaceDraft(_WorkspaceDraft draft) {
+    final retired = workspaceFields;
+    workspaceRestoring = true;
+    setState(() {
+      workspaceFields = [
+        for (final field in draft.fields)
+          EntryDraftField(field.name, field.protected, field.value, isNew: field.isNew)
+            ..removed = field.removed,
+      ];
+      workspaceGroup = draft.group;
+      workspaceTemplate = draft.template;
+      workspaceError = null;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final field in retired) {
+        field.dispose();
+      }
+      workspaceRestoring = false;
+    });
   }
 
   Future<void> closeEntryWorkspace() async {
@@ -4065,16 +4164,19 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                         unawaited(saveEntryWorkspace()),
                                     onCancel: () =>
                                         unawaited(closeEntryWorkspace()),
-                                    onAddField: (name, protected) => setState(
-                                      () => workspaceFields.add(
-                                        EntryDraftField(
-                                          name,
-                                          protected,
-                                          '',
-                                          isNew: true,
+                                    onAddField: (name, protected) {
+                                      setState(
+                                        () => workspaceFields.add(
+                                          EntryDraftField(
+                                            name,
+                                            protected,
+                                            '',
+                                            isNew: true,
+                                          ),
                                         ),
-                                      ),
-                                    ),
+                                      );
+                                      recordWorkspaceChange(immediate: true);
+                                    },
                                     template: workspaceTemplate,
                                     onTemplateSelected: selectWorkspaceTemplate,
                                     generatePassword: generatePassword,
@@ -4094,6 +4196,11 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                               '当前分组',
                                     onChooseGroup: () =>
                                         unawaited(chooseWorkspaceGroup()),
+                                    canUndo: workspaceUndo.length > 1,
+                                    canRedo: workspaceRedo.isNotEmpty,
+                                    onUndo: undoWorkspace,
+                                    onRedo: redoWorkspace,
+                                    onDraftChanged: recordWorkspaceChange,
                                   );
                           }
                           final width = constraints.maxWidth;
@@ -4775,5 +4882,50 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         ),
       ),
     );
+  }
+}
+
+class _DraftFieldState {
+  const _DraftFieldState({
+    required this.name,
+    required this.protected,
+    required this.value,
+    required this.removed,
+    required this.isNew,
+  });
+  final String name;
+  final bool protected;
+  final String value;
+  final bool removed;
+  final bool isNew;
+
+  bool sameAs(_DraftFieldState other) =>
+      name == other.name &&
+      protected == other.protected &&
+      value == other.value &&
+      removed == other.removed &&
+      isNew == other.isNew;
+}
+
+class _WorkspaceDraft {
+  const _WorkspaceDraft({
+    required this.fields,
+    required this.group,
+    required this.template,
+  });
+  final List<_DraftFieldState> fields;
+  final String? group;
+  final EntryTemplate template;
+
+  bool sameAs(_WorkspaceDraft other) {
+    if (group != other.group ||
+        template != other.template ||
+        fields.length != other.fields.length) {
+      return false;
+    }
+    for (var index = 0; index < fields.length; index++) {
+      if (!fields[index].sameAs(other.fields[index])) return false;
+    }
+    return true;
   }
 }

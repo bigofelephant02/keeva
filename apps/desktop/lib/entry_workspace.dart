@@ -43,6 +43,11 @@ class EntryWorkspace extends StatefulWidget {
     required this.generatePassword,
     required this.groupName,
     required this.onChooseGroup,
+    required this.canUndo,
+    required this.canRedo,
+    required this.onUndo,
+    required this.onRedo,
+    required this.onDraftChanged,
   });
 
   final List<EntryDraftField> fields;
@@ -58,6 +63,11 @@ class EntryWorkspace extends StatefulWidget {
   final Future<String?> Function(Map<String, dynamic>) generatePassword;
   final String groupName;
   final VoidCallback onChooseGroup;
+  final bool canUndo;
+  final bool canRedo;
+  final VoidCallback onUndo;
+  final VoidCallback onRedo;
+  final VoidCallback onDraftChanged;
 
   @override
   State<EntryWorkspace> createState() => _EntryWorkspaceState();
@@ -122,7 +132,10 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
             TextButton(
               key: Key('workspace-restore-${field.name}'),
               onPressed: canChange
-                  ? () => setState(() => field.removed = false)
+                  ? () {
+                      setState(() => field.removed = false);
+                      widget.onDraftChanged();
+                    }
                   : null,
               child: const Text('撤销'),
             ),
@@ -135,7 +148,10 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
             key: Key('workspace-remove-${field.name}'),
             tooltip: '移除${label(field.name)}',
             onPressed: canChange
-                ? () => setState(() => field.removed = true)
+                ? () {
+                    setState(() => field.removed = true);
+                    widget.onDraftChanged();
+                  }
                 : null,
             icon: const Icon(Icons.remove_circle_outline),
           )
@@ -170,7 +186,10 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
             border: const OutlineInputBorder(),
             suffixIcon: field.protected ? const SizedBox(width: 48) : null,
           ),
-          onChanged: (_) => setState(() {}),
+          onChanged: (_) {
+            setState(() {});
+            widget.onDraftChanged();
+          },
         ),
         visibilityControl: field.protected
             ? IconButton(
@@ -286,6 +305,22 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                           widget.creating ? '新建条目' : '编辑条目',
                           style: Theme.of(context).textTheme.headlineSmall,
                         ),
+                      ),
+                      IconButton(
+                        key: const Key('workspace-undo'),
+                        tooltip: '撤销',
+                        onPressed: widget.canUndo && !widget.saving && !widget.staged
+                            ? widget.onUndo
+                            : null,
+                        icon: const Icon(Icons.undo, semanticLabel: '撤销'),
+                      ),
+                      IconButton(
+                        key: const Key('workspace-redo'),
+                        tooltip: '重做',
+                        onPressed: widget.canRedo && !widget.saving && !widget.staged
+                            ? widget.onRedo
+                            : null,
+                        icon: const Icon(Icons.redo, semanticLabel: '重做'),
                       ),
                       TextButton(
                         onPressed: widget.saving ? null : widget.onCancel,
