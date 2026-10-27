@@ -170,6 +170,9 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       selectionRequest = 0;
   Map<String, dynamic>? token;
   List<Map<String, dynamic>> entries = [], fields = [];
+  Map<String, dynamic>? totp;
+  Timer? totpTimer;
+  int totpRemaining = 0, totpRequest = 0;
   final Map<String, String> revealed = {};
   @override
   void initState() {
@@ -318,6 +321,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   void dispose() {
     timer?.cancel();
     searchTimer?.cancel();
+    totpTimer?.cancel();
     for (final timer in revealTimers.values) {
       timer.cancel();
     }
@@ -338,7 +342,10 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(synchronize());
+    if (state == AppLifecycleState.resumed) {
+      unawaited(synchronize());
+      if (totp != null) unawaited(loadTotp());
+    }
     if (state == AppLifecycleState.detached)
       unawaited(coreChannel.invokeMethod<void>('lock'));
   }
@@ -349,6 +356,11 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     }
     selectionRequest++;
     fieldRequests.clear();
+    totpTimer?.cancel();
+    totpTimer = null;
+    totp = null;
+    totpRemaining = 0;
+    totpRequest++;
     selected = null;
     selectedTitle = null;
     selectedUsername = null;
@@ -926,13 +938,18 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         return;
       final detail = jsonDecode(raw) as Map<String, dynamic>;
       if (detail['epoch'] != current['epoch']) return;
+      final loaded = (detail['fields'] as List).cast<Map<String, dynamic>>();
       setState(() {
-        fields = (detail['fields'] as List).cast<Map<String, dynamic>>();
+        fields = loaded;
         detailRevision = detail['revision'] as int?;
         final location = detail['location'] as Map?;
         selectedRecycled = location?['recycled'] == true;
         selectedEntryGroup = location?['group'] as String?;
       });
+      if (!selectedRecycled &&
+          loaded.any((field) => field['name'] == 'otp')) {
+        unawaited(loadTotp());
+      }
     } on PlatformException catch (e) {
       if (mounted && generation == operation && request == selectionRequest)
         setState(() => failure(e));
@@ -941,6 +958,66 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         setState(() {
           loadingDetail = false;
         });
+    }
+  }
+
+  Future<void> loadTotp() async {
+    final current = token, id = selected;
+    if (current == null || id == null) return;
+    final request = selectionRequest, generation = ++totpRequest;
+    try {
+      final raw = await coreChannel.invokeMethod<String>('totp', {
+        ...current,
+        'id': id,
+      });
+      if (!mounted ||
+          request != selectionRequest ||
+          generation != totpRequest ||
+          raw == null)
+        return;
+      final value = jsonDecode(raw) as Map<String, dynamic>;
+      if (value['epoch'] != current['epoch']) return;
+      setState(() {
+        totp = value;
+        totpRemaining = (value['expires_in'] as num?)?.toInt() ?? 0;
+      });
+      totpTimer?.cancel();
+      totpTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+        if (!mounted || totp == null || request != selectionRequest) {
+          timer.cancel();
+          return;
+        }
+        if (totpRemaining > 1) {
+          setState(() => totpRemaining--);
+        } else {
+          timer.cancel();
+          setState(() => totpRemaining = 0);
+          unawaited(loadTotp());
+        }
+      });
+    } on PlatformException {
+      // A missing or malformed otp field is an optional capability, not a page error.
+      if (mounted && request == selectionRequest && generation == totpRequest) {
+        setState(() {
+          totp = null;
+          totpRemaining = 0;
+        });
+      }
+    }
+  }
+
+  Future<void> copyTotp() async {
+    final code = totp?['code'] as String?;
+    if (code == null) return;
+    final copied = await protectedClipboard.copy(code);
+    if (!mounted) return;
+    if (copied) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('已复制验证码，将自动清除'),
+          duration: Duration(seconds: 2),
+        ),
+      );
     }
   }
 
@@ -3517,9 +3594,59 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
             const SizedBox(height: 8),
             const Text('查看的字段会在 30 秒后隐藏'),
             const SizedBox(height: 24),
+            if (totp != null && !selectedRecycled)
+              Padding(
+                key: const Key('totp-panel'),
+                padding: const EdgeInsets.only(bottom: 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          '验证码',
+                          style: Theme.of(context).textTheme.labelLarge,
+                        ),
+                        const Spacer(),
+                        IconButton(
+                          key: const Key('copy-totp'),
+                          tooltip: '复制验证码',
+                          onPressed: busy || editing ? null : copyTotp,
+                          icon: const Icon(
+                            Icons.copy_outlined,
+                            semanticLabel: '复制验证码',
+                          ),
+                        ),
+                      ],
+                    ),
+                    SelectableText(
+                      totp!['code'] as String,
+                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                        letterSpacing: 2,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      totpRemaining > 5
+                          ? '$totpRemaining 秒后更新'
+                          : totpRemaining > 0
+                          ? '$totpRemaining 秒后更新 · 即将更新'
+                          : '正在更新…',
+                      style: TextStyle(
+                        color: totpRemaining > 0 && totpRemaining <= 5
+                            ? Theme.of(context).colorScheme.error
+                            : Theme.of(context).colorScheme.outline,
+                      ),
+                    ),
+                    const Divider(),
+                  ],
+                ),
+              ),
             for (final field in fields)
-              if (defaultTargetPlatform != TargetPlatform.macOS ||
-                  field['name'] != 'Title')
+              if (field['name'] != 'otp' &&
+                  (defaultTargetPlatform != TargetPlatform.macOS ||
+                      field['name'] != 'Title'))
                 Padding(
                   padding: const EdgeInsets.only(bottom: 20),
                   child: Column(

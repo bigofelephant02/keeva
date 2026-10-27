@@ -59,6 +59,18 @@ uint32_t kl_entry_detail(uint64_t host, KlSessionToken token, const uint8_t *id,
 uint32_t kl_entry_field(uint64_t host, KlSessionToken token, const uint8_t *id,
     size_t id_len, const uint8_t *field, size_t field_len,
     uint8_t *buffer, size_t capacity, size_t *out_len);
+/* TOTP code for an entry's stored `otp` field, JSON {epoch,revision,code,digits,
+ * period,expires_in} <=1024 bytes. The URI, secret and label never leave Core.
+ * Supports standard otpauth://totp/ URI with SHA-1/SHA-256/SHA-512 and 6/8
+ * digits; HOTP/counter, missing fields and malformed URIs are refused. A zero
+ * unix_seconds uses the system clock; a nonzero value is for synthetic tests and
+ * must be supplied by a trusted caller. Unknown query parameters are ignored but
+ * the stored URI is never normalized or rewritten. Check epoch/revision and the
+ * UI selection before rendering; clear the displayed code on lock/revoke.
+ * Same buffer/zero-length-on-failure contract as kl_entry_field. */
+uint32_t kl_entry_totp(uint64_t host, KlSessionToken token, const uint8_t *id,
+    size_t id_len, uint64_t unix_seconds, uint8_t *buffer, size_t capacity,
+    size_t *out_len);
 /* Session-bound password generator, secret JSON {epoch,revision,value} <=1024
  * bytes. Length8..128, classes is a nonempty OR of flags below; unknown bits and
  * exclude_similar outside0/1 rejected. Every selected class appears. OS secure

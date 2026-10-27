@@ -790,6 +790,47 @@ pub unsafe extern "C" fn kl_entry_field(
     })
 }
 /// # Safety
+/// Same borrowed inputs/output contract as kl_entry_detail. The stored `otp`
+/// URI and secret never leave Core; output contains only the generated code and
+/// timing metadata. `unix_seconds == 0` uses the current system clock.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_entry_totp(
+    host_handle: u64,
+    token: KlSessionToken,
+    id: *const u8,
+    id_len: usize,
+    unix_seconds: u64,
+    buffer: *mut u8,
+    capacity: usize,
+    out_len: *mut usize,
+) -> u32 {
+    guard(|| unsafe {
+        json_output_limited(buffer, capacity, out_len, 1024, || {
+            let id = std::str::from_utf8(bytes(id, id_len, 256)?)
+                .map_err(|_| Status::InvalidArgument)?;
+            let timestamp = if unix_seconds == 0 {
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_err(|_| Status::Internal)?
+                    .as_secs()
+            } else {
+                unix_seconds
+            };
+            let value = host(host_handle)?
+                .entry_totp(
+                    SessionToken {
+                        handle: token.handle,
+                        epoch: token.epoch,
+                    },
+                    id,
+                    timestamp,
+                )
+                .map_err(Status::from)?;
+            serde_json::to_vec(&value).map_err(|_| Status::Internal)
+        })
+    })
+}
+/// # Safety
 /// Same borrowed inputs/output contract as kl_entry_detail; query <=4096 bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_entries_search(

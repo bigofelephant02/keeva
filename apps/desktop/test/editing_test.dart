@@ -47,6 +47,8 @@ class SyntheticCore {
   Completer<Object?>? generationCompletion;
   bool entryRecycled = false, entryDeleted = false;
   bool existingCustomField = false;
+  bool totpField = false;
+  int totpReads = 0;
   Completer<Object?>? mutationCompletion;
   int mutations = 0;
   int creates = 0, unlocks = 0, creationChecks = 0;
@@ -71,6 +73,10 @@ class SyntheticCore {
   Future<Object?> handle(MethodCall call) async {
     final args = (call.arguments as Map?) ?? {};
     switch (call.method) {
+      case 'clipboardContext':
+        return 'synthetic-clipboard';
+      case 'copyText':
+        return true;
       case 'prepareRecoveryCopy':
         recoveryPreparations++;
         expect(args['selection'], expectedSource);
@@ -404,9 +410,21 @@ class SyntheticCore {
           'fields': [
             {'name': 'Title', 'protected': false},
             {'name': 'Password', 'protected': true},
+            if (totpField) {'name': 'otp', 'protected': true},
             if (existingCustomField)
               {'name': 'Synthetic custom', 'protected': true},
           ],
+        });
+      case 'totp':
+        totpReads++;
+        expect((args['id'] as String).isNotEmpty, isTrue);
+        return jsonEncode({
+          'epoch': 1,
+          'revision': 0,
+          'code': '94287082',
+          'digits': 8,
+          'period': 30,
+          'expires_in': 12,
         });
       case 'field':
         return jsonEncode({
@@ -3225,6 +3243,27 @@ void main() {
       await tester.pumpAndSettle();
       expect(core.unlocks, 1);
       expect(find.text('late.kdbx'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'TOTP panel shows a generated code, countdown, copies, and clears on lock',
+    (tester) async {
+      final core = SyntheticCore()..totpField = true;
+      await prepare(tester, core);
+      expect(core.totpReads, greaterThanOrEqualTo(1));
+      expect(find.byKey(const Key('totp-panel')), findsOneWidget);
+      expect(find.text('94287082'), findsOneWidget);
+      expect(find.text('otp'), findsNothing);
+      expect(find.textContaining('12 秒后更新'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('copy-totp')));
+      await tester.pumpAndSettle();
+      expect(find.text('已复制验证码，将自动清除'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('lock')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('totp-panel')), findsNothing);
+      expect(find.text('94287082'), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );

@@ -87,7 +87,9 @@
 
 - [ ] **F-01** 密码生成器完成 CSPRNG、策略、草稿插入而非立即持久化的安全验收；现有生成器代码可复用。
 - [x] **F-02a** Rust 领域层实现 RFC 6238 TOTP：解析标准 `otpauth://totp/` URI、Base32 秘钥、SHA-1/SHA-256/SHA-512、6/8 位与 1–300 秒周期、倒计时秒数；RFC 官方向量逐条通过，HOTP/重复 secret/非法参数拒绝，秘钥使用 zeroizing 缓冲且 Debug 脱敏。证据：`crates/vault_domain/src/totp.rs`、`progress.md`。
-- [ ] **F-02** TOTP 覆盖 RFC 向量、6/8 位与算法、KeePassXC URI 往返及锁定撤销。领域计算已通过；仍缺 Native/Flutter 暴露、KeePassXC 实际 URI 计算往返、界面倒计时/复制与锁定撤销。
+- [x] **F-02b** 增加 session-bound `kl_entry_totp` ABI：只从条目 `otp` 字段内部读取并计算，响应仅含 code/digits/period/expires_in/epoch/revision；URI 与秘钥不出 Core，`unix_seconds=0` 用系统时钟，C header、Swift CoreBridge 与错误/零长度合同已更新。证据：`crates/vault_native/src/lib.rs`、`keeplune.h`、`CoreBridge.swift`。
+- [x] **F-02c** Flutter Inspector 显示 TOTP 验证码、倒计时与即将更新提示，复制走受保护剪贴板；详情不再把 `otp` 当普通字段展示，锁定/切换条目取消计时器并清除验证码。Widget 测试覆盖显示、复制与锁定清除。证据：`apps/desktop/lib/main.dart`、`editing_test.dart`。
+- [ ] **F-02** TOTP 覆盖 RFC 向量、6/8 位与算法、KeePassXC URI 往返及锁定撤销。领域计算、ABI 与界面切片已通过；仍缺真实 KeePassXC 创建 URI 后的 Native/界面端到端验证、KeePass 引擎计算对照与深色/文本缩放视觉验收。
 - [ ] **F-03** 独立设置窗口补齐通用、备份、快速解锁状态等 PRD 项，保存/重开及辅助功能实测。
 - [ ] **F-04** 仅在平台能力与安全门槛满足时接入生物识别；不满足时如实说明条件性功能状态。
 

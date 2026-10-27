@@ -677,6 +677,16 @@ final class CoreBridge {
         }
     }
 
+    private func totpJSON(_ token: KlSessionToken, id: String, unixSeconds: UInt64) throws -> String {
+        let id = Array(id.utf8)
+        return try id.withUnsafeBufferPointer { identity in
+            try self.json(capacity: 1024) {
+                kl_entry_totp(self.host, token, identity.baseAddress, identity.count,
+                              unixSeconds, $0, $1, $2)
+            }
+        }
+    }
+
     private func attachmentSessionIsCurrent(_ handle: UInt64, _ epoch: UInt64) -> Bool {
         var status = KlSessionStatus()
         return kl_session_status(host, handle, &status) == KL_OK && status.unlocked == 1 && status.epoch == epoch
@@ -941,6 +951,13 @@ final class CoreBridge {
                       let value = object["value"] as? String else { throw NativeWebsiteFailure.stale }
                 return WebsitePayload(url: try NativeWebsiteLink.parse(value), revision: revision)
             }
+        case "totp":
+            guard let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
+                  let id = args["id"] as? String, !id.isEmpty else {
+                result(FlutterError(code: "closed", message: "请先解锁密码库", details: nil)); return
+            }
+            let token = KlSessionToken(handle: handle, epoch: epoch)
+            work(result) { try self.totpJSON(token, id: id, unixSeconds: args["unixSeconds"] as? UInt64 ?? 0) }
         case "detail", "field", "copyField", "search", "groups", "groupPage", "history", "historyDetail", "historyField", "attachments":
             guard let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64 else {
                 result(FlutterError(code: "closed", message: "请先解锁密码库", details: nil)); return

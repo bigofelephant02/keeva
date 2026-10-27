@@ -43,7 +43,7 @@ impl std::fmt::Debug for TotpConfig {
 
 /// A generated code. `expires_in` is the number of whole seconds remaining in
 /// the current period, including the current second (1..=period).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Clone, PartialEq, Eq, Serialize)]
 pub struct TotpCode {
     pub code: String,
     pub digits: u8,

@@ -2,6 +2,12 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：TOTP Native 与 Inspector 切片
+
+- `vault_application` 新增 session-bound `entry_totp`：在同一 revision 快照内读取条目 `otp` 字段并解析，响应只含 code/digits/period/expires_in/epoch/revision；URI 和秘钥不进入响应，缺失/非法字段与锁定 token 均拒绝。Native 增加 `kl_entry_totp`（JSON <=1024 字节，URI/秘钥不出 Core，`unix_seconds=0` 用系统时钟），同步更新 C header 与 Swift `CoreBridge` 的 `totp` 通道。
+- Flutter Inspector 在存在 `otp` 字段且条目不在回收站时显示验证码、倒计时和“即将更新”提示；复制使用受保护剪贴板，`otp` 不再作为普通字段显示；切换条目、锁定、生命周期恢复会取消/重建计时器并清除旧码。`fvm flutter analyze --no-pub` 无问题，163 项 Widget 测试通过（含 TOTP 显示、复制、锁定清除）。`cargo test -p vault_application -p vault_domain`、`cargo test -p vault_native` 与 macOS Release 构建通过；`verify_foundation.py` 已在本轮 F-02 前后分别通过。
+- 仍缺真实 KeePassXC 创建 `otp` URI 后经 Native 计算并在实机界面核对的端到端证据，未做 KeePass 引擎计算对照；F-02 保持未完成。TOTP 面板的深色、高对比、文本缩放与 VoiceOver 实机验收也未完成。
+
 ## 2026-10-27：Rust 领域层 RFC 6238 TOTP
 
 - 新增 `vault_domain::totp`：严格解析 `otpauth://totp/` URI，支持 SHA-1/SHA-256/SHA-512、6/8 位、1–300 秒周期、百分号编码 label/参数和 Base32 秘钥（允许常见空格与 padding）；拒绝 HOTP/`counter`、HTTP、缺失或重复 secret、非法算法/位数/周期与非法 Base32。秘钥保存在 `Zeroizing` 缓冲，`Debug` 只显示 `[redacted]`，不引入日志。

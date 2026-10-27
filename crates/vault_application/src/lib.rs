@@ -20,6 +20,7 @@ pub mod events;
 pub mod password;
 pub mod source;
 pub mod storage;
+pub mod totp;
 
 use source::{ReadOnlySource, SourceReadTicket};
 use std::{

@@ -35,7 +35,7 @@ class ClipboardRelay {
     }
   }
 
-  Future<void> copy(String text) async {
+  Future<bool> copy(String text) async {
     final revision = _revision, context = _context;
     bool copied = false;
     try {
@@ -53,6 +53,7 @@ class ClipboardRelay {
       /* Report a task-level failure without serializing the value. */
     }
     if (!copied && revision == _revision) onFailure?.call();
+    return copied;
   }
 }
 
