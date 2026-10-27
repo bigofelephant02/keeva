@@ -86,7 +86,8 @@
 ### F — 工具与设置
 
 - [ ] **F-01** 密码生成器完成 CSPRNG、策略、草稿插入而非立即持久化的安全验收；现有生成器代码可复用。
-- [ ] **F-02** TOTP 覆盖 RFC 向量、6/8 位与算法、KeePassXC URI 往返及锁定撤销。
+- [x] **F-02a** Rust 领域层实现 RFC 6238 TOTP：解析标准 `otpauth://totp/` URI、Base32 秘钥、SHA-1/SHA-256/SHA-512、6/8 位与 1–300 秒周期、倒计时秒数；RFC 官方向量逐条通过，HOTP/重复 secret/非法参数拒绝，秘钥使用 zeroizing 缓冲且 Debug 脱敏。证据：`crates/vault_domain/src/totp.rs`、`progress.md`。
+- [ ] **F-02** TOTP 覆盖 RFC 向量、6/8 位与算法、KeePassXC URI 往返及锁定撤销。领域计算已通过；仍缺 Native/Flutter 暴露、KeePassXC 实际 URI 计算往返、界面倒计时/复制与锁定撤销。
 - [ ] **F-03** 独立设置窗口补齐通用、备份、快速解锁状态等 PRD 项，保存/重开及辅助功能实测。
 - [ ] **F-04** 仅在平台能力与安全门槛满足时接入生物识别；不满足时如实说明条件性功能状态。
 

@@ -1,6 +1,8 @@
 //! Transport-independent errors and deliberately limited UI projections.
 #![forbid(unsafe_code)]
 
+pub mod totp;
+
 /// Maximum UTF-8 bytes in an interactive field-value response. Stored fields
 /// may be larger; readers reject oversized values without truncating them.
 pub const MAX_INTERACTIVE_FIELD_BYTES: usize = 8192;

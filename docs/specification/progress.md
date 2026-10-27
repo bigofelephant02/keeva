@@ -2,6 +2,12 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：Rust 领域层 RFC 6238 TOTP
+
+- 新增 `vault_domain::totp`：严格解析 `otpauth://totp/` URI，支持 SHA-1/SHA-256/SHA-512、6/8 位、1–300 秒周期、百分号编码 label/参数和 Base32 秘钥（允许常见空格与 padding）；拒绝 HOTP/`counter`、HTTP、缺失或重复 secret、非法算法/位数/周期与非法 Base32。秘钥保存在 `Zeroizing` 缓冲，`Debug` 只显示 `[redacted]`，不引入日志。
+- `code_at(unix_seconds)` 返回当前验证码、位数、周期和剩余整数秒（`1..=period`）；RFC 6238 的 6 组官方时间点 × 3 种算法全部精确通过，6 位取模与周期边界/倒计时另有定向测试。解析器未知查询参数忽略以保留前向兼容，但不会改写源 URI。
+- 新增 `hmac 0.13`、`sha1 0.11`、`sha2 0.11` 直接依赖并更新 `Cargo.lock`。`cargo test --workspace --locked`、`cargo clippy -p vault_domain --all-targets -- -D warnings` 通过。该切片只有领域计算，尚无 Native/Flutter 暴露、KeePassXC 实际 URI 计算往返、界面倒计时/复制或锁定撤销；F-02 仍未完成。
+
 ## 2026-10-27：macOS 紧凑欢迎窗口与状态驱动布局
 
 - 欢迎/解锁状态改用原生紧凑窗口：启动即 520×620 logical px，最小 440×520，隐藏 Toolbar；解锁后恢复标准 1120×760 与 700×600 最小尺寸并显示 Toolbar。紧凑窗口尺寸不写入 `KeepluneMainWindow` autosave，锁定不会覆盖用户偏好的三栏窗口几何；解锁时优先恢复已保存的标准 frame，异常或过窄时回退默认尺寸。判定使用 Rust 会话状态 `representedVaultName`，不新增 Flutter 状态通道。
