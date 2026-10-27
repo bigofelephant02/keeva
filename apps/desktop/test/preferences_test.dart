@@ -17,6 +17,7 @@ class PreferencesBackend {
     'backupLimit': 12,
   };
   bool fail = false;
+  bool restoreConflict = false;
   String? vaultName;
   int writes = 0;
   Completer<Object?>? pending;
@@ -49,6 +50,9 @@ class PreferencesBackend {
       case 'backupVerify':
         return jsonEncode({'name': 'Synthetic backup', 'total': 2});
       case 'backupRestore':
+        if (restoreConflict) {
+          throw PlatformException(code: 'core_10', message: '文件状态已改变');
+        }
         return {
           'name': 'restored.kdbx',
           'selection': 'restored-source',
@@ -359,6 +363,32 @@ void main() {
     expect(find.text('备份已恢复，请使用该备份密码解锁'), findsOneWidget);
     expect(find.byKey(const Key('unlock')), findsOneWidget);
     expect(find.byKey(const Key('password')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('restore conflict keeps the current vault and explains recovery', (
+    tester,
+  ) async {
+    final backend = PreferencesBackend()..restoreConflict = true;
+    await setup(tester, backend);
+    unawaited(native('backupListRequested'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('每日自动'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('backup-password')),
+      'synthetic-backup-password',
+    );
+    await tester.tap(find.byKey(const Key('backup-verify')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('backup-restore')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('backup-restore-confirm')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('backup-restore-error')), findsOneWidget);
+    expect(find.textContaining('文件已改变'), findsOneWidget);
+    await tester.tap(find.text('关闭').last);
+    await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

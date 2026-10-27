@@ -735,11 +735,17 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       );
     } on PlatformException catch (e) {
       if (!mounted) return;
+      final changed = e.code == 'core_10';
       await showDialog<void>(
         context: context,
         builder: (dialog) => AlertDialog(
-          title: const Text('无法恢复备份'),
-          content: Text(e.message ?? '备份写入失败，当前密码库未被替换'),
+          key: const Key('backup-restore-error'),
+          title: Text(changed ? '密码库文件已改变' : '无法恢复备份'),
+          content: Text(
+            changed
+                ? '当前密码库在恢复前被其他程序修改，未执行替换。请重新打开并确认当前文件后再恢复。'
+                : e.message ?? '备份写入失败，当前密码库未被替换',
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialog),

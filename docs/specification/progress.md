@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：恢复冲突提示
+
+- Flutter 恢复流程识别 Native `core_10`：显示“密码库文件已改变”，说明未执行替换，保留当前视图；其他失败仍显示写入失败。Native provider 的 expected-version commit 已由 authorized storage 故障测试覆盖；Widget 测试 mock Conflict 覆盖取消/提示路径。
+- `fvm flutter analyze` 无问题，180 项 Flutter 测试通过。真实外部客户端在观察与提交间改写、ENOSPC、GUI 自动重开与 Sandbox 仍未实测。
+
 ## 2026-10-27：备份列表文件大小
 
 - `BackupWorkspace::snapshot_size` 校验规范文件名/普通文件/≤32 MiB，`kl_backup_list` 返回 `bytes`；Flutter 备份列表显示“每日自动/高风险 · 2.0 KB · 文件名”。ABI 测试断言 bytes 等于实际密文长度；Widget 测试覆盖大小文本。

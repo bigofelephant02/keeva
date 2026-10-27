@@ -107,7 +107,8 @@
 - [x] **E-01l** 恢复失败矩阵（密码/损坏）：`verify_restore.py` 增加 wrong-password、corrupt-backup 模式；两者均拒绝恢复、当前 `rust.kdbx` 字节不变、不会创建恢复前高风险快照；正常模式仍通过 KeePassXC 重开并保留快照。证据：`restore_smoke.swift`、`verify_restore.py`。
 - [x] **E-01m** 恢复写入失败矩阵：新增 read-only-vault 模式，在替换前把当前目录设为不可写；恢复被拒绝、当前文件字节不变，且替换前高风险快照保留。与 wrong-password/corrupt-backup 组成 4/4 故障矩阵。证据：`restore_smoke.swift`、`verify_restore.py`。
 - [x] **E-01n** 备份信息 UI：`kl_backup_list` 增加文件字节数（`BackupWorkspace::snapshot_size`，≤32 MiB/合法名校验）；Flutter 列表显示“每日自动/高风险 · 2.0 KB · 文件名”。ABI/Flutter 测试覆盖大小字段。证据：`backup.rs`、`lib.rs`、`preferences_test.dart`。
-- [ ] **E-01** 自动备份新库默认开启、最多 12 份；每日常规快照与高风险操作前快照、按时间分层轮换；手动备份不参与轮换。策略、存储、每日/高风险接线、设置、浏览、只读校验、恢复实现、Native 验证、自动重开、故障矩阵与备份信息已完成；外部冲突、真实 ENOSPC、真实 GUI 自动重开与 Sandbox 仍缺。
+- [x] **E-01o** 恢复冲突 UI：Native provider 以观测版本为 expected，外部改变返回 Conflict；Flutter 将 `core_10` 映射为“密码库文件已改变，未执行替换”，保留当前视图。Widget 测试 mock `core_10` 覆盖提示与当前库不被清空。外部客户端真实注入仍缺。证据：`main.dart`、`preferences_test.dart`。
+- [ ] **E-01** 自动备份新库默认开启、最多 12 份；每日常规快照与高风险操作前快照、按时间分层轮换；手动备份不参与轮换。策略、存储、每日/高风险接线、设置、浏览、只读校验、恢复实现、Native 验证、自动重开、故障矩阵、备份信息与冲突 UI 已完成；真实外部冲突注入、真实 ENOSPC、GUI 自动重开与 Sandbox 仍缺。
 - [ ] **E-02** 历史快照以对应主密码校验，恢复前保护当前文件，恢复后可重开；合成故障注入与 KeePassXC 独立核对。
 - [ ] **E-03** 外部文件修改检测与用户可理解的冲突恢复流程；禁止静默覆盖，覆盖 FILE-01/02 的故障矩阵。
 
