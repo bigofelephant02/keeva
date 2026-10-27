@@ -29,7 +29,7 @@
 
 ## 2026-10-27：错误提示 live region（B-06i）
 
-- 工作区保存错误与主窗口 MaterialBanner 加入 `Semantics(liveRegion: true)`，让读屏在错误出现时可主动播报；195 项 Flutter 测试通过。未实际启动 VoiceOver 验证播报，B-06 不勾选。
+- 工作区保存错误与主窗口 MaterialBanner 加入 `Semantics(liveRegion: true)`，让读屏在错误出现时可主动播报；Widget 断言 `isLiveRegion` 标志，200 项 Flutter 测试通过。尝试启动 VoiceOver 时被 Quickstart/自动化权限阻塞，未实际验证播报，B-06 不勾选。
 
 ## 2026-10-27：设置保存/冷启动重开实机（F-03c）
 

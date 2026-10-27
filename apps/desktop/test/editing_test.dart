@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/main.dart';
 
@@ -4155,5 +4156,23 @@ void main() {
     expect(find.text('标签：GroupTag'), findsOneWidget);
     expect(find.text('Synthetic title'), findsWidgets);
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('workspace validation error is a live region', (tester) async {
+    final handle = tester.ensureSemantics();
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('workspace-Title')), '');
+    await tester.tap(find.byKey(const Key('workspace-save')));
+    await tester.pumpAndSettle();
+    final node = tester.getSemantics(find.text('请输入标题'));
+    expect(
+      node.getSemanticsData().hasFlag(SemanticsFlag.isLiveRegion),
+      isTrue,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    handle.dispose();
   });
 }
