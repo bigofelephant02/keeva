@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：历史撤销实机（C-07e）
+
+- 隔离 Release 执行历史恢复→保存→再次恢复上一版本→保存；截图无可见布局变化，但 KeePassXC 导出确认最终条目全部字段值与原始库一致（Title/Notes/Password/自定义字段），历史版本计数按预期增长。C-07 的成功/失败/浏览/恢复/撤销实机证据齐备；点击由隔离自动化触发，不是人工操作。
+- C 阶段实现项收口；真实人工 GUI、App Sandbox、VoiceOver 与 P0 证据仍归 G。
+
 ## 2026-10-27：历史恢复实机（C-07d）
 
 - 隔离 Release 打开富历史库，历史对话框自动选择版本并确认恢复、保存；截图 `target/c07-history-saved.png` 显示恢复版本字段且无未保存标记。发现恢复/附件刷新后 `selectEntry({'id'})` 丢失摘要，统一改为 `selectRefreshedEntry`，Widget 历史测试新增详情标题断言。195 项 Flutter 测试、macOS Release 构建通过。
