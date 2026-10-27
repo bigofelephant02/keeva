@@ -2,6 +2,13 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：macOS 紧凑欢迎窗口与状态驱动布局
+
+- 欢迎/解锁状态改用原生紧凑窗口：启动即 520×620 logical px，最小 440×520，隐藏 Toolbar；解锁后恢复标准 1120×760 与 700×600 最小尺寸并显示 Toolbar。紧凑窗口尺寸不写入 `KeepluneMainWindow` autosave，锁定不会覆盖用户偏好的三栏窗口几何；解锁时优先恢复已保存的标准 frame，异常或过窄时回退默认尺寸。判定使用 Rust 会话状态 `representedVaultName`，不新增 Flutter 状态通道。
+- `fvm flutter analyze --no-pub` 无问题，全套 162 项 Widget 测试通过；macOS Release 构建与签名通过。实际启动构建产物后用 CGWindowList 测得窗口 520×652（含标题栏）；截图 `target/compact-welcome.png` 确认深蓝图标、居中欢迎内容、标准交通灯与标题栏，Toolbar 未显示。界面验证后已正常终止应用、注销并删除构建 `.app`，未接触正式应用或用户密码库。
+- 另用隔离构建把 `representedVaultName` 注入合成名称，走同一 `applyWindowLayout`/timer 路径：标准状态实测 1120 宽，撤回后回到 520×620，进程全程存活。此前四次 `SetupRenderPass` 崩溃报告均来自旧的窗口切换尝试；本轮最小实现下启动、纯 resize、Toolbar 显隐和状态切换均未复现崩溃，但未改动 Flutter engine，不能据此宣称 Impeller 崩溃已从根因修复。
+- 仍缺真实合成库解锁/锁定后的 Flutter 内容截图、重复缩放与全屏/多显示器、深色/高对比/文本缩放验收；B-05 保持未完成。本机无辅助功能授权，无法自动输入主密码，后续实机验收需用户在场或授予权限。
+
 ## 2026-10-27：KeePassXC 来源富内容库的产品编辑保留
 
 - 新增 `verify_keepassxc_edit_preservation.py`：KeePassXC 2.7.12 将 Rust 合成富 XML 独立导入为 KDBX 4.1（含 `otp` URI、条目/分组标签、Protected 自定义字段、自定义图标、删除对象、共享附件与历史）；随后用 `vault_storage` 的 staged-field 产品路径修改目标条目的 Title/UserName/Password/URL/Notes/自定义字段，加密写出新文件。KeePassXC 重新认证并导出后，TOTP URI（含所属条目 UUID）、条目/分组标签、Protected 值与 `ProtectInMemory`、密码保护位、自定义图标、删除对象、当前附件字节和历史数量/顺序全部保持；六个字段为预期新值，语义比较无多余差异。Rust 有界读取再开输出、原源文件字节不变。

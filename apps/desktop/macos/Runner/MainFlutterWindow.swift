@@ -18,6 +18,32 @@ class MainFlutterWindow: NSWindow, NSToolbarDelegate, NSToolbarItemValidation {
   }
   private var presentationTimer: Timer?
   deinit { presentationTimer?.invalidate() }
+  private let compactContentSize = NSSize(width: 520, height: 620)
+  private let compactMinimumSize = NSSize(width: 440, height: 520)
+  private let standardContentSize = NSSize(width: 1120, height: 760)
+  private let standardMinimumSize = NSSize(width: 700, height: 600)
+  private var compactLayout: Bool?
+  func applyWindowLayout(compact: Bool, initial: Bool = false) {
+    guard compactLayout != compact || initial else { return }
+    compactLayout = compact
+    if compact {
+      // Keep the compact frame out of the main-window autosave so locking a
+      // vault does not destroy the user's preferred three-column geometry.
+      setFrameAutosaveName("")
+      contentMinSize = compactMinimumSize
+      toolbar?.isVisible = false
+      setContentSize(compactContentSize)
+      if initial { center() }
+    } else {
+      contentMinSize = standardMinimumSize
+      toolbar?.isVisible = true
+      let restored = setFrameUsingName("KeepluneMainWindow")
+      if !restored || contentLayoutRect.width < 820 || contentLayoutRect.height < 600 {
+        setContentSize(standardContentSize)
+      }
+      setFrameAutosaveName("KeepluneMainWindow")
+    }
+  }
   private func updateDocumentPresentation() {
     let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Keeplune"
     let desiredTitle = core?.representedVaultName ?? appName
@@ -26,6 +52,7 @@ class MainFlutterWindow: NSWindow, NSToolbarDelegate, NSToolbarItemValidation {
     if title != desiredTitle { title = desiredTitle }
     let dirty = core?.hasDirtyEdits ?? false
     if isDocumentEdited != dirty { isDocumentEdited = dirty }
+    applyWindowLayout(compact: core?.representedVaultName == nil)
     toolbar?.validateVisibleItems()
   }
   var canUseCommands: Bool { core?.canUseCommands ?? false }
@@ -120,18 +147,13 @@ class MainFlutterWindow: NSWindow, NSToolbarDelegate, NSToolbarItemValidation {
     secureInputs = inputs
     flutterViewController.registrar(forPlugin: "KeepluneSecureInput").register(inputs, withId: "dev.keeplune/secure-input")
     core = CoreBridge(messenger: messenger, revokeInputs: { [weak inputs] in inputs?.revokeAll() })
-    contentMinSize = NSSize(width: 700, height: 600)
-    if !setFrameUsingName("KeepluneMainWindow") { setContentSize(NSSize(width: 1120, height: 760)) }
-    if let content = contentView?.frame.size, content.width < 900 || content.height < 640 {
-      setContentSize(NSSize(width: max(content.width, 700), height: max(content.height, 600)))
-    }
-    setFrameAutosaveName("KeepluneMainWindow")
     let nativeToolbar = NSToolbar(identifier: "dev.keeplune.main")
     nativeToolbar.delegate = self
     nativeToolbar.displayMode = .iconOnly
     nativeToolbar.allowsUserCustomization = false
     toolbarStyle = .unified
     toolbar = nativeToolbar
+    applyWindowLayout(compact: true, initial: true)
     let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.updateDocumentPresentation() }
     RunLoop.main.add(timer, forMode: .common); presentationTimer = timer
     updateDocumentPresentation()
