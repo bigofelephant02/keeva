@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-28：A-05b 后全量验证
+
+- `verify_release.py --full` 再次通过：fmt、workspace tests、Flutter 202 项、证据索引、clippy all-features、Foundation。结果写 `target/release-verification.json`，无新的门禁失败。
+- A-05 仍为 FRB 架构差距，不勾选。
+
 ## 2026-10-28：类型化解锁/编辑态（A-05b）
 
 - 新增 `BridgeUnlockState`/`BridgeEditingState`，解锁和 `refreshEditingState` 使用严格解析；畸形结果拒绝。测试 fake 补充 selection/editable 字段。202 项 Flutter 测试通过。仍非 FRB，A-05 不勾选。
