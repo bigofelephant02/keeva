@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：批量标签事务（D-04c）
+
+- Batch 增加 `add_tags`：保留既有标签、逐条目校验 1–64 个唯一标签、每项 ≤128 字节，追加条目历史并执行历史上限；Flutter 批量栏“标签”对话框发送单个 batch。`verify_batch.py` recycle/move/tags 3/3，KeePassXC 重开确认两条目都含 alpha/beta；185 项 Flutter 测试、clippy all-features、macOS Release 构建通过。
+- D-04 收口；批量选择仅当前页，真实 GUI/Sandbox 归 G-02。
+
 ## 2026-10-27：批量移动事务（D-04b）
 
 - Batch 扩展 move_entry/move_group：先验证源/目标存在且目标未回收，在单克隆内移动，最后一次性 publish/save；失败丢弃克隆。Flutter 批量栏增加“移动”与目标分组对话框，发送单个 batch。`verify_batch.py` recycle/move 2/2，KeePassXC 重开确认两条目同目标；184 项 Flutter 测试、clippy all-features 通过。

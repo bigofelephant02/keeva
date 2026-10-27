@@ -1223,6 +1223,71 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     );
   }
 
+  Future<void> batchAddTags() async {
+    if (batchIDs.isEmpty) return;
+    final controller = TextEditingController();
+    String? tagError;
+    final tags = await showDialog<List<String>>(
+      context: context,
+      builder: (dialog) => StatefulBuilder(
+        builder: (dialog, update) => AlertDialog(
+          key: const Key('batch-tags-dialog'),
+          title: Text('为 ${batchIDs.length} 个条目添加标签'),
+          content: TextField(
+            key: const Key('batch-tags'),
+            controller: controller,
+            autofocus: true,
+            enableIMEPersonalizedLearning: false,
+            decoration: InputDecoration(
+              labelText: '标签，用逗号分隔',
+              errorText: tagError,
+              border: const OutlineInputBorder(),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              key: const Key('batch-tags-confirm'),
+              onPressed: () {
+                final values = controller.text
+                    .split(RegExp(r'[,，]'))
+                    .map((value) => value.trim())
+                    .where((value) => value.isNotEmpty)
+                    .toList();
+                final unique = values.toSet();
+                if (unique.isEmpty ||
+                    unique.length > 64 ||
+                    unique.any(
+                      (value) =>
+                          utf8.encode(value).length > 128 ||
+                          value.contains(';') ||
+                          value.codeUnits.any((unit) => unit < 32 || unit == 127),
+                    )) {
+                  update(() => tagError = '请输入 1–64 个有效标签，单个不超过 128 字节');
+                  return;
+                }
+                Navigator.pop(dialog, unique.toList());
+              },
+              child: const Text('添加'),
+            ),
+          ],
+        ),
+      ),
+    );
+    Future<void>.delayed(const Duration(milliseconds: 400), controller.dispose);
+    if (!mounted || tags == null || tags.isEmpty) return;
+    final ids = batchIDs.toList();
+    await batchMutate(
+      [
+        for (final id in ids) {'kind': 'add_tags', 'id': id, 'tags': tags},
+      ],
+      '已为 ${ids.length} 个条目添加标签，保存后生效',
+    );
+  }
+
   Future<void> loadFavorites() async {
     if (token == null) return;
     try {
@@ -5186,22 +5251,43 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                 Text('已选 ${batchIDs.length}'),
                                                 const Spacer(),
                                                 if (!recycledGroup)
-                                                  TextButton(
+                                                  IconButton(
                                                     key: const Key(
                                                       'batch-move',
                                                     ),
+                                                    tooltip: '移动所选条目',
                                                     onPressed:
                                                         batchIDs.isEmpty ||
                                                             busy
                                                         ? null
                                                         : batchMove,
-                                                    child: const Text('移动'),
+                                                    icon: const Icon(
+                                                      Icons.drive_file_move_outlined,
+                                                    ),
                                                   ),
-                                                TextButton(
+                                                IconButton(
+                                                  key: const Key(
+                                                    'batch-tags',
+                                                  ),
+                                                  tooltip: '添加标签',
+                                                  onPressed:
+                                                      batchIDs.isEmpty ||
+                                                          busy
+                                                      ? null
+                                                      : batchAddTags,
+                                                  icon: const Icon(
+                                                    Icons.label_outline,
+                                                  ),
+                                                ),
+                                                IconButton(
                                                   key: const Key(
                                                     'batch-recycle',
                                                   ),
-                                                  onPressed: batchIDs.isEmpty ||
+                                                  tooltip: recycledGroup
+                                                      ? '恢复所选条目'
+                                                      : '移入回收站',
+                                                  onPressed:
+                                                      batchIDs.isEmpty ||
                                                           busy
                                                       ? null
                                                       : () => batchRecycle(
@@ -5209,13 +5295,16 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                               ? 'restore_entry'
                                                               : 'trash_entry',
                                                         ),
-                                                  child: Text(
+                                                  icon: Icon(
                                                     recycledGroup
-                                                        ? '恢复'
-                                                        : '移入回收站',
+                                                        ? Icons.restore_outlined
+                                                        : Icons.delete_outline,
                                                   ),
                                                 ),
                                                 TextButton(
+                                                  key: const Key(
+                                                    'batch-cancel',
+                                                  ),
                                                   onPressed: busy
                                                       ? null
                                                       : () => setState(() {

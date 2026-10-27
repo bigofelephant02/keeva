@@ -3836,4 +3836,38 @@ void main() {
     );
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('batch tags send one add_tags mutation for chosen entries', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    core.created.addAll([
+      {'id': 'batch-one', 'title': 'Batch one', 'username': 'u1'},
+      {'id': 'batch-two', 'title': 'Batch two', 'username': 'u2'},
+    ]);
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('batch-select-toggle')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('batch-check-synthetic-id')));
+    await tester.tap(find.byKey(const Key('batch-check-batch-one')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('batch-tags')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('batch-tags')),
+      'alpha, beta',
+    );
+    await tester.tap(find.byKey(const Key('batch-tags-confirm')));
+    await tester.pumpAndSettle();
+    expect(core.batchOperations.length, 2);
+    expect(
+      core.batchOperations.every(
+        (operation) =>
+            operation['kind'] == 'add_tags' &&
+            (operation['tags'] as List).join(',') == 'alpha,beta',
+      ),
+      isTrue,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }

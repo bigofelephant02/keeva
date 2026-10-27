@@ -55,7 +55,7 @@ private func json(_ host: UInt64, _ token: KlSessionToken, _ call: (UnsafeMutabl
         let ids = entries.prefix(2).compactMap { $0["id"] as? String }
         try check(ids.count == 2)
         let mode = CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : "recycle"
-        try check(["recycle", "move"].contains(mode))
+        try check(["recycle", "move", "tags"].contains(mode))
         if mode == "move" {
             try binding.mutate(try JSONSerialization.data(withJSONObject: [
                 "kind": "create_group", "parent": NSNull(), "name": "BATCH_DEST",
@@ -64,7 +64,9 @@ private func json(_ host: UInt64, _ token: KlSessionToken, _ call: (UnsafeMutabl
         let groups = try json(host, token) { kl_groups_page(host, token, 0, 100, $0, $1, $2) }
         guard let allGroups = groups["groups"] as? [[String: Any]] else { throw Failed.invariant(#line) }
         let operations: [[String: Any]]
-        if mode == "move" {
+        if mode == "tags" {
+            operations = ids.map { ["kind": "add_tags", "id": $0, "tags": ["alpha", "beta"]] }
+        } else if mode == "move" {
             guard let destination = allGroups.first(where: { $0["name"] as? String == "BATCH_DEST" })?["id"] as? String else {
                 throw Failed.invariant(#line)
             }
@@ -74,25 +76,27 @@ private func json(_ host: UInt64, _ token: KlSessionToken, _ call: (UnsafeMutabl
         }
         let input = try JSONSerialization.data(withJSONObject: ["kind": "batch", "operations": operations])
         try binding.mutate(input)
-        let groupsAfter = try json(host, token) { kl_groups_page(host, token, 0, 100, $0, $1, $2) }
-        guard let projected = groupsAfter["groups"] as? [[String: Any]] else { throw Failed.invariant(#line) }
-        let targetID: String?
-        if mode == "move" {
-            targetID = projected.first(where: { $0["name"] as? String == "BATCH_DEST" })?["id"] as? String
-        } else {
-            targetID = projected.first(where: { $0["recycle_bin"] as? Bool == true })?["id"] as? String
+        if mode != "tags" {
+            let groupsAfter = try json(host, token) { kl_groups_page(host, token, 0, 100, $0, $1, $2) }
+            guard let projected = groupsAfter["groups"] as? [[String: Any]] else { throw Failed.invariant(#line) }
+            let targetID: String?
+            if mode == "move" {
+                targetID = projected.first(where: { $0["name"] as? String == "BATCH_DEST" })?["id"] as? String
+            } else {
+                targetID = projected.first(where: { $0["recycle_bin"] as? Bool == true })?["id"] as? String
+            }
+            guard let targetID else { throw Failed.invariant(#line) }
+            let targetBytes = Array(targetID.utf8)
+            var pageBuffer = [UInt8](repeating: 0, count: 2 * 1024 * 1024)
+            var pageLength = 0
+            let pageStatus = targetBytes.withUnsafeBufferPointer { group in
+                kl_group_entries_page(host, token, group.baseAddress, group.count, 0, 100,
+                                      &pageBuffer, pageBuffer.count, &pageLength)
+            }
+            try check(pageStatus == KL_OK)
+            let page2 = try JSONSerialization.jsonObject(with: Data(pageBuffer.prefix(pageLength))) as? [String: Any]
+            try check(page2?["total"] as? Int == 2)
         }
-        guard let targetID else { throw Failed.invariant(#line) }
-        let targetBytes = Array(targetID.utf8)
-        var pageBuffer = [UInt8](repeating: 0, count: 2 * 1024 * 1024)
-        var pageLength = 0
-        let pageStatus = targetBytes.withUnsafeBufferPointer { group in
-            kl_group_entries_page(host, token, group.baseAddress, group.count, 0, 100,
-                                  &pageBuffer, pageBuffer.count, &pageLength)
-        }
-        try check(pageStatus == KL_OK)
-        let page2 = try JSONSerialization.jsonObject(with: Data(pageBuffer.prefix(pageLength))) as? [String: Any]
-        try check(page2?["total"] as? Int == 2)
         try binding.save()
         print("PASS: one batch command applied to two entries and published one save")
     }

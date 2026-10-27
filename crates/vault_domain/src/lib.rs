@@ -237,7 +237,12 @@ pub enum VaultMutation<'a> {
         fields: &'a [FieldEdit],
         tags: &'a [String],
     },
-    /// Recycle operations applied to one cloned document and published once.
+    /// Add tags to an existing entry, preserving existing tags.
+    AddTags {
+        id: &'a str,
+        tags: &'a [String],
+    },
+    /// Recycle/move/tag operations applied to one cloned document and published once.
     /// Only existing entries/groups; nesting is rejected.
     Batch {
         operations: &'a [VaultMutation<'a>],

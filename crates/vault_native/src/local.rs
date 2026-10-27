@@ -507,6 +507,10 @@ enum MutationInput {
         #[serde(default)]
         tags: Vec<String>,
     },
+    AddTags {
+        id: String,
+        tags: Vec<String>,
+    },
     Batch {
         operations: Vec<MutationInput>,
     },
@@ -601,12 +605,21 @@ pub unsafe extern "C" fn kl_local_mutate(
                         }
                         vault_domain::VaultMutation::MoveGroup { id, parent }
                     }
+                    MutationInput::AddTags { id, tags } => {
+                        if !seen.insert(id) {
+                            return Err(Status::InvalidArgument);
+                        }
+                        vault_domain::VaultMutation::AddTags { id, tags }
+                    }
                     _ => return Err(Status::InvalidArgument),
                 };
                 batch.push(mutation);
             }
         }
         let mutation = match &input {
+            MutationInput::AddTags { id, tags } => {
+                vault_domain::VaultMutation::AddTags { id, tags }
+            }
             MutationInput::Batch { .. } => vault_domain::VaultMutation::Batch {
                 operations: &batch,
             },

@@ -30,7 +30,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="keeplune-batch-") as temporary:
         base = Path(temporary)
         cases = []
-        for mode in ["recycle", "move"]:
+        for mode in ["recycle", "move", "tags"]:
             work = base / mode
             work.mkdir()
             (work / ".keeplune-interop-fixture").write_bytes(b"synthetic-only-v1\n")
@@ -38,10 +38,15 @@ def main():
             checked([str(binary), str(work), mode])
             xml = xc_checked([XC, "export", str(work / "rust.kdbx")], secret=b"fixture-only\n").stdout
             root = ET.fromstring(xml)
-            entries = root.findall(".//Entry")
+            entries = [entry for group in root.findall(".//Group") for entry in group.findall("Entry")]
             if len(entries) != 2:
-                raise RuntimeError("batch changed entry cardinality")
-            if mode == "recycle":
+                raise RuntimeError(f"batch changed entry cardinality: {len(entries)}")
+            if mode == "tags":
+                for entry in entries:
+                    tags = (entry.findtext("Tags") or "").split(",")
+                    if not {"alpha", "beta"}.issubset(set(tags)):
+                        raise RuntimeError("batch tags missing on an entry")
+            elif mode == "recycle":
                 grouped = [g for g in root.findall(".//Group") if len(g.findall("Entry")) == 2]
                 if len(grouped) != 1 or len(root.findall("./Group")) != 0:
                     raise RuntimeError("batch trash did not move both entries into one recycle group")

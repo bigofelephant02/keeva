@@ -92,7 +92,8 @@
 - [x] **D-03** 标签写入 KDBX；收藏、最近使用只存本地元数据，不污染 KDBX。标签、收藏与最近使用均已实现并测试；收藏/最近过滤当前加载页，全库跨页过滤仍可在 D-04 后补。
 - [x] **D-04a** 批量回收站事务：`VaultMutation::Batch` 接受 1–100 个唯一 entry/group 的 trash/restore/delete，先在原文校验、再对一次克隆应用、最后一次 publish/save；失败丢弃整个克隆，不落部分结果。Flutter 批量选择当前页并发送单个 `batch` mutation；Native/Swift 脚本两条目一次保存、KeePassXC 重开确认同组回收。Widget 测试覆盖选择与单次 batch。证据：`structure.rs`、`local.rs`、`batch_smoke.swift`、`verify_batch.py`。
 - [x] **D-04b** 批量移动事务：`Batch` 扩展 `move_entry`/`move_group`，校验目标存在且未回收，克隆内逐个移动后一次 publish/save；Flutter 批量选择栏加入“移动”目标分组对话框，发送单个 batch。`verify_batch.py` recycle/move 2/2，KeePassXC 重开确认两条目同组/同目标；Widget 测试覆盖选择、目标与单次 batch。证据：`structure.rs`、`local.rs`、`batch_smoke.swift`、`verify_batch.py`。
-- [ ] **D-04** 多选与批量移动、标签、回收站操作作为一次可靠事务；失败不允许只保存部分结果。回收站与移动批量已通过；批量标签与完整 UI 事务仍未实现。
+- [x] **D-04c** 批量标签事务：`Batch` 增加 `add_tags`，保留既有标签、逐条目校验并追加历史；Flutter 批量栏“标签”对话框输入逗号分隔标签，发送单个 batch。`verify_batch.py` recycle/move/tags 3/3，KeePassXC 重开确认两条目均含新标签；Widget 测试覆盖输入与单次 batch。证据：`structure.rs`、`local.rs`、`batch_smoke.swift`、`verify_batch.py`。
+- [x] **D-04** 多选与批量移动、标签、回收站操作作为一次可靠事务；失败不允许只保存部分结果。批量回收站/移动/标签均通过同一克隆 publish；批量选择当前页。真实 GUI/Sandbox 归 G-02。
 - [x] **D-05** 完成撤销/重做与回收站永久删除边界，验证历史与附件引用保持正确。工作区撤销/重做覆盖文本、字段增删、分组、标签和模板切换（C-06a/C-06d）；`verify_recycle.py` 24 个合成场景/192 份快照覆盖回收站、恢复、永久删除、空回收站，KeePassXC 对结构/保护位/附件逐快照核对通过。真实 GUI 与 Sandbox 归 G-02。证据：`scripts/verify_recycle.py`、`editing_test.dart`、`progress.md`。
 
 ### E — 备份与冲突

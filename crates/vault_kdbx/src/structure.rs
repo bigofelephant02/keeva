@@ -97,7 +97,8 @@ pub(super) fn stage(
                 | VaultMutation::RestoreGroup { id }
                 | VaultMutation::DeleteGroup { id }
                 | VaultMutation::MoveEntry { id, .. }
-                | VaultMutation::MoveGroup { id, .. } => id,
+                | VaultMutation::MoveGroup { id, .. }
+                | VaultMutation::AddTags { id, .. } => id,
                 _ => return Err(CoreError::InvalidArgument),
             };
             if !seen.insert(*id) {
@@ -127,6 +128,10 @@ pub(super) fn stage(
                         return Err(CoreError::InvalidArgument);
                     }
                     group(document, Some(parent))?;
+                }
+                VaultMutation::AddTags { id, tags } => {
+                    document.selected_entry(id)?;
+                    check_tags(tags)?;
                 }
                 _ => return Err(CoreError::InvalidArgument),
             }
@@ -216,6 +221,13 @@ pub(super) fn stage(
         VaultMutation::RenameGroup { id, name } => {
             (group(document, Some(id))?, checked_name(name)?)
         }
+        VaultMutation::AddTags { id, tags } => {
+            let bytes = id.len()
+                + tags.iter().try_fold(0usize, |bytes, tag| {
+                    bytes.checked_add(tag.len() + 1).ok_or(CoreError::ResourceLimit)
+                })?;
+            (document.database.root().id(), bytes)
+        }
         VaultMutation::Batch { operations } => {
             let bytes = operations.iter().try_fold(0usize, |bytes, operation| {
                 let add = match operation {
@@ -227,6 +239,12 @@ pub(super) fn stage(
                     | VaultMutation::DeleteGroup { id } => id.len(),
                     VaultMutation::MoveEntry { id, group } => id.len() + group.len(),
                     VaultMutation::MoveGroup { id, parent } => id.len() + parent.len(),
+                    VaultMutation::AddTags { id, tags } => {
+                        id.len()
+                            + tags.iter().try_fold(0usize, |bytes, tag| {
+                                bytes.checked_add(tag.len() + 1).ok_or(CoreError::ResourceLimit)
+                            })?
+                    }
                     _ => return Err(CoreError::InvalidArgument),
                 };
                 bytes.checked_add(add).ok_or(CoreError::ResourceLimit)
@@ -420,7 +438,33 @@ pub(super) fn stage(
             g.name = name.to_owned();
             g.times.last_modification = Some(keepass::db::Times::now());
         }
+        VaultMutation::AddTags { id, tags } => {
+            let entry_id = document.selected_entry(id)?.id();
+            let changed = {
+                let mut entry = staged.database.entry_mut(entry_id).ok_or(CoreError::NotFound)?;
+                let additions: Vec<_> = tags
+                    .iter()
+                    .filter(|tag| !entry.tags.iter().any(|existing| existing == *tag))
+                    .cloned()
+                    .collect();
+                if additions.is_empty() {
+                    false
+                } else {
+                    let history = entry.history.take();
+                    let previous = (*entry).clone();
+                    entry.history = history;
+                    entry.tags.extend(additions);
+                    entry.times.last_modification = Some(keepass::db::Times::now());
+                    entry.history.get_or_insert_default().append_entry(previous);
+                    true
+                }
+            };
+            if changed {
+                history::enforce_limits(&mut staged.database, entry_id)?;
+            }
+        }
         VaultMutation::Batch { operations } => {
+            let mut tag_history = Vec::new();
             for operation in operations {
                 match operation {
                     recycle_operation
@@ -461,8 +505,30 @@ pub(super) fn stage(
                             .move_to(destination)
                             .map_err(|_| CoreError::InvalidArgument)?;
                     }
+                    VaultMutation::AddTags { id, tags } => {
+                        let entry_id = document.selected_entry(id)?.id();
+                        let mut entry = staged.database.entry_mut(entry_id).ok_or(CoreError::NotFound)?;
+                        let additions: Vec<_> = tags
+                            .iter()
+                            .filter(|tag| !entry.tags.iter().any(|existing| existing == *tag))
+                            .cloned()
+                            .collect();
+                        if additions.is_empty() {
+                            continue;
+                        }
+                        let history = entry.history.take();
+                        let previous = (*entry).clone();
+                        entry.history = history;
+                        entry.tags.extend(additions);
+                        entry.times.last_modification = Some(keepass::db::Times::now());
+                        entry.history.get_or_insert_default().append_entry(previous);
+                        tag_history.push(entry_id);
+                    }
                     _ => return Err(CoreError::InvalidArgument),
                 }
+            }
+            for entry in tag_history {
+                history::enforce_limits(&mut staged.database, entry)?;
             }
         }
         VaultMutation::CreateEntry {
@@ -518,6 +584,29 @@ pub(super) fn stage(
         document: Box::new(staged),
         encrypted,
     })
+}
+#[cfg(feature = "local-write")]
+fn check_tags(tags: &[String]) -> Result<(), CoreError> {
+    if tags.is_empty() || tags.len() > 64 {
+        return Err(CoreError::InvalidArgument);
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    let mut total = 0usize;
+    for tag in tags {
+        if tag.is_empty()
+            || tag.len() > 128
+            || tag.contains(';')
+            || tag.chars().any(char::is_control)
+            || !seen.insert(tag.as_str())
+        {
+            return Err(CoreError::InvalidArgument);
+        }
+        total = total.checked_add(tag.len() + 1).ok_or(CoreError::ResourceLimit)?;
+    }
+    if total > 2048 {
+        return Err(CoreError::ResourceLimit);
+    }
+    Ok(())
 }
 #[cfg(feature = "local-write")]
 fn checked_name(name: &str) -> Result<usize, CoreError> {
