@@ -836,6 +836,37 @@ pub unsafe extern "C" fn kl_entry_totp(
         })
     })
 }
+/// Validate an `otpauth://totp/` URI without exposing the secret or generating
+/// a code. Returns `{"valid":false}` for a malformed/unrecognized URI and
+/// `{"valid":true,algorithm,digits,period}` otherwise. No session is required.
+///
+/// # Safety
+/// `uri` is borrowed for the call; output follows the bounded JSON contract.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_totp_validate(
+    uri: *const u8,
+    uri_len: usize,
+    buffer: *mut u8,
+    capacity: usize,
+    out_len: *mut usize,
+) -> u32 {
+    guard(|| unsafe {
+        json_output_limited(buffer, capacity, out_len, 1024, || {
+            let uri = std::str::from_utf8(bytes(uri, uri_len, 4096)?)
+                .map_err(|_| Status::InvalidArgument)?;
+            let value = match vault_domain::totp::TotpConfig::parse(uri) {
+                Ok(config) => serde_json::json!({
+                    "valid": true,
+                    "algorithm": config.algorithm().as_str(),
+                    "digits": config.digits(),
+                    "period": config.period(),
+                }),
+                Err(_) => serde_json::json!({ "valid": false }),
+            };
+            serde_json::to_vec(&value).map_err(|_| Status::Internal)
+        })
+    })
+}
 /// # Safety
 /// Same borrowed inputs/output contract as kl_entry_detail; query <=4096 bytes.
 #[unsafe(no_mangle)]
@@ -941,6 +972,44 @@ pub extern "C" fn kl_copy_abi_version() -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn totp_validation_returns_metadata_without_the_secret_or_a_session() {
+        let uri =
+            b"otpauth://totp/Synthetic?secret=JBSWY3DPEHPK3PXP&algorithm=SHA256&digits=8&period=60";
+        let mut buffer = [0u8; 1024];
+        let mut length = 0usize;
+        let status = unsafe {
+            kl_totp_validate(
+                uri.as_ptr(),
+                uri.len(),
+                buffer.as_mut_ptr(),
+                buffer.len(),
+                &mut length,
+            )
+        };
+        assert_eq!(status, 0);
+        let value: serde_json::Value =
+            serde_json::from_slice(&buffer[..length]).expect("bounded JSON");
+        assert_eq!(value["valid"], true);
+        assert_eq!(value["algorithm"], "SHA256");
+        assert_eq!(value["digits"], 8);
+        assert_eq!(value["period"], 60);
+        assert!(!String::from_utf8_lossy(&buffer[..length]).contains("JBSW"));
+        let invalid = b"https://example.invalid/not-totp";
+        let status = unsafe {
+            kl_totp_validate(
+                invalid.as_ptr(),
+                invalid.len(),
+                buffer.as_mut_ptr(),
+                buffer.len(),
+                &mut length,
+            )
+        };
+        assert_eq!(status, 0);
+        let value: serde_json::Value = serde_json::from_slice(&buffer[..length]).unwrap();
+        assert_eq!(value["valid"], false);
+    }
 
     #[test]
     fn abi_panic_hook_redacts_payload_and_preserves_embedding_hook_outside() {

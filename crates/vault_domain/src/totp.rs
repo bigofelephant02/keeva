@@ -22,6 +22,16 @@ pub enum TotpAlgorithm {
     Sha512,
 }
 
+impl TotpAlgorithm {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Sha1 => "SHA1",
+            Self::Sha256 => "SHA256",
+            Self::Sha512 => "SHA512",
+        }
+    }
+}
+
 pub struct TotpConfig {
     algorithm: TotpAlgorithm,
     digits: u8,

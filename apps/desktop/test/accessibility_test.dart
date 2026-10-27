@@ -68,6 +68,11 @@ void main() {
           'URL': '网址',
           'Notes': '备注',
         }.entries) {
+          await tester.scrollUntilVisible(
+            find.byKey(Key('workspace-${pair.key}')),
+            120,
+            scrollable: find.byType(Scrollable).last,
+          );
           final node = tester.getSemantics(
             find.byKey(Key('workspace-${pair.key}')),
           );

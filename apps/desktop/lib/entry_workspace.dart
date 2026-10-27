@@ -48,6 +48,7 @@ class EntryWorkspace extends StatefulWidget {
     required this.onUndo,
     required this.onRedo,
     required this.onDraftChanged,
+    required this.onAddTotp,
   });
 
   final List<EntryDraftField> fields;
@@ -68,6 +69,7 @@ class EntryWorkspace extends StatefulWidget {
   final VoidCallback onUndo;
   final VoidCallback onRedo;
   final VoidCallback onDraftChanged;
+  final VoidCallback onAddTotp;
 
   @override
   State<EntryWorkspace> createState() => _EntryWorkspaceState();
@@ -156,7 +158,8 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
             icon: const Icon(Icons.remove_circle_outline),
           )
         : null;
-    final hidden = field.protected && !field.visible;
+    final sensitive = field.protected || field.name == 'otp';
+    final hidden = sensitive && !field.visible;
     final input = Semantics(
       label: label(field.name),
       child: protectedTextField(
@@ -184,14 +187,14 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
           spellCheckConfiguration: const SpellCheckConfiguration.disabled(),
           decoration: InputDecoration(
             border: const OutlineInputBorder(),
-            suffixIcon: field.protected ? const SizedBox(width: 48) : null,
+            suffixIcon: sensitive ? const SizedBox(width: 48) : null,
           ),
           onChanged: (_) {
             setState(() {});
             widget.onDraftChanged();
           },
         ),
-        visibilityControl: field.protected
+        visibilityControl: sensitive
             ? IconButton(
                 tooltip: hidden
                     ? '显示${label(field.name)}'
@@ -410,9 +413,26 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                           }),
                         ),
                       const SizedBox(height: 24),
-                      Text(
-                        customHeading,
-                        style: Theme.of(context).textTheme.titleMedium,
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              customHeading,
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                          ),
+                          if (!widget.fields.any(
+                            (field) => field.name == 'otp' && !field.removed,
+                          ))
+                            TextButton.icon(
+                              key: const Key('workspace-add-totp'),
+                              onPressed: widget.saving || widget.staged
+                                  ? null
+                                  : widget.onAddTotp,
+                              icon: const Icon(Icons.timer_outlined),
+                              label: const Text('添加 TOTP'),
+                            ),
+                        ],
                       ),
                       const SizedBox(height: 16),
                       for (final field in custom) fieldRow(field, wide),

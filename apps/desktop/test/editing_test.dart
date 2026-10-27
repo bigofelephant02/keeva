@@ -77,6 +77,10 @@ class SyntheticCore {
         return 'synthetic-clipboard';
       case 'copyText':
         return true;
+      case 'totpValidate':
+        return jsonEncode({
+          'valid': (args['uri'] as String).startsWith('otpauth://totp/'),
+        });
       case 'prepareRecoveryCopy':
         recoveryPreparations++;
         expect(args['selection'], expectedSource);
@@ -2500,6 +2504,57 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Work'), findsOneWidget);
     expect(title(), 'Synthetic first revision');
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets('new entry can add a validated protected TOTP URI', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('new-entry')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('workspace-Title')),
+      'Synthetic TOTP entry',
+    );
+    await tester.tap(find.byKey(const Key('workspace-add-totp')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('workspace-otp')),
+      'otpauth://totp/Synthetic?secret=JBSWY3DPEHPK3PXP',
+    );
+    await tester.tap(find.byKey(const Key('workspace-save')));
+    await tester.pumpAndSettle();
+    final fields = core.lastMutation!['fields'] as List;
+    final otp = fields.firstWhere((field) => field['name'] == 'otp');
+    expect(otp['protected'], isTrue);
+    expect(otp['value'], startsWith('otpauth://totp/'));
+    expect(core.saves, 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets('invalid TOTP URI blocks save and keeps the draft', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('new-entry')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('workspace-Title')),
+      'Synthetic TOTP invalid',
+    );
+    await tester.tap(find.byKey(const Key('workspace-add-totp')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('workspace-otp')),
+      'https://example.invalid/not-totp',
+    );
+    await tester.tap(find.byKey(const Key('workspace-save')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('一次性密码 URI 无效'), findsOneWidget);
+    expect(core.mutations, 0);
+    expect(core.saves, 0);
+    expect(find.byKey(const Key('workspace-otp')), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
   testWidgets('workspace adds a protected custom field in the same edit', (

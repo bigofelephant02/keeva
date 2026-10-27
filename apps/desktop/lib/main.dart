@@ -1457,6 +1457,31 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     }
   }
 
+  void addWorkspaceTotp() {
+    if (!workspaceOpen ||
+        workspaceSaving ||
+        workspaceStaged ||
+        workspaceFields.any((field) => field.name == 'otp' && !field.removed)) {
+      return;
+    }
+    setState(
+      () => workspaceFields.add(EntryDraftField('otp', true, '', isNew: true)),
+    );
+    recordWorkspaceChange(immediate: true);
+  }
+
+  Future<bool> _validateTotp(String uri) async {
+    try {
+      final raw = await coreChannel.invokeMethod<String>('totpValidate', {
+        'uri': uri,
+      });
+      if (raw == null) return false;
+      return (jsonDecode(raw) as Map)['valid'] == true;
+    } on PlatformException {
+      return false;
+    }
+  }
+
   _WorkspaceDraft _snapshotWorkspace() => _WorkspaceDraft(
     fields: [
       for (final field in workspaceFields)
@@ -1591,7 +1616,15 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         current == null ||
         (!workspaceCreating && id == null))
       return;
-    final changed = workspaceFields.where((field) => field.changed).toList();
+    final changed = workspaceFields
+        .where(
+          (field) =>
+              field.changed &&
+              !(field.name == 'otp' &&
+                  field.isNew &&
+                  field.controller.text.trim().isEmpty),
+        )
+        .toList();
     final groupChanged =
         !workspaceCreating && workspaceGroup != workspaceInitialGroup;
     if (!workspaceCreating && !workspaceStaged && changed.isEmpty && !groupChanged) {
@@ -1620,6 +1653,19 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       workspaceError = null;
     });
     try {
+      final otp = workspaceFields
+          .where((field) => field.name == 'otp' && !field.removed)
+          .firstOrNull;
+      if (!workspaceStaged &&
+          otp != null &&
+          otp.controller.text.trim().isNotEmpty &&
+          !await _validateTotp(otp.controller.text.trim())) {
+        setState(() {
+          workspaceSaving = false;
+          workspaceError = '一次性密码 URI 无效，请粘贴标准 otpauth://totp/ 地址';
+        });
+        return;
+      }
       if (!workspaceStaged) {
         final rootGroup = groups.firstWhere(
           (group) => group['parent'] == null && group['recycle_bin'] != true,
@@ -1638,7 +1684,11 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                         {
                           'name': field.name,
                           'value': field.controller.text,
-                          'protected': field.protected ? true : null,
+                          'protected': field.name == 'otp'
+                              ? true
+                              : field.protected
+                              ? true
+                              : null,
                         },
                   ],
                 }),
@@ -1663,6 +1713,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                       'value': field.removed ? '' : field.controller.text,
                       'protected': field.removed
                           ? null
+                          : field.name == 'otp'
+                          ? true
                           : field.isNew
                           ? field.protected
                           : null,
@@ -4201,6 +4253,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                     onUndo: undoWorkspace,
                                     onRedo: redoWorkspace,
                                     onDraftChanged: recordWorkspaceChange,
+                                    onAddTotp: addWorkspaceTotp,
                                   );
                           }
                           final width = constraints.maxWidth;

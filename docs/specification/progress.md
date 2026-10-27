@@ -2,6 +2,12 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：编辑工作区 TOTP 输入与校验
+
+- 宽编辑工作区可在新建/编辑时添加 `otp` 字段；该字段显示为“一次性密码 (TOTP)”，沿用 Protected 掩码/查看控件。保存前调用新的无会话 ABI `kl_totp_validate` 校验 `otpauth://totp/` URI；无效时显示“一次性密码 URI 无效”并保留草稿，有效时以 `protected:true` 写入。Native 返回 `{valid,algorithm,digits,period}`，不包含 URI/秘钥；领域 `TotpAlgorithm` 增加稳定名称。
+- `fvm flutter analyze --no-pub` 无问题，172 项 Widget 测试通过；新增测试覆盖添加 TOTP 后自动保护并一次保存、无效 URI 阻断保存。`cargo test -p vault_native`（含 ABI JSON/不泄露 secret 测试）、`cargo clippy --workspace --all-targets --all-features -- -D warnings` 与 macOS Release 构建通过；`verify_foundation.py` 完整通过。
+- 仍缺 TOTP 字段在真实跨客户端库中的编辑往返、二维码导入、URI 存储时区分 `otp`/`TOTP Seed` 兼容路径，以及字段排序/附件/标签同草稿；C-06 保持未完成。
+
 ## 2026-10-27：宽编辑草稿撤销/重做
 
 - 宽编辑工作区增加草稿快照历史：字段值、Protected 标记、新增/移除状态、目标分组和当前模板；最多保留 60 步。文本输入 350 ms 合并为一步，分组切换和字段增删立即入栈；撤销/重做按钮在标题栏，保存中或已暂存时禁用。切换模板、保存成功、取消/关闭会清理历史；模板切换本身作为新的历史起点，不跨模板回退。

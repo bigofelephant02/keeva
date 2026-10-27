@@ -59,6 +59,11 @@ void main() {
       'Synthetic entry',
     );
     final input = List.filled(8193, 'x').join();
+    await tester.drag(
+      find.byType(ListView).last,
+      const Offset(0, -320),
+    );
+    await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('workspace-Notes')), input);
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();

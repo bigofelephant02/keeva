@@ -71,6 +71,13 @@ uint32_t kl_entry_field(uint64_t host, KlSessionToken token, const uint8_t *id,
 uint32_t kl_entry_totp(uint64_t host, KlSessionToken token, const uint8_t *id,
     size_t id_len, uint64_t unix_seconds, uint8_t *buffer, size_t capacity,
     size_t *out_len);
+/* Validate a pasted otpauth://totp/ URI without a session or code generation.
+ * JSON <=1024: {valid:false} or {valid:true,algorithm,digits,period}. The URI,
+ * secret and label never occur in the response. Malformed/unrecognized values
+ * return valid:false; input >4096 bytes is RESOURCE_LIMIT and produces no output.
+ * Same buffer/zero-length-on-failure contract as kl_entry_field. */
+uint32_t kl_totp_validate(const uint8_t *uri, size_t uri_len, uint8_t *buffer,
+    size_t capacity, size_t *out_len);
 /* Session-bound password generator, secret JSON {epoch,revision,value} <=1024
  * bytes. Length8..128, classes is a nonempty OR of flags below; unknown bits and
  * exclude_similar outside0/1 rejected. Every selected class appears. OS secure

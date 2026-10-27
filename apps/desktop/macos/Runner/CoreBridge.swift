@@ -976,6 +976,18 @@ final class CoreBridge {
                       let value = object["value"] as? String else { throw NativeWebsiteFailure.stale }
                 return WebsitePayload(url: try NativeWebsiteLink.parse(value), revision: revision)
             }
+        case "totpValidate":
+            guard let uri = args["uri"] as? String, !uri.isEmpty, uri.utf8.count <= 4096 else {
+                result(FlutterError(code: "invalid", message: "请输入有效的一次性密码 URI", details: nil)); return
+            }
+            work(result) {
+                let input = Array(uri.utf8)
+                return try input.withUnsafeBufferPointer { buffer in
+                    try self.json(capacity: 1024) {
+                        kl_totp_validate(buffer.baseAddress, buffer.count, $0, $1, $2)
+                    }
+                }
+            }
         case "totp":
             guard let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
                   let id = args["id"] as? String, !id.isEmpty else {
