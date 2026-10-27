@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：80 层分组的独立客户端双向往返
+
+- 扩展 `verify_deep_groups.py`：先核对 Rust 生成的 80 层合成 KDBX 可由 KeePassXC 读取，再将其 XML 加合成分组标签交给 KeePassXC 独立导入为 KDBX 4.1；Rust 有界读取、写出新文件后，KeePassXC 再次重开。逐层名称、整个分组树/标签、零条目数量一致，独立源文件字节不变。运行：`KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml' python3 scripts/verify_deep_groups.py`，最终通过；`python3 -m py_compile scripts/verify_deep_groups.py` 通过。
+- 首轮未加标签的空树被 KeePassXC 导入为 KDBX 3.1，无法作为本项 4.1 fixture；脚本现在显式制造需 4.1 的合成分组标签，并检查版本。此结果不证明所有深层库或未知扩展可写，也不放行真实用户库覆盖写入。
+
 ## 2026-10-27：合成 TOTP URI 的 KDBX 往返保留
 
 - `verify_preservation.py` 的 KeePassXC 导入 fixture 在一个条目加入合成 `otp` URI，并在独立客户端导入后确认该字段存在。Rust 对 KDBX 4.1 保存后，原有完整语义比较会检查 URI 内容；7 种保留/转换配置均由 KeePassXC 独立重开，语义比较、附件字节与 Core 重开通过。原源文件未改动。运行：`KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml' python3 scripts/verify_preservation.py`。
