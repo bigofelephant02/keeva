@@ -75,3 +75,41 @@ platform/
 ## Definition of Done
 
 `Keelune_V1_SPEC.md` 第 15 节中所有 **P0** 测试通过，KDBX 往返测试与保存故障注入有可复现报告，macOS 原生窗口和完整流程能在实机稳定运行；其余风险已在 Release Notes 中披露。否则只称为阶段性实现或技术预览。
+
+## 当前交接快照（2026-10-28）
+
+### 已验证完成
+
+| 阶段 | 状态 |
+| --- | --- |
+| A-03 KDBX 互操作矩阵 | 完成：深层分组、附件、历史、TOTP、标签、回收站、XC 4.1 四凭据、XC 重存 18 组 KDF/cipher |
+| B | 深色/全屏/高对比主题/150% 缩放/语义/live region/快捷键/方向键/焦点顺序 |
+| C | 条目创建/编辑/附件/历史/失败保留草稿/实机截图 |
+| D | 分组闭环、标签继承/编辑/筛选、收藏/最近、批量回收站/移动/标签、撤销边界 |
+| E | 自动备份、浏览、校验、恢复、失败矩阵、冲突 |
+| F-01/F-02/F-04 | 密码生成器、TOTP、生物识别条件性不启用决策 |
+| G-02a–f | 证据索引、安全/性能审计、全量验证入口、12 张截图、Release 归档/签名校验 |
+
+### 仍未完成
+
+- **A-04**：真实 App Sandbox 保存授权、F2 故障恢复、ENOSPC；
+- **A-05**：flutter_rust_bridge 合同（当前为 Swift C ABI/MethodChannel，见 `frb-gap.md`）；
+- **B-06**：真实 VoiceOver、完整键盘焦点链、旧入口清理；
+- **F-03**：设置辅助功能实测、快速解锁实际启用；
+- **G-02**：人工 GUI 走查、Sandbox/ENOSPC、Instruments/在线漏洞扫描、Developer ID 签名/公证与正式安装。
+
+需要人工/系统授权的步骤见 `blocked-acceptance.md`。
+
+### 验证基线
+
+```bash
+python3 scripts/verify_release.py --full
+```
+
+最近结果：通过（fmt、workspace tests、Flutter analyze/test、12 张证据、clippy all-features、Foundation）。Flutter 测试 201 项。
+
+### 环境注意
+
+- 正式应用 `~/Applications/Keeplune.app` 可能正在运行；不要强制退出或修改其数据。
+- 所有实机验证使用隔离 Release + 合成库；隔离 `.app` 用后终止、注销、删除。
+- 不提交构建产物、真实库、密钥或凭据。
