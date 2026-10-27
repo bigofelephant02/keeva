@@ -108,7 +108,7 @@ private struct SettingsView: View {
         Text(error).foregroundStyle(.red).accessibilityLabel(error)
       }
     }
-    .frame(minWidth: 480, minHeight: 320)
+    .frame(minWidth: 520, minHeight: 520, alignment: .topLeading)
   }
 }
 
@@ -127,7 +127,8 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
     let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model)))
     window.title = "设置"
     window.styleMask = [.titled, .closable, .miniaturizable]
-    window.setContentSize(NSSize(width: 520, height: 360))
+    window.setContentSize(NSSize(width: 560, height: 560))
+    window.minSize = NSSize(width: 480, height: 420)
     window.center()
     window.isReleasedWhenClosed = false
     settingsWindow = window

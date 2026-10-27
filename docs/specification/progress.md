@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：设置窗口布局修正（F-03b）
+
+- 设置窗口实际抓图发现 480×352 时底部安全说明被裁切；SettingsView 改为最小 520×520 顶部对齐，窗口内容 520×552，外观/备份/安全全部可见，快速解锁段可容纳。隔离 Release 抓图 `target/settings-window3.png`，macOS Release 构建通过。
+- 设置保存/重开、辅助功能实测与快速解锁实际启用仍未完成；F-03/F-04 不勾选。
+
 ## 2026-10-27：附件移除与字段同草稿（C-06i）
 
 - `edit` 新增 `removeAttachments`/`kl_local_edit_with_removals`：字段、分组、标签与附件移除在同一个克隆的 staged candidate 内完成，缺失/非法附件名整体拒绝；工作区显示附件 chip，标记后随保存提交。Rust 测试验证移除成功、原模型保持、缺失名称拒绝；Widget 测试验证 chip 选择与 `removeAttachments` 参数。
