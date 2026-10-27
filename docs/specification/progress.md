@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：新建条目标签独立复核（C-06h）
+
+- `management_smoke` 新的 create_entry 带 `synthetic-new-tag`；`verify_management.py` 在 24 个 KDF/凭据组合中让 KeePassXC 独立重开，确认新条目 `<Tags>` 含该标签，原库标准化比较、附件与源文件保持。24/24 通过。
+- C-06 仍缺附件与字段同草稿；其他切片已完成。
+
 ## 2026-10-27：全屏布局实机复核（B-06b）
 
 - 隔离 Release 使用 NSWindow 全屏（1512×897），自动打开合成富 4.1 库并选中 TOTP 条目。三栏布局、收藏/最近入口、批量选择按钮、顶部工具栏与分页均无溢出/裁切；截图存 `target/b06-fullscreen.png`。

@@ -78,7 +78,7 @@ private func groups(_ host: UInt64, _ token: KlSessionToken) throws -> [[String:
             ["name":"URL", "value":"https://synthetic.invalid/created", "protected":NSNull()],
             ["name":"Notes", "value":"合成新建\n第二行", "protected":NSNull()],
             ["name":"Synthetic created custom", "value":"SYNTHETIC_CREATED_CUSTOM", "protected":true]]
-        try binding.mutate(try JSONSerialization.data(withJSONObject: ["kind":"create_entry", "group":id, "fields":fields]))
+        try binding.mutate(try JSONSerialization.data(withJSONObject: ["kind":"create_entry", "group":id, "fields":fields, "tags":["synthetic-new-tag"]]))
         try binding.mutate(try JSONSerialization.data(withJSONObject: ["kind":"rename_group", "id":id, "name":"SYNTHETIC_RENAMED_GROUP"]))
         if let movedEntry {
             guard let target = try groups(host, token).first(where: { $0["name"] as? String == "Nested 合成" }), let parent = target["id"] as? String else { throw Failed.invariant(#line) }

@@ -81,7 +81,8 @@
 - [x] **C-06e** 新建条目支持标签：`create_entry` mutation 增加有界 `tags`，Native JSON 默认空数组保持旧客户端兼容，结构 staging 将标签写入新条目；工作区标签对话框同时用于新建/编辑，创建时随一次 mutation + 一次 save 写入。Widget 测试覆盖新建标签保存；标签编辑改为对话框，避免挤占主表单。证据：`structure.rs`、`local.rs`、`entry_workspace.dart`、`editing_test.dart`。
 - [x] **C-06f** TOTP 编辑的独立客户端验证：Rust 产品 staged edit 在同一条目中加入 `otp` URI 并标记 Protected，KeePassXC 重开确认 URI 精确值、保护位、字段/分组/单次历史/附件与图标保持。证据：`verify_edit_move.py --totp`。
 - [x] **C-06g** 编辑草稿自定义字段排序：工作区每个自定义字段提供“上移/下移”，只重排当前草稿字段，立即进入撤销快照；Widget 测试覆盖顺序变化与撤销恢复。KDBX 字段本身无序，持久化次序不承诺；附件同草稿仍未完成。
-- [ ] **C-06** 在同一编辑草稿中补齐附件、标签、TOTP、字段排序和撤销/重做；Protected 显示与复制遵循规格，逐项跨客户端验证。撤销/重做、模板、TOTP、标签与草稿字段排序已通过；附件同草稿、新建标签独立客户端核对仍缺。
+- [x] **C-06h** 新建条目标签独立客户端核对：`management_smoke` 的 create_entry 写入 `["synthetic-new-tag"]`，`verify_management.py` 在 24 个 KDF/凭据组合中让 KeePassXC 重开后确认新条目 Tags 含该标签，原库语义与附件保持；源文件不变。证据：`management_smoke.swift`、`verify_management.py`。
+- [ ] **C-06** 在同一编辑草稿中补齐附件、标签、TOTP、字段排序和撤销/重做；Protected 显示与复制遵循规格，逐项跨客户端验证。撤销/重做、模板、TOTP、标签、新建标签跨客户端与草稿字段排序已通过；附件同草稿仍缺。
 - [ ] **C-07** 完成 ENTRY-01/02、HIST-01/02 的端到端实机验收；保存成功才更新详情，失败不丢草稿。
 
 ### D — 内容组织

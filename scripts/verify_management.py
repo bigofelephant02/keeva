@@ -48,6 +48,8 @@ def main():
                     xml=ET.fromstring(after);root=xml.find('Root/Group')
                     added=[g for g in root.findall('Group') if g.findtext('Name')=='SYNTHETIC_RENAMED_GROUP']
                     if len(added)!=1 or len(added[0].findall('Entry'))!=1: raise RuntimeError('Created structure missing')
+                    if 'synthetic-new-tag' not in (added[0].find('Entry').findtext('Tags') or '').split(','):
+                        raise RuntimeError('Created entry tags missing in independent client')
                     root.remove(added[0])
                     if normalize(before,before_pool)!=normalize(ET.tostring(xml),after_pool): raise RuntimeError('Original semantics changed')
                     if (work/'input.kdbx').read_bytes()!=original: raise RuntimeError('Original source changed')
