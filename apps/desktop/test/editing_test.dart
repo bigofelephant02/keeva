@@ -2250,6 +2250,8 @@ void main() {
   ) async {
     final core = SyntheticCore();
     await prepare(tester, core);
+    tester.view.physicalSize = const Size(900, 640);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('edit-entry-workspace')));
     await tester.pumpAndSettle();
     expect(find.text('登录信息'), findsOneWidget);
@@ -3906,6 +3908,21 @@ void main() {
       find.byKey(const Key('workspace-Synthetic custom')),
     );
     expect(restoredA.dy, greaterThan(restoredExisting.dy));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('editing workspace tolerates 150 percent text scaling', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('workspace-save')), findsOneWidget);
+    expect(find.byKey(const Key('workspace-Title')), findsOneWidget);
+    expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

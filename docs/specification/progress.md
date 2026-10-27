@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：150% 文本缩放布局（B-06d）
+
+- Flutter Widget 在 150% 文本缩放下分别以 1120×760、900×640 打开宽编辑工作区；保存按钮与标题字段可见，`tester.takeException` 为空，无 RenderFlex 溢出。188 项 Flutter 测试通过。
+- 该测试是 Flutter 布局证据，不替代 macOS 系统文字大小/VoiceOver 实机；高对比实机截图、键盘全流程仍未验证。
+
 ## 2026-10-27：系统高对比主题（B-06c）
 
 - `KeepluneApp` 从 PlatformDispatcher 读取系统 `highContrast`，在 `didChangeAccessibilityFeatures` 时刷新；高对比主题提高 `onSurfaceVariant`/`outline` 对比并把输入框描边改为 2 px。明暗两套主题单测通过。
