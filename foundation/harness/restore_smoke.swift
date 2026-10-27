@@ -29,6 +29,8 @@ private func source(_ host: UInt64, _ encrypted: Data) throws -> UInt64 {
         let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         try check(try String(contentsOf: root.appendingPathComponent(".keeplune-interop-fixture"), encoding: .utf8) == "synthetic-only-v1\n")
         let password = Data("fixture-only".utf8)
+        let backupPassword = CommandLine.arguments.count > 4
+            ? Data(CommandLine.arguments[4].utf8) : password
         let vaultID = "0123456789abcdef"
         let current = try Data(contentsOf: root.appendingPathComponent("input.kdbx"))
         let backupSource = try Data(contentsOf: root.appendingPathComponent("backup-source.kdbx"))
@@ -59,7 +61,7 @@ private func source(_ host: UInt64, _ encrypted: Data) throws -> UInt64 {
         } == KL_OK)
         let backupName = String(decoding: name[..<nameLength], as: UTF8.self)
         let mode = CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : "normal"
-        try check(["normal", "wrong-password", "corrupt-backup", "read-only-vault"].contains(mode))
+        try check(["normal", "different-password", "wrong-password", "corrupt-backup", "read-only-vault"].contains(mode))
         if mode == "corrupt-backup" {
             try Data("not a kdbx".utf8).write(to: backups.appendingPathComponent(backupName))
         } else {
@@ -87,7 +89,9 @@ private func source(_ host: UInt64, _ encrypted: Data) throws -> UInt64 {
         do {
             try binding.restoreBackup(root: backups.path, vaultID: vaultID, limit: 12,
                                       name: backupName,
-                                      password: mode == "wrong-password" ? Data("wrong-password".utf8) : password)
+                                      password: mode == "wrong-password"
+                                        ? Data("wrong-password".utf8)
+                                        : (mode == "different-password" ? backupPassword : password))
         } catch let failure as NativeCoreFailure {
             try check(failure.status != KL_OK)
             refused = true
@@ -96,7 +100,7 @@ private func source(_ host: UInt64, _ encrypted: Data) throws -> UInt64 {
             refused = true
         }
         let files = try FileManager.default.contentsOfDirectory(atPath: backups.path)
-        if mode == "normal" {
+        if mode == "normal" || mode == "different-password" {
             try check(!refused)
             try check(try Data(contentsOf: root.appendingPathComponent("rust.kdbx")) == backupSource)
             try check(try Data(contentsOf: root.appendingPathComponent("input.kdbx")) == current)

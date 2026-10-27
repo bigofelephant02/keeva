@@ -32,25 +32,31 @@ def main():
     with tempfile.TemporaryDirectory(prefix="keeplune-restore-") as temporary:
         base = Path(temporary)
         cases = []
-        for mode in ["normal", "wrong-password", "corrupt-backup", "read-only-vault"]:
+        for mode in ["normal", "different-password", "wrong-password", "corrupt-backup", "read-only-vault"]:
             work = base / mode
             work.mkdir()
             (work / ".keeplune-interop-fixture").write_bytes(b"synthetic-only-v1\n")
             checked([str(ROOT / "target/release/examples/make_fixture"), str(work / "input.kdbx")])
             checked([str(ROOT / "target/release/examples/make_fixture"), str(work / "backup-source.kdbx")])
             original = (work / "input.kdbx").read_bytes()
+            arguments = [str(binary), str(work), mode]
+            if mode == "different-password":
+                xc_checked([XC, "db-edit", "-p", str(work / "backup-source.kdbx")],
+                        secret=b"fixture-only\nbackup-only\nbackup-only\n")
+                arguments += [str(work / "backups"), "backup-only"]
             backup = (work / "backup-source.kdbx").read_bytes()
-            result = checked([str(binary), str(work), mode])
+            result = checked(arguments)
             if not result.stdout.startswith(b"PASS:"):
                 raise RuntimeError("restore harness did not report a pass")
             if (work / "input.kdbx").read_bytes() != original:
                 raise RuntimeError("original source changed")
             high = list((work / "backups").glob("*-h-*.kdbx"))
-            if mode == "normal":
+            if mode in ("normal", "different-password"):
                 restored = (work / "rust.kdbx").read_bytes()
                 if restored != backup:
                     raise RuntimeError("restored file differs from backup")
-                xml = xc_checked([XC, "export", str(work / "rust.kdbx")], secret=b"fixture-only\n").stdout
+                secret = b"backup-only\n" if mode == "different-password" else b"fixture-only\n"
+                xml = xc_checked([XC, "export", str(work / "rust.kdbx")], secret=secret).stdout
                 if len(ET.fromstring(xml).findall(".//Group/Entry")) < 2:
                     raise RuntimeError("restored backup did not open in KeePassXC")
                 if not high:
