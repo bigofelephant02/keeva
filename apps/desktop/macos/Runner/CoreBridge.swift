@@ -747,6 +747,12 @@ final class CoreBridge {
         guard host != 0, kl_abi_version() == 7 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
         let args = call.arguments as? [String: Any] ?? [:]
         switch call.method {
+        case "systemAccent":
+            let color = NSColor.controlAccentColor.usingColorSpace(.deviceRGB) ?? NSColor.systemBlue.usingColorSpace(.deviceRGB)!
+            let red = Int((color.redComponent * 255).rounded())
+            let green = Int((color.greenComponent * 255).rounded())
+            let blue = Int((color.blueComponent * 255).rounded())
+            result((255 << 24) | (red << 16) | (green << 8) | blue)
         case "interfaceState":
             guard args["selection"] as? String == selectionID, let blocked = args["blocked"] as? Bool else { result(false); return }
             interfaceBlocked = blocked; result(true)

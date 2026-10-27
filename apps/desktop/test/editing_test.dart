@@ -1353,6 +1353,11 @@ void main() {
       await tester.ensureVisible(find.byKey(const Key('generate-password')));
       await tester.tap(find.byKey(const Key('generate-password')));
       await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('workspace-Password')),
+        -200,
+        scrollable: find.byType(Scrollable).last,
+      );
       final field = tester.widget<TextField>(
         find.byKey(const Key('workspace-Password')),
       );
@@ -2209,6 +2214,43 @@ void main() {
     expect(core.dirty, isFalse);
     expect(find.byKey(const Key('workspace-save')), findsNothing);
   });
+  testWidgets('workspace adds a protected custom field in the same edit', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('workspace-add-field')));
+    await tester.tap(find.byKey(const Key('workspace-add-field')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('workspace-new-field-name')),
+      'Synthetic custom',
+    );
+    await tester.tap(find.byKey(const Key('workspace-confirm-field')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('workspace-Synthetic custom')),
+      'synthetic-custom-value',
+    );
+    await tester.enterText(
+      find.byKey(const Key('workspace-Title')),
+      'Synthetic revised with custom',
+    );
+    await tester.tap(find.byKey(const Key('workspace-save')));
+    await tester.pumpAndSettle();
+    final edits = jsonDecode(core.editedFields!) as List;
+    expect(edits.length, 2);
+    expect(
+      edits.firstWhere(
+        (field) => field['name'] == 'Synthetic custom',
+      )['protected'],
+      isTrue,
+    );
+    expect(core.fieldEdits, 1);
+    expect(core.saves, 1);
+  });
   testWidgets('workspace keeps its draft across minimum window resize', (
     tester,
   ) async {
@@ -2519,6 +2561,63 @@ void main() {
     expect(find.textContaining('· 未保存'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+  testWidgets('new entry saves a custom field with the same transaction', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('new-entry')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('workspace-Title')),
+      'Synthetic with custom',
+    );
+    await tester.ensureVisible(find.byKey(const Key('workspace-add-field')));
+    await tester.tap(find.byKey(const Key('workspace-add-field')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('workspace-new-field-name')),
+      'Synthetic token',
+    );
+    await tester.tap(find.byKey(const Key('workspace-confirm-field')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('workspace-Synthetic token')),
+      'synthetic-only-token',
+    );
+    await tester.tap(find.byKey(const Key('workspace-save')));
+    await tester.pumpAndSettle();
+    final fields = core.lastMutation!['fields'] as List;
+    expect(
+      fields.firstWhere(
+        (field) => field['name'] == 'Synthetic token',
+      )['protected'],
+      isTrue,
+    );
+    expect(core.mutations, 1);
+    expect(core.saves, 1);
+  });
+  testWidgets(
+    'workspace rejects a duplicate custom field name before editing',
+    (tester) async {
+      final core = SyntheticCore();
+      await prepare(tester, core);
+      await tester.tap(find.byKey(const Key('new-entry')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('workspace-add-field')));
+      await tester.tap(find.byKey(const Key('workspace-add-field')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('workspace-new-field-name')),
+        'Title',
+      );
+      await tester.tap(find.byKey(const Key('workspace-confirm-field')));
+      await tester.pumpAndSettle();
+      expect(find.text('该字段名称已存在'), findsOneWidget);
+      expect(core.mutations, 0);
+      expect(core.saves, 0);
+    },
+  );
   testWidgets(
     'failed new entry save keeps draft and retry does not duplicate mutation',
     (tester) async {

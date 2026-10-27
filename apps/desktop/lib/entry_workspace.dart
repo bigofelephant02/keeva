@@ -1,20 +1,23 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import 'password_generator.dart';
 import 'secure_input.dart';
 
 class EntryDraftField {
-  EntryDraftField(this.name, this.protected, String value)
+  EntryDraftField(this.name, this.protected, String value, {this.isNew = false})
     : original = value,
       controller = TextEditingController(text: value);
 
   final String name;
   final bool protected;
+  final bool isNew;
   final String original;
   final TextEditingController controller;
   bool visible = false;
 
-  bool get changed => controller.text != original;
+  bool get changed => isNew || controller.text != original;
 
   void dispose() {
     controller.clear();
@@ -32,6 +35,7 @@ class EntryWorkspace extends StatefulWidget {
     required this.error,
     required this.onSave,
     required this.onCancel,
+    required this.onAddField,
     required this.generatePassword,
   });
 
@@ -42,6 +46,7 @@ class EntryWorkspace extends StatefulWidget {
   final String? error;
   final VoidCallback onSave;
   final VoidCallback onCancel;
+  final void Function(String name, bool protected) onAddField;
   final Future<String?> Function(Map<String, dynamic>) generatePassword;
 
   @override
@@ -50,7 +55,40 @@ class EntryWorkspace extends StatefulWidget {
 
 class _EntryWorkspaceState extends State<EntryWorkspace> {
   static const standard = {'Title', 'UserName', 'Password', 'URL', 'Notes'};
+  final newFieldName = TextEditingController();
   bool generating = false;
+  bool addingField = false, protectNewField = true;
+  String? addFieldError;
+
+  @override
+  void dispose() {
+    newFieldName.clear();
+    newFieldName.dispose();
+    super.dispose();
+  }
+
+  void addField() {
+    final name = newFieldName.text.trim();
+    if (name.isEmpty) {
+      setState(() => addFieldError = '请输入字段名称');
+      return;
+    }
+    if (utf8.encode(name).length > 4096) {
+      setState(() => addFieldError = '字段名称过长');
+      return;
+    }
+    if (widget.fields.any((field) => field.name == name)) {
+      setState(() => addFieldError = '该字段名称已存在');
+      return;
+    }
+    widget.onAddField(name, protectNewField);
+    setState(() {
+      newFieldName.clear();
+      protectNewField = true;
+      addingField = false;
+      addFieldError = null;
+    });
+  }
 
   String label(String name) =>
       const {
@@ -90,9 +128,6 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
           smartQuotesType: SmartQuotesType.disabled,
           spellCheckConfiguration: const SpellCheckConfiguration.disabled(),
           decoration: InputDecoration(
-            label: field.protected
-                ? ExcludeSemantics(child: Text(label(field.name)))
-                : null,
             border: const OutlineInputBorder(),
             suffixIcon: field.protected ? const SizedBox(width: 48) : null,
           ),
@@ -111,6 +146,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                 ),
               )
             : null,
+        semanticLabel: label(field.name),
       ),
     );
     if (!wide) {
@@ -224,15 +260,77 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                             password.first.visible = false;
                           }),
                         ),
-                      if (custom.isNotEmpty) ...[
-                        const SizedBox(height: 24),
-                        Text(
-                          '自定义字段',
-                          style: Theme.of(context).textTheme.titleMedium,
+                      const SizedBox(height: 24),
+                      Text(
+                        '自定义字段',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 16),
+                      for (final field in custom) fieldRow(field, wide),
+                      if (addingField) ...[
+                        TextField(
+                          key: const Key('workspace-new-field-name'),
+                          controller: newFieldName,
+                          autofocus: true,
+                          enabled: !widget.saving && !widget.staged,
+                          autofillHints: null,
+                          enableIMEPersonalizedLearning: false,
+                          enableSuggestions: false,
+                          autocorrect: false,
+                          smartDashesType: SmartDashesType.disabled,
+                          smartQuotesType: SmartQuotesType.disabled,
+                          spellCheckConfiguration:
+                              const SpellCheckConfiguration.disabled(),
+                          decoration: const InputDecoration(
+                            labelText: '字段名称',
+                            border: OutlineInputBorder(),
+                          ),
                         ),
-                        const SizedBox(height: 16),
-                        for (final field in custom) fieldRow(field, wide),
-                      ],
+                        CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('保护此字段'),
+                          value: protectNewField,
+                          onChanged: widget.saving || widget.staged
+                              ? null
+                              : (value) => setState(
+                                  () => protectNewField = value ?? true,
+                                ),
+                        ),
+                        if (addFieldError != null)
+                          Text(
+                            addFieldError!,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                          ),
+                        Row(
+                          children: [
+                            TextButton(
+                              onPressed: () => setState(() {
+                                newFieldName.clear();
+                                addingField = false;
+                                addFieldError = null;
+                              }),
+                              child: const Text('取消添加'),
+                            ),
+                            FilledButton(
+                              key: const Key('workspace-confirm-field'),
+                              onPressed: widget.saving || widget.staged
+                                  ? null
+                                  : addField,
+                              child: const Text('添加字段'),
+                            ),
+                          ],
+                        ),
+                      ] else
+                        TextButton.icon(
+                          key: const Key('workspace-add-field'),
+                          onPressed: widget.saving || widget.staged
+                              ? null
+                              : () => setState(() => addingField = true),
+                          icon: const Icon(Icons.add),
+                          label: const Text('添加自定义字段'),
+                        ),
                       if (notes.isNotEmpty) ...[
                         const SizedBox(height: 24),
                         Text(

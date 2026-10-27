@@ -10,8 +10,12 @@ import 'protected_clipboard.dart';
 
 // Concealed Mac input must use a real NSSecureTextField. In the pinned engine,
 // the generic editable semantics proxy exposes the unmasked native value.
-Widget protectedTextField(TextField field, {Widget? visibilityControl}) {
-  final input = _protectedTextField(field);
+Widget protectedTextField(
+  TextField field, {
+  Widget? visibilityControl,
+  String? semanticLabel,
+}) {
+  final input = _protectedTextField(field, semanticLabel: semanticLabel);
   if (visibilityControl == null) return input;
   // Keep this action outside the text-input semantics proxy. On macOS that
   // proxy hides decoration children when the ordinary editor is active.
@@ -20,7 +24,7 @@ Widget protectedTextField(TextField field, {Widget? visibilityControl}) {
     explicitChildNodes: true,
     child: Stack(
       children: [
-        Semantics(label: _inputLabel(field), child: input),
+        Semantics(label: semanticLabel ?? _inputLabel(field), child: input),
         PositionedDirectional(
           top: 0,
           bottom: 0,
@@ -40,7 +44,7 @@ String _inputLabel(TextField field) {
       : (field.decoration?.labelText ?? '密码');
 }
 
-Widget _protectedTextField(TextField field) {
+Widget _protectedTextField(TextField field, {String? semanticLabel}) {
   if (kIsWeb ||
       defaultTargetPlatform != TargetPlatform.macOS ||
       !field.obscureText) {
@@ -51,7 +55,7 @@ Widget _protectedTextField(TextField field) {
     child: _SecureInput(
       key: field.key,
       field: field,
-      label: _inputLabel(field),
+      label: semanticLabel ?? _inputLabel(field),
     ),
   );
 }
