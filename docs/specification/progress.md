@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：密码生成器安全验收（F-01）
+
+- 生产熵源确认是 `getrandom::fill`；应用层拒绝采样与全候选拒绝，非法策略在读取熵前失败，锁定/关闭竞态不返回在途密码；Flutter 生成结果只填入当前草稿，不调用 apply/save。新增 `password-generator-acceptance.md` 记录范围、代码路径、测试命令与未覆盖项。
+- `cargo test -p vault_application password` 4/4；Flutter generator 测试 4/4。未做 FIPS/统计认证，OS CSPRNG 仍是信任边界。
+
 ## 2026-10-27：最近使用本地元数据（D-03c）
 
 - Native 按当前 vault sourceID 在 UserDefaults 保存最近 50 个条目 UUID（选择成功去重后置顶，不写 KDBX、不读字段）；Flutter 加载后侧栏“最近使用”按本地顺序过滤当前页，锁定/切换库清空。Widget 测试覆盖记录与过滤。

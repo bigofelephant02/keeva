@@ -18,7 +18,7 @@
 | C 单条目闭环 | 新建一次保存、模板、字段编辑、创建时选分组、字段+分组原子移动 | **未通过**：附件/标签/TOTP 同草稿、撤销重做与 P0 实机验收仍缺 | C-06 |
 | D 内容组织 | 分组创建与深层树有切片证据 | **未通过**：标签、多选批量、收藏/最近与撤销仍缺 | D-02 |
 | E 备份与冲突 | 自动备份、恢复与外部修改冲突 | **未通过**：P0 实机/ GUI 与 Sandbox 验收仍缺（G） | G-01 |
-| F 工具与设置 | 密码生成器、TOTP 领域/Native/Inspector、独立设置窗口 | **未通过**：完整设置、生物识别条件验收仍缺 | F-03 |
+| F 工具与设置 | 密码生成器、TOTP、独立设置窗口 | **未通过**：完整设置、生物识别条件验收仍缺 | F-03 |
 | G 发布验收 | 尚无完整 P0 证据集 | **未通过**：第 15 节全部 P0 与 Release Gate | G-01 |
 
 ## 现有代码取舍
@@ -116,7 +116,7 @@
 
 ### F — 工具与设置
 
-- [ ] **F-01** 密码生成器完成 CSPRNG、策略、草稿插入而非立即持久化的安全验收；现有生成器代码可复用。
+- [x] **F-01** 密码生成器完成 CSPRNG、策略、草稿插入而非立即持久化的安全验收；生产熵源为 `getrandom::fill`，拒绝采样+全候选拒绝、非法策略先于熵读取失败、锁定竞态不返回在途值；Flutter 只填草稿不 apply/save。证据：`docs/specification/password-generator-acceptance.md`、`password.rs` 测试 4/4、generator Widget 测试 4/4。未做 FIPS/统计认证。
 - [x] **F-02a** Rust 领域层实现 RFC 6238 TOTP：解析标准 `otpauth://totp/` URI、Base32 秘钥、SHA-1/SHA-256/SHA-512、6/8 位与 1–300 秒周期、倒计时秒数；RFC 官方向量逐条通过，HOTP/重复 secret/非法参数拒绝，秘钥使用 zeroizing 缓冲且 Debug 脱敏。证据：`crates/vault_domain/src/totp.rs`、`progress.md`。
 - [x] **F-02b** 增加 session-bound `kl_entry_totp` ABI：只从条目 `otp` 字段内部读取并计算，响应仅含 code/digits/period/expires_in/epoch/revision；URI 与秘钥不出 Core，`unix_seconds=0` 用系统时钟，C header、Swift CoreBridge 与错误/零长度合同已更新。证据：`crates/vault_native/src/lib.rs`、`keeplune.h`、`CoreBridge.swift`。
 - [x] **F-02c** Flutter Inspector 显示 TOTP 验证码、倒计时与即将更新提示，复制走受保护剪贴板；详情不再把 `otp` 当普通字段展示，锁定/切换条目取消计时器并清除验证码。Widget 测试覆盖显示、复制与锁定清除。证据：`apps/desktop/lib/main.dart`、`editing_test.dart`。
