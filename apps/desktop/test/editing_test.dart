@@ -3925,4 +3925,23 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('primary entry actions expose accessible labels', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    expect(find.bySemanticsLabel('收藏'), findsWidgets);
+    expect(find.bySemanticsLabel('附件'), findsWidgets);
+    expect(find.bySemanticsLabel('历史记录'), findsWidgets);
+    expect(find.bySemanticsLabel('锁定'), findsWidgets);
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('撤销'), findsWidgets);
+    expect(find.bySemanticsLabel('重做'), findsWidgets);
+    expect(find.bySemanticsLabel('保存'), findsWidgets);
+    await tester.pumpWidget(const SizedBox.shrink());
+    handle.dispose();
+  });
 }

@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：语义标签审计（B-06e）
+
+- Flutter Semantics 测试在解锁后的条目详情与编辑工作区检查“收藏、附件、历史记录、锁定、撤销、重做、保存”语义标签全部存在；测试显式释放 SemanticsHandle，189 项 Flutter 测试通过。
+- 该证据不替代真实 VoiceOver 朗读、焦点顺序、键盘全流程与 macOS 辅助功能实机。
+
 ## 2026-10-27：150% 文本缩放布局（B-06d）
 
 - Flutter Widget 在 150% 文本缩放下分别以 1120×760、900×640 打开宽编辑工作区；保存按钮与标题字段可见，`tester.takeException` 为空，无 RenderFlex 溢出。188 项 Flutter 测试通过。
