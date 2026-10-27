@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：正式 Native/Swift 合成编辑保存复验
+
+- 复跑 `KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml' python3 scripts/verify_edited_preservation.py --local-product`：24 组 KDF/密文/凭据组合通过，Rust/Native/Swift 路径编辑六个字段（含受保护密码和自定义字段）并追加一次旧版本历史；KeePass 独立引擎精确比较、重新保存，KeePassXC 重开核对编辑语义和当前附件字节。所有独立源文件保持原样。编辑候选及恢复封套各覆盖 48 个故障点。
+- 报告明确 `actual_app_sandbox_or_gui=false`；验证范围也未包含 Native 联合 fence、完整生产写入资格、资源/安全/性能门槛。故此只完成 A-04a 窄切片，A-04 和 F2 放行仍未通过；不得因此增加真实用户库覆盖写入路径。
+
 ## 2026-10-27：KeePassXC 创建的回收站往返保留
 
 - 新增 `verify_keepassxc_recycle.py`，只在临时合成库运行 KeePassXC `rm`，确认其产生真正的回收站组、UUID 和条目的 `PreviousParentGroup`。Rust 有界读取并另存新 KDBX 后，由 KeePassXC 独立重开；回收站身份与原分组引用不变，规范化 XML 完整语义比较无差异，源文件字节不变。运行：`KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml' python3 scripts/verify_keepassxc_recycle.py`，通过。
