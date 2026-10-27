@@ -235,7 +235,7 @@ mod tests {
             remove: false,
         }];
         open(
-            &editing::stage_fields(doc, id, &change, None, None)
+            &editing::stage_fields(doc, id, &change, None, None, &[])
                 .unwrap()
                 .encrypted,
         )
