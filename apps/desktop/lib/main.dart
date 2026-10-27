@@ -637,7 +637,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       });
       if (!mounted || raw == null) return;
       final value = jsonDecode(raw) as Map<String, dynamic>;
-      await showDialog<void>(
+      final restore = await showDialog<bool>(
         context: context,
         builder: (dialog) => AlertDialog(
           key: const Key('backup-verify-result'),
@@ -648,12 +648,18 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(dialog),
+              onPressed: () => Navigator.pop(dialog, false),
               child: const Text('关闭'),
+            ),
+            FilledButton(
+              key: const Key('backup-restore'),
+              onPressed: () => Navigator.pop(dialog, true),
+              child: const Text('恢复此备份…'),
             ),
           ],
         ),
       );
+      if (restore == true && mounted) await restoreBackup(item, password);
     } on PlatformException catch (e) {
       if (!mounted) return;
       await showDialog<void>(
@@ -661,6 +667,71 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         builder: (dialog) => AlertDialog(
           title: const Text('无法校验备份'),
           content: Text(e.message ?? '密码不正确或备份已损坏'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog),
+              child: const Text('关闭'),
+            ),
+          ],
+        ),
+      );
+    }
+  }
+
+  Future<void> restoreBackup(
+    Map<String, dynamic> item,
+    String password,
+  ) async {
+    if (dirty || workspaceOpen) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('请先保存或放弃当前修改，再恢复备份')),
+      );
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        key: const Key('backup-restore-confirm-dialog'),
+        title: const Text('恢复此备份？'),
+        content: const Text(
+          '当前版本会先创建一份高风险安全快照，然后用此备份替换当前密码库文件。完成后应用会锁定，需要重新打开密码库。',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            key: const Key('backup-restore-confirm'),
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('恢复'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      final result = await coreChannel.invokeMapMethod<String, dynamic>(
+        'backupRestore',
+        {'name': item['name'], 'password': password},
+      );
+      if (!mounted || result?['restored'] != true) return;
+      setState(() {
+        clearView();
+        name = null;
+        sourceSelection = null;
+        busy = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('备份已恢复，请重新打开密码库')),
+      );
+    } on PlatformException catch (e) {
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          title: const Text('无法恢复备份'),
+          content: Text(e.message ?? '备份写入失败，当前密码库未被替换'),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialog),

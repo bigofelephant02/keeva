@@ -266,6 +266,31 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
             throw error
         }
     }
+    func restoreBackup(root: String, vaultID: String, limit: UInt32,
+                       name: String, password: Data) throws {
+        let rootBytes = Array(root.utf8), vaultBytes = Array(vaultID.utf8)
+        let nameBytes = Array(name.utf8)
+        var secret = password
+        defer { secret.resetBytes(in: 0..<secret.count) }
+        let code = try vaultAccess.withDirectory(vault) { lease in try withLocalDirectoryScope(lease) { scope in
+            rootBytes.withUnsafeBufferPointer { root in
+                vaultBytes.withUnsafeBufferPointer { identity in
+                    nameBytes.withUnsafeBufferPointer { entry in
+                        secret.withUnsafeBytes { payload in
+                            kl_local_restore_backup(owner.host, owner.context, scope,
+                                                    root.baseAddress, root.count,
+                                                    identity.baseAddress, identity.count,
+                                                    limit, entry.baseAddress, entry.count,
+                                                    payload.bindMemory(to: UInt8.self).baseAddress,
+                                                    payload.count)
+                        }
+                    }
+                }
+            }
+        } }
+        guard code == KL_OK else { throw NativeCoreFailure(status: code) }
+    }
+
     func save() throws {
         var attempted = false, code = UInt32(KL_STORAGE_UNAVAILABLE)
         do {

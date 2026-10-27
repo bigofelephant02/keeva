@@ -2,6 +2,13 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：备份恢复闭环（实现切片）
+
+- 新增 `kl_local_restore_backup`：定位并读取备份 → 用备份密码验证 → 为当前文件创建高风险快照 → 通过 AuthorizedFileProvider 以观测版本为 expected 原子替换 → 锁全部会话/source。密码错误、备份损坏、外部改变或备份写入失败都会在替换前中止。
+- Swift `backupRestore` 在成功后 `reset()`；Flutter 恢复前要求无未保存草稿，二次确认后调用，成功清空当前视图并提示“备份已恢复，请重新打开密码库”。Widget 测试覆盖确认/恢复/回到欢迎页。
+- 验证：179 项 Flutter 测试通过；macOS Release 构建与 `cargo clippy --workspace --all-targets --all-features -- -D warnings` 通过。**Native 真实文件恢复、故障注入、恢复后自动重开与 App Sandbox 尚未实测**，因此不能视为恢复已验收。
+- E-01 仍缺真实恢复验收与恢复后行为；未完成。
+
 ## 2026-10-27：80 层分组的 Native 修改闭环
 
 - 新增 `deep_group_smoke.swift`：用 Native/Swift 打开 Rust 生成的 80 层合成库，经 `kl_groups_page` 找到深度 80 的分组，执行真实 `rename_group` staged mutation、加密恢复、保存；脚本 `verify_deep_group_edit.py` 让 KeePassXC 独立重开后逐层核对 81 个节点，只有最深组名变为 `SYNTHETIC_DEEP_RENAMED`，源文件字节不变。

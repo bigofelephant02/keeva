@@ -861,6 +861,75 @@ pub unsafe extern "C" fn kl_local_save(
         }
     })
 }
+/// Replace the current vault file with a verified automatic backup. A
+/// pre-restore high-risk snapshot of the current bytes is created first; the
+/// replacement uses the same atomic authorized-directory provider with the
+/// current version as expected. All sessions/sources are locked on success.
+///
+/// # Safety
+/// Bounded root/vault/name/password inputs; no credentials or bytes are returned.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_local_restore_backup(
+    host_handle: u64,
+    handle: u64,
+    vault: KlLocalScope,
+    root: *const u8,
+    root_len: usize,
+    vault_id: *const u8,
+    vault_id_len: usize,
+    limit: u32,
+    name: *const u8,
+    name_len: usize,
+    password: *const u8,
+    password_len: usize,
+) -> u32 {
+    guard(|| {
+        if limit > 100 {
+            return Err(Status::InvalidArgument);
+        }
+        let c = context(host_handle, handle)?;
+        let root = std::str::from_utf8(unsafe { bytes(root, root_len, 4096)? })
+            .map_err(|_| Status::InvalidArgument)?;
+        let vault_id = std::str::from_utf8(unsafe { bytes(vault_id, vault_id_len, 32)? })
+            .map_err(|_| Status::InvalidArgument)?;
+        let name = std::str::from_utf8(unsafe { bytes(name, name_len, 256)? })
+            .map_err(|_| Status::InvalidArgument)?;
+        let password = std::str::from_utf8(unsafe { bytes(password, password_len, 1024)? })
+            .map_err(|_| Status::InvalidArgument)?;
+        let workspace = vault_storage::backup::BackupWorkspace::open(
+            std::path::Path::new(root),
+            vault_id,
+            limit as usize,
+        )
+        .map_err(|_| Status::InvalidArgument)?;
+        let backup = workspace
+            .read_snapshot(name)
+            .map_err(|_| Status::InvalidArgument)?;
+        let verifier = CoreHost::default();
+        let token = verifier
+            .unlock(&KdbxCodec, &backup, password)
+            .map_err(Status::from)?;
+        let _ = verifier.lock(token.handle);
+        let (fd, fence) = unsafe { scope(vault)? };
+        let provider = c.file.bind(fd, &fence).map_err(storage)?;
+        let observed = provider.read_snapshot(&c.name).map_err(storage)?;
+        workspace
+            .create_snapshot(
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_err(|_| Status::Internal)?
+                    .as_secs(),
+                vault_application::backup::BackupKind::HighRisk,
+                &observed.bytes,
+            )
+            .map_err(|_| Status::RecoveryRequired)?;
+        provider
+            .commit(&c.name, &backup, Some(observed.version))
+            .map_err(storage)?;
+        let _ = c.host.lock_all();
+        Ok(())
+    })
+}
 /// # Safety
 /// out is nonaliasing writable state storage, cleared even on failure.
 #[unsafe(no_mangle)]

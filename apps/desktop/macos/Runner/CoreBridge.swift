@@ -967,6 +967,27 @@ class CoreBridge {
                 result(FlutterError(code: "invalid", message: "请输入备份密码", details: nil)); return
             }
             work(result) { try self.backupVerifyJSON(name: name, password: password) }
+        case "backupRestore":
+            guard let local, self.sourceID != nil, let vault = backupVaultID(),
+                  let name = args["name"] as? String, !name.isEmpty,
+                  let password = args["password"] as? String else {
+                let message = self.sourceID == nil ? "密码库已关闭，请重新解锁" : "请输入备份密码"
+                result(FlutterError(code: "invalid", message: message, details: nil)); return
+            }
+            let root = try? backupRoot().path
+            guard let root else {
+                result(FlutterError(code: "backup", message: "无法访问备份目录", details: nil)); return
+            }
+            var secret = Data(password.utf8)
+            defer { secret.resetBytes(in: 0..<secret.count) }
+            work(result, publish: { _ in
+                self.reset()
+                return ["restored": true]
+            }) {
+                try local.restoreBackup(root: root, vaultID: vault,
+                                        limit: UInt32(self.preferences.backupLimit),
+                                        name: name, password: secret)
+            }
         case "recentVaults":
             work(result) {
                 let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()

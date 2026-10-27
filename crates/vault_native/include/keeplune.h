@@ -320,6 +320,17 @@ uint32_t kl_local_edit_in_group(uint64_t host, uint64_t context, KlLocalScope re
  * tags_json: ["tag", ...], 0..64 unique UTF-8 tags (empty clears), <=128 bytes each, total
  * <=2048, no semicolon/control characters. Empty fields are accepted when tags
  * are supplied. Same recovery/revocation contract as kl_local_edit. */
+/* Restore a verified automatic backup over the current vault. A high-risk
+ * pre-restore snapshot of the current file is written first; the replacement
+ * uses the authorized directory provider with the observed current version, so
+ * an external change between observation and commit is CONFLICT. The backup is
+ * unlocked with the supplied password before any write. On success all sessions
+ * and sources are locked; Native must close/reset its selection. No bytes,
+ * credentials or paths are returned. */
+uint32_t kl_local_restore_backup(uint64_t host, uint64_t context, KlLocalScope vault,
+    const uint8_t *root, size_t root_len, const uint8_t *vault_id, size_t vault_id_len,
+    uint32_t limit, const uint8_t *name, size_t name_len,
+    const uint8_t *password, size_t password_len);
 uint32_t kl_local_edit_with_tags(uint64_t host, uint64_t context, KlLocalScope recovery,
     const uint8_t *entry, size_t entry_len, const uint8_t *group, size_t group_len,
     const uint8_t *tags_json, size_t tags_json_len,

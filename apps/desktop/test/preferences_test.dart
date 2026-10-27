@@ -48,6 +48,8 @@ class PreferencesBackend {
         return '${List.filled(30, '合成').join()}.keyx';
       case 'backupVerify':
         return jsonEncode({'name': 'Synthetic backup', 'total': 2});
+      case 'backupRestore':
+        return {'restored': true};
       case 'backupList':
         return jsonEncode([
           {
@@ -321,6 +323,34 @@ void main() {
     expect(find.textContaining('条目数：2'), findsOneWidget);
     await tester.tap(find.text('关闭').last);
     await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('restoring a backup confirms, locks and returns to welcome', (
+    tester,
+  ) async {
+    final backend = PreferencesBackend();
+    await setup(tester, backend);
+    unawaited(native('backupListRequested'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('每日自动'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('backup-password')),
+      'synthetic-backup-password',
+    );
+    await tester.tap(find.byKey(const Key('backup-verify')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('backup-restore')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const Key('backup-restore-confirm-dialog')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('backup-restore-confirm')));
+    await tester.pumpAndSettle();
+    expect(find.text('备份已恢复，请重新打开密码库'), findsOneWidget);
+    expect(find.byKey(const Key('open')), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }
