@@ -182,6 +182,118 @@ pub extern "C" fn kl_host_destroy(handle: u64) -> u32 {
     })
 }
 
+/// Return 1 in `out_due` when the current UTC day has no automatic/high-risk
+/// backup. The private root is created/validated by the storage layer.
+///
+/// # Safety
+/// Bounded UTF-8 path/vault id; `out_due` must be writable.
+#[cfg(all(unix, feature = "local-product"))]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_backup_due(
+    root: *const u8,
+    root_len: usize,
+    vault_id: *const u8,
+    vault_id_len: usize,
+    limit: u32,
+    now: u64,
+    out_due: *mut u32,
+) -> u32 {
+    guard(|| unsafe {
+        if out_due.is_null() || limit > 100 {
+            return Err(Status::InvalidArgument);
+        }
+        out_due.write(0);
+        let root = std::str::from_utf8(bytes(root, root_len, 4096)?)
+            .map_err(|_| Status::InvalidArgument)?;
+        let vault = std::str::from_utf8(bytes(vault_id, vault_id_len, 32)?)
+            .map_err(|_| Status::InvalidArgument)?;
+        let workspace = vault_storage::backup::BackupWorkspace::open(
+            std::path::Path::new(root),
+            vault,
+            limit as usize,
+        )
+        .map_err(backup_status)?;
+        out_due.write(u32::from(
+            workspace.automatic_due(now).map_err(backup_status)?,
+        ));
+        Ok(())
+    })
+}
+
+/// Create one encrypted automatic/high-risk backup and return its bounded
+/// filename. The caller supplies bytes already read from the current vault.
+///
+/// # Safety
+/// Same bounded path/vault contract; payload <=32 MiB, output <=256 bytes.
+#[cfg(all(unix, feature = "local-product"))]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_backup_create(
+    root: *const u8,
+    root_len: usize,
+    vault_id: *const u8,
+    vault_id_len: usize,
+    limit: u32,
+    now: u64,
+    high_risk: u32,
+    payload: *const u8,
+    payload_len: usize,
+    buffer: *mut u8,
+    capacity: usize,
+    out_len: *mut usize,
+) -> u32 {
+    guard(|| unsafe {
+        if high_risk > 1 || limit > 100 {
+            return Err(Status::InvalidArgument);
+        }
+        let root = std::str::from_utf8(bytes(root, root_len, 4096)?)
+            .map_err(|_| Status::InvalidArgument)?;
+        let vault = std::str::from_utf8(bytes(vault_id, vault_id_len, 32)?)
+            .map_err(|_| Status::InvalidArgument)?;
+        let payload = bytes(payload, payload_len, 32 * 1024 * 1024)?;
+        let workspace = vault_storage::backup::BackupWorkspace::open(
+            std::path::Path::new(root),
+            vault,
+            limit as usize,
+        )
+        .map_err(backup_status)?;
+        let descriptor = workspace
+            .create_snapshot(
+                now,
+                if high_risk == 1 {
+                    vault_application::backup::BackupKind::HighRisk
+                } else {
+                    vault_application::backup::BackupKind::Automatic
+                },
+                payload,
+            )
+            .map_err(backup_status)?;
+        let name = descriptor
+            .file_name()
+            .map_err(|_| Status::InvalidArgument)?;
+        let bytes = name.as_bytes();
+        if bytes.len() > 256 {
+            return Err(Status::ResourceLimit);
+        }
+        if capacity < bytes.len() {
+            return Err(Status::BufferTooSmall);
+        }
+        std::ptr::copy_nonoverlapping(bytes.as_ptr(), buffer, bytes.len());
+        out_len.write(bytes.len());
+        Ok(())
+    })
+}
+
+#[cfg(all(unix, feature = "local-product"))]
+fn backup_status(error: vault_storage::backup::BackupError) -> Status {
+    use vault_storage::backup::BackupError;
+    match error {
+        BackupError::Io => Status::Internal,
+        BackupError::Invalid => Status::InvalidArgument,
+        BackupError::ResourceLimit => Status::ResourceLimit,
+        BackupError::Corrupt => Status::InvalidDatabase,
+    }
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_host_lock_all(handle: u64) -> u32 {
     guard(|| host(handle)?.lock_all().map_err(Status::from))
@@ -972,6 +1084,70 @@ pub extern "C" fn kl_copy_abi_version() -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(all(unix, feature = "local-product"))]
+    #[test]
+    fn backup_abi_creates_a_daily_snapshot_and_reports_due() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = std::env::temp_dir().join(format!("keeplune-backup-abi-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir(&root).unwrap();
+        std::fs::set_permissions(&root, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let root_bytes = root.to_str().unwrap().as_bytes();
+        let vault = b"0123456789abcdef";
+        let now = 1_700_000_000u64;
+        let mut due = 9u32;
+        let status = unsafe {
+            kl_backup_due(
+                root_bytes.as_ptr(),
+                root_bytes.len(),
+                vault.as_ptr(),
+                vault.len(),
+                12,
+                now,
+                &mut due,
+            )
+        };
+        assert_eq!(status, 0);
+        assert_eq!(due, 1);
+        let mut name = [0u8; 256];
+        let mut length = 0usize;
+        let payload = b"synthetic encrypted backup";
+        let status = unsafe {
+            kl_backup_create(
+                root_bytes.as_ptr(),
+                root_bytes.len(),
+                vault.as_ptr(),
+                vault.len(),
+                12,
+                now,
+                0,
+                payload.as_ptr(),
+                payload.len(),
+                name.as_mut_ptr(),
+                name.len(),
+                &mut length,
+            )
+        };
+        assert_eq!(status, 0);
+        let name = std::str::from_utf8(&name[..length]).unwrap();
+        assert!(name.starts_with("keeplune-backup-0123456789abcdef-"));
+        assert_eq!(std::fs::read(root.join(name)).unwrap(), payload);
+        let status = unsafe {
+            kl_backup_due(
+                root_bytes.as_ptr(),
+                root_bytes.len(),
+                vault.as_ptr(),
+                vault.len(),
+                12,
+                now,
+                &mut due,
+            )
+        };
+        assert_eq!(status, 0);
+        assert_eq!(due, 0);
+        let _ = std::fs::remove_dir_all(root);
+    }
 
     #[test]
     fn totp_validation_returns_metadata_without_the_secret_or_a_session() {

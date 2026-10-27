@@ -4,7 +4,9 @@ import KeepluneNative
 
 // Platform transport only. Rust owns source, sessions, epochs and lifecycle state.
 // Main thread owns the channel/capability mapping; crypto and file IO run off it.
-final class CoreBridge {
+private enum BackupFailure: Error { case failed }
+
+class CoreBridge {
     private let host: UInt64
     private let queue = DispatchQueue(label: "dev.keeplune.core", qos: .userInitiated)
     private var channel: FlutterMethodChannel?
@@ -129,9 +131,59 @@ final class CoreBridge {
         }
         if idlePolicy.expired(at: ProcessInfo.processInfo.systemUptime, minutes: preferences.idleMinutes) { systemLock() }
     }
+    private func backupRoot() throws -> URL {
+        let base = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                                               appropriateFor: nil, create: true)
+        let root = base.appendingPathComponent("Keeplune/Backups", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true,
+                                                attributes: [.posixPermissions: 0o700])
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: root.path)
+        return root
+    }
+
+    private func backupVaultID() -> String? {
+        guard let sourceID, sourceID.count >= 8 else { return nil }
+        return sourceID.prefix(8).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// Snapshot the pre-save encrypted bytes once per UTC day. Failure aborts the
+    /// save instead of silently skipping a requested protection point.
+    private func createDailyBackupIfDue(bytes: Data) throws {
+        guard let vault = backupVaultID() else { throw BackupFailure.failed }
+        let root = try backupRoot().path
+        let rootBytes = Array(root.utf8), vaultBytes = Array(vault.utf8)
+        let limit: UInt32 = 12
+        let now = UInt64(Date().timeIntervalSince1970)
+        var due: UInt32 = 0
+        let dueStatus = rootBytes.withUnsafeBufferPointer { root in
+            vaultBytes.withUnsafeBufferPointer { identity in
+                kl_backup_due(root.baseAddress, root.count, identity.baseAddress, identity.count,
+                              limit, now, &due)
+            }
+        }
+        guard dueStatus == KL_OK else { throw BackupFailure.failed }
+        guard due == 1 else { return }
+        var name = [UInt8](repeating: 0, count: 256)
+        var length = 0
+        let status = rootBytes.withUnsafeBufferPointer { root in
+            vaultBytes.withUnsafeBufferPointer { identity in
+                bytes.withUnsafeBytes { payload in
+                    kl_backup_create(root.baseAddress, root.count, identity.baseAddress, identity.count,
+                                     limit, now, 0,
+                                     payload.bindMemory(to: UInt8.self).baseAddress, payload.count,
+                                     &name, name.count, &length)
+                }
+            }
+        }
+        guard status == KL_OK, length > 0 else { throw BackupFailure.failed }
+    }
+
     private func systemLock() { sessionLock(); channel?.invokeMethod("locked", arguments: nil) }
 
     private func failure(_ error: Error) -> FlutterError {
+        if error is BackupFailure {
+            return FlutterError(code: "backup", message: "无法创建自动备份，保存已取消。请检查磁盘空间后重试", details: nil)
+        }
         if let error = error as? NativeFieldInputFailure {
             let message: String
             switch error {
@@ -1140,6 +1192,10 @@ final class CoreBridge {
                 if let bookmark = saved.bookmark { self.readBookmark = bookmark }
                 return self.editingState(saved.state)
             }) {
+                if let access = self.access, let readCapability = self.readCapability {
+                    let current = try access.read(readCapability).bytes
+                    try self.createDailyBackupIfDue(bytes: current)
+                }
                 try local.save()
                 let state = try local.state()
                 var fresh: Data?

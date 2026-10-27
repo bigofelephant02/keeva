@@ -2,6 +2,12 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：Native 每日备份接线
+
+- 新增 `kl_backup_due`/`kl_backup_create` ABI（UTF-8 私有根目录、16 位库身份、0–100 上限、≤32 MiB 密文、失败不保留句柄），`local-product` 同时启用 `backup-store`。Swift 保存前读取当前加密文件，按 `Application Support/Keeplune/Backups/<vaultID>` 检查当日是否已备份并创建；失败时抛出明确错误、取消保存。默认上限 12、尚未接设置 UI；高风险前快照未接线。
+- `cargo test -p vault_native --features local-product` 新增 ABI 测试：due=1 → create → 密文文件字节匹配 → due=0。macOS Release 构建通过；`cargo clippy --workspace --all-targets --all-features -- -D warnings` 通过。隔离 App 自动保存因测试环境无目录写入授权未执行，故实际 GUI/App Sandbox 保存前备份仍需实机验收。
+- E-01 剩余：高风险操作前快照、份数/关闭/目录设置、恢复浏览、备份信息 UI 与真实 Sandbox；未完成。
+
 ## 2026-10-27：自动备份文件存储
 
 - 新增 `vault_storage::backup::BackupWorkspace`（feature `backup-store`）：私有 0700 目录、O_NOFOLLOW、0600、单文件 ≤32 MiB；自动/高风险快照写入后原子更新 `index.json`，再删除轮换项。索引损坏时拒绝静默重建；路径穿越、symlink、手动 kind 与非法名称均拒绝。重开索引与文件字节一致。

@@ -11,7 +11,7 @@ crate-type = ["rlib", "staticlib", "cdylib"]
 [features]
 # Product-only local write/recovery ABI; independently qualified before app use.
 copy-product = ["local-product", "vault_storage/copy-upgrade", "vault_kdbx/copy-upgrade"]
-local-product = ["dep:vault_storage", "vault_application/local-write", "vault_kdbx/local-write", "dep:serde", "dep:libc"]
+local-product = ["dep:vault_storage", "vault_storage/backup-store", "vault_application/local-write", "vault_kdbx/local-write", "dep:serde", "dep:libc"]
 
 [dependencies]
 getrandom = "0.4"

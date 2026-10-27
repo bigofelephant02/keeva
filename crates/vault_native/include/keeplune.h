@@ -120,6 +120,21 @@ uint32_t kl_host_lock_all(uint64_t host);
  * same selected file can be unlocked again. Read bindings/bookmarks stay valid.
  * Use kl_host_lock_all for a full close that also removes sources. */
 uint32_t kl_host_lock_sessions(uint64_t host);
+/* Private automatic-backup directory. root/vault_id are bounded UTF-8 strings;
+ * root must already resolve to a private 0700 directory or be creatable by the
+ * caller. kl_backup_due writes 1 when today's UTC automatic/high-risk snapshot is
+ * missing. kl_backup_create writes one encrypted file, atomically updates the
+ * index and rotates old automatic files; it returns the canonical filename. The
+ * caller supplies the current encrypted bytes and decides policy (daily/high
+ * risk); payload <=32 MiB, output <=256 bytes. Corrupt index is INVALID_DATABASE,
+ * not silently recreated. These functions do not retain a handle or credentials. */
+uint32_t kl_backup_due(const uint8_t *root, size_t root_len,
+    const uint8_t *vault_id, size_t vault_id_len, uint32_t limit, uint64_t now,
+    uint32_t *out_due);
+uint32_t kl_backup_create(const uint8_t *root, size_t root_len,
+    const uint8_t *vault_id, size_t vault_id_len, uint32_t limit, uint64_t now,
+    uint32_t high_risk, const uint8_t *payload, size_t payload_len,
+    uint8_t *buffer, size_t capacity, size_t *out_len);
 /* V4: non-destructive bounded lifecycle invalidation polling, UTF-8 JSON.
  * No entry fields/paths/bookmarks/credentials occur in these responses. Max 64 KiB.
  * Same buffer/probe/error contract as entries_page; no partial writes. A probe

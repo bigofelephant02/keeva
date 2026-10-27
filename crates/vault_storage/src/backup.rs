@@ -115,6 +115,18 @@ impl BackupWorkspace {
         Ok(descriptor)
     }
 
+    /// True when no automatic/high-risk backup has been recorded for the UTC
+    /// day containing `now`. Manual points never suppress the daily snapshot.
+    pub fn automatic_due(&self, now: u64) -> Result<bool, BackupError> {
+        let index = self.load_index()?;
+        let day = now / 86_400;
+        Ok(index
+            .entries()
+            .iter()
+            .filter(|entry| entry.kind != BackupKind::Manual)
+            .all(|entry| entry.unix_seconds / 86_400 != day))
+    }
+
     pub fn read_snapshot(&self, name: &str) -> Result<Vec<u8>, BackupError> {
         validate_name(name)?;
         read_bounded(&self.root.join(name), MAX_BACKUP_BYTES).map_err(|_| BackupError::Io)
