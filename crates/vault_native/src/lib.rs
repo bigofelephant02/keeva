@@ -857,8 +857,8 @@ pub unsafe extern "C" fn kl_entries_by_tag(
         if buffer.is_null() && capacity != 0 {
             return Err(Status::InvalidArgument);
         }
-        let tag = std::str::from_utf8(bytes(tag, tag_len, 128)?)
-            .map_err(|_| Status::InvalidArgument)?;
+        let tag =
+            std::str::from_utf8(bytes(tag, tag_len, 128)?).map_err(|_| Status::InvalidArgument)?;
         let page = host(host_handle)?
             .entries_by_tag(
                 SessionToken {

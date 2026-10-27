@@ -75,7 +75,10 @@ pub(super) fn entries_by_tag(
         if !matched {
             let mut current = Some(entry.parent().id());
             while let Some(group_id) = current {
-                let group = document.database.group(group_id).ok_or(CoreError::Internal)?;
+                let group = document
+                    .database
+                    .group(group_id)
+                    .ok_or(CoreError::Internal)?;
                 if group.tags.iter().any(|value| value == tag) {
                     matched = true;
                     break;
@@ -276,7 +279,10 @@ pub(super) fn stage(
             }
             (
                 group(document, Some(id))?,
-                checked_name(name)? + tags.map(|t| t.iter().map(|s| s.len() + 1).sum()).unwrap_or(0),
+                checked_name(name)?
+                    + tags
+                        .map(|t| t.iter().map(|s| s.len() + 1).sum())
+                        .unwrap_or(0),
             )
         }
         VaultMutation::AddTags { id, tags } => {
@@ -921,7 +927,8 @@ mod tests {
         let id = &g.1[1].id;
         let renamed = created
             .document
-            .stage_mutation(VaultMutation::RenameGroup { tags: None,
+            .stage_mutation(VaultMutation::RenameGroup {
+                tags: None,
                 id,
                 name: "合成改名",
             })
