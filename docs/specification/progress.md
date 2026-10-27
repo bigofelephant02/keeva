@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：高对比主题实机截图（B-06h）
+
+- 隔离 Release 强制高对比主题打开合成库：搜索框 2 px 高对比描边、次要文字加深、三栏/TOTP 无溢出；截图 `target/b06-high-contrast.png`。该验证强制主题，不等同于 macOS 辅助功能 increase contrast 开关；真实 VoiceOver/键盘焦点链/旧入口清理仍未完成。
+- 系统 entitlement 未改，隔离应用用后清理。
+
 ## 2026-10-27：安全/性能审计切片（G-02b）
 
 - Release entitlements 仅 Sandbox、用户选择文件读写、app-scope bookmark，无网络；源码/`.app` 无测试凭据字符串，无 NSLog/os_log/debugPrint，主二进制仅链接系统框架。欢迎页 6 s RSS 131,840 KiB、CPU 0%、可执行 4.46 MiB、包 29.7 MiB。新增 `security-performance-audit.md`。
