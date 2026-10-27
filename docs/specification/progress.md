@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-27：撤销/重做与回收站边界（D-05）
+
+- 重新运行 `scripts/verify_recycle.py`：24 个合成场景、192 份快照，覆盖回收站、恢复、缺失父级回退、永久删除、空回收站；KeePassXC 逐快照的 structure/protection/attachments 检查全部 passed。工作区撤销/重做已有 Widget 测试覆盖文本、字段增删、分组、标签、模板切换。
+- 结论：D-05 的合成/跨客户端证据通过；真实 GUI 点击与 App Sandbox 仍归 G-02。D-04（多选批量事务）仍未完成。
+
 ## 2026-10-27：密码生成器安全验收（F-01）
 
 - 生产熵源确认是 `getrandom::fill`；应用层拒绝采样与全候选拒绝，非法策略在读取熵前失败，锁定/关闭竞态不返回在途密码；Flutter 生成结果只填入当前草稿，不调用 apply/save。新增 `password-generator-acceptance.md` 记录范围、代码路径、测试命令与未覆盖项。
