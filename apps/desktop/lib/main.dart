@@ -5128,9 +5128,11 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                 ],
               ),
             ],
-            const SizedBox(height: 8),
-            const Text('查看的字段会在 30 秒后隐藏'),
-            const SizedBox(height: 24),
+            if (revealed.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              const Text('已显示的字段将在 30 秒后隐藏'),
+            ],
+            const SizedBox(height: 16),
             if (totp != null && !selectedRecycled)
               Padding(
                 key: const Key('totp-panel'),

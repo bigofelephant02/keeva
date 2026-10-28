@@ -927,6 +927,17 @@ void main() {
     expect(core.unlocks, 1);
   });
   testWidgets(
+    'inspector shows expiry guidance only while a field is revealed',
+    (tester) async {
+      final core = SyntheticCore();
+      await prepare(tester, core);
+      expect(find.text('已显示的字段将在 30 秒后隐藏'), findsNothing);
+    await tester.tap(find.byTooltip('查看').first);
+      await tester.pumpAndSettle();
+      expect(find.text('已显示的字段将在 30 秒后隐藏'), findsOneWidget);
+    },
+  );
+  testWidgets(
     'lock while authenticating recovery prevents a late destination chooser',
     (tester) async {
       final core = SyntheticCore()
