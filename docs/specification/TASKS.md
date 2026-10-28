@@ -137,7 +137,8 @@
 - [x] **D-07c** 右键选择规则：右键已选条目保留批量选择并显示批量菜单；右键未选条目退出批量态、切为该条目的单选详情并显示单条菜单。Widget 与隔离 Release 合成库实测两条路径；213 项 Flutter 测试及静态分析通过。隔离应用已退出、注销并移入废纸篓。
 - [x] **D-07d** 批量收藏：批量工作区及右键菜单提供收藏/取消收藏所选；Native 验证 1–100 个唯一条目 ID、4096 个本地收藏上限后一次更新 UserDefaults，不写 KDBX。隔离 Release 合成库实测两条收藏数 0→2→0，214 项 Flutter 测试及静态分析通过。
 - [x] **D-07e** 批量标签移除事务底座：Rust `remove_tags` 仅移除选定条目的指定直接标签，保留其他标签；Batch 在原库预验证后于一个克隆中提交，追加历史且一次保存。合成库测试核对原库不变、加密重开后两条目独有标签保留及重复 ID 拒绝；Swift/Native `verify_batch.py` 四模式通过，KeePassXC 独立重开确认移除结果。界面三态仍缺。
-- [ ] **D-07** 对齐规格 §11 的完整多选交互：批量工作区支持复制条目与标签三态，隐藏项不得被不知情地批量操作。D-07a/b/c/d/e 已完成修饰键、全选、右键、批量收藏及标签移除事务底座。
+- [x] **D-07f** 批量标签三态界面：逐条读取 Rust 只读详情中的直接标签，显示全部拥有、部分拥有及新标签全部未拥有；按单个标签增减生成一次 Batch，批量写入先取得编辑目录授权并拒绝隐藏/过期选择。隔离 Release 合成富内容库实测两条目的三态、首次授权、移除共同标签及 File 菜单保存；KeePassXC 重开确认各自独有标签保留、原合成源不变。217 项 Flutter 测试及静态分析通过；取消授权不启动 mutation。
+- [ ] **D-07** 对齐规格 §11 的完整多选交互：批量工作区还缺复制条目；主菜单、右键、Toolbar、快捷键共用 ActionRegistry 归 B-07。D-07a–f 已完成修饰键、全选、右键、批量收藏和标签三态，完整 P0 GUI/Sandbox 验收仍归 G-01/G-02。
 - [x] **D-06** 收藏与最近使用跨页范围：Flutter 逐页读取 Rust 的 100 条摘要页，只保留本地元数据 UUID 命中的条目；最近使用按本地顺序显示，过滤后的总数与翻页一致。101 条合成库测试覆盖第二页收藏与最近使用，206 项 Flutter 测试通过；真实 GUI/Sandbox 验收仍归 G-01/G-02。
 
 ### E — 备份与冲突
@@ -178,6 +179,7 @@
 ### G — V1 发布门槛
 
 - [ ] **G-01** 对照规格第 15 节逐条完成全部 P0：WIN-01、UI-01/02、VAULT-01/02、ENTRY-01/02、HIST-01/02、FILE-01/02、BACKUP-01/02、TOTP-01、RNG-01、ORG-01、MULTI-01、SEC-01、CROSS-01，并保存可复现证据。
+- [ ] **G-01a** 复现并判定合成库在批量编辑后锁定、再解锁操作出现的“文件状态已改变”提示；核对保存/恢复时序与文件身份，不将单次新副本成功替代这一故障恢复验收。
 - [x] **G-02a** 发布证据索引与自动校验：`verify_release_evidence.py` 检查 9 张真实窗口截图、Foundation 全量日志和缺口清单；本轮 Foundation 修复了一个 `local-write` 特性门控编译错误（默认特性 workspace 测试未覆盖）。证据：`release-evidence.md`、`scripts/verify_release_evidence.py`。
 - [x] **G-02b** 安全/性能审计切片：Release entitlements 仅 Sandbox + 用户选择文件/bookmark，无网络；源码与 `.app` 未发现测试凭据字符串或秘密日志；仅链接系统框架；欢迎页 6 s RSS 约 128.8 MiB、CPU 0%、可执行 4.46 MiB、包 29.7 MiB。证据：`security-performance-audit.md`、`target/perf.log`。
 - [x] **G-02c** 发布元数据与风险披露草案：Release `dev.keeplune.desktop` 0.1.0 (15)，ad-hoc 签名、arm64、Sandbox + 用户文件/bookmark、无网络；新增 `release-notes-0.1.0.md` 明确未签名/未公证、Sandbox/ENOSPC、VoiceOver、安全审计等限制。证据：`release-notes-0.1.0.md`、`release-evidence.md`。

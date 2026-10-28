@@ -10,6 +10,7 @@ import 'package:keeplune/main.dart';
 
 class SyntheticCore {
   bool dirty = false, authorized = false, failEdit = false, failSave = false;
+  bool cancelAuthorization = false;
   int recoveryDisposition = 0, recoveryPreparations = 0, recoveryCopies = 0;
   int authorizations = 0;
   bool failRecoveryAuthentication = false;
@@ -49,6 +50,7 @@ class SyntheticCore {
   final List<String> stagedAttachmentTokens = [];
   int appliedAttachments = 0;
   List<String> entryTags = [];
+  final Map<String, List<String>> entryTagsById = {};
   List<String> inheritedTags = [];
   int fieldEdits = 0;
   Completer<Object?>? generationCompletion;
@@ -288,6 +290,7 @@ class SyntheticCore {
         };
       case 'authorizeEditing':
         authorizations++;
+        if (cancelAuthorization) return false;
         authorized = true;
         return true;
       case 'groups':
@@ -461,7 +464,7 @@ class SyntheticCore {
       case 'detail':
         return jsonEncode({
           'epoch': 1,
-          'tags': entryTags,
+          'tags': entryTagsById[args['id']] ?? entryTags,
           'inheritedTags': inheritedTags,
           'location': {
             'group': entryRecycled ? 'bin' : null,
@@ -4190,6 +4193,100 @@ void main() {
       ),
       isTrue,
     );
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('batch tag dialog shows all and partial direct-tag states', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    core.created.add({'id': 'batch-one', 'title': 'Batch one', 'username': ''});
+    core.entryTagsById['synthetic-id'] = ['shared', 'partial'];
+    core.entryTagsById['batch-one'] = ['shared'];
+    await prepare(tester, core);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.tap(find.byKey(const Key('entry-0')));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('batch-tags')));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<CheckboxListTile>(find.byKey(const Key('batch-tag-shared')))
+          .value,
+      isTrue,
+    );
+    expect(
+      tester
+          .widget<CheckboxListTile>(find.byKey(const Key('batch-tag-partial')))
+          .value,
+      isNull,
+    );
+    await tester.enterText(find.byKey(const Key('batch-tags')), 'new-tag');
+    await tester.pumpAndSettle();
+    expect(find.text('全部未拥有'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('batch-tag-partial')));
+    await tester.pumpAndSettle();
+    expect(core.batchOperations.length, 2);
+    expect(
+      core.batchOperations.every(
+        (operation) =>
+            operation['kind'] == 'add_tags' &&
+            (operation['tags'] as List).single == 'partial',
+      ),
+      isTrue,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('batch tag dialog removes one shared tag in one batch', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    core.created.add({'id': 'batch-one', 'title': 'Batch one', 'username': ''});
+    core.entryTagsById['synthetic-id'] = ['shared', 'first-only'];
+    core.entryTagsById['batch-one'] = ['shared', 'second-only'];
+    await prepare(tester, core);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.tap(find.byKey(const Key('entry-0')));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('batch-tags')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('batch-tag-shared')));
+    await tester.pumpAndSettle();
+    expect(core.batchOperations.length, 2);
+    expect(
+      core.batchOperations.every(
+        (operation) =>
+            operation['kind'] == 'remove_tags' &&
+            (operation['tags'] as List).single == 'shared',
+      ),
+      isTrue,
+    );
+    expect(core.authorizations, 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('cancelled batch edit authorization never starts a mutation', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..cancelAuthorization = true;
+    core.created.add({'id': 'batch-one', 'title': 'Batch one', 'username': ''});
+    core.entryTagsById['synthetic-id'] = ['shared'];
+    core.entryTagsById['batch-one'] = ['shared'];
+    await prepare(tester, core);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.tap(find.byKey(const Key('entry-0')));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('batch-tags')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('batch-tag-shared')));
+    await tester.pumpAndSettle();
+    expect(core.authorizations, 1);
+    expect(core.mutations, 0);
+    expect(find.text('已选择 2 个条目'), findsWidgets);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

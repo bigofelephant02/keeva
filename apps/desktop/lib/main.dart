@@ -1384,10 +1384,29 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     List<Map<String, dynamic>> operations,
     String message,
   ) async {
-    final current = token;
-    if (current == null || current['editable'] != true || operations.isEmpty) {
+    final started = operation;
+    final ids = operations.map((item) => item['id']).toSet();
+    if (token?['editable'] != true ||
+        operations.isEmpty ||
+        !batchSelecting ||
+        ids.length != operations.length ||
+        ids.length != batchIDs.length ||
+        ids.any(
+          (id) =>
+              !batchIDs.contains(id) ||
+              !entries.any((entry) => entry['id'] == id),
+        )) {
       return;
     }
+    if (!authorized) {
+      await authorize();
+      if (!mounted || started != operation || !authorized) return;
+    }
+    final current = token;
+    if (current == null ||
+        current['editable'] != true ||
+        ids.any((id) => !batchIDs.contains(id)))
+      return;
     setState(() => busy = true);
     try {
       final result = await coreChannel.invokeMapMethod<String, dynamic>(
@@ -1485,24 +1504,125 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   }
 
   Future<void> batchAddTags() async {
-    if (batchIDs.isEmpty) return;
+    final current = token;
+    if (current == null ||
+        busy ||
+        batchIDs.isEmpty ||
+        !batchSelecting ||
+        recycledGroup)
+      return;
+    final ids = batchIDs.toList();
+    if (ids.any((id) => !entries.any((entry) => entry['id'] == id))) return;
+    final started = operation, pageRequest = searchRequest;
+    final counts = <String, int>{};
+    setState(() => busy = true);
+    try {
+      for (final id in ids) {
+        final raw = await coreChannel.invokeMethod<String>('detail', {
+          ...current,
+          'id': id,
+        });
+        if (!mounted ||
+            started != operation ||
+            pageRequest != searchRequest ||
+            token?['epoch'] != current['epoch'] ||
+            raw == null)
+          return;
+        final detail = jsonDecode(raw) as Map<String, dynamic>;
+        if (detail['epoch'] != current['epoch']) return;
+        final direct =
+            (detail['tags'] as List?)?.cast<String>().toSet() ?? <String>{};
+        for (final tag in direct) {
+          counts.update(tag, (count) => count + 1, ifAbsent: () => 1);
+        }
+      }
+    } on PlatformException catch (e) {
+      if (mounted && started == operation) setState(() => failure(e));
+      return;
+    } on Object catch (_) {
+      if (mounted && started == operation) {
+        setState(() => error = '无法读取所选条目的标签，请重新打开密码库');
+      }
+      return;
+    } finally {
+      if (mounted && started == operation) setState(() => busy = false);
+    }
+    if (!mounted ||
+        started != operation ||
+        pageRequest != searchRequest ||
+        !batchSelecting ||
+        ids.any((id) => !batchIDs.contains(id)))
+      return;
     final controller = TextEditingController();
     String? tagError;
-    final tags = await showDialog<List<String>>(
+    final sortedTags = counts.keys.toList()..sort();
+    final choice = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (dialog) => StatefulBuilder(
         builder: (dialog, update) => AlertDialog(
           key: const Key('batch-tags-dialog'),
-          title: Text('为 ${batchIDs.length} 个条目添加标签'),
-          content: TextField(
-            key: const Key('batch-tags'),
-            controller: controller,
-            autofocus: true,
-            enableIMEPersonalizedLearning: false,
-            decoration: InputDecoration(
-              labelText: '标签，用逗号分隔',
-              errorText: tagError,
-              border: const OutlineInputBorder(),
+          title: Text('管理 ${ids.length} 个条目的标签'),
+          content: SizedBox(
+            width: 400,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final tag in sortedTags)
+                    CheckboxListTile(
+                      key: Key('batch-tag-$tag'),
+                      contentPadding: EdgeInsets.zero,
+                      tristate: true,
+                      value: counts[tag] == ids.length ? true : null,
+                      title: Text(tag),
+                      subtitle: Text(
+                        counts[tag] == ids.length
+                            ? '全部拥有'
+                            : '部分拥有（${counts[tag]}/${ids.length}）',
+                      ),
+                      onChanged: (_) => Navigator.pop(dialog, {
+                        'kind': counts[tag] == ids.length
+                            ? 'remove_tags'
+                            : 'add_tags',
+                        'tags': [tag],
+                      }),
+                      secondary: counts[tag] == ids.length
+                          ? null
+                          : PopupMenuButton<String>(
+                              tooltip: '更多标签操作',
+                              onSelected: (action) => Navigator.pop(dialog, {
+                                'kind': action,
+                                'tags': [tag],
+                              }),
+                              itemBuilder: (_) => const [
+                                PopupMenuItem(
+                                  value: 'remove_tags',
+                                  child: Text('从所选全部移除'),
+                                ),
+                              ],
+                            ),
+                    ),
+                  if (sortedTags.isNotEmpty) const Divider(height: 24),
+                  TextField(
+                    key: const Key('batch-tags'),
+                    controller: controller,
+                    autofocus: sortedTags.isEmpty,
+                    onChanged: (_) => update(() {}),
+                    enableIMEPersonalizedLearning: false,
+                    decoration: InputDecoration(
+                      labelText: '添加标签，用逗号分隔',
+                      helperText:
+                          controller.text.trim().isNotEmpty &&
+                              !counts.containsKey(controller.text.trim()) &&
+                              !controller.text.contains(RegExp(r'[,，]'))
+                          ? '全部未拥有'
+                          : null,
+                      errorText: tagError,
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           actions: [
@@ -1532,20 +1652,39 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                   update(() => tagError = '请输入 1–64 个有效标签，单个不超过 128 字节');
                   return;
                 }
-                Navigator.pop(dialog, unique.toList());
+                Navigator.pop(dialog, {
+                  'kind': 'add_tags',
+                  'tags': unique.toList(),
+                });
               },
-              child: const Text('添加'),
+              child: const Text('添加到全部'),
             ),
           ],
         ),
       ),
     );
     Future<void>.delayed(const Duration(milliseconds: 400), controller.dispose);
-    if (!mounted || tags == null || tags.isEmpty) return;
-    final ids = batchIDs.toList();
-    await batchMutate([
-      for (final id in ids) {'kind': 'add_tags', 'id': id, 'tags': tags},
-    ], '已为 ${ids.length} 个条目添加标签，保存后生效');
+    if (!mounted ||
+        choice == null ||
+        started != operation ||
+        pageRequest != searchRequest ||
+        !batchSelecting ||
+        ids.any(
+          (id) =>
+              !batchIDs.contains(id) ||
+              !entries.any((entry) => entry['id'] == id),
+        ))
+      return;
+    final kind = choice['kind'] as String;
+    final tags = (choice['tags'] as List).cast<String>();
+    await batchMutate(
+      [
+        for (final id in ids) {'kind': kind, 'id': id, 'tags': tags},
+      ],
+      kind == 'add_tags'
+          ? '已为 ${ids.length} 个条目添加标签，保存后生效'
+          : '已从 ${ids.length} 个条目移除标签，保存后生效',
+    );
   }
 
   Future<void> stageWorkspaceAttachment() async {
