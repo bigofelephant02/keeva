@@ -1,6 +1,7 @@
 # Keelune V1 — 开发 Agent 执行交接
 
 当前可勾选的实施任务和阶段进度见 [TASKS.md](TASKS.md)。每完成一项可独立验证的小任务，更新证据并单独提交、推送；不要把阶段性实现误标为 V1 验收通过。
+下文 A–G 是职责分批，不要求接手者重复已完成项或机械按字母顺序开发；以 `TASKS.md` 的当前优先队列和实际阻断风险选择下一项。
 
 ## 你要做什么
 
@@ -92,11 +93,12 @@ platform/
 
 ### 仍未完成
 
-- **A-04**：真实 App Sandbox 保存授权、F2 故障恢复、ENOSPC；
-- **A-05**：flutter_rust_bridge 合同（当前为 Swift C ABI/MethodChannel，见 `frb-gap.md`）；
-- **B-06**：真实 VoiceOver、完整键盘焦点链、旧入口清理；
-- **F-03**：设置辅助功能实测、快速解锁实际启用；
-- **G-02**：人工 GUI 走查、Sandbox/ENOSPC、Instruments/在线漏洞扫描、Developer ID 签名/公证与正式安装。
+- **A-04**：真实 App Sandbox 保存授权与 F2 故障恢复；本地 APFS ENOSPC 已验证，Sandbox 下仍缺；
+- **A-05**：单静态库 FRB 的 HostState JSON 传输已运行，但结构化业务合同、明确 host 选择、会话命令与写入迁移仍缺（见 `frb-gap.md`）；
+- **B-06/B-07**：PRD 逐屏视觉与旧入口清理、真实 VoiceOver/完整焦点链、Riverpod/ActionRegistry；
+- **D-06**：收藏/最近使用当前只筛选已加载页，跨页范围仍缺；
+- **F-03/F-04b**：设置辅助功能实测，以及规格 §3.3 的可选择快速解锁与当前禁用决策之间的差距；
+- **G-01/G-02**：全部 P0、人工 GUI、真实 Sandbox、完整安全/性能审计、Developer ID 签名/公证与正式安装。
 
 需要人工/系统授权的步骤见 `blocked-acceptance.md`。
 
@@ -106,7 +108,7 @@ platform/
 python3 scripts/verify_release.py --full
 ```
 
-最近结果：通过（fmt、workspace tests、Flutter analyze/test、12 张证据、clippy all-features、Foundation）。Flutter 测试 201 项。
+历史完整运行结果：通过（fmt、workspace tests、Flutter analyze/test、12 张证据、clippy all-features、Foundation）；随后源码已有新的 FRB/HostRegistry 提交，不能把该历史结果当作当前 HEAD 的全量验收。最近 HostState 切片记录为 204 项 Flutter 测试与 Release 构建通过。
 
 ### 环境注意
 

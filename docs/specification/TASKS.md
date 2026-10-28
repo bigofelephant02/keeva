@@ -1,6 +1,6 @@
 # Keelune V1 任务清单与进度表
 
-本表是跨 Agent 接续开发的当前状态入口。需求与放行标准以 [Keelune_V1_SPEC.md](Keelune_V1_SPEC.md) 为准，实施顺序以 [AGENT_HANDOFF.md](AGENT_HANDOFF.md) 为准；[progress.md](progress.md) 保存逐次验证记录。历史代码和旧验收记录只是线索，不自动等于 V1 验收通过。
+本表是跨 Agent 接续开发的当前状态入口。需求与放行标准以 [Keelune_V1_SPEC.md](Keelune_V1_SPEC.md) 为准，[AGENT_HANDOFF.md](AGENT_HANDOFF.md) 提供阶段职责与约束；当前优先级见文末队列，**不再机械按 A→G 顺序**。[progress.md](progress.md) 保存逐次验证记录。历史代码和旧验收记录只是线索，不自动等于 V1 验收通过。
 
 ## 更新规则
 
@@ -13,12 +13,12 @@
 
 | 批次 | 已验证的小任务 | 阶段出口 | 下一项优先任务 |
 | --- | --- | --- | --- |
-| A 核心可靠性 | Rust 模块、受限 KDBX 往返、历史双上限、合成故障验证 | **未通过**：F2 真实 Sandbox/故障恢复仍缺 | A-04 |
-| B macOS 窗口与 Shell | 原生标题栏/Toolbar、三布局、紧凑欢迎/解锁、深浅色/全屏 | **未通过**：高对比/文本缩放/VoiceOver/旧入口清理仍缺 | B-06 |
-| C 单条目闭环 | 附件/标签/TOTP/排序/撤销、字段+分组原子移动、ENTRY/HIST 实机 | **完成实现项**：P0 实机/Sandbox 归 G | G-01 |
-| D 内容组织 | 分组创建与深层树有切片证据 | **未通过**：标签、多选批量、收藏/最近与撤销仍缺 | D-02 |
-| E 备份与冲突 | 自动备份、恢复与外部修改冲突 | **未通过**：P0 实机/ GUI 与 Sandbox 验收仍缺（G） | G-01 |
-| F 工具与设置 | 密码生成器、TOTP、独立设置窗口 | **未通过**：完整设置、生物识别条件验收仍缺 | F-03 |
+| A 核心可靠性 | A-03 互操作矩阵、合成故障、FRB HostState 传输切片 | **未通过**：真实 Sandbox/F2 故障恢复及类型化 FRB 业务合同仍缺 | A-04 / A-05 |
+| B macOS 窗口与 Shell | 原生窗口、三布局、紧凑欢迎/解锁、深浅色/全屏 | **未通过**：PRD 逐屏视觉、真实 VoiceOver/焦点链和状态层重构仍缺 | B-06 / B-07 |
+| C 单条目闭环 | 附件/标签/TOTP/排序/撤销、字段+分组原子移动、ENTRY/HIST 实机切片 | **未通过发布验收**：完整 P0 GUI/Sandbox 矩阵归 G | G-01 |
+| D 内容组织 | 分组、标签、收藏/最近、多选批量及回收站均有实现与切片验证 | **未通过发布验收**：收藏/最近目前只筛选已加载页，完整 GUI/Sandbox 证据仍缺 | D-06 / G-01 |
+| E 备份与冲突 | 自动备份、恢复与外部修改冲突均有实现与合成验证 | **未通过发布验收**：真实 Sandbox/故障时序和 GUI 恢复矩阵仍缺 | A-04 / G-01 |
+| F 工具与设置 | 密码生成器、TOTP、独立设置窗口与生物识别禁用决策 | **未通过**：设置完整性/辅助功能及规格要求的条件性快速解锁仍缺 | F-03 / F-04b |
 | G 发布验收 | 尚无完整 P0 证据集 | **未通过**：第 15 节全部 P0 与 Release Gate | G-01 |
 
 ## 现有代码取舍
@@ -28,7 +28,7 @@
 | Rust `vault_domain`、`vault_application`、`vault_kdbx`、`vault_storage`、`vault_native` | 复用并收紧 | 已有模块边界与合成验证；继续把第三方 KDBX 类型留在适配器内，完成 4.1 写入准入证据。 |
 | AppKit/Swift 窗口宿主与 C ABI | 复用并补齐 | 原生菜单、工具栏、独立设置窗口已实际运行；ABI 修改须同步 header、Swift harness、错误与 epoch 合同。 |
 | Flutter 主题、三栏 Shell、`EntryWorkspace` | 以 V1 规格重构复用 | 当前外观已有中性色与原生 Accent 切片；仍需逐屏对照 PRD、Apple HIG 和实机截图，删除不需要的按钮与旧流程。 |
-| `apps/desktop/lib/main.dart` 中大规模状态和 MethodChannel 编排 | 分步替换 | 当前未接入规格指定的 Riverpod 与 `flutter_rust_bridge`；建立类型化桥与状态层后，逐功能迁移，不以旧架构为约束。 |
+| `apps/desktop/lib/main.dart` 中大规模状态和 MethodChannel 编排 | 分步替换 | `flutter_rust_bridge` 已以单静态库接入，但目前仅传输 HostState JSON 字符串，失败时回退 MethodChannel；Riverpod/ActionRegistry 未接入，业务命令仍由此文件编排。继续迁移为有类型的会话/命令合同，不以旧架构为约束。 |
 | 旧文档/旧 UI 功能 | 逐项甄别 | PRD 不要求的产品入口不保留；删除动作与对应替代/验证作为独立小任务提交。 |
 
 ## 任务清单
@@ -58,13 +58,13 @@
 - [x] **A-05b** 类型化解锁/编辑态：`BridgeUnlockState` 严格校验 handle/epoch/editable/selection，`BridgeEditingState` 校验 dirty/authorized；解锁与 refreshEditingState 使用解析结果，畸形结果拒绝。仍走 MethodChannel，不是 FRB。证据：`bridge/editing_state.dart`、`host_state_test.dart`、`editing_state_test.dart`。
 - [x] **A-05c** 类型化打开结果：`BridgeOpenResult` 严格校验 name/selection/recovery/readOnlyNotice，open/openRecent 使用解析结果；畸形结果拒绝。仍走 MethodChannel，不是 FRB。证据：`bridge/open_result.dart`、`open_result_test.dart`。
 - [x] **A-05d** 类型化条目页：`BridgeEntryPage` 严格校验 epoch/total/entries/id，`page()` 使用解析结果；畸形页拒绝。仍走 MethodChannel，不是 FRB。证据：`bridge/entry_page.dart`、`entry_page_test.dart`。
-- [x] **A-05e** FRB 代码生成通道：新增 `crates/vault_bridge` + `flutter_rust_bridge 2.13`，生成 Dart/Rust 绑定，`bridgeAbiVersion()` 可编译，`libvault_bridge.a` 23 MB 产出；Dart 依赖已加入 pubspec。**尚未**链接进 macOS App，也**尚未**迁移 HostState/业务切片，仍不是产品合同。
-- [x] **A-05f** FRB 静态库接入：`libvault_bridge.a` 以 `-force_load -export_dynamic` 链接进 macOS App，`RustLib.init(ExternalLibrary.process)` 成功，`bridgeAbiVersion()` 运行时返回 1（临时探针日志验证后移除）。生产启动已初始化 FRB，但仍保留 MethodChannel 业务路径。
-- [x] **A-05g** 共享 Host 注册表 crate：新增 `crates/vault_host::HostRegistry`，统一 create/get/remove/drain/len，测试覆盖句柄所有权与 shutdown drain。**尚未**让 Native ABI 与 FRB 同时依赖它，也尚未迁移 HostState；避免两套状态源仍需下一步接线。
+- [x] **A-05e** FRB 代码生成通道：当时新增 `crates/vault_bridge` + `flutter_rust_bridge 2.13`、生成 Dart/Rust 绑定并加入 Dart 依赖；随后 A-05i 已把 API 并入 `vault_native` 并删除临时 `vault_bridge`。
+- [x] **A-05f** FRB 静态库接入：当时用 `-force_load -export_dynamic` 链接临时 `libvault_bridge.a`，`RustLib.init(ExternalLibrary.process)` 与 `bridgeAbiVersion()` 成功；当前已改为单个 `libvault_native.a`，MethodChannel 业务路径仍在。
+- [x] **A-05g** 共享 Host 注册表 crate：新增 `crates/vault_host::HostRegistry`，统一 create/get/remove/drain/len，测试覆盖句柄所有权与 shutdown drain；后续 A-05h/i 已让 Native ABI 与 FRB 共享该注册表。
 - [x] **A-05h** Native 改用共享注册表：`vault_native` 删除自有 `HOSTS`，全部 create/get/remove/drain 走 `vault_host::HostRegistry`；local creation/save-as 的 owner 校验同步迁移。workspace tests、local-product tests、macOS Release 构建与启动通过。
-- [x] **A-05i** 单静态库 FRB：FRB API 并入 `vault_native`，删除 `vault_bridge`；`libvault_native.a` 以 `-force_load -export_dynamic` 链接，codegen 只生成一套 Dart 绑定。`bridgeAbiVersion()` 运行成功；`hostState` 直接读取同 crate registry 仍导致启动挂起，尚未迁移 synchronize。证据：`vault_native/src/api.rs`、`flutter_rust_bridge.yaml`、AppInfo.xcconfig。
-- [x] **A-05j** HostState 只读切片迁移：`hostStateAny()` 经单静态库 FRB 读取同一 HostRegistry，`synchronize` 优先使用 FRB，异常回退 MethodChannel；`BridgeHostState`/epoch 校验保留。启动探针确认 78 B 快照返回，204 项 Flutter 测试、Release 构建通过。限制：当前选择首个 host（单窗口 V1），写入路径仍走旧通道。
-- [x] **A-05** 建立规格指定的类型化 FRB 合同并迁移一个完整垂直切片；保持 Rust 为业务状态源，验证 lock/shutdown 后 epoch 撤销。已迁移 HostState 只读切片到单静态库 FRB，保留回退与 epoch 校验。**限制**：仅首个 host、写入路径未迁移、回退路径仍在。差距见 [frb-gap.md](frb-gap.md)。
+- [x] **A-05i** 单静态库 FRB：FRB API 并入 `vault_native`，删除 `vault_bridge`；`libvault_native.a` 以 `-force_load -export_dynamic` 链接，codegen 只生成一套 Dart 绑定。`bridgeAbiVersion()` 运行成功；当时的 `hostState` 启动挂起已在 A-05j 的构建接线修正后解决。证据：`vault_native/src/api.rs`、`flutter_rust_bridge.yaml`、AppInfo.xcconfig。
+- [x] **A-05j** HostState 只读传输切片：`hostStateAny()` 经单静态库 FRB 读取同一 HostRegistry，`synchronize` 优先使用 FRB，异常回退 MethodChannel；Dart 再解析 JSON 并校验 epoch。启动探针确认 78 B 快照返回，204 项 Flutter 测试、Release 构建通过。限制：返回类型仍为 `String`、选择首个 host，写入路径仍走旧通道。
+- [ ] **A-05** 完成规格指定的类型化 FRB 合同：把 HostState 及至少一个会话绑定的真实业务命令改为强类型请求/结果/错误，验证 lock/shutdown 后在途结果撤销；业务状态仍由同一个 Rust HostRegistry 持有。当前仅 HostState 的 JSON 字符串通过 FRB 传输，且有 MethodChannel 回退，未达到类型化合同。差距见 [frb-gap.md](frb-gap.md)。
 
 ### B — macOS 原生窗口与 Flutter Shell
 
@@ -130,6 +130,7 @@
 - [x] **D-04c** 批量标签事务：`Batch` 增加 `add_tags`，保留既有标签、逐条目校验并追加历史；Flutter 批量栏“标签”对话框输入逗号分隔标签，发送单个 batch。`verify_batch.py` recycle/move/tags 3/3，KeePassXC 重开确认两条目均含新标签；Widget 测试覆盖输入与单次 batch。证据：`structure.rs`、`local.rs`、`batch_smoke.swift`、`verify_batch.py`。
 - [x] **D-04** 多选与批量移动、标签、回收站操作作为一次可靠事务；失败不允许只保存部分结果。批量回收站/移动/标签均通过同一克隆 publish；批量选择当前页。真实 GUI/Sandbox 归 G-02。
 - [x] **D-05** 完成撤销/重做与回收站永久删除边界，验证历史与附件引用保持正确。工作区撤销/重做覆盖文本、字段增删、分组、标签和模板切换（C-06a/C-06d）；`verify_recycle.py` 24 个合成场景/192 份快照覆盖回收站、恢复、永久删除、空回收站，KeePassXC 对结构/保护位/附件逐快照核对通过。真实 GUI 与 Sandbox 归 G-02。证据：`scripts/verify_recycle.py`、`editing_test.dart`、`progress.md`。
+- [ ] **D-06** 收藏与最近使用跨页范围：当前 Flutter 只筛选已加载条目页；改为按库内 UUID 的有界分页查询或等效 Rust 投影，保持收藏/最近仅在本地元数据中，验证深层分组和多页库不漏项。
 
 ### E — 备份与冲突
 
@@ -164,6 +165,7 @@
 - [x] **F-03c** 设置保存/冷启动重开实机：隔离 Release 设置深色/紧凑/3 份备份，退出后重新启动，设置窗口仍显示深色、紧凑、3 份；`KeeplunePreferences.v1` 已持久化。截图 `target/settings-saved.png`、`target/settings-reopened.png`。保存由隔离自动化触发，不是人工点击。
 - [ ] **F-03** 独立设置窗口补齐通用、备份、快速解锁状态等 PRD 项，保存/重开及辅助功能实测。保存/冷启动重开已完成；快速解锁实际启用与辅助功能实测（VoiceOver/焦点链）仍缺。
 - [x] **F-04** 仅在平台能力与安全门槛满足时接入生物识别；不满足时如实说明条件性功能状态。V1 决策为**不启用**：缺少 Keychain/Secure Enclave 主密钥包装、锁定/降级/撤销与独立安全评审；设置仅显示设备能力与“未启用”说明，不调用 evaluatePolicy、不存生物识别密钥。证据：`biometric-decision.md`、`AppDelegate.swift`。
+- [ ] **F-04b** 解决规格 §3.3 与当前禁用决策的差距：设计并验证可选择开启的安全快速解锁，或由产品需求明确批准调整 V1 范围；不得仅凭“设备支持生物识别”就存储主密码或声称已启用。
 
 ### G — V1 发布门槛
 
@@ -177,6 +179,11 @@
 - [ ] **G-02** 真实 macOS 原生窗口全流程截图/操作记录、KeePassXC 双向 fixture 回归、性能与安全审计、Release Notes 风险披露；构建成功或 Widget 测试不能替代。证据索引/安全性能/发布说明草案/归档清单已建立；人工走查、Sandbox/ENOSPC、VoiceOver、Instruments/在线漏洞扫描、签名公证仍缺。需要人工/系统授权的步骤见 [blocked-acceptance.md](blocked-acceptance.md)。
 - [ ] **G-03** 完成 Release 应用验收后，确认正式应用无未保存用户内容，再交付唯一的 `~/Applications/Keeplune.app`；清理隔离 `.app`，不删除密码库、密钥或应用数据。
 
-## 下一次接手
+## 当前优先队列（不按阶段字母顺序）
 
-A-03、C、D、E、F-01/02/04、G-02a–f 已完成。剩余 A-04（真实 Sandbox/F2 故障恢复）、A-05（FRB 合同）、B-06（真实 VoiceOver/焦点链/旧入口）、F-03（设置辅助功能）、G-02（人工 GUI/Sandbox/签名公证）。需人工授权的步骤见 `blocked-acceptance.md`；FRB 差距见 `frb-gap.md`；当前交接快照见 `AGENT_HANDOFF.md`。正式应用可能正在运行，不要强制退出；实机验证用隔离 Release + 合成库。
+1. **B-06**：对照 PRD 与 UI/UX skill 逐屏清点产品入口、按钮和视觉层次；先修复用户能直接看到的偏差，再做真实 macOS 焦点链/VoiceOver 验收。
+2. **A-05 / B-07**：将 FRB 的 JSON 字符串边界改为类型化会话投影，随后把 `main.dart` 集中状态/动作逐步拆入 Riverpod 与 ActionRegistry；保持同一 Rust HostRegistry 和 epoch 撤销。
+3. **D-06 / F-03 / F-04b**：补齐跨页收藏/最近、设置辅助功能和条件性快速解锁与规格之间的差距。
+4. **A-04 / G-01 / G-02**：用可强制 Sandbox 的签名环境和真实故障时序完成发布阻断项；当前证书/provisioning 限制见 [blocked-acceptance.md](blocked-acceptance.md)。
+
+工作树可能存在其他 Agent 的未提交改动；接手者先确认其归属，不要混入自己的任务提交。正式应用可能正在运行，不要强制退出；实机验证只用隔离 Release + 合成库。

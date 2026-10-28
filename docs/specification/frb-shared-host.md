@@ -1,6 +1,6 @@
 # FRB 与 Native 共享 Host：架构决策
 
-日期：2026-10-28。A-05 仍未完成。
+日期：2026-10-28。本文件记录当时的架构选择；单静态库与共享注册表已落地，剩余类型化业务合同见 [frb-gap.md](frb-gap.md)。
 
 ## 结论
 
@@ -15,7 +15,7 @@
 - FRB 通过未解析 C ABI 调用 Native 时，运行时出现启动挂起（2026-10-28 实测），不适合继续；
 - 规格要求 Rust 是唯一业务状态源。
 
-## 实施步骤（A-05i）
+## 当时的实施步骤（A-05i；当前单静态库与 HostState JSON 已落地）
 
 1. 在 `vault_native` 增加 `frb_api` 模块，定义 `host_state(handle)` 等只读函数，直接使用本 crate 的 `hosts()`；
 2. `flutter_rust_bridge.yaml` 的 `rust_root` 改为 `crates/vault_native`，生成绑定；

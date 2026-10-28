@@ -39,7 +39,7 @@ osascript -e 'tell application "VoiceOver" to get content of last phrase'
 
 ## 4. KeePassXC 来源的 4.1 KDF/凭据矩阵
 
-KeePassXC CLI `db-create`/`import` 当前均写 **KDBX 3.1**；GUI 才能选择 4.1 与 KDF/cipher。需要人工用 KeePassXC GUI 生成 24 组 4.1 fixture，再运行产品 edit + KeePassXC reopen。
+已验证 KeePassXC CLI 的 `db-create` 默认生成 KDBX 3.1；**富 XML `import` 可生成 4.1**。`verify_keepassxc_credentials.py` 已覆盖 KeePassXC 导入的 4.1 四种凭据，并由产品 staged edit 后让 KeePassXC 重开。另有 18 组 SDK 生成的 KDF/cipher/凭据组合经 KeePassXC `db-edit` 重存再由产品编辑验证。CLI 没有直接选择全部 KDF/cipher 的入口，故“全部 24 组均由 KeePassXC 原生生成”的来源证据仍缺；此项不能否定已通过的矩阵，也不能替代 A-04 的真实 Sandbox/F2 放行。
 
 ## 5. 签名、公证与正式安装
 

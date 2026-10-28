@@ -2,6 +2,13 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-28：跨 Agent 清单重审
+
+- 以当前 `main`、`TASKS.md`、最新验证记录及源码复核：A-03、B-05、C/D/E 多项功能与 FRB 单静态库/HostState 传输已有新提交，旧的“未接入 FRB”“D 阶段缺标签/批量”等摘要已过时；已修正阶段表和交接快照。当前工作树另有未提交的 Native `copy.rs` 改动，本轮未触碰。
+- `crates/vault_native/src/api.rs` 的 `host_state_any()` 仍返回 `Result<String, String>`，Dart `synchronize()` 再 `jsonDecode`，业务写入仍走 MethodChannel，因此 A-05 完整类型化合同保持未勾选，A-05j 仅表示 FRB 传输切片成功。`flutter_riverpod`/ActionRegistry 仍不在产品依赖和代码中，B-07 保持未勾选。
+- 修正 `blocked-acceptance.md` 的过时断言：KeePassXC `db-create` 默认 3.1，但富 XML `import` 已可产生 4.1；四凭据与 XC 重存 18 组已有证据，全部 KDF/cipher 由 XC 原生生成的矩阵仍缺。
+- 需求 §3.3 描述用户选择开启的快速解锁；现有 `biometric-decision.md` 明确 V1 禁用。F-04 只记录安全禁用决策，不代表 §3.3 已实现，新增 F-04b 作为未解决的产品差距。收藏/最近仅筛选已加载页，新增 D-06。当前优先队列转向 PRD 可见 UI、类型化桥/状态层和仍阻断发布的 Sandbox/P0 验收。
+
 ## 2026-10-28：HostState FRB 只读切片（A-05j）
 
 - 之前挂起原因是 `flutter build` 未重建 native 静态库，App 仍链旧符号；`run_macos.py` 重建后 `hostStateAny()` 返回 78 B 快照。`synchronize` 优先 FRB、异常回退 MethodChannel；204 项测试、Release 构建通过。限制：首个 host、写入路径未迁移；A-05 按“一个垂直切片”勾选并保留限制说明。
