@@ -4016,6 +4016,45 @@ void main() {
     },
   );
 
+  testWidgets('native Edit menu selects entries only with list focus', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    core.created.add({'id': 'extra', 'title': 'Extra', 'username': ''});
+    await prepare(tester, core);
+    Future<void> sendSelectAll() async {
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(
+            coreChannel.name,
+            const StandardMethodCodec().encodeMethodCall(
+              const MethodCall('editingCommand', {
+                'context': 'synthetic-clipboard',
+                'action': 'selectAll',
+              }),
+            ),
+            (_) {},
+          );
+      await tester.pumpAndSettle();
+    }
+
+    await tester.tap(find.byKey(const Key('entry-0')));
+    await tester.pumpAndSettle();
+    await sendSelectAll();
+    expect(find.text('已选择 2 个条目'), findsWidgets);
+    await tester.tap(find.byKey(const Key('batch-cancel')));
+    await tester.tap(find.byKey(const Key('filter')));
+    await tester.enterText(find.byKey(const Key('filter')), 'Synthetic');
+    await tester.pumpAndSettle();
+    await sendSelectAll();
+    expect(find.textContaining('已选择'), findsNothing);
+    final field = tester.widget<TextField>(find.byKey(const Key('filter')));
+    expect(
+      field.controller!.selection,
+      const TextSelection(baseOffset: 0, extentOffset: 9),
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('batch move sends one move mutation for chosen entries', (
     tester,
   ) async {

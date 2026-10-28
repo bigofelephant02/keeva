@@ -256,6 +256,10 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       if (call.method == 'editingCommand') {
         final args = call.arguments;
         if (args is Map && protectedClipboard.accepts(args['context'])) {
+          if (args['action'] == 'selectAll' && entryListFocus.hasFocus) {
+            selectAllVisibleEntries();
+            return null;
+          }
           final focus = FocusManager.instance.primaryFocus?.context;
           if (focus != null) {
             final Intent? intent = switch (args['action']) {
@@ -1190,6 +1194,19 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       batchSelecting = true;
       batchIDs.clear();
       batchAnchorID = selected;
+      clearSelection();
+    });
+  }
+
+  void selectAllVisibleEntries() {
+    if (token?['editable'] != true || busy || editing || entries.isEmpty)
+      return;
+    setState(() {
+      batchSelecting = true;
+      batchIDs
+        ..clear()
+        ..addAll(entries.map((entry) => entry['id'] as String));
+      batchAnchorID = entries.first['id'] as String;
       clearSelection();
     });
   }
@@ -5883,21 +5900,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                   entries.isEmpty) {
                                                 return KeyEventResult.ignored;
                                               }
-                                              setState(() {
-                                                batchSelecting = true;
-                                                batchIDs
-                                                  ..clear()
-                                                  ..addAll(
-                                                    entries.map(
-                                                      (entry) =>
-                                                          entry['id'] as String,
-                                                    ),
-                                                  );
-                                                batchAnchorID =
-                                                    entries.first['id']
-                                                        as String;
-                                                clearSelection();
-                                              });
+                                              selectAllVisibleEntries();
                                               return KeyEventResult.handled;
                                             },
                                             child: Builder(

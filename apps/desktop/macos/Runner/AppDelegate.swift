@@ -169,6 +169,7 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
     if let selector = editingSelector(menuItem.action) {
       if let window = editingWindow as? MainFlutterWindow {
         if window.secureInputEditor != nil { return selector == NSSelectorFromString("selectAll:") }
+        if selector == NSSelectorFromString("selectAll:"), window.canSearch { return true }
         guard let editor = window.firstResponder as? NSTextView else { return false }
         return selector == NSSelectorFromString("selectAll:") || editor.selectedRange().length > 0
       }

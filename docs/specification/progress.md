@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-28：Edit 菜单与列表焦点全选（D-07b）
+
+- macOS 原生 Edit 菜单过去只在 `NSTextView` 聚焦时启用“全选”，使 Flutter 列表上的 `⌘A` 被菜单拦截。现在已解锁时将全选命令转发 Flutter，并按实际焦点选择可见条目或调用文本框的 `SelectAllTextIntent`。
+- 隔离 Release 合成库实机确认：列表焦点 `⌘A` 勾选两条可见条目，搜索框焦点 `⌘A` 仅选中搜索文字，未进入批量态。`fvm flutter analyze` 无问题，`fvm flutter test` 212 项通过。隔离应用已退出、注销并移入废纸篓。
+
 ## 2026-10-28：原生多选修饰键链（D-07a）
 
 - CoreBridge 在现有本地鼠标事件监听中记录 `leftMouseDown` 的 Command/Shift，Flutter `Listener` 在该条目按下时读取并用于选择；保留 HardwareKeyboard 作为键盘/Widget 路径。异步结果服从 operation、搜索页请求和激活序号，锁定或换页后不发布旧选择。
