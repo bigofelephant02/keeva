@@ -52,7 +52,7 @@ def rich_xml(xml):
     put(icon, "UUID", icon_id)
     put(icon, "Name", "Synthetic icon")
     put(icon, "LastModificationTime", STAMP)
-    put(icon, "Data", "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a3ioAAAAASUVORK5CYII=")
+    put(icon, "Data", "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=")
     binaries = put(meta, "Binaries", None)
     ET.SubElement(binaries, "Binary", ID="0", Compressed="False").text = base64.b64encode(b"Synthetic attachment\x00\xff").decode()
     put(group, "Tags", "synthetic;合成")

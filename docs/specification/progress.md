@@ -2,6 +2,12 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-29：Inspector 条目图标（B-06q）
+
+- Rust KDBX 适配器向选中条目详情提供内置图标编号或不超过 24 KiB 的自定义 PNG Base64；不向列表批量复制图像。Flutter 在标题旁显示图标，详情操作排到下一行，切换条目或锁定时清除旧图标。C header 与 Swift harness 同步详情合同。超限或非 PNG 图像显示通用图标，完整自定义图标覆盖仍属 B-06。
+- Rust 合成测试验证自定义 PNG、内置编号、超限回退及锁定后旧 token 拒绝；Flutter 静态分析、227 项测试通过，包含锁定清除及 150% 文本缩放无溢出。隔离 Release 打开富内容合成库，Core 确认投影类型为 custom，实机查看标题与操作布局并锁定，详情立即清除。该 fixture 自定义图像为 1×1，进一步核验发现 IDAT CRC 错误，实机因此显示通用回退图标；已修正 `verify_preservation.py` 以后生成的图像。隔离应用正常退出、注销并移入废纸篓。
+- Foundation 全量验证通过：`target/b06q-foundation.log`，包括 Rust 多特性、Clippy 与 Swift 静态/动态 ABI harness。隔离 Release 构建通过；图标呈现的真实多尺寸视觉矩阵仍未验收。
+
 ## 2026-10-28：FRB 只读错误类型化（A-05n）
 
 - `BridgeReadError` 枚举覆盖 CoreError 的稳定类别，不携带路径、字段或底层解析错误。HostState 与默认列表的 FRB API 改为结构化错误；Flutter 默认列表按错误类别给出中文操作说明，结构化业务错误不再悄悄回退旧分页。

@@ -458,6 +458,25 @@ impl VaultDocument for KdbxDocument {
             recycled: recycle::is_recycled(&self.database, group),
         }))
     }
+    fn entry_icon(&self, id: &str) -> Result<Option<vault_domain::EntryIcon>, CoreError> {
+        use base64::Engine;
+        use keepass::db::Icon;
+        let entry = self.selected_entry(id)?;
+        Ok(match entry.icon() {
+            Some(Icon::BuiltIn(index)) => Some(vault_domain::EntryIcon::BuiltIn {
+                index: (*index).try_into().map_err(|_| CoreError::ResourceLimit)?,
+            }),
+            Some(Icon::Custom(_)) => entry.custom_icon().and_then(|icon| {
+                let bytes = &icon.data;
+                (bytes.len() <= 24 * 1024 && bytes.starts_with(b"\x89PNG\r\n\x1a\n")).then(|| {
+                    vault_domain::EntryIcon::CustomPng {
+                        base64: base64::engine::general_purpose::STANDARD.encode(bytes),
+                    }
+                })
+            }),
+            None => None,
+        })
+    }
     fn history_page(
         &self,
         id: &str,
@@ -699,6 +718,51 @@ mod tests {
         assert_eq!(document.entries_by_tag("direct", 0, 10).unwrap().0, 1);
         assert_eq!(document.entries_by_tag("shared", 0, 10).unwrap().0, 1);
         assert_eq!(document.entries_by_tag("missing", 0, 10).unwrap().0, 0);
+    }
+
+    #[test]
+    fn selected_entry_icon_is_bounded_and_session_scoped() {
+        let mut db = Database::new();
+        db.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
+        let png = base64::Engine::decode(
+            &base64::engine::general_purpose::STANDARD,
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=",
+        )
+        .unwrap();
+        let (custom_id, built_in_id, oversized_id) = {
+            let mut root = db.root_mut();
+            let mut custom = root.add_entry();
+            custom.set_icon_custom_new(png.clone());
+            let custom_id = custom.id().uuid().to_string();
+            let mut built_in = root.add_entry();
+            built_in.set_icon_builtin(10);
+            let built_in_id = built_in.id().uuid().to_string();
+            let mut oversized = root.add_entry();
+            oversized.set_icon_custom_new(vec![0; 24 * 1024 + 1]);
+            (custom_id, built_in_id, oversized.id().uuid().to_string())
+        };
+        let mut encrypted = Vec::new();
+        db.save(
+            &mut encrypted,
+            DatabaseKey::new().with_password("fixture-only"),
+        )
+        .unwrap();
+        let host = vault_application::CoreHost::default();
+        let token = host.unlock(&KdbxCodec, &encrypted, "fixture-only").unwrap();
+        let custom = serde_json::to_value(host.entry_detail(token, &custom_id).unwrap()).unwrap();
+        assert_eq!(custom["icon"]["kind"], "custom_png");
+        assert_eq!(
+            custom["icon"]["base64"],
+            base64::Engine::encode(&base64::engine::general_purpose::STANDARD, png)
+        );
+        let built_in =
+            serde_json::to_value(host.entry_detail(token, &built_in_id).unwrap()).unwrap();
+        assert_eq!(built_in["icon"]["index"], 10);
+        let oversized =
+            serde_json::to_value(host.entry_detail(token, &oversized_id).unwrap()).unwrap();
+        assert!(oversized["icon"].is_null());
+        host.lock(token.handle).unwrap();
+        assert!(host.entry_detail(token, &custom_id).is_err());
     }
 
     #[test]

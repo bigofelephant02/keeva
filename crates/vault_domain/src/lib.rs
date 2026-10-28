@@ -140,6 +140,14 @@ pub struct EntryDetail {
     /// Tags inherited from ancestor groups; never written back to the entry.
     pub inherited_tags: Vec<String>,
     pub location: Option<EntryLocation>,
+    /// Selected entry icon only. Custom PNG data is bounded by the adapter.
+    pub icon: Option<EntryIcon>,
+}
+#[derive(Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum EntryIcon {
+    BuiltIn { index: u32 },
+    CustomPng { base64: String },
 }
 #[derive(Serialize)]
 pub struct EntryLocation {

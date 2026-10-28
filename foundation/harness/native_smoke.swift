@@ -147,6 +147,12 @@ func run() throws {
         try require(fields.allSatisfy { $0["empty"] is Bool }, "metadata exposes only the empty-state boolean")
         let location = object?["location"] as? [String: Any]
         try require(location?["name"] is String, "selected entry location includes parent group name")
+        if let icon = object?["icon"] as? [String: Any] {
+            let kind = icon["kind"] as? String
+            try require(kind == "built_in" || kind == "custom_png", "selected icon kind")
+            if kind == "built_in" { try require(icon["index"] is Int, "built-in icon index") }
+            if kind == "custom_png" { try require(icon["base64"] is String, "custom icon PNG") }
+        }
         let field = Array("Title".utf8)
         try field.withUnsafeBufferPointer { key in
             var size = 99

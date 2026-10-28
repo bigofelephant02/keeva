@@ -186,6 +186,9 @@ pub trait VaultDocument: Send {
     fn entry_location(&self, _id: &str) -> Result<Option<vault_domain::EntryLocation>, CoreError> {
         Ok(None)
     }
+    fn entry_icon(&self, _id: &str) -> Result<Option<vault_domain::EntryIcon>, CoreError> {
+        Ok(None)
+    }
     fn entry_fields(&self, _id: &str) -> Result<Vec<vault_domain::EntryField>, CoreError> {
         Err(CoreError::UnsupportedFormat)
     }
@@ -999,6 +1002,7 @@ impl CoreHost {
                 tags: model.entry_tags(id)?,
                 inherited_tags: model.entry_inherited_tags(id)?,
                 location: model.entry_location(id)?,
+                icon: model.entry_icon(id)?,
             })
         })
     }

@@ -59,6 +59,7 @@ class SyntheticCore {
   bool existingCustomField = false, secondCustomField = false;
   bool emptyCustomField = false;
   bool totpField = false;
+  Map<String, dynamic>? selectedIcon;
   int totpReads = 0;
   Completer<Object?>? mutationCompletion;
   int mutations = 0;
@@ -470,6 +471,7 @@ class SyntheticCore {
       case 'detail':
         return jsonEncode({
           'epoch': 1,
+          'icon': selectedIcon,
           'tags': entryTagsById[args['id']] ?? entryTags,
           'inheritedTags': inheritedTags,
           'location': {
@@ -4608,6 +4610,20 @@ void main() {
     expect(find.byKey(const Key('tag-direct')), findsOneWidget);
     expect(find.byKey(const Key('inherited-tag-group')), findsOneWidget);
     expect(find.text('group · 继承'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('selected custom icon clears on lock', (tester) async {
+    final core = SyntheticCore()
+      ..selectedIcon = {
+        'kind': 'custom_png',
+        'base64': 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=',
+      };
+    await prepare(tester, core);
+    expect(find.byKey(const Key('selected-entry-icon')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('lock')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('selected-entry-icon')), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

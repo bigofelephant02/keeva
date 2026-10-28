@@ -186,6 +186,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       selectedEntryGroupName,
       selectedTitle,
       selectedUsername;
+  Map<String, dynamic>? selectedIcon;
 
   String? get selectedEntryGroupLabel {
     final id = selectedEntryGroup;
@@ -468,6 +469,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     selected = null;
     selectedTitle = null;
     selectedUsername = null;
+    selectedIcon = null;
     selectedRecycled = false;
     selectedEntryGroup = null;
     selectedEntryGroupName = null;
@@ -2123,6 +2125,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         selectedRecycled = location?['recycled'] == true;
         selectedEntryGroup = location?['group'] as String?;
         selectedEntryGroupName = location?['name'] as String?;
+        selectedIcon = (detail['icon'] as Map?)?.cast<String, dynamic>();
         selectedTags = (detail['tags'] as List?)?.cast<String>() ?? [];
         selectedInheritedTags =
             (detail['inheritedTags'] as List?)?.cast<String>() ?? [];
@@ -4988,6 +4991,45 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         'Notes': '备注',
       }[key] ??
       key;
+  Widget entryIcon() {
+    final icon = selectedIcon;
+    if (icon?['kind'] == 'custom_png') {
+      final source = icon?['base64'];
+      if (source is String && source.isNotEmpty && source.length <= 32 * 1024) {
+        return Semantics(
+          label: '条目图标',
+          child: ClipRRect(
+            key: const Key('selected-entry-icon'),
+            borderRadius: BorderRadius.circular(6),
+            child: Image.memory(
+              base64Decode(source),
+              width: 32,
+              height: 32,
+              fit: BoxFit.contain,
+              errorBuilder: (_, _, _) =>
+                  const Icon(Icons.key_outlined, size: 28),
+            ),
+          ),
+        );
+      }
+    }
+    final index = icon?['index'];
+    final symbol = switch (index) {
+      1 => Icons.public_outlined,
+      2 => Icons.warning_amber_outlined,
+      3 => Icons.dns_outlined,
+      4 => Icons.folder_outlined,
+      5 => Icons.person_outline,
+      6 => Icons.language_outlined,
+      7 => Icons.sticky_note_2_outlined,
+      8 => Icons.code_outlined,
+      9 => Icons.badge_outlined,
+      10 => Icons.alternate_email,
+      _ => Icons.key_outlined,
+    };
+    return Icon(symbol, size: 28, semanticLabel: '条目图标');
+  }
+
   Widget detailPanel() => batchSelecting
       ? Center(
           child: Column(
@@ -5027,149 +5069,183 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       : ListView(
           padding: const EdgeInsets.all(24),
           children: [
-            Row(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: SelectableText(
-                    defaultTargetPlatform == TargetPlatform.macOS
-                        ? (selectedTitle?.isNotEmpty == true
-                              ? selectedTitle!
-                              : '条目')
-                        : '条目详情',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                ),
-                IconButton(
-                  key: const Key('favorite-entry'),
-                  tooltip: favoriteIDs.contains(selected) ? '取消收藏' : '收藏',
-                  onPressed: busy || editing
-                      ? null
-                      : () => toggleFavorite(selected!),
-                  icon: Icon(
-                    favoriteIDs.contains(selected)
-                        ? Icons.star
-                        : Icons.star_border,
-                    semanticLabel: favoriteIDs.contains(selected)
-                        ? '取消收藏'
-                        : '收藏',
-                  ),
-                ),
-                if (defaultTargetPlatform == TargetPlatform.macOS) ...[
-                  if (token?['editable'] == true && !selectedRecycled)
-                    TextButton.icon(
-                      key: const Key('edit-entry-workspace'),
-                      onPressed: busy || editing ? null : openEntryWorkspace,
-                      icon: const Icon(Icons.edit_outlined),
-                      label: const Text('编辑'),
+                Row(
+                  children: [
+                    entryIcon(),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: SelectableText(
+                        defaultTargetPlatform == TargetPlatform.macOS
+                            ? (selectedTitle?.isNotEmpty == true
+                                  ? selectedTitle!
+                                  : '条目')
+                            : '条目详情',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
                     ),
-                  PopupMenuButton<String>(
-                    tooltip: '更多条目操作',
-                    enabled: !busy && !editing,
-                    icon: const Icon(Icons.more_horiz, semanticLabel: '更多条目操作'),
-                    onSelected: (action) {
-                      switch (action) {
-                        case 'attachments':
-                          unawaited(showAttachments());
-                        case 'history':
-                          unawaited(showHistory());
-                        case 'move':
-                          unawaited(moveItem());
-                        case 'restore':
-                          unawaited(changeRecycle('restore_entry'));
-                        case 'trash':
-                          unawaited(changeRecycle('trash_entry'));
-                        case 'delete':
-                          unawaited(changeRecycle('delete_entry'));
-                      }
-                    },
-                    itemBuilder: (_) => [
-                      const PopupMenuItem(
-                        value: 'attachments',
-                        child: Text('附件…'),
-                      ),
-                      const PopupMenuItem(
-                        value: 'history',
-                        child: Text('历史记录…'),
-                      ),
-                      if (token?['editable'] == true) ...[
-                        const PopupMenuDivider(),
-                        if (!selectedRecycled)
-                          const PopupMenuItem(
-                            value: 'move',
-                            child: Text('移动到…'),
-                          ),
-                        if (selectedRecycled)
-                          const PopupMenuItem(
-                            value: 'restore',
-                            child: Text('恢复条目'),
-                          ),
-                        PopupMenuItem(
-                          value: selectedRecycled ? 'delete' : 'trash',
-                          child: Text(selectedRecycled ? '永久删除…' : '移入回收站'),
+                  ],
+                ),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Wrap(
+                    alignment: WrapAlignment.end,
+                    children: [
+                      IconButton(
+                        key: const Key('favorite-entry'),
+                        tooltip: favoriteIDs.contains(selected) ? '取消收藏' : '收藏',
+                        onPressed: busy || editing
+                            ? null
+                            : () => toggleFavorite(selected!),
+                        icon: Icon(
+                          favoriteIDs.contains(selected)
+                              ? Icons.star
+                              : Icons.star_border,
+                          semanticLabel: favoriteIDs.contains(selected)
+                              ? '取消收藏'
+                              : '收藏',
                         ),
+                      ),
+                      if (defaultTargetPlatform == TargetPlatform.macOS) ...[
+                        if (token?['editable'] == true && !selectedRecycled)
+                          TextButton.icon(
+                            key: const Key('edit-entry-workspace'),
+                            onPressed: busy || editing
+                                ? null
+                                : openEntryWorkspace,
+                            icon: const Icon(Icons.edit_outlined),
+                            label: const Text('编辑'),
+                          ),
+                        PopupMenuButton<String>(
+                          tooltip: '更多条目操作',
+                          enabled: !busy && !editing,
+                          icon: const Icon(
+                            Icons.more_horiz,
+                            semanticLabel: '更多条目操作',
+                          ),
+                          onSelected: (action) {
+                            switch (action) {
+                              case 'attachments':
+                                unawaited(showAttachments());
+                              case 'history':
+                                unawaited(showHistory());
+                              case 'move':
+                                unawaited(moveItem());
+                              case 'restore':
+                                unawaited(changeRecycle('restore_entry'));
+                              case 'trash':
+                                unawaited(changeRecycle('trash_entry'));
+                              case 'delete':
+                                unawaited(changeRecycle('delete_entry'));
+                            }
+                          },
+                          itemBuilder: (_) => [
+                            const PopupMenuItem(
+                              value: 'attachments',
+                              child: Text('附件…'),
+                            ),
+                            const PopupMenuItem(
+                              value: 'history',
+                              child: Text('历史记录…'),
+                            ),
+                            if (token?['editable'] == true) ...[
+                              const PopupMenuDivider(),
+                              if (!selectedRecycled)
+                                const PopupMenuItem(
+                                  value: 'move',
+                                  child: Text('移动到…'),
+                                ),
+                              if (selectedRecycled)
+                                const PopupMenuItem(
+                                  value: 'restore',
+                                  child: Text('恢复条目'),
+                                ),
+                              PopupMenuItem(
+                                value: selectedRecycled ? 'delete' : 'trash',
+                                child: Text(
+                                  selectedRecycled ? '永久删除…' : '移入回收站',
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ] else ...[
+                        IconButton(
+                          tooltip: '附件',
+                          onPressed: busy || editing ? null : showAttachments,
+                          icon: const Icon(
+                            Icons.attach_file,
+                            semanticLabel: '附件',
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: '历史记录',
+                          onPressed: busy || editing ? null : showHistory,
+                          icon: const Icon(
+                            Icons.history,
+                            semanticLabel: '历史记录',
+                          ),
+                        ),
+                        if (token?['editable'] == true && selectedRecycled)
+                          IconButton(
+                            tooltip: '恢复条目',
+                            onPressed: busy || editing
+                                ? null
+                                : () => changeRecycle('restore_entry'),
+                            icon: const Icon(
+                              Icons.restore_outlined,
+                              semanticLabel: '恢复条目',
+                            ),
+                          ),
+                        if (token?['editable'] == true)
+                          IconButton(
+                            tooltip: selectedRecycled ? '永久删除条目' : '移入回收站',
+                            onPressed: busy || editing
+                                ? null
+                                : () => changeRecycle(
+                                    selectedRecycled
+                                        ? 'delete_entry'
+                                        : 'trash_entry',
+                                  ),
+                            icon: Icon(
+                              Icons.delete_outline,
+                              semanticLabel: selectedRecycled
+                                  ? '永久删除条目'
+                                  : '移入回收站',
+                            ),
+                          ),
+                        if (token?['editable'] == true)
+                          IconButton(
+                            tooltip: '移动条目',
+                            onPressed: busy || editing
+                                ? null
+                                : () => moveItem(),
+                            icon: const Icon(
+                              Icons.drive_file_move_outlined,
+                              semanticLabel: '移动条目',
+                            ),
+                          ),
+                        if (token?['editable'] == true)
+                          TextButton.icon(
+                            key: const Key('edit-entry-workspace'),
+                            onPressed: busy || editing || selectedRecycled
+                                ? null
+                                : openEntryWorkspace,
+                            icon: const Icon(Icons.edit_note_outlined),
+                            label: const Text('编辑条目'),
+                          ),
+                        if (token?['editable'] == true)
+                          TextButton.icon(
+                            onPressed: busy ? null : () => editField(null),
+                            icon: const Icon(Icons.add),
+                            label: const Text('添加字段'),
+                          ),
                       ],
                     ],
                   ),
-                ] else ...[
-                  IconButton(
-                    tooltip: '附件',
-                    onPressed: busy || editing ? null : showAttachments,
-                    icon: const Icon(Icons.attach_file, semanticLabel: '附件'),
-                  ),
-                  IconButton(
-                    tooltip: '历史记录',
-                    onPressed: busy || editing ? null : showHistory,
-                    icon: const Icon(Icons.history, semanticLabel: '历史记录'),
-                  ),
-                  if (token?['editable'] == true && selectedRecycled)
-                    IconButton(
-                      tooltip: '恢复条目',
-                      onPressed: busy || editing
-                          ? null
-                          : () => changeRecycle('restore_entry'),
-                      icon: const Icon(
-                        Icons.restore_outlined,
-                        semanticLabel: '恢复条目',
-                      ),
-                    ),
-                  if (token?['editable'] == true)
-                    IconButton(
-                      tooltip: selectedRecycled ? '永久删除条目' : '移入回收站',
-                      onPressed: busy || editing
-                          ? null
-                          : () => changeRecycle(
-                              selectedRecycled ? 'delete_entry' : 'trash_entry',
-                            ),
-                      icon: Icon(
-                        Icons.delete_outline,
-                        semanticLabel: selectedRecycled ? '永久删除条目' : '移入回收站',
-                      ),
-                    ),
-                  if (token?['editable'] == true)
-                    IconButton(
-                      tooltip: '移动条目',
-                      onPressed: busy || editing ? null : () => moveItem(),
-                      icon: const Icon(
-                        Icons.drive_file_move_outlined,
-                        semanticLabel: '移动条目',
-                      ),
-                    ),
-                  if (token?['editable'] == true)
-                    TextButton.icon(
-                      key: const Key('edit-entry-workspace'),
-                      onPressed: busy || editing || selectedRecycled
-                          ? null
-                          : openEntryWorkspace,
-                      icon: const Icon(Icons.edit_note_outlined),
-                      label: const Text('编辑条目'),
-                    ),
-                  if (token?['editable'] == true)
-                    TextButton.icon(
-                      onPressed: busy ? null : () => editField(null),
-                      icon: const Icon(Icons.add),
-                      label: const Text('添加字段'),
-                    ),
-                ],
+                ),
               ],
             ),
             if (selectedEntryGroupLabel case final groupLabel?) ...[
