@@ -6,15 +6,15 @@
 
 - `flutter_rust_bridge` 2.13 已在 Flutter/Rust 依赖中；生成绑定在 `apps/desktop/lib/src/rust/` 和 `crates/vault_native/src/frb_generated.rs`。
 - FRB API 已并入 `vault_native` 的**同一静态库**；Native C ABI 和 FRB 读取同一个 `vault_host::HostRegistry`，避免两个业务状态源。
-- `apps/desktop/lib/main.dart` 的 `synchronize()` 优先调用 `hostStateTyped(hostHandle)`，从生成的 `BridgeHostState` 直接校验会话；异常时回退 MethodChannel 的 `snapshot`。旧 `host_state_any()` JSON 和 `host_state_any_typed()` API 仍保留供迁移，尚未清理。
+- `apps/desktop/lib/main.dart` 的 `synchronize()` 优先调用 `hostStateTyped(hostHandle)`，从生成的 `BridgeHostState` 直接校验会话；异常时回退 MethodChannel 的 `snapshot`。HostState 与默认列表的 FRB 业务错误已是稳定 `BridgeReadError` 枚举。旧 `host_state_any()` JSON 和 `host_state_any_typed()` API 仍保留供迁移，尚未清理。
 - Swift 解锁结果传入实际 Rust host 句柄，FRB 按该句柄从同一 HostRegistry 查询。默认全库条目分页已走会话绑定 FRB 结构化查询；搜索、分组、标签、unlock/edit/save/recovery 等路径仍主要经过 Swift C ABI/MethodChannel。
 - Riverpod 与 ActionRegistry 尚未接入，`main.dart` 继续承担大量会话、导航和草稿编排。
 
 ## 尚未通过的合同
 
-1. HostState 的结构化响应和显式 host 句柄已落地；仍需明确错误类型，并移除旧 JSON API 与 MethodChannel 回退。
-2. 默认列表分页的 `host + handle + epoch` FRB 只读业务查询已迁移，Rust 阻塞查询验证 lock/shutdown 后在途结果撤销，隔离实机的无回退探针确认命中 FRB。仍需把其错误改成强类型，并迁移搜索、分组、标签及写入命令，移除 MethodChannel 异常回退。
+1. HostState 的结构化响应、显式 host 句柄及稳定错误枚举已落地；仍需移除旧 JSON API 与 MethodChannel 异常回退，并让同步路径按错误类别处理。
+2. 默认列表分页的 `host + handle + epoch` FRB 只读业务查询已迁移，Rust 阻塞查询验证 lock/shutdown 后在途结果撤销，隔离实机无回退探针确认命中 FRB，故障探针确认强类型错误不回退。仍需迁移搜索、分组、标签及写入命令，移除桥接异常回退。
 3. 写入路径迁移时保留 macOS 原生文件能力、安全事务、错误分类和现有故障注入结果。FRB 与 MethodChannel 并存期间不得建立第二套 Rust 状态源。
 4. 把菜单、Toolbar、快捷键与 Flutter 操作收敛到统一 ActionRegistry，并以 Riverpod 显式管理会话/导航/草稿；再清理旧 JSON 与回退路径。
 
-以上工作对应 `TASKS.md` 的 A-05 与 B-07，**尚未完成**。A-05k–m 证明只读 HostState 和默认列表分页的结构化传输、显式 host 路由与在途撤销；错误、其余业务路径及状态/动作层还未达到完整合同。
+以上工作对应 `TASKS.md` 的 A-05 与 B-07，**尚未完成**。A-05k–n 证明只读 HostState 和默认列表分页的结构化传输、显式 host 路由、稳定错误与在途撤销；其余业务路径及状态/动作层还未达到完整合同。

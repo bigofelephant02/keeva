@@ -1,5 +1,20 @@
 import '../src/rust/api.dart' as frb;
 
+String entryPageErrorMessage(frb.BridgeReadError error) => switch (error) {
+  frb.BridgeReadError.invalidArgument => '条目列表请求无效，请重试',
+  frb.BridgeReadError.invalidHandle ||
+  frb.BridgeReadError.locked ||
+  frb.BridgeReadError.staleEpoch => '密码库已锁定，请重新打开',
+  frb.BridgeReadError.unsupportedFormat => '当前密码库格式不支持读取条目列表',
+  frb.BridgeReadError.resourceLimit => '密码库内容超出可处理范围',
+  frb.BridgeReadError.conflict => '密码库状态已改变，请重新载入',
+  frb.BridgeReadError.notFound => '条目列表已不存在，请重新打开密码库',
+  frb.BridgeReadError.authenticationFailed ||
+  frb.BridgeReadError.invalidDatabase ||
+  frb.BridgeReadError.invalidKeyFile ||
+  frb.BridgeReadError.internal => '无法读取条目列表，请重新打开密码库',
+};
+
 /// Minimal list projection used by both FRB and the legacy channel.
 class BridgeEntryPage {
   const BridgeEntryPage({

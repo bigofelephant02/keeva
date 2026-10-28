@@ -1984,6 +1984,18 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
             return;
           }
           projection = BridgeEntryPage.fromFrb(typed);
+        } on BridgeReadError catch (failure) {
+          if (!mounted ||
+              generation != operation ||
+              request != searchRequest ||
+              token?['handle'] != current['handle'] ||
+              token?['epoch'] != current['epoch']) {
+            return;
+          }
+          throw PlatformException(
+            code: failure.name,
+            message: entryPageErrorMessage(failure),
+          );
         } catch (_) {}
       }
       if (projection == null) {

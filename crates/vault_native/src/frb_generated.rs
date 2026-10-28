@@ -107,7 +107,7 @@ fn wire__crate__api__entry_page_impl(
             let api_offset = <u64>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
-                transform_result_sse::<_, String>((move || {
+                transform_result_sse::<_, crate::api::BridgeReadError>((move || {
                     let output_ok = crate::api::entry_page(
                         api_host_handle,
                         api_session_handle,
@@ -209,7 +209,7 @@ fn wire__crate__api__host_state_any_typed_impl(
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             deserializer.end();
             move |context| {
-                transform_result_sse::<_, String>((move || {
+                transform_result_sse::<_, crate::api::BridgeReadError>((move || {
                     let output_ok = crate::api::host_state_any_typed()?;
                     std::result::Result::Ok(output_ok)
                 })())
@@ -242,7 +242,7 @@ fn wire__crate__api__host_state_typed_impl(
             let api_host_handle = <u64>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
-                transform_result_sse::<_, String>((move || {
+                transform_result_sse::<_, crate::api::BridgeReadError>((move || {
                     let output_ok = crate::api::host_state_typed(api_host_handle)?;
                     std::result::Result::Ok(output_ok)
                 })())
@@ -326,6 +326,35 @@ impl SseDecode for crate::api::BridgeHostState {
     }
 }
 
+impl SseDecode for crate::api::BridgeReadError {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::BridgeReadError::InvalidArgument,
+            1 => crate::api::BridgeReadError::InvalidHandle,
+            2 => crate::api::BridgeReadError::Locked,
+            3 => crate::api::BridgeReadError::StaleEpoch,
+            4 => crate::api::BridgeReadError::AuthenticationFailed,
+            5 => crate::api::BridgeReadError::InvalidDatabase,
+            6 => crate::api::BridgeReadError::InvalidKeyFile,
+            7 => crate::api::BridgeReadError::UnsupportedFormat,
+            8 => crate::api::BridgeReadError::Conflict,
+            9 => crate::api::BridgeReadError::NotFound,
+            10 => crate::api::BridgeReadError::ResourceLimit,
+            11 => crate::api::BridgeReadError::Internal,
+            _ => unreachable!("Invalid variant for BridgeReadError: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for i32 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        deserializer.cursor.read_i32::<NativeEndian>().unwrap()
+    }
+}
+
 impl SseDecode for Vec<crate::api::BridgeEntrySummary> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -397,13 +426,6 @@ impl SseDecode for u8 {
 impl SseDecode for () {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {}
-}
-
-impl SseDecode for i32 {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        deserializer.cursor.read_i32::<NativeEndian>().unwrap()
-    }
 }
 
 fn pde_ffi_dispatcher_primary_impl(
@@ -519,6 +541,34 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgeHostState>
         self
     }
 }
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::BridgeReadError {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::InvalidArgument => 0.into_dart(),
+            Self::InvalidHandle => 1.into_dart(),
+            Self::Locked => 2.into_dart(),
+            Self::StaleEpoch => 3.into_dart(),
+            Self::AuthenticationFailed => 4.into_dart(),
+            Self::InvalidDatabase => 5.into_dart(),
+            Self::InvalidKeyFile => 6.into_dart(),
+            Self::UnsupportedFormat => 7.into_dart(),
+            Self::Conflict => 8.into_dart(),
+            Self::NotFound => 9.into_dart(),
+            Self::ResourceLimit => 10.into_dart(),
+            Self::Internal => 11.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::BridgeReadError {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgeReadError>
+    for crate::api::BridgeReadError
+{
+    fn into_into_dart(self) -> crate::api::BridgeReadError {
+        self
+    }
+}
 
 impl SseEncode for String {
     // Codec=Sse (Serialization based), see doc to use other codecs
@@ -568,6 +618,39 @@ impl SseEncode for crate::api::BridgeHostState {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <u64>::sse_encode(self.generation, serializer);
         <Vec<crate::api::BridgeHostSession>>::sse_encode(self.sessions, serializer);
+    }
+}
+
+impl SseEncode for crate::api::BridgeReadError {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::BridgeReadError::InvalidArgument => 0,
+                crate::api::BridgeReadError::InvalidHandle => 1,
+                crate::api::BridgeReadError::Locked => 2,
+                crate::api::BridgeReadError::StaleEpoch => 3,
+                crate::api::BridgeReadError::AuthenticationFailed => 4,
+                crate::api::BridgeReadError::InvalidDatabase => 5,
+                crate::api::BridgeReadError::InvalidKeyFile => 6,
+                crate::api::BridgeReadError::UnsupportedFormat => 7,
+                crate::api::BridgeReadError::Conflict => 8,
+                crate::api::BridgeReadError::NotFound => 9,
+                crate::api::BridgeReadError::ResourceLimit => 10,
+                crate::api::BridgeReadError::Internal => 11,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for i32 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        serializer.cursor.write_i32::<NativeEndian>(self).unwrap();
     }
 }
 
@@ -635,13 +718,6 @@ impl SseEncode for u8 {
 impl SseEncode for () {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {}
-}
-
-impl SseEncode for i32 {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        serializer.cursor.write_i32::<NativeEndian>(self).unwrap();
-    }
 }
 
 #[cfg(not(target_family = "wasm"))]

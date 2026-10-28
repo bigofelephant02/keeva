@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-28：FRB 只读错误类型化（A-05n）
+
+- `BridgeReadError` 枚举覆盖 CoreError 的稳定类别，不携带路径、字段或底层解析错误。HostState 与默认列表的 FRB API 改为结构化错误；Flutter 默认列表按错误类别给出中文操作说明，结构化业务错误不再悄悄回退旧分页。
+- Rust Native 11 项、Flutter 226 项及静态分析通过。隔离 Release 构建通过；另在隔离构建副本把默认列表 host 改成无效句柄，合成库解锁后实机显示“密码库已锁定，请重新打开”与 0 条目，确认错误穿过 FRB 且没有被旧分页结果掩盖。探针仅在 `target/` 生成副本中，应用退出、注销并移入废纸篓；正式应用未修改。桥接初始化/传输异常仍有 MethodChannel 迁移期回退，其他业务路径尚未类型化。
+
 ## 2026-10-28：默认条目列表 FRB 分页（A-05m）
 
 - `vault_native::api::entry_page` 以显式 host/session/epoch/offset 查询同一 CoreHost，返回只含条目 ID、标题、用户名的 FRB 结构体；Flutter 默认全库列表优先用此结果，查询代次、会话身份和 epoch 不匹配时不发布。搜索、分组、标签及本地收藏/最近的扫描仍沿用现有通道。

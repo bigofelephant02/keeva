@@ -45,4 +45,19 @@ void main() {
     expect(page.epoch, 1);
     expect(page.total, 1);
   });
+
+  test('typed list errors use stable user-facing explanations', () {
+    expect(
+      entryPageErrorMessage(frb.BridgeReadError.staleEpoch),
+      '密码库已锁定，请重新打开',
+    );
+    expect(
+      entryPageErrorMessage(frb.BridgeReadError.resourceLimit),
+      '密码库内容超出可处理范围',
+    );
+    expect(
+      entryPageErrorMessage(frb.BridgeReadError.conflict),
+      '密码库状态已改变，请重新载入',
+    );
+  });
 }

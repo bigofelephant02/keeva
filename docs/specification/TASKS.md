@@ -67,7 +67,8 @@
 - [x] **A-05k** HostState 的 FRB 结构化返回切片：Rust 从同一 HostRegistry 投影 `generation` 与会话 `handle/epoch/unlocked`，生成 Dart 类型，`synchronize` 优先直接校验类型化会话。Rust Native 9 项、Flutter 224 项和静态分析通过；隔离 Release 合成库解锁、详情、锁定实机稳定。仍以首个 host 选择、字符串错误和 MethodChannel 异常回退；未证明业务命令类型化或独立在途撤销。
 - [x] **A-05l** FRB HostState 显式 host 选择：Swift 解锁结果提供实际 Rust host 句柄，Dart 解锁合同要求正值，`synchronize` 按该句柄调用 FRB；Rust 双 host 测试确认移除一个 host 后旧句柄拒绝、另一个仍可查。Native 10 项、Flutter 224 项和静态分析通过；隔离 Release 合成库解锁、切换详情、锁定实机正常。错误类型、MethodChannel 异常回退及会话业务命令仍缺。
 - [x] **A-05m** 默认条目列表分页改用会话绑定 FRB 结构化查询：显式 host、session、epoch、offset 入参，Rust 同一 CoreHost 的空查询只返回 ID/标题/用户名摘要，Flutter 验证代次后发布；查询在途 lock 与 shutdown 均拒绝迟到结果。Native 11 项、Flutter 225 项与静态分析通过；隔离 Release 合成库显示两条，另在隔离构建副本临时禁用默认分页回退后仍显示两条，证明实际命中 FRB。搜索/分组/标签分页、类型化错误和生产回退清理仍缺。
-- [ ] **A-05** 完成规格指定的类型化 FRB 合同：把 HostState 及至少一个会话绑定的真实业务命令改为强类型请求/结果/错误，验证 lock/shutdown 后在途结果撤销；业务状态仍由同一个 Rust HostRegistry 持有。HostState 与默认列表查询已通过结构化 FRB，列表查询的 Rust 在途 lock/shutdown 撤销已验证；错误仍为字符串，MethodChannel 回退和其他查询/命令迁移未完成。差距见 [frb-gap.md](frb-gap.md)。
+- [x] **A-05n** FRB 只读查询错误类型化：HostState 与默认列表返回稳定 `BridgeReadError` 枚举，完整映射无路径/字段内容；Flutter 默认列表把类型化错误转换成用户可操作提示，仅桥接异常保留迁移期回退。Native 11 项、Flutter 226 项、静态分析与隔离 Release 构建通过；隔离副本故意传无效 host，实机显示“密码库已锁定，请重新打开”、0 条目，未被旧分页回退填充。生产 Swift/Flutter 源未带故障注入。
+- [ ] **A-05** 完成规格指定的类型化 FRB 合同：把 HostState 及至少一个会话绑定的真实业务命令改为强类型请求/结果/错误，验证 lock/shutdown 后在途结果撤销；业务状态仍由同一个 Rust HostRegistry 持有。HostState 与默认列表查询已有结构化 FRB 响应和稳定只读错误枚举，列表查询的 Rust 在途 lock/shutdown 撤销已验证；旧 JSON API、MethodChannel 异常回退及其他查询/写入命令仍待迁移清理。差距见 [frb-gap.md](frb-gap.md)。
 
 ### B — macOS 原生窗口与 Flutter Shell
 

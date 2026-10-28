@@ -24,6 +24,50 @@ pub struct BridgeEntryPage {
     pub entries: Vec<BridgeEntrySummary>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BridgeReadError {
+    InvalidArgument,
+    InvalidHandle,
+    Locked,
+    StaleEpoch,
+    AuthenticationFailed,
+    InvalidDatabase,
+    InvalidKeyFile,
+    UnsupportedFormat,
+    Conflict,
+    NotFound,
+    ResourceLimit,
+    Internal,
+}
+
+impl From<vault_domain::CoreError> for BridgeReadError {
+    fn from(error: vault_domain::CoreError) -> Self {
+        use vault_domain::CoreError;
+        match error {
+            CoreError::InvalidArgument => Self::InvalidArgument,
+            CoreError::InvalidHandle => Self::InvalidHandle,
+            CoreError::Locked => Self::Locked,
+            CoreError::StaleEpoch => Self::StaleEpoch,
+            CoreError::AuthenticationFailed => Self::AuthenticationFailed,
+            CoreError::InvalidDatabase => Self::InvalidDatabase,
+            CoreError::InvalidKeyFile => Self::InvalidKeyFile,
+            CoreError::UnsupportedFormat => Self::UnsupportedFormat,
+            CoreError::Conflict => Self::Conflict,
+            CoreError::NotFound => Self::NotFound,
+            CoreError::ResourceLimit => Self::ResourceLimit,
+            CoreError::Internal => Self::Internal,
+        }
+    }
+}
+
+impl std::fmt::Display for BridgeReadError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "{self:?}")
+    }
+}
+
+impl std::error::Error for BridgeReadError {}
+
 pub fn bridge_abi_version() -> u32 {
     1
 }
@@ -44,19 +88,17 @@ pub fn host_state_any() -> Result<String, String> {
     serde_json::to_string(&snapshot).map_err(|_| "snapshot serialization failed".into())
 }
 
-pub fn host_state_any_typed() -> Result<BridgeHostState, String> {
-    let host = super::hosts()
-        .first()
-        .map_err(|error| format!("{error:?}"))?;
-    let snapshot = host.host_snapshot().map_err(|error| format!("{error:?}"))?;
+pub fn host_state_any_typed() -> Result<BridgeHostState, BridgeReadError> {
+    let host = super::hosts().first().map_err(BridgeReadError::from)?;
+    let snapshot = host.host_snapshot().map_err(BridgeReadError::from)?;
     Ok(project_host_state(snapshot))
 }
 
-pub fn host_state_typed(host_handle: u64) -> Result<BridgeHostState, String> {
+pub fn host_state_typed(host_handle: u64) -> Result<BridgeHostState, BridgeReadError> {
     let host = super::hosts()
         .get(host_handle)
-        .map_err(|error| format!("{error:?}"))?;
-    let snapshot = host.host_snapshot().map_err(|error| format!("{error:?}"))?;
+        .map_err(BridgeReadError::from)?;
+    let snapshot = host.host_snapshot().map_err(BridgeReadError::from)?;
     Ok(project_host_state(snapshot))
 }
 
@@ -65,10 +107,10 @@ pub fn entry_page(
     session_handle: u64,
     epoch: u64,
     offset: u64,
-) -> Result<BridgeEntryPage, String> {
+) -> Result<BridgeEntryPage, BridgeReadError> {
     let host = super::hosts()
         .get(host_handle)
-        .map_err(|error| format!("{error:?}"))?;
+        .map_err(BridgeReadError::from)?;
     let page = host
         .search(
             vault_application::SessionToken {
@@ -79,7 +121,7 @@ pub fn entry_page(
             offset,
             vault_domain::MAX_PAGE_SIZE,
         )
-        .map_err(|error| format!("{error:?}"))?;
+        .map_err(BridgeReadError::from)?;
     Ok(BridgeEntryPage {
         epoch: page.epoch,
         revision: page.revision,
@@ -163,7 +205,10 @@ mod tests {
         assert!(super::host_state_typed(first).is_ok());
         assert!(super::host_state_typed(second).is_ok());
         super::super::hosts().remove(first).unwrap();
-        assert!(super::host_state_typed(first).is_err());
+        assert!(matches!(
+            super::host_state_typed(first),
+            Err(super::BridgeReadError::InvalidHandle)
+        ));
         assert!(super::host_state_typed(second).is_ok());
         super::super::hosts().remove(second).unwrap();
     }
@@ -195,11 +240,19 @@ mod tests {
                 host.lock(token.handle).unwrap();
             }
             resume.wait();
-            assert!(reading.join().unwrap().is_err());
+            let expected = if shutdown {
+                super::BridgeReadError::InvalidHandle
+            } else {
+                super::BridgeReadError::StaleEpoch
+            };
+            assert!(matches!(reading.join().unwrap(), Err(error) if error == expected));
             assert!(super::entry_page(host_handle, token.handle, token.epoch, 0).is_err());
             host.shutdown();
             super::super::hosts().remove(host_handle).unwrap();
-            assert!(super::entry_page(host_handle, token.handle, token.epoch, 0).is_err());
+            assert!(matches!(
+                super::entry_page(host_handle, token.handle, token.epoch, 0),
+                Err(super::BridgeReadError::InvalidHandle)
+            ));
         }
     }
 }

@@ -8,6 +8,7 @@ import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `project_host_state`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `clone`, `eq`, `fmt`, `fmt`, `from`
 
 Future<int> bridgeAbiVersion() =>
     RustLib.instance.api.crateApiBridgeAbiVersion();
@@ -130,4 +131,19 @@ class BridgeHostState {
           runtimeType == other.runtimeType &&
           generation == other.generation &&
           sessions == other.sessions;
+}
+
+enum BridgeReadError {
+  invalidArgument,
+  invalidHandle,
+  locked,
+  staleEpoch,
+  authenticationFailed,
+  invalidDatabase,
+  invalidKeyFile,
+  unsupportedFormat,
+  conflict,
+  notFound,
+  resourceLimit,
+  internal,
 }
