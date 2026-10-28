@@ -2,6 +2,10 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-28：FRB 接入后全量验证
+
+- `verify_release.py --full` 首次因生成 `frb_generated.rs` 未格式化失败；`cargo fmt --all` 后 fmt、workspace tests、Flutter 204 项、证据、clippy、Foundation 全通过。结果 `target/release-verification.json` passed=true。codegen 后必须执行 `cargo fmt --all`。
+
 ## 2026-10-28：FRB 静态库接入（A-05f）
 
 - `libvault_bridge.a` 以 `-Wl,-force_load -Wl,-export_dynamic` 链接；`ExternalLibrary.process` 初始化成功，`bridgeAbiVersion()` 返回 1（探针日志确认后移除调试输出）。macOS Release 构建与启动通过。业务仍走 MethodChannel，HostState 未迁移；A-05 不勾选。
