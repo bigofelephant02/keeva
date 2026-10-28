@@ -7,7 +7,8 @@ import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-/// Generated bridge placeholder. The first real slice must be a projection of
-/// CoreHost state, not a second source of truth.
 Future<int> bridgeAbiVersion() =>
     RustLib.instance.api.crateApiBridgeAbiVersion();
+
+Future<String> hostState({required BigInt hostHandle}) =>
+    RustLib.instance.api.crateApiHostState(hostHandle: hostHandle);

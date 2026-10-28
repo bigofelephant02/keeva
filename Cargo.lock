@@ -1225,13 +1225,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "vault_bridge"
-version = "0.1.0"
-dependencies = [
- "flutter_rust_bridge",
-]
-
-[[package]]
 name = "vault_domain"
 version = "0.1.0"
 dependencies = [
@@ -1269,6 +1262,7 @@ dependencies = [
 name = "vault_native"
 version = "0.1.0"
 dependencies = [
+ "flutter_rust_bridge",
  "getrandom",
  "libc",
  "serde",

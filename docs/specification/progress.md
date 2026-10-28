@@ -2,6 +2,10 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-28：单静态库 FRB（A-05i）
+
+- 把 FRB API 并入 `vault_native`，删除 `vault_bridge`；只保留一个 HostRegistry 与一个静态库。`bridgeAbiVersion()` 初始化/调用成功，App 正常启动。尝试 `hostState(handle)` 仍表现为启动挂起（无窗口），因此未接入 synchronize，不能声称 HostState 已迁移。A-05 不勾选。
+
 ## 2026-10-28：FRB 单静态库架构决策
 
 - 记录 A-05i 决策：删除独立 `vault_bridge`，把 FRB API 并入 `vault_native`，只保留一个 HostRegistry；禁止双 staticlib 各带一份状态，也不再走未解析 C ABI。详见 `frb-shared-host.md`。本轮未迁移业务，A-05 不勾选。

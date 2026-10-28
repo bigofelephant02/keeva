@@ -14,7 +14,7 @@ PRODUCT_BUNDLE_IDENTIFIER = dev.keeplune.desktop
 PRODUCT_COPYRIGHT = Copyright © 2026 dev.keeplune. All rights reserved.
 
 SWIFT_INCLUDE_PATHS = $(inherited) "$(SRCROOT)/../../../crates/vault_native/include"
-OTHER_LDFLAGS = $(inherited) "$(SRCROOT)/../../../target/local-product/release/libvault_native.a" -Wl,-export_dynamic -Wl,-force_load,"$(SRCROOT)/../../../target/release/libvault_bridge.a"
+OTHER_LDFLAGS = $(inherited) -Wl,-export_dynamic -Wl,-force_load,"$(SRCROOT)/../../../target/local-product/release/libvault_native.a"
 ARCHS = arm64
 CODE_SIGN_IDENTITY = -
 EXCLUDED_ARCHS = x86_64
