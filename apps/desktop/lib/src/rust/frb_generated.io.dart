@@ -28,16 +28,28 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool dco_decode_bool(dynamic raw);
 
   @protected
+  BridgeEntryPage dco_decode_bridge_entry_page(dynamic raw);
+
+  @protected
+  BridgeEntrySummary dco_decode_bridge_entry_summary(dynamic raw);
+
+  @protected
   BridgeHostSession dco_decode_bridge_host_session(dynamic raw);
 
   @protected
   BridgeHostState dco_decode_bridge_host_state(dynamic raw);
 
   @protected
+  List<BridgeEntrySummary> dco_decode_list_bridge_entry_summary(dynamic raw);
+
+  @protected
   List<BridgeHostSession> dco_decode_list_bridge_host_session(dynamic raw);
 
   @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
+
+  @protected
+  String? dco_decode_opt_String(dynamic raw);
 
   @protected
   int dco_decode_u_32(dynamic raw);
@@ -58,6 +70,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool sse_decode_bool(SseDeserializer deserializer);
 
   @protected
+  BridgeEntryPage sse_decode_bridge_entry_page(SseDeserializer deserializer);
+
+  @protected
+  BridgeEntrySummary sse_decode_bridge_entry_summary(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeHostSession sse_decode_bridge_host_session(
     SseDeserializer deserializer,
   );
@@ -66,12 +86,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeHostState sse_decode_bridge_host_state(SseDeserializer deserializer);
 
   @protected
+  List<BridgeEntrySummary> sse_decode_list_bridge_entry_summary(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<BridgeHostSession> sse_decode_list_bridge_host_session(
     SseDeserializer deserializer,
   );
 
   @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
+
+  @protected
+  String? sse_decode_opt_String(SseDeserializer deserializer);
 
   @protected
   int sse_decode_u_32(SseDeserializer deserializer);
@@ -95,6 +123,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_bool(bool self, SseSerializer serializer);
 
   @protected
+  void sse_encode_bridge_entry_page(
+    BridgeEntryPage self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_entry_summary(
+    BridgeEntrySummary self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bridge_host_session(
     BridgeHostSession self,
     SseSerializer serializer,
@@ -103,6 +143,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_host_state(
     BridgeHostState self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_bridge_entry_summary(
+    List<BridgeEntrySummary> self,
     SseSerializer serializer,
   );
 
@@ -117,6 +163,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     Uint8List self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_opt_String(String? self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_32(int self, SseSerializer serializer);

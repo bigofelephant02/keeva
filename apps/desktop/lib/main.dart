@@ -20,7 +20,12 @@ import 'entry_workspace.dart';
 import 'entry_templates.dart';
 import 'bridge/editing_state.dart';
 import 'bridge/entry_page.dart';
-import 'src/rust/api.dart' hide BridgeHostState, BridgeHostSession;
+import 'src/rust/api.dart'
+    hide
+        BridgeHostState,
+        BridgeHostSession,
+        BridgeEntryPage,
+        BridgeEntrySummary;
 import 'src/rust/frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
@@ -1962,32 +1967,58 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         });
         return;
       }
-      final raw = await coreChannel.invokeMethod<String>(
-        query.isEmpty
-            ? (tagFilter != null
-                  ? 'tagPage'
-                  : selectedGroup == null
-                  ? 'page'
-                  : 'groupPage')
-            : 'search',
-        {
-          ...current,
-          'offset': next,
-          'query': query,
-          if (tagFilter != null) 'tag': tagFilter,
-          if (selectedGroup != null) 'group': selectedGroup,
-        },
-      );
+      BridgeEntryPage? projection;
+      if (query.isEmpty && tagFilter == null && selectedGroup == null) {
+        try {
+          final typed = await entryPage(
+            hostHandle: BigInt.from(current['host'] as int),
+            sessionHandle: BigInt.from(current['handle'] as int),
+            epoch: BigInt.from(current['epoch'] as int),
+            offset: BigInt.from(next),
+          );
+          if (!mounted ||
+              generation != operation ||
+              request != searchRequest ||
+              token?['handle'] != current['handle'] ||
+              token?['epoch'] != current['epoch']) {
+            return;
+          }
+          projection = BridgeEntryPage.fromFrb(typed);
+        } catch (_) {}
+      }
+      if (projection == null) {
+        final raw = await coreChannel.invokeMethod<String>(
+          query.isEmpty
+              ? (tagFilter != null
+                    ? 'tagPage'
+                    : selectedGroup == null
+                    ? 'page'
+                    : 'groupPage')
+              : 'search',
+          {
+            ...current,
+            'offset': next,
+            'query': query,
+            if (tagFilter != null) 'tag': tagFilter,
+            if (selectedGroup != null) 'group': selectedGroup,
+          },
+        );
+        if (raw == null) return;
+        projection = BridgeEntryPage.parse(jsonDecode(raw));
+      }
+      final resolved = projection;
       if (!mounted ||
           generation != operation ||
           request != searchRequest ||
-          raw == null)
+          token?['handle'] != current['handle'] ||
+          token?['epoch'] != current['epoch'] ||
+          resolved == null ||
+          resolved.epoch != current['epoch']) {
         return;
-      final projection = BridgeEntryPage.parse(jsonDecode(raw));
-      if (projection == null || projection.epoch != current['epoch']) return;
+      }
       setState(() {
-        entries = projection.entries;
-        total = projection.total;
+        entries = resolved.entries;
+        total = resolved.total;
         offset = next;
         batchSelecting = false;
         batchIDs.clear();

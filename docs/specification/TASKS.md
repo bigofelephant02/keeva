@@ -13,7 +13,7 @@
 
 | 批次 | 已验证的小任务 | 阶段出口 | 下一项优先任务 |
 | --- | --- | --- | --- |
-| A 核心可靠性 | A-03 互操作矩阵、合成故障、FRB HostState 传输切片 | **未通过**：真实 Sandbox/F2 故障恢复及类型化 FRB 业务合同仍缺 | A-04 / A-05 |
+| A 核心可靠性 | A-03 互操作矩阵、合成故障、FRB HostState 与默认列表分页切片 | **未通过**：真实 Sandbox/F2 故障恢复及完整类型化 FRB 合同仍缺 | A-04 / A-05 |
 | B macOS 窗口与 Shell | 原生窗口、三布局、紧凑欢迎/解锁、深浅色/全屏 | **未通过**：PRD 逐屏视觉、真实 VoiceOver/焦点链和状态层重构仍缺 | B-06 / B-07 |
 | C 单条目闭环 | 附件/标签/TOTP/排序/撤销、字段+分组原子移动、ENTRY/HIST 实机切片 | **未通过发布验收**：完整 P0 GUI/Sandbox 矩阵归 G | G-01 |
 | D 内容组织 | 分组、标签、收藏/最近跨页读取、多选批量及回收站均有实现与切片验证 | **未通过**：规格 §11 的完整多选交互与 GUI/Sandbox 证据仍缺 | D-07 / G-01 |
@@ -66,7 +66,8 @@
 - [x] **A-05j** HostState 只读传输切片：`hostStateAny()` 经单静态库 FRB 读取同一 HostRegistry，`synchronize` 优先使用 FRB，异常回退 MethodChannel；Dart 再解析 JSON 并校验 epoch。启动探针确认 78 B 快照返回，204 项 Flutter 测试、Release 构建通过。限制：返回类型仍为 `String`、选择首个 host，写入路径仍走旧通道。
 - [x] **A-05k** HostState 的 FRB 结构化返回切片：Rust 从同一 HostRegistry 投影 `generation` 与会话 `handle/epoch/unlocked`，生成 Dart 类型，`synchronize` 优先直接校验类型化会话。Rust Native 9 项、Flutter 224 项和静态分析通过；隔离 Release 合成库解锁、详情、锁定实机稳定。仍以首个 host 选择、字符串错误和 MethodChannel 异常回退；未证明业务命令类型化或独立在途撤销。
 - [x] **A-05l** FRB HostState 显式 host 选择：Swift 解锁结果提供实际 Rust host 句柄，Dart 解锁合同要求正值，`synchronize` 按该句柄调用 FRB；Rust 双 host 测试确认移除一个 host 后旧句柄拒绝、另一个仍可查。Native 10 项、Flutter 224 项和静态分析通过；隔离 Release 合成库解锁、切换详情、锁定实机正常。错误类型、MethodChannel 异常回退及会话业务命令仍缺。
-- [ ] **A-05** 完成规格指定的类型化 FRB 合同：把 HostState 及至少一个会话绑定的真实业务命令改为强类型请求/结果/错误，验证 lock/shutdown 后在途结果撤销；业务状态仍由同一个 Rust HostRegistry 持有。HostState 已有结构化 FRB 响应和显式 host 查询，但错误仍为字符串，MethodChannel 回退和业务命令迁移未完成。差距见 [frb-gap.md](frb-gap.md)。
+- [x] **A-05m** 默认条目列表分页改用会话绑定 FRB 结构化查询：显式 host、session、epoch、offset 入参，Rust 同一 CoreHost 的空查询只返回 ID/标题/用户名摘要，Flutter 验证代次后发布；查询在途 lock 与 shutdown 均拒绝迟到结果。Native 11 项、Flutter 225 项与静态分析通过；隔离 Release 合成库显示两条，另在隔离构建副本临时禁用默认分页回退后仍显示两条，证明实际命中 FRB。搜索/分组/标签分页、类型化错误和生产回退清理仍缺。
+- [ ] **A-05** 完成规格指定的类型化 FRB 合同：把 HostState 及至少一个会话绑定的真实业务命令改为强类型请求/结果/错误，验证 lock/shutdown 后在途结果撤销；业务状态仍由同一个 Rust HostRegistry 持有。HostState 与默认列表查询已通过结构化 FRB，列表查询的 Rust 在途 lock/shutdown 撤销已验证；错误仍为字符串，MethodChannel 回退和其他查询/命令迁移未完成。差距见 [frb-gap.md](frb-gap.md)。
 
 ### B — macOS 原生窗口与 Flutter Shell
 

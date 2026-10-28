@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-28：默认条目列表 FRB 分页（A-05m）
+
+- `vault_native::api::entry_page` 以显式 host/session/epoch/offset 查询同一 CoreHost，返回只含条目 ID、标题、用户名的 FRB 结构体；Flutter 默认全库列表优先用此结果，查询代次、会话身份和 epoch 不匹配时不发布。搜索、分组、标签及本地收藏/最近的扫描仍沿用现有通道。
+- Rust 阻塞查询测试分别在返回前执行 lock 与 shutdown，均拒绝迟到结果；Native 11 项、Flutter 225 项及静态分析通过。隔离 Release 合成库显示两条；另在隔离构建副本临时禁用默认分页回退，仍显示两条，确认真实 FRB 路径工作。隔离应用均正常退出、注销并移入废纸篓；正式应用未修改。生产代码仍保留异常回退，错误尚非强类型。
+
 ## 2026-10-28：FRB HostState 显式 host 路由（A-05l）
 
 - macOS Swift 解锁返回实际 Rust host 句柄，Flutter 严格验证其为正值；类型化 FRB 同步改按该句柄查同一 HostRegistry，不再对已解锁会话使用“注册表首个 host”。

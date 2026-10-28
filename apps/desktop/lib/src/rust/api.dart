@@ -7,6 +7,8 @@ import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
+// These functions are ignored because they are not marked as `pub`: `project_host_state`
+
 Future<int> bridgeAbiVersion() =>
     RustLib.instance.api.crateApiBridgeAbiVersion();
 
@@ -20,6 +22,73 @@ Future<BridgeHostState> hostStateAnyTyped() =>
 
 Future<BridgeHostState> hostStateTyped({required BigInt hostHandle}) =>
     RustLib.instance.api.crateApiHostStateTyped(hostHandle: hostHandle);
+
+Future<BridgeEntryPage> entryPage({
+  required BigInt hostHandle,
+  required BigInt sessionHandle,
+  required BigInt epoch,
+  required BigInt offset,
+}) => RustLib.instance.api.crateApiEntryPage(
+  hostHandle: hostHandle,
+  sessionHandle: sessionHandle,
+  epoch: epoch,
+  offset: offset,
+);
+
+class BridgeEntryPage {
+  final BigInt epoch;
+  final BigInt revision;
+  final BigInt offset;
+  final BigInt total;
+  final List<BridgeEntrySummary> entries;
+
+  const BridgeEntryPage({
+    required this.epoch,
+    required this.revision,
+    required this.offset,
+    required this.total,
+    required this.entries,
+  });
+
+  @override
+  int get hashCode =>
+      epoch.hashCode ^
+      revision.hashCode ^
+      offset.hashCode ^
+      total.hashCode ^
+      entries.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeEntryPage &&
+          runtimeType == other.runtimeType &&
+          epoch == other.epoch &&
+          revision == other.revision &&
+          offset == other.offset &&
+          total == other.total &&
+          entries == other.entries;
+}
+
+class BridgeEntrySummary {
+  final String id;
+  final String? title;
+  final String? username;
+
+  const BridgeEntrySummary({required this.id, this.title, this.username});
+
+  @override
+  int get hashCode => id.hashCode ^ title.hashCode ^ username.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeEntrySummary &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          title == other.title &&
+          username == other.username;
+}
 
 class BridgeHostSession {
   final BigInt handle;
