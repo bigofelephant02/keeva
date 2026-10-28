@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/semantics.dart';
@@ -4054,6 +4055,40 @@ void main() {
     );
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets(
+    'right click keeps selected batch and singles an unselected entry',
+    (tester) async {
+      final core = SyntheticCore();
+      core.created.addAll([
+        {'id': 'extra-one', 'title': 'Extra one', 'username': ''},
+        {'id': 'extra-two', 'title': 'Extra two', 'username': ''},
+      ]);
+      await prepare(tester, core);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.tap(find.byKey(const Key('entry-0')));
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pumpAndSettle();
+      expect(find.text('已选择 2 个条目'), findsWidgets);
+      await tester.tap(
+        find.byKey(const Key('entry-0')),
+        buttons: kSecondaryMouseButton,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('移动所选条目…'), findsOneWidget);
+      expect(find.text('已选择 2 个条目'), findsWidgets);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const Key('entry-1')),
+        buttons: kSecondaryMouseButton,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('编辑条目…'), findsOneWidget);
+      expect(find.text('已选择 2 个条目'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   testWidgets('batch move sends one move mutation for chosen entries', (
     tester,

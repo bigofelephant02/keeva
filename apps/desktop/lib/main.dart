@@ -1277,6 +1277,95 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     unawaited(selectEntry(entry));
   }
 
+  Future<void> showEntryContextMenu(
+    Map<String, dynamic> entry,
+    Offset globalPosition,
+  ) async {
+    if (busy || editing || leaving || token == null) return;
+    final started = operation;
+    final id = entry['id'] as String;
+    pointerEntryID = null;
+    pointerModifiers = null;
+    entryListFocus.requestFocus();
+    final retainedBatch = batchSelecting && batchIDs.contains(id);
+    if (!retainedBatch && (batchSelecting || selected != id)) {
+      if (batchSelecting) {
+        setState(() {
+          batchSelecting = false;
+          batchIDs.clear();
+          batchAnchorID = null;
+        });
+      }
+      await selectEntry(entry);
+    }
+    if (!mounted || token == null || busy || editing) return;
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+    final point = overlay.globalToLocal(globalPosition);
+    final action = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromLTRB(
+        point.dx,
+        point.dy,
+        overlay.size.width - point.dx,
+        overlay.size.height - point.dy,
+      ),
+      items: retainedBatch
+          ? [
+              if (!recycledGroup)
+                const PopupMenuItem(
+                  value: 'batch-move',
+                  child: Text('移动所选条目…'),
+                ),
+              const PopupMenuItem(
+                value: 'batch-tags',
+                child: Text('为所选条目添加标签…'),
+              ),
+              PopupMenuItem(
+                value: 'batch-recycle',
+                child: Text(recycledGroup ? '恢复所选条目' : '移入回收站'),
+              ),
+            ]
+          : [
+              if (token?['editable'] == true && !selectedRecycled)
+                const PopupMenuItem(value: 'edit', child: Text('编辑条目…')),
+              PopupMenuItem(
+                value: 'favorite',
+                child: Text(favoriteIDs.contains(id) ? '取消收藏' : '收藏'),
+              ),
+              if (token?['editable'] == true) ...[
+                if (!selectedRecycled)
+                  const PopupMenuItem(value: 'move', child: Text('移动到…')),
+                PopupMenuItem(
+                  value: 'recycle',
+                  child: Text(selectedRecycled ? '恢复条目' : '移入回收站'),
+                ),
+              ],
+            ],
+    );
+    if (!mounted ||
+        started != operation ||
+        token == null ||
+        action == null ||
+        (retainedBatch ? !batchIDs.contains(id) : selected != id))
+      return;
+    switch (action) {
+      case 'batch-move':
+        await batchMove();
+      case 'batch-tags':
+        await batchAddTags();
+      case 'batch-recycle':
+        await batchRecycle(recycledGroup ? 'restore_entry' : 'trash_entry');
+      case 'edit':
+        await openEntryWorkspace();
+      case 'favorite':
+        await toggleFavorite(id);
+      case 'move':
+        await moveItem();
+      case 'recycle':
+        await changeRecycle(selectedRecycled ? 'restore_entry' : 'trash_entry');
+    }
+  }
+
   Future<void> batchMutate(
     List<Map<String, dynamic>> operations,
     String message,
@@ -5926,107 +6015,124 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                   itemCount: shown.length,
                                                   itemBuilder: (context, index) {
                                                     final entry = shown[index];
-                                                    return Listener(
-                                                      onPointerDown: (_) {
-                                                        pointerEntryID =
-                                                            entry['id']
-                                                                as String;
-                                                        pointerModifiers =
-                                                            coreChannel
-                                                                .invokeMapMethod<
-                                                                  String,
-                                                                  bool
-                                                                >(
-                                                                  'pointerModifiers',
+                                                    return GestureDetector(
+                                                      onSecondaryTapDown:
+                                                          (
+                                                            details,
+                                                          ) => unawaited(
+                                                            showEntryContextMenu(
+                                                              entry,
+                                                              details
+                                                                  .globalPosition,
+                                                            ),
+                                                          ),
+                                                      child: Listener(
+                                                        onPointerDown: (_) {
+                                                          pointerEntryID =
+                                                              entry['id']
+                                                                  as String;
+                                                          pointerModifiers =
+                                                              coreChannel
+                                                                  .invokeMapMethod<
+                                                                    String,
+                                                                    bool
+                                                                  >(
+                                                                    'pointerModifiers',
+                                                                  )
+                                                                  .catchError(
+                                                                    (
+                                                                      Object _,
+                                                                    ) => null,
+                                                                  );
+                                                        },
+                                                        child: ListTile(
+                                                          key: Key(
+                                                            'entry-$index',
+                                                          ),
+                                                          dense:
+                                                              widget
+                                                                  .listDensity ==
+                                                              'compact',
+                                                          minVerticalPadding:
+                                                              widget.listDensity ==
+                                                                  'compact'
+                                                              ? 4
+                                                              : 12,
+                                                          selected:
+                                                              selected ==
+                                                              entry['id'],
+                                                          leading:
+                                                              batchSelecting
+                                                              ? Checkbox(
+                                                                  key: Key(
+                                                                    'batch-check-${entry['id']}',
+                                                                  ),
+                                                                  value: batchIDs
+                                                                      .contains(
+                                                                        entry['id'],
+                                                                      ),
+                                                                  onChanged:
+                                                                      busy
+                                                                      ? null
+                                                                      : (_) {
+                                                                          pointerEntryID =
+                                                                              null;
+                                                                          pointerModifiers =
+                                                                              null;
+                                                                          toggleBatchSelection(
+                                                                            entry['id']
+                                                                                as String,
+                                                                          );
+                                                                        },
                                                                 )
-                                                                .catchError(
-                                                                  (Object _) =>
-                                                                      null,
-                                                                );
-                                                      },
-                                                      child: ListTile(
-                                                        key: Key(
-                                                          'entry-$index',
-                                                        ),
-                                                        dense:
-                                                            widget
-                                                                .listDensity ==
-                                                            'compact',
-                                                        minVerticalPadding:
-                                                            widget.listDensity ==
-                                                                'compact'
-                                                            ? 4
-                                                            : 12,
-                                                        selected:
-                                                            selected ==
-                                                            entry['id'],
-                                                        leading: batchSelecting
-                                                            ? Checkbox(
-                                                                key: Key(
-                                                                  'batch-check-${entry['id']}',
+                                                              : Icon(
+                                                                  favoriteIDs.contains(
+                                                                        entry['id'],
+                                                                      )
+                                                                      ? Icons
+                                                                            .star
+                                                                      : Icons
+                                                                            .key_outlined,
+                                                                  semanticLabel:
+                                                                      favoriteIDs
+                                                                          .contains(
+                                                                            entry['id'],
+                                                                          )
+                                                                      ? '已收藏'
+                                                                      : '条目',
                                                                 ),
-                                                                value: batchIDs
-                                                                    .contains(
-                                                                      entry['id'],
-                                                                    ),
-                                                                onChanged: busy
-                                                                    ? null
-                                                                    : (_) {
-                                                                        pointerEntryID =
-                                                                            null;
-                                                                        pointerModifiers =
-                                                                            null;
-                                                                        toggleBatchSelection(
-                                                                          entry['id']
-                                                                              as String,
-                                                                        );
-                                                                      },
-                                                              )
-                                                            : Icon(
-                                                                favoriteIDs.contains(
-                                                                      entry['id'],
-                                                                    )
-                                                                    ? Icons.star
-                                                                    : Icons
-                                                                          .key_outlined,
-                                                                semanticLabel:
-                                                                    favoriteIDs
-                                                                        .contains(
-                                                                          entry['id'],
-                                                                        )
-                                                                    ? '已收藏'
-                                                                    : '条目',
-                                                              ),
-                                                        title: Text(
-                                                          entry['title']
-                                                                  as String? ??
-                                                              '受保护的标题',
-                                                          maxLines: 1,
-                                                          overflow: TextOverflow
-                                                              .ellipsis,
-                                                        ),
-                                                        subtitle:
-                                                            (entry['username']
-                                                                        as String?)
-                                                                    ?.isNotEmpty ==
-                                                                true
-                                                            ? Text(
-                                                                entry['username']
-                                                                    as String,
-                                                                maxLines: 1,
-                                                                overflow:
-                                                                    TextOverflow
-                                                                        .ellipsis,
-                                                              )
-                                                            : null,
-                                                        onTap: busy
-                                                            ? null
-                                                            : () => unawaited(
-                                                                activateEntry(
-                                                                  entry,
-                                                                  shown,
+                                                          title: Text(
+                                                            entry['title']
+                                                                    as String? ??
+                                                                '受保护的标题',
+                                                            maxLines: 1,
+                                                            overflow:
+                                                                TextOverflow
+                                                                    .ellipsis,
+                                                          ),
+                                                          subtitle:
+                                                              (entry['username']
+                                                                          as String?)
+                                                                      ?.isNotEmpty ==
+                                                                  true
+                                                              ? Text(
+                                                                  entry['username']
+                                                                      as String,
+                                                                  maxLines: 1,
+                                                                  overflow:
+                                                                      TextOverflow
+                                                                          .ellipsis,
+                                                                )
+                                                              : null,
+                                                          onTap: busy
+                                                              ? null
+                                                              : () => unawaited(
+                                                                  activateEntry(
+                                                                    entry,
+                                                                    shown,
+                                                                  ),
                                                                 ),
-                                                              ),
+                                                        ),
                                                       ),
                                                     );
                                                   },
