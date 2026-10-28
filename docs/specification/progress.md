@@ -2,6 +2,10 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-28：FRB 单静态库架构决策
+
+- 记录 A-05i 决策：删除独立 `vault_bridge`，把 FRB API 并入 `vault_native`，只保留一个 HostRegistry；禁止双 staticlib 各带一份状态，也不再走未解析 C ABI。详见 `frb-shared-host.md`。本轮未迁移业务，A-05 不勾选。
+
 ## 2026-10-28：Native 改用共享注册表（A-05h）
 
 - `vault_native` 删除自有 HOSTS，create/get/remove/drain 全部走 `vault_host::HostRegistry`；local creation/save-as owner 校验同步迁移。workspace tests、local-product tests、macOS Release 构建/启动通过。FRB 尚未读取该注册表，A-05 不勾选。
