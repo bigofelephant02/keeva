@@ -2,6 +2,10 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-28：Apple Development 重签仍无法强制 Sandbox
+
+- 用本机 `Apple Development: iamdennisme@gmail.com (BBLV984DGE)` 重签隔离 harness，`outside_write_denied_before_grant` 仍为 false，未显示面板；仅替换 ad-hoc 证书不足，需要 Developer ID/正确 provisioning 或修正 harness。期间正式 Keeplune 应用被打开过，未对其执行任何操作；含真实内容的截图已删除、未提交。A-04/G-02 不勾选。
+
 ## 2026-10-28：Sandbox harness 实测失败
 
 - 用户选择授权实机验收；`verify_mac_core_save.py prepare` 成功，`select` 启动后隔离 harness 报告 `outside_write_denied_before_grant=false`，即授权前已能写目录，未形成真实 Sandbox 拒绝证据，随后自行退出。面板未可用。

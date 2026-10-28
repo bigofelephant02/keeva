@@ -15,7 +15,7 @@ KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml' python3 scripts/verify_ma
 python3 scripts/verify_mac_core_save.py collect
 ```
 
-2026-10-28 实测：ad-hoc 签名的隔离 harness 启动后 `outside_write_denied_before_grant=false`，即应用在授权前已经能写该目录，未形成真实 Sandbox 拒绝证据；随后 harness 自行退出，未显示可用面板。需要 Developer ID/正确签名环境或修正 ad-hoc Sandbox 行为后重试。
+2026-10-28 实测：ad-hoc 签名的隔离 harness 启动后 `outside_write_denied_before_grant=false`，即应用在授权前已经能写该目录，未形成真实 Sandbox 拒绝证据；随后 harness 自行退出，未显示可用面板。用本机 Apple Development 证书重签后结果相同（仍为 false），说明仅换成开发证书不足以让该 ad-hoc/无 provisioning 的 harness 强制 App Sandbox。需要 Developer ID + 正确 provisioning/App Store 签名环境，或修正 harness 的 Sandbox 强制方式后重试。
 
 ## 2. VoiceOver 实机
 
