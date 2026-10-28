@@ -250,6 +250,9 @@ class SyntheticCore {
           'selection': expectedSource,
           'vaultName': 'Synthetic Vault',
         };
+      case 'lockedRecovery':
+        expect(args['selection'], expectedSource);
+        return recoveryDisposition;
       case 'selectCreationKeyfile':
         return 'synthetic.keyx';
       case 'createVault':
@@ -902,6 +905,27 @@ void main() {
       expect(core.recoveryPreparations + core.discards, 0);
     },
   );
+  testWidgets('lock refreshes a staged encrypted draft before re-unlock', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    core.recoveryDisposition = 1;
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+          coreChannel.name,
+          const StandardMethodCodec().encodeMethodCall(
+            const MethodCall('locked'),
+          ),
+          (_) {},
+        );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('password')), 'synthetic-only');
+    await tester.tap(find.byKey(const Key('unlock')));
+    await tester.pumpAndSettle();
+    expect(find.text('发现未保存的修改'), findsOneWidget);
+    expect(core.unlocks, 1);
+  });
   testWidgets(
     'lock while authenticating recovery prevents a late destination chooser',
     (tester) async {

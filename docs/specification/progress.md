@@ -2,6 +2,12 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-28：锁定后恢复状态修复（G-01a1）
+
+- 复核清单后先处理 G-01a：`sessionLock` 保留原生加密草稿，而 Flutter `clearView` 清空 `recovery`，再次解锁会跳过恢复选择。新增会话锁定后的只读恢复检查，按现有 selection/generation 丢弃过期结果；无恢复工作区时返回普通解锁状态。
+- 合成 Widget 验证锁定后再次解锁先出现“发现未保存的修改”，不会直接调用普通解锁。`editing_test.dart` 158 项通过，所改 Flutter 文件静态分析通过；隔离 Release 编译通过。
+- 隔离 Release 打开 `tagged-rich.kdbx` 的新合成副本，选中两条、移除共同 `shared` 标签、锁定、解锁时选择“恢复修改”，重新授权同一目录后 File 菜单保存，dirty 清除。KeePassXC 独立导出当前条目：`Synthetic mail` 仅 `first-only`，`Synthetic forum` 仅 `second-only`；合成源仍分别为 `first-only,shared` / `second-only,shared`。隔离应用正常退出、注销并移入废纸篓。G-01a 验收通过。
+
 ## 2026-10-28：批量标签三态与编辑授权（D-07f）
 
 - 标签管理对话框只读取 Rust 条目详情的直接标签，逐条计数呈现“全部拥有／部分拥有”，新输入标签显示“全部未拥有”；每次对一个标签的增减提交一笔 Batch。批量写入统一检查当前可见的已选 ID，并在首次修改前请求目录授权；取消授权的 Widget 测试确认零 mutation。

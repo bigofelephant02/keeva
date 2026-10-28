@@ -387,6 +387,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
           usePassword = keepUsePassword;
           busy = false;
         });
+        unawaited(refreshLockedRecovery());
       }
     });
     unawaited(loadRecentVaults());
@@ -2224,8 +2225,27 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     });
     try {
       await coreChannel.invokeMethod<void>('lock');
+      await refreshLockedRecovery();
     } on PlatformException catch (e) {
       if (mounted) setState(() => failure(e));
+    }
+  }
+
+  Future<void> refreshLockedRecovery() async {
+    final selection = sourceSelection, started = operation;
+    if (selection == null) return;
+    try {
+      final disposition = await coreChannel.invokeMethod<int>(
+        'lockedRecovery',
+        {'selection': selection},
+      );
+      if (mounted && started == operation && sourceSelection == selection) {
+        setState(() => recovery = disposition ?? 0);
+      }
+    } on PlatformException catch (e) {
+      if (mounted && started == operation && sourceSelection == selection) {
+        setState(() => failure(e));
+      }
     }
   }
 

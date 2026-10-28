@@ -179,7 +179,8 @@
 ### G — V1 发布门槛
 
 - [ ] **G-01** 对照规格第 15 节逐条完成全部 P0：WIN-01、UI-01/02、VAULT-01/02、ENTRY-01/02、HIST-01/02、FILE-01/02、BACKUP-01/02、TOTP-01、RNG-01、ORG-01、MULTI-01、SEC-01、CROSS-01，并保存可复现证据。
-- [ ] **G-01a** 复现并判定合成库在批量编辑后锁定、再解锁操作出现的“文件状态已改变”提示；核对保存/恢复时序与文件身份，不将单次新副本成功替代这一故障恢复验收。
+- [x] **G-01a1** 修复锁定后的恢复状态遗漏：原生 `lockedRecovery` 在同一选中文件上重新检查加密草稿与当前密文，Flutter 在手动/系统锁定后更新恢复标记；Widget 验证锁定后的再次解锁先提供恢复选择。隔离 Release 编译通过。
+- [x] **G-01a** 隔离 Release 用合成富内容 KDBX 4.1 复现批量编辑→锁定→恢复→保存：锁定后再解锁先展示“恢复修改”，重新授权同一目录后恢复未保存草稿，File 菜单保存清除 dirty。KeePassXC 独立导出核对两条目的 `shared` 均已移除、`first-only`/`second-only` 保留；源 `tagged-rich.kdbx` 未写入。原“文件状态已改变”由锁定时 UI 恢复标记丢失触发的流程遗漏已修复。
 - [x] **G-02a** 发布证据索引与自动校验：`verify_release_evidence.py` 检查 9 张真实窗口截图、Foundation 全量日志和缺口清单；本轮 Foundation 修复了一个 `local-write` 特性门控编译错误（默认特性 workspace 测试未覆盖）。证据：`release-evidence.md`、`scripts/verify_release_evidence.py`。
 - [x] **G-02b** 安全/性能审计切片：Release entitlements 仅 Sandbox + 用户选择文件/bookmark，无网络；源码与 `.app` 未发现测试凭据字符串或秘密日志；仅链接系统框架；欢迎页 6 s RSS 约 128.8 MiB、CPU 0%、可执行 4.46 MiB、包 29.7 MiB。证据：`security-performance-audit.md`、`target/perf.log`。
 - [x] **G-02c** 发布元数据与风险披露草案：Release `dev.keeplune.desktop` 0.1.0 (15)，ad-hoc 签名、arm64、Sandbox + 用户文件/bookmark、无网络；新增 `release-notes-0.1.0.md` 明确未签名/未公证、Sandbox/ENOSPC、VoiceOver、安全审计等限制。证据：`release-notes-0.1.0.md`、`release-evidence.md`。
@@ -192,8 +193,8 @@
 ## 当前优先队列（不按阶段字母顺序）
 
 1. **B-06**：对照 PRD 与 UI/UX skill 逐屏清点产品入口、按钮和视觉层次；先修复用户能直接看到的偏差，再做真实 macOS 焦点链/VoiceOver 验收。
-2. **A-05 / B-07**：将 FRB 的 JSON 字符串边界改为类型化会话投影，随后把 `main.dart` 集中状态/动作逐步拆入 Riverpod 与 ActionRegistry；保持同一 Rust HostRegistry 和 epoch 撤销。
-3. **D-07 / F-03 / F-04b**：补齐 macOS 原生多选交互、设置辅助功能和条件性快速解锁与规格之间的差距。
+2. **D-07 / B-07**：补齐批量复制条目，并统一主菜单、右键、Toolbar、快捷键的动作资格与执行。
+3. **A-05 / F-03 / F-04b**：类型化 FRB 会话合同、设置辅助功能与条件性快速解锁差距。
 4. **A-04 / G-01 / G-02**：用可强制 Sandbox 的签名环境和真实故障时序完成发布阻断项；当前证书/provisioning 限制见 [blocked-acceptance.md](blocked-acceptance.md)。
 
 工作树可能存在其他 Agent 的未提交改动；接手者先确认其归属，不要混入自己的任务提交。正式应用可能正在运行，不要强制退出；实机验证只用隔离 Release + 合成库。

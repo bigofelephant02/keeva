@@ -1069,6 +1069,18 @@ class CoreBridge {
                 result(value.transport)
             } catch { result(FlutterError(code: "preferences", message: "无法保存设置，请重试", details: nil)) }
         case "open": select(args, result)
+        case "lockedRecovery":
+            guard args["selection"] as? String == selectionID, local == nil else {
+                result(FlutterError(code: "stale", message: "密码库已切换，请重新打开文件", details: nil)); return
+            }
+            guard let workspace, let sourceID, let access, let readCapability else {
+                result(0); return
+            }
+            work(result) {
+                let observed = try access.read(readCapability).bytes
+                return try NativeLocalWriteBinding.inspectRecovery(sourceID: sourceID, observed: observed,
+                    access: workspace.recoveryAccess, capability: workspace.recovery).disposition
+            }
         case "reload":
             guard args["selection"] as? String == selectionID, local == nil, let url = vaultURL, let bookmark = readBookmark else {
                 result(FlutterError(code: "stale", message: "密码库已切换，请重新打开文件", details: nil)); return
