@@ -1243,6 +1243,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "vault_host"
+version = "0.1.0"
+dependencies = [
+ "vault_application",
+ "vault_domain",
+]
+
+[[package]]
 name = "vault_kdbx"
 version = "0.1.0"
 dependencies = [

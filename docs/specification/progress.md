@@ -2,6 +2,10 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-28：共享 Host 注册表骨架（A-05g）
+
+- 新增 `crates/vault_host::HostRegistry`，统一 create/get/remove/drain/len，测试通过；尚未替换 `vault_native` 内部注册表，也未让 FRB 依赖它。下一步必须一次只保留一个注册表，再迁移 HostState。A-05 不勾选。
+
 ## 2026-10-28：FRB HostState 直连仍不可用
 
 - 再次生成 `hostSnapshot` 并启动探针：构建成功，但 App 启动后无窗口、无探针输出并保持存活，表现为 FRB 调用阻塞/挂起；已回退产品调用与生成 API。确认不能靠“未解析 C ABI 直连”迁移，必须把 Host 注册表抽成共享 crate，或让 FRB 只调用纯 Rust 共享服务。

@@ -1,0 +1,9 @@
+[package]
+name = "vault_host"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+vault_application.workspace = true
+vault_domain.workspace = true

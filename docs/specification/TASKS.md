@@ -60,7 +60,8 @@
 - [x] **A-05d** 类型化条目页：`BridgeEntryPage` 严格校验 epoch/total/entries/id，`page()` 使用解析结果；畸形页拒绝。仍走 MethodChannel，不是 FRB。证据：`bridge/entry_page.dart`、`entry_page_test.dart`。
 - [x] **A-05e** FRB 代码生成通道：新增 `crates/vault_bridge` + `flutter_rust_bridge 2.13`，生成 Dart/Rust 绑定，`bridgeAbiVersion()` 可编译，`libvault_bridge.a` 23 MB 产出；Dart 依赖已加入 pubspec。**尚未**链接进 macOS App，也**尚未**迁移 HostState/业务切片，仍不是产品合同。
 - [x] **A-05f** FRB 静态库接入：`libvault_bridge.a` 以 `-force_load -export_dynamic` 链接进 macOS App，`RustLib.init(ExternalLibrary.process)` 成功，`bridgeAbiVersion()` 运行时返回 1（临时探针日志验证后移除）。生产启动已初始化 FRB，但仍保留 MethodChannel 业务路径。
-- [ ] **A-05** 建立规格指定的类型化 FRB 合同并迁移一个完整垂直切片；保持 Rust 为业务状态源，验证 lock/shutdown 后 epoch 撤销。A-05a–f 手写类型化、codegen、静态库链接与运行时初始化完成；HostState 跨静态库直连导致启动挂起，已回退；必须先抽共享 Host 注册表 crate。FRB 接入后全量验证已通过（需 codegen 后 fmt）。差距见 [frb-gap.md](frb-gap.md)。
+- [x] **A-05g** 共享 Host 注册表 crate：新增 `crates/vault_host::HostRegistry`，统一 create/get/remove/drain/len，测试覆盖句柄所有权与 shutdown drain。**尚未**让 Native ABI 与 FRB 同时依赖它，也尚未迁移 HostState；避免两套状态源仍需下一步接线。
+- [ ] **A-05** 建立规格指定的类型化 FRB 合同并迁移一个完整垂直切片；保持 Rust 为业务状态源，验证 lock/shutdown 后 epoch 撤销。A-05a–g 手写类型化、codegen、静态库链接、运行时初始化与共享注册表骨架完成；Native/FRB 未共同接线，HostState 未迁移。FRB 接入后全量验证已通过（需 codegen 后 fmt）。差距见 [frb-gap.md](frb-gap.md)。
 
 ### B — macOS 原生窗口与 Flutter Shell
 

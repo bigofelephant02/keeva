@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = [
+  "crates/vault_host",
   "crates/vault_bridge","crates/vault_domain", "crates/vault_application", "crates/vault_kdbx", "crates/vault_native", "crates/vault_storage"]
 exclude = ["vendor/keepass"]
 
