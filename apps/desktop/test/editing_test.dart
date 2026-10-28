@@ -4627,6 +4627,18 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('damaged custom icon keeps selected detail usable', (
+    tester,
+  ) async {
+    final core = SyntheticCore()
+      ..selectedIcon = {'kind': 'custom_png', 'base64': 'damaged icon'};
+    await prepare(tester, core);
+    expect(find.byKey(const Key('selected-entry-icon')), findsNothing);
+    expect(find.byKey(const Key('favorite-entry')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('group rename can update group tags', (tester) async {
     final core = SyntheticCore();
     await prepare(tester, core);

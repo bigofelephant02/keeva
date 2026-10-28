@@ -187,6 +187,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       selectedTitle,
       selectedUsername;
   Map<String, dynamic>? selectedIcon;
+  Uint8List? selectedIconBytes;
 
   String? get selectedEntryGroupLabel {
     final id = selectedEntryGroup;
@@ -470,6 +471,10 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     selectedTitle = null;
     selectedUsername = null;
     selectedIcon = null;
+    if (selectedIconBytes case final bytes?) {
+      unawaited(MemoryImage(bytes).evict());
+    }
+    selectedIconBytes = null;
     selectedRecycled = false;
     selectedEntryGroup = null;
     selectedEntryGroupName = null;
@@ -2118,6 +2123,19 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       final detail = jsonDecode(raw) as Map<String, dynamic>;
       if (detail['epoch'] != current['epoch']) return;
       final loaded = (detail['fields'] as List).cast<Map<String, dynamic>>();
+      final icon = (detail['icon'] as Map?)?.cast<String, dynamic>();
+      Uint8List? iconBytes;
+      final source = icon?['base64'];
+      if (icon?['kind'] == 'custom_png' &&
+          source is String &&
+          source.isNotEmpty &&
+          source.length <= 176 * 1024) {
+        try {
+          iconBytes = base64Decode(source);
+        } on FormatException {
+          // A damaged icon must not hide the rest of the selected entry.
+        }
+      }
       setState(() {
         fields = loaded;
         detailRevision = detail['revision'] as int?;
@@ -2125,7 +2143,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         selectedRecycled = location?['recycled'] == true;
         selectedEntryGroup = location?['group'] as String?;
         selectedEntryGroupName = location?['name'] as String?;
-        selectedIcon = (detail['icon'] as Map?)?.cast<String, dynamic>();
+        selectedIcon = icon;
+        selectedIconBytes = iconBytes;
         selectedTags = (detail['tags'] as List?)?.cast<String>() ?? [];
         selectedInheritedTags =
             (detail['inheritedTags'] as List?)?.cast<String>() ?? [];
@@ -4994,15 +5013,15 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   Widget entryIcon() {
     final icon = selectedIcon;
     if (icon?['kind'] == 'custom_png') {
-      final source = icon?['base64'];
-      if (source is String && source.isNotEmpty && source.length <= 32 * 1024) {
+      final bytes = selectedIconBytes;
+      if (bytes != null && bytes.isNotEmpty) {
         return Semantics(
           label: '条目图标',
           child: ClipRRect(
             key: const Key('selected-entry-icon'),
             borderRadius: BorderRadius.circular(6),
             child: Image.memory(
-              base64Decode(source),
+              bytes,
               width: 32,
               height: 32,
               fit: BoxFit.contain,

@@ -998,7 +998,7 @@ pub unsafe extern "C" fn kl_entry_detail(
     out_len: *mut usize,
 ) -> u32 {
     guard(|| unsafe {
-        json_output(buffer, capacity, out_len, || {
+        json_output_limited(buffer, capacity, out_len, 256 * 1024, || {
             let id = std::str::from_utf8(bytes(id, id_len, 256)?)
                 .map_err(|_| Status::InvalidArgument)?;
             let value = host(host_handle)?

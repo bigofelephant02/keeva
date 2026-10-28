@@ -17,11 +17,35 @@ import struct
 import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
+import zlib
 
 from verify_keepassxc import ROOT, checked
 
 PASSWORD = b"fixture-only\n"
 STAMP = "2026-01-02T03:04:05Z"
+
+
+def synthetic_icon_png():
+    """Visible 48px fixture icon with valid PNG checksums; no external assets."""
+    size = 48
+
+    def chunk(kind, payload):
+        return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", zlib.crc32(kind + payload))
+
+    rows = []
+    for y in range(size):
+        row = bytearray(b"\x00")
+        for x in range(size):
+            inside = 5 <= x < size - 5 and 5 <= y < size - 5
+            diamond = abs(x - 24) + abs(y - 24) <= 12
+            row.extend((255, 255, 255, 255) if diamond else (37, 99, 187, 255) if inside else (0, 0, 0, 0))
+        rows.append(bytes(row))
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(b"".join(rows), 9))
+        + chunk(b"IEND", b"")
+    )
 
 
 def put(parent, tag, text):
@@ -52,7 +76,7 @@ def rich_xml(xml):
     put(icon, "UUID", icon_id)
     put(icon, "Name", "Synthetic icon")
     put(icon, "LastModificationTime", STAMP)
-    put(icon, "Data", "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=")
+    put(icon, "Data", base64.b64encode(synthetic_icon_png()).decode())
     binaries = put(meta, "Binaries", None)
     ET.SubElement(binaries, "Binary", ID="0", Compressed="False").text = base64.b64encode(b"Synthetic attachment\x00\xff").decode()
     put(group, "Tags", "synthetic;合成")

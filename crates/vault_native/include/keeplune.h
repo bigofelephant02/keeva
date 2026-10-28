@@ -42,11 +42,11 @@ typedef struct { uint64_t epoch; uint32_t unlocked; uint32_t reserved; } KlSessi
 enum { KL_FIELD_VALUE_MAX_UTF8_BYTES = 8192, KL_FIELD_NAME_MAX_UTF8_BYTES = 4096 };
 
 /* V6 selected-entry metadata/explicit field value and whole-document search.
- * Detail/field JSON <=64 KiB, search <=2 MiB; UTF-8, no partial output.
+ * Detail JSON <=256 KiB, field JSON <=64 KiB, search <=2 MiB; UTF-8, no partial output.
  * Same size probe/error contract.
  * detail: {epoch,revision,id,fields:[{name,protected,empty}],tags:[string],
  * location:null|{group,name,recycled},icon:null|{kind:"built_in",index}
- * |{kind:"custom_png",base64}}. Custom PNG <=24 KiB; NEVER field values.
+ * |{kind:"custom_png",base64}}. Custom PNG <=128 KiB; NEVER field values.
  * empty is a read-only boolean; fields remain available to explicit field reads and editing.
  * field: {epoch,revision,value}; secret, clear caller copies promptly; never log.
  * field value <=8192 UTF-8 bytes; no truncation, oversized value RESOURCE_LIMIT.

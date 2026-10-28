@@ -2,6 +2,12 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-29：可见自定义图标与详情容量（B-06r）
+
+- 修复合成富内容 fixture：以 Python 标准库生成带有效 CRC 的 48×48 PNG。KeePassXC 将 XML 导入新的合成 KDBX 后独立导出，图标字节完全相同；源库未修改。
+- 选中条目自定义 PNG 允许至 128 KiB，C ABI 详情 JSON 上限同步至 256 KiB；Swift harness 检查上限。Flutter 将 Base64 仅在选中时解码一次，损坏数据回退通用图标，切换/锁定清理字节并驱逐图像缓存。Rust 测试覆盖 48 KiB PNG 通过及超限回退，Flutter 静态分析和 228 项测试通过。
+- 隔离 Release 实机打开新合成库，Inspector 显示蓝底白菱形自定义图标，锁定后 AX 树立即移除该图标与字段；截图只保留图标像素：`target/b06r-visible-icon-only.png`。两个隔离 `.app` 均已退出或未启动、注销并移入废纸篓。Foundation 全量通过：`target/b06r-foundation.log`，包含 Swift 静态/动态 ABI harness。
+
 ## 2026-10-29：Inspector 条目图标（B-06q）
 
 - Rust KDBX 适配器向选中条目详情提供内置图标编号或不超过 24 KiB 的自定义 PNG Base64；不向列表批量复制图像。Flutter 在标题旁显示图标，详情操作排到下一行，切换条目或锁定时清除旧图标。C header 与 Swift harness 同步详情合同。超限或非 PNG 图像显示通用图标，完整自定义图标覆盖仍属 B-06。

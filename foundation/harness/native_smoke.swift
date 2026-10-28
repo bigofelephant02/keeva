@@ -139,6 +139,7 @@ func run() throws {
     var detailLength = 0
     try identity.withUnsafeBufferPointer { id in
         try expect(kl_entry_detail(host, token, id.baseAddress, id.count, nil, 0, &detailLength), Int(KL_BUFFER_TOO_SMALL), "detail probe")
+        try require(detailLength <= 256 * 1024, "selected detail respects JSON bound")
         var metadata = [UInt8](repeating: 0, count: detailLength)
         try expect(metadata.withUnsafeMutableBufferPointer { kl_entry_detail(host, token, id.baseAddress, id.count, $0.baseAddress, $0.count, &detailLength) }, Int(KL_OK), "detail metadata")
         let object = try JSONSerialization.jsonObject(with: Data(metadata.prefix(detailLength))) as? [String: Any]
@@ -151,7 +152,11 @@ func run() throws {
             let kind = icon["kind"] as? String
             try require(kind == "built_in" || kind == "custom_png", "selected icon kind")
             if kind == "built_in" { try require(icon["index"] is Int, "built-in icon index") }
-            if kind == "custom_png" { try require(icon["base64"] is String, "custom icon PNG") }
+            if kind == "custom_png" {
+                let source = icon["base64"] as? String
+                let bytes = source.flatMap { Data(base64Encoded: $0) }
+                try require(bytes != nil && bytes!.count <= 128 * 1024, "custom icon PNG bound")
+            }
         }
         let field = Array("Title".utf8)
         try field.withUnsafeBufferPointer { key in

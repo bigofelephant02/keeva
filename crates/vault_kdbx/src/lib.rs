@@ -64,6 +64,7 @@ pub const MAX_DATABASE_BYTES: usize = 32 * 1024 * 1024;
 pub const MAX_PASSWORD_BYTES: usize = 4096;
 pub const MAX_KEYFILE_BYTES: usize = keyfile::MAX_KEYFILE_BYTES;
 const MAX_SUMMARY_FIELD_BYTES: usize = 4096;
+const MAX_SELECTED_ICON_BYTES: usize = 128 * 1024;
 
 pub struct KdbxCodec;
 
@@ -468,11 +469,10 @@ impl VaultDocument for KdbxDocument {
             }),
             Some(Icon::Custom(_)) => entry.custom_icon().and_then(|icon| {
                 let bytes = &icon.data;
-                (bytes.len() <= 24 * 1024 && bytes.starts_with(b"\x89PNG\r\n\x1a\n")).then(|| {
-                    vault_domain::EntryIcon::CustomPng {
+                (bytes.len() <= MAX_SELECTED_ICON_BYTES && bytes.starts_with(b"\x89PNG\r\n\x1a\n"))
+                    .then(|| vault_domain::EntryIcon::CustomPng {
                         base64: base64::engine::general_purpose::STANDARD.encode(bytes),
-                    }
-                })
+                    })
             }),
             None => None,
         })
@@ -729,17 +729,29 @@ mod tests {
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=",
         )
         .unwrap();
-        let (custom_id, built_in_id, oversized_id) = {
+        let (custom_id, larger_id, built_in_id, oversized_id) = {
             let mut root = db.root_mut();
             let mut custom = root.add_entry();
             custom.set_icon_custom_new(png.clone());
             let custom_id = custom.id().uuid().to_string();
+            let mut larger = root.add_entry();
+            let mut larger_png = png.clone();
+            larger_png.resize(48 * 1024, 0);
+            larger.set_icon_custom_new(larger_png);
+            let larger_id = larger.id().uuid().to_string();
             let mut built_in = root.add_entry();
             built_in.set_icon_builtin(10);
             let built_in_id = built_in.id().uuid().to_string();
             let mut oversized = root.add_entry();
-            oversized.set_icon_custom_new(vec![0; 24 * 1024 + 1]);
-            (custom_id, built_in_id, oversized.id().uuid().to_string())
+            let mut oversized_png = png.clone();
+            oversized_png.resize(MAX_SELECTED_ICON_BYTES + 1, 0);
+            oversized.set_icon_custom_new(oversized_png);
+            (
+                custom_id,
+                larger_id,
+                built_in_id,
+                oversized.id().uuid().to_string(),
+            )
         };
         let mut encrypted = Vec::new();
         db.save(
@@ -755,6 +767,9 @@ mod tests {
             custom["icon"]["base64"],
             base64::Engine::encode(&base64::engine::general_purpose::STANDARD, png)
         );
+        let larger = serde_json::to_value(host.entry_detail(token, &larger_id).unwrap()).unwrap();
+        assert_eq!(larger["icon"]["kind"], "custom_png");
+        assert!(larger["icon"]["base64"].as_str().unwrap().len() > 32 * 1024);
         let built_in =
             serde_json::to_value(host.entry_detail(token, &built_in_id).unwrap()).unwrap();
         assert_eq!(built_in["icon"]["index"], 10);
