@@ -20,7 +20,7 @@ import 'entry_workspace.dart';
 import 'entry_templates.dart';
 import 'bridge/editing_state.dart';
 import 'bridge/entry_page.dart';
-import 'src/rust/api.dart';
+import 'src/rust/api.dart' hide BridgeHostState, BridgeHostSession;
 import 'src/rust/frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
@@ -527,19 +527,27 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     syncing = true;
     final started = operation;
     try {
-      String? raw;
+      bool? valid;
       try {
-        raw = await hostStateAny();
+        final snapshot = await hostStateAnyTyped();
+        if (!mounted || started != operation) return;
+        valid = BridgeHostState.containsTyped(
+          snapshot,
+          handle: token?['handle'] as int,
+          epoch: token?['epoch'] as int,
+        );
       } catch (_) {}
-      raw ??= await coreChannel.invokeMethod<String>('snapshot');
-      if (!mounted || started != operation || raw == null) return;
-      final snapshot = BridgeHostState.parse(jsonDecode(raw));
-      final valid =
-          snapshot != null &&
-          snapshot.contains(
-            handle: token?['handle'] as int,
-            epoch: token?['epoch'] as int,
-          );
+      if (valid == null) {
+        final raw = await coreChannel.invokeMethod<String>('snapshot');
+        if (!mounted || started != operation || raw == null) return;
+        final snapshot = BridgeHostState.parse(jsonDecode(raw));
+        valid =
+            snapshot != null &&
+            snapshot.contains(
+              handle: token?['handle'] as int,
+              epoch: token?['epoch'] as int,
+            );
+      }
       if (!valid) {
         dismissEditor();
         setState(() {

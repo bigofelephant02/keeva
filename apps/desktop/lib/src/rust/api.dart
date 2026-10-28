@@ -14,3 +14,48 @@ Future<String> hostState({required BigInt hostHandle}) =>
     RustLib.instance.api.crateApiHostState(hostHandle: hostHandle);
 
 Future<String> hostStateAny() => RustLib.instance.api.crateApiHostStateAny();
+
+Future<BridgeHostState> hostStateAnyTyped() =>
+    RustLib.instance.api.crateApiHostStateAnyTyped();
+
+class BridgeHostSession {
+  final BigInt handle;
+  final BigInt epoch;
+  final bool unlocked;
+
+  const BridgeHostSession({
+    required this.handle,
+    required this.epoch,
+    required this.unlocked,
+  });
+
+  @override
+  int get hashCode => handle.hashCode ^ epoch.hashCode ^ unlocked.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeHostSession &&
+          runtimeType == other.runtimeType &&
+          handle == other.handle &&
+          epoch == other.epoch &&
+          unlocked == other.unlocked;
+}
+
+class BridgeHostState {
+  final BigInt generation;
+  final List<BridgeHostSession> sessions;
+
+  const BridgeHostState({required this.generation, required this.sessions});
+
+  @override
+  int get hashCode => generation.hashCode ^ sessions.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeHostState &&
+          runtimeType == other.runtimeType &&
+          generation == other.generation &&
+          sessions == other.sessions;
+}

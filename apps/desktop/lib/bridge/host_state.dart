@@ -1,5 +1,6 @@
-/// Typed, read-only projection of the Rust host lifecycle snapshot.
-/// This is not yet a flutter_rust_bridge contract; A-05 remains open.
+import '../src/rust/api.dart' as frb;
+
+/// Validates the legacy MethodChannel snapshot while migration remains active.
 class BridgeHostSession {
   const BridgeHostSession({
     required this.handle,
@@ -15,6 +16,17 @@ class BridgeHostState {
   const BridgeHostState({required this.generation, required this.sessions});
   final int generation;
   final List<BridgeHostSession> sessions;
+
+  static bool containsTyped(
+    frb.BridgeHostState state, {
+    required int handle,
+    required int epoch,
+  }) => state.sessions.any(
+    (session) =>
+        session.handle == BigInt.from(handle) &&
+        session.epoch == BigInt.from(epoch) &&
+        session.unlocked,
+  );
 
   static BridgeHostState? parse(Object? raw) {
     if (raw is! Map) return null;

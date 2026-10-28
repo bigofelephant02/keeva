@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-28：FRB HostState 结构化传输（A-05k）
+
+- `vault_native` 从与 C ABI 共用的 HostRegistry 直接投影只读 `BridgeHostState`，FRB 生成 Dart 结构体。Flutter 同步路径优先按 `handle + epoch + unlocked` 比对生成类型，不再在 FRB 成功路径解析 JSON；异常时仍回退旧 MethodChannel。
+- Rust Native `local-product` 9 项、Flutter 224 项、静态分析与隔离 Release 编译通过。隔离应用用合成库解锁、打开详情、锁定后恢复解锁页；应用退出、注销并移入废纸篓。此 UI 验证无法独立证明每次同步均命中 FRB，因为回退仍在。A-05 的明确错误类型、显式 host 选择、业务命令及在途撤销验收仍缺。
+
 ## 2026-10-28：批量选择空态收敛（B-06p）
 
 - 进入批量选择但尚未勾选时，列表顶部显示“选择条目”和“取消”，隐藏移动、标签、回收站的不可用按钮；勾选后动作恢复。Inspector 仍遮蔽单条秘密详情。
