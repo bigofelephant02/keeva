@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-28：FRB HostState 直连仍不可用
+
+- 再次生成 `hostSnapshot` 并启动探针：构建成功，但 App 启动后无窗口、无探针输出并保持存活，表现为 FRB 调用阻塞/挂起；已回退产品调用与生成 API。确认不能靠“未解析 C ABI 直连”迁移，必须把 Host 注册表抽成共享 crate，或让 FRB 只调用纯 Rust 共享服务。
+- A-05 不勾选；无产品行为变更。
+
 ## 2026-10-28：FRB HostState 迁移暂缓
 
 - 尝试让 `vault_bridge` 通过现有 `kl_host_snapshot` C ABI 读取同一 Host 注册表，避免第二状态源；启动探针无输出且进程退出，说明直接跨静态库调用尚不安全。已回退产品调用与生成 API，仅保留 header 对既有 `kl_host_snapshot` 的声明。A-05 不勾选。
