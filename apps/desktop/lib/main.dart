@@ -177,7 +177,23 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   bool selectedRecycled = false;
   bool openingURL = false;
   int? detailRevision;
-  String? selectedEntryGroup, selectedTitle, selectedUsername;
+  String? selectedEntryGroup,
+      selectedEntryGroupName,
+      selectedTitle,
+      selectedUsername;
+
+  String? get selectedEntryGroupLabel {
+    final id = selectedEntryGroup;
+    if (id == null && selectedEntryGroupName == null) return null;
+    final group = groups.where((group) => group['id'] == id).firstOrNull;
+    final path = (group?['path'] as String?)?.trim();
+    if (path != null && path.isNotEmpty) return path;
+    final name = ((group?['name'] as String?) ?? selectedEntryGroupName)
+        ?.trim();
+    if (name != null && name.isNotEmpty) return name;
+    return group?['depth'] == 0 ? '密码库根目录' : '未命名分组';
+  }
+
   bool get recycledGroup =>
       groups.any((g) => g['id'] == selectedGroup && g['recycled'] == true);
   List<Map<String, dynamic>> groups = [];
@@ -449,6 +465,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     selectedUsername = null;
     selectedRecycled = false;
     selectedEntryGroup = null;
+    selectedEntryGroupName = null;
     selectedTags = [];
     selectedInheritedTags = [];
     fields = [];
@@ -2052,6 +2069,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         final location = detail['location'] as Map?;
         selectedRecycled = location?['recycled'] == true;
         selectedEntryGroup = location?['group'] as String?;
+        selectedEntryGroupName = location?['name'] as String?;
         selectedTags = (detail['tags'] as List?)?.cast<String>() ?? [];
         selectedInheritedTags =
             (detail['inheritedTags'] as List?)?.cast<String>() ?? [];
@@ -5099,6 +5117,17 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                 ],
               ],
             ),
+            if (selectedEntryGroupLabel case final groupLabel?) ...[
+              const SizedBox(height: 4),
+              Text(
+                groupLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
             if (selectedTags.isNotEmpty ||
                 selectedInheritedTags.isNotEmpty) ...[
               const SizedBox(height: 8),

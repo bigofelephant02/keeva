@@ -449,6 +449,12 @@ impl VaultDocument for KdbxDocument {
         let group = entry.parent().id();
         Ok(Some(vault_domain::EntryLocation {
             group: group.uuid().to_string(),
+            name: self
+                .database
+                .group(group)
+                .ok_or(CoreError::Internal)?
+                .name
+                .clone(),
             recycled: recycle::is_recycled(&self.database, group),
         }))
     }
@@ -732,6 +738,18 @@ mod tests {
         );
         let id = &page.entries[0].id;
         let detail = host.entry_detail(token, id).unwrap();
+        let group_id = detail.location.as_ref().unwrap().group.as_str();
+        let group_page = host.groups(token, 0, 100).unwrap();
+        assert!(group_page.groups.iter().any(|group| group.id == group_id));
+        assert_eq!(
+            detail.location.as_ref().unwrap().name,
+            group_page
+                .groups
+                .iter()
+                .find(|group| group.id == group_id)
+                .unwrap()
+                .name
+        );
         let metadata = serde_json::to_string(&detail).unwrap();
         assert!(!metadata.contains("PRIVATE_QUERY_SENTINEL"));
         assert!(

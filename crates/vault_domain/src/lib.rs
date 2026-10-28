@@ -144,6 +144,8 @@ pub struct EntryDetail {
 #[derive(Serialize)]
 pub struct EntryLocation {
     pub group: String,
+    /// Direct parent group name for a selected entry, even when group pages are incomplete.
+    pub name: String,
     pub recycled: bool,
 }
 /// Sensitive caller-owned value: never Debug/log/cache. Best-effort Rust clearing

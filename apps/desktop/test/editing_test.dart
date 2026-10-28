@@ -55,6 +55,7 @@ class SyntheticCore {
   int fieldEdits = 0;
   Completer<Object?>? generationCompletion;
   bool entryRecycled = false, entryDeleted = false;
+  String? entryGroupId;
   bool existingCustomField = false, secondCustomField = false;
   bool emptyCustomField = false;
   bool totpField = false;
@@ -471,7 +472,12 @@ class SyntheticCore {
           'tags': entryTagsById[args['id']] ?? entryTags,
           'inheritedTags': inheritedTags,
           'location': {
-            'group': entryRecycled ? 'bin' : null,
+            'group': entryRecycled ? 'bin' : entryGroupId,
+            'name': entryRecycled
+                ? 'Recycle Bin'
+                : entryGroupId == null
+                ? null
+                : 'Work',
             'recycled': entryRecycled,
           },
           'fields': [
@@ -949,6 +955,39 @@ void main() {
     await tester.tap(find.byKey(const Key('edit-entry-workspace')));
     await tester.pumpAndSettle();
     expect(find.text('Synthetic empty'), findsWidgets);
+  });
+  testWidgets(
+    'inspector shows the selected entry group path without an action',
+    (tester) async {
+      final core = SyntheticCore()..entryGroupId = 'child';
+      core.groupItems.add({
+        'id': 'child',
+        'parent': 'root',
+        'name': 'Work',
+        'path': 'Synthetic root / Work',
+        'depth': 1,
+        'entries': 1,
+      });
+      await prepare(tester, core);
+      expect(find.text('Synthetic root / Work'), findsOneWidget);
+      expect(find.byTooltip('Synthetic root / Work'), findsNothing);
+    },
+  );
+  testWidgets('inspector shows the parent name when its group page is absent', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..entryGroupId = 'not-loaded';
+    await prepare(tester, core);
+    expect(find.text('Work'), findsOneWidget);
+  });
+  testWidgets('inspector labels an unnamed KDBX root as the vault root', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..entryGroupId = 'root';
+    core.groupItems.first['name'] = '';
+    core.groupItems.first['path'] = '';
+    await prepare(tester, core);
+    expect(find.text('密码库根目录'), findsOneWidget);
   });
   testWidgets(
     'lock while authenticating recovery prevents a late destination chooser',

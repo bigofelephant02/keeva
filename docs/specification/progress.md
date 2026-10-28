@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-28：Inspector 所属分组（B-06n）
+
+- 对照 PRD §4.1，在条目标题下显示只读分组位置。详情中的 Rust `EntryLocation` 增加直接父分组名称，防止分组尚未分页时显示空白；已有完整路径优先。合成库根分组名称为空，实机首次验收发现空白后补充“密码库根目录”兜底，再次隔离 Release 实测显示正确。
+- Rust 验证条目位置的分组 ID/名称与分组投影一致；Flutter 223 项测试及静态分析、Native `local-product` 测试通过。Swift Native harness 以三种合成凭据实际运行并检查位置名称，ABI/生命周期验证通过。隔离应用退出、注销并移入废纸篓。Foundation 全量结果沿用上一项 B-06m。
+
 ## 2026-10-28：Inspector 空字段收敛（B-06m）
 
 - Rust 条目详情只读摘要新增 `empty`，不传字段内容；C header 与 Swift harness 同步。Flutter Inspector 隐藏空值行及无效按钮，编辑工作区仍保留原字段与显式读取路径。
