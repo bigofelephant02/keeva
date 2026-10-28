@@ -119,6 +119,9 @@ uint32_t kl_host_lock_all(uint64_t host);
 /* Lock every session but retain source handles and bounded ciphertext so the
  * same selected file can be unlocked again. Read bindings/bookmarks stay valid.
  * Use kl_host_lock_all for a full close that also removes sources. */
+/* Read-only lifecycle snapshot for the typed FRB bridge; same JSON contract as
+ * the Swift snapshot channel, bounded output. */
+uint32_t kl_host_snapshot(uint64_t host, uint8_t *buffer, size_t capacity, size_t *out_len);
 uint32_t kl_host_lock_sessions(uint64_t host);
 /* Private automatic-backup directory. root/vault_id are bounded UTF-8 strings;
  * root must already resolve to a private 0700 directory or be creatable by the
