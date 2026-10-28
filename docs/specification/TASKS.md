@@ -76,6 +76,7 @@
 - [x] **B-05b** 由 Rust 会话状态驱动原生布局：未解锁为紧凑、`representedVaultName` 出现后切到标准窗口并恢复标准 autosave；隔离构建注入合成名称走同一 `applyWindowLayout` 路径，实测标准 1120 宽、锁定回 520×620，进程未退出。证据：`progress.md` 紧凑窗口记录。
 - [x] **B-05c** 手动/系统锁定改为只清会话、保留当前库选择与读取授权：新增 Core `lock_sessions` 与 `kl_host_lock_sessions`，锁定时不关闭 source；Flutter 保留库名、source 和密钥文件模式，显示紧凑解锁页。真实合成库实测锁定后窗口回到 520×652、显示库名与主密码框，重新解锁无需重新选择文件并恢复验证码。证据：`progress.md` 锁定记录。
 - [x] **B-05** 实现并验证紧凑欢迎/解锁原生窗口及尺寸切换，排查真实 macOS 缩放稳定性；保留标准交通灯和系统窗口行为。真实合成库验证欢迎/解锁紧凑、解锁 1120 宽、锁定回紧凑、再次解锁与 TOTP 恢复；纯 resize 与 Toolbar 显隐探针多次存活。全屏/多显示器与持续手动缩放仍归 B-06。
+- [x] **B-05c** 无数据库显示名时窗口切换：原生标题从已解锁会话判断，元数据名称为空时回退到文件名去扩展名；隔离 Release 合成库实测解锁后约 1120px 三栏、标题 `synthetic`，锁定后回紧凑页。原先该库解锁后仍是 520px 单栏且标题为应用名。
 - [x] **B-06a** 深色模式实机复核切片：隔离 Release 打开合成富 4.1 库并选中 TOTP 条目，分别截图浅色/深色三栏界面；将 TOTP 倒计时与“点击查看”占位从 `outline` 提升为 `onSurfaceVariant`，深色上次要文字可读。窗口 1120×812，原生交通灯/标题栏保留。证据：`target/b06-light.png`、`target/b06-dark2.png`、`progress.md`。
 - [x] **B-06b** 全屏实机布局：隔离 Release 在 1512×897 全屏下自动打开合成库并选中 TOTP 条目；三栏、侧栏收藏/最近、批量选择、顶部工具栏与分页均无溢出或裁切。证据：`target/b06-fullscreen.png`、`progress.md`。
 - [x] **B-06c** 系统高对比接入：`KeepluneApp` 读取 `PlatformDispatcher.accessibilityFeatures.highContrast` 并在系统辅助功能变化时刷新；高对比主题提高次要文字/描边对比、输入框描边 2 px。单元/Widget 测试覆盖明暗两套高对比色与描边宽度。真实 macOS 辅助功能开关截图仍缺。证据：`keelune_theme.dart`、`main.dart`、`theme_test.dart`。

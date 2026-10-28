@@ -503,7 +503,14 @@ class CoreBridge {
         ["dirty": state.revision != state.saved_revision || state.phase == 7, "authorized": state.phase < 5, "needsRecovery": state.phase >= 5, "revision": state.revision]
     }
     var representedVaultURL: URL? { vaultURL }
-    var representedVaultName: String? { activeSession == nil ? nil : displayVaultName }
+    var representedVaultName: String? {
+        guard activeSession != nil else { return nil }
+        if let name = displayVaultName, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return name
+        }
+        let fallback = vaultURL?.deletingPathExtension().lastPathComponent ?? ""
+        return fallback.isEmpty ? "密码库" : fallback
+    }
     var canUseCommands: Bool { !interfaceBlocked }
     var canSearch: Bool {
         guard let token = activeSession else { return false }
@@ -1486,7 +1493,7 @@ class CoreBridge {
                 self.displayVaultName = value.vaultName
                 self.idlePolicy = NativeIdleLockPolicy(now: ProcessInfo.processInfo.systemUptime)
                 self.editableToken = value.editable ? value.token : nil
-                return ["handle": value.token.handle, "epoch": value.token.epoch, "editable": value.editable, "selection": self.selectionID ?? "", "vaultName": value.vaultName ?? ""]
+                return ["handle": value.token.handle, "epoch": value.token.epoch, "editable": value.editable, "selection": self.selectionID ?? "", "vaultName": self.representedVaultName ?? "密码库"]
             }) {
                 var secret = (args["password"] as? String).map { Data($0.utf8) }
                 var keyData: Data?
