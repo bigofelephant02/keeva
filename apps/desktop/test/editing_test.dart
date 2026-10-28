@@ -3876,10 +3876,9 @@ void main() {
       {'id': 'batch-two', 'title': 'Batch two', 'username': 'u2'},
     ]);
     await prepare(tester, core);
-    await tester.tap(find.byKey(const Key('batch-select-toggle')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('batch-check-synthetic-id')));
-    await tester.tap(find.byKey(const Key('batch-check-batch-one')));
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.tap(find.byKey(const Key('entry-0')));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
     await tester.pumpAndSettle();
     expect(find.text('已选 2'), findsOneWidget);
     await tester.tap(find.byKey(const Key('batch-recycle')));
@@ -3894,6 +3893,111 @@ void main() {
     );
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('command click enters batch mode and hides selected secrets', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    core.created.add({
+      'id': 'extra',
+      'title': 'Extra',
+      'username': 'extra-user',
+    });
+    await prepare(tester, core);
+    expect(find.byKey(const Key('favorite-entry')), findsOneWidget);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.tap(find.byKey(const Key('entry-0')));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pumpAndSettle();
+    expect(find.text('已选择 2 个条目'), findsWidgets);
+    expect(find.byKey(const Key('favorite-entry')), findsNothing);
+    expect(find.byKey(const Key('batch-check-extra')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('entry-0')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('favorite-entry')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+    'list selection icon enters batch mode without leaving secrets visible',
+    (tester) async {
+      final core = SyntheticCore();
+      await prepare(tester, core);
+      expect(find.byKey(const Key('favorite-entry')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('batch-select-toggle')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('favorite-entry')), findsNothing);
+      expect(find.text('已选择 0 个条目'), findsOneWidget);
+      expect(find.byKey(const Key('batch-check-synthetic-id')), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets('shift click selects a visible range from the current entry', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    core.created.addAll([
+      {'id': 'extra-one', 'title': 'Extra one', 'username': ''},
+      {'id': 'extra-two', 'title': 'Extra two', 'username': ''},
+    ]);
+    await prepare(tester, core);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.tap(find.byKey(const Key('entry-0')));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pumpAndSettle();
+    expect(find.text('已选择 3 个条目'), findsWidgets);
+    expect(
+      tester
+          .widget<Checkbox>(find.byKey(const Key('batch-check-extra-one')))
+          .value,
+      isTrue,
+    );
+    expect(
+      tester
+          .widget<Checkbox>(find.byKey(const Key('batch-check-extra-two')))
+          .value,
+      isTrue,
+    );
+    expect(
+      tester
+          .widget<Checkbox>(find.byKey(const Key('batch-check-synthetic-id')))
+          .value,
+      isTrue,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+    'command A selects only the visible entry page when list has focus',
+    (tester) async {
+      final core = SyntheticCore();
+      core.created.add({'id': 'extra', 'title': 'Extra', 'username': ''});
+      await prepare(tester, core);
+      await tester.tap(find.byKey(const Key('entry-0')));
+      await tester.pumpAndSettle();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.keyA);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyA);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pumpAndSettle();
+      expect(find.text('已选择 2 个条目'), findsWidgets);
+      expect(
+        tester
+            .widget<Checkbox>(find.byKey(const Key('batch-check-extra')))
+            .value,
+        isTrue,
+      );
+      expect(
+        tester
+            .widget<Checkbox>(find.byKey(const Key('batch-check-synthetic-id')))
+            .value,
+        isTrue,
+      );
+      expect(find.byKey(const Key('favorite-entry')), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   testWidgets('batch move sends one move mutation for chosen entries', (
     tester,
@@ -3911,10 +4015,9 @@ void main() {
       {'id': 'batch-two', 'title': 'Batch two', 'username': 'u2'},
     ]);
     await prepare(tester, core);
-    await tester.tap(find.byKey(const Key('batch-select-toggle')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('batch-check-synthetic-id')));
-    await tester.tap(find.byKey(const Key('batch-check-batch-one')));
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.tap(find.byKey(const Key('entry-0')));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('batch-move')));
     await tester.pumpAndSettle();
@@ -3945,10 +4048,9 @@ void main() {
       {'id': 'batch-two', 'title': 'Batch two', 'username': 'u2'},
     ]);
     await prepare(tester, core);
-    await tester.tap(find.byKey(const Key('batch-select-toggle')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('batch-check-synthetic-id')));
-    await tester.tap(find.byKey(const Key('batch-check-batch-one')));
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.tap(find.byKey(const Key('entry-0')));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('batch-tags')));
     await tester.pumpAndSettle();

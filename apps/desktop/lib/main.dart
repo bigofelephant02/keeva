@@ -160,6 +160,7 @@ class VaultWindow extends StatefulWidget {
 class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   final password = TextEditingController(), filter = TextEditingController();
   final searchFocus = FocusNode();
+  final entryListFocus = FocusNode();
   Timer? timer, searchTimer;
   final Map<String, Timer> revealTimers = {};
   final Map<String, int> fieldRequests = {};
@@ -227,6 +228,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   bool loadingFilteredEntries = false;
   bool batchSelecting = false;
   final Set<String> batchIDs = {};
+  String? batchAnchorID;
   Map<String, dynamic>? totp;
   Timer? totpTimer;
   int totpRemaining = 0, totpRequest = 0;
@@ -409,6 +411,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     password.dispose();
     filter.dispose();
     searchFocus.dispose();
+    entryListFocus.dispose();
     super.dispose();
   }
 
@@ -473,6 +476,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     loadingFilteredEntries = false;
     batchSelecting = false;
     batchIDs.clear();
+    batchAnchorID = null;
     narrowPane = 1;
     mediumSidebarRequested = false;
     groupTotal = 0;
@@ -1173,7 +1177,66 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   void toggleBatchSelection(String id) {
     setState(() {
       if (!batchIDs.remove(id)) batchIDs.add(id);
+      if (batchIDs.isEmpty) batchAnchorID = null;
     });
+  }
+
+  void beginBatchSelection() {
+    if (token?['editable'] != true || busy || editing) return;
+    setState(() {
+      batchSelecting = true;
+      batchIDs.clear();
+      batchAnchorID = selected;
+      clearSelection();
+    });
+  }
+
+  void activateEntry(
+    Map<String, dynamic> entry,
+    List<Map<String, dynamic>> visible,
+  ) {
+    entryListFocus.requestFocus();
+    final id = entry['id'] as String;
+    final keyboard = HardwareKeyboard.instance;
+    if (token?['editable'] == true &&
+        !busy &&
+        !editing &&
+        (keyboard.isMetaPressed || keyboard.isShiftPressed)) {
+      setState(() {
+        final anchor = batchAnchorID ?? selected ?? id;
+        if (!batchSelecting) {
+          batchSelecting = true;
+          if (selected != null) batchIDs.add(selected!);
+          clearSelection();
+        }
+        if (keyboard.isShiftPressed) {
+          final start = visible.indexWhere((item) => item['id'] == anchor);
+          final end = visible.indexWhere((item) => item['id'] == id);
+          if (start >= 0 && end >= 0) {
+            for (final item in visible.sublist(
+              start < end ? start : end,
+              (start > end ? start : end) + 1,
+            )) {
+              batchIDs.add(item['id'] as String);
+            }
+          } else {
+            batchIDs.add(id);
+          }
+        } else if (!batchIDs.remove(id)) {
+          batchIDs.add(id);
+        }
+        batchAnchorID = id;
+      });
+      return;
+    }
+    if (batchSelecting) {
+      setState(() {
+        batchSelecting = false;
+        batchIDs.clear();
+      });
+    }
+    batchAnchorID = id;
+    unawaited(selectEntry(entry));
   }
 
   Future<void> batchMutate(
@@ -1197,6 +1260,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       setState(() {
         batchSelecting = false;
         batchIDs.clear();
+        batchAnchorID = null;
       });
       await refreshEditingState();
       await page(offset);
@@ -1545,6 +1609,9 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
           entries = matches.skip(next).take(100).toList();
           total = matches.length;
           offset = next;
+          batchSelecting = false;
+          batchIDs.clear();
+          batchAnchorID = null;
           clearSelection();
         });
         return;
@@ -1576,6 +1643,9 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         entries = projection.entries;
         total = projection.total;
         offset = next;
+        batchSelecting = false;
+        batchIDs.clear();
+        batchAnchorID = null;
         clearSelection();
       });
     } on PlatformException catch (e) {
@@ -1617,7 +1687,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   }
 
   void moveSelectionBy(int delta) {
-    if (token == null || busy || editing || entries.isEmpty) return;
+    if (token == null || busy || editing || batchSelecting || entries.isEmpty)
+      return;
     final focused = FocusManager.instance.primaryFocus?.context?.widget;
     if (focused is EditableText) return;
     final index = entries.indexWhere((entry) => entry['id'] == selected);
@@ -4508,7 +4579,9 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         'Notes': '备注',
       }[key] ??
       key;
-  Widget detailPanel() => selected == null
+  Widget detailPanel() => batchSelecting
+      ? Center(child: Text('已选择 ${batchIDs.length} 个条目'))
+      : selected == null
       ? const Center(child: Text('选择条目查看详情'))
       : loadingDetail
       ? const Center(child: CircularProgressIndicator())
@@ -5619,30 +5692,60 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                           ),
                                         Padding(
                                           padding: const EdgeInsets.all(16),
-                                          child: Semantics(
-                                            label: '搜索条目',
-                                            child: TextField(
-                                              autofillHints: null,
-                                              enableIMEPersonalizedLearning:
-                                                  false,
-                                              enableSuggestions: false,
-                                              autocorrect: false,
-                                              smartDashesType:
-                                                  SmartDashesType.disabled,
-                                              smartQuotesType:
-                                                  SmartQuotesType.disabled,
-                                              spellCheckConfiguration:
-                                                  const SpellCheckConfiguration.disabled(),
-                                              key: const Key('filter'),
-                                              controller: filter,
-                                              focusNode: searchFocus,
-                                              onChanged: searchChanged,
-                                              decoration: const InputDecoration(
-                                                prefixIcon: Icon(Icons.search),
-                                                hintText: '搜索标题、用户名、网址或分组',
-                                                border: OutlineInputBorder(),
+                                          child: Row(
+                                            children: [
+                                              Expanded(
+                                                child: Semantics(
+                                                  label: '搜索条目',
+                                                  child: TextField(
+                                                    autofillHints: null,
+                                                    enableIMEPersonalizedLearning:
+                                                        false,
+                                                    enableSuggestions: false,
+                                                    autocorrect: false,
+                                                    smartDashesType:
+                                                        SmartDashesType
+                                                            .disabled,
+                                                    smartQuotesType:
+                                                        SmartQuotesType
+                                                            .disabled,
+                                                    spellCheckConfiguration:
+                                                        const SpellCheckConfiguration.disabled(),
+                                                    key: const Key('filter'),
+                                                    controller: filter,
+                                                    focusNode: searchFocus,
+                                                    onChanged: searchChanged,
+                                                    decoration:
+                                                        const InputDecoration(
+                                                          prefixIcon: Icon(
+                                                            Icons.search,
+                                                          ),
+                                                          hintText:
+                                                              '搜索标题、用户名、网址或分组',
+                                                          border:
+                                                              OutlineInputBorder(),
+                                                        ),
+                                                  ),
+                                                ),
                                               ),
-                                            ),
+                                              if (defaultTargetPlatform ==
+                                                      TargetPlatform.macOS &&
+                                                  !batchSelecting &&
+                                                  token?['editable'] == true)
+                                                IconButton(
+                                                  key: const Key(
+                                                    'batch-select-toggle',
+                                                  ),
+                                                  tooltip: '选择多个条目',
+                                                  onPressed: busy || editing
+                                                      ? null
+                                                      : beginBatchSelection,
+                                                  icon: const Icon(
+                                                    Icons.checklist,
+                                                    semanticLabel: '选择多个条目',
+                                                  ),
+                                                ),
+                                            ],
                                           ),
                                         ),
                                         Padding(
@@ -5651,7 +5754,9 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                           ),
                                           child: Row(
                                             children: [
-                                              if (!batchSelecting)
+                                              if (!batchSelecting &&
+                                                  defaultTargetPlatform !=
+                                                      TargetPlatform.macOS)
                                                 TextButton.icon(
                                                   key: const Key(
                                                     'batch-select-toggle',
@@ -5662,16 +5767,13 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                           busy ||
                                                           editing
                                                       ? null
-                                                      : () => setState(() {
-                                                          batchSelecting = true;
-                                                          batchIDs.clear();
-                                                        }),
+                                                      : beginBatchSelection,
                                                   icon: const Icon(
                                                     Icons.checklist,
                                                   ),
                                                   label: const Text('批量选择'),
                                                 )
-                                              else ...[
+                                              else if (batchSelecting) ...[
                                                 Text('已选 ${batchIDs.length}'),
                                                 const Spacer(),
                                                 if (!recycledGroup)
@@ -5687,6 +5789,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                     icon: const Icon(
                                                       Icons
                                                           .drive_file_move_outlined,
+                                                      semanticLabel: '移动所选条目',
                                                     ),
                                                   ),
                                                 IconButton(
@@ -5698,6 +5801,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                       : batchAddTags,
                                                   icon: const Icon(
                                                     Icons.label_outline,
+                                                    semanticLabel: '为所选条目添加标签',
                                                   ),
                                                 ),
                                                 IconButton(
@@ -5719,6 +5823,9 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                     recycledGroup
                                                         ? Icons.restore_outlined
                                                         : Icons.delete_outline,
+                                                    semanticLabel: recycledGroup
+                                                        ? '恢复所选条目'
+                                                        : '移入回收站',
                                                   ),
                                                 ),
                                                 TextButton(
@@ -5731,6 +5838,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                           batchSelecting =
                                                               false;
                                                           batchIDs.clear();
+                                                          batchAnchorID = null;
                                                         }),
                                                   child: const Text('取消'),
                                                 ),
@@ -5739,110 +5847,140 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                           ),
                                         ),
                                         Expanded(
-                                          child: Builder(
-                                            builder: (context) {
-                                              if (loadingFilteredEntries) {
-                                                return const Center(
-                                                  child:
-                                                      CircularProgressIndicator(),
-                                                );
+                                          child: Focus(
+                                            focusNode: entryListFocus,
+                                            onKeyEvent: (node, event) {
+                                              if (event is! KeyDownEvent ||
+                                                  event.logicalKey !=
+                                                      LogicalKeyboardKey.keyA ||
+                                                  !HardwareKeyboard
+                                                      .instance
+                                                      .isMetaPressed ||
+                                                  token?['editable'] != true ||
+                                                  busy ||
+                                                  editing ||
+                                                  entries.isEmpty) {
+                                                return KeyEventResult.ignored;
                                               }
-                                              final shown = entries;
-                                              if (shown.isEmpty)
-                                                return Center(
-                                                  child: Text(
-                                                    recentOnly
-                                                        ? '没有最近使用的条目'
-                                                        : favoritesOnly
-                                                        ? '没有收藏条目'
-                                                        : '没有匹配的条目',
-                                                  ),
-                                                );
-                                              return ListView.builder(
-                                                itemCount: shown.length,
-                                                itemBuilder: (context, index) {
-                                                  final entry = shown[index];
-                                                  return ListTile(
-                                                    key: Key('entry-$index'),
-                                                    dense:
-                                                        widget.listDensity ==
-                                                        'compact',
-                                                    minVerticalPadding:
-                                                        widget.listDensity ==
-                                                            'compact'
-                                                        ? 4
-                                                        : 12,
-                                                    selected:
-                                                        selected == entry['id'],
-                                                    leading: batchSelecting
-                                                        ? Checkbox(
-                                                            key: Key(
-                                                              'batch-check-${entry['id']}',
-                                                            ),
-                                                            value: batchIDs
-                                                                .contains(
-                                                                  entry['id'],
-                                                                ),
-                                                            onChanged: busy
-                                                                ? null
-                                                                : (
-                                                                    _,
-                                                                  ) => toggleBatchSelection(
-                                                                    entry['id']
-                                                                        as String,
-                                                                  ),
-                                                          )
-                                                        : Icon(
-                                                            favoriteIDs.contains(
-                                                                  entry['id'],
-                                                                )
-                                                                ? Icons.star
-                                                                : Icons
-                                                                      .key_outlined,
-                                                            semanticLabel:
-                                                                favoriteIDs
-                                                                    .contains(
-                                                                      entry['id'],
-                                                                    )
-                                                                ? '已收藏'
-                                                                : '条目',
-                                                          ),
-                                                    title: Text(
-                                                      entry['title']
-                                                              as String? ??
-                                                          '受保护的标题',
-                                                      maxLines: 1,
-                                                      overflow:
-                                                          TextOverflow.ellipsis,
+                                              setState(() {
+                                                batchSelecting = true;
+                                                batchIDs
+                                                  ..clear()
+                                                  ..addAll(
+                                                    entries.map(
+                                                      (entry) =>
+                                                          entry['id'] as String,
                                                     ),
-                                                    subtitle:
-                                                        (entry['username']
-                                                                    as String?)
-                                                                ?.isNotEmpty ==
-                                                            true
-                                                        ? Text(
-                                                            entry['username']
-                                                                as String,
-                                                            maxLines: 1,
-                                                            overflow:
-                                                                TextOverflow
-                                                                    .ellipsis,
-                                                          )
-                                                        : null,
-                                                    onTap: batchSelecting
-                                                        ? busy
-                                                              ? null
-                                                              : () => toggleBatchSelection(
-                                                                  entry['id']
-                                                                      as String,
-                                                                )
-                                                        : () => selectEntry(
-                                                            entry,
-                                                          ),
                                                   );
-                                                },
-                                              );
+                                                batchAnchorID =
+                                                    entries.first['id']
+                                                        as String;
+                                                clearSelection();
+                                              });
+                                              return KeyEventResult.handled;
                                             },
+                                            child: Builder(
+                                              builder: (context) {
+                                                if (loadingFilteredEntries) {
+                                                  return const Center(
+                                                    child:
+                                                        CircularProgressIndicator(),
+                                                  );
+                                                }
+                                                final shown = entries;
+                                                if (shown.isEmpty)
+                                                  return Center(
+                                                    child: Text(
+                                                      recentOnly
+                                                          ? '没有最近使用的条目'
+                                                          : favoritesOnly
+                                                          ? '没有收藏条目'
+                                                          : '没有匹配的条目',
+                                                    ),
+                                                  );
+                                                return ListView.builder(
+                                                  itemCount: shown.length,
+                                                  itemBuilder: (context, index) {
+                                                    final entry = shown[index];
+                                                    return ListTile(
+                                                      key: Key('entry-$index'),
+                                                      dense:
+                                                          widget.listDensity ==
+                                                          'compact',
+                                                      minVerticalPadding:
+                                                          widget.listDensity ==
+                                                              'compact'
+                                                          ? 4
+                                                          : 12,
+                                                      selected:
+                                                          selected ==
+                                                          entry['id'],
+                                                      leading: batchSelecting
+                                                          ? Checkbox(
+                                                              key: Key(
+                                                                'batch-check-${entry['id']}',
+                                                              ),
+                                                              value: batchIDs
+                                                                  .contains(
+                                                                    entry['id'],
+                                                                  ),
+                                                              onChanged: busy
+                                                                  ? null
+                                                                  : (
+                                                                      _,
+                                                                    ) => toggleBatchSelection(
+                                                                      entry['id']
+                                                                          as String,
+                                                                    ),
+                                                            )
+                                                          : Icon(
+                                                              favoriteIDs.contains(
+                                                                    entry['id'],
+                                                                  )
+                                                                  ? Icons.star
+                                                                  : Icons
+                                                                        .key_outlined,
+                                                              semanticLabel:
+                                                                  favoriteIDs
+                                                                      .contains(
+                                                                        entry['id'],
+                                                                      )
+                                                                  ? '已收藏'
+                                                                  : '条目',
+                                                            ),
+                                                      title: Text(
+                                                        entry['title']
+                                                                as String? ??
+                                                            '受保护的标题',
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                      ),
+                                                      subtitle:
+                                                          (entry['username']
+                                                                      as String?)
+                                                                  ?.isNotEmpty ==
+                                                              true
+                                                          ? Text(
+                                                              entry['username']
+                                                                  as String,
+                                                              maxLines: 1,
+                                                              overflow:
+                                                                  TextOverflow
+                                                                      .ellipsis,
+                                                            )
+                                                          : null,
+                                                      onTap: busy
+                                                          ? null
+                                                          : () => activateEntry(
+                                                              entry,
+                                                              shown,
+                                                            ),
+                                                    );
+                                                  },
+                                                );
+                                              },
+                                            ),
                                           ),
                                         ),
                                         Row(
