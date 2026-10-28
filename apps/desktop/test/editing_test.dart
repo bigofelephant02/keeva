@@ -4044,7 +4044,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('favorite-entry')), findsNothing);
       expect(find.text('已选择 0 个条目'), findsOneWidget);
+      expect(find.text('选择条目'), findsOneWidget);
+      expect(find.byKey(const Key('batch-move')), findsNothing);
+      expect(find.byKey(const Key('batch-tags')), findsNothing);
+      expect(find.byKey(const Key('batch-recycle')), findsNothing);
+      expect(find.byKey(const Key('batch-cancel')), findsOneWidget);
       expect(find.byKey(const Key('batch-check-synthetic-id')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('batch-check-synthetic-id')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('batch-move')), findsOneWidget);
+      expect(find.byKey(const Key('batch-tags')), findsOneWidget);
+      expect(find.byKey(const Key('batch-recycle')), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );

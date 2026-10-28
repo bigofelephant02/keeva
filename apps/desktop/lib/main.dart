@@ -6174,9 +6174,14 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                   label: const Text('批量选择'),
                                                 )
                                               else if (batchSelecting) ...[
-                                                Text('已选 ${batchIDs.length}'),
+                                                Text(
+                                                  batchIDs.isEmpty
+                                                      ? '选择条目'
+                                                      : '已选 ${batchIDs.length}',
+                                                ),
                                                 const Spacer(),
-                                                if (!recycledGroup)
+                                                if (batchIDs.isNotEmpty &&
+                                                    !recycledGroup)
                                                   IconButton(
                                                     key: const Key(
                                                       'batch-move',
@@ -6192,42 +6197,50 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                       semanticLabel: '移动所选条目',
                                                     ),
                                                   ),
-                                                IconButton(
-                                                  key: const Key('batch-tags'),
-                                                  tooltip: '添加标签',
-                                                  onPressed:
-                                                      batchIDs.isEmpty || busy
-                                                      ? null
-                                                      : batchAddTags,
-                                                  icon: const Icon(
-                                                    Icons.label_outline,
-                                                    semanticLabel: '为所选条目添加标签',
+                                                if (batchIDs.isNotEmpty)
+                                                  IconButton(
+                                                    key: const Key(
+                                                      'batch-tags',
+                                                    ),
+                                                    tooltip: '添加标签',
+                                                    onPressed:
+                                                        batchIDs.isEmpty || busy
+                                                        ? null
+                                                        : batchAddTags,
+                                                    icon: const Icon(
+                                                      Icons.label_outline,
+                                                      semanticLabel:
+                                                          '为所选条目添加标签',
+                                                    ),
                                                   ),
-                                                ),
-                                                IconButton(
-                                                  key: const Key(
-                                                    'batch-recycle',
-                                                  ),
-                                                  tooltip: recycledGroup
-                                                      ? '恢复所选条目'
-                                                      : '移入回收站',
-                                                  onPressed:
-                                                      batchIDs.isEmpty || busy
-                                                      ? null
-                                                      : () => batchRecycle(
-                                                          recycledGroup
-                                                              ? 'restore_entry'
-                                                              : 'trash_entry',
-                                                        ),
-                                                  icon: Icon(
-                                                    recycledGroup
-                                                        ? Icons.restore_outlined
-                                                        : Icons.delete_outline,
-                                                    semanticLabel: recycledGroup
+                                                if (batchIDs.isNotEmpty)
+                                                  IconButton(
+                                                    key: const Key(
+                                                      'batch-recycle',
+                                                    ),
+                                                    tooltip: recycledGroup
                                                         ? '恢复所选条目'
                                                         : '移入回收站',
+                                                    onPressed:
+                                                        batchIDs.isEmpty || busy
+                                                        ? null
+                                                        : () => batchRecycle(
+                                                            recycledGroup
+                                                                ? 'restore_entry'
+                                                                : 'trash_entry',
+                                                          ),
+                                                    icon: Icon(
+                                                      recycledGroup
+                                                          ? Icons
+                                                                .restore_outlined
+                                                          : Icons
+                                                                .delete_outline,
+                                                      semanticLabel:
+                                                          recycledGroup
+                                                          ? '恢复所选条目'
+                                                          : '移入回收站',
+                                                    ),
                                                   ),
-                                                ),
                                                 TextButton(
                                                   key: const Key(
                                                     'batch-cancel',
