@@ -23,11 +23,10 @@ pub extern "C" fn kl_local_abi_version() -> u32 {
 
 #[cfg(test)]
 static ABI_TEST_GATE: Mutex<()> = Mutex::new(());
-type Hosts = BTreeMap<u64, Arc<CoreHost>>;
-static HOSTS: OnceLock<Mutex<Hosts>> = OnceLock::new();
+static HOSTS: OnceLock<vault_host::HostRegistry> = OnceLock::new();
 
-fn hosts() -> &'static Mutex<Hosts> {
-    HOSTS.get_or_init(Mutex::default)
+fn hosts() -> &'static vault_host::HostRegistry {
+    HOSTS.get_or_init(vault_host::HostRegistry::default)
 }
 
 #[repr(u32)]
@@ -83,13 +82,10 @@ fn guard(action: impl FnOnce() -> Result<(), Status>) -> u32 {
         Ok(Err(status)) => status as u32,
         Err(_) => {
             // Do not continue using possibly inconsistent state after an unwind.
-            let drained = {
-                let mut registry = hosts().lock().unwrap_or_else(|error| error.into_inner());
-                std::mem::take(&mut *registry)
-            };
+            let drained = hosts().drain();
             #[cfg(all(unix, feature = "local-product"))]
             local::drain();
-            for host in drained.values() {
+            for host in drained {
                 host.shutdown();
             }
             Status::Internal as u32
@@ -98,12 +94,7 @@ fn guard(action: impl FnOnce() -> Result<(), Status>) -> u32 {
 }
 
 fn host(handle: u64) -> Result<Arc<CoreHost>, Status> {
-    hosts()
-        .lock()
-        .map_err(|_| Status::Internal)?
-        .get(&handle)
-        .cloned()
-        .ok_or(Status::InvalidHandle)
+    hosts().get(handle).map_err(Status::from)
 }
 
 /// # Safety
@@ -154,12 +145,7 @@ pub unsafe extern "C" fn kl_host_create(out_host: *mut u64) -> u32 {
         unsafe {
             out_host.write(0);
         }
-        let mut registry = hosts().lock().map_err(|_| Status::Internal)?;
-        if registry.len() >= 16 {
-            return Err(Status::ResourceLimit);
-        }
-        let handle = allocate_handle().map_err(Status::from)?;
-        registry.insert(handle, Arc::new(CoreHost::default()));
+        let handle = hosts().create().map_err(Status::from)?;
         unsafe {
             out_host.write(handle);
         }
@@ -170,11 +156,7 @@ pub unsafe extern "C" fn kl_host_create(out_host: *mut u64) -> u32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_host_destroy(handle: u64) -> u32 {
     guard(|| {
-        let host = hosts()
-            .lock()
-            .map_err(|_| Status::Internal)?
-            .remove(&handle)
-            .ok_or(Status::InvalidHandle)?;
+        let host = hosts().remove(handle).map_err(Status::from)?;
         #[cfg(all(unix, feature = "local-product"))]
         local::remove_host(handle);
         host.shutdown();

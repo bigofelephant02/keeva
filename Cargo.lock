@@ -1275,6 +1275,7 @@ dependencies = [
  "serde_json",
  "vault_application",
  "vault_domain",
+ "vault_host",
  "vault_kdbx",
  "vault_storage",
  "zeroize",

@@ -38,8 +38,8 @@ pub unsafe extern "C" fn kl_local_new_begin(owner: u64, out: *mut u64) -> u32 {
         }
         let host = host(owner)?;
         let ticket = host.new_vault_ticket().map_err(Status::from)?;
-        let owners = hosts().lock().map_err(|_| Status::Internal)?;
-        if !owners.get(&owner).is_some_and(|h| Arc::ptr_eq(h, &host)) {
+        let owner_host = hosts().get(owner).map_err(Status::from)?;
+        if !Arc::ptr_eq(&owner_host, &host) {
             return Err(Status::InvalidHandle);
         }
         let mut requests = REQUESTS.lock().map_err(|_| Status::Internal)?;

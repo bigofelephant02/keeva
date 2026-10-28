@@ -91,8 +91,8 @@ fn register_request(
     plan: SaveAsPlan,
     destination: Option<SaveAsDestination>,
 ) -> Result<u64, Status> {
-    let owners = hosts().lock().map_err(|_| Status::Internal)?;
-    if !owners.get(&owner).is_some_and(|h| Arc::ptr_eq(h, &host)) {
+    let owner_host = hosts().get(owner).map_err(Status::from)?;
+    if !Arc::ptr_eq(&owner_host, &host) {
         return Err(Status::InvalidHandle);
     }
     let mut requests = SAVES_AS.lock().map_err(|_| Status::Internal)?;

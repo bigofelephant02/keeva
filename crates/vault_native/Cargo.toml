@@ -21,6 +21,7 @@ libc = { version = "0.2", optional = true }
 zeroize = "1"
 vault_domain.workspace = true
 vault_application.workspace = true
+vault_host = { path = "../vault_host" }
 vault_kdbx.workspace = true
 serde_json.workspace = true
 

@@ -2,6 +2,10 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-28：Native 改用共享注册表（A-05h）
+
+- `vault_native` 删除自有 HOSTS，create/get/remove/drain 全部走 `vault_host::HostRegistry`；local creation/save-as owner 校验同步迁移。workspace tests、local-product tests、macOS Release 构建/启动通过。FRB 尚未读取该注册表，A-05 不勾选。
+
 ## 2026-10-28：共享 Host 注册表骨架（A-05g）
 
 - 新增 `crates/vault_host::HostRegistry`，统一 create/get/remove/drain/len，测试通过；尚未替换 `vault_native` 内部注册表，也未让 FRB 依赖它。下一步必须一次只保留一个注册表，再迁移 HostState。A-05 不勾选。

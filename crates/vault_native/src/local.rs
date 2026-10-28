@@ -291,11 +291,8 @@ fn register(c: Context) -> Result<(u64, u64), Status> {
         .save_status(c.binding)
         .map_err(Status::from)?
         .authority;
-    let hosts = hosts().lock().map_err(|_| Status::Internal)?;
-    if !hosts
-        .get(&c.host_handle)
-        .is_some_and(|host| Arc::ptr_eq(host, &c.host))
-    {
+    let host = hosts().get(c.host_handle).map_err(Status::from)?;
+    if !Arc::ptr_eq(&host, &c.host) {
         return Err(Status::InvalidHandle);
     }
     let mut states = CONTEXTS.lock().map_err(|_| Status::Internal)?;
