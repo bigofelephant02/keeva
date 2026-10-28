@@ -58,7 +58,7 @@
 - [x] **A-05b** 类型化解锁/编辑态：`BridgeUnlockState` 严格校验 handle/epoch/editable/selection，`BridgeEditingState` 校验 dirty/authorized；解锁与 refreshEditingState 使用解析结果，畸形结果拒绝。仍走 MethodChannel，不是 FRB。证据：`bridge/editing_state.dart`、`host_state_test.dart`、`editing_state_test.dart`。
 - [x] **A-05c** 类型化打开结果：`BridgeOpenResult` 严格校验 name/selection/recovery/readOnlyNotice，open/openRecent 使用解析结果；畸形结果拒绝。仍走 MethodChannel，不是 FRB。证据：`bridge/open_result.dart`、`open_result_test.dart`。
 - [x] **A-05d** 类型化条目页：`BridgeEntryPage` 严格校验 epoch/total/entries/id，`page()` 使用解析结果；畸形页拒绝。仍走 MethodChannel，不是 FRB。证据：`bridge/entry_page.dart`、`entry_page_test.dart`。
-- [ ] **A-05** 建立规格指定的类型化 FRB 合同并迁移一个完整垂直切片；保持 Rust 为业务状态源，验证 lock/shutdown 后 epoch 撤销。A-05a/b/c/d 完成手写类型化只读/解锁/打开/条目页切片；FRB 合同仍未实现。差距、风险与迁移步骤见 [frb-gap.md](frb-gap.md)。
+- [ ] **A-05** 建立规格指定的类型化 FRB 合同并迁移一个完整垂直切片；保持 Rust 为业务状态源，验证 lock/shutdown 后 epoch 撤销。A-05a/b/c/d 完成手写类型化切片；`flutter_rust_bridge_codegen 2.13.0` 已安装，但 crate/Dart 依赖、codegen 与静态库链接尚未接入。差距与 A-05e 步骤见 [frb-gap.md](frb-gap.md)。
 
 ### B — macOS 原生窗口与 Flutter Shell
 

@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-28：FRB codegen 工具就绪
+
+- 安装 `flutter_rust_bridge_codegen 2.13.0`，但尚未接入 crate/Dart 包/codegen/静态库；A-05 仍未勾选。记录 A-05e 步骤：先迁移 HostState 只读切片，双桥并存，验证 epoch 撤销后再删旧路径。
+- 未改产品代码。
+
 ## 2026-10-28：类型化条目页（A-05d）
 
 - 新增 `BridgeEntryPage`，严格校验 epoch/total/entries/id，`page()` 使用解析结果，畸形页拒绝；204 项 Flutter 测试通过。仍非 FRB，A-05 不勾选。
