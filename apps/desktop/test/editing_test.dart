@@ -73,6 +73,7 @@ class SyntheticCore {
     },
   ];
   final List<Map<String, dynamic>> created = [];
+  List<Map<String, dynamic>>? pagedEntries;
   final Set<String> favorites = {};
   final List<String> recentEntries = [];
   List<Map> batchOperations = [];
@@ -311,7 +312,9 @@ class SyntheticCore {
         }
         if (mutation['kind'] == 'batch') {
           batchOperations = (mutation['operations'] as List).cast<Map>();
-          if (batchOperations.any((operation) => operation['kind'] == 'trash_entry'))
+          if (batchOperations.any(
+            (operation) => operation['kind'] == 'trash_entry',
+          ))
             entryRecycled = true;
         }
         if (mutation['kind'] == 'trash_entry') {
@@ -383,6 +386,14 @@ class SyntheticCore {
           ],
         });
       case 'page':
+        if (pagedEntries != null) {
+          final start = args['offset'] as int;
+          return jsonEncode({
+            'epoch': 1,
+            'total': pagedEntries!.length,
+            'entries': pagedEntries!.skip(start).take(100).toList(),
+          });
+        }
         return jsonEncode({
           'epoch': 1,
           'total': (entryRecycled || entryDeleted ? 0 : 1) + created.length,
@@ -468,7 +479,8 @@ class SyntheticCore {
         final id = args['id'] as String;
         recentEntries.remove(id);
         recentEntries.insert(0, id);
-        if (recentEntries.length > 50) recentEntries.removeRange(50, recentEntries.length);
+        if (recentEntries.length > 50)
+          recentEntries.removeRange(50, recentEntries.length);
         return recentEntries;
       case 'favorites':
         return favorites.toList();
@@ -2373,47 +2385,46 @@ void main() {
     expect(core.fieldEdits, 0);
     await tester.pumpWidget(const SizedBox.shrink());
   });
-  testWidgets('group move draft survives a failed save and retries only the write', (
-    tester,
-  ) async {
-    final core = SyntheticCore()..failSave = true;
-    core.groupItems.add({
-      'id': 'work',
-      'parent': 'root',
-      'name': 'Work',
-      'depth': 1,
-      'entries': 0,
-    });
-    await prepare(tester, core);
-    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('workspace-group')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('workspace-group-work')));
-    await tester.tap(find.byKey(const Key('workspace-group-apply')));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const Key('workspace-Title')),
-      'Synthetic pending move',
-    );
-    await tester.tap(find.byKey(const Key('workspace-save')));
-    await tester.pumpAndSettle();
-    expect(core.fieldEdits, 1);
-    expect(core.editedGroup, 'work');
-    expect(find.textContaining('尚未写入密码库'), findsOneWidget);
-    expect(find.byKey(const Key('workspace-group')), findsOneWidget);
-    core.failSave = false;
-    await tester.tap(find.text('重试保存'));
-    await tester.pumpAndSettle();
-    expect(core.fieldEdits, 1);
-    expect(core.editedGroup, 'work');
-    expect(core.saves, 2);
-    expect(core.dirty, isFalse);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
-  testWidgets('canceling a group-only move discards the draft', (
-    tester,
-  ) async {
+  testWidgets(
+    'group move draft survives a failed save and retries only the write',
+    (tester) async {
+      final core = SyntheticCore()..failSave = true;
+      core.groupItems.add({
+        'id': 'work',
+        'parent': 'root',
+        'name': 'Work',
+        'depth': 1,
+        'entries': 0,
+      });
+      await prepare(tester, core);
+      await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('workspace-group')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('workspace-group-work')));
+      await tester.tap(find.byKey(const Key('workspace-group-apply')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('workspace-Title')),
+        'Synthetic pending move',
+      );
+      await tester.tap(find.byKey(const Key('workspace-save')));
+      await tester.pumpAndSettle();
+      expect(core.fieldEdits, 1);
+      expect(core.editedGroup, 'work');
+      expect(find.textContaining('尚未写入密码库'), findsOneWidget);
+      expect(find.byKey(const Key('workspace-group')), findsOneWidget);
+      core.failSave = false;
+      await tester.tap(find.text('重试保存'));
+      await tester.pumpAndSettle();
+      expect(core.fieldEdits, 1);
+      expect(core.editedGroup, 'work');
+      expect(core.saves, 2);
+      expect(core.dirty, isFalse);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+  testWidgets('canceling a group-only move discards the draft', (tester) async {
     final core = SyntheticCore();
     core.groupItems.add({
       'id': 'work',
@@ -2445,9 +2456,7 @@ void main() {
     expect(find.byKey(const Key('workspace-save')), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
-  testWidgets('group move draft enters safe conflict recovery', (
-    tester,
-  ) async {
+  testWidgets('group move draft enters safe conflict recovery', (tester) async {
     final core = SyntheticCore()..conflictSave = true;
     core.groupItems.add({
       'id': 'work',
@@ -2480,9 +2489,7 @@ void main() {
     expect(find.textContaining('· 未保存'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
-  testWidgets('lock revokes a group move edit before its save', (
-    tester,
-  ) async {
+  testWidgets('lock revokes a group move edit before its save', (tester) async {
     final core = SyntheticCore()..editCompletion = Completer<Object?>();
     core.groupItems.add({
       'id': 'work',
@@ -2650,9 +2657,7 @@ void main() {
     expect(core.saves, 1);
     await tester.pumpWidget(const SizedBox.shrink());
   });
-  testWidgets('new entry saves tags in the creation mutation', (
-    tester,
-  ) async {
+  testWidgets('new entry saves tags in the creation mutation', (tester) async {
     final core = SyntheticCore();
     await prepare(tester, core);
     await tester.tap(find.byKey(const Key('new-entry')));
@@ -2743,7 +2748,9 @@ void main() {
       find.byKey(const Key('workspace-new-field-name')),
       'Synthetic custom',
     );
-    await tester.ensureVisible(find.byKey(const Key('workspace-confirm-field')));
+    await tester.ensureVisible(
+      find.byKey(const Key('workspace-confirm-field')),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('workspace-confirm-field')));
     await tester.pumpAndSettle();
@@ -3775,7 +3782,7 @@ void main() {
     await tester.tap(find.byKey(const Key('favorites-filter')));
     await tester.pumpAndSettle();
     expect(find.text('Synthetic title'), findsOneWidget);
-    expect(find.text('本页没有收藏条目'), findsNothing);
+    expect(find.text('没有收藏条目'), findsNothing);
     await tester.tap(find.byKey(const Key('favorites-filter')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Synthetic title'));
@@ -3785,7 +3792,7 @@ void main() {
     expect(core.favorites, isEmpty);
     await tester.tap(find.byKey(const Key('favorites-filter')));
     await tester.pumpAndSettle();
-    expect(find.text('本页没有收藏条目'), findsOneWidget);
+    expect(find.text('没有收藏条目'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -3798,10 +3805,65 @@ void main() {
     await tester.tap(find.byKey(const Key('recent-filter')));
     await tester.pumpAndSettle();
     expect(find.text('Synthetic title'), findsOneWidget);
-    expect(find.text('本页没有最近使用的条目'), findsNothing);
+    expect(find.text('没有最近使用的条目'), findsNothing);
     await tester.tap(find.text('Synthetic title'));
     await tester.pumpAndSettle();
     expect(core.recentEntries, ['synthetic-id']);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('favorites include entries beyond the first core page', (
+    tester,
+  ) async {
+    final core = SyntheticCore()
+      ..pagedEntries = [
+        {
+          'id': 'synthetic-id',
+          'title': 'Synthetic title',
+          'username': 'Synthetic user',
+        },
+        for (var i = 0; i < 99; i++)
+          {'id': 'entry-$i', 'title': 'Entry $i', 'username': ''},
+        {'id': 'far-favorite', 'title': 'Far favorite', 'username': ''},
+      ]
+      ..favorites.add('far-favorite');
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('favorites-filter')));
+    await tester.pumpAndSettle();
+    expect(find.text('Far favorite'), findsOneWidget);
+    expect(find.text('没有收藏条目'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('recent entries include later pages in local recency order', (
+    tester,
+  ) async {
+    final core = SyntheticCore()
+      ..pagedEntries = [
+        {
+          'id': 'synthetic-id',
+          'title': 'Synthetic title',
+          'username': 'Synthetic user',
+        },
+        for (var i = 0; i < 99; i++)
+          {'id': 'entry-$i', 'title': 'Entry $i', 'username': ''},
+        {'id': 'far-recent', 'title': 'Far recent', 'username': ''},
+      ]
+      ..recentEntries.add('far-recent');
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('recent-filter')));
+    await tester.pumpAndSettle();
+    expect(find.text('Far recent'), findsOneWidget);
+    final tiles = tester.widgetList<ListTile>(find.byType(ListTile)).toList();
+    final recentIndex = tiles.indexWhere(
+      (tile) =>
+          tile.title is Text && (tile.title! as Text).data == 'Synthetic title',
+    );
+    final farIndex = tiles.indexWhere(
+      (tile) =>
+          tile.title is Text && (tile.title! as Text).data == 'Far recent',
+    );
+    expect(recentIndex, lessThan(farIndex));
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -3890,10 +3952,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('batch-tags')));
     await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const Key('batch-tags')),
-      'alpha, beta',
-    );
+    await tester.enterText(find.byKey(const Key('batch-tags')), 'alpha, beta');
     await tester.tap(find.byKey(const Key('batch-tags-confirm')));
     await tester.pumpAndSettle();
     expect(core.batchOperations.length, 2);
@@ -3934,9 +3993,7 @@ void main() {
     await tester.tap(find.byKey(const Key('workspace-undo')));
     await tester.pumpAndSettle();
     expect(
-      tester
-          .getTopLeft(find.byKey(const Key('workspace-Synthetic second')))
-          .dy,
+      tester.getTopLeft(find.byKey(const Key('workspace-Synthetic second'))).dy,
       greaterThan(
         tester
             .getTopLeft(find.byKey(const Key('workspace-Synthetic custom')))
@@ -3961,9 +4018,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('primary entry actions expose accessible labels', (
-    tester,
-  ) async {
+  testWidgets('primary entry actions expose accessible labels', (tester) async {
     final handle = tester.ensureSemantics();
     final core = SyntheticCore();
     await prepare(tester, core);
@@ -3990,7 +4045,10 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
     await tester.pumpAndSettle();
     expect(
-      tester.widget<TextField>(find.byKey(const Key('filter'))).focusNode!.hasFocus,
+      tester
+          .widget<TextField>(find.byKey(const Key('filter')))
+          .focusNode!
+          .hasFocus,
       isTrue,
     );
     await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
@@ -4014,9 +4072,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('tab moves focus through login fields in order', (
-    tester,
-  ) async {
+  testWidgets('tab moves focus through login fields in order', (tester) async {
     final core = SyntheticCore();
     await prepare(tester, core);
     await tester.tap(find.byKey(const Key('edit-entry-workspace')));
@@ -4066,7 +4122,9 @@ void main() {
     await prepare(tester, core);
     await tester.tap(find.byKey(const Key('edit-entry-workspace')));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(const Key('workspace-add-attachment')));
+    await tester.ensureVisible(
+      find.byKey(const Key('workspace-add-attachment')),
+    );
     await tester.tap(find.byKey(const Key('workspace-add-attachment')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('workspace-added-draft.bin')), findsOneWidget);
@@ -4133,7 +4191,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('重命名'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('group-tags')), 'GroupTag, Other');
+    await tester.enterText(
+      find.byKey(const Key('group-tags')),
+      'GroupTag, Other',
+    );
     await tester.tap(find.byKey(const Key('apply-create')));
     await tester.pumpAndSettle();
     expect(core.lastMutation?['kind'], 'rename_group');

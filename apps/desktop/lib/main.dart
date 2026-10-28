@@ -22,7 +22,9 @@ import 'bridge/editing_state.dart';
 import 'bridge/entry_page.dart';
 import 'src/rust/api.dart';
 import 'src/rust/frb_generated.dart';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
+
 import 'bridge/host_state.dart';
 import 'bridge/open_result.dart';
 import 'keelune_theme.dart';
@@ -58,8 +60,11 @@ class _KeepluneAppState extends State<KeepluneApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    highContrast =
-        WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.highContrast;
+    highContrast = WidgetsBinding
+        .instance
+        .platformDispatcher
+        .accessibilityFeatures
+        .highContrast;
     refreshAccent();
     final revision = appearanceRevision;
     coreChannel
@@ -87,8 +92,11 @@ class _KeepluneAppState extends State<KeepluneApp> with WidgetsBindingObserver {
 
   @override
   void didChangeAccessibilityFeatures() {
-    final value =
-        WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.highContrast;
+    final value = WidgetsBinding
+        .instance
+        .platformDispatcher
+        .accessibilityFeatures
+        .highContrast;
     if (mounted && value != highContrast) setState(() => highContrast = value);
   }
 
@@ -216,6 +224,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   String? tagFilter;
   List<String> recentEntryIDs = [];
   bool recentOnly = false;
+  bool loadingFilteredEntries = false;
   bool batchSelecting = false;
   final Set<String> batchIDs = {};
   Map<String, dynamic>? totp;
@@ -461,6 +470,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     tagFilter = null;
     recentEntryIDs = [];
     recentOnly = false;
+    loadingFilteredEntries = false;
     batchSelecting = false;
     batchIDs.clear();
     narrowPane = 1;
@@ -604,7 +614,9 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     try {
       final raw = await coreChannel.invokeMethod<String>('backupList');
       if (!mounted || started != operation) return;
-      final items = raw == null ? <Map<String, dynamic>>[] : (jsonDecode(raw) as List).cast<Map<String, dynamic>>();
+      final items = raw == null
+          ? <Map<String, dynamic>>[]
+          : (jsonDecode(raw) as List).cast<Map<String, dynamic>>();
       await showDialog<void>(
         context: context,
         builder: (dialog) => AlertDialog(
@@ -654,7 +666,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
 
   String _backupSize(Object? value) {
     final bytes = value is num ? value.toInt() : 0;
-    if (bytes >= 1024 * 1024) return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    if (bytes >= 1024 * 1024)
+      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
     if (bytes >= 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
     return '$bytes 字节';
   }
@@ -746,14 +759,10 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> restoreBackup(
-    Map<String, dynamic> item,
-    String password,
-  ) async {
+  Future<void> restoreBackup(Map<String, dynamic> item, String password) async {
     if (dirty || workspaceOpen) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('请先保存或放弃当前修改，再恢复备份')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('请先保存或放弃当前修改，再恢复备份')));
       return;
     }
     final confirmed = await showDialog<bool>(
@@ -792,9 +801,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         sourceNotice = result?['readOnlyNotice'] as String?;
         busy = false;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('备份已恢复，请使用该备份密码解锁')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('备份已恢复，请使用该备份密码解锁')));
     } on PlatformException catch (e) {
       if (!mounted) return;
       final changed = e.code == 'core_10';
@@ -1182,10 +1190,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         'mutate',
         {
           ...current,
-          'mutation': jsonEncode({
-            'kind': 'batch',
-            'operations': operations,
-          }),
+          'mutation': jsonEncode({'kind': 'batch', 'operations': operations}),
         },
       );
       if (!mounted || result == null) return;
@@ -1196,9 +1201,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       await refreshEditingState();
       await page(offset);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
     } on PlatformException catch (e) {
       if (mounted) setState(() => failure(e));
     } finally {
@@ -1223,8 +1227,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     if (batchIDs.isEmpty) return;
     final candidates = groups
         .where(
-          (group) =>
-              group['recycled'] != true && group['recycle_bin'] != true,
+          (group) => group['recycled'] != true && group['recycle_bin'] != true,
         )
         .toList();
     String? destination;
@@ -1271,12 +1274,9 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     );
     if (!mounted || chosen == null) return;
     final ids = batchIDs.toList();
-    await batchMutate(
-      [
-        for (final id in ids) {'kind': 'move_entry', 'id': id, 'group': chosen},
-      ],
-      '已移动 ${ids.length} 个条目，保存后生效',
-    );
+    await batchMutate([
+      for (final id in ids) {'kind': 'move_entry', 'id': id, 'group': chosen},
+    ], '已移动 ${ids.length} 个条目，保存后生效');
   }
 
   Future<void> batchAddTags() async {
@@ -1320,7 +1320,9 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                       (value) =>
                           utf8.encode(value).length > 128 ||
                           value.contains(';') ||
-                          value.codeUnits.any((unit) => unit < 32 || unit == 127),
+                          value.codeUnits.any(
+                            (unit) => unit < 32 || unit == 127,
+                          ),
                     )) {
                   update(() => tagError = '请输入 1–64 个有效标签，单个不超过 128 字节');
                   return;
@@ -1336,12 +1338,9 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     Future<void>.delayed(const Duration(milliseconds: 400), controller.dispose);
     if (!mounted || tags == null || tags.isEmpty) return;
     final ids = batchIDs.toList();
-    await batchMutate(
-      [
-        for (final id in ids) {'kind': 'add_tags', 'id': id, 'tags': tags},
-      ],
-      '已为 ${ids.length} 个条目添加标签，保存后生效',
-    );
+    await batchMutate([
+      for (final id in ids) {'kind': 'add_tags', 'id': id, 'tags': tags},
+    ], '已为 ${ids.length} 个条目添加标签，保存后生效');
   }
 
   Future<void> stageWorkspaceAttachment() async {
@@ -1470,9 +1469,10 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   Future<void> toggleFavorite(String id) async {
     if (token == null || busy) return;
     try {
-      final values = await coreChannel.invokeListMethod<String>('toggleFavorite', {
-        'id': id,
-      });
+      final values = await coreChannel.invokeListMethod<String>(
+        'toggleFavorite',
+        {'id': id},
+      );
       if (!mounted || token == null) return;
       setState(() {
         favoriteIDs
@@ -1490,7 +1490,65 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         request = ++searchRequest,
         query = filter.text;
     if (current == null) return;
+    if (favoritesOnly || recentOnly) {
+      setState(() {
+        loadingFilteredEntries = true;
+        entries = [];
+      });
+    } else if (loadingFilteredEntries) {
+      setState(() => loadingFilteredEntries = false);
+    }
     try {
+      if (favoritesOnly || recentOnly) {
+        final wanted = recentOnly ? recentEntryIDs.toSet() : favoriteIDs;
+        final matches = <Map<String, dynamic>>[];
+        var scanned = 0;
+        var sourceTotal = 0;
+        if (wanted.isNotEmpty) {
+          do {
+            final raw = await coreChannel.invokeMethod<String>(
+              query.isEmpty ? 'page' : 'search',
+              {...current, 'offset': scanned, 'query': query},
+            );
+            if (!mounted ||
+                generation != operation ||
+                request != searchRequest ||
+                token?['epoch'] != current['epoch'])
+              return;
+            final projection = raw == null
+                ? null
+                : BridgeEntryPage.parse(jsonDecode(raw));
+            if (projection == null || projection.epoch != current['epoch'])
+              return;
+            sourceTotal = projection.total;
+            for (final entry in projection.entries) {
+              if (wanted.contains(entry['id'])) matches.add(entry);
+            }
+            if (projection.entries.isEmpty) break;
+            scanned += projection.entries.length;
+          } while (scanned < sourceTotal && matches.length < wanted.length);
+        }
+        if (recentOnly) {
+          final positions = {
+            for (var index = 0; index < recentEntryIDs.length; index++)
+              recentEntryIDs[index]: index,
+          };
+          matches.sort(
+            (a, b) => (positions[a['id']] ?? recentEntryIDs.length).compareTo(
+              positions[b['id']] ?? recentEntryIDs.length,
+            ),
+          );
+        }
+        if (!mounted || generation != operation || request != searchRequest)
+          return;
+        setState(() {
+          entries = matches.skip(next).take(100).toList();
+          total = matches.length;
+          offset = next;
+          clearSelection();
+        });
+        return;
+      }
       final raw = await coreChannel.invokeMethod<String>(
         query.isEmpty
             ? (tagFilter != null
@@ -1527,6 +1585,13 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
           clearSelection();
           failure(e);
         });
+    } finally {
+      if (mounted &&
+          generation == operation &&
+          request == searchRequest &&
+          loadingFilteredEntries) {
+        setState(() => loadingFilteredEntries = false);
+      }
     }
   }
 
@@ -1602,8 +1667,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
             (detail['inheritedTags'] as List?)?.cast<String>() ?? [];
       });
       if (id != null) unawaited(recordRecentEntry(id));
-      if (!selectedRecycled &&
-          loaded.any((field) => field['name'] == 'otp')) {
+      if (!selectedRecycled && loaded.any((field) => field['name'] == 'otp')) {
         unawaited(loadTotp());
       }
     } on PlatformException catch (e) {
@@ -2177,7 +2241,10 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
 
   void moveWorkspaceField(int index, int delta) {
     final next = index + delta;
-    if (index < 0 || index >= workspaceFields.length || next < 0 || next >= workspaceFields.length) {
+    if (index < 0 ||
+        index >= workspaceFields.length ||
+        next < 0 ||
+        next >= workspaceFields.length) {
       return;
     }
     setState(() {
@@ -2271,8 +2338,12 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     setState(() {
       workspaceFields = [
         for (final field in draft.fields)
-          EntryDraftField(field.name, field.protected, field.value, isNew: field.isNew)
-            ..removed = field.removed,
+          EntryDraftField(
+            field.name,
+            field.protected,
+            field.value,
+            isNew: field.isNew,
+          )..removed = field.removed,
       ];
       workspaceGroup = draft.group;
       workspaceTemplate = draft.template;
@@ -2394,7 +2465,9 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         });
         return;
       }
-      if (!workspaceStaged && !workspaceCreating && workspaceAddedAttachments.isNotEmpty) {
+      if (!workspaceStaged &&
+          !workspaceCreating &&
+          workspaceAddedAttachments.isNotEmpty) {
         for (final attachment in List<Map<String, dynamic>>.of(
           workspaceAddedAttachments,
         )) {
@@ -2431,10 +2504,13 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         }
       }
       if (!workspaceStaged) {
-        final rootGroup = groups.firstWhere(
-          (group) => group['parent'] == null && group['recycle_bin'] != true,
-          orElse: () => <String, dynamic>{'id': null},
-        )['id'] as String?;
+        final rootGroup =
+            groups.firstWhere(
+                  (group) =>
+                      group['parent'] == null && group['recycle_bin'] != true,
+                  orElse: () => <String, dynamic>{'id': null},
+                )['id']
+                as String?;
         final destination = workspaceGroup ?? rootGroup;
         final result = workspaceCreating
             ? await coreChannel.invokeMapMethod<String, dynamic>('mutate', {
@@ -4453,9 +4529,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                 ),
                 IconButton(
                   key: const Key('favorite-entry'),
-                  tooltip: favoriteIDs.contains(selected)
-                      ? '取消收藏'
-                      : '收藏',
+                  tooltip: favoriteIDs.contains(selected) ? '取消收藏' : '收藏',
                   onPressed: busy || editing
                       ? null
                       : () => toggleFavorite(selected!),
@@ -4602,7 +4676,10 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                   for (final tag in selectedInheritedTags)
                     Chip(
                       key: Key('inherited-tag-$tag'),
-                      avatar: const Icon(Icons.subdirectory_arrow_right, size: 16),
+                      avatar: const Icon(
+                        Icons.subdirectory_arrow_right,
+                        size: 16,
+                      ),
                       label: Text('$tag · 继承'),
                       visualDensity: VisualDensity.compact,
                       side: BorderSide(
@@ -4642,10 +4719,11 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                     ),
                     SelectableText(
                       totp!['code'] as String,
-                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                        letterSpacing: 2,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(
+                            letterSpacing: 2,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -4778,7 +4856,9 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                         Text(
                           field['protected'] == true ? '••••••••' : '点击查看',
                           style: TextStyle(
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
                           ),
                         ),
                       const Divider(),
@@ -5118,8 +5198,10 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                     attachments: workspaceAttachments,
                                     addedAttachments: workspaceAddedAttachments,
                                     onAddAttachment: stageWorkspaceAttachment,
-                                    onRemoveAddedAttachment: removeWorkspaceAttachment,
-                                    removedAttachments: workspaceRemovedAttachments,
+                                    onRemoveAddedAttachment:
+                                        removeWorkspaceAttachment,
+                                    removedAttachments:
+                                        workspaceRemovedAttachments,
                                     onToggleAttachmentRemoval: (name) {
                                       setState(() {
                                         if (!workspaceRemovedAttachments.remove(
@@ -5209,6 +5291,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                       favoritesOnly =
                                                           !favoritesOnly;
                                                       recentOnly = false;
+                                                      tagFilter = null;
                                                       clearSelection();
                                                       narrowPane = 1;
                                                     });
@@ -5219,13 +5302,13 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                             key: const Key('recent-filter'),
                                             contentPadding: EdgeInsets.zero,
                                             selected: recentOnly,
-                                            leading: const Icon(
-                                              Icons.history,
-                                            ),
+                                            leading: const Icon(Icons.history),
                                             title: const Text('最近使用'),
                                             trailing: recentEntryIDs.isEmpty
                                                 ? null
-                                                : Text('${recentEntryIDs.length}'),
+                                                : Text(
+                                                    '${recentEntryIDs.length}',
+                                                  ),
                                             onTap: busy || editing
                                                 ? null
                                                 : () async {
@@ -5233,6 +5316,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                       selectedGroup = null;
                                                       recentOnly = !recentOnly;
                                                       favoritesOnly = false;
+                                                      tagFilter = null;
                                                       clearSelection();
                                                       narrowPane = 1;
                                                     });
@@ -5597,22 +5681,19 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                     ),
                                                     tooltip: '移动所选条目',
                                                     onPressed:
-                                                        batchIDs.isEmpty ||
-                                                            busy
+                                                        batchIDs.isEmpty || busy
                                                         ? null
                                                         : batchMove,
                                                     icon: const Icon(
-                                                      Icons.drive_file_move_outlined,
+                                                      Icons
+                                                          .drive_file_move_outlined,
                                                     ),
                                                   ),
                                                 IconButton(
-                                                  key: const Key(
-                                                    'batch-tags',
-                                                  ),
+                                                  key: const Key('batch-tags'),
                                                   tooltip: '添加标签',
                                                   onPressed:
-                                                      batchIDs.isEmpty ||
-                                                          busy
+                                                      batchIDs.isEmpty || busy
                                                       ? null
                                                       : batchAddTags,
                                                   icon: const Icon(
@@ -5627,8 +5708,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                       ? '恢复所选条目'
                                                       : '移入回收站',
                                                   onPressed:
-                                                      batchIDs.isEmpty ||
-                                                          busy
+                                                      batchIDs.isEmpty || busy
                                                       ? null
                                                       : () => batchRecycle(
                                                           recycledGroup
@@ -5661,121 +5741,107 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                         Expanded(
                                           child: Builder(
                                             builder: (context) {
-                                              final byID = {
-                                                for (final entry in entries)
-                                                  entry['id']: entry,
-                                              };
-                                              final shown = recentOnly
-                                                  ? recentEntryIDs
-                                                        .map((id) => byID[id])
-                                                        .whereType<
-                                                          Map<String, dynamic>
-                                                        >()
-                                                        .toList()
-                                                  : favoritesOnly
-                                                  ? entries
-                                                        .where(
-                                                          (entry) =>
-                                                              favoriteIDs
-                                                                  .contains(
-                                                                    entry['id'],
-                                                                  ),
-                                                        )
-                                                        .toList()
-                                                  : entries;
+                                              if (loadingFilteredEntries) {
+                                                return const Center(
+                                                  child:
+                                                      CircularProgressIndicator(),
+                                                );
+                                              }
+                                              final shown = entries;
                                               if (shown.isEmpty)
                                                 return Center(
                                                   child: Text(
                                                     recentOnly
-                                                        ? '本页没有最近使用的条目'
+                                                        ? '没有最近使用的条目'
                                                         : favoritesOnly
-                                                        ? '本页没有收藏条目'
+                                                        ? '没有收藏条目'
                                                         : '没有匹配的条目',
                                                   ),
                                                 );
                                               return ListView.builder(
-                                                  itemCount: shown.length,
-                                                  itemBuilder: (context, index) {
-                                                    final entry =
-                                                        shown[index];
-                                                    return ListTile(
-                                                      key: Key('entry-$index'),
-                                                      dense:
-                                                          widget.listDensity ==
-                                                          'compact',
-                                                      minVerticalPadding:
-                                                          widget.listDensity ==
-                                                              'compact'
-                                                          ? 4
-                                                          : 12,
-                                                      selected:
-                                                          selected ==
-                                                          entry['id'],
-                                                      leading: batchSelecting
-                                                          ? Checkbox(
-                                                              key: Key(
-                                                                'batch-check-${entry['id']}',
-                                                              ),
-                                                              value: batchIDs
-                                                                  .contains(
-                                                                    entry['id'],
-                                                                  ),
-                                                              onChanged: busy
-                                                                  ? null
-                                                                  : (_) => toggleBatchSelection(
-                                                                        entry['id']
-                                                                            as String,
-                                                                      ),
-                                                            )
-                                                          : Icon(
-                                                              favoriteIDs.contains(
-                                                                    entry['id'],
-                                                                  )
-                                                                  ? Icons.star
-                                                                  : Icons
-                                                                        .key_outlined,
-                                                              semanticLabel:
-                                                                  favoriteIDs.contains(
-                                                                    entry['id'],
-                                                                  )
-                                                                  ? '已收藏'
-                                                                  : '条目',
+                                                itemCount: shown.length,
+                                                itemBuilder: (context, index) {
+                                                  final entry = shown[index];
+                                                  return ListTile(
+                                                    key: Key('entry-$index'),
+                                                    dense:
+                                                        widget.listDensity ==
+                                                        'compact',
+                                                    minVerticalPadding:
+                                                        widget.listDensity ==
+                                                            'compact'
+                                                        ? 4
+                                                        : 12,
+                                                    selected:
+                                                        selected == entry['id'],
+                                                    leading: batchSelecting
+                                                        ? Checkbox(
+                                                            key: Key(
+                                                              'batch-check-${entry['id']}',
                                                             ),
-                                                      title: Text(
-                                                        entry['title']
-                                                                as String? ??
-                                                            '受保护的标题',
-                                                        maxLines: 1,
-                                                        overflow: TextOverflow
-                                                            .ellipsis,
-                                                      ),
-                                                      subtitle:
-                                                          (entry['username']
-                                                                      as String?)
-                                                                  ?.isNotEmpty ==
-                                                              true
-                                                          ? Text(
-                                                              entry['username']
-                                                                  as String,
-                                                              maxLines: 1,
-                                                              overflow:
-                                                                  TextOverflow
-                                                                      .ellipsis,
-                                                            )
-                                                          : null,
-                                                      onTap: batchSelecting
-                                                          ? busy
+                                                            value: batchIDs
+                                                                .contains(
+                                                                  entry['id'],
+                                                                ),
+                                                            onChanged: busy
                                                                 ? null
-                                                                : () => toggleBatchSelection(
+                                                                : (
+                                                                    _,
+                                                                  ) => toggleBatchSelection(
                                                                     entry['id']
                                                                         as String,
-                                                                  )
-                                                          : () => selectEntry(
-                                                              entry,
-                                                            ),
-                                                    );
-                                                  },
-                                                );
+                                                                  ),
+                                                          )
+                                                        : Icon(
+                                                            favoriteIDs.contains(
+                                                                  entry['id'],
+                                                                )
+                                                                ? Icons.star
+                                                                : Icons
+                                                                      .key_outlined,
+                                                            semanticLabel:
+                                                                favoriteIDs
+                                                                    .contains(
+                                                                      entry['id'],
+                                                                    )
+                                                                ? '已收藏'
+                                                                : '条目',
+                                                          ),
+                                                    title: Text(
+                                                      entry['title']
+                                                              as String? ??
+                                                          '受保护的标题',
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                    ),
+                                                    subtitle:
+                                                        (entry['username']
+                                                                    as String?)
+                                                                ?.isNotEmpty ==
+                                                            true
+                                                        ? Text(
+                                                            entry['username']
+                                                                as String,
+                                                            maxLines: 1,
+                                                            overflow:
+                                                                TextOverflow
+                                                                    .ellipsis,
+                                                          )
+                                                        : null,
+                                                    onTap: batchSelecting
+                                                        ? busy
+                                                              ? null
+                                                              : () => toggleBatchSelection(
+                                                                  entry['id']
+                                                                      as String,
+                                                                )
+                                                        : () => selectEntry(
+                                                            entry,
+                                                          ),
+                                                  );
+                                                },
+                                              );
                                             },
                                           ),
                                         ),

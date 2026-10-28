@@ -16,7 +16,7 @@
 | A 核心可靠性 | A-03 互操作矩阵、合成故障、FRB HostState 传输切片 | **未通过**：真实 Sandbox/F2 故障恢复及类型化 FRB 业务合同仍缺 | A-04 / A-05 |
 | B macOS 窗口与 Shell | 原生窗口、三布局、紧凑欢迎/解锁、深浅色/全屏 | **未通过**：PRD 逐屏视觉、真实 VoiceOver/焦点链和状态层重构仍缺 | B-06 / B-07 |
 | C 单条目闭环 | 附件/标签/TOTP/排序/撤销、字段+分组原子移动、ENTRY/HIST 实机切片 | **未通过发布验收**：完整 P0 GUI/Sandbox 矩阵归 G | G-01 |
-| D 内容组织 | 分组、标签、收藏/最近、多选批量及回收站均有实现与切片验证 | **未通过发布验收**：收藏/最近目前只筛选已加载页，完整 GUI/Sandbox 证据仍缺 | D-06 / G-01 |
+| D 内容组织 | 分组、标签、收藏/最近跨页读取、多选批量及回收站均有实现与切片验证 | **未通过发布验收**：完整 GUI/Sandbox 证据仍缺 | G-01 |
 | E 备份与冲突 | 自动备份、恢复与外部修改冲突均有实现与合成验证 | **未通过发布验收**：真实 Sandbox/故障时序和 GUI 恢复矩阵仍缺 | A-04 / G-01 |
 | F 工具与设置 | 密码生成器、TOTP、独立设置窗口与生物识别禁用决策 | **未通过**：设置完整性/辅助功能及规格要求的条件性快速解锁仍缺 | F-03 / F-04b |
 | G 发布验收 | 尚无完整 P0 证据集 | **未通过**：第 15 节全部 P0 与 Release Gate | G-01 |
@@ -124,13 +124,13 @@
 - [x] **D-03a** 标签写入 KDBX：新建/既有条目均可设置标签，标签与字段/分组同批 staged edit 或 create mutation，KeePassXC 独立重开确认保留；标签不进入本地偏好。证据：`C-06c`、`C-06e`、`verify_edit_move.py --tags`。
 - [x] **D-03b** 收藏只存本地元数据：Native 按 vault sourceID 存 UserDefaults 条目 UUID 列表（上限 4096）；Flutter 详情星标切换、列表星标提示、侧栏“收藏”过滤当前页，锁定清空状态。Widget 测试覆盖收藏/取消/过滤/空状态。证据：`CoreBridge.swift`、`main.dart`、`editing_test.dart`。
 - [x] **D-03c** 最近使用只存本地元数据：Native 按 sourceID 维护最近 50 个条目 UUID（LRU 去重），Flutter 详情成功后记录、侧栏“最近使用”按本地顺序过滤当前页、锁定清空。Widget 测试覆盖记录/过滤；不读字段内容、不写 KDBX。证据：`CoreBridge.swift`、`main.dart`、`editing_test.dart`。
-- [x] **D-03** 标签写入 KDBX；收藏、最近使用只存本地元数据，不污染 KDBX。标签、收藏与最近使用均已实现并测试；收藏/最近过滤当前加载页，全库跨页过滤仍可在 D-04 后补。
+- [x] **D-03** 标签写入 KDBX；收藏、最近使用只存本地元数据，不污染 KDBX。标签、收藏与最近使用均已实现并测试；跨页范围由 D-06 补齐。
 - [x] **D-04a** 批量回收站事务：`VaultMutation::Batch` 接受 1–100 个唯一 entry/group 的 trash/restore/delete，先在原文校验、再对一次克隆应用、最后一次 publish/save；失败丢弃整个克隆，不落部分结果。Flutter 批量选择当前页并发送单个 `batch` mutation；Native/Swift 脚本两条目一次保存、KeePassXC 重开确认同组回收。Widget 测试覆盖选择与单次 batch。证据：`structure.rs`、`local.rs`、`batch_smoke.swift`、`verify_batch.py`。
 - [x] **D-04b** 批量移动事务：`Batch` 扩展 `move_entry`/`move_group`，校验目标存在且未回收，克隆内逐个移动后一次 publish/save；Flutter 批量选择栏加入“移动”目标分组对话框，发送单个 batch。`verify_batch.py` recycle/move 2/2，KeePassXC 重开确认两条目同组/同目标；Widget 测试覆盖选择、目标与单次 batch。证据：`structure.rs`、`local.rs`、`batch_smoke.swift`、`verify_batch.py`。
 - [x] **D-04c** 批量标签事务：`Batch` 增加 `add_tags`，保留既有标签、逐条目校验并追加历史；Flutter 批量栏“标签”对话框输入逗号分隔标签，发送单个 batch。`verify_batch.py` recycle/move/tags 3/3，KeePassXC 重开确认两条目均含新标签；Widget 测试覆盖输入与单次 batch。证据：`structure.rs`、`local.rs`、`batch_smoke.swift`、`verify_batch.py`。
 - [x] **D-04** 多选与批量移动、标签、回收站操作作为一次可靠事务；失败不允许只保存部分结果。批量回收站/移动/标签均通过同一克隆 publish；批量选择当前页。真实 GUI/Sandbox 归 G-02。
 - [x] **D-05** 完成撤销/重做与回收站永久删除边界，验证历史与附件引用保持正确。工作区撤销/重做覆盖文本、字段增删、分组、标签和模板切换（C-06a/C-06d）；`verify_recycle.py` 24 个合成场景/192 份快照覆盖回收站、恢复、永久删除、空回收站，KeePassXC 对结构/保护位/附件逐快照核对通过。真实 GUI 与 Sandbox 归 G-02。证据：`scripts/verify_recycle.py`、`editing_test.dart`、`progress.md`。
-- [ ] **D-06** 收藏与最近使用跨页范围：当前 Flutter 只筛选已加载条目页；改为按库内 UUID 的有界分页查询或等效 Rust 投影，保持收藏/最近仅在本地元数据中，验证深层分组和多页库不漏项。
+- [x] **D-06** 收藏与最近使用跨页范围：Flutter 逐页读取 Rust 的 100 条摘要页，只保留本地元数据 UUID 命中的条目；最近使用按本地顺序显示，过滤后的总数与翻页一致。101 条合成库测试覆盖第二页收藏与最近使用，206 项 Flutter 测试通过；真实 GUI/Sandbox 验收仍归 G-01/G-02。
 
 ### E — 备份与冲突
 
@@ -183,7 +183,7 @@
 
 1. **B-06**：对照 PRD 与 UI/UX skill 逐屏清点产品入口、按钮和视觉层次；先修复用户能直接看到的偏差，再做真实 macOS 焦点链/VoiceOver 验收。
 2. **A-05 / B-07**：将 FRB 的 JSON 字符串边界改为类型化会话投影，随后把 `main.dart` 集中状态/动作逐步拆入 Riverpod 与 ActionRegistry；保持同一 Rust HostRegistry 和 epoch 撤销。
-3. **D-06 / F-03 / F-04b**：补齐跨页收藏/最近、设置辅助功能和条件性快速解锁与规格之间的差距。
+3. **F-03 / F-04b**：补齐设置辅助功能和条件性快速解锁与规格之间的差距。
 4. **A-04 / G-01 / G-02**：用可强制 Sandbox 的签名环境和真实故障时序完成发布阻断项；当前证书/provisioning 限制见 [blocked-acceptance.md](blocked-acceptance.md)。
 
 工作树可能存在其他 Agent 的未提交改动；接手者先确认其归属，不要混入自己的任务提交。正式应用可能正在运行，不要强制退出；实机验证只用隔离 Release + 合成库。
