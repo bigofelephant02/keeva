@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
-/// Presentation settings only. Entropy, policy validation and generation live in Core.
+import 'protected_clipboard.dart';
+
+/// A draft-scoped password preview. Only an explicit use action edits the draft.
 class PasswordGenerator extends StatefulWidget {
   const PasswordGenerator({
     super.key,
@@ -13,106 +15,272 @@ class PasswordGenerator extends StatefulWidget {
   final ValueChanged<String> onGenerated;
   final ValueChanged<bool> onBusyChanged;
   final bool enabled;
+
   @override
   State<PasswordGenerator> createState() => _PasswordGeneratorState();
 }
 
 class _PasswordGeneratorState extends State<PasswordGenerator> {
-  int length = 24, classes = 15;
+  final OverlayPortalController portal = OverlayPortalController();
+  final LayerLink anchor = LayerLink();
+  final GlobalKey anchorKey = GlobalKey();
+  int length = 24, classes = 15, request = 0;
   bool excludeSimilar = true, busy = false;
-  String? error;
+  String? preview, error;
+
   @override
-  Widget build(BuildContext context) => ExpansionTile(
-    tilePadding: EdgeInsets.zero,
-    leading: const Icon(Icons.casino_outlined),
-    title: const Text('生成密码'),
-    children: [
-      Row(
+  void didUpdateWidget(covariant PasswordGenerator oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.enabled && !widget.enabled && portal.isShowing)
+      closePreview();
+  }
+
+  @override
+  void dispose() {
+    request++;
+    preview = null;
+    super.dispose();
+  }
+
+  void closePreview() {
+    request++;
+    preview = null;
+    error = null;
+    if (busy) {
+      busy = false;
+      widget.onBusyChanged(false);
+    }
+    if (portal.isShowing) portal.hide();
+    if (mounted) setState(() {});
+  }
+
+  Future<void> generatePreview() async {
+    if (busy || classes == 0 || !widget.enabled) return;
+    final current = ++request;
+    setState(() {
+      busy = true;
+      preview = null;
+      error = null;
+    });
+    widget.onBusyChanged(true);
+    try {
+      final value = await widget.generate({
+        'length': length,
+        'classes': classes,
+        'excludeSimilar': excludeSimilar,
+      });
+      if (!mounted ||
+          current != request ||
+          !portal.isShowing ||
+          !widget.enabled) {
+        return;
+      }
+      if (value != null) setState(() => preview = value);
+    } catch (_) {
+      if (mounted && current == request && portal.isShowing) {
+        setState(() => error = '暂时无法生成密码，请重试');
+      }
+    } finally {
+      if (mounted && current == request) {
+        setState(() => busy = false);
+        widget.onBusyChanged(false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => OverlayPortal(
+    controller: portal,
+    overlayChildBuilder: (overlayContext) {
+      final box = anchorKey.currentContext?.findRenderObject() as RenderBox?;
+      final screen = MediaQuery.sizeOf(context);
+      final position = box?.localToGlobal(Offset.zero) ?? Offset.zero;
+      final size = box?.size ?? const Size(48, 48);
+      const width = 340.0;
+      final below = screen.height - position.dy - size.height;
+      final above = position.dy;
+      final showAbove = below < 330 && above > below;
+      final available = (showAbove ? above : below) - 16;
+      final panelHeight = available.clamp(180.0, 440.0);
+      final dx = (screen.width - position.dx < width + 12)
+          ? -width + size.width
+          : 0.0;
+      return Stack(
         children: [
-          const Text('长度'),
-          const SizedBox(width: 16),
-          DropdownButton<int>(
-            key: const Key('generator-length'),
-            value: length,
-            items: [
-              for (var n = 8; n <= 128; n++)
-                DropdownMenuItem(value: n, child: Text('$n 个字符')),
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onTap: closePreview,
+            ),
+          ),
+          CompositedTransformFollower(
+            link: anchor,
+            showWhenUnlinked: false,
+            offset: Offset(dx, showAbove ? -panelHeight - 8 : size.height + 8),
+            child: Material(
+              key: const Key('generator-popover'),
+              elevation: 8,
+              borderRadius: BorderRadius.circular(12),
+              clipBehavior: Clip.antiAlias,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: width,
+                  maxHeight: panelHeight,
+                ),
+                child: SingleChildScrollView(child: _panel(context)),
+              ),
+            ),
+          ),
+        ],
+      );
+    },
+    child: CompositedTransformTarget(
+      key: anchorKey,
+      link: anchor,
+      child: Semantics(
+        label: '生成密码',
+        button: true,
+        child: IconButton(
+          key: const Key('open-password-generator'),
+          tooltip: '生成密码',
+          onPressed: widget.enabled
+              ? () => portal.isShowing ? closePreview() : portal.show()
+              : null,
+          icon: const Icon(Icons.casino_outlined),
+        ),
+      ),
+    ),
+  );
+
+  Widget _panel(BuildContext context) => SizedBox(
+    width: 340,
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('生成密码', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              const Text('长度'),
+              const SizedBox(width: 12),
+              DropdownButton<int>(
+                key: const Key('generator-length'),
+                value: length,
+                items: [
+                  for (var n = 8; n <= 128; n++)
+                    DropdownMenuItem(value: n, child: Text('$n 个字符')),
+                ],
+                onChanged: busy || !widget.enabled
+                    ? null
+                    : (value) => setState(() {
+                        length = value!;
+                        preview = null;
+                      }),
+              ),
             ],
+          ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final option in {
+                1: '大写字母',
+                2: '小写字母',
+                4: '数字',
+                8: '符号',
+              }.entries)
+                FilterChip(
+                  label: Text(option.value),
+                  selected: classes & option.key != 0,
+                  onSelected: busy || !widget.enabled
+                      ? null
+                      : (selected) => setState(() {
+                          classes = selected
+                              ? classes | option.key
+                              : classes & ~option.key;
+                          preview = null;
+                          error = null;
+                        }),
+                ),
+            ],
+          ),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: const Text('排除易混淆字符'),
+            value: excludeSimilar,
             onChanged: busy || !widget.enabled
                 ? null
-                : (value) => setState(() => length = value!),
+                : (value) => setState(() {
+                    excludeSimilar = value!;
+                    preview = null;
+                  }),
+          ),
+          if (classes == 0) const Text('请至少选择一种字符类型'),
+          if (error != null)
+            Text(
+              error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          if (preview case final value?) ...[
+            const SizedBox(height: 8),
+            const Text('候选密码'),
+            const SizedBox(height: 4),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 100),
+              child: SingleChildScrollView(
+                child: SelectableText(
+                  value,
+                  key: const Key('generated-preview'),
+                  style: const TextStyle(fontFamily: 'monospace'),
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Wrap(
+            alignment: WrapAlignment.end,
+            spacing: 8,
+            children: [
+              TextButton(
+                key: const Key('cancel-generated-password'),
+                onPressed: closePreview,
+                child: const Text('取消'),
+              ),
+              TextButton.icon(
+                key: const Key('generate-password'),
+                onPressed: busy || !widget.enabled || classes == 0
+                    ? null
+                    : generatePreview,
+                icon: const Icon(Icons.refresh),
+                label: Text(preview == null ? '生成' : '重新生成'),
+              ),
+              if (preview != null)
+                IconButton(
+                  key: const Key('copy-generated-password'),
+                  tooltip: '复制候选密码',
+                  onPressed: () => protectedClipboard.copy(preview!),
+                  icon: const Icon(Icons.copy_outlined),
+                ),
+              FilledButton(
+                key: const Key('use-generated-password'),
+                onPressed: preview == null || busy || !widget.enabled
+                    ? null
+                    : () {
+                        final value = preview!;
+                        widget.onGenerated(value);
+                        preview = null;
+                        closePreview();
+                      },
+                child: const Text('使用此密码'),
+              ),
+            ],
           ),
         ],
       ),
-      Wrap(
-        spacing: 12,
-        children: [
-          for (final option in {1: '大写字母', 2: '小写字母', 4: '数字', 8: '符号'}.entries)
-            FilterChip(
-              label: Text(option.value),
-              selected: classes & option.key != 0,
-              onSelected: busy || !widget.enabled
-                  ? null
-                  : (selected) => setState(() {
-                      classes = selected
-                          ? classes | option.key
-                          : classes & ~option.key;
-                      error = null;
-                    }),
-            ),
-        ],
-      ),
-      CheckboxListTile(
-        contentPadding: EdgeInsets.zero,
-        title: const Text('排除易混淆字符'),
-        value: excludeSimilar,
-        onChanged: busy || !widget.enabled
-            ? null
-            : (value) => setState(() => excludeSimilar = value!),
-      ),
-      if (classes == 0) const Text('请至少选择一种字符类型'),
-      if (error != null)
-        Text(
-          error!,
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
-        ),
-      Align(
-        alignment: Alignment.centerRight,
-        child: TextButton.icon(
-          key: const Key('generate-password'),
-          icon: const Icon(Icons.refresh),
-          label: Text(busy ? '正在生成…' : '生成并填入'),
-          onPressed: busy || !widget.enabled || classes == 0
-              ? null
-              : () async {
-                  setState(() {
-                    busy = true;
-                    error = null;
-                  });
-                  widget.onBusyChanged(true);
-                  try {
-                    final value = await widget.generate({
-                      'length': length,
-                      'classes': classes,
-                      'excludeSimilar': excludeSimilar,
-                    });
-                    if (!mounted ||
-                        !(ModalRoute.of(context)?.isCurrent ?? false))
-                      return;
-                    if (value != null) widget.onGenerated(value);
-                  } catch (_) {
-                    if (mounted && (ModalRoute.of(context)?.isCurrent ?? false))
-                      setState(() => error = '暂时无法生成密码，请重试');
-                  } finally {
-                    if (mounted) {
-                      setState(() => busy = false);
-                      if (ModalRoute.of(context)?.isCurrent ?? false)
-                        widget.onBusyChanged(false);
-                    }
-                  }
-                },
-        ),
-      ),
-    ],
+    ),
   );
 }

@@ -220,7 +220,9 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                     padding: const EdgeInsets.only(top: 6),
                     child: Text(
                       error!,
-                      style: TextStyle(color: Theme.of(dialog).colorScheme.error),
+                      style: TextStyle(
+                        color: Theme.of(dialog).colorScheme.error,
+                      ),
                     ),
                   ),
               ],
@@ -300,6 +302,22 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
         : null;
     final sensitive = field.protected || field.name == 'otp';
     final hidden = sensitive && !field.visible;
+    final generatorAction = field.name == 'Password'
+        ? PasswordGenerator(
+            generate: widget.generatePassword,
+            enabled: !widget.saving && !widget.staged,
+            onBusyChanged: (value) {
+              if (mounted) setState(() => generating = value);
+            },
+            onGenerated: (value) {
+              setState(() {
+                field.controller.text = value;
+                field.visible = false;
+              });
+              widget.onDraftChanged();
+            },
+          )
+        : null;
     final input = Semantics(
       label: label(field.name),
       child: protectedTextField(
@@ -364,7 +382,12 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
               ],
             ),
             const SizedBox(height: 6),
-            input,
+            Row(
+              children: [
+                Expanded(child: input),
+                if (generatorAction != null) generatorAction,
+              ],
+            ),
           ],
         ),
       );
@@ -382,6 +405,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
             ),
           ),
           Expanded(child: input),
+          if (generatorAction != null) generatorAction,
           if (orderAction != null) orderAction,
           if (removeAction != null) removeAction,
         ],
@@ -399,7 +423,6 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
         );
         final notes = widget.fields.where((f) => f.name == 'Notes');
         final custom = widget.fields.where((f) => !standard.contains(f.name));
-        final password = widget.fields.where((f) => f.name == 'Password');
         final primaryHeading = !widget.creating
             ? '登录信息'
             : switch (widget.template) {
@@ -427,9 +450,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
           key: const Key('workspace-tags'),
           onPressed: widget.saving || widget.staged ? null : editTags,
           icon: const Icon(Icons.label_outline),
-          label: Text(
-            widget.tags.isEmpty ? '标签' : '标签 ${widget.tags.length}',
-          ),
+          label: Text(widget.tags.isEmpty ? '标签' : '标签 ${widget.tags.length}'),
         );
         final templatePicker = DropdownButton<EntryTemplate>(
           key: const Key('workspace-template'),
@@ -462,7 +483,8 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                       IconButton(
                         key: const Key('workspace-undo'),
                         tooltip: '撤销',
-                        onPressed: widget.canUndo && !widget.saving && !widget.staged
+                        onPressed:
+                            widget.canUndo && !widget.saving && !widget.staged
                             ? widget.onUndo
                             : null,
                         icon: const Icon(Icons.undo, semanticLabel: '撤销'),
@@ -470,12 +492,14 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                       IconButton(
                         key: const Key('workspace-redo'),
                         tooltip: '重做',
-                        onPressed: widget.canRedo && !widget.saving && !widget.staged
+                        onPressed:
+                            widget.canRedo && !widget.saving && !widget.staged
                             ? widget.onRedo
                             : null,
                         icon: const Icon(Icons.redo, semanticLabel: '重做'),
                       ),
                       TextButton(
+                        key: const Key('workspace-cancel'),
                         onPressed: widget.saving ? null : widget.onCancel,
                         child: Text(widget.staged ? '保留修改并关闭' : '取消'),
                       ),
@@ -556,18 +580,6 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                       ),
                       const SizedBox(height: 16),
                       for (final field in login) fieldRow(field, wide),
-                      if (password.isNotEmpty)
-                        PasswordGenerator(
-                          generate: widget.generatePassword,
-                          enabled: !widget.saving && !widget.staged,
-                          onBusyChanged: (value) {
-                            if (mounted) setState(() => generating = value);
-                          },
-                          onGenerated: (value) => setState(() {
-                            password.first.controller.text = value;
-                            password.first.visible = false;
-                          }),
-                        ),
                       const SizedBox(height: 24),
                       Row(
                         children: [
@@ -702,8 +714,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                             spacing: 8,
                             runSpacing: 4,
                             children: [
-                              for (final attachment
-                                  in widget.addedAttachments)
+                              for (final attachment in widget.addedAttachments)
                                 InputChip(
                                   key: Key(
                                     'workspace-added-${attachment['name']}',
@@ -723,9 +734,8 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                         const SizedBox(height: 6),
                         OutlinedButton.icon(
                           key: const Key('workspace-add-attachment'),
-                          onPressed: widget.saving ||
-                                  widget.staged ||
-                                  widget.creating
+                          onPressed:
+                              widget.saving || widget.staged || widget.creating
                               ? null
                               : widget.onAddAttachment,
                           icon: const Icon(Icons.attach_file),
