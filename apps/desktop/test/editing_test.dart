@@ -4242,14 +4242,20 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
     await tester.pumpAndSettle();
     expect(find.text('已选择 2 个条目'), findsWidgets);
+    expect(find.byKey(const Key('batch-favorite')), findsOneWidget);
+    expect(find.byKey(const Key('batch-unfavorite')), findsNothing);
     await tester.tap(find.byKey(const Key('batch-favorite')));
     await tester.pumpAndSettle();
     expect(core.favorites, {'synthetic-id', 'batch-one'});
     expect(core.batchOperations, isEmpty);
+    expect(find.byKey(const Key('batch-favorite')), findsNothing);
+    expect(find.byKey(const Key('batch-unfavorite')), findsOneWidget);
     await tester.tap(find.byKey(const Key('batch-unfavorite')));
     await tester.pumpAndSettle();
     expect(core.favorites, isEmpty);
     expect(core.batchOperations, isEmpty);
+    expect(find.byKey(const Key('batch-favorite')), findsOneWidget);
+    expect(find.byKey(const Key('batch-unfavorite')), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

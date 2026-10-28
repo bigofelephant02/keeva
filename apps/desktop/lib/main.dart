@@ -4947,18 +4947,20 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                   alignment: WrapAlignment.center,
                   spacing: 8,
                   children: [
-                    TextButton.icon(
-                      key: const Key('batch-favorite'),
-                      onPressed: busy ? null : () => setBatchFavorites(true),
-                      icon: const Icon(Icons.star_border),
-                      label: const Text('收藏所选'),
-                    ),
-                    TextButton.icon(
-                      key: const Key('batch-unfavorite'),
-                      onPressed: busy ? null : () => setBatchFavorites(false),
-                      icon: const Icon(Icons.star_outline),
-                      label: const Text('取消收藏'),
-                    ),
+                    if (batchIDs.any((id) => !favoriteIDs.contains(id)))
+                      TextButton.icon(
+                        key: const Key('batch-favorite'),
+                        onPressed: busy ? null : () => setBatchFavorites(true),
+                        icon: const Icon(Icons.star_border),
+                        label: const Text('收藏所选'),
+                      ),
+                    if (batchIDs.any(favoriteIDs.contains))
+                      TextButton.icon(
+                        key: const Key('batch-unfavorite'),
+                        onPressed: busy ? null : () => setBatchFavorites(false),
+                        icon: const Icon(Icons.star_outline),
+                        label: const Text('取消收藏'),
+                      ),
                   ],
                 ),
               ],
