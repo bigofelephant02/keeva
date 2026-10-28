@@ -144,6 +144,7 @@ func run() throws {
         let object = try JSONSerialization.jsonObject(with: Data(metadata.prefix(detailLength))) as? [String: Any]
         let fields = object?["fields"] as? [[String: Any]] ?? []
         try require(!fields.isEmpty && fields.allSatisfy { $0["value"] == nil }, "metadata excludes all field values")
+        try require(fields.allSatisfy { $0["empty"] is Bool }, "metadata exposes only the empty-state boolean")
         let field = Array("Title".utf8)
         try field.withUnsafeBufferPointer { key in
             var size = 99

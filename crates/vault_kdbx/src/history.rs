@@ -127,6 +127,7 @@ pub(super) fn fields(
         .map(|(name, value)| vault_domain::EntryField {
             name: name.clone(),
             protected: value.is_protected() || name == fields::PASSWORD,
+            empty: value.get().is_empty(),
         })
         .collect();
     let rank = |name: &str| match name {

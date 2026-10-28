@@ -706,6 +706,7 @@ mod tests {
             entry.set_unprotected(fields::URL, "https://synthetic.invalid/find-me");
             entry.set_protected(fields::PASSWORD, "PRIVATE_QUERY_SENTINEL");
             entry.set_protected(fields::USERNAME, "PRIVATE_USERNAME_SENTINEL");
+            entry.set_unprotected("Synthetic empty", "");
         }
         let mut encrypted = Vec::new();
         db.save(
@@ -738,6 +739,18 @@ mod tests {
                 .fields
                 .iter()
                 .any(|f| f.name == fields::PASSWORD && f.protected)
+        );
+        assert!(
+            detail
+                .fields
+                .iter()
+                .any(|f| f.name == "Synthetic empty" && f.empty)
+        );
+        assert!(
+            detail
+                .fields
+                .iter()
+                .any(|f| f.name == fields::PASSWORD && !f.empty)
         );
         assert!(
             host.field_value(token, id, fields::PASSWORD).unwrap().value

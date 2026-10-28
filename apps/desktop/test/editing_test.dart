@@ -56,6 +56,7 @@ class SyntheticCore {
   Completer<Object?>? generationCompletion;
   bool entryRecycled = false, entryDeleted = false;
   bool existingCustomField = false, secondCustomField = false;
+  bool emptyCustomField = false;
   bool totpField = false;
   int totpReads = 0;
   Completer<Object?>? mutationCompletion;
@@ -481,6 +482,8 @@ class SyntheticCore {
               {'name': 'Synthetic custom', 'protected': true},
             if (secondCustomField)
               {'name': 'Synthetic second', 'protected': true},
+            if (emptyCustomField)
+              {'name': 'Synthetic empty', 'protected': false, 'empty': true},
           ],
         });
       case 'recentEntries':
@@ -932,11 +935,21 @@ void main() {
       final core = SyntheticCore();
       await prepare(tester, core);
       expect(find.text('已显示的字段将在 30 秒后隐藏'), findsNothing);
-    await tester.tap(find.byTooltip('查看').first);
+      await tester.tap(find.byTooltip('查看').first);
       await tester.pumpAndSettle();
       expect(find.text('已显示的字段将在 30 秒后隐藏'), findsOneWidget);
     },
   );
+  testWidgets('inspector omits empty fields without removing their metadata', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..emptyCustomField = true;
+    await prepare(tester, core);
+    expect(find.text('Synthetic empty'), findsNothing);
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    expect(find.text('Synthetic empty'), findsWidgets);
+  });
   testWidgets(
     'lock while authenticating recovery prevents a late destination chooser',
     (tester) async {

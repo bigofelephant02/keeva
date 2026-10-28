@@ -5184,7 +5184,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                 ),
               ),
             for (final field in fields)
-              if (field['name'] != 'otp' &&
+              if (field['empty'] != true &&
+                  field['name'] != 'otp' &&
                   (defaultTargetPlatform != TargetPlatform.macOS ||
                       field['name'] != 'Title'))
                 Padding(

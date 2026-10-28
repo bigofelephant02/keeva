@@ -2,6 +2,12 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-28：Inspector 空字段收敛（B-06m）
+
+- Rust 条目详情只读摘要新增 `empty`，不传字段内容；C header 与 Swift harness 同步。Flutter Inspector 隐藏空值行及无效按钮，编辑工作区仍保留原字段与显式读取路径。
+- Rust `selected_fields_are_explicit_and_global_search_is_not_page_local` 测试通过；Flutter 全量 220 项与所改文件静态分析通过。隔离 Release 打开合成富内容库，实机确认空 URL、备注和自定义字段消失，非空用户名、密码及自定义受保护字段保留；隔离应用退出、注销并移入废纸篓。
+- `python3 scripts/verify_foundation.py` 全量通过（日志：`target/b06m-foundation.log`），其中 Native Swift harness 已检查字段摘要只含空值布尔状态、不含字段内容。
+
 ## 2026-10-28：Inspector 状态提示收敛（B-06l）
 
 - 对照 PRD 的信息密度和用户任务优先原则，移除未显示字段时常驻的“30 秒后隐藏”提示；用户主动显示字段后才呈现具体说明。

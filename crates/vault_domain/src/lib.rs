@@ -127,6 +127,8 @@ pub struct WriteStatus {
 pub struct EntryField {
     pub name: String,
     pub protected: bool,
+    /// Whether the stored value is empty; the value itself stays in the model.
+    pub empty: bool,
 }
 #[derive(Serialize)]
 pub struct EntryDetail {
