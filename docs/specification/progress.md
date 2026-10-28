@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-28：批量标签移除事务底座（D-07e）
+
+- 新增 `RemoveTags` Domain/Native 命令；Rust Batch 对所选条目、唯一 ID 和标签输入先验证，再于单个克隆中移除指定直接标签、追加历史并一次加密保存。其他标签和原模型保持不变；不把受保护字段送到 Flutter。
+- `vault_kdbx` 合成测试验证两条目共享标签移除、各自独有标签保留、历史与原库不变，并拒绝重复 ID；`vault_native --features local-product` 9 项通过。`scripts/verify_batch.py` 的 recycle/move/tags/remove-tags 四模式均经 Swift/Native 保存、KeePassXC 独立重开通过。此项仅是事务底座，批量标签三态界面仍未实现。
+
 ## 2026-10-28：批量收藏所选（D-07d）
 
 - Native 新增一次性设置 1–100 个选定条目 ID 的本地收藏状态，先检查 ID 唯一性、长度及 4096 个上限，再写 UserDefaults；操作同步完成，锁定后的在途工作不会继续写入。Flutter 只提交当前可见列表中的已选条目 ID，并在批量工作区及右键菜单提供收藏/取消收藏。

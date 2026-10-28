@@ -149,7 +149,8 @@ pub(super) fn stage(
                 | VaultMutation::DeleteGroup { id }
                 | VaultMutation::MoveEntry { id, .. }
                 | VaultMutation::MoveGroup { id, .. }
-                | VaultMutation::AddTags { id, .. } => id,
+                | VaultMutation::AddTags { id, .. }
+                | VaultMutation::RemoveTags { id, .. } => id,
                 _ => return Err(CoreError::InvalidArgument),
             };
             if !seen.insert(*id) {
@@ -184,7 +185,7 @@ pub(super) fn stage(
                     }
                     group(document, Some(parent))?;
                 }
-                VaultMutation::AddTags { id, tags } => {
+                VaultMutation::AddTags { id, tags } | VaultMutation::RemoveTags { id, tags } => {
                     document.selected_entry(id)?;
                     check_tags(tags)?;
                 }
@@ -285,7 +286,7 @@ pub(super) fn stage(
                         .unwrap_or(0),
             )
         }
-        VaultMutation::AddTags { id, tags } => {
+        VaultMutation::AddTags { id, tags } | VaultMutation::RemoveTags { id, tags } => {
             let bytes = id.len()
                 + tags.iter().try_fold(0usize, |bytes, tag| {
                     bytes
@@ -305,7 +306,8 @@ pub(super) fn stage(
                     | VaultMutation::DeleteGroup { id } => id.len(),
                     VaultMutation::MoveEntry { id, group } => id.len() + group.len(),
                     VaultMutation::MoveGroup { id, parent } => id.len() + parent.len(),
-                    VaultMutation::AddTags { id, tags } => {
+                    VaultMutation::AddTags { id, tags }
+                    | VaultMutation::RemoveTags { id, tags } => {
                         id.len()
                             + tags.iter().try_fold(0usize, |bytes, tag| {
                                 bytes
@@ -537,6 +539,29 @@ pub(super) fn stage(
                 history::enforce_limits(&mut staged.database, entry_id)?;
             }
         }
+        VaultMutation::RemoveTags { id, tags } => {
+            let entry_id = document.selected_entry(id)?.id();
+            let changed = {
+                let mut entry = staged
+                    .database
+                    .entry_mut(entry_id)
+                    .ok_or(CoreError::NotFound)?;
+                if !entry.tags.iter().any(|tag| tags.contains(tag)) {
+                    false
+                } else {
+                    let history = entry.history.take();
+                    let previous = (*entry).clone();
+                    entry.history = history;
+                    entry.tags.retain(|tag| !tags.contains(tag));
+                    entry.times.last_modification = Some(keepass::db::Times::now());
+                    entry.history.get_or_insert_default().append_entry(previous);
+                    true
+                }
+            };
+            if changed {
+                history::enforce_limits(&mut staged.database, entry_id)?;
+            }
+        }
         VaultMutation::Batch { operations } => {
             let mut tag_history = Vec::new();
             for operation in operations {
@@ -599,6 +624,23 @@ pub(super) fn stage(
                         let previous = (*entry).clone();
                         entry.history = history;
                         entry.tags.extend(additions);
+                        entry.times.last_modification = Some(keepass::db::Times::now());
+                        entry.history.get_or_insert_default().append_entry(previous);
+                        tag_history.push(entry_id);
+                    }
+                    VaultMutation::RemoveTags { id, tags } => {
+                        let entry_id = document.selected_entry(id)?.id();
+                        let mut entry = staged
+                            .database
+                            .entry_mut(entry_id)
+                            .ok_or(CoreError::NotFound)?;
+                        if !entry.tags.iter().any(|tag| tags.contains(tag)) {
+                            continue;
+                        }
+                        let history = entry.history.take();
+                        let previous = (*entry).clone();
+                        entry.history = history;
+                        entry.tags.retain(|tag| !tags.contains(tag));
                         entry.times.last_modification = Some(keepass::db::Times::now());
                         entry.history.get_or_insert_default().append_entry(previous);
                         tag_history.push(entry_id);
@@ -1054,6 +1096,109 @@ mod tests {
         };
         doc.order.push(id);
         (doc, left, right, child, id)
+    }
+    #[test]
+    fn batch_remove_tags_preserves_unselected_tags_and_original() {
+        let mut doc = document();
+        let root = doc.database.root().id();
+        let first = {
+            let mut group = doc.database.group_mut(root).unwrap();
+            let mut entry = group.add_entry();
+            entry.set_unprotected("Title", "synthetic first");
+            entry.tags = vec!["shared".into(), "first-only".into()];
+            entry.id()
+        };
+        let second = {
+            let mut group = doc.database.group_mut(root).unwrap();
+            let mut entry = group.add_entry();
+            entry.set_unprotected("Title", "synthetic second");
+            entry.tags = vec!["shared".into(), "second-only".into()];
+            entry.id()
+        };
+        doc.order.extend([first, second]);
+        doc.order.sort_by_key(|id| id.uuid());
+        let first_id = first.uuid().to_string();
+        let second_id = second.uuid().to_string();
+        let removed = vec!["shared".to_owned()];
+        let operations = [
+            VaultMutation::RemoveTags {
+                id: &first_id,
+                tags: &removed,
+            },
+            VaultMutation::RemoveTags {
+                id: &second_id,
+                tags: &removed,
+            },
+        ];
+        let staged = stage(
+            &doc,
+            VaultMutation::Batch {
+                operations: &operations,
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            doc.database.entry(first).unwrap().tags,
+            ["shared", "first-only"]
+        );
+        assert_eq!(
+            doc.database.entry(second).unwrap().tags,
+            ["shared", "second-only"]
+        );
+        let reopened = doc
+            .session_key
+            .as_ref()
+            .unwrap()
+            .decode(&staged.encrypted)
+            .unwrap();
+        assert_eq!(reopened.database.entry(first).unwrap().tags, ["first-only"]);
+        assert_eq!(
+            reopened.database.entry(second).unwrap().tags,
+            ["second-only"]
+        );
+        assert_eq!(
+            reopened
+                .database
+                .entry(first)
+                .unwrap()
+                .history
+                .as_ref()
+                .unwrap()
+                .get_entries()
+                .len(),
+            1
+        );
+        assert_eq!(
+            reopened
+                .database
+                .entry(second)
+                .unwrap()
+                .history
+                .as_ref()
+                .unwrap()
+                .get_entries()
+                .len(),
+            1
+        );
+        let duplicate = [
+            VaultMutation::RemoveTags {
+                id: &first_id,
+                tags: &removed,
+            },
+            VaultMutation::RemoveTags {
+                id: &first_id,
+                tags: &removed,
+            },
+        ];
+        assert!(
+            stage(
+                &doc,
+                VaultMutation::Batch {
+                    operations: &duplicate
+                }
+            )
+            .is_err()
+        );
     }
     #[test]
     fn moves_preserve_identity_fields_history_and_original_until_authenticated_reopen() {

@@ -30,7 +30,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="keeplune-batch-") as temporary:
         base = Path(temporary)
         cases = []
-        for mode in ["recycle", "move", "tags"]:
+        for mode in ["recycle", "move", "tags", "remove-tags"]:
             work = base / mode
             work.mkdir()
             (work / ".keeplune-interop-fixture").write_bytes(b"synthetic-only-v1\n")
@@ -46,6 +46,11 @@ def main():
                     tags = (entry.findtext("Tags") or "").split(",")
                     if not {"alpha", "beta"}.issubset(set(tags)):
                         raise RuntimeError("batch tags missing on an entry")
+            elif mode == "remove-tags":
+                for entry in entries:
+                    tags = set((entry.findtext("Tags") or "").split(","))
+                    if "alpha" in tags or "beta" not in tags:
+                        raise RuntimeError("batch removed an unintended tag or retained alpha")
             elif mode == "recycle":
                 grouped = [g for g in root.findall(".//Group") if len(g.findall("Entry")) == 2]
                 if len(grouped) != 1 or len(root.findall("./Group")) != 0:

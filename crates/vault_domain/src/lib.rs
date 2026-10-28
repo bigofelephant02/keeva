@@ -245,6 +245,11 @@ pub enum VaultMutation<'a> {
         id: &'a str,
         tags: &'a [String],
     },
+    /// Remove only named direct entry tags, preserving every other tag.
+    RemoveTags {
+        id: &'a str,
+        tags: &'a [String],
+    },
     /// Recycle/move/tag operations applied to one cloned document and published once.
     /// Only existing entries/groups; nesting is rejected.
     Batch {

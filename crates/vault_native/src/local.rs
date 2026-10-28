@@ -510,6 +510,10 @@ enum MutationInput {
         id: String,
         tags: Vec<String>,
     },
+    RemoveTags {
+        id: String,
+        tags: Vec<String>,
+    },
     Batch {
         operations: Vec<MutationInput>,
     },
@@ -610,6 +614,12 @@ pub unsafe extern "C" fn kl_local_mutate(
                         }
                         vault_domain::VaultMutation::AddTags { id, tags }
                     }
+                    MutationInput::RemoveTags { id, tags } => {
+                        if !seen.insert(id) {
+                            return Err(Status::InvalidArgument);
+                        }
+                        vault_domain::VaultMutation::RemoveTags { id, tags }
+                    }
                     _ => return Err(Status::InvalidArgument),
                 };
                 batch.push(mutation);
@@ -618,6 +628,9 @@ pub unsafe extern "C" fn kl_local_mutate(
         let mutation = match &input {
             MutationInput::AddTags { id, tags } => {
                 vault_domain::VaultMutation::AddTags { id, tags }
+            }
+            MutationInput::RemoveTags { id, tags } => {
+                vault_domain::VaultMutation::RemoveTags { id, tags }
             }
             MutationInput::Batch { .. } => {
                 vault_domain::VaultMutation::Batch { operations: &batch }
