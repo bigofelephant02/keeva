@@ -2,6 +2,10 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-28：Sandbox 签名诊断（A-04f）
+
+- 新增 `check_sandbox_signing.py`：当前 harness 有 app-sandbox entitlement，但签名是 Apple Development、无 embedded provisioning profile，`sandbox_enforceable=false`。这解释了授权前仍可写目录、`outside_write_denied_before_grant=false` 的结果；需要 Developer ID 或嵌入 profile。A-04/G-02 不勾选。
+
 ## 2026-10-28：Apple Development 重签仍无法强制 Sandbox
 
 - 用本机 `Apple Development: iamdennisme@gmail.com (BBLV984DGE)` 重签隔离 harness，`outside_write_denied_before_grant` 仍为 false，未显示面板；仅替换 ad-hoc 证书不足，需要 Developer ID/正确 provisioning 或修正 harness。期间正式 Keeplune 应用被打开过，未对其执行任何操作；含真实内容的截图已删除、未提交。A-04/G-02 不勾选。
