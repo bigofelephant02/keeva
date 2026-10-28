@@ -18,6 +18,9 @@ Future<String> hostStateAny() => RustLib.instance.api.crateApiHostStateAny();
 Future<BridgeHostState> hostStateAnyTyped() =>
     RustLib.instance.api.crateApiHostStateAnyTyped();
 
+Future<BridgeHostState> hostStateTyped({required BigInt hostHandle}) =>
+    RustLib.instance.api.crateApiHostStateTyped(hostHandle: hostHandle);
+
 class BridgeHostSession {
   final BigInt handle;
   final BigInt epoch;

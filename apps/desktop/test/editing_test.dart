@@ -246,6 +246,7 @@ class SyntheticCore {
         unlockArguments = args;
         expect(args['selection'] == expectedSource, isTrue);
         return {
+          'host': 2,
           'handle': 1,
           'epoch': 1,
           'editable': !readOnly && !metadataUnavailable,

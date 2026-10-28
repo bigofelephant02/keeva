@@ -19,7 +19,12 @@ void main() {
         .setMockMethodCallHandler(coreChannel, (call) async {
           switch (call.method) {
             case 'open':
-              return {'name': 'synthetic', 'selection': 'synthetic', 'recovery': 0, 'read_only': true};
+              return {
+                'name': 'synthetic',
+                'selection': 'synthetic',
+                'recovery': 0,
+                'read_only': true,
+              };
             case 'unlock':
               expect(
                 (call.arguments as Map)['password'] == 'synthetic-only',
@@ -47,7 +52,13 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('lock')));
     await tester.pumpAndSettle();
-    pending.complete({'handle': 1, 'epoch': 1, 'editable': true, 'selection': 'synthetic'});
+    pending.complete({
+      'host': 2,
+      'handle': 1,
+      'epoch': 1,
+      'editable': true,
+      'selection': 'synthetic',
+    });
     await tester.pumpAndSettle();
     expect(pages, 0);
     expect(find.byKey(const Key('unlock')), findsOneWidget);
@@ -69,9 +80,20 @@ void main() {
         .setMockMethodCallHandler(coreChannel, (call) async {
           switch (call.method) {
             case 'open':
-              return {'name': 'synthetic', 'selection': 'synthetic', 'recovery': 0, 'read_only': true};
+              return {
+                'name': 'synthetic',
+                'selection': 'synthetic',
+                'recovery': 0,
+                'read_only': true,
+              };
             case 'unlock':
-              return {'handle': 1, 'epoch': 1, 'editable': true, 'selection': 'synthetic'};
+              return {
+                'host': 2,
+                'handle': 1,
+                'epoch': 1,
+                'editable': true,
+                'selection': 'synthetic',
+              };
             case 'writeStatus':
               writeQueries++;
               return delayed.future;

@@ -17,11 +17,13 @@ class BridgeEditingState {
 
 class BridgeUnlockState {
   const BridgeUnlockState({
+    required this.host,
     required this.handle,
     required this.epoch,
     required this.editable,
     required this.selection,
   });
+  final int host;
   final int handle;
   final int epoch;
   final bool editable;
@@ -29,6 +31,8 @@ class BridgeUnlockState {
 
   static BridgeUnlockState? parse(Object? raw) {
     if (raw is! Map ||
+        raw['host'] is! int ||
+        (raw['host'] as int) <= 0 ||
         raw['handle'] is! int ||
         raw['epoch'] is! int ||
         raw['editable'] is! bool ||
@@ -36,6 +40,7 @@ class BridgeUnlockState {
       return null;
     }
     return BridgeUnlockState(
+      host: raw['host'] as int,
       handle: raw['handle'] as int,
       epoch: raw['epoch'] as int,
       editable: raw['editable'] as bool,

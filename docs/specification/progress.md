@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-28：FRB HostState 显式 host 路由（A-05l）
+
+- macOS Swift 解锁返回实际 Rust host 句柄，Flutter 严格验证其为正值；类型化 FRB 同步改按该句柄查同一 HostRegistry，不再对已解锁会话使用“注册表首个 host”。
+- Rust 双 host 测试确认查询各自成功，移除一方后该句柄报错而另一方继续可查。Native 10 项、Flutter 224 项及静态分析通过。隔离 Release 合成富内容库完成解锁、切换两条目详情和锁定；退出、注销并移入废纸篓。MethodChannel 异常回退仍在，因此实机界面本身不能证明每次查询命中 FRB；类型化错误及业务命令/在途撤销仍属 A-05。
+
 ## 2026-10-28：FRB HostState 结构化传输（A-05k）
 
 - `vault_native` 从与 C ABI 共用的 HostRegistry 直接投影只读 `BridgeHostState`，FRB 生成 Dart 结构体。Flutter 同步路径优先按 `handle + epoch + unlocked` 比对生成类型，不再在 FRB 成功路径解析 JSON；异常时仍回退旧 MethodChannel。

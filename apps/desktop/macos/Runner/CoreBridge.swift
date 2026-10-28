@@ -1541,7 +1541,7 @@ class CoreBridge {
                 self.displayVaultName = value.vaultName
                 self.idlePolicy = NativeIdleLockPolicy(now: ProcessInfo.processInfo.systemUptime)
                 self.editableToken = value.editable ? value.token : nil
-                return ["handle": value.token.handle, "epoch": value.token.epoch, "editable": value.editable, "selection": self.selectionID ?? "", "vaultName": self.representedVaultName ?? "密码库"]
+                return ["host": self.host, "handle": value.token.handle, "epoch": value.token.epoch, "editable": value.editable, "selection": self.selectionID ?? "", "vaultName": self.representedVaultName ?? "密码库"]
             }) {
                 var secret = (args["password"] as? String).map { Data($0.utf8) }
                 var keyData: Data?

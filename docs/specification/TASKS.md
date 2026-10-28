@@ -65,7 +65,8 @@
 - [x] **A-05i** 单静态库 FRB：FRB API 并入 `vault_native`，删除 `vault_bridge`；`libvault_native.a` 以 `-force_load -export_dynamic` 链接，codegen 只生成一套 Dart 绑定。`bridgeAbiVersion()` 运行成功；当时的 `hostState` 启动挂起已在 A-05j 的构建接线修正后解决。证据：`vault_native/src/api.rs`、`flutter_rust_bridge.yaml`、AppInfo.xcconfig。
 - [x] **A-05j** HostState 只读传输切片：`hostStateAny()` 经单静态库 FRB 读取同一 HostRegistry，`synchronize` 优先使用 FRB，异常回退 MethodChannel；Dart 再解析 JSON 并校验 epoch。启动探针确认 78 B 快照返回，204 项 Flutter 测试、Release 构建通过。限制：返回类型仍为 `String`、选择首个 host，写入路径仍走旧通道。
 - [x] **A-05k** HostState 的 FRB 结构化返回切片：Rust 从同一 HostRegistry 投影 `generation` 与会话 `handle/epoch/unlocked`，生成 Dart 类型，`synchronize` 优先直接校验类型化会话。Rust Native 9 项、Flutter 224 项和静态分析通过；隔离 Release 合成库解锁、详情、锁定实机稳定。仍以首个 host 选择、字符串错误和 MethodChannel 异常回退；未证明业务命令类型化或独立在途撤销。
-- [ ] **A-05** 完成规格指定的类型化 FRB 合同：把 HostState 及至少一个会话绑定的真实业务命令改为强类型请求/结果/错误，验证 lock/shutdown 后在途结果撤销；业务状态仍由同一个 Rust HostRegistry 持有。HostState 已有结构化 FRB 响应，但错误仍为字符串、首个 host 隐式选择、MethodChannel 回退和业务命令迁移未完成。差距见 [frb-gap.md](frb-gap.md)。
+- [x] **A-05l** FRB HostState 显式 host 选择：Swift 解锁结果提供实际 Rust host 句柄，Dart 解锁合同要求正值，`synchronize` 按该句柄调用 FRB；Rust 双 host 测试确认移除一个 host 后旧句柄拒绝、另一个仍可查。Native 10 项、Flutter 224 项和静态分析通过；隔离 Release 合成库解锁、切换详情、锁定实机正常。错误类型、MethodChannel 异常回退及会话业务命令仍缺。
+- [ ] **A-05** 完成规格指定的类型化 FRB 合同：把 HostState 及至少一个会话绑定的真实业务命令改为强类型请求/结果/错误，验证 lock/shutdown 后在途结果撤销；业务状态仍由同一个 Rust HostRegistry 持有。HostState 已有结构化 FRB 响应和显式 host 查询，但错误仍为字符串，MethodChannel 回退和业务命令迁移未完成。差距见 [frb-gap.md](frb-gap.md)。
 
 ### B — macOS 原生窗口与 Flutter Shell
 

@@ -34,7 +34,13 @@ void main() {
 
   Object? base(String method) => switch (method) {
     'open' => {'name': 'synthetic', 'selection': 'synthetic', 'recovery': 0},
-    'unlock' => {'handle': 1, 'epoch': 1, 'editable': true, 'selection': 'synthetic'},
+    'unlock' => {
+      'host': 2,
+      'handle': 1,
+      'epoch': 1,
+      'editable': true,
+      'selection': 'synthetic',
+    },
     'writeStatus' => jsonEncode({'epoch': 1}),
     'page' => jsonEncode({
       'epoch': 1,

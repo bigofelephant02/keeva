@@ -529,7 +529,9 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     try {
       bool? valid;
       try {
-        final snapshot = await hostStateAnyTyped();
+        final snapshot = await hostStateTyped(
+          hostHandle: BigInt.from(token?['host'] as int),
+        );
         if (!mounted || started != operation) return;
         valid = BridgeHostState.containsTyped(
           snapshot,

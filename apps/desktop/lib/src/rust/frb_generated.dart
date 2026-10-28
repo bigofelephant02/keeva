@@ -67,7 +67,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 932778086;
+  int get rustContentHash => -48225199;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -86,6 +86,8 @@ abstract class RustLibApi extends BaseApi {
   Future<String> crateApiHostStateAny();
 
   Future<BridgeHostState> crateApiHostStateAnyTyped();
+
+  Future<BridgeHostState> crateApiHostStateTyped({required BigInt hostHandle});
 }
 
 class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
@@ -204,6 +206,36 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   TaskConstMeta get kCrateApiHostStateAnyTypedConstMeta =>
       const TaskConstMeta(debugName: "host_state_any_typed", argNames: []);
+
+  @override
+  Future<BridgeHostState> crateApiHostStateTyped({required BigInt hostHandle}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_64(hostHandle, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 5,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bridge_host_state,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiHostStateTypedConstMeta,
+        argValues: [hostHandle],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiHostStateTypedConstMeta => const TaskConstMeta(
+    debugName: "host_state_typed",
+    argNames: ["hostHandle"],
+  );
 
   @protected
   String dco_decode_String(dynamic raw) {
