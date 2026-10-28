@@ -264,6 +264,29 @@ class CoreBridge {
         return values
     }
 
+    private func setFavorites(_ ids: [String], favorited: Bool) throws -> [String] {
+        guard let key = favoritesKey else { throw FileAccessFailure.revoked }
+        guard !ids.isEmpty, ids.count <= 100,
+              Set(ids).count == ids.count,
+              ids.allSatisfy({ !$0.isEmpty && $0.utf8.count <= 64 }) else {
+            throw FileAccessFailure.invalidGrant
+        }
+        var values = favoriteIDs()
+        if favorited {
+            let known = Set(values)
+            let additions = ids.filter { !known.contains($0) }
+            guard values.count + additions.count <= 4096 else {
+                throw FileAccessFailure.resourceLimit
+            }
+            values.append(contentsOf: additions)
+        } else {
+            let removed = Set(ids)
+            values.removeAll { removed.contains($0) }
+        }
+        UserDefaults.standard.set(values, forKey: key)
+        return values
+    }
+
     private var recentEntriesKey: String? {
         guard let sourceID else { return nil }
         return "KeepluneRecentEntries.v1." + sourceID.map { String(format: "%02x", $0) }.joined()
@@ -1086,6 +1109,12 @@ class CoreBridge {
                 result(FlutterError(code: "invalid", message: "条目无效", details: nil)); return
             }
             work(result) { try self.toggleFavorite(id) }
+        case "setFavorites":
+            guard let ids = args["ids"] as? [String], let favorited = args["favorited"] as? Bool else {
+                result(FlutterError(code: "invalid", message: "条目无效", details: nil)); return
+            }
+            do { result(try setFavorites(ids, favorited: favorited)) }
+            catch { result(failure(error)) }
         case "backupList":
             work(result) { try self.backupListJSON() }
         case "backupVerify":

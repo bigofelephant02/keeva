@@ -492,6 +492,14 @@ class SyntheticCore {
         final id = args['id'] as String;
         if (!favorites.remove(id)) favorites.add(id);
         return favorites.toList();
+      case 'setFavorites':
+        final ids = (args['ids'] as List).cast<String>();
+        if (args['favorited'] == true) {
+          favorites.addAll(ids);
+        } else {
+          favorites.removeAll(ids);
+        }
+        return favorites.toList();
       case 'totp':
         totpReads++;
         expect((args['id'] as String).isNotEmpty, isTrue);
@@ -4127,6 +4135,31 @@ void main() {
       ),
       isTrue,
     );
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('batch favorites update selected local IDs together', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    core.created.addAll([
+      {'id': 'batch-one', 'title': 'Batch one', 'username': ''},
+      {'id': 'batch-two', 'title': 'Batch two', 'username': ''},
+    ]);
+    await prepare(tester, core);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.tap(find.byKey(const Key('entry-0')));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pumpAndSettle();
+    expect(find.text('已选择 2 个条目'), findsWidgets);
+    await tester.tap(find.byKey(const Key('batch-favorite')));
+    await tester.pumpAndSettle();
+    expect(core.favorites, {'synthetic-id', 'batch-one'});
+    expect(core.batchOperations, isEmpty);
+    await tester.tap(find.byKey(const Key('batch-unfavorite')));
+    await tester.pumpAndSettle();
+    expect(core.favorites, isEmpty);
+    expect(core.batchOperations, isEmpty);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

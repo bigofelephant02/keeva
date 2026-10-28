@@ -1320,6 +1320,16 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                 value: 'batch-tags',
                 child: Text('为所选条目添加标签…'),
               ),
+              if (!recycledGroup) ...[
+                const PopupMenuItem(
+                  value: 'batch-favorite',
+                  child: Text('收藏所选条目'),
+                ),
+                const PopupMenuItem(
+                  value: 'batch-unfavorite',
+                  child: Text('取消收藏所选条目'),
+                ),
+              ],
               PopupMenuItem(
                 value: 'batch-recycle',
                 child: Text(recycledGroup ? '恢复所选条目' : '移入回收站'),
@@ -1353,6 +1363,10 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         await batchMove();
       case 'batch-tags':
         await batchAddTags();
+      case 'batch-favorite':
+        await setBatchFavorites(true);
+      case 'batch-unfavorite':
+        await setBatchFavorites(false);
       case 'batch-recycle':
         await batchRecycle(recycledGroup ? 'restore_entry' : 'trash_entry');
       case 'edit':
@@ -1672,6 +1686,44 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       });
     } on PlatformException catch (e) {
       if (mounted) setState(() => failure(e));
+    }
+  }
+
+  Future<void> setBatchFavorites(bool favorited) async {
+    if (token == null ||
+        busy ||
+        !batchSelecting ||
+        recycledGroup ||
+        batchIDs.isEmpty)
+      return;
+    final ids = batchIDs.toList();
+    if (ids.any((id) => !entries.any((entry) => entry['id'] == id))) return;
+    final started = operation;
+    setState(() => busy = true);
+    try {
+      final values = await coreChannel.invokeListMethod<String>(
+        'setFavorites',
+        {'ids': ids, 'favorited': favorited},
+      );
+      if (!mounted || started != operation || token == null) return;
+      setState(() {
+        favoriteIDs
+          ..clear()
+          ..addAll(values ?? const []);
+      });
+      if (favoritesOnly) await page(0);
+      if (!mounted || started != operation) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            favorited ? '已收藏 ${ids.length} 个条目' : '已取消收藏 ${ids.length} 个条目',
+          ),
+        ),
+      );
+    } on PlatformException catch (e) {
+      if (mounted && started == operation) setState(() => failure(e));
+    } finally {
+      if (mounted && started == operation) setState(() => busy = false);
     }
   }
 
@@ -4707,7 +4759,35 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       }[key] ??
       key;
   Widget detailPanel() => batchSelecting
-      ? Center(child: Text('已选择 ${batchIDs.length} 个条目'))
+      ? Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('已选择 ${batchIDs.length} 个条目'),
+              if (batchIDs.isNotEmpty && !recycledGroup) ...[
+                const SizedBox(height: 16),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 8,
+                  children: [
+                    TextButton.icon(
+                      key: const Key('batch-favorite'),
+                      onPressed: busy ? null : () => setBatchFavorites(true),
+                      icon: const Icon(Icons.star_border),
+                      label: const Text('收藏所选'),
+                    ),
+                    TextButton.icon(
+                      key: const Key('batch-unfavorite'),
+                      onPressed: busy ? null : () => setBatchFavorites(false),
+                      icon: const Icon(Icons.star_outline),
+                      label: const Text('取消收藏'),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        )
       : selected == null
       ? const Center(child: Text('选择条目查看详情'))
       : loadingDetail
