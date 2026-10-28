@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'protected_clipboard.dart';
 
@@ -24,6 +25,10 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
   final OverlayPortalController portal = OverlayPortalController();
   final LayerLink anchor = LayerLink();
   final GlobalKey anchorKey = GlobalKey();
+  final FocusNode popoverFocus = FocusNode(debugLabel: 'password generator');
+  final FocusNode triggerFocus = FocusNode(
+    debugLabel: 'password generator trigger',
+  );
   int length = 24, classes = 15, request = 0;
   bool excludeSimilar = true, busy = false;
   String? preview, error;
@@ -39,7 +44,20 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
   void dispose() {
     request++;
     preview = null;
+    popoverFocus.dispose();
+    triggerFocus.dispose();
     super.dispose();
+  }
+
+  void openPreview() {
+    if (portal.isShowing) {
+      closePreview();
+      return;
+    }
+    portal.show();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && portal.isShowing) popoverFocus.requestFocus();
+    });
   }
 
   void closePreview() {
@@ -105,33 +123,48 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
       final dx = (screen.width - position.dx < width + 12)
           ? -width + size.width
           : 0.0;
-      return Stack(
-        children: [
-          Positioned.fill(
-            child: GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onTap: closePreview,
-            ),
-          ),
-          CompositedTransformFollower(
-            link: anchor,
-            showWhenUnlinked: false,
-            offset: Offset(dx, showAbove ? -panelHeight - 8 : size.height + 8),
-            child: Material(
-              key: const Key('generator-popover'),
-              elevation: 8,
-              borderRadius: BorderRadius.circular(12),
-              clipBehavior: Clip.antiAlias,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: width,
-                  maxHeight: panelHeight,
-                ),
-                child: SingleChildScrollView(child: _panel(context)),
+      return Focus(
+        focusNode: popoverFocus,
+        onKeyEvent: (node, event) {
+          if (event is KeyDownEvent &&
+              event.logicalKey == LogicalKeyboardKey.escape) {
+            closePreview();
+            triggerFocus.requestFocus();
+            return KeyEventResult.handled;
+          }
+          return KeyEventResult.ignored;
+        },
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onTap: closePreview,
               ),
             ),
-          ),
-        ],
+            CompositedTransformFollower(
+              link: anchor,
+              showWhenUnlinked: false,
+              offset: Offset(
+                dx,
+                showAbove ? -panelHeight - 8 : size.height + 8,
+              ),
+              child: Material(
+                key: const Key('generator-popover'),
+                elevation: 8,
+                borderRadius: BorderRadius.circular(12),
+                clipBehavior: Clip.antiAlias,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: width,
+                    maxHeight: panelHeight,
+                  ),
+                  child: SingleChildScrollView(child: _panel(context)),
+                ),
+              ),
+            ),
+          ],
+        ),
       );
     },
     child: CompositedTransformTarget(
@@ -142,10 +175,9 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
         button: true,
         child: IconButton(
           key: const Key('open-password-generator'),
+          focusNode: triggerFocus,
           tooltip: '生成密码',
-          onPressed: widget.enabled
-              ? () => portal.isShowing ? closePreview() : portal.show()
-              : null,
+          onPressed: widget.enabled ? openPreview : null,
           icon: const Icon(Icons.casino_outlined),
         ),
       ),

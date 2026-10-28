@@ -1777,6 +1777,37 @@ void main() {
     expect(find.byKey(const Key('generated-preview')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+  testWidgets('escape closes generator before leaving the edit workspace', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..generationCompletion = Completer<Object?>();
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('new-entry')));
+    await tester.pumpAndSettle();
+    await openGenerator(tester);
+    await tester.tap(find.byKey(const Key('generate-password')));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('generator-popover')), findsNothing);
+    expect(find.byKey(const Key('workspace-save')), findsOneWidget);
+    core.generationCompletion!.complete(
+      jsonEncode({'epoch': 1, 'value': List.filled(24, 'G').join()}),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('workspace-Password')))
+          .controller!
+          .text,
+      isEmpty,
+    );
+    expect(core.mutations, 0);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('workspace-save')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets(
     'recent selection opens the normal locked vault without credentials',
     (tester) async {
