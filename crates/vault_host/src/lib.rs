@@ -55,6 +55,10 @@ impl HostRegistry {
         std::mem::take(&mut *hosts).into_values().collect()
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
     pub fn len(&self) -> usize {
         self.hosts
             .lock()
