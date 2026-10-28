@@ -229,6 +229,9 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   bool batchSelecting = false;
   final Set<String> batchIDs = {};
   String? batchAnchorID;
+  String? pointerEntryID;
+  Future<Map<String, bool>?>? pointerModifiers;
+  int entryActivationRequest = 0;
   Map<String, dynamic>? totp;
   Timer? totpTimer;
   int totpRemaining = 0, totpRequest = 0;
@@ -1191,17 +1194,35 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     });
   }
 
-  void activateEntry(
+  Future<void> activateEntry(
     Map<String, dynamic> entry,
     List<Map<String, dynamic>> visible,
-  ) {
+  ) async {
     entryListFocus.requestFocus();
     final id = entry['id'] as String;
+    final started = operation;
+    final pageRequest = searchRequest;
+    final activation = ++entryActivationRequest;
+    final pointer = pointerEntryID == id ? pointerModifiers : null;
+    pointerEntryID = null;
+    pointerModifiers = null;
+    final nativeModifiers = await pointer;
+    if (!mounted ||
+        started != operation ||
+        pageRequest != searchRequest ||
+        activation != entryActivationRequest ||
+        token == null ||
+        !entries.any((item) => item['id'] == id))
+      return;
     final keyboard = HardwareKeyboard.instance;
+    final metaPressed =
+        nativeModifiers?['meta'] == true || keyboard.isMetaPressed;
+    final shiftPressed =
+        nativeModifiers?['shift'] == true || keyboard.isShiftPressed;
     if (token?['editable'] == true &&
         !busy &&
         !editing &&
-        (keyboard.isMetaPressed || keyboard.isShiftPressed)) {
+        (metaPressed || shiftPressed)) {
       setState(() {
         final anchor = batchAnchorID ?? selected ?? id;
         if (!batchSelecting) {
@@ -1209,7 +1230,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
           if (selected != null) batchIDs.add(selected!);
           clearSelection();
         }
-        if (keyboard.isShiftPressed) {
+        if (shiftPressed) {
           final start = visible.indexWhere((item) => item['id'] == anchor);
           final end = visible.indexWhere((item) => item['id'] == id);
           if (start >= 0 && end >= 0) {
@@ -5902,80 +5923,108 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                   itemCount: shown.length,
                                                   itemBuilder: (context, index) {
                                                     final entry = shown[index];
-                                                    return ListTile(
-                                                      key: Key('entry-$index'),
-                                                      dense:
-                                                          widget.listDensity ==
-                                                          'compact',
-                                                      minVerticalPadding:
-                                                          widget.listDensity ==
-                                                              'compact'
-                                                          ? 4
-                                                          : 12,
-                                                      selected:
-                                                          selected ==
-                                                          entry['id'],
-                                                      leading: batchSelecting
-                                                          ? Checkbox(
-                                                              key: Key(
-                                                                'batch-check-${entry['id']}',
-                                                              ),
-                                                              value: batchIDs
-                                                                  .contains(
-                                                                    entry['id'],
-                                                                  ),
-                                                              onChanged: busy
-                                                                  ? null
-                                                                  : (
-                                                                      _,
-                                                                    ) => toggleBatchSelection(
-                                                                      entry['id']
-                                                                          as String,
+                                                    return Listener(
+                                                      onPointerDown: (_) {
+                                                        pointerEntryID =
+                                                            entry['id']
+                                                                as String;
+                                                        pointerModifiers =
+                                                            coreChannel
+                                                                .invokeMapMethod<
+                                                                  String,
+                                                                  bool
+                                                                >(
+                                                                  'pointerModifiers',
+                                                                )
+                                                                .catchError(
+                                                                  (Object _) =>
+                                                                      null,
+                                                                );
+                                                      },
+                                                      child: ListTile(
+                                                        key: Key(
+                                                          'entry-$index',
+                                                        ),
+                                                        dense:
+                                                            widget
+                                                                .listDensity ==
+                                                            'compact',
+                                                        minVerticalPadding:
+                                                            widget.listDensity ==
+                                                                'compact'
+                                                            ? 4
+                                                            : 12,
+                                                        selected:
+                                                            selected ==
+                                                            entry['id'],
+                                                        leading: batchSelecting
+                                                            ? Checkbox(
+                                                                key: Key(
+                                                                  'batch-check-${entry['id']}',
+                                                                ),
+                                                                value: batchIDs
+                                                                    .contains(
+                                                                      entry['id'],
                                                                     ),
-                                                            )
-                                                          : Icon(
-                                                              favoriteIDs.contains(
-                                                                    entry['id'],
-                                                                  )
-                                                                  ? Icons.star
-                                                                  : Icons
-                                                                        .key_outlined,
-                                                              semanticLabel:
-                                                                  favoriteIDs
-                                                                      .contains(
-                                                                        entry['id'],
-                                                                      )
-                                                                  ? '已收藏'
-                                                                  : '条目',
-                                                            ),
-                                                      title: Text(
-                                                        entry['title']
-                                                                as String? ??
-                                                            '受保护的标题',
-                                                        maxLines: 1,
-                                                        overflow: TextOverflow
-                                                            .ellipsis,
+                                                                onChanged: busy
+                                                                    ? null
+                                                                    : (_) {
+                                                                        pointerEntryID =
+                                                                            null;
+                                                                        pointerModifiers =
+                                                                            null;
+                                                                        toggleBatchSelection(
+                                                                          entry['id']
+                                                                              as String,
+                                                                        );
+                                                                      },
+                                                              )
+                                                            : Icon(
+                                                                favoriteIDs.contains(
+                                                                      entry['id'],
+                                                                    )
+                                                                    ? Icons.star
+                                                                    : Icons
+                                                                          .key_outlined,
+                                                                semanticLabel:
+                                                                    favoriteIDs
+                                                                        .contains(
+                                                                          entry['id'],
+                                                                        )
+                                                                    ? '已收藏'
+                                                                    : '条目',
+                                                              ),
+                                                        title: Text(
+                                                          entry['title']
+                                                                  as String? ??
+                                                              '受保护的标题',
+                                                          maxLines: 1,
+                                                          overflow: TextOverflow
+                                                              .ellipsis,
+                                                        ),
+                                                        subtitle:
+                                                            (entry['username']
+                                                                        as String?)
+                                                                    ?.isNotEmpty ==
+                                                                true
+                                                            ? Text(
+                                                                entry['username']
+                                                                    as String,
+                                                                maxLines: 1,
+                                                                overflow:
+                                                                    TextOverflow
+                                                                        .ellipsis,
+                                                              )
+                                                            : null,
+                                                        onTap: busy
+                                                            ? null
+                                                            : () => unawaited(
+                                                                activateEntry(
+                                                                  entry,
+                                                                  shown,
+                                                                ),
+                                                              ),
                                                       ),
-                                                      subtitle:
-                                                          (entry['username']
-                                                                      as String?)
-                                                                  ?.isNotEmpty ==
-                                                              true
-                                                          ? Text(
-                                                              entry['username']
-                                                                  as String,
-                                                              maxLines: 1,
-                                                              overflow:
-                                                                  TextOverflow
-                                                                      .ellipsis,
-                                                            )
-                                                          : null,
-                                                      onTap: busy
-                                                          ? null
-                                                          : () => activateEntry(
-                                                              entry,
-                                                              shown,
-                                                            ),
                                                     );
                                                   },
                                                 );

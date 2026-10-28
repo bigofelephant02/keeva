@@ -87,7 +87,7 @@
 - [x] **B-06h** 高对比实机截图：隔离 Release 强制高对比主题打开合成库，搜索框 2 px 高对比描边、次要文字加深、三栏无溢出；截图为强制主题，不是 macOS 辅助功能开关实机。证据：`target/b06-high-contrast.png`。
 - [x] **B-06i** 错误提示 live region：工作区保存错误与主窗口 MaterialBanner 增加 `Semantics(liveRegion: true)`，VoiceOver/读屏在出现错误时有机会主动播报。Widget 通过 `SemanticsFlag.isLiveRegion` 验证；200 项 Flutter 测试通过。真实 VoiceOver 播报仍未能启动（Quickstart 阻塞/自动化权限），未实测。
 - [x] **B-06j** 列表方向键导航：非文本编辑焦点下 `↑/↓` 在条目列表移动选择并加载详情；焦点在 `EditableText` 时不拦截方向键。Widget 测试覆盖向上/向下切换。证据：`main.dart`、`editing_test.dart`。
-- [x] **B-06k** macOS 列表批量入口收敛：常驻文字按钮移到搜索框旁的图标；实机隔离 Release 点击后显示批量操作并遮蔽单条秘密详情。Widget 覆盖 `⌘` 加选、`Shift` 范围选择、列表焦点 `⌘A` 和批量态遮蔽；210 项 Flutter 测试通过。实机自动化的 `⌘` 点击仍表现为普通单选，修饰键输入链与 §11 的完整多选交互留给 D-07。
+- [x] **B-06k** macOS 列表批量入口收敛：常驻文字按钮移到搜索框旁的图标；实机隔离 Release 点击后显示批量操作并遮蔽单条秘密详情。Widget 覆盖 `⌘` 加选、`Shift` 范围选择、列表焦点 `⌘A` 和批量态遮蔽；原生修饰键点击由 D-07a 补齐。
 - [ ] **B-06** 按原 PRD 参考完成整套视觉复核：深海军蓝/银白月牙图标、克制的中性色界面、全部真实窗口截图、深浅色/高对比/文本缩放/VoiceOver/键盘操作；清理旧 UI 多余按钮和入口。深色、全屏、高对比主题、150% 文本缩放、语义标签、快捷键、焦点顺序、错误 live region 与方向键导航已通过；真实辅助功能开关、VoiceOver、完整焦点链、全部入口清理仍缺。
 - [ ] **B-07** 用 Riverpod 管理会话/导航/草稿状态和 ActionRegistry，替换 `main.dart` 集中编排；分别验证菜单、Toolbar、快捷键触发同一动作。
 
@@ -132,7 +132,8 @@
 - [x] **D-04c** 批量标签事务：`Batch` 增加 `add_tags`，保留既有标签、逐条目校验并追加历史；Flutter 批量栏“标签”对话框输入逗号分隔标签，发送单个 batch。`verify_batch.py` recycle/move/tags 3/3，KeePassXC 重开确认两条目均含新标签；Widget 测试覆盖输入与单次 batch。证据：`structure.rs`、`local.rs`、`batch_smoke.swift`、`verify_batch.py`。
 - [x] **D-04** 多选与批量移动、标签、回收站操作作为一次可靠事务；失败不允许只保存部分结果。批量回收站/移动/标签均通过同一克隆 publish；批量选择当前页。真实 GUI/Sandbox 归 G-02。
 - [x] **D-05** 完成撤销/重做与回收站永久删除边界，验证历史与附件引用保持正确。工作区撤销/重做覆盖文本、字段增删、分组、标签和模板切换（C-06a/C-06d）；`verify_recycle.py` 24 个合成场景/192 份快照覆盖回收站、恢复、永久删除、空回收站，KeePassXC 对结构/保护位/附件逐快照核对通过。真实 GUI 与 Sandbox 归 G-02。证据：`scripts/verify_recycle.py`、`editing_test.dart`、`progress.md`。
-- [ ] **D-07** 对齐规格 §11 的完整多选交互：真实 macOS `⌘` 加减、`Shift` 范围、列表焦点 `⌘A`、右键选中规则；批量工作区支持收藏、复制条目与标签三态，隐藏项不得被不知情地批量操作。B-06k 仅完成图标入口、Widget 键盘切片和秘密遮蔽。
+- [x] **D-07a** 原生修饰键点击：CoreBridge 在真实 `leftMouseDown` 捕获 Command/Shift，Flutter 条目点击读取该次快照；隔离 Release 合成库实测 `⌘` 加选、减选及 `Shift` 范围选择均生效，批量态秘密遮蔽。异步点击增加 operation/页请求/激活序号过期检查；211 项 Flutter 测试与静态分析通过。
+- [ ] **D-07** 对齐规格 §11 的完整多选交互：列表焦点 `⌘A` 实机、右键选中规则；批量工作区支持收藏、复制条目与标签三态，隐藏项不得被不知情地批量操作。D-07a 已完成原生 `⌘` 加减及 `Shift` 范围。
 - [x] **D-06** 收藏与最近使用跨页范围：Flutter 逐页读取 Rust 的 100 条摘要页，只保留本地元数据 UUID 命中的条目；最近使用按本地顺序显示，过滤后的总数与翻页一致。101 条合成库测试覆盖第二页收藏与最近使用，206 项 Flutter 测试通过；真实 GUI/Sandbox 验收仍归 G-01/G-02。
 
 ### E — 备份与冲突

@@ -2,6 +2,12 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-28：原生多选修饰键链（D-07a）
+
+- CoreBridge 在现有本地鼠标事件监听中记录 `leftMouseDown` 的 Command/Shift，Flutter `Listener` 在该条目按下时读取并用于选择；保留 HardwareKeyboard 作为键盘/Widget 路径。异步结果服从 operation、搜索页请求和激活序号，锁定或换页后不发布旧选择。
+- 隔离 Release 合成库实机：普通单选后 `⌘` 点击变成两条批量选择，再次 `⌘` 点击减成一条；普通点击后 `Shift` 点击选中可见范围，Inspector 只显示批量数量。AX 树也确认批量图标与操作有可读标签。`⌘A` 实机本轮未观察到变化，完整 §11 仍留 D-07。
+- `fvm flutter analyze` 无问题、`fvm flutter test` 211 项通过。仅使用合成库；隔离应用已退出、注销并移入废纸篓，正式应用未修改。
+
 ## 2026-10-28：macOS 列表批量入口与遮蔽（B-06k）
 
 - 对照规格 §11，移除 macOS 列表中常驻“批量选择”文字行，将入口放在唯一搜索框右侧；批量模式隐藏单条 Inspector 的秘密操作和字段。Widget 覆盖 `⌘` 加选、`Shift` 范围选择、列表焦点 `⌘A`，切换页时丢弃批量选择，避免隐藏项误操作。

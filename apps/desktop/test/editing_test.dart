@@ -75,6 +75,7 @@ class SyntheticCore {
   final List<Map<String, dynamic>> created = [];
   List<Map<String, dynamic>>? pagedEntries;
   final Set<String> favorites = {};
+  bool nativePointerMeta = false, nativePointerShift = false;
   final List<String> recentEntries = [];
   List<Map> batchOperations = [];
   Completer<Object?>? editCompletion, openCompletion;
@@ -83,6 +84,8 @@ class SyntheticCore {
   Future<Object?> handle(MethodCall call) async {
     final args = (call.arguments as Map?) ?? {};
     switch (call.method) {
+      case 'pointerModifiers':
+        return {'meta': nativePointerMeta, 'shift': nativePointerShift};
       case 'clipboardContext':
         return 'synthetic-clipboard';
       case 'copyText':
@@ -3915,6 +3918,20 @@ void main() {
     await tester.tap(find.byKey(const Key('entry-0')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('favorite-entry')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('native pointer modifier snapshot enters batch selection', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    core.created.add({'id': 'extra', 'title': 'Extra', 'username': ''});
+    await prepare(tester, core);
+    core.nativePointerMeta = true;
+    await tester.tap(find.byKey(const Key('entry-0')));
+    await tester.pumpAndSettle();
+    expect(find.text('已选择 2 个条目'), findsWidgets);
+    expect(find.byKey(const Key('favorite-entry')), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
