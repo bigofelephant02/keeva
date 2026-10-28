@@ -488,7 +488,11 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     syncing = true;
     final started = operation;
     try {
-      final raw = await coreChannel.invokeMethod<String>('snapshot');
+      String? raw;
+      try {
+        raw = await hostStateAny();
+      } catch (_) {}
+      raw ??= await coreChannel.invokeMethod<String>('snapshot');
       if (!mounted || started != operation || raw == null) return;
       final snapshot = BridgeHostState.parse(jsonDecode(raw));
       final valid =

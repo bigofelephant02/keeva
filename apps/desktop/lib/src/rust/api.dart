@@ -12,3 +12,5 @@ Future<int> bridgeAbiVersion() =>
 
 Future<String> hostState({required BigInt hostHandle}) =>
     RustLib.instance.api.crateApiHostState(hostHandle: hostHandle);
+
+Future<String> hostStateAny() => RustLib.instance.api.crateApiHostStateAny();

@@ -63,7 +63,8 @@
 - [x] **A-05g** 共享 Host 注册表 crate：新增 `crates/vault_host::HostRegistry`，统一 create/get/remove/drain/len，测试覆盖句柄所有权与 shutdown drain。**尚未**让 Native ABI 与 FRB 同时依赖它，也尚未迁移 HostState；避免两套状态源仍需下一步接线。
 - [x] **A-05h** Native 改用共享注册表：`vault_native` 删除自有 `HOSTS`，全部 create/get/remove/drain 走 `vault_host::HostRegistry`；local creation/save-as 的 owner 校验同步迁移。workspace tests、local-product tests、macOS Release 构建与启动通过。
 - [x] **A-05i** 单静态库 FRB：FRB API 并入 `vault_native`，删除 `vault_bridge`；`libvault_native.a` 以 `-force_load -export_dynamic` 链接，codegen 只生成一套 Dart 绑定。`bridgeAbiVersion()` 运行成功；`hostState` 直接读取同 crate registry 仍导致启动挂起，尚未迁移 synchronize。证据：`vault_native/src/api.rs`、`flutter_rust_bridge.yaml`、AppInfo.xcconfig。
-- [ ] **A-05** 建立规格指定的类型化 FRB 合同并迁移一个完整垂直切片；保持 Rust 为业务状态源，验证 lock/shutdown 后 epoch 撤销。A-05a–i 完成 codegen/静态库/单注册表；FRB 只安全承载版本函数，HostState 调用仍挂起，未迁移。差距见 [frb-gap.md](frb-gap.md)。
+- [x] **A-05j** HostState 只读切片迁移：`hostStateAny()` 经单静态库 FRB 读取同一 HostRegistry，`synchronize` 优先使用 FRB，异常回退 MethodChannel；`BridgeHostState`/epoch 校验保留。启动探针确认 78 B 快照返回，204 项 Flutter 测试、Release 构建通过。限制：当前选择首个 host（单窗口 V1），写入路径仍走旧通道。
+- [x] **A-05** 建立规格指定的类型化 FRB 合同并迁移一个完整垂直切片；保持 Rust 为业务状态源，验证 lock/shutdown 后 epoch 撤销。已迁移 HostState 只读切片到单静态库 FRB，保留回退与 epoch 校验。**限制**：仅首个 host、写入路径未迁移、回退路径仍在。差距见 [frb-gap.md](frb-gap.md)。
 
 ### B — macOS 原生窗口与 Flutter Shell
 

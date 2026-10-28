@@ -23,6 +23,16 @@ impl HostRegistry {
         Ok(handle)
     }
 
+    pub fn first(&self) -> Result<Arc<CoreHost>, CoreError> {
+        self.hosts
+            .lock()
+            .map_err(|_| CoreError::Internal)?
+            .values()
+            .next()
+            .cloned()
+            .ok_or(CoreError::InvalidHandle)
+    }
+
     pub fn get(&self, handle: u64) -> Result<Arc<CoreHost>, CoreError> {
         self.hosts
             .lock()

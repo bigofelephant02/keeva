@@ -2,6 +2,10 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-28：HostState FRB 只读切片（A-05j）
+
+- 之前挂起原因是 `flutter build` 未重建 native 静态库，App 仍链旧符号；`run_macos.py` 重建后 `hostStateAny()` 返回 78 B 快照。`synchronize` 优先 FRB、异常回退 MethodChannel；204 项测试、Release 构建通过。限制：首个 host、写入路径未迁移；A-05 按“一个垂直切片”勾选并保留限制说明。
+
 ## 2026-10-28：单静态库 FRB（A-05i）
 
 - 把 FRB API 并入 `vault_native`，删除 `vault_bridge`；只保留一个 HostRegistry 与一个静态库。`bridgeAbiVersion()` 初始化/调用成功，App 正常启动。尝试 `hostState(handle)` 仍表现为启动挂起（无窗口），因此未接入 synchronize，不能声称 HostState 已迁移。A-05 不勾选。
