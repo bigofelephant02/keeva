@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-28：FRB 静态库接入（A-05f）
+
+- `libvault_bridge.a` 以 `-Wl,-force_load -Wl,-export_dynamic` 链接；`ExternalLibrary.process` 初始化成功，`bridgeAbiVersion()` 返回 1（探针日志确认后移除调试输出）。macOS Release 构建与启动通过。业务仍走 MethodChannel，HostState 未迁移；A-05 不勾选。
+- 关键坑：静态库默认被 dead-strip，且主可执行文件需导出动态符号，`dlsym(RTLD_DEFAULT)` 才能找到 FRB 符号。
+
 ## 2026-10-28：FRB 代码生成通道（A-05e）
 
 - 新增 `crates/vault_bridge`，接入 `flutter_rust_bridge 2.13`，codegen 生成 `apps/desktop/lib/src/rust/*`；`bridgeAbiVersion()` 编译通过，`target/release/libvault_bridge.a` 23 MB。Dart 依赖已写入 pubspec。

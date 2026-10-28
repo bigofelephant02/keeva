@@ -28,6 +28,7 @@ def main():
     args = parser.parse_args()
     cargo = shlex.split(os.environ.get('KEEPLUNE_CARGO_ARGS', ''))
     run(['cargo', 'build', *cargo, '--locked', '-p', 'vault_native', '--features', 'local-product', '--release', '--target-dir', 'target/local-product'])
+    run(['cargo', 'build', *cargo, '--locked', '-p', 'vault_bridge', '--release'])
     run(['fvm', 'flutter', '--no-version-check', 'pub', 'get'], APP)
     run(['fvm', 'flutter', '--no-version-check', 'build', 'macos', '--release'], APP)
     bundle = APP / 'build/macos/Build/Products/Release/Keeplune.app'

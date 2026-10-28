@@ -20,12 +20,24 @@ import 'entry_workspace.dart';
 import 'entry_templates.dart';
 import 'bridge/editing_state.dart';
 import 'bridge/entry_page.dart';
+import 'src/rust/api.dart';
+import 'src/rust/frb_generated.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'bridge/host_state.dart';
 import 'bridge/open_result.dart';
 import 'keelune_theme.dart';
 
 const coreChannel = MethodChannel('dev.keeplune/core');
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await RustLib.init(
+      externalLibrary: ExternalLibrary.process(iKnowHowToUseIt: true),
+    );
+    await bridgeAbiVersion();
+  } catch (_) {
+    // The legacy Swift bridge remains the product path until A-05 completes.
+  }
   ProtectedClipboardBinding();
   runApp(const KeepluneApp());
 }

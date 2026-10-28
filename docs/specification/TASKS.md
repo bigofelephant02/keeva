@@ -59,7 +59,8 @@
 - [x] **A-05c** 类型化打开结果：`BridgeOpenResult` 严格校验 name/selection/recovery/readOnlyNotice，open/openRecent 使用解析结果；畸形结果拒绝。仍走 MethodChannel，不是 FRB。证据：`bridge/open_result.dart`、`open_result_test.dart`。
 - [x] **A-05d** 类型化条目页：`BridgeEntryPage` 严格校验 epoch/total/entries/id，`page()` 使用解析结果；畸形页拒绝。仍走 MethodChannel，不是 FRB。证据：`bridge/entry_page.dart`、`entry_page_test.dart`。
 - [x] **A-05e** FRB 代码生成通道：新增 `crates/vault_bridge` + `flutter_rust_bridge 2.13`，生成 Dart/Rust 绑定，`bridgeAbiVersion()` 可编译，`libvault_bridge.a` 23 MB 产出；Dart 依赖已加入 pubspec。**尚未**链接进 macOS App，也**尚未**迁移 HostState/业务切片，仍不是产品合同。
-- [ ] **A-05** 建立规格指定的类型化 FRB 合同并迁移一个完整垂直切片；保持 Rust 为业务状态源，验证 lock/shutdown 后 epoch 撤销。A-05a–d 手写类型化切片、A-05e FRB 代码生成通道完成；FRB 静态库未链接、HostState/业务路径未迁移。差距见 [frb-gap.md](frb-gap.md)。
+- [x] **A-05f** FRB 静态库接入：`libvault_bridge.a` 以 `-force_load -export_dynamic` 链接进 macOS App，`RustLib.init(ExternalLibrary.process)` 成功，`bridgeAbiVersion()` 运行时返回 1（临时探针日志验证后移除）。生产启动已初始化 FRB，但仍保留 MethodChannel 业务路径。
+- [ ] **A-05** 建立规格指定的类型化 FRB 合同并迁移一个完整垂直切片；保持 Rust 为业务状态源，验证 lock/shutdown 后 epoch 撤销。A-05a–f 手写类型化、codegen、静态库链接与运行时初始化完成；HostState/业务路径仍未迁移到 FRB。差距见 [frb-gap.md](frb-gap.md)。
 
 ### B — macOS 原生窗口与 Flutter Shell
 
