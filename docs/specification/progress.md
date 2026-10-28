@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-28：Sandbox harness 实测失败
+
+- 用户选择授权实机验收；`verify_mac_core_save.py prepare` 成功，`select` 启动后隔离 harness 报告 `outside_write_denied_before_grant=false`，即授权前已能写目录，未形成真实 Sandbox 拒绝证据，随后自行退出。面板未可用。
+- 根因未定；ad-hoc Sandbox 行为/签名环境可能未生效。A-04/G-02 仍不勾选，不能把该结果当作通过。
+
 ## 2026-10-28：真实 ENOSPC（A-04e）
 
 - 在 40 MB APFS sparse image 中放 16 MB 附件合成库并填满卷；正式 authorized-directory 保存返回 `No space left on device (os error 28)`，源库 SHA-256 不变。`verify_enospc.py` 可复现。

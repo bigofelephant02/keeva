@@ -10,12 +10,12 @@
 
 ```bash
 KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml' python3 scripts/verify_mac_core_save.py prepare
-# 在弹出的“Keeplune 内部合成保存验收”面板选择输出的 synthetic_directory
 KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml' python3 scripts/verify_mac_core_save.py select
-# 第二次启动会自动使用保存的 bookmark
 KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml' python3 scripts/verify_mac_core_save.py restore
 python3 scripts/verify_mac_core_save.py collect
 ```
+
+2026-10-28 实测：ad-hoc 签名的隔离 harness 启动后 `outside_write_denied_before_grant=false`，即应用在授权前已经能写该目录，未形成真实 Sandbox 拒绝证据；随后 harness 自行退出，未显示可用面板。需要 Developer ID/正确签名环境或修正 ad-hoc Sandbox 行为后重试。
 
 ## 2. VoiceOver 实机
 
