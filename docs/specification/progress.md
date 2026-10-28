@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-28：类型化条目页（A-05d）
+
+- 新增 `BridgeEntryPage`，严格校验 epoch/total/entries/id，`page()` 使用解析结果，畸形页拒绝；204 项 Flutter 测试通过。仍非 FRB，A-05 不勾选。
+- 手写 JSON 边界继续收缩；Sandbox 仍受签名/provisioning 阻塞。
+
 ## 2026-10-28：Sandbox 签名诊断（A-04f）
 
 - 新增 `check_sandbox_signing.py`：当前 harness 有 app-sandbox entitlement，但签名是 Apple Development、无 embedded provisioning profile，`sandbox_enforceable=false`。这解释了授权前仍可写目录、`outside_write_denied_before_grant=false` 的结果；需要 Developer ID 或嵌入 profile。A-04/G-02 不勾选。

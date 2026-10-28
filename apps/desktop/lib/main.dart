@@ -19,6 +19,7 @@ import 'secure_input.dart';
 import 'entry_workspace.dart';
 import 'entry_templates.dart';
 import 'bridge/editing_state.dart';
+import 'bridge/entry_page.dart';
 import 'bridge/host_state.dart';
 import 'bridge/open_result.dart';
 import 'keelune_theme.dart';
@@ -1495,11 +1496,11 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
           request != searchRequest ||
           raw == null)
         return;
-      final projection = jsonDecode(raw) as Map<String, dynamic>;
-      if (projection['epoch'] != current['epoch']) return;
+      final projection = BridgeEntryPage.parse(jsonDecode(raw));
+      if (projection == null || projection.epoch != current['epoch']) return;
       setState(() {
-        entries = (projection['entries'] as List).cast<Map<String, dynamic>>();
-        total = projection['total'] as int;
+        entries = projection.entries;
+        total = projection.total;
         offset = next;
         clearSelection();
       });
