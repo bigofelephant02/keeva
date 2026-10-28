@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-28：FRB 代码生成通道（A-05e）
+
+- 新增 `crates/vault_bridge`，接入 `flutter_rust_bridge 2.13`，codegen 生成 `apps/desktop/lib/src/rust/*`；`bridgeAbiVersion()` 编译通过，`target/release/libvault_bridge.a` 23 MB。Dart 依赖已写入 pubspec。
+- 尚未把静态库加入 Xcode `OTHER_LDFLAGS`、未初始化 FRB、未迁移 HostState/业务路径；A-05 不勾选。
+
 ## 2026-10-28：FRB codegen 工具就绪
 
 - 安装 `flutter_rust_bridge_codegen 2.13.0`，但尚未接入 crate/Dart 包/codegen/静态库；A-05 仍未勾选。记录 A-05e 步骤：先迁移 HostState 只读切片，双桥并存，验证 epoch 撤销后再删旧路径。

@@ -1,0 +1,11 @@
+[package]
+name = "vault_bridge"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+flutter_rust_bridge = "=2.13.0"
