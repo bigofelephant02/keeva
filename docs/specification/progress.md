@@ -5,6 +5,16 @@
 
 
 
+## 2026-10-30：自动备份库隔离及份数生效（F-03i）
+
+- 为接入外部备份位置检查现有实现，发现同一私有目录所有库共用 index.json，而 BackupIndex 仅属于一库；文件名只校验语法、不核对当前库；load_index 沿用磁盘旧份数。新增三个回归在修复前均失败（target/f03-backup-isolation-before.log，3 通过/3 失败），不是仅凭静态猜测。
+- 改为 index-{vault_id}.json 及独立 .tmp；旧 index.json 只由其所属库导入、原字节不改，其他库创建自己的空索引。新专属索引中出现另一库 ID 视为损坏，拒绝快照且不覆盖。read/size/remove 与上层 verify/restore 都校验规范名称的 vault_id。当前份数重绑定到加载的索引，浏览不删除，下一次成功快照才轮换。
+- 修复后九项 backup-store 回归与 all-targets Clippy -D warnings 通过（target/f03-backup-isolation-{after,clippy}.log）；Rust 公共 C ABI 的 due/list/create/跨库 verify 拒绝测试通过（target/f03-backup-isolation-native.log）。C ABI 布局/签名不变，header 行为合同同步更新。
+- 新 Swift 6 正式链跨库检查通过：同目录两库分别每日判断/列表/创建，跨库校验名被拒绝，原库正常恢复并保留源文件，两个独立索引各自只含自身记录，KeePassXC 重开成功（target/f03-backup-isolation-swift-{build,run}.log）。既有 restore 脚本的正常/不同密码/错误密码/损坏/只读五场景也通过，两种成功结果均由 KeePassXC 重开（target/f03-backup-isolation-restore.log）；那轮 Swift binary 先于新增断言编译，新增跨库断言由后续单独正常场景运行，不混报覆盖范围。既有 C 对象 macOS 部署目标链接警告仍在。
+- 只有 Rust 存储、header 行为合同和内部验证变化，没有 Flutter/UI 或产品可运行应用变化，不重复 Flutter/界面构建。全量 Foundation 沿用上轮同一运行进程，当前已通过多组存储测试/Clippy，仍运行于 target/f03-navigation-foundation.log；尚不声明整轮通过。没有打开真实库、增加写入准入或安装/启动新的 .app；临时合成目录仅由验证工具在自身范围创建/回收。
+- 证据 backup-isolation-evidence.json 与 backup-isolation.md。外部备份位置仍需要授权、持久化、冷恢复和失效处理，不能把本次私有存储修复算作外部目录已实现。
+- 固定顶层 **28/37 完成、9/37 未完成**。本次关闭 F-03 内已证实的备份可靠性缺口，F-03 保持未完成。
+
 ## 2026-10-30：VoiceOver 启动与输出取证复核（未通过验收）
 
 - 通过系统设置开启旁白，并在独立 Quickstart 点击“使用旁白”，真实 CoreServices VoiceOver 进程已运行；不再把旧 Quickstart 阻断当作当前事实。没有新增系统隐私授权，AppleScript 控制始终关闭。

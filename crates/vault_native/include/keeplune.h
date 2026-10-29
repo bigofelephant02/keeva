@@ -147,7 +147,11 @@ uint32_t kl_host_lock_sessions(uint64_t host);
  * index and rotates old automatic files; it returns the canonical filename. The
  * caller supplies the current encrypted bytes and decides policy (daily/high
  * risk); payload <=32 MiB, output <=256 bytes. Corrupt index is INVALID_DATABASE,
- * not silently recreated. These functions do not retain a handle or credentials. */
+ * not silently recreated. Index/temporary files are isolated by vault_id. Legacy
+ * index.json is imported only for its owning vault and is left unchanged; named
+ * read/verify/restore requests reject another vault's canonical filename. Current
+ * limit applies at the next successful snapshot, not while browsing. These
+ * functions do not retain a handle or credentials. */
 uint32_t kl_backup_due(const uint8_t *root, size_t root_len,
     const uint8_t *vault_id, size_t vault_id_len, uint32_t limit, uint64_t now,
     uint32_t *out_due);

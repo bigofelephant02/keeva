@@ -9,8 +9,7 @@ use std::{
 use vault_application::backup::{BackupDescriptor, BackupIndex, BackupKind, MAX_INDEX_BYTES};
 
 const MAX_BACKUP_BYTES: usize = 32 * 1024 * 1024;
-const INDEX_NAME: &str = "index.json";
-const INDEX_TEMP: &str = "index.json.tmp";
+const LEGACY_INDEX_NAME: &str = "index.json";
 
 #[derive(Debug)]
 pub enum BackupError {
@@ -50,8 +49,15 @@ impl BackupWorkspace {
             vault_id: index.vault_id().to_owned(),
             limit,
         };
-        if !workspace.root.join(INDEX_NAME).exists() {
-            workspace.save_index(&index)?;
+        match fs::symlink_metadata(workspace.root.join(workspace.index_name())) {
+            Ok(metadata) if metadata.is_file() => {}
+            Ok(_) => return Err(BackupError::Invalid),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                // A legacy single-vault index is copied only for its owner.
+                // Leave the original metadata and every unrelated vault intact.
+                workspace.save_index(&workspace.load_index()?)?;
+            }
+            Err(_) => return Err(BackupError::Io),
         }
         Ok(workspace)
     }
@@ -60,17 +66,52 @@ impl BackupWorkspace {
         &self.vault_id
     }
 
+    fn index_name(&self) -> String {
+        format!("index-{}.json", self.vault_id)
+    }
+
     pub fn load_index(&self) -> Result<BackupIndex, BackupError> {
-        let path = self.root.join(INDEX_NAME);
-        let bytes = match read_bounded(&path, MAX_INDEX_BYTES) {
-            Ok(bytes) => bytes,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                return BackupIndex::new(&self.vault_id, self.limit)
-                    .map_err(|_| BackupError::Invalid);
+        let (bytes, legacy) =
+            match read_bounded(&self.root.join(self.index_name()), MAX_INDEX_BYTES) {
+                Ok(bytes) => (bytes, false),
+                Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                    match read_bounded(&self.root.join(LEGACY_INDEX_NAME), MAX_INDEX_BYTES) {
+                        Ok(bytes) => (bytes, true),
+                        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                            return BackupIndex::new(&self.vault_id, self.limit)
+                                .map_err(|_| BackupError::Invalid);
+                        }
+                        Err(_) => return Err(BackupError::Io),
+                    }
+                }
+                Err(_) => return Err(BackupError::Io),
+            };
+        let stored = BackupIndex::decode(&bytes).map_err(|_| BackupError::Corrupt)?;
+        BackupIndex::new(stored.vault_id(), stored.limit()).map_err(|_| BackupError::Corrupt)?;
+        if stored.vault_id() != self.vault_id && !legacy {
+            return Err(BackupError::Corrupt);
+        }
+        // The current preference controls the next rotation. Merely changing
+        // settings or browsing never removes older snapshots.
+        let mut current =
+            BackupIndex::new(&self.vault_id, self.limit).map_err(|_| BackupError::Invalid)?;
+        if stored.vault_id() == self.vault_id {
+            for descriptor in stored.entries() {
+                current
+                    .add(descriptor.clone())
+                    .map_err(|_| BackupError::Corrupt)?;
             }
-            Err(_) => return Err(BackupError::Io),
-        };
-        BackupIndex::decode(&bytes).map_err(|_| BackupError::Corrupt)
+        }
+        Ok(current)
+    }
+
+    fn validate_name(&self, name: &str) -> Result<(), BackupError> {
+        let descriptor =
+            vault_application::backup::parse_backup_name(name).map_err(|_| BackupError::Invalid)?;
+        if descriptor.vault_id != self.vault_id {
+            return Err(BackupError::Invalid);
+        }
+        Ok(())
     }
 
     /// Write the encrypted bytes first, then atomically replace the index. Old
@@ -128,7 +169,7 @@ impl BackupWorkspace {
     }
 
     pub fn snapshot_size(&self, name: &str) -> Result<u64, BackupError> {
-        validate_name(name)?;
+        self.validate_name(name)?;
         let metadata = fs::symlink_metadata(self.root.join(name)).map_err(|_| BackupError::Io)?;
         if !metadata.is_file() || metadata.len() > MAX_BACKUP_BYTES as u64 {
             return Err(BackupError::Invalid);
@@ -137,12 +178,12 @@ impl BackupWorkspace {
     }
 
     pub fn read_snapshot(&self, name: &str) -> Result<Vec<u8>, BackupError> {
-        validate_name(name)?;
+        self.validate_name(name)?;
         read_bounded(&self.root.join(name), MAX_BACKUP_BYTES).map_err(|_| BackupError::Io)
     }
 
     pub fn remove_snapshot(&self, name: &str) -> Result<(), BackupError> {
-        validate_name(name)?;
+        self.validate_name(name)?;
         fs::remove_file(self.root.join(name)).map_err(|_| BackupError::Io)
     }
 
@@ -161,7 +202,7 @@ impl BackupWorkspace {
 
     fn save_index(&self, index: &BackupIndex) -> Result<(), BackupError> {
         let bytes = index.encode().map_err(|_| BackupError::ResourceLimit)?;
-        let temporary = self.root.join(INDEX_TEMP);
+        let temporary = self.root.join(format!("{}.tmp", self.index_name()));
         let _ = fs::remove_file(&temporary);
         let mut file = OpenOptions::new()
             .write(true)
@@ -172,16 +213,11 @@ impl BackupWorkspace {
             .map_err(|_| BackupError::Io)?;
         file.write_all(&bytes).map_err(|_| BackupError::Io)?;
         file.sync_all().map_err(|_| BackupError::Io)?;
-        fs::rename(&temporary, self.root.join(INDEX_NAME)).map_err(|_| BackupError::Io)?;
+        fs::rename(&temporary, self.root.join(self.index_name())).map_err(|_| BackupError::Io)?;
         File::open(&self.root)
             .and_then(|directory| directory.sync_all())
             .map_err(|_| BackupError::Io)
     }
-}
-
-fn validate_name(name: &str) -> Result<(), BackupError> {
-    vault_application::backup::parse_backup_name(name).map_err(|_| BackupError::Invalid)?;
-    Ok(())
 }
 
 fn read_bounded(path: &Path, maximum: usize) -> io::Result<Vec<u8>> {
@@ -210,6 +246,138 @@ mod tests {
         fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o700)).unwrap();
         let workspace = BackupWorkspace::open(dir.path(), "0123456789abcdef", 4).unwrap();
         (dir, workspace)
+    }
+
+    #[test]
+    fn two_vaults_share_a_directory_without_sharing_indexes_or_rotation() {
+        let (dir, first) = workspace();
+        let first_point = first
+            .create_snapshot(1, BackupKind::Automatic, b"first-ciphertext")
+            .unwrap();
+        let second = BackupWorkspace::open(dir.path(), "fedcba9876543210", 1).unwrap();
+        assert!(second.load_index().unwrap().entries().is_empty());
+        assert!(second.automatic_due(1).unwrap());
+        for now in 1..=3 {
+            second
+                .create_snapshot(now, BackupKind::Automatic, b"second-ciphertext")
+                .unwrap();
+        }
+        assert_eq!(second.load_index().unwrap().entries().len(), 1);
+        assert_eq!(
+            first.load_index().unwrap().entries(),
+            std::slice::from_ref(&first_point)
+        );
+        assert_eq!(
+            first
+                .read_snapshot(&first_point.file_name().unwrap())
+                .unwrap(),
+            b"first-ciphertext"
+        );
+    }
+
+    #[test]
+    fn a_vault_cannot_read_or_remove_another_vaults_named_backup() {
+        let (dir, first) = workspace();
+        let point = first
+            .create_snapshot(1, BackupKind::Automatic, b"first-ciphertext")
+            .unwrap();
+        let name = point.file_name().unwrap();
+        let second = BackupWorkspace::open(dir.path(), "fedcba9876543210", 1).unwrap();
+        assert!(second.read_snapshot(&name).is_err());
+        assert!(second.snapshot_size(&name).is_err());
+        assert!(second.remove_snapshot(&name).is_err());
+        assert_eq!(first.read_snapshot(&name).unwrap(), b"first-ciphertext");
+    }
+
+    #[test]
+    fn changing_retention_applies_to_the_next_snapshot_without_eager_deletion() {
+        let (dir, first) = workspace();
+        for day in 0..4 {
+            first
+                .create_snapshot(day * 86_400, BackupKind::Automatic, b"ciphertext")
+                .unwrap();
+        }
+        let reduced = BackupWorkspace::open(dir.path(), "0123456789abcdef", 1).unwrap();
+        assert_eq!(reduced.load_index().unwrap().entries().len(), 4);
+        assert_eq!(reduced.load_index().unwrap().limit(), 1);
+        reduced
+            .create_snapshot(5 * 86_400, BackupKind::Automatic, b"latest")
+            .unwrap();
+        assert_eq!(reduced.load_index().unwrap().entries().len(), 1);
+        let increased = BackupWorkspace::open(dir.path(), "0123456789abcdef", 3).unwrap();
+        increased
+            .create_snapshot(6 * 86_400, BackupKind::Automatic, b"later")
+            .unwrap();
+        increased
+            .create_snapshot(7 * 86_400, BackupKind::Automatic, b"later-still")
+            .unwrap();
+        assert_eq!(increased.load_index().unwrap().entries().len(), 3);
+    }
+
+    #[test]
+    fn legacy_index_is_imported_only_by_its_owner_and_left_unchanged() {
+        let (dir, first) = workspace();
+        let point = first
+            .create_snapshot(1, BackupKind::Automatic, b"legacy-ciphertext")
+            .unwrap();
+        let old = dir.path().join(LEGACY_INDEX_NAME);
+        fs::rename(dir.path().join(first.index_name()), &old).unwrap();
+        let before = fs::read(&old).unwrap();
+        let second = BackupWorkspace::open(dir.path(), "fedcba9876543210", 3).unwrap();
+        assert!(second.load_index().unwrap().entries().is_empty());
+        second
+            .create_snapshot(2, BackupKind::Automatic, b"second-ciphertext")
+            .unwrap();
+        let reopened = BackupWorkspace::open(dir.path(), "0123456789abcdef", 1).unwrap();
+        assert_eq!(
+            reopened.load_index().unwrap().entries(),
+            std::slice::from_ref(&point)
+        );
+        assert_eq!(reopened.load_index().unwrap().limit(), 1);
+        assert_eq!(fs::read(&old).unwrap(), before);
+        assert_eq!(
+            reopened.read_snapshot(&point.file_name().unwrap()).unwrap(),
+            b"legacy-ciphertext"
+        );
+        assert!(dir.path().join(second.index_name()).is_file());
+        assert!(dir.path().join(reopened.index_name()).is_file());
+    }
+
+    #[test]
+    fn a_foreign_or_corrupt_owned_index_is_never_silently_replaced() {
+        let (dir, first) = workspace();
+        let foreign = BackupIndex::new("fedcba9876543210", 3)
+            .unwrap()
+            .encode()
+            .unwrap();
+        fs::write(dir.path().join(first.index_name()), &foreign).unwrap();
+        assert!(matches!(first.load_index(), Err(BackupError::Corrupt)));
+        assert!(matches!(
+            first.create_snapshot(1, BackupKind::Automatic, b"refused"),
+            Err(BackupError::Corrupt)
+        ));
+        assert_eq!(
+            fs::read(dir.path().join(first.index_name())).unwrap(),
+            foreign
+        );
+        let before: Vec<_> = fs::read_dir(dir.path())
+            .unwrap()
+            .map(|x| x.unwrap().file_name())
+            .collect();
+        assert_eq!(before.len(), 1);
+    }
+
+    #[test]
+    fn symbolic_link_indexes_cannot_escape_the_workspace() {
+        let (dir, first) = workspace();
+        let outside = tempfile::tempdir().unwrap();
+        let target = outside.path().join("outside.json");
+        fs::write(&target, b"preserve").unwrap();
+        fs::remove_file(dir.path().join(first.index_name())).unwrap();
+        symlink(&target, dir.path().join(first.index_name())).unwrap();
+        assert!(BackupWorkspace::open(dir.path(), "0123456789abcdef", 3).is_err());
+        assert!(first.load_index().is_err());
+        assert_eq!(fs::read(&target).unwrap(), b"preserve");
     }
 
     #[test]
@@ -265,7 +433,7 @@ mod tests {
     #[test]
     fn corrupt_index_is_not_silently_replaced() {
         let (dir, _) = workspace();
-        fs::write(dir.path().join(INDEX_NAME), b"not json").unwrap();
+        fs::write(dir.path().join("index-0123456789abcdef.json"), b"not json").unwrap();
         let workspace = BackupWorkspace::open(dir.path(), "0123456789abcdef", 4).unwrap();
         assert!(matches!(workspace.load_index(), Err(BackupError::Corrupt)));
         assert!(matches!(

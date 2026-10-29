@@ -1311,6 +1311,102 @@ mod tests {
         };
         assert_eq!(status, 0);
         assert_eq!(due, 0);
+        // One private directory may hold several vaults. Their due/list/name
+        // contracts must remain isolated through the public C entry points.
+        let other = b"fedcba9876543210";
+        assert_eq!(
+            unsafe {
+                kl_backup_due(
+                    root_bytes.as_ptr(),
+                    root_bytes.len(),
+                    other.as_ptr(),
+                    other.len(),
+                    1,
+                    now,
+                    &mut due,
+                )
+            },
+            0
+        );
+        assert_eq!(due, 1);
+        assert_eq!(
+            unsafe {
+                kl_backup_list(
+                    root_bytes.as_ptr(),
+                    root_bytes.len(),
+                    other.as_ptr(),
+                    other.len(),
+                    1,
+                    list.as_mut_ptr(),
+                    list.len(),
+                    &mut list_len,
+                )
+            },
+            0
+        );
+        let other_entries: serde_json::Value = serde_json::from_slice(&list[..list_len]).unwrap();
+        assert!(other_entries.as_array().unwrap().is_empty());
+        let password = b"synthetic-only";
+        assert_eq!(
+            unsafe {
+                kl_backup_verify(
+                    root_bytes.as_ptr(),
+                    root_bytes.len(),
+                    other.as_ptr(),
+                    other.len(),
+                    1,
+                    name.as_ptr(),
+                    name.len(),
+                    password.as_ptr(),
+                    password.len(),
+                    list.as_mut_ptr(),
+                    list.len(),
+                    &mut list_len,
+                )
+            },
+            Status::InvalidArgument as u32
+        );
+        let mut other_name = [0u8; 256];
+        let mut other_length = 0;
+        assert_eq!(
+            unsafe {
+                kl_backup_create(
+                    root_bytes.as_ptr(),
+                    root_bytes.len(),
+                    other.as_ptr(),
+                    other.len(),
+                    1,
+                    now,
+                    0,
+                    payload.as_ptr(),
+                    payload.len(),
+                    other_name.as_mut_ptr(),
+                    other_name.len(),
+                    &mut other_length,
+                )
+            },
+            0
+        );
+        assert_eq!(
+            unsafe {
+                kl_backup_list(
+                    root_bytes.as_ptr(),
+                    root_bytes.len(),
+                    vault.as_ptr(),
+                    vault.len(),
+                    12,
+                    list.as_mut_ptr(),
+                    list.len(),
+                    &mut list_len,
+                )
+            },
+            0
+        );
+        let original_entries: serde_json::Value =
+            serde_json::from_slice(&list[..list_len]).unwrap();
+        assert_eq!(original_entries.as_array().unwrap().len(), 1);
+        assert_eq!(original_entries[0]["name"], name);
+        assert_eq!(std::fs::read(root.join(name)).unwrap(), payload);
         let _ = std::fs::remove_dir_all(root);
     }
 

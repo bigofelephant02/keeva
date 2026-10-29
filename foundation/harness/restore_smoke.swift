@@ -60,6 +60,48 @@ private func source(_ host: UInt64, _ encrypted: Data) throws -> UInt64 {
             }
         } == KL_OK)
         let backupName = String(decoding: name[..<nameLength], as: UTF8.self)
+        // A second vault in the same directory must not inherit the first
+        // vault's daily marker, list or name authority.
+        let otherVault = Array("fedcba9876543210".utf8)
+        try check(rootBytes.withUnsafeBufferPointer { root in
+            otherVault.withUnsafeBufferPointer { identity in
+                kl_backup_due(root.baseAddress, root.count, identity.baseAddress, identity.count, 1, now, &due)
+            }
+        } == KL_OK)
+        try check(due == 1)
+        var list = [UInt8](repeating: 0, count: 4096), listLength = 0
+        try check(rootBytes.withUnsafeBufferPointer { root in
+            otherVault.withUnsafeBufferPointer { identity in
+                kl_backup_list(root.baseAddress, root.count, identity.baseAddress, identity.count,
+                               1, &list, list.count, &listLength)
+            }
+        } == KL_OK)
+        let emptyList = try JSONSerialization.jsonObject(with: Data(list[..<listLength])) as? [[String: Any]]
+        try check(emptyList?.isEmpty == true)
+        var otherName = [UInt8](repeating: 0, count: 256), otherLength = 0
+        try check(rootBytes.withUnsafeBufferPointer { root in
+            otherVault.withUnsafeBufferPointer { identity in
+                backupSource.withUnsafeBytes { payload in
+                    kl_backup_create(root.baseAddress, root.count, identity.baseAddress, identity.count,
+                                     1, now, 0, payload.bindMemory(to: UInt8.self).baseAddress,
+                                     payload.count, &otherName, otherName.count, &otherLength)
+                }
+            }
+        } == KL_OK)
+        let originalName = Array(backupName.utf8)
+        try check(rootBytes.withUnsafeBufferPointer { root in
+            otherVault.withUnsafeBufferPointer { identity in
+                originalName.withUnsafeBufferPointer { name in
+                    password.withUnsafeBytes { secret in
+                        kl_backup_verify(root.baseAddress, root.count, identity.baseAddress, identity.count,
+                                         1, name.baseAddress, name.count,
+                                         secret.bindMemory(to: UInt8.self).baseAddress, secret.count,
+                                         &list, list.count, &listLength)
+                    }
+                }
+            }
+        } == KL_INVALID_ARGUMENT)
+        try check(try Data(contentsOf: backups.appendingPathComponent(backupName)) == backupSource)
         let mode = CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : "normal"
         try check(["normal", "different-password", "wrong-password", "corrupt-backup", "read-only-vault"].contains(mode))
         if mode == "corrupt-backup" {
