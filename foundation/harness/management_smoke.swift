@@ -62,6 +62,7 @@ private func groups(_ host: UInt64, _ token: KlSessionToken) throws -> [[String:
         let workspace = try NativeRecoveryWorkspace.open(applicationSupport: root.appendingPathComponent("private"), applicationIdentifier: "dev.keeplune.management-probe")
         let identity = try workspace.sourceIdentity(forVaultAt: root.appendingPathComponent("rust.kdbx"))
         let moving = CommandLine.arguments.count > 3 && CommandLine.arguments[3] == "movement"
+        let withAttachments = CommandLine.arguments.count > 3 && CommandLine.arguments[3] == "attachments"
         let token = try NativeLocalWriteBinding.unlockSource(host: host, source: sourceID, password: p, keyfile: k)
         let binding = try NativeLocalWriteBinding(host: host, token: token, name: "rust.kdbx", sourceID: identity, vaultAccess: access, vault: grant, recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
         let movedEntry = moving ? try entry(host, token) : nil
@@ -78,7 +79,28 @@ private func groups(_ host: UInt64, _ token: KlSessionToken) throws -> [[String:
             ["name":"URL", "value":"https://synthetic.invalid/created", "protected":NSNull()],
             ["name":"Notes", "value":"合成新建\n第二行", "protected":NSNull()],
             ["name":"Synthetic created custom", "value":"SYNTHETIC_CREATED_CUSTOM", "protected":true]]
-        try binding.mutate(try JSONSerialization.data(withJSONObject: ["kind":"create_entry", "group":id, "fields":fields, "tags":["synthetic-new-tag"]]))
+        let creation = try JSONSerialization.data(withJSONObject: ["kind":"create_entry", "group":id, "fields":fields, "tags":["synthetic-new-tag"]])
+        let attachments = [NativeNewAttachment(name: "created.bin", data: Data([9, 0, 253])),
+                           NativeNewAttachment(name: "empty.bin", data: Data())]
+        if withAttachments {
+            do {
+                try binding.createEntry(Data("{\"kind\":\"empty_recycle_bin\"}".utf8), attachments: [])
+                throw Failed.invariant(#line)
+            } catch let failure as NativeCoreFailure {
+                try check(failure.status == KL_INVALID_ARGUMENT)
+            }
+            do {
+                try binding.createEntry(creation, attachments: [attachments[0], attachments[0]])
+                throw Failed.invariant(#line)
+            } catch let failure as NativeCoreFailure {
+                try check(failure.status == KL_CONFLICT)
+            }
+            try check(try binding.state().revision == 1)
+            try binding.createEntry(creation, attachments: attachments)
+            try check(try binding.state().revision == 2)
+        } else {
+            try binding.mutate(creation)
+        }
         try binding.mutate(try JSONSerialization.data(withJSONObject: ["kind":"rename_group", "id":id, "name":"SYNTHETIC_RENAMED_GROUP"]))
         if let movedEntry {
             guard let target = try groups(host, token).first(where: { $0["name"] as? String == "Nested 合成" }), let parent = target["id"] as? String else { throw Failed.invariant(#line) }
@@ -93,6 +115,14 @@ private func groups(_ host: UInt64, _ token: KlSessionToken) throws -> [[String:
         try check(page?["total"] as? Int == (moving ? 2 : 1))
         try check(try Data(contentsOf: root.appendingPathComponent("rust.kdbx")) == original)
         try check(kl_host_lock_all(host) == KL_OK)
+        if withAttachments {
+            do {
+                try binding.createEntry(creation, attachments: attachments)
+                throw Failed.invariant(#line)
+            } catch let failure as NativeCoreFailure {
+                try check([UInt32(KL_INVALID_HANDLE), UInt32(KL_STALE_EPOCH), UInt32(KL_LOCKED)].contains(failure.status))
+            }
+        }
         let freshSource = try source(host, original)
         let (restored, freshToken) = try NativeLocalWriteBinding.restore(host: host, source: freshSource, name: "rust.kdbx", sourceID: identity, password: p, keyfile: k, vaultAccess: access, vault: grant, recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
         try check(try groups(host, freshToken).contains(where: { $0["id"] as? String == id && $0["name"] as? String == "SYNTHETIC_RENAMED_GROUP" }))

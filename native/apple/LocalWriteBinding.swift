@@ -39,6 +39,32 @@ struct NativeRecoveryObservation: Sendable {
     fileprivate let fingerprint: Data
 }
 
+struct NativeNewAttachment: Sendable {
+    let name: String
+    let data: Data
+}
+
+// Keep every Data borrow alive until the synchronous Rust call returns.
+private func withNewAttachments<T>(_ attachments: [NativeNewAttachment],
+                                   _ action: (UnsafePointer<KlNewAttachment>?, Int) throws -> T) throws -> T {
+    var descriptors: [KlNewAttachment] = []
+    func borrow(_ index: Int) throws -> T {
+        if index == attachments.count {
+            return try descriptors.withUnsafeBufferPointer { try action($0.baseAddress, $0.count) }
+        }
+        let name = Array(attachments[index].name.utf8)
+        return try name.withUnsafeBufferPointer { name in
+            try attachments[index].data.withUnsafeBytes { data in
+                descriptors.append(KlNewAttachment(name: name.baseAddress, name_len: name.count,
+                    data: data.bindMemory(to: UInt8.self).baseAddress, data_len: data.count))
+                defer { descriptors.removeLast() }
+                return try borrow(index + 1)
+            }
+        }
+    }
+    return try borrow(0)
+}
+
 struct NativeRecoveryRetirementObservation: Sendable {
     fileprivate let sourceID: Data
     fileprivate let fingerprint: Data
@@ -267,6 +293,20 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
         defer { json.resetBytes(in: 0..<json.count) }
         let code = try recoveryAccess.withDirectory(recovery) { lease in try withLocalDirectoryScope(lease) { scope in
             json.withUnsafeBytes { bytes in kl_local_mutate(owner.host, owner.context, scope, bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count) }
+        } }
+        guard code == KL_OK else { throw NativeCoreFailure(status: code) }
+    }
+    func createEntry(_ input: Data, attachments: [NativeNewAttachment]) throws {
+        guard attachments.count <= 8 else { throw NativeCoreFailure(status: UInt32(KL_RESOURCE_LIMIT)) }
+        var json = input
+        defer { json.resetBytes(in: 0..<json.count) }
+        let code = try recoveryAccess.withDirectory(recovery) { lease in try withLocalDirectoryScope(lease) { scope in
+            try withNewAttachments(attachments) { attachments, count in
+                json.withUnsafeBytes { input in
+                    kl_local_create_with_attachments(owner.host, owner.context, scope,
+                        input.bindMemory(to: UInt8.self).baseAddress, input.count, attachments, count)
+                }
+            }
         } }
         guard code == KL_OK else { throw NativeCoreFailure(status: code) }
     }

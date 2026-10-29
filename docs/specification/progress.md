@@ -2,6 +2,13 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-29：Native/Swift 创建附件与独立重开（C-06k2）
+
+- 新增 `KlNewAttachment` 借用描述符和 `kl_local_create_with_attachments`：只接受有界 create_entry JSON，检查数组/名称/数据长度，沿用原子加密恢复发布与 epoch/authority 撤销；C header 记录指针生命周期、错误与 lock_all 后 session 移除返回 InvalidHandle。Swift 同步借用所有 Data 缓冲区直到调用返回，二进制不经过 Flutter。
+- `python3 scripts/verify_create_attachments.py` 通过 AES-AES 四种凭据：重名附件整体拒绝且 revision 不变；字段/标签/两个附件创建仅增加一次 revision；lock_all 后拒绝旧命令；从加密草稿恢复再保存，KeePassXC 重新认证并独立导出确认六字段、标签、空附件与非空附件精确字节、无初始历史，源文件未变。Swift 6 warnings-as-errors 编译通过。
+- 首轮比较发现 KeePassXC XML 导出对不同二进制复用了 Ref=0，原有引用→摘要映射被新空附件覆盖；新验证先按条目/名称独立导出全部当前附件核对，再移除新增组并重新导出原有条目的比较池，避免引用冲突。该证据覆盖当前附件字节及原有 XML 语义/关系，不新增历史专属二进制字节的独立证明。
+- 本次是 Native/Swift 桥接切片，尚未接通产品 MethodChannel/Flutter 新建附件，无 GUI/App Sandbox 验收；Foundation 全量另在运行。顶层仍为 **27/37 完成、10/37 未完成**。
+
 ## 2026-10-29：创建条目的 Rust 附件候选（C-06k1）
 
 - `VaultMutation::CreateEntry` 可借用附件名称和二进制数据；KDBX 适配器在克隆前校验名称、重名、已有二进制总量与数量资源预算并预付分配，字段/标签/附件在同一候选中生成。新附件使用 Protected 内容，新条目不产生虚假旧版本历史。现有 Native JSON 创建入口仍传空附件，本次未改变 C ABI。

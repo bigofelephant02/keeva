@@ -308,6 +308,23 @@ typedef struct {
     void (*io_denied)(void *context);
 } KlLocalCallbacks;
 typedef struct { int32_t descriptor; uint32_t reserved; KlLocalCallbacks callbacks; } KlLocalScope;
+typedef struct {
+    const uint8_t *name; size_t name_len;
+    const uint8_t *data; size_t data_len;
+} KlNewAttachment;
+/* create_entry JSON follows kl_local_mutate, <=5MiB; only create_entry accepted.
+ * Borrow 0..1024 aligned attachment descriptors and every buffer until return;
+ * no pointer or plaintext output retained. NULL array allowed only at count=0;
+ * names 1..255 UTF8 bytes, unique safe filenames; empty binary allowed, each
+ * binary <=16MiB and aggregate model resource limits apply. No HistoryMaxSize
+ * override. Fields/tags/binaries form one recovery candidate and one revision;
+ * failure publishes none. Existing epoch, authority, lock/shutdown revocation
+ * and KL_INVALID_ARGUMENT/KL_RESOURCE_LIMIT/KL_CONFLICT mappings apply;
+ * a removed session after lock_all returns KL_INVALID_HANDLE.
+ */
+uint32_t kl_local_create_with_attachments(uint64_t host, uint64_t context,
+    KlLocalScope recovery, const uint8_t *input, size_t input_len,
+    const KlNewAttachment *attachments, size_t attachment_count);
 /* phase:0 clean,1 dirty,2 encoding,3 prepared,4 saving,5 conflict,
  * 6 recovery_required,7 uncertain,8 reopen_required. Never display codes in UI.
  * State is metadata only; authority is the observer's exact revocation cookie.
