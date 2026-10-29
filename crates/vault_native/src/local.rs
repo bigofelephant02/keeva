@@ -17,8 +17,8 @@ use std::{
 };
 use vault_application::{
     save::{
-        CommitOutcome, RecoveryDisposition, RecoveryDraft, RecoveryId, RecoveryPublication,
-        RecoveryStore, SavePhase, SaveStatus, SaveTicket,
+        BackupRestoreTicket, CommitOutcome, RecoveryDisposition, RecoveryDraft, RecoveryId,
+        RecoveryPublication, RecoveryStore, SavePhase, SaveStatus, SaveTicket,
     },
     storage::{StorageError, StorageProvider},
 };
@@ -130,6 +130,7 @@ struct Fence {
     thread: std::thread::ThreadId,
     refused: AtomicU32,
     core: Option<(Arc<CoreHost>, SaveTicket)>,
+    restore: Option<(Arc<CoreHost>, BackupRestoreTicket)>,
 }
 // Callbacks borrow a stack owner on the originating synchronous thread only;
 // every invocation checks that thread. No context pointer is retained by Context.
@@ -209,6 +210,13 @@ impl NamespaceFence for Fence {
             host.save_publication(*ticket, || ())
                 .map_err(|_| io::Error::other("revoked"))?;
         }
+        if let Some((host, ticket)) = &self.restore
+            && let Err(error) = host.backup_restore_publication(*ticket, || ())
+        {
+            self.refused
+                .store(Status::from(error) as u32, Ordering::Relaxed);
+            return Err(io::Error::other("restore revoked"));
+        }
         self.check_status(unsafe {
             self.callbacks.check.expect("validated callback")(self.callbacks.context)
         })
@@ -217,6 +225,13 @@ impl NamespaceFence for Fence {
         if let Some((host, ticket)) = &self.core {
             host.save_publication(*ticket, || self.publish_native(operation))
                 .map_err(|_| io::Error::other("revoked"))?
+        } else if let Some((host, ticket)) = &self.restore {
+            host.backup_restore_publication(*ticket, || self.publish_native(operation))
+                .map_err(|error| {
+                    self.refused
+                        .store(Status::from(error) as u32, Ordering::Relaxed);
+                    io::Error::other("restore revoked")
+                })?
         } else {
             self.publish_native(operation)
         }
@@ -247,6 +262,7 @@ unsafe fn scope<'a>(scope: KlLocalScope) -> Result<(BorrowedFd<'a>, Fence), Stat
         thread: std::thread::current().id(),
         refused: AtomicU32::new(0),
         core: None,
+        restore: None,
     };
     fence.check().map_err(|_| Status::StaleEpoch)?;
     Ok((fd, fence))
@@ -1029,6 +1045,40 @@ pub unsafe extern "C" fn kl_local_save(
         }
     })
 }
+struct RestoreOperation {
+    host: Arc<CoreHost>,
+    ticket: BackupRestoreTicket,
+    finished: bool,
+}
+impl RestoreOperation {
+    fn new(c: &Context) -> Result<Self, Status> {
+        Ok(Self {
+            host: c.host.clone(),
+            ticket: c
+                .host
+                .backup_restore_ticket(c.token, c.binding)
+                .map_err(Status::from)?,
+            finished: false,
+        })
+    }
+    fn complete(mut self, result: Result<(), Status>) -> Result<(), Status> {
+        let close = result.is_ok() || matches!(result, Err(Status::CommitUncertain));
+        let finished = self.host.backup_restore_finish(self.ticket, close);
+        self.finished = true;
+        match result {
+            Ok(()) => finished.map_err(|_| Status::CommitUncertain),
+            Err(error) => Err(error),
+        }
+    }
+}
+impl Drop for RestoreOperation {
+    fn drop(&mut self) {
+        if !self.finished {
+            let _ = self.host.backup_restore_finish(self.ticket, false);
+        }
+    }
+}
+
 /// Replace the current vault file with a verified automatic backup. A
 /// pre-restore high-risk snapshot of the current bytes is created first; the
 /// replacement uses the same atomic authorized-directory provider with the
@@ -1052,51 +1102,80 @@ pub unsafe extern "C" fn kl_local_restore_backup(
     password_len: usize,
 ) -> u32 {
     guard(|| {
-        if limit > 100 {
+        if limit == 0 || limit > 100 {
             return Err(Status::InvalidArgument);
         }
         let c = context(host_handle, handle)?;
-        let root = std::str::from_utf8(unsafe { bytes(root, root_len, 4096)? })
-            .map_err(|_| Status::InvalidArgument)?;
-        let vault_id = std::str::from_utf8(unsafe { bytes(vault_id, vault_id_len, 32)? })
-            .map_err(|_| Status::InvalidArgument)?;
-        let name = std::str::from_utf8(unsafe { bytes(name, name_len, 256)? })
-            .map_err(|_| Status::InvalidArgument)?;
-        let password = std::str::from_utf8(unsafe { bytes(password, password_len, 1024)? })
-            .map_err(|_| Status::InvalidArgument)?;
-        let workspace = vault_storage::backup::BackupWorkspace::open(
-            std::path::Path::new(root),
-            vault_id,
-            limit as usize,
-        )
-        .map_err(|_| Status::InvalidArgument)?;
-        let backup = workspace
-            .read_snapshot(name)
-            .map_err(|_| Status::InvalidArgument)?;
-        let verifier = CoreHost::default();
-        let token = verifier
-            .unlock(&KdbxCodec, &backup, password)
-            .map_err(Status::from)?;
-        let _ = verifier.lock(token.handle);
-        let (fd, fence) = unsafe { scope(vault)? };
-        let provider = c.file.bind(fd, &fence).map_err(storage)?;
-        let observed = provider.read_snapshot(&c.name).map_err(storage)?;
-        workspace
-            .create_snapshot(
-                std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .map_err(|_| Status::Internal)?
-                    .as_secs(),
-                vault_application::backup::BackupKind::HighRisk,
-                &observed.bytes,
+        let operation = RestoreOperation::new(&c)?;
+        let result = (|| {
+            let root = std::str::from_utf8(unsafe { bytes(root, root_len, 4096)? })
+                .map_err(|_| Status::InvalidArgument)?;
+            let vault_id = std::str::from_utf8(unsafe { bytes(vault_id, vault_id_len, 32)? })
+                .map_err(|_| Status::InvalidArgument)?;
+            let name = std::str::from_utf8(unsafe { bytes(name, name_len, 256)? })
+                .map_err(|_| Status::InvalidArgument)?;
+            let password = std::str::from_utf8(unsafe { bytes(password, password_len, 1024)? })
+                .map_err(|_| Status::InvalidArgument)?;
+            let workspace = vault_storage::backup::BackupWorkspace::open(
+                std::path::Path::new(root),
+                vault_id,
+                limit as usize,
             )
-            .map_err(|_| Status::RecoveryRequired)?;
-        provider
-            .commit(&c.name, &backup, Some(observed.version))
-            .map_err(storage)?;
-        let _ = c.host.lock_all();
-        Ok(())
+            .map_err(|_| Status::InvalidArgument)?;
+            unsafe { restore_backup(&c, operation.ticket, vault, &workspace, name, password) }
+        })();
+        operation.complete(result)
     })
+}
+unsafe fn restore_backup(
+    c: &Context,
+    ticket: BackupRestoreTicket,
+    vault: KlLocalScope,
+    workspace: &vault_storage::backup::BackupWorkspace<'_>,
+    name: &str,
+    password: &str,
+) -> Result<(), Status> {
+    let backup = workspace.read_snapshot(name).map_err(backup_status)?;
+    let verifier = CoreHost::default();
+    let verification = verifier.unlock(&KdbxCodec, &backup, password);
+    if let Ok(token) = &verification {
+        let _ = verifier.lock(token.handle);
+    }
+    // A KDF result (including an authentication error) must not outlive the
+    // source/session/authority snapshot that requested it.
+    c.host
+        .backup_restore_publication(ticket, || ())
+        .map_err(Status::from)?;
+    verification.map_err(Status::from)?;
+    let (fd, mut fence) = unsafe { scope(vault)? };
+    fence.restore = Some((c.host.clone(), ticket));
+    let provider = c
+        .file
+        .bind(fd, &fence)
+        .map_err(|error| fence.error(storage(error)))?;
+    let observed = provider
+        .read_snapshot(&c.name)
+        .map_err(|error| fence.error(storage(error)))?;
+    c.host
+        .save_check_base(c.binding, &observed)
+        .map_err(Status::from)?;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|_| Status::Internal)?
+        .as_secs();
+    workspace
+        .create_restore_snapshot(now, &observed.bytes, name)
+        .map_err(|error| match error {
+            vault_storage::backup::BackupError::Uncertain => Status::CommitUncertain,
+            _ => Status::RecoveryRequired,
+        })?;
+    provider
+        .commit(&c.name, &backup, Some(observed.version))
+        .map_err(|error| fence.error(storage(error)))?;
+    workspace
+        .complete_restore_rotation(now)
+        .map_err(|_| Status::CommitUncertain)?;
+    Ok(())
 }
 /// # Safety
 /// out is nonaliasing writable state storage, cleared even on failure.

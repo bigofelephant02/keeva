@@ -11,6 +11,16 @@ private final class Scope: DirectoryWriteScopeBackend, @unchecked Sendable {
     func startWrite(_ url: URL) -> Bool { true }
     func stopWrite(_ url: URL) {}
 }
+private final class AfterRestoreAccess: @unchecked Sendable {
+    weak var access: NativeWriteDirectoryAccess?
+    private let mutex = NSLock()
+    private var armed = false
+    func arm() { mutex.lock(); armed = true; mutex.unlock() }
+    func fire() {
+        mutex.lock(); let revoke = armed; armed = false; mutex.unlock()
+        if revoke { access?.revokeAll() }
+    }
+}
 private func source(_ host: UInt64, _ encrypted: Data) throws -> UInt64 {
     var source: UInt64 = 0, version: UInt64 = 0, ticket = KlSourceReadTicket()
     try check(kl_source_create(host, &source) == KL_OK)
@@ -102,8 +112,10 @@ private func source(_ host: UInt64, _ encrypted: Data) throws -> UInt64 {
             }
         } == KL_INVALID_ARGUMENT)
         try check(try Data(contentsOf: backups.appendingPathComponent(backupName)) == backupSource)
-        let mode = CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : "normal"
-        try check(["normal", "different-password", "wrong-password", "corrupt-backup", "read-only-vault"].contains(mode))
+        let rawMode = CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : "normal"
+        let scoped = rawMode.hasPrefix("scoped:")
+        let mode = scoped ? String(rawMode.dropFirst(7)) : rawMode
+        try check(["normal", "different-password", "wrong-password", "corrupt-backup", "read-only-vault", "locked-vault", "externally-modified", "inflight-lock", "inflight-shutdown", "inflight-revoke", "outer-revoked", "single-retention", "single-retention-readonly", "zero-retention"].contains(mode))
         if mode == "corrupt-backup" {
             try Data("not a kdbx".utf8).write(to: backups.appendingPathComponent(backupName))
         } else {
@@ -114,46 +126,75 @@ private func source(_ host: UInt64, _ encrypted: Data) throws -> UInt64 {
         try check(kl_host_create(&host) == KL_OK)
         defer { _ = kl_host_destroy(host) }
         let sourceID = try source(host, current)
-        let access = NativeWriteDirectoryAccess(backend: Scope(root))
+        let afterRestore = AfterRestoreAccess()
+        let access = NativeWriteDirectoryAccess(backend: Scope(root), afterAccess: { afterRestore.fire() })
+        afterRestore.access = access
         defer { access.shutdown() }
         let grant = try access.openBookmark(try DirectoryWriteBookmark.restore(Data("keeplune-directory-write-v1\0restore-synthetic".utf8)))
         try FileManager.default.createDirectory(at: root.appendingPathComponent("private"), withIntermediateDirectories: false)
         let workspace = try NativeRecoveryWorkspace.open(applicationSupport: root.appendingPathComponent("private"), applicationIdentifier: "dev.keeplune.restore-probe")
         let identity = try workspace.sourceIdentity(forVaultAt: root.appendingPathComponent("rust.kdbx"))
         let token = try NativeLocalWriteBinding.unlockSource(host: host, source: sourceID, password: password, keyfile: nil)
-        let binding = try NativeLocalWriteBinding(host: host, token: token, name: "rust.kdbx", sourceID: identity,
+        let backupAccess = NativeWriteDirectoryAccess(backend: Scope(backups))
+        defer { backupAccess.shutdown() }
+        let backupGrant = try backupAccess.openBookmark(DirectoryWriteBookmark.restore(Data("keeplune-directory-write-v1\0restore-backup-synthetic".utf8)))
+        let racing = mode.hasPrefix("inflight-")
+        let binding = racing ? nil : try NativeLocalWriteBinding(host: host, token: token, name: "rust.kdbx", sourceID: identity,
                                                   vaultAccess: access, vault: grant,
                                                   recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
-        if mode == "read-only-vault" {
+        let expectedCurrent = mode == "externally-modified" ? try Data(contentsOf: root.appendingPathComponent("external.kdbx")) : current
+        if mode == "externally-modified" { try expectedCurrent.write(to: root.appendingPathComponent("rust.kdbx")) }
+        if mode == "read-only-vault" || mode == "single-retention-readonly" {
             try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: root.path)
         }
-        var refused = false
+        if mode == "locked-vault" {
+            try check(kl_host_lock_sessions(host) == KL_OK)
+        }
+        if mode == "outer-revoked" { afterRestore.arm() }
+        let retained: UInt32 = mode == "zero-retention" ? 0 : (mode.hasPrefix("single-retention") ? 1 : 12)
+        var refused = false, uncertain = false
         do {
-            try binding.restoreBackup(root: backups.path, vaultID: vaultID, limit: 12,
-                                      name: backupName,
-                                      password: mode == "wrong-password"
-                                        ? Data("wrong-password".utf8)
-                                        : (mode == "different-password" ? backupPassword : password))
+            if racing {
+                let code = try restoreEpochProbe(host: host, token: token, sourceID: identity,
+                    vaultAccess: access, vault: grant, recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery,
+                    backupAccess: backupAccess, backup: backupGrant, root: backups.path, vaultID: vaultID,
+                    name: backupName, password: password, action: mode, scoped: scoped)
+                try check(code == KL_STALE_EPOCH)
+                refused = true
+            } else if scoped {
+                try binding!.restoreBackup(backupAccess: backupAccess, backup: backupGrant,
+                    vaultID: vaultID, limit: retained, name: backupName,
+                    password: mode == "wrong-password" ? Data("wrong-password".utf8) : (mode == "different-password" ? backupPassword : password))
+            } else {
+                try binding!.restoreBackup(root: backups.path, vaultID: vaultID, limit: retained, name: backupName,
+                    password: mode == "wrong-password" ? Data("wrong-password".utf8) : (mode == "different-password" ? backupPassword : password))
+            }
         } catch let failure as NativeCoreFailure {
             try check(failure.status != KL_OK)
             refused = true
+            uncertain = failure.status == KL_COMMIT_UNCERTAIN
         } catch FileAccessFailure.permissionDenied {
-            try check(mode == "read-only-vault")
+            try check(mode == "read-only-vault" || mode == "single-retention-readonly")
             refused = true
         }
+        if mode == "single-retention-readonly" {
+            try check(try Data(contentsOf: backups.appendingPathComponent(backupName)) == backupSource)
+        }
         let files = try FileManager.default.contentsOfDirectory(atPath: backups.path)
-        if mode == "normal" || mode == "different-password" {
-            try check(!refused)
+        if mode == "normal" || mode == "different-password" || mode == "outer-revoked" || mode == "single-retention" {
+            try check(mode == "outer-revoked" ? (refused && uncertain) : !refused)
             try check(try Data(contentsOf: root.appendingPathComponent("rust.kdbx")) == backupSource)
             try check(try Data(contentsOf: root.appendingPathComponent("input.kdbx")) == current)
             var status = KlSessionStatus()
             try check(kl_session_status(host, token.handle, &status) != KL_OK || status.unlocked == 0)
             try check(files.contains { $0.contains("-h-") && $0.hasSuffix(".kdbx") })
-            print("PASS: native backup restore, pre-restore high-risk snapshot, source preservation and lock")
+            print(mode == "outer-revoked"
+                ? "PASS: post-accessor restore uncertainty retained and actual published bytes verified"
+                : "PASS: native backup restore, pre-restore high-risk snapshot, source preservation and lock")
         } else {
             try check(refused)
-            try check(try Data(contentsOf: root.appendingPathComponent("rust.kdbx")) == current)
-            if mode != "read-only-vault" {
+            try check(try Data(contentsOf: root.appendingPathComponent("rust.kdbx")) == expectedCurrent)
+            if mode != "read-only-vault" && mode != "single-retention-readonly" {
                 try check(!files.contains { $0.contains("-h-") && $0.hasSuffix(".kdbx") })
             } else {
                 // The protection snapshot is written before the failing commit.

@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/main.dart';
 import 'package:keeplune/preferences_dialog.dart';
 
+import 'editing_test.dart' show SyntheticCore;
+
 class PreferencesBackend {
   Map<String, dynamic> preferences = {
     'appearance': 'system',
@@ -19,10 +21,13 @@ class PreferencesBackend {
     'backupLimit': 12,
   };
   bool fail = false;
-  bool restoreConflict = false;
+  bool restoreConflict = false, restoreUncertain = false;
+  final SyntheticCore vaultCore = SyntheticCore();
+  bool resetAfterUncertain = false;
+  int restoreCalls = 0;
   String? vaultName;
   int writes = 0, backupReads = 0;
-  Completer<Object?>? pending;
+  Completer<Object?>? pending, pendingVerification;
   Future<Object?> handle(MethodCall call) async {
     switch (call.method) {
       case 'preferences':
@@ -46,14 +51,24 @@ class PreferencesBackend {
         preferences = value;
         return preferences;
       case 'open':
+        if (resetAfterUncertain)
+          expect((call.arguments as Map)['selection'], isNull);
         return vaultName == null
             ? null
-            : {'name': vaultName, 'selection': 'synthetic-branding-source'};
+            : {'name': vaultName, 'selection': vaultCore.expectedSource};
       case 'selectKeyfile':
         return '${List.filled(30, '合成').join()}.keyx';
       case 'backupVerify':
+        if (pendingVerification != null) return pendingVerification!.future;
         return jsonEncode({'name': 'Synthetic backup', 'total': 2});
       case 'backupRestore':
+        restoreCalls++;
+        if (restoreUncertain) {
+          resetAfterUncertain = true;
+          vaultCore.snapshotUnlocked = false;
+          await native('sessionRevoked');
+          throw PlatformException(code: 'core_15');
+        }
         if (restoreConflict) {
           throw PlatformException(code: 'core_10', message: '文件状态已改变');
         }
@@ -81,7 +96,7 @@ class PreferencesBackend {
       case 'recentVaults':
         return [];
       default:
-        return null;
+        return vaultCore.handle(call);
     }
   }
 }
@@ -111,6 +126,33 @@ Future<void> choose(WidgetTester tester, String key, String text) async {
   await tester.tap(find.byKey(Key(key)));
   await tester.pumpAndSettle();
   await tester.tap(find.text(text).last);
+  await tester.pumpAndSettle();
+}
+
+Future<void> unlockForBackup(
+  WidgetTester tester,
+  PreferencesBackend backend,
+) async {
+  backend.vaultName = 'synthetic.kdbx';
+  await tester.tap(find.byKey(const Key('open')));
+  await tester.pumpAndSettle();
+  await tester.enterText(find.byKey(const Key('password')), 'synthetic-only');
+  await tester.tap(find.byKey(const Key('unlock')));
+  await tester.pumpAndSettle();
+}
+
+Future<void> confirmBackupRestore(WidgetTester tester) async {
+  unawaited(native('backupListRequested'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.textContaining('每日自动'));
+  await tester.pumpAndSettle();
+  await tester.enterText(
+    find.byKey(const Key('backup-password')),
+    'synthetic-backup-password',
+  );
+  await tester.tap(find.byKey(const Key('backup-verify')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const Key('backup-restore')));
   await tester.pumpAndSettle();
 }
 
@@ -375,11 +417,86 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets(
+    'uncertain restore clears old projections and permits a fresh open',
+    (tester) async {
+      final backend = PreferencesBackend()..restoreUncertain = true;
+      await setup(tester, backend);
+      await unlockForBackup(tester, backend);
+      await tester.tap(find.text('Synthetic title'));
+      await tester.pumpAndSettle();
+      await confirmBackupRestore(tester);
+      await tester.tap(find.byKey(const Key('backup-restore-confirm')));
+      await tester.pumpAndSettle();
+      expect(find.text('恢复结果需要确认'), findsOneWidget);
+      expect(find.textContaining('文件可能已恢复'), findsOneWidget);
+      expect(find.text('Synthetic title'), findsNothing);
+      expect(find.byKey(const Key('unlock')), findsNothing);
+      expect(backend.restoreCalls, 1);
+      await tester.tap(find.text('关闭').last);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('open')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('open')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('password')), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  for (final event in ['locked', 'sessionRevoked'])
+    testWidgets(
+      'a verification completed after $event cannot reopen backup details',
+      (tester) async {
+        final backend = PreferencesBackend()
+          ..pendingVerification = Completer<Object?>();
+        await setup(tester, backend);
+        await unlockForBackup(tester, backend);
+        unawaited(native('backupListRequested'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.textContaining('每日自动'));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('backup-password')),
+          'synthetic-backup-password',
+        );
+        await tester.tap(find.byKey(const Key('backup-verify')));
+        await tester.pumpAndSettle();
+        await native(event);
+        await tester.pumpAndSettle();
+        backend.pendingVerification!.complete(
+          jsonEncode({'name': 'Synthetic backup', 'total': 2}),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('backup-list-dialog')), findsNothing);
+        expect(find.byKey(const Key('backup-verify-result')), findsNothing);
+        expect(backend.restoreCalls, 0);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+
+  testWidgets('locking the vault retires a pending restore confirmation', (
+    tester,
+  ) async {
+    final backend = PreferencesBackend();
+    await setup(tester, backend);
+    await unlockForBackup(tester, backend);
+    await confirmBackupRestore(tester);
+    await native('locked');
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const Key('backup-restore-confirm-dialog')),
+      findsNothing,
+    );
+    expect(backend.restoreCalls, 0);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('restoring a backup confirms and reopens the restored vault', (
     tester,
   ) async {
     final backend = PreferencesBackend();
     await setup(tester, backend);
+    await unlockForBackup(tester, backend);
     unawaited(native('backupListRequested'));
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('每日自动'));
@@ -409,6 +526,7 @@ void main() {
     (tester) async {
       final backend = PreferencesBackend()..restoreConflict = true;
       await setup(tester, backend);
+      await unlockForBackup(tester, backend);
       unawaited(native('backupListRequested'));
       await tester.pumpAndSettle();
       await tester.tap(find.textContaining('每日自动'));

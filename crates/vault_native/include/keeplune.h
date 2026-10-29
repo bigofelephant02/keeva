@@ -323,7 +323,7 @@ typedef struct { int32_t descriptor; uint32_t reserved; KlLocalCallbacks callbac
  * Scope refusal maps to STALE_EPOCH, IO to STORAGE_UNAVAILABLE, corrupt index to
  * INVALID_DATABASE; index publication/sync uncertainty remains COMMIT_UNCERTAIN
  * even when authority is subsequently revoked. No original vault write/restore
- * is exposed by these calls.
+ * is exposed by these calls. Snapshot creation requires retention 1..100.
  * Callers must not blindly retry uncertain IO: a valid encrypted orphan may be
  * left before index publication; inspect the fresh index before another create.
  */
@@ -338,6 +338,28 @@ uint32_t kl_backup_scope_verify(KlLocalScope directory, const uint8_t *vault_id,
     size_t vault_id_len, uint32_t limit, const uint8_t *name, size_t name_len,
     const uint8_t *password, size_t password_len, uint8_t *buffer, size_t capacity, size_t *out_len);
 
+/* Explicit authenticated backup replacement. Native borrows BOTH the original
+ * vault write grant and backup-directory grant throughout this synchronous call.
+ * Core exclusively reserves a clean binding (existing preparation phase) before
+ * backup IO/KDF, capturing revision/source epoch/generation/authority. It blocks
+ * edits and concurrent saves until cancellation/completion. Each original
+ * namespace action rechecks under Core then Native locks. A retired worker
+ * cannot close a subsequently opened session. Lock/shutdown/revoke/reauthorize
+ * or source replacement retire the old operation. Unknown
+ * external original changes conflict; original is replaced only after a durable
+ * pre-restore encrypted snapshot. The selected backup is pinned until original
+ * replacement completes, including at retention 1; failed restore keeps it
+ * retryable alongside its protection point. Success then applies retention and
+ * closes old Core sessions/sources atomically while the operation is current.
+ * Never hold Core's mutex during KDF or bulk file IO. COMMIT_UNCERTAIN dominates
+ * subsequent failures after possible publication; Native outer scope failure
+ * after success must retain that uncertainty. No new write eligibility is granted.
+ * Private kl_local_restore_backup uses the same business publication gate.
+ */
+uint32_t kl_local_restore_backup_scope(uint64_t host, uint64_t context,
+    KlLocalScope vault, KlLocalScope backups, const uint8_t *vault_id,
+    size_t vault_id_len, uint32_t limit, const uint8_t *name, size_t name_len,
+    const uint8_t *password, size_t password_len);
 typedef struct {
     const uint8_t *name; size_t name_len;
     const uint8_t *data; size_t data_len;

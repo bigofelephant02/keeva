@@ -41,6 +41,7 @@ def main() -> None:
         run("cargo", "test", "-p", "vault_storage", "--features", "authorized-storage", "--locked")
         run("cargo", "test", "-p", "vault_storage", "--features", "copy-upgrade", "--locked")
         run("cargo", "test", "-p", "vault_storage", "--features", "recovery-store", "--locked")
+        run("cargo", "test", "-p", "vault_storage", "--features", "backup-store", "--locked")
         run("cargo", "clippy", "-p", "vault_storage", "--features", "recovery-store", "--all-targets", "--locked", "--", "-D", "warnings")
         run("cargo", "clippy", "-p", "vault_storage", "--features", "authorized-storage", "--all-targets", "--locked", "--", "-D", "warnings")
         run("cargo", "test", "-p", "vault_kdbx", "--features", "dev-fixtures", "--locked")
@@ -72,6 +73,8 @@ def main() -> None:
     print("PASS: Native product archive excludes development transaction bridge", flush=True)
     run("python3", "scripts/verify_local_product.py")
     run("python3", "scripts/verify_scoped_backup.py")
+    run("python3", "scripts/verify_restore.py")
+    run("python3", "scripts/verify_restore.py", "--transport", "scoped")
     with tempfile.TemporaryDirectory(prefix="keeplune-foundation-") as tmp:
         work = Path(tmp)
         fixture = work / "synthetic.kdbx"

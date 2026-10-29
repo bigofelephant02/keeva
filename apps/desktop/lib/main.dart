@@ -300,6 +300,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   bool creatingVault = false;
   String? reportedInterfaceState;
   BuildContext? editorContext;
+  final Set<Route<dynamic>> backupDialogs = {};
   List<EntryDraftField> workspaceFields = [];
   DraftAttachmentsController get draftAttachmentsController =>
       ref.read(draftAttachmentsProvider.notifier);
@@ -972,15 +973,20 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
 
   Future<void> showBackupList() async {
     if (busy || editing || leaving) return;
-    final started = operation;
+    final started = operation, selection = sourceSelection;
+    final session = token;
     setState(() => editing = true);
     try {
       final raw = await coreChannel.invokeMethod<String>('backupList');
-      if (!mounted || started != operation) return;
+      if (!mounted ||
+          started != operation ||
+          selection != sourceSelection ||
+          !identical(session, token))
+        return;
       final items = raw == null
           ? <Map<String, dynamic>>[]
           : (jsonDecode(raw) as List).cast<Map<String, dynamic>>();
-      await showDialog<void>(
+      await showBackupDialog<void>(
         context: context,
         builder: (dialog) => AlertDialog(
           key: const Key('backup-list-dialog'),
@@ -1021,7 +1027,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         ),
       );
     } on PlatformException catch (e) {
-      if (mounted) setState(() => failure(e));
+      if (mounted &&
+          started == operation &&
+          selection == sourceSelection &&
+          identical(session, token))
+        setState(() => failure(e));
     } finally {
       if (mounted && started == operation) setState(() => editing = false);
     }
@@ -1035,9 +1045,38 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     return '$bytes 字节';
   }
 
+  Future<T?> showBackupDialog<T>({
+    required BuildContext context,
+    required WidgetBuilder builder,
+  }) async {
+    Route<dynamic>? tracked;
+    try {
+      return await showDialog<T>(
+        context: context,
+        builder: (dialog) {
+          tracked = ModalRoute.of(dialog);
+          if (tracked != null) backupDialogs.add(tracked!);
+          return builder(dialog);
+        },
+      );
+    } finally {
+      backupDialogs.remove(tracked);
+    }
+  }
+
+  void dismissBackupDialogs() {
+    final routes = backupDialogs.toList().reversed;
+    backupDialogs.clear();
+    for (final route in routes) {
+      if (route.isActive) route.navigator?.removeRoute(route);
+    }
+  }
+
   Future<void> verifyBackup(Map<String, dynamic> item) async {
+    final request = operation, selection = sourceSelection;
+    final session = token;
     final controller = TextEditingController();
-    final password = await showDialog<String>(
+    final password = await showBackupDialog<String>(
       context: context,
       builder: (dialog) => AlertDialog(
         key: const Key('backup-password-dialog'),
@@ -1073,15 +1112,25 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       ),
     );
     Future<void>.delayed(const Duration(milliseconds: 400), controller.dispose);
-    if (!mounted || password == null) return;
+    if (!mounted ||
+        password == null ||
+        request != operation ||
+        selection != sourceSelection ||
+        !identical(session, token))
+      return;
     try {
       final raw = await coreChannel.invokeMethod<String>('backupVerify', {
         'name': item['name'],
         'password': password,
       });
-      if (!mounted || raw == null) return;
+      if (!mounted ||
+          raw == null ||
+          request != operation ||
+          selection != sourceSelection ||
+          !identical(session, token))
+        return;
       final value = jsonDecode(raw) as Map<String, dynamic>;
-      final restore = await showDialog<bool>(
+      final restore = await showBackupDialog<bool>(
         context: context,
         builder: (dialog) => AlertDialog(
           key: const Key('backup-verify-result'),
@@ -1105,8 +1154,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       );
       if (restore == true && mounted) await restoreBackup(item, password);
     } on PlatformException catch (e) {
-      if (!mounted) return;
-      await showDialog<void>(
+      if (!mounted ||
+          request != operation ||
+          selection != sourceSelection ||
+          !identical(session, token))
+        return;
+      await showBackupDialog<void>(
         context: context,
         builder: (dialog) => AlertDialog(
           title: const Text('无法校验备份'),
@@ -1128,7 +1181,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           .showSnackBar(const SnackBar(content: Text('请先保存或放弃当前修改，再恢复备份')));
       return;
     }
-    final confirmed = await showDialog<bool>(
+    final request = operation, selection = sourceSelection;
+    final confirmed = await showBackupDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
         key: const Key('backup-restore-confirm-dialog'),
@@ -1149,13 +1203,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         ],
       ),
     );
-    if (confirmed != true || !mounted) return;
+    if (confirmed != true ||
+        !mounted ||
+        request != operation ||
+        sourceSelection != selection ||
+        token == null)
+      return;
     try {
       final result = await coreChannel.invokeMapMethod<String, dynamic>(
         'backupRestore',
         {'name': item['name'], 'password': password},
       );
-      if (!mounted || result?['name'] == null) return;
+      if (!mounted || request != operation || result?['name'] == null) return;
+      dismissBackupDialogs();
       setState(() {
         clearView();
         name = result?['name'] as String?;
@@ -1167,17 +1227,36 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('备份已恢复，请使用该备份密码解锁')));
     } on PlatformException catch (e) {
-      if (!mounted) return;
+      if (!mounted || request != operation) return;
+      final uncertain = e.code == 'core_15';
+      if (!uncertain && (token == null || sourceSelection != selection)) return;
+      if (uncertain) {
+        dismissBackupDialogs();
+        setState(() {
+          clearView();
+          name = null;
+          sourceSelection = null;
+          busy = false;
+        });
+      }
       final changed = e.code == 'core_10';
-      await showDialog<void>(
+      await showBackupDialog<void>(
         context: context,
         builder: (dialog) => AlertDialog(
           key: const Key('backup-restore-error'),
-          title: Text(changed ? '密码库文件已改变' : '无法恢复备份'),
+          title: Text(
+            uncertain
+                ? '恢复结果需要确认'
+                : changed
+                ? '密码库文件已改变'
+                : '无法恢复备份',
+          ),
           content: Text(
-            changed
+            uncertain
+                ? '文件可能已恢复，已关闭密码库。请重新打开并核对内容。'
+                : changed
                 ? '当前密码库在恢复前被其他程序修改，未执行替换。请重新打开并确认当前文件后再恢复。'
-                : e.message ?? '备份写入失败，当前密码库未被替换',
+                : e.message ?? '无法完成恢复，请检查备份位置与文件权限后重试',
           ),
           actions: [
             TextButton(
@@ -2775,6 +2854,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   void dismissEditor() {
+    dismissBackupDialogs();
     retireWorkspace();
     for (final controller in structureControllers) {
       controller.clear();

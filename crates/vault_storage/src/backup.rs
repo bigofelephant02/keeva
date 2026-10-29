@@ -175,10 +175,44 @@ impl<'a> BackupWorkspace<'a> {
         kind: BackupKind,
         bytes: &[u8],
     ) -> Result<BackupDescriptor, BackupError> {
-        if kind == BackupKind::Manual || bytes.is_empty() || bytes.len() > MAX_BACKUP_BYTES {
+        self.create_snapshot_preserving(now, kind, bytes, None)
+    }
+    /// Pin the explicitly selected restore input until original replacement has
+    /// completed. A failed restore must remain retryable even with limit=1.
+    pub fn create_restore_snapshot(
+        &self,
+        now: u64,
+        bytes: &[u8],
+        selected: &str,
+    ) -> Result<BackupDescriptor, BackupError> {
+        self.validate_name(selected)?;
+        self.create_snapshot_preserving(now, BackupKind::HighRisk, bytes, Some(selected))
+    }
+    fn create_snapshot_preserving(
+        &self,
+        now: u64,
+        kind: BackupKind,
+        bytes: &[u8],
+        selected: Option<&str>,
+    ) -> Result<BackupDescriptor, BackupError> {
+        if self.limit == 0
+            || kind == BackupKind::Manual
+            || bytes.is_empty()
+            || bytes.len() > MAX_BACKUP_BYTES
+        {
             return Err(BackupError::ResourceLimit);
         }
         let mut index = self.load_index()?;
+        let protected = selected
+            .map(|name| {
+                index
+                    .entries()
+                    .iter()
+                    .find(|entry| entry.file_name().is_ok_and(|candidate| candidate == name))
+                    .cloned()
+                    .ok_or(BackupError::Invalid)
+            })
+            .transpose()?;
         let sequence = index
             .entries()
             .iter()
@@ -198,7 +232,17 @@ impl<'a> BackupWorkspace<'a> {
         index
             .add(descriptor.clone())
             .map_err(|_| BackupError::Invalid)?;
-        let removed = index.prune(now);
+        let mut removed = index.prune(now);
+        if let Some(protected) = protected
+            && removed
+                .iter()
+                .any(|entry| entry.sequence == protected.sequence)
+        {
+            index
+                .add(protected.clone())
+                .map_err(|_| BackupError::Invalid)?;
+            removed.retain(|entry| entry.sequence != protected.sequence);
+        }
         self.save_index(&index)?;
         for entry in removed {
             if let Ok(name) = entry.file_name() {
@@ -206,6 +250,20 @@ impl<'a> BackupWorkspace<'a> {
             }
         }
         Ok(descriptor)
+    }
+
+    /// Only after the selected bytes are durably present in the original file.
+    /// Failure keeps both the selected input and pre-restore protection point.
+    pub fn complete_restore_rotation(&self, now: u64) -> Result<(), BackupError> {
+        let mut index = self.load_index()?;
+        let removed = index.prune(now);
+        self.save_index(&index)?;
+        for entry in removed {
+            if let Ok(name) = entry.file_name() {
+                let _ = self.root.remove(&name);
+            }
+        }
+        Ok(())
     }
 
     /// True when no automatic/high-risk backup has been recorded for the UTC
@@ -253,12 +311,11 @@ impl<'a> BackupWorkspace<'a> {
     fn save_index(&self, index: &BackupIndex) -> Result<(), BackupError> {
         let bytes = index.encode().map_err(|_| BackupError::ResourceLimit)?;
         let target = self.index_name();
-        let temporary = format!("{target}.tmp");
-        match self.root.remove(&temporary) {
-            Ok(()) => {}
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-            Err(_) => return Err(BackupError::Io),
-        }
+        // Never remove a pre-existing filename in a selected directory. A
+        // process/operation-specific create_new temporary either succeeds or
+        // leaves the unknown existing object untouched.
+        let nonce = vault_application::allocate_handle().map_err(|_| BackupError::ResourceLimit)?;
+        let temporary = format!("{target}.{}-{nonce}.tmp", std::process::id());
         self.root
             .write_new(&temporary, &bytes)
             .map_err(|_| BackupError::Io)?;
@@ -518,6 +575,65 @@ mod tests {
             .revoke_after_publication
             .store(false, Ordering::SeqCst);
         grant.revoked.store(false, Ordering::SeqCst);
+        assert_eq!(backup.load_index().unwrap().entries().len(), 1);
+    }
+
+    #[test]
+    fn restore_keeps_the_selected_input_retryable_with_one_retained_backup() {
+        let directory = tempfile::tempdir().unwrap();
+        fs::set_permissions(directory.path(), fs::Permissions::from_mode(0o700)).unwrap();
+        let backup = BackupWorkspace::open(directory.path(), "0123456789abcdef", 1).unwrap();
+        let selected = backup
+            .create_snapshot(1, BackupKind::Automatic, b"selected")
+            .unwrap()
+            .file_name()
+            .unwrap();
+        let protection = backup
+            .create_restore_snapshot(2, b"current-original", &selected)
+            .unwrap()
+            .file_name()
+            .unwrap();
+        assert_eq!(backup.read_snapshot(&selected).unwrap(), b"selected");
+        assert_eq!(
+            backup.read_snapshot(&protection).unwrap(),
+            b"current-original"
+        );
+        let reopened = BackupWorkspace::open(directory.path(), "0123456789abcdef", 1).unwrap();
+        assert_eq!(reopened.load_index().unwrap().entries().len(), 2);
+        // Simulate successful original publication; only then apply rotation.
+        reopened.complete_restore_rotation(2).unwrap();
+        assert_eq!(reopened.load_index().unwrap().entries().len(), 1);
+        assert_eq!(
+            reopened.read_snapshot(&protection).unwrap(),
+            b"current-original"
+        );
+    }
+
+    #[test]
+    fn zero_retention_cannot_report_a_durable_snapshot() {
+        let directory = tempfile::tempdir().unwrap();
+        fs::set_permissions(directory.path(), fs::Permissions::from_mode(0o700)).unwrap();
+        let backup = BackupWorkspace::open(directory.path(), "0123456789abcdef", 0).unwrap();
+        assert!(
+            backup
+                .create_snapshot(1, BackupKind::Automatic, b"refused")
+                .is_err()
+        );
+        assert!(backup.load_index().unwrap().entries().is_empty());
+        assert_eq!(fs::read_dir(directory.path()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn an_unknown_legacy_temporary_is_not_removed_when_publishing_an_index() {
+        let (directory, backup) = workspace();
+        let unknown = directory
+            .path()
+            .join(format!("{}.tmp", backup.index_name()));
+        fs::write(&unknown, b"unrelated-user-file").unwrap();
+        backup
+            .create_snapshot(1, BackupKind::Automatic, b"encrypted")
+            .unwrap();
+        assert_eq!(fs::read(&unknown).unwrap(), b"unrelated-user-file");
         assert_eq!(backup.load_index().unwrap().entries().len(), 1);
     }
 

@@ -125,7 +125,7 @@ pub unsafe extern "C" fn kl_backup_scope_create(
         if buffer.is_null() || capacity < 256 {
             return Err(Status::BufferTooSmall);
         }
-        if limit > 100 || high_risk > 1 {
+        if limit == 0 || limit > 100 || high_risk > 1 {
             return Err(Status::InvalidArgument);
         }
         let vault = unsafe { text(vault_id, vault_id_len, 32)? };
@@ -204,6 +204,46 @@ pub unsafe extern "C" fn kl_backup_scope_verify(
             })
         }
         .map_err(|error| fence.error(error))
+    })
+}
+
+/// # Safety
+/// Both complete directory scopes, names and credentials remain borrowed for
+/// the synchronous call. No paths, handles, pointers or plaintext are retained.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_local_restore_backup_scope(
+    host_handle: u64,
+    handle: u64,
+    vault: KlLocalScope,
+    backups: KlLocalScope,
+    vault_id: *const u8,
+    vault_id_len: usize,
+    limit: u32,
+    name: *const u8,
+    name_len: usize,
+    password: *const u8,
+    password_len: usize,
+) -> u32 {
+    guard(|| {
+        if limit == 0 || limit > 100 {
+            return Err(Status::InvalidArgument);
+        }
+        let c = context(host_handle, handle)?;
+        let operation = RestoreOperation::new(&c)?;
+        let result = (|| {
+            let vault_id = unsafe { text(vault_id, vault_id_len, 32)? };
+            let name = unsafe { text(name, name_len, 256)? };
+            let password = unsafe { text(password, password_len, 1024)? };
+            let (fd, mut fence) = unsafe { scope(backups)? };
+            fence.restore = Some((c.host.clone(), operation.ticket));
+            (|| {
+                let workspace =
+                    BackupWorkspace::bind(fd, &fence, vault_id, limit as usize).map_err(status)?;
+                unsafe { restore_backup(&c, operation.ticket, vault, &workspace, name, password) }
+            })()
+            .map_err(|error| fence.error(error))
+        })();
+        operation.complete(result)
     })
 }
 

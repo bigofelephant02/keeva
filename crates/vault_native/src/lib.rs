@@ -339,7 +339,7 @@ pub unsafe extern "C" fn kl_backup_create(
     out_len: *mut usize,
 ) -> u32 {
     guard(|| unsafe {
-        if high_risk > 1 || limit > 100 {
+        if high_risk > 1 || limit == 0 || limit > 100 {
             return Err(Status::InvalidArgument);
         }
         let root = std::str::from_utf8(bytes(root, root_len, 4096)?)

@@ -63,6 +63,137 @@ fn setup() -> (CoreHost, SessionToken, u64) {
     (host, token, id)
 }
 #[test]
+fn backup_restore_ticket_requires_clean_state_and_rejects_a_later_edit() {
+    let (host, token, id) = setup();
+    let ticket = host.backup_restore_ticket(token, id).unwrap();
+    assert_eq!(host.backup_restore_publication(ticket, || 7).unwrap(), 7);
+    assert_eq!(
+        host.edit_title(token, id, "entry", "new"),
+        Err(CoreError::Conflict)
+    );
+    assert!(host.backup_restore_ticket(token, id).is_err());
+    host.backup_restore_finish(ticket, false).unwrap();
+    host.edit_title(token, id, "entry", "new").unwrap();
+    let called = std::cell::Cell::new(false);
+    assert!(
+        host.backup_restore_publication(ticket, || called.set(true))
+            .is_err()
+    );
+    assert!(!called.get());
+    assert!(matches!(
+        host.backup_restore_ticket(token, id),
+        Err(CoreError::Conflict)
+    ));
+}
+
+#[test]
+fn backup_restore_old_authority_is_not_revived_by_reauthorization() {
+    let (host, token, id) = setup();
+    let old = host.backup_restore_ticket(token, id).unwrap();
+    host.save_revoke_authority(id, host.save_status(id).unwrap().authority)
+        .unwrap();
+    assert!(host.backup_restore_publication(old, || ()).is_err());
+    host.save_reauthorize(
+        id,
+        token,
+        &EncryptedSnapshot {
+            bytes: b"old".to_vec(),
+            version: StorageVersion(101),
+        },
+    )
+    .unwrap();
+    assert!(host.backup_restore_publication(old, || ()).is_err());
+    let fresh = host.backup_restore_ticket(token, id).unwrap();
+    assert!(host.backup_restore_publication(fresh, || ()).is_ok());
+    let (other, _, _) = setup();
+    assert!(other.backup_restore_publication(fresh, || ()).is_err());
+}
+
+#[test]
+fn backup_restore_source_refresh_or_revoke_retires_the_old_ticket() {
+    for refresh in [false, true] {
+        let (host, source, token, id) = source_setup();
+        let ticket = host.backup_restore_ticket(token, id).unwrap();
+        if refresh {
+            let reading = host.source_read_begin(source).unwrap();
+            assert!(host.backup_restore_publication(ticket, || ()).is_err());
+            host.source_read_publish(reading, b"new-source").unwrap();
+        } else {
+            host.source_revoke(source).unwrap();
+        }
+        assert!(host.backup_restore_publication(ticket, || ()).is_err());
+    }
+}
+
+#[test]
+fn backup_restore_late_completion_never_locks_a_new_session() {
+    let (host, token, id) = setup();
+    let ticket = host.backup_restore_ticket(token, id).unwrap();
+    host.lock_all().unwrap();
+    let fresh = host.unlock(&Codec, b"fresh", "synthetic").unwrap();
+    assert!(host.backup_restore_finish(ticket, true).is_err());
+    assert!(host.status(fresh.handle).unwrap().unlocked);
+    assert_eq!(
+        host.page(fresh, 0, 1).unwrap().entries[0].title.as_deref(),
+        Some("fresh")
+    );
+}
+
+#[test]
+fn backup_restore_success_closes_old_sessions_but_cancel_keeps_the_model() {
+    let (host, token, id) = setup();
+    let cancelled = host.backup_restore_ticket(token, id).unwrap();
+    host.backup_restore_finish(cancelled, false).unwrap();
+    assert!(host.status(token.handle).unwrap().unlocked);
+    assert_eq!(host.save_status(id).unwrap().phase, SavePhase::Clean);
+    let successful = host.backup_restore_ticket(token, id).unwrap();
+    host.backup_restore_finish(successful, true).unwrap();
+    assert!(host.page(token, 0, 1).is_err());
+    assert!(host.backup_restore_publication(successful, || ()).is_err());
+}
+
+#[test]
+fn backup_restore_inflight_work_is_revoked_without_holding_core_during_the_wait() {
+    use std::sync::{
+        Arc, Barrier,
+        atomic::{AtomicBool, Ordering},
+    };
+    for mode in 0..3 {
+        let (host, token, id) = setup();
+        let host = Arc::new(host);
+        let ticket = host.backup_restore_ticket(token, id).unwrap();
+        let entered = Arc::new(Barrier::new(2));
+        let resume = Arc::new(Barrier::new(2));
+        let called = Arc::new(AtomicBool::new(false));
+        let worker = {
+            let host = host.clone();
+            let entered = entered.clone();
+            let resume = resume.clone();
+            let called = called.clone();
+            std::thread::spawn(move || {
+                entered.wait();
+                resume.wait();
+                host.backup_restore_publication(ticket, || called.store(true, Ordering::SeqCst))
+                    .is_err()
+            })
+        };
+        entered.wait();
+        match mode {
+            0 => {
+                host.lock(token.handle).unwrap();
+            }
+            1 => host.shutdown(),
+            _ => host
+                .save_revoke_authority(id, host.save_status(id).unwrap().authority)
+                .unwrap(),
+        }
+        resume.wait();
+        assert!(worker.join().unwrap());
+        assert!(!called.load(Ordering::SeqCst));
+    }
+}
+
+#[test]
 fn edit_encode_save_and_revision_are_owned_by_core() {
     let (host, token, id) = setup();
     assert_eq!(host.save_status(id).unwrap().phase, SavePhase::Clean);

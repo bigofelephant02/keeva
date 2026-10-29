@@ -5,6 +5,17 @@
 
 
 
+## 2026-10-30：备份恢复生命周期修复（F-03k）
+
+- 旧 084072d 的合成回归证实：Core 会话锁定后调用恢复仍替换原文件。新增 Core 独占恢复 ticket，绑定会话、generation、source epoch、authority、revision 与 attempt；KDF/IO 不持 Core 锁，目录发布在 Core→Native 锁序下复核。lock/shutdown/revoke/source refresh 撤销旧 ticket，旧 worker 不得关闭后来打开的会话。
+- 私有与新增 scoped restore 共用业务门禁；Swift 外层授权在 Rust 成功后失败保留 COMMIT_UNCERTAIN；Rust 不确定结果与恢复后重开失败关闭旧投影，提示重新打开核对。修复 CoreBridge 在异步任务开始前清空捕获密码 Data 的生命周期错误，当前 Release 实机已完成编辑保存→校验备份→恢复→重开认证，密码框为空；异步密码修复已实际生效，但草稿交互故障使完整恢复闭环仍未通过。
+- 份数为 1 时恢复前快照暂时保留所选输入，成功替换后才轮换；失败保持可重试。禁止份数 0 绕过保护快照；索引使用 create_new 唯一临时名，不删除未知旧 .tmp。
+- 当前定向证据：Core local-write 96 项、backup-store 17 项通过；私有和授权目录各 14 场景通过，成功和外层撤销后已发布的结果经 KeePassXC 重开；授权目录 harness 为合成 backend，不能替代真实 Sandbox。界面锁定撤销全部备份弹窗、迟到校验不再打开详情、恢复不确定后可重新选择文件；相关 17 项测试通过。analyze 无问题。Flutter 全套333项和 analyze 通过，当前 Release 构建/部署目标/签名检查通过；全量 Foundation 仍运行于 target/f03-restore-foundation-final.log（exec session 52703，后续先查询此进程终态，不重复启动）。
+- 新识别的后续验证：已有 AlreadySaved 加密草稿在主动恢复旧版本后，是否重新表现为 Unsaved；当前 Release GUI 已复现恢复后再次提示“发现未保存的修改”；取消并保留加密草稿现场，未选择恢复或丢弃。KeePassXC 独立重开与 SHA-256 证明磁盘已恢复原版本。须加入合成回归再决定精确退役策略，不能默默删除草稿。见 backup-restore-lifecycle-evidence.json。
+- 隔离与 build Release 均确认进程已停止、注销注册并移入废纸篓；合成库与恢复草稿现场保留，正式应用及真实库未触碰。
+- workspace all-targets/all-features Clippy -D warnings 通过；当前 Foundation 已进入 Swift harness，尚未声称整轮通过。F-03k只关闭上述生命周期修复切片，F-03l草稿故障仍开。
+- 固定顶层 **28/37 完成、9/37 未完成**。本次未关闭顶层项。
+
 ## 2026-10-30：授权目录备份存储/ABI 基础（F-03j）
 
 - 为外部位置建立真实目录权限边界：BackupWorkspace 私有路径也固定为自有 FD，外部目录借用 Native FD/fence；openat/statat NOFOLLOW/NONBLOCK，发布与清理走 sealed syscall。路径替换不重定向，撤销不继续读写，管道/非目录拒绝。索引发布/同步不确定和发布后撤销保持 COMMIT_UNCERTAIN；已索引旧备份不提前删除。

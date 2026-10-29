@@ -72,6 +72,86 @@ impl CoreHost {
         state.changed()?;
         Ok(id)
     }
+    /// Reserve a clean binding exclusively while authentication and IO execute
+    /// outside Core's mutex. Encoding is the existing exclusive preparation
+    /// phase; no normal save attempt/candidate or model edit is accepted here.
+    pub fn backup_restore_ticket(
+        &self,
+        token: SessionToken,
+        id: u64,
+    ) -> Result<BackupRestoreTicket, CoreError> {
+        let mut state = self.state()?;
+        let b = binding(&state, id, token)?;
+        if b.phase != SavePhase::Clean
+            || b.revision != b.saved_revision
+            || b.attempt.is_some()
+            || other_dirty_source_model(&state, token)?
+        {
+            return Err(CoreError::Conflict);
+        }
+        let ticket = BackupRestoreTicket {
+            binding: id,
+            token,
+            generation: state.generation,
+            authority: b.authority,
+            source_epoch: b.source_epoch,
+            revision: b.revision,
+            attempt: allocate_handle()?,
+        };
+        let b = state
+            .saves
+            .bindings
+            .get_mut(&id)
+            .ok_or(CoreError::InvalidHandle)?;
+        b.phase = SavePhase::Encoding;
+        b.attempt = Some(ticket.attempt);
+        state.changed()?;
+        Ok(ticket)
+    }
+    /// Only one synchronous sealed namespace syscall; no IO/hash/fsync/Core or
+    /// registry reentry. Lock order is Core state, then Native publication fence.
+    pub fn backup_restore_publication<T>(
+        &self,
+        ticket: BackupRestoreTicket,
+        action: impl FnOnce() -> T,
+    ) -> Result<T, CoreError> {
+        let state = self.state()?;
+        restore_binding(&state, ticket)?;
+        let result = action();
+        drop(state);
+        Ok(result)
+    }
+    /// Release an unpublished operation, or atomically close the old host view
+    /// after successful/uncertain replacement. A retired ticket NEVER closes a
+    /// later session, even when that older worker has already published bytes.
+    pub fn backup_restore_finish(
+        &self,
+        ticket: BackupRestoreTicket,
+        close: bool,
+    ) -> Result<(), CoreError> {
+        let mut state = self.state()?;
+        restore_binding(&state, ticket)?;
+        if close {
+            state.generation = state
+                .generation
+                .checked_add(1)
+                .ok_or(CoreError::ResourceLimit)?;
+            state.saves.invalidate_all();
+            state.sessions.clear();
+            state.sources.clear();
+            state.source_bytes = 0;
+        } else {
+            let b = state
+                .saves
+                .bindings
+                .get_mut(&ticket.binding)
+                .ok_or(CoreError::InvalidHandle)?;
+            b.attempt = None;
+            b.phase = SavePhase::Clean;
+        }
+        state.changed()
+    }
+
     pub fn save_check_base(&self, id: u64, observed: &EncryptedSnapshot) -> Result<(), CoreError> {
         if observed.bytes.len() > MAX_SNAPSHOT_BYTES {
             return Err(CoreError::ResourceLimit);
@@ -256,4 +336,20 @@ impl CoreHost {
         state.saves.bindings.remove(&id);
         state.changed()
     }
+}
+
+fn restore_binding(state: &HostState, ticket: BackupRestoreTicket) -> Result<&Binding, CoreError> {
+    let b = binding(state, ticket.binding, ticket.token)?;
+    if ticket.generation != state.generation
+        || ticket.authority != b.authority
+        || ticket.source_epoch != b.source_epoch
+        || ticket.revision != b.revision
+        || b.phase != SavePhase::Encoding
+        || b.revision != b.saved_revision
+        || b.attempt != Some(ticket.attempt)
+        || other_dirty_source_model(state, ticket.token)?
+    {
+        return Err(CoreError::StaleEpoch);
+    }
+    Ok(b)
 }

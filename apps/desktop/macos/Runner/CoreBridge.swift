@@ -1191,18 +1191,36 @@ class CoreBridge {
             guard let root, let url = vaultURL else {
                 result(FlutterError(code: "backup", message: "无法访问备份目录", details: nil)); return
             }
-            var secret = Data(password.utf8)
-            defer { secret.resetBytes(in: 0..<secret.count) }
-            work(result, publish: { _ in
-                // Reopen the restored path as a fresh read-only source. The
-                // previous read binding referred to the replaced inode.
-                let bookmark = try SecurityScopedBookmarks.bookmarkForReadSelection(url)
-                self.openLocation(url: url, bookmark: bookmark, result: result)
+            let limit = UInt32(preferences.backupLimit)
+            let finish: FlutterResult = { [weak self] value in
+                if let error = value as? FlutterError, error.code == "core_15" {
+                    self?.reset()
+                    self?.channel?.invokeMethod("sessionRevoked", arguments: nil)
+                }
+                result(value)
+            }
+            work(finish, publish: { _ in
+                // Rust has already replaced the file. A failure to reopen is
+                // an uncertain completed operation, never an unchanged-file error.
+                do {
+                    let bookmark = try SecurityScopedBookmarks.bookmarkForReadSelection(url)
+                    self.openLocation(url: url, bookmark: bookmark, result: { value in
+                        if let error = value as? FlutterError, error.code != "cancelled" {
+                            finish(FlutterError(code: "core_15", message: "文件可能已恢复，但无法重新打开。请重新打开密码库并核对内容。", details: nil))
+                        } else { finish(value) }
+                    })
+                } catch {
+                    finish(FlutterError(code: "core_15", message: "文件可能已恢复，但无法重新打开。请重新打开密码库并核对内容。", details: nil))
+                }
                 return DeferredResult.pending
             }) {
-                try local.restoreBackup(root: root, vaultID: vault,
-                                        limit: UInt32(self.preferences.backupLimit),
+                // Construct/clear on the worker. Clearing a captured mutable
+                // Data in the outer handler would erase it before this runs.
+                var secret = Data(password.utf8)
+                defer { secret.resetBytes(in: 0..<secret.count) }
+                try local.restoreBackup(root: root, vaultID: vault, limit: limit,
                                         name: name, password: secret)
+                return true
             }
         case "recentVaults":
             work(result) {
