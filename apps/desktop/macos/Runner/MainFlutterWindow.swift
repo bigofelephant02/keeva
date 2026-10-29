@@ -43,6 +43,10 @@ class MainFlutterWindow: NSWindow, NSToolbarDelegate, NSToolbarItemValidation {
       }
       setFrameAutosaveName("KeepluneMainWindow")
     }
+    if !styleMask.contains(.fullScreen), let visibleFrame = screen?.visibleFrame ?? NSScreen.main?.visibleFrame {
+      let fitted = fittedWindowFrame(frame, in: visibleFrame)
+      if fitted != frame { setFrame(fitted, display: true) }
+    }
   }
   private func updateDocumentPresentation() {
     let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Keeplune"

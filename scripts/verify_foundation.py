@@ -85,6 +85,11 @@ def main() -> None:
         for path, mode in [(combo, "combo"), (keyfile_only, "keyfile-only"), (empty_combo, "empty-combo")]:
             run("cargo", "run", "--locked", "-p", "vault_kdbx", "--features", "dev-fixtures",
                 "--example", "make_fixture", "--", str(path), mode)
+        run("swiftc", "-swift-version", "6", "-warnings-as-errors", "-parse-as-library",
+            str(ROOT / "apps/desktop/macos/Runner/WindowGeometry.swift"),
+            str(ROOT / "foundation/harness/window_geometry_smoke.swift"),
+            "-o", str(work / "window-geometry"))
+        run(str(work / "window-geometry"), timeout=8)
         include = str(ROOT / "crates/vault_native/include")
         source = str(ROOT / "foundation/harness/native_smoke.swift")
         run("swiftc", "-swift-version", "6", "-warnings-as-errors", "-parse-as-library",

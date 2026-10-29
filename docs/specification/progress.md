@@ -2,6 +2,14 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-30：修复解锁后窗口越出屏幕（B-06ac）
+
+- 上轮详情动作未完整呈现的原因已定位并实机确认：紧凑窗口初始居中，解锁后 setContentSize 扩到 1120 宽但保留左侧位置，右边缘可超出屏幕。MainFlutterWindow 在 compact/standard 布局转换和恢复后，把整个 frame 调整到当前 NSScreen.visibleFrame，覆盖菜单栏/Dock 可用区；全屏不施加该调整，平时用户拖动/缩放不触发额外纠正。
+- 新 WindowGeometry 纯几何函数及 Swift 6 warnings-as-errors harness 验证扩展右侧越界、合法 frame 保持、较小外接屏上超大 frame 缩小、负坐标/低于屏幕原点窗口回归；直接编译运行通过。该 harness 接入 verify_foundation.py 的 macOS 常规验证；Python 编译检查通过，本轮未重跑无关 Rust/Foundation 全量或 Flutter 全套（上一轮 Flutter 287 项结果沿用，不冒称重跑）。
+- 最终隔离 Release 构建、strict/deep 签名和 macOS 12.0 Mach-O 检查通过（target/b06-window-bounds-build-final.log），核对构建中的 helper 与最终源文件完全一致。CUA 实际打开既有 b07-runtime-check 合成库，初次解锁后选中长标题条目，截图中右侧原生 Toolbar、收藏/编辑/更多、每个字段复制按钮完整出现；⌘L 回紧凑解锁，再解锁后截图维持完整窗口。确认上轮裁切问题已经解决；截图仅在本轮工具输出，不伪称已有本地归档图。
+- 没有编辑密码库；b07-runtime-check 与原 b06r-visible-icon 均按上一轮 evidence 密文哈希确认不变。隔离应用正常退出，进程已停止、已注销并移入废纸篓，正式应用未触碰。
+- 多显示器接拔/真机排列、全屏与全部尺寸矩阵、真实 VoiceOver/完整焦点链仍未由本轮证明。B-06 保持开放；固定顶层 **28/37 完成、9/37 未完成**。
+
 ## 2026-10-29：重构后真实窗口与独立客户端复核（B-07 实机切片）
 
 - 对 e73fdc1 构建唯一隔离 Release b07-runtime-check，构建、strict/deep codesign 与 macOS 12.0 minimum 校验通过（target/b07-runtime-check-build.log）。仅复制并打开 b06r-visible-icon 合成库为 b07-runtime-check.kdbx，使用 fixture 凭据与目录授权；正式应用未触碰。
