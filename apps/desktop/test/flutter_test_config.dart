@@ -45,15 +45,48 @@ class SyntheticRustApi implements RustLibApi {
     required BigInt epoch,
     required BigInt offset,
   }) async {
+    return crateApiQueryEntryPage(
+      hostHandle: hostHandle,
+      sessionHandle: sessionHandle,
+      epoch: epoch,
+      offset: offset,
+      query: const frb.BridgeEntryQuery(
+        kind: frb.BridgeEntryQueryKind.all,
+        value: '',
+      ),
+    );
+  }
+
+  @override
+  Future<frb.BridgeEntryPage> crateApiQueryEntryPage({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt offset,
+    required frb.BridgeEntryQuery query,
+  }) async {
     String? raw;
     try {
-      raw = await coreChannel.invokeMethod<String>('page', {
-        'host': hostHandle.toInt(),
-        'handle': sessionHandle.toInt(),
-        'epoch': epoch.toInt(),
-        'offset': offset.toInt(),
-        'query': '',
-      });
+      raw = await coreChannel.invokeMethod<String>(
+        switch (query.kind) {
+          frb.BridgeEntryQueryKind.all => 'page',
+          frb.BridgeEntryQueryKind.search => 'search',
+          frb.BridgeEntryQueryKind.group => 'groupPage',
+          frb.BridgeEntryQueryKind.tag => 'tagPage',
+        },
+        {
+          'host': hostHandle.toInt(),
+          'handle': sessionHandle.toInt(),
+          'epoch': epoch.toInt(),
+          'offset': offset.toInt(),
+          'query': query.kind == frb.BridgeEntryQueryKind.search
+              ? query.value
+              : '',
+          if (query.kind == frb.BridgeEntryQueryKind.group)
+            'group': query.value,
+          if (query.kind == frb.BridgeEntryQueryKind.tag) 'tag': query.value,
+        },
+      );
     } on PlatformException catch (error) {
       if (error.code == 'synthetic_page_transport')
         throw StateError('synthetic transport failure');

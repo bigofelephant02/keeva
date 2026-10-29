@@ -33,7 +33,7 @@ import 'group_editor_dialog.dart';
 import 'group_labels.dart';
 import 'entry_templates.dart';
 import 'bridge/editing_state.dart';
-import 'bridge/entry_page.dart';
+import 'bridge/entry_queries.dart';
 import 'src/rust/api.dart'
     hide
         BridgeHostState,
@@ -2228,11 +2228,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   Future<void> page(int next, {int? started}) async {
+    if (!mounted) return;
     final generation = started ?? operation,
         current = token,
         request = ++searchRequest,
         query = filter.text;
-    if (current == null) return;
+    final session = ref.read(windowSessionProvider).session;
+    if (current == null || session == null) return;
     if (favoritesOnly || recentOnly) {
       setState(() {
         loadingFilteredEntries = true;
@@ -2249,20 +2251,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         var sourceTotal = 0;
         if (wanted.isNotEmpty) {
           do {
-            final raw = await coreChannel.invokeMethod<String>(
-              query.isEmpty ? 'page' : 'search',
-              {...current, 'offset': scanned, 'query': query},
+            final projection = await readEntryPage(
+              session,
+              scanned,
+              query: query,
             );
             if (!mounted ||
                 generation != operation ||
                 request != searchRequest ||
                 token?['epoch'] != current['epoch'])
               return;
-            final projection = raw == null
-                ? null
-                : BridgeEntryPage.parse(jsonDecode(raw));
-            if (projection == null || projection.epoch != current['epoch'])
-              return;
+            if (projection.epoch != current['epoch']) return;
             sourceTotal = projection.total;
             for (final entry in projection.entries) {
               if (wanted.contains(entry['id'])) matches.add(entry);
@@ -2295,70 +2294,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         });
         return;
       }
-      BridgeEntryPage? projection;
-      if (query.isEmpty && tagFilter == null && selectedGroup == null) {
-        try {
-          final typed = await entryPage(
-            hostHandle: BigInt.from(current['host'] as int),
-            sessionHandle: BigInt.from(current['handle'] as int),
-            epoch: BigInt.from(current['epoch'] as int),
-            offset: BigInt.from(next),
-          );
-          if (!mounted ||
-              generation != operation ||
-              request != searchRequest ||
-              token?['handle'] != current['handle'] ||
-              token?['epoch'] != current['epoch']) {
-            return;
-          }
-          projection = BridgeEntryPage.fromFrb(typed);
-          if (projection == null)
-            throw StateError('Invalid typed entry projection');
-        } on BridgeReadError catch (failure) {
-          if (!mounted ||
-              generation != operation ||
-              request != searchRequest ||
-              token?['handle'] != current['handle'] ||
-              token?['epoch'] != current['epoch']) {
-            return;
-          }
-          throw PlatformException(
-            code: failure.name,
-            message: entryPageErrorMessage(failure),
-          );
-        } catch (_) {
-          throw PlatformException(
-            code: 'bridge_unavailable',
-            message: '无法读取条目列表，请重新打开密码库',
-          );
-        }
-      } else {
-        final raw = await coreChannel.invokeMethod<String>(
-          query.isEmpty
-              ? (tagFilter != null
-                    ? 'tagPage'
-                    : selectedGroup == null
-                    ? 'page'
-                    : 'groupPage')
-              : 'search',
-          {
-            ...current,
-            'offset': next,
-            'query': query,
-            if (tagFilter != null) 'tag': tagFilter,
-            if (selectedGroup != null) 'group': selectedGroup,
-          },
-        );
-        if (raw == null) return;
-        projection = BridgeEntryPage.parse(jsonDecode(raw));
-      }
-      final resolved = projection;
+      final resolved = await readEntryPage(
+        session,
+        next,
+        query: query,
+        tag: tagFilter,
+        group: selectedGroup,
+      );
       if (!mounted ||
           generation != operation ||
           request != searchRequest ||
           token?['handle'] != current['handle'] ||
           token?['epoch'] != current['epoch'] ||
-          resolved == null ||
           resolved.epoch != current['epoch']) {
         return;
       }

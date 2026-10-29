@@ -993,10 +993,29 @@ impl CoreHost {
         offset: u64,
         limit: u32,
     ) -> Result<(u64, Vec<vault_domain::EntrySummary>), CoreError> {
-        if tag.is_empty() || tag.len() > 128 {
+        let page = self.page_by_tag(token, tag, offset, limit)?;
+        Ok((page.total, page.entries))
+    }
+    pub fn page_by_tag(
+        &self,
+        token: SessionToken,
+        tag: &str,
+        offset: u64,
+        limit: u32,
+    ) -> Result<EntryPage, CoreError> {
+        if tag.is_empty() || tag.len() > 128 || limit == 0 || limit > MAX_PAGE_SIZE {
             return Err(CoreError::InvalidArgument);
         }
-        self.query_document(token, |model, _| model.entries_by_tag(tag, offset, limit))
+        self.query_document(token, |model, revision| {
+            let (total, entries) = model.entries_by_tag(tag, offset, limit)?;
+            Ok(EntryPage {
+                epoch: token.epoch,
+                revision,
+                offset,
+                total,
+                entries,
+            })
+        })
     }
     pub fn entry_detail(
         &self,

@@ -30,7 +30,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool dco_decode_bool(dynamic raw);
 
   @protected
+  BridgeEntryQuery dco_decode_box_autoadd_bridge_entry_query(dynamic raw);
+
+  @protected
   BridgeEntryPage dco_decode_bridge_entry_page(dynamic raw);
+
+  @protected
+  BridgeEntryQuery dco_decode_bridge_entry_query(dynamic raw);
+
+  @protected
+  BridgeEntryQueryKind dco_decode_bridge_entry_query_kind(dynamic raw);
 
   @protected
   BridgeEntrySummary dco_decode_bridge_entry_summary(dynamic raw);
@@ -78,7 +87,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool sse_decode_bool(SseDeserializer deserializer);
 
   @protected
+  BridgeEntryQuery sse_decode_box_autoadd_bridge_entry_query(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeEntryPage sse_decode_bridge_entry_page(SseDeserializer deserializer);
+
+  @protected
+  BridgeEntryQuery sse_decode_bridge_entry_query(SseDeserializer deserializer);
+
+  @protected
+  BridgeEntryQueryKind sse_decode_bridge_entry_query_kind(
+    SseDeserializer deserializer,
+  );
 
   @protected
   BridgeEntrySummary sse_decode_bridge_entry_summary(
@@ -134,8 +156,26 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_bool(bool self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_bridge_entry_query(
+    BridgeEntryQuery self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bridge_entry_page(
     BridgeEntryPage self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_entry_query(
+    BridgeEntryQuery self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_entry_query_kind(
+    BridgeEntryQueryKind self,
     SseSerializer serializer,
   );
 

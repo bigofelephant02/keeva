@@ -8,7 +8,7 @@ import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `project_host_state`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `clone`, `eq`, `fmt`, `fmt`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `from`
 
 Future<int> bridgeAbiVersion() =>
     RustLib.instance.api.crateApiBridgeAbiVersion();
@@ -34,6 +34,20 @@ Future<BridgeEntryPage> entryPage({
   sessionHandle: sessionHandle,
   epoch: epoch,
   offset: offset,
+);
+
+Future<BridgeEntryPage> queryEntryPage({
+  required BigInt hostHandle,
+  required BigInt sessionHandle,
+  required BigInt epoch,
+  required BigInt offset,
+  required BridgeEntryQuery query,
+}) => RustLib.instance.api.crateApiQueryEntryPage(
+  hostHandle: hostHandle,
+  sessionHandle: sessionHandle,
+  epoch: epoch,
+  offset: offset,
+  query: query,
 );
 
 class BridgeEntryPage {
@@ -70,6 +84,26 @@ class BridgeEntryPage {
           total == other.total &&
           entries == other.entries;
 }
+
+class BridgeEntryQuery {
+  final BridgeEntryQueryKind kind;
+  final String value;
+
+  const BridgeEntryQuery({required this.kind, required this.value});
+
+  @override
+  int get hashCode => kind.hashCode ^ value.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeEntryQuery &&
+          runtimeType == other.runtimeType &&
+          kind == other.kind &&
+          value == other.value;
+}
+
+enum BridgeEntryQueryKind { all, search, group, tag }
 
 class BridgeEntrySummary {
   final String id;

@@ -737,6 +737,26 @@ Future<void> stageGroup(WidgetTester tester, SyntheticCore core) async {
 }
 
 void main() {
+  testWidgets('retired page action cannot read a disposed window session', (
+    tester,
+  ) async {
+    final core = SyntheticCore()
+      ..pagedEntries = [
+        for (var i = 0; i < 101; i++)
+          {'id': 'synthetic-$i', 'title': 'Synthetic item $i', 'username': ''},
+      ];
+    await prepare(tester, core, selectEntry: false);
+    final button = tester.widget<IconButton>(
+      find.byWidgetPredicate(
+        (widget) => widget is IconButton && widget.tooltip == '下一页条目',
+      ),
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    button.onPressed!();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
   for (final failure in ['synthetic_page_transport', 'synthetic_page_locked']) {
     testWidgets(
       'default FRB page $failure has no fallback and clears stale counts and batch selection',

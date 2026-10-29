@@ -67,7 +67,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 558443326;
+  int get rustContentHash => -158416972;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -95,6 +95,14 @@ abstract class RustLibApi extends BaseApi {
   Future<BridgeHostState> crateApiHostStateAnyTyped();
 
   Future<BridgeHostState> crateApiHostStateTyped({required BigInt hostHandle});
+
+  Future<BridgeEntryPage> crateApiQueryEntryPage({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt offset,
+    required BridgeEntryQuery query,
+  });
 }
 
 class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
@@ -282,6 +290,46 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     argNames: ["hostHandle"],
   );
 
+  @override
+  Future<BridgeEntryPage> crateApiQueryEntryPage({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt offset,
+    required BridgeEntryQuery query,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_64(hostHandle, serializer);
+          sse_encode_u_64(sessionHandle, serializer);
+          sse_encode_u_64(epoch, serializer);
+          sse_encode_u_64(offset, serializer);
+          sse_encode_box_autoadd_bridge_entry_query(query, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 7,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bridge_entry_page,
+          decodeErrorData: sse_decode_bridge_read_error,
+        ),
+        constMeta: kCrateApiQueryEntryPageConstMeta,
+        argValues: [hostHandle, sessionHandle, epoch, offset, query],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiQueryEntryPageConstMeta => const TaskConstMeta(
+    debugName: "query_entry_page",
+    argNames: ["hostHandle", "sessionHandle", "epoch", "offset", "query"],
+  );
+
   @protected
   String dco_decode_String(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -292,6 +340,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   bool dco_decode_bool(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as bool;
+  }
+
+  @protected
+  BridgeEntryQuery dco_decode_box_autoadd_bridge_entry_query(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_bridge_entry_query(raw);
   }
 
   @protected
@@ -307,6 +361,24 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       total: dco_decode_u_64(arr[3]),
       entries: dco_decode_list_bridge_entry_summary(arr[4]),
     );
+  }
+
+  @protected
+  BridgeEntryQuery dco_decode_bridge_entry_query(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return BridgeEntryQuery(
+      kind: dco_decode_bridge_entry_query_kind(arr[0]),
+      value: dco_decode_String(arr[1]),
+    );
+  }
+
+  @protected
+  BridgeEntryQueryKind dco_decode_bridge_entry_query_kind(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return BridgeEntryQueryKind.values[raw as int];
   }
 
   @protected
@@ -421,6 +493,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BridgeEntryQuery sse_decode_box_autoadd_bridge_entry_query(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_bridge_entry_query(deserializer));
+  }
+
+  @protected
   BridgeEntryPage sse_decode_bridge_entry_page(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_epoch = sse_decode_u_64(deserializer);
@@ -435,6 +515,23 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       total: var_total,
       entries: var_entries,
     );
+  }
+
+  @protected
+  BridgeEntryQuery sse_decode_bridge_entry_query(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_kind = sse_decode_bridge_entry_query_kind(deserializer);
+    var var_value = sse_decode_String(deserializer);
+    return BridgeEntryQuery(kind: var_kind, value: var_value);
+  }
+
+  @protected
+  BridgeEntryQueryKind sse_decode_bridge_entry_query_kind(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return BridgeEntryQueryKind.values[inner];
   }
 
   @protected
@@ -570,6 +667,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_bridge_entry_query(
+    BridgeEntryQuery self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_bridge_entry_query(self, serializer);
+  }
+
+  @protected
   void sse_encode_bridge_entry_page(
     BridgeEntryPage self,
     SseSerializer serializer,
@@ -580,6 +686,25 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_64(self.offset, serializer);
     sse_encode_u_64(self.total, serializer);
     sse_encode_list_bridge_entry_summary(self.entries, serializer);
+  }
+
+  @protected
+  void sse_encode_bridge_entry_query(
+    BridgeEntryQuery self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_bridge_entry_query_kind(self.kind, serializer);
+    sse_encode_String(self.value, serializer);
+  }
+
+  @protected
+  void sse_encode_bridge_entry_query_kind(
+    BridgeEntryQueryKind self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
   }
 
   @protected

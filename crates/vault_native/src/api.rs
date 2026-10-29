@@ -25,6 +25,19 @@ pub struct BridgeEntryPage {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BridgeEntryQueryKind {
+    All,
+    Search,
+    Group,
+    Tag,
+}
+
+pub struct BridgeEntryQuery {
+    pub kind: BridgeEntryQueryKind,
+    pub value: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BridgeReadError {
     InvalidArgument,
     InvalidHandle,
@@ -108,20 +121,50 @@ pub fn entry_page(
     epoch: u64,
     offset: u64,
 ) -> Result<BridgeEntryPage, BridgeReadError> {
+    query_entry_page(
+        host_handle,
+        session_handle,
+        epoch,
+        offset,
+        BridgeEntryQuery {
+            kind: BridgeEntryQueryKind::All,
+            value: String::new(),
+        },
+    )
+}
+
+pub fn query_entry_page(
+    host_handle: u64,
+    session_handle: u64,
+    epoch: u64,
+    offset: u64,
+    query: BridgeEntryQuery,
+) -> Result<BridgeEntryPage, BridgeReadError> {
     let host = super::hosts()
         .get(host_handle)
         .map_err(BridgeReadError::from)?;
-    let page = host
-        .search(
-            vault_application::SessionToken {
-                handle: session_handle,
-                epoch,
-            },
-            "",
-            offset,
-            vault_domain::MAX_PAGE_SIZE,
-        )
-        .map_err(BridgeReadError::from)?;
+    let token = vault_application::SessionToken {
+        handle: session_handle,
+        epoch,
+    };
+    let page = match query.kind {
+        BridgeEntryQueryKind::All => {
+            if !query.value.is_empty() {
+                return Err(BridgeReadError::InvalidArgument);
+            }
+            host.search(token, "", offset, vault_domain::MAX_PAGE_SIZE)
+        }
+        BridgeEntryQueryKind::Search => {
+            host.search(token, &query.value, offset, vault_domain::MAX_PAGE_SIZE)
+        }
+        BridgeEntryQueryKind::Group => {
+            host.page_in_group(token, &query.value, offset, vault_domain::MAX_PAGE_SIZE)
+        }
+        BridgeEntryQueryKind::Tag => {
+            host.page_by_tag(token, &query.value, offset, vault_domain::MAX_PAGE_SIZE)
+        }
+    }
+    .map_err(BridgeReadError::from)?;
     Ok(BridgeEntryPage {
         epoch: page.epoch,
         revision: page.revision,
@@ -184,6 +227,23 @@ mod tests {
             Ok((0, vec![]))
         }
 
+        fn page_in_group(
+            &self,
+            _: &str,
+            offset: u64,
+            limit: u32,
+        ) -> Result<(u64, Vec<EntrySummary>), CoreError> {
+            self.search("group", offset, limit)
+        }
+        fn entries_by_tag(
+            &self,
+            _: &str,
+            offset: u64,
+            limit: u32,
+        ) -> Result<(u64, Vec<EntrySummary>), CoreError> {
+            self.search("tag", offset, limit)
+        }
+
         fn search(&self, _: &str, _: u64, _: u32) -> Result<(u64, Vec<EntrySummary>), CoreError> {
             self.entered.wait();
             self.resume.wait();
@@ -196,6 +256,122 @@ mod tests {
                 }],
             ))
         }
+    }
+
+    struct RoutingCodec;
+    struct RoutingDocument;
+    impl VaultCodec for RoutingCodec {
+        fn unlock(&self, _: &[u8], _: &str) -> Result<Box<dyn VaultDocument>, CoreError> {
+            Ok(Box::new(RoutingDocument))
+        }
+    }
+    impl RoutingDocument {
+        fn result(
+            kind: &str,
+            value: &str,
+            offset: u64,
+            limit: u32,
+        ) -> Result<(u64, Vec<EntrySummary>), CoreError> {
+            assert_eq!(offset, 7);
+            assert_eq!(limit, vault_domain::MAX_PAGE_SIZE);
+            Ok((
+                9,
+                vec![EntrySummary {
+                    id: format!("{kind}:{value}"),
+                    title: None,
+                    username: None,
+                }],
+            ))
+        }
+    }
+    impl VaultDocument for RoutingDocument {
+        fn page(&self, _: u64, _: u32) -> Result<(u64, Vec<EntrySummary>), CoreError> {
+            unreachable!()
+        }
+        fn search(
+            &self,
+            value: &str,
+            offset: u64,
+            limit: u32,
+        ) -> Result<(u64, Vec<EntrySummary>), CoreError> {
+            Self::result("search", value, offset, limit)
+        }
+        fn page_in_group(
+            &self,
+            value: &str,
+            offset: u64,
+            limit: u32,
+        ) -> Result<(u64, Vec<EntrySummary>), CoreError> {
+            Self::result("group", value, offset, limit)
+        }
+        fn entries_by_tag(
+            &self,
+            value: &str,
+            offset: u64,
+            limit: u32,
+        ) -> Result<(u64, Vec<EntrySummary>), CoreError> {
+            Self::result("tag", value, offset, limit)
+        }
+    }
+
+    #[test]
+    fn typed_query_routes_values_and_preserves_page_contract() {
+        use super::{BridgeEntryQuery, BridgeEntryQueryKind as Kind, BridgeReadError};
+        let handle = super::super::hosts().create().unwrap();
+        let host = super::super::hosts().get(handle).unwrap();
+        let token = host
+            .unlock(&RoutingCodec, b"synthetic", "synthetic")
+            .unwrap();
+        for (kind, value, expected) in [
+            (Kind::All, "", "search:"),
+            (Kind::Search, "needle", "search:needle"),
+            (Kind::Group, "group-id", "group:group-id"),
+            (Kind::Tag, "tag-name", "tag:tag-name"),
+        ] {
+            let page = super::query_entry_page(
+                handle,
+                token.handle,
+                token.epoch,
+                7,
+                BridgeEntryQuery {
+                    kind,
+                    value: value.into(),
+                },
+            )
+            .unwrap();
+            assert_eq!(
+                (page.epoch, page.revision, page.offset, page.total),
+                (token.epoch, 0, 7, 9)
+            );
+            assert_eq!(page.entries.len(), 1);
+            assert_eq!(page.entries[0].id, expected);
+        }
+        for (kind, value) in [
+            (Kind::All, "invalid".into()),
+            (Kind::Search, "x".repeat(4097)),
+            (Kind::Group, "x".repeat(257)),
+            (Kind::Tag, String::new()),
+            (Kind::Tag, "x".repeat(129)),
+        ] {
+            assert!(matches!(
+                super::query_entry_page(
+                    handle,
+                    token.handle,
+                    token.epoch,
+                    7,
+                    BridgeEntryQuery { kind, value }
+                ),
+                Err(BridgeReadError::InvalidArgument)
+            ));
+        }
+        for limit in [0, vault_domain::MAX_PAGE_SIZE + 1] {
+            assert!(matches!(
+                host.page_by_tag(token, "synthetic", 7, limit),
+                Err(CoreError::InvalidArgument)
+            ));
+        }
+        host.shutdown();
+        super::super::hosts().remove(handle).unwrap();
     }
 
     #[test]
@@ -215,44 +391,64 @@ mod tests {
 
     #[test]
     fn typed_entry_page_rejects_result_completed_after_lock_and_shutdown() {
-        for shutdown in [false, true] {
-            let host_handle = super::super::hosts().create().unwrap();
-            let host = super::super::hosts().get(host_handle).unwrap();
-            let entered = Arc::new(Barrier::new(2));
-            let resume = Arc::new(Barrier::new(2));
-            let token = host
-                .unlock(
-                    &BlockingCodec {
-                        entered: entered.clone(),
-                        resume: resume.clone(),
-                    },
-                    b"synthetic",
-                    "synthetic",
-                )
-                .unwrap();
-            let reading = std::thread::spawn(move || {
-                super::entry_page(host_handle, token.handle, token.epoch, 0)
-            });
-            entered.wait();
-            if shutdown {
+        for kind in [
+            super::BridgeEntryQueryKind::All,
+            super::BridgeEntryQueryKind::Search,
+            super::BridgeEntryQueryKind::Group,
+            super::BridgeEntryQueryKind::Tag,
+        ] {
+            for shutdown in [false, true] {
+                let host_handle = super::super::hosts().create().unwrap();
+                let host = super::super::hosts().get(host_handle).unwrap();
+                let entered = Arc::new(Barrier::new(2));
+                let resume = Arc::new(Barrier::new(2));
+                let token = host
+                    .unlock(
+                        &BlockingCodec {
+                            entered: entered.clone(),
+                            resume: resume.clone(),
+                        },
+                        b"synthetic",
+                        "synthetic",
+                    )
+                    .unwrap();
+                let reading = std::thread::spawn(move || {
+                    super::query_entry_page(
+                        host_handle,
+                        token.handle,
+                        token.epoch,
+                        0,
+                        super::BridgeEntryQuery {
+                            kind,
+                            value: if kind == super::BridgeEntryQueryKind::All {
+                                String::new()
+                            } else {
+                                "synthetic".into()
+                            },
+                        },
+                    )
+                });
+                entered.wait();
+                if shutdown {
+                    host.shutdown();
+                } else {
+                    host.lock(token.handle).unwrap();
+                }
+                resume.wait();
+                let expected = if shutdown {
+                    super::BridgeReadError::InvalidHandle
+                } else {
+                    super::BridgeReadError::StaleEpoch
+                };
+                assert!(matches!(reading.join().unwrap(), Err(error) if error == expected));
+                assert!(super::entry_page(host_handle, token.handle, token.epoch, 0).is_err());
                 host.shutdown();
-            } else {
-                host.lock(token.handle).unwrap();
+                super::super::hosts().remove(host_handle).unwrap();
+                assert!(matches!(
+                    super::entry_page(host_handle, token.handle, token.epoch, 0),
+                    Err(super::BridgeReadError::InvalidHandle)
+                ));
             }
-            resume.wait();
-            let expected = if shutdown {
-                super::BridgeReadError::InvalidHandle
-            } else {
-                super::BridgeReadError::StaleEpoch
-            };
-            assert!(matches!(reading.join().unwrap(), Err(error) if error == expected));
-            assert!(super::entry_page(host_handle, token.handle, token.epoch, 0).is_err());
-            host.shutdown();
-            super::super::hosts().remove(host_handle).unwrap();
-            assert!(matches!(
-                super::entry_page(host_handle, token.handle, token.epoch, 0),
-                Err(super::BridgeReadError::InvalidHandle)
-            ));
         }
     }
 }
