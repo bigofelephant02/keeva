@@ -2,6 +2,12 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-29：单页条目列表收敛（B-06z）
+
+- PRD 要求三栏列表保持平整、减少不必要的常驻命令。此前仅 2 条合成条目时底部仍显示两个禁用翻页箭头；现在单页只显示“2 个条目”，多页仍保留上一页/下一页。Widget 用 1 条和 101 条合成数据分别核对单页隐藏与第二页返回。
+- `fvm flutter analyze` 无问题，Flutter 235 项通过。隔离 Release 打开合成双条目库，真实主窗口截图与 macOS AX 树均确认无翻页按钮、计数居中；这是 B-06 可见入口清理的一个切片，未替代完整视觉/VoiceOver 验收。
+- 验证应用正常退出、注销并移入废纸篓；正式 `~/Applications/Keeplune.app` 未触碰。
+
 ## 2026-10-29：搜索入口辅助功能分组（B-06y）
 
 - 隔离 Release 主窗口实际 AX 树原先只有无名称的搜索文本栏；`InputDecoration.labelText` 尝试不改变该事实，已撤回。为原有 `Semantics(label: '搜索条目')` 显式设置 `container` 与 `explicitChildNodes` 后，实机 AX 树出现“搜索条目”容器及其内的文本栏，搜索框视觉未改变。

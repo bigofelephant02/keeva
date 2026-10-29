@@ -6605,34 +6605,38 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                         ),
                                         Row(
                                           children: [
-                                            IconButton(
-                                              onPressed: offset > 0
-                                                  ? () => page(offset - 100)
-                                                  : null,
-                                              tooltip: '上一页条目',
-                                              icon: const Icon(
-                                                Icons.chevron_left,
-                                                semanticLabel: '上一页条目',
+                                            if (offset > 0 ||
+                                                offset + entries.length < total)
+                                              IconButton(
+                                                onPressed: offset > 0
+                                                    ? () => page(offset - 100)
+                                                    : null,
+                                                tooltip: '上一页条目',
+                                                icon: const Icon(
+                                                  Icons.chevron_left,
+                                                  semanticLabel: '上一页条目',
+                                                ),
                                               ),
-                                            ),
                                             Expanded(
                                               child: Text(
                                                 '$total 个条目',
                                                 textAlign: TextAlign.center,
                                               ),
                                             ),
-                                            IconButton(
-                                              onPressed:
-                                                  offset + entries.length <
-                                                      total
-                                                  ? () => page(offset + 100)
-                                                  : null,
-                                              tooltip: '下一页条目',
-                                              icon: const Icon(
-                                                Icons.chevron_right,
-                                                semanticLabel: '下一页条目',
+                                            if (offset > 0 ||
+                                                offset + entries.length < total)
+                                              IconButton(
+                                                onPressed:
+                                                    offset + entries.length <
+                                                        total
+                                                    ? () => page(offset + 100)
+                                                    : null,
+                                                tooltip: '下一页条目',
+                                                icon: const Icon(
+                                                  Icons.chevron_right,
+                                                  semanticLabel: '下一页条目',
+                                                ),
                                               ),
-                                            ),
                                           ],
                                         ),
                                       ],

@@ -108,12 +108,13 @@ void main() {
           '编辑密码',
           '查看密码',
           '复制密码',
-          '上一页条目',
-          '下一页条目',
         ]) {
           expect(find.bySemanticsLabel(label), findsOneWidget, reason: label);
         }
         expect(core.fieldReads, 0);
+        expect(find.text('1 个条目'), findsOneWidget);
+        expect(find.bySemanticsLabel('上一页条目'), findsNothing);
+        expect(find.bySemanticsLabel('下一页条目'), findsNothing);
         await tester.tap(find.bySemanticsLabel('复制密码'));
         await tester.pumpAndSettle();
         expect(core.copied, 'Password');
@@ -123,6 +124,33 @@ void main() {
       }
     },
   );
+  testWidgets('entry paging controls appear only when another page exists', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      final core = AccessibleCore()
+        ..pagedEntries = [
+          {
+            'id': 'synthetic-id',
+            'title': 'Synthetic title',
+            'username': 'Synthetic user',
+          },
+          for (var i = 1; i < 101; i++)
+            {'id': 'entry-$i', 'title': 'Entry $i', 'username': ''},
+        ];
+      await prepare(tester, core);
+      expect(find.text('101 个条目'), findsOneWidget);
+      expect(find.bySemanticsLabel('下一页条目'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('下一页条目'));
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('上一页条目'), findsOneWidget);
+      expect(find.text('101 个条目'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    } finally {
+      semantics.dispose();
+    }
+  });
   testWidgets(
     'field action name follows reveal and hide without retaining a hidden value',
     (tester) async {
