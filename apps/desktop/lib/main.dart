@@ -4258,6 +4258,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     bool saving = false;
     String? destination, dialogError;
     bool allowed(Map<String, dynamic> candidate) {
+      if (candidate['recycle_bin'] == true || candidate['recycled'] == true)
+        return false;
       if (group == null) return candidate['id'] != selectedEntryGroup;
       String? ancestor = candidate['id'] as String;
       final seen = <String>{};

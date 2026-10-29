@@ -2,6 +2,13 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-30：移动目标排除回收站与已回收分组（B-06ad）
+
+- moveItem 的条目/分组共用候选过滤补上 recycle_bin/recycled 检查，避免向用户展示与正常移动语义冲突的回收站目标；其他当前分组/当前父组、自身/后代排除保持。编辑工作区/批量移动原先已有相同回收状态过滤，本次补齐独立移动对话框的一致性，Rust 最终校验继续生效。
+- 新增条目移动回归：源组、回收站、已回收子组均不可见，合法目标仍能选择，并只提交一次 move_entry、不自动写盘。相同测试在修改前失败，确实发现 move-target-bin（/tmp/keeplune-move-target-before.log）。扩充分组移动原有回归，加入回收站及回收子组并核对排除，随后实际移动到合法兄弟组。
+- 静态分析无问题、Flutter 全套 **288 项通过**（/tmp/keeplune-move-target-analyze.log、/tmp/keeplune-move-target-tests.log）。本轮未新增 Release、实际窗口或 VoiceOver 证据，不把 Widget 过滤验证当作完整视觉验收。仅合成投影/凭据，无真实库访问。
+- B-06/B-07 和发布总关仍开放；固定顶层 **28/37 完成、9/37 未完成**。
+
 ## 2026-10-30：修复解锁后窗口越出屏幕（B-06ac）
 
 - 上轮详情动作未完整呈现的原因已定位并实机确认：紧凑窗口初始居中，解锁后 setContentSize 扩到 1120 宽但保留左侧位置，右边缘可超出屏幕。MainFlutterWindow 在 compact/standard 布局转换和恢复后，把整个 frame 调整到当前 NSScreen.visibleFrame，覆盖菜单栏/Dock 可用区；全屏不施加该调整，平时用户拖动/缩放不触发额外纠正。

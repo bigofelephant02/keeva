@@ -1484,6 +1484,61 @@ void main() {
     expect(find.text('Synthetic title'), findsNothing);
     expect(tester.takeException(), isNull);
   });
+  testWidgets('entry movement excludes recycle container and recycled groups', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..entryGroupId = 'source';
+    core.groupItems.addAll([
+      {
+        'id': 'source',
+        'parent': 'root',
+        'name': 'Source',
+        'depth': 1,
+        'entries': 1,
+      },
+      {
+        'id': 'target',
+        'parent': 'root',
+        'name': 'Target',
+        'depth': 1,
+        'entries': 0,
+      },
+      {
+        'id': 'bin',
+        'parent': 'root',
+        'name': 'Recycle Bin',
+        'depth': 1,
+        'entries': 0,
+        'recycle_bin': true,
+        'recycled': true,
+      },
+      {
+        'id': 'recycled-child',
+        'parent': 'bin',
+        'name': 'Recycled child',
+        'depth': 2,
+        'entries': 0,
+        'recycled': true,
+      },
+    ]);
+    await prepare(tester, core);
+    await tester.tap(find.byTooltip('移动条目'));
+    await tester.pumpAndSettle();
+    for (final id in ['source', 'bin', 'recycled-child']) {
+      expect(find.byKey(ValueKey('move-target-$id')), findsNothing);
+    }
+    await tester.tap(find.byKey(const ValueKey('move-target-target')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('apply-move')));
+    await tester.pumpAndSettle();
+    expect(core.lastMutation, {
+      'kind': 'move_entry',
+      'id': 'synthetic-id',
+      'group': 'target',
+    });
+    expect(core.mutations, 1);
+    expect(core.saves, 0);
+  });
   testWidgets('group movement excludes itself descendants and current parent', (
     tester,
   ) async {
@@ -1511,6 +1566,25 @@ void main() {
         'entries': 0,
       },
     ]);
+    core.groupItems.addAll([
+      {
+        'id': 'bin',
+        'parent': 'root',
+        'name': 'Recycle Bin',
+        'depth': 1,
+        'entries': 0,
+        'recycle_bin': true,
+        'recycled': true,
+      },
+      {
+        'id': 'recycled-child',
+        'parent': 'bin',
+        'name': 'Recycled child',
+        'depth': 2,
+        'entries': 0,
+        'recycled': true,
+      },
+    ]);
     await prepare(tester, core);
     await tester.tap(
       find.descendant(
@@ -1521,7 +1595,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('移动到…'));
     await tester.pumpAndSettle();
-    for (final id in ['root', 'moving', 'child']) {
+    for (final id in ['root', 'moving', 'child', 'bin', 'recycled-child']) {
       expect(find.byKey(ValueKey('move-target-$id')), findsNothing);
     }
     await tester.tap(find.byKey(const ValueKey('move-target-target')));
