@@ -12,6 +12,7 @@ import 'application/action_registry.dart';
 import 'application/window_navigation.dart';
 import 'application/window_session.dart';
 import 'application/draft_history.dart';
+import 'application/draft_lifecycle.dart';
 import 'password_generator.dart';
 import 'history_dialog.dart';
 import 'attachments_dialog.dart';
@@ -169,6 +170,7 @@ class VaultWindow extends StatelessWidget {
       windowNavigationProvider.overrideWith(WindowNavigationController.new),
       windowSessionProvider.overrideWith(WindowSessionController.new),
       draftHistoryProvider.overrideWith(DraftHistoryController.new),
+      draftLifecycleProvider.overrideWith(DraftLifecycleController.new),
     ],
     child: _VaultWindowBody(
       onPreferencesChanged: onPreferencesChanged,
@@ -266,15 +268,21 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   List<EntryDraftField> workspaceFields = [];
   List<Map<String, dynamic>> workspaceAttachments = [];
   List<Map<String, dynamic>> workspaceAddedAttachments = [];
-  int workspaceInstance = 0;
+  DraftLifecycleController get draftLifecycleController =>
+      ref.read(draftLifecycleProvider.notifier);
+  DraftLifecycle get draftLifecycle =>
+      mounted ? ref.read(draftLifecycleProvider) : const DraftLifecycle();
+  int get workspaceInstance => mounted ? draftLifecycle.instance : -1;
+  bool get workspaceOpen => draftLifecycle.open;
+  bool get workspaceLoading => draftLifecycle.loading;
+  bool get workspaceSaving => draftLifecycle.saving;
+  bool get workspaceStaged => draftLifecycle.staged;
+  bool get workspaceCreating => draftLifecycle.creating;
   final Set<String> workspaceRemovedAttachments = {};
   List<String> selectedTags = [],
       selectedInheritedTags = [],
       workspaceTags = [],
       workspaceInitialTags = [];
-  bool workspaceOpen = false, workspaceLoading = false;
-  bool workspaceSaving = false, workspaceStaged = false;
-  bool workspaceCreating = false;
   EntryTemplate workspaceTemplate = EntryTemplate.login;
   String? workspaceGroup;
   String? workspaceInitialGroup;
@@ -600,7 +608,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     timer?.cancel();
     searchTimer?.cancel();
     totpTimer?.cancel();
-    workspaceOpen = false;
     for (final timer in revealTimers.values) {
       timer.cancel();
     }
@@ -1949,19 +1956,24 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
 
   Future<void> removeWorkspaceAttachment(String attachmentToken) async {
     if (workspaceSaving || workspaceStaged) return;
-    final started = operation;
+    final started = operation, instance = workspaceInstance;
     try {
       await coreChannel.invokeMethod<void>('discardStagedAttachment', {
         'token': attachmentToken,
       });
-      if (!mounted || started != operation || !workspaceOpen) return;
+      if (!mounted ||
+          started != operation ||
+          !draftLifecycleController.accepts(instance))
+        return;
       setState(() {
         workspaceAddedAttachments.removeWhere(
           (attachment) => attachment['token'] == attachmentToken,
         );
       });
     } on PlatformException catch (e) {
-      if (mounted && started == operation && workspaceOpen) {
+      if (mounted &&
+          started == operation &&
+          draftLifecycleController.accepts(instance)) {
         setState(() => workspaceError = e.message ?? '无法移除暂存附件，请重试');
       }
     }
@@ -2566,7 +2578,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
 
   void retireWorkspace() {
     if (!workspaceOpen && workspaceFields.isEmpty) return;
-    workspaceInstance++;
+    draftLifecycleController.close();
     final retired = workspaceFields;
     for (final field in retired) {
       field.controller.clear();
@@ -2582,11 +2594,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     workspaceAddedAttachments = [];
     workspaceAttachments = [];
     workspaceRemovedAttachments.clear();
-    workspaceOpen = false;
-    workspaceLoading = false;
-    workspaceSaving = false;
-    workspaceStaged = false;
-    workspaceCreating = false;
     workspaceTemplate = EntryTemplate.login;
     workspaceGroup = null;
     workspaceInitialGroup = null;
@@ -2616,11 +2623,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       await authorize();
       if (!mounted || started != operation || !authorized) return;
     }
+    final instance = draftLifecycleController.begin(creating: false);
     final metadata = List<Map<String, dynamic>>.from(fields);
     setState(() {
       editing = true;
-      workspaceOpen = true;
-      workspaceLoading = true;
       workspaceError = null;
       workspaceAttachments = [];
       workspaceAddedAttachments = [];
@@ -2635,7 +2641,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           'id': id,
           'field': fieldName,
         });
-        if (!mounted || started != operation || !workspaceOpen || raw == null) {
+        if (!mounted ||
+            started != operation ||
+            !draftLifecycleController.accepts(instance) ||
+            raw == null) {
           return;
         }
         final payload = jsonDecode(raw) as Map<String, dynamic>;
@@ -2656,7 +2665,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         'attachments',
         {...current, 'id': id, 'offset': 0},
       );
-      if (!mounted || started != operation || !workspaceOpen) return;
+      if (!mounted ||
+          started != operation ||
+          !draftLifecycleController.accepts(instance))
+        return;
       final attachmentData = attachmentRaw == null
           ? null
           : jsonDecode(attachmentRaw) as Map<String, dynamic>;
@@ -2670,14 +2682,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         workspaceInitialGroup = selectedEntryGroup;
         workspaceTags = List.of(selectedTags);
         workspaceInitialTags = List.of(selectedTags);
-        workspaceLoading = false;
+        draftLifecycleController.loaded(instance);
         _resetWorkspaceHistory();
       });
     } on PlatformException catch (e) {
-      if (mounted && started == operation) {
+      if (mounted &&
+          started == operation &&
+          draftLifecycleController.accepts(instance)) {
         setState(() {
-          workspaceOpen = false;
-          workspaceLoading = false;
+          retireWorkspace();
           editing = false;
           failure(e);
         });
@@ -2703,18 +2716,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       await authorize();
       if (!mounted || started != operation || !authorized) return;
     }
+    draftLifecycleController.begin(creating: true);
     setState(() {
       workspaceTemplate = EntryTemplate.login;
       workspaceFields = workspaceTemplate.fields
           .map((field) => EntryDraftField(field.name, field.protected, ''))
           .toList();
-      workspaceCreating = true;
       workspaceGroup = selectedGroup;
       workspaceInitialGroup = selectedGroup;
       workspaceTags = [];
       workspaceInitialTags = [];
-      workspaceOpen = true;
-      workspaceLoading = false;
       workspaceError = null;
       editing = true;
       _resetWorkspaceHistory();
@@ -2728,7 +2739,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         workspaceStaged ||
         choice == workspaceTemplate)
       return;
-    final started = operation;
+    final started = operation, instance = workspaceInstance;
     if (workspaceFields.any((field) => field.changed)) {
       final confirmed = await showDialog<bool>(
         context: context,
@@ -2752,7 +2763,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         },
       );
       editorContext = null;
-      if (!mounted || started != operation || confirmed != true) return;
+      if (!mounted ||
+          started != operation ||
+          !draftLifecycleController.accepts(instance) ||
+          confirmed != true)
+        return;
     }
     if (!workspaceOpen || !workspaceCreating || workspaceSaving) return;
     final retired = workspaceFields;
@@ -2775,7 +2790,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   Future<void> chooseWorkspaceGroup() async {
-    final started = operation;
+    final started = operation, instance = workspaceInstance;
     if (!workspaceOpen || workspaceSaving || workspaceStaged) return;
     String? destination = workspaceGroup;
     String? dialogError;
@@ -2903,7 +2918,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       },
     );
     editorContext = null;
-    if (accepted == true && mounted && started == operation && workspaceOpen) {
+    if (accepted == true &&
+        mounted &&
+        started == operation &&
+        draftLifecycleController.accepts(instance)) {
       setState(() => workspaceGroup = destination);
       recordWorkspaceChange(immediate: true);
     }
@@ -3045,7 +3063,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
 
   Future<void> closeEntryWorkspace() async {
     if (!workspaceOpen || workspaceSaving) return;
-    final started = operation;
+    final started = operation, instance = workspaceInstance;
     if (!workspaceStaged &&
         (workspaceFields.any((field) => field.changed) ||
             workspaceGroup != workspaceInitialGroup ||
@@ -3073,7 +3091,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         },
       );
       editorContext = null;
-      if (!mounted || started != operation || discard != true) return;
+      if (!mounted ||
+          started != operation ||
+          !draftLifecycleController.accepts(instance) ||
+          discard != true)
+        return;
     }
     final showStagedCreation = workspaceCreating && workspaceStaged;
     setState(() {
@@ -3087,7 +3109,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   Future<void> saveEntryWorkspace() async {
-    final current = token, id = selected, started = operation;
+    final current = token,
+        id = selected,
+        started = operation,
+        instance = workspaceInstance;
     if (!workspaceOpen ||
         workspaceSaving ||
         workspaceLoading ||
@@ -3136,8 +3161,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       setState(() => workspaceError = '请输入标题');
       return;
     }
+    if (!draftLifecycleController.beginSave(instance)) return;
     setState(() {
-      workspaceSaving = true;
       workspaceError = null;
     });
     try {
@@ -3146,13 +3171,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           .firstOrNull;
       if (!workspaceStaged &&
           otp != null &&
-          otp.controller.text.trim().isNotEmpty &&
-          !await _validateTotp(otp.controller.text.trim())) {
-        setState(() {
-          workspaceSaving = false;
-          workspaceError = '一次性密码 URI 无效，请粘贴标准 otpauth://totp/ 地址';
-        });
-        return;
+          otp.controller.text.trim().isNotEmpty) {
+        final valid = await _validateTotp(otp.controller.text.trim());
+        if (!mounted ||
+            started != operation ||
+            !draftLifecycleController.accepts(instance))
+          return;
+        if (!valid) {
+          setState(() {
+            draftLifecycleController.saveFailed(instance);
+            workspaceError = '一次性密码 URI 无效，请粘贴标准 otpauth://totp/ 地址';
+          });
+          return;
+        }
       }
       if (!workspaceStaged) {
         final rootGroup =
@@ -3233,12 +3264,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                     },
                 ]),
               });
-        if (!mounted || started != operation || !workspaceOpen) return;
+        if (!mounted ||
+            started != operation ||
+            !draftLifecycleController.accepts(instance))
+          return;
         if (result == null) {
           throw PlatformException(code: 'edit_pending', message: '尚未确认修改，请重试');
         }
         setState(() {
-          workspaceStaged = true;
+          draftLifecycleController.markStaged(instance);
           dirty = result['dirty'] == true;
         });
       }
@@ -3246,7 +3280,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         'save',
         current,
       );
-      if (!mounted || started != operation || !workspaceOpen) return;
+      if (!mounted ||
+          started != operation ||
+          !draftLifecycleController.accepts(instance))
+        return;
       if (saved?['dirty'] != false) {
         throw PlatformException(
           code: 'save_pending',
@@ -3266,7 +3303,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       if (!created && mounted && started == operation)
         await selectRefreshedEntry(id);
     } on PlatformException catch (e) {
-      if (!mounted || started != operation || !workspaceOpen) return;
+      if (!mounted ||
+          started != operation ||
+          !draftLifecycleController.accepts(instance))
+        return;
       if (e.code == 'core_10' && workspaceStaged) {
         final created = workspaceCreating;
         setState(() {
@@ -3281,7 +3321,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         await resolveSaveConflict(started);
       } else {
         setState(() {
-          workspaceSaving = false;
+          draftLifecycleController.saveFailed(instance);
           workspaceError = workspaceStaged
               ? '修改已保留，但尚未写入密码库。${e.message ?? '请重试保存'}'
               : e.message ?? '无法保留修改，请重试';
@@ -5650,6 +5690,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     final navigation = ref.watch(windowNavigationProvider);
     ref.watch(windowSessionProvider);
     final draftHistory = ref.watch(draftHistoryProvider);
+    ref.watch(draftLifecycleProvider);
     final draftSaveAvailable =
         workspaceOpen && commands.isEnabled(AppCommand.save);
     final interfaceState =

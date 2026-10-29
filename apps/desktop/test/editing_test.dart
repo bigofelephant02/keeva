@@ -92,6 +92,7 @@ class SyntheticCore {
   final List<String> recentEntries = [];
   List<Map> batchOperations = [];
   Completer<Object?>? editCompletion, openCompletion;
+  Completer<Object?>? fieldReadCompletion;
   bool notifyRevocation = false;
   String expectedSource = 'synthetic-source';
   Future<Object?> handle(MethodCall call) async {
@@ -567,6 +568,7 @@ class SyntheticCore {
           'expires_in': 12,
         });
       case 'field':
+        if (fieldReadCompletion != null) return fieldReadCompletion!.future;
         return jsonEncode({
           'epoch': 1,
           'value': args['field'] == 'Title'
@@ -3588,6 +3590,44 @@ void main() {
     expect(core.dirty, isFalse);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+  testWidgets(
+    'closing and reopening a loading draft rejects its old field result',
+    (tester) async {
+      final core = SyntheticCore();
+      await prepare(tester, core);
+      final oldRead = Completer<Object?>();
+      core.fieldReadCompletion = oldRead;
+      await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      core.fieldReadCompletion = null;
+      await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('workspace-Title')))
+            .controller!
+            .text,
+        'Synthetic title',
+      );
+      oldRead.complete(
+        jsonEncode({'epoch': 1, 'value': 'Obsolete synthetic title'}),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('workspace-Title')))
+            .controller!
+            .text,
+        'Synthetic title',
+      );
+      expect(core.fieldEdits, 0);
+      expect(core.saves, 0);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets(
     'unmount during an edit rejects completion without reading disposed session scope',
     (tester) async {

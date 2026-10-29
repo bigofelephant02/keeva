@@ -2,6 +2,14 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-29：草稿阶段模型与同会话迟到读取撤销（B-07g）
+
+- 新增独立窗口作用域 DraftLifecycleController，以 closed/loading/editing/saving/stagedSaving/staged 阶段管理草稿，替代 main.dart 的五个可变状态布尔值及实例计数；staged 表示 Rust 已接受候选而非磁盘完成。每次打开和关闭都推进实例代次，phase 校验拒绝 loading/closed 保存和重复提交；写盘失败保留 staged 状态，重试不会重新创建/编辑候选。
+- 新回归先在旧代码失败：加载第一份草稿时按 Escape 关闭、同一会话重新打开，旧 field 结果返回后把新表单标题覆盖为 Obsolete synthetic title。现所有字段/附件加载与保存返回检查精确实例；模板确认、分组确认、放弃确认和暂存附件移除也保留该检查。TOTP 异步验证返回后先验证会话/实例，再更新错误状态。
+- provider 三项测试覆盖无效阶段、关闭/重开拒绝旧结果、已提交候选保存失败重试和候选失败回到编辑；Widget 明确验证旧读取不能改变新草稿，也没有 field edit/save。既有附件迟到结果、保存失败不重复提交、锁定与卸载等回归全部保留。Flutter 静态分析无问题、完整 265 项通过（/tmp/keeplune-b07g-analyze.log、/tmp/keeplune-b07g-tests-final2.log）。
+- 隔离 Release 构建、Mach-O 与 codesign 校验通过（target/b07g-draft-lifecycle-build.log）；实际打开合成库 forum 编辑器，取消后返回原详情，再次编辑正常加载，Escape 关闭后 ⌘L 回解锁页。只验证普通阶段路径，旧结果竞态证据来自可控 Widget 延迟，未冒充真实文件故障/竞态验收。
+- 源合成 KDBX SHA-256 不变，验证应用正常退出、pgrep 确认、注销并移入废纸篓；正式应用未触碰。B-07g 勾选，当前表单/附件暂存、参数化分组/字段动作和业务编排仍需继续迁移。固定顶层进度 **28/37 完成、9/37 未完成**。
+
 ## 2026-10-29：Riverpod 草稿历史与真实重做保存（B-07f）
 
 - 将窗口尾部的字段/工作区快照模型与撤销/重做栈迁到 application/draft_history.dart，快照列表不可变并保留已提交 original。DraftHistoryController 管理去重、最多 60 份快照、350ms 输入合并、flush/reset/clear 与分支撤销；窗口仅负责把输入控件转换为快照和恢复控件，不再拥有历史列表/定时器。
