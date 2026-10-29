@@ -3140,44 +3140,49 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         current == null ||
         (!workspaceCreating && id == null))
       return;
-    final changed = workspaceFields
+    // Freeze the submitted values before asynchronous validation yields.
+    final draft = _snapshotWorkspace();
+    final addedAttachments = List.of(workspaceAddedAttachments);
+    final removedAttachments = List.of(workspaceRemovedAttachments);
+    final creating = workspaceCreating;
+    final revision = detailRevision;
+    final changed = draft.fields
         .where(
           (field) =>
-              field.changed &&
+              (field.isNew
+                  ? !field.removed
+                  : field.removed || field.value != field.original) &&
               !(field.name == 'otp' &&
                   field.isNew &&
-                  field.controller.text.trim().isEmpty),
+                  field.value.trim().isEmpty),
         )
         .toList();
-    final groupChanged =
-        !workspaceCreating && workspaceGroup != workspaceInitialGroup;
+    final groupChanged = !creating && draft.group != workspaceInitialGroup;
     final tagsChanged =
-        !workspaceCreating && !listEquals(workspaceTags, workspaceInitialTags);
-    if (!workspaceCreating &&
+        !creating && !listEquals(draft.tags, workspaceInitialTags);
+    if (!creating &&
         !workspaceStaged &&
         changed.isEmpty &&
         !groupChanged &&
         !tagsChanged &&
-        workspaceRemovedAttachments.isEmpty &&
-        workspaceAddedAttachments.isEmpty) {
+        removedAttachments.isEmpty &&
+        addedAttachments.isEmpty) {
       await closeEntryWorkspace();
       return;
     }
     if (!workspaceStaged &&
-        workspaceFields.any(
-          (field) =>
-              !field.removed &&
-              utf8.encode(field.controller.text).length > 8192,
+        draft.fields.any(
+          (field) => !field.removed && utf8.encode(field.value).length > 8192,
         )) {
       setState(() => workspaceError = '内容过长，请缩短后重试');
       return;
     }
     if (!workspaceStaged &&
-        workspaceFields.any(
+        draft.fields.any(
           (field) =>
               !field.removed &&
               field.name == 'Title' &&
-              field.controller.text.trim().isEmpty,
+              field.value.trim().isEmpty,
         )) {
       setState(() => workspaceError = '请输入标题');
       return;
@@ -3187,13 +3192,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       workspaceError = null;
     });
     try {
-      final otp = workspaceFields
+      final otp = draft.fields
           .where((field) => field.name == 'otp' && !field.removed)
           .firstOrNull;
-      if (!workspaceStaged &&
-          otp != null &&
-          otp.controller.text.trim().isNotEmpty) {
-        final valid = await _validateTotp(otp.controller.text.trim());
+      if (!workspaceStaged && otp != null && otp.value.trim().isNotEmpty) {
+        final valid = await _validateTotp(otp.value.trim());
         if (!mounted ||
             started != operation ||
             !draftLifecycleController.accepts(instance))
@@ -3214,26 +3217,26 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                   orElse: () => <String, dynamic>{'id': null},
                 )['id']
                 as String?;
-        final destination = workspaceGroup ?? rootGroup;
-        final result = workspaceCreating
+        final destination = draft.group ?? rootGroup;
+        final result = creating
             ? await coreChannel.invokeMapMethod<String, dynamic>(
                 'createEntry',
                 {
                   ...current,
                   'attachmentTokens': [
-                    for (final attachment in workspaceAddedAttachments)
+                    for (final attachment in addedAttachments)
                       attachment['token'],
                   ],
                   'mutation': jsonEncode({
                     'kind': 'create_entry',
-                    'group': workspaceGroup,
-                    'tags': workspaceTags,
+                    'group': draft.group,
+                    'tags': draft.tags,
                     'fields': [
-                      for (final field in workspaceFields)
+                      for (final field in draft.fields)
                         if (!field.removed)
                           {
                             'name': field.name,
-                            'value': field.controller.text,
+                            'value': field.value,
                             'protected': field.name == 'otp'
                                 ? true
                                 : field.protected
@@ -3247,8 +3250,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             : changed.isEmpty &&
                   groupChanged &&
                   !tagsChanged &&
-                  workspaceRemovedAttachments.isEmpty &&
-                  workspaceAddedAttachments.isEmpty
+                  removedAttachments.isEmpty &&
+                  addedAttachments.isEmpty
             ? await coreChannel.invokeMapMethod<String, dynamic>('mutate', {
                 ...current,
                 'mutation': jsonEncode({
@@ -3260,20 +3263,20 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             : await coreChannel.invokeMapMethod<String, dynamic>('edit', {
                 ...current,
                 'id': id,
-                'revision': detailRevision,
+                'revision': revision,
                 'attachmentTokens': [
-                  for (final attachment in workspaceAddedAttachments)
+                  for (final attachment in addedAttachments)
                     attachment['token'],
                 ],
                 if (groupChanged) 'group': destination,
-                if (tagsChanged) 'tags': jsonEncode(workspaceTags),
-                if (workspaceRemovedAttachments.isNotEmpty)
-                  'removeAttachments': workspaceRemovedAttachments.toList(),
+                if (tagsChanged) 'tags': jsonEncode(draft.tags),
+                if (removedAttachments.isNotEmpty)
+                  'removeAttachments': removedAttachments.toList(),
                 'fields': jsonEncode([
                   for (final field in changed)
                     {
                       'name': field.name,
-                      'value': field.removed ? '' : field.controller.text,
+                      'value': field.removed ? '' : field.value,
                       'protected': field.removed
                           ? null
                           : field.name == 'otp'

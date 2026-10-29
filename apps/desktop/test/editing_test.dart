@@ -68,6 +68,7 @@ class SyntheticCore {
   bool totpField = false;
   Map<String, dynamic>? selectedIcon;
   int totpReads = 0;
+  Completer<Object?>? totpValidationCompletion;
   Completer<Object?>? mutationCompletion;
   int mutations = 0;
   int creates = 0, unlocks = 0, creationChecks = 0;
@@ -108,6 +109,8 @@ class SyntheticCore {
       case 'copyText':
         return true;
       case 'totpValidate':
+        if (totpValidationCompletion != null)
+          return totpValidationCompletion!.future;
         return jsonEncode({
           'valid': (args['uri'] as String).startsWith('otpauth://totp/'),
         });
@@ -3036,6 +3039,44 @@ void main() {
     final otp = fields.firstWhere((field) => field['name'] == 'otp');
     expect(otp['protected'], isTrue);
     expect(otp['value'], startsWith('otpauth://totp/'));
+    expect(core.saves, 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets('save submits the snapshot captured before TOTP validation', (
+    tester,
+  ) async {
+    final core = SyntheticCore()
+      ..totpValidationCompletion = Completer<Object?>();
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('new-entry')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('workspace-Title')),
+      'Submitted title',
+    );
+    await tester.tap(find.byKey(const Key('workspace-add-totp')));
+    await tester.pumpAndSettle();
+    const uri = 'otpauth://totp/Synthetic?secret=JBSWY3DPEHPK3PXP';
+    await tester.enterText(find.byKey(const Key('workspace-otp')), uri);
+    final title = tester
+        .widget<TextField>(find.byKey(const Key('workspace-Title')))
+        .controller!;
+    final otp = tester
+        .widget<TextField>(find.byKey(const Key('workspace-otp')))
+        .controller!;
+    await tester.tap(find.byKey(const Key('workspace-save')));
+    await tester.pump();
+    // Simulate a late platform input update while validation is in flight.
+    title.text = 'Late title';
+    otp.text = 'invalid late URI';
+    core.totpValidationCompletion!.complete(jsonEncode({'valid': true}));
+    await tester.pumpAndSettle();
+    final fields = core.lastMutation!['fields'] as List;
+    expect(
+      fields.firstWhere((field) => field['name'] == 'Title')['value'],
+      'Submitted title',
+    );
+    expect(fields.firstWhere((field) => field['name'] == 'otp')['value'], uri);
     expect(core.saves, 1);
     await tester.pumpWidget(const SizedBox.shrink());
   });

@@ -2,6 +2,12 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-29：保存期间固定已验证草稿（B-07i）
+
+- 保存入口在首次异步调用前捕获不可变 WorkspaceDraft、附件添加/移除集合、创建状态与详情 revision；大小/标题/TOTP 校验和 create/edit/move 使用同一份提交值，避免验证期间控制器收到迟到输入后写入未经验证的新内容。原 session/operation/草稿 instance 撤销检查与 staged 重试保持有效。
+- 新 Widget 回归延迟 TOTP 验证，随后直接模拟平台输入更新标题和 URI，再完成验证，确认保存的是提交时的标题与已验证 URI。相同测试在修改前 HEAD 上失败（/tmp/keeplune-b07-snapshot-before.log），修复后通过；静态分析无问题，全套 Flutter 270 项通过（/tmp/keeplune-b07-snapshot-analyze.log、/tmp/keeplune-b07-snapshot-all.log）。测试仅用合成内容。
+- 此切片没有改变布局或 Native 接口，未新增实机/VoiceOver/Release 验收证据。当前表单 provider 与参数化动作迁移仍待完成，B-07 保持未勾选。固定顶层进度 **28/37 完成、9/37 未完成**；B-07i 是已有 B-07 下的实现证据，不增加 V1 总项。
+
 ## 2026-10-29：附件按整库资源包络准入，移除独立 16 MiB 限制（A-04g）
 
 - 查实 16 MiB 检查存在于 Swift 两入口、Application 导出、KDBX 读/创建/编辑、Native 借用输入及 Storage 导出；现移除独立附件常量和逐附件政策判断。聚合二进制上界派生自既有 32 MiB 认证载荷包络，Native 借用输入受同一 codec image 上界，整库密文/载荷、模型/解析/转换/KDF 预算仍须同时满足，HistoryMaxItems/HistoryMaxSize 不改。C header 同步资源与借用生命周期合同，未改变 ABI 布局或错误码。
