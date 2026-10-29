@@ -2,6 +2,13 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-29：异步草稿保存协调抽离（续 B-07m）
+
+- application/DraftSaveCoordinator 负责一次提交的 TOTP 验证、暂存修改、真实写盘确认顺序；通过窄 transport/validate 回调访问桥接，不依赖 Flutter Widget、MethodChannel 或具体平台异常。结果枚举区分 saved/revoked/invalidTotp/editUnconfirmed/saveUnconfirmed，窗口将其映射到既有 UI 文案和生命周期处理；桥接异常仍由窗口既有冲突/错误路径处理。
+- 在开始、每次异步返回后及实际 save 前检查窗口提供的 mounted/operation/草稿 instance fence；onStaged 之后再次检查，撤销不能继续写盘。staged 重试跳过验证与 mutation，只保存已暂存候选，不重复创建条目或历史。Rust 仍执行最终会话撤销、原子修改及持久化校验。
+- 新增四项异步时序测试：验证期间撤销不修改、修改期间撤销不发布/保存、未确认写盘后 staged 重试只再 save、写盘完成时已撤销不报告保存成功。既有全套草稿失败、冲突、附件、TOTP、菜单保存与锁定回归一并通过；最终 **282 项 Flutter 测试通过**，静态分析无问题（/tmp/keeplune-save-coordinator-tests.log、/tmp/keeplune-save-coordinator-analyze-final.log）。
+- 本次无 Native/布局变更，未新增 Release/实机/VoiceOver 证据。窗口仍负责冲突交互、生命周期响应和其他业务命令，B-07 整体复核未完成。更新既有 B-07m，不增加 V1 顶层项；**28/37 完成、9/37 未完成**。
+
 ## 2026-10-29：草稿提交请求从主窗口抽离（B-07m）
 
 - 新 application/DraftSubmission 接收同一次提交的不可变草稿、初始标签/分组、根分组、附件 token/移除集合、目标 ID 与 revision；集中字段变化/无改动判断、UTF-8 长度/标题校验及创建、仅移动、联合编辑请求构造。附件与基线列表构造时复制为只读，根分组也在异步 TOTP 验证前捕获。

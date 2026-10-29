@@ -14,6 +14,7 @@ import 'application/window_session.dart';
 import 'application/draft_history.dart';
 import 'application/draft_form.dart';
 import 'application/draft_submission.dart';
+import 'application/draft_save.dart';
 import 'application/draft_lifecycle.dart';
 import 'application/draft_attachments.dart';
 import 'password_generator.dart';
@@ -3250,54 +3251,42 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       workspaceError = null;
     });
     try {
-      final otp = draft.fields
-          .where((field) => field.name == 'otp' && !field.removed)
-          .firstOrNull;
-      if (!workspaceStaged && otp != null && otp.value.trim().isNotEmpty) {
-        final valid = await _validateTotp(otp.value.trim());
-        if (!mounted ||
-            started != operation ||
-            !draftLifecycleController.accepts(instance))
+      final result = await const DraftSaveCoordinator().run(
+        submission: submission,
+        staged: workspaceStaged,
+        isCurrent: () =>
+            mounted &&
+            started == operation &&
+            draftLifecycleController.accepts(instance),
+        validateTotp: _validateTotp,
+        invoke: (method, arguments) =>
+            coreChannel.invokeMapMethod<String, dynamic>(method, {
+              ...current,
+              ...arguments,
+            }),
+        onStaged: (candidateDirty) => setState(() {
+          draftLifecycleController.markStaged(instance);
+          dirty = candidateDirty;
+        }),
+      );
+      switch (result) {
+        case DraftSaveResult.revoked:
           return;
-        if (!valid) {
+        case DraftSaveResult.invalidTotp:
           setState(() {
             draftLifecycleController.saveFailed(instance);
             workspaceError = '一次性密码 URI 无效，请粘贴标准 otpauth://totp/ 地址';
           });
           return;
-        }
-      }
-      if (!workspaceStaged) {
-        final mutation = submission.mutation;
-        final result = await coreChannel.invokeMapMethod<String, dynamic>(
-          mutation.method,
-          {...current, ...mutation.arguments},
-        );
-        if (!mounted ||
-            started != operation ||
-            !draftLifecycleController.accepts(instance))
-          return;
-        if (result == null) {
+        case DraftSaveResult.editUnconfirmed:
           throw PlatformException(code: 'edit_pending', message: '尚未确认修改，请重试');
-        }
-        setState(() {
-          draftLifecycleController.markStaged(instance);
-          dirty = result['dirty'] == true;
-        });
-      }
-      final saved = await coreChannel.invokeMapMethod<String, dynamic>(
-        'save',
-        current,
-      );
-      if (!mounted ||
-          started != operation ||
-          !draftLifecycleController.accepts(instance))
-        return;
-      if (saved?['dirty'] != false) {
-        throw PlatformException(
-          code: 'save_pending',
-          message: '尚未确认写入磁盘，请重试保存',
-        );
+        case DraftSaveResult.saveUnconfirmed:
+          throw PlatformException(
+            code: 'save_pending',
+            message: '尚未确认写入磁盘，请重试保存',
+          );
+        case DraftSaveResult.saved:
+          break;
       }
       final created = workspaceCreating;
       setState(() {
