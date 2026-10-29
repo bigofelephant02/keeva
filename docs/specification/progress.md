@@ -2,6 +2,14 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-29：搜索语义修复的真实 macOS 复验（B-06ab 后续证据）
+
+- `python3 scripts/verify_desktop.py --build-only --isolation b06ab-search` Release 构建和 codesign 校验成功（target/b06ab-build.log）。仅打开 b06r-visible-icon.kdbx 合成库，⌘F 输入 forum 后列表 2→1，仅剩 Synthetic forum；清空后 ⌘L 回解锁页，原生主密码输入保留名称。
+- **反证**：普通 Flutter 搜索输入在原生 AX 中仍只有“文本栏”，输入后只有 forum 值，没有“搜索条目”名称。249 项 Widget 测试证明的是 Flutter 语义节点，不证明 macOS NSTextField 代理正确。B-06ab 的实现保留，原生名称问题保持未解决，不新增完成项。
+- 检查固定 SDK 3.47.7 自带 engine 源码：`FlutterTextInputSemanticsObject.mm` 的 FlutterTextField 初始化和更新路径未见将 AX node 的 kName 映射到 AppKit accessibilityLabel；这为下一步修复提供线索，不能单凭源码检查判定 VoiceOver 行为。后续需使用受支持的原生输入适配或经验证的 SDK 修复，不使用依赖私有 ivar 的运行时补丁。
+- 构建还出现 C wrapper/dart_api_dl 对象 macOS 26.5 与应用部署目标 12.0 不一致的链接警告；发布兼容性仍需修正并验证。隔离应用已正常退出，pgrep 确认停止，注销后移入废纸篓；正式应用及数据未触碰。
+- 固定顶层进度 **28/37 完成、9/37 未完成**。本轮完成真实反证收集，B-06 与发布门槛仍未通过。
+
 ## 2026-10-29：搜索输入名称与编辑节点合并（B-06ab）
 
 - 搜索框外层此前同时设置 container 与 explicitChildNodes，把“搜索条目”标签与内部输入语义隔开。移除这两个边界配置，保留标签并让 Flutter 合并到编辑节点，不改视觉布局或搜索业务。
