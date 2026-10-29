@@ -30,6 +30,18 @@ Future<BridgeEntryPage> queryEntryPage({
   query: query,
 );
 
+Future<BridgeGroupPage> queryGroupPage({
+  required BigInt hostHandle,
+  required BigInt sessionHandle,
+  required BigInt epoch,
+  required BigInt offset,
+}) => RustLib.instance.api.crateApiQueryGroupPage(
+  hostHandle: hostHandle,
+  sessionHandle: sessionHandle,
+  epoch: epoch,
+  offset: offset,
+);
+
 class BridgeEntryPage {
   final BigInt epoch;
   final BigInt revision;
@@ -103,6 +115,96 @@ class BridgeEntrySummary {
           id == other.id &&
           title == other.title &&
           username == other.username;
+}
+
+class BridgeGroupPage {
+  final BigInt epoch;
+  final BigInt revision;
+  final BigInt offset;
+  final BigInt total;
+  final List<BridgeGroupSummary> groups;
+
+  const BridgeGroupPage({
+    required this.epoch,
+    required this.revision,
+    required this.offset,
+    required this.total,
+    required this.groups,
+  });
+
+  @override
+  int get hashCode =>
+      epoch.hashCode ^
+      revision.hashCode ^
+      offset.hashCode ^
+      total.hashCode ^
+      groups.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeGroupPage &&
+          runtimeType == other.runtimeType &&
+          epoch == other.epoch &&
+          revision == other.revision &&
+          offset == other.offset &&
+          total == other.total &&
+          groups == other.groups;
+}
+
+class BridgeGroupSummary {
+  final String id;
+  final String? parent;
+  final String name;
+  final String path;
+  final List<String> tags;
+  final int depth;
+  final bool hasChildren;
+  final BigInt entries;
+  final bool recycleBin;
+  final bool recycled;
+
+  const BridgeGroupSummary({
+    required this.id,
+    this.parent,
+    required this.name,
+    required this.path,
+    required this.tags,
+    required this.depth,
+    required this.hasChildren,
+    required this.entries,
+    required this.recycleBin,
+    required this.recycled,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      parent.hashCode ^
+      name.hashCode ^
+      path.hashCode ^
+      tags.hashCode ^
+      depth.hashCode ^
+      hasChildren.hashCode ^
+      entries.hashCode ^
+      recycleBin.hashCode ^
+      recycled.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeGroupSummary &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          parent == other.parent &&
+          name == other.name &&
+          path == other.path &&
+          tags == other.tags &&
+          depth == other.depth &&
+          hasChildren == other.hasChildren &&
+          entries == other.entries &&
+          recycleBin == other.recycleBin &&
+          recycled == other.recycled;
 }
 
 class BridgeHostSession {

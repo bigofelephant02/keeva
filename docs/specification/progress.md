@@ -2,6 +2,14 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-30：类型化分组树分页（A-05u）
+
+- query_group_page 通过同一个 HostRegistry/CoreHost.groups 读取固定最多 100 项，显式 host/session/epoch/offset；完整投影 id/parent/name/path/tags/depth/has_children/entries/recycle_bin/recycled，响应包含 epoch/revision/offset/total。固定 FRB 2.13.0 重新生成全部绑定，协议保持 2，C ABI/header 不变。
+- Flutter readGroupPage 拒绝无效分页及 epoch/offset 不匹配，稳定错误与传输失败均无旧通道回退。loadGroups 使用当前类型化会话，展示边界转现有元数据 Map；operation/groupRequest 同时阻止过期成功与错误发布，并增加卸载入口检查。分组写入、详情/字段和本地状态尚未迁移，A-05 保持开放。
+- Rust 新测试核对分页路由与全部投影字段，以及 lock/shutdown 在途读取撤销。Foundation 全量退出 0（target/a05-group-frb-foundation.log）；Flutter analyze 无问题、全套 302 项通过（/tmp/keeplune-group-frb-analyze-final.log、/tmp/keeplune-group-frb-tests-final.log），新增四项覆盖精确会话/offset、锁定与传输错误、旧 epoch 拒绝；测试适配器仅在 test 目录使用合成 MethodChannel fixture。生成日志 /tmp/keeplune-group-frb-codegen.log。
+- 隔离 Release 构建/签名/minimum 检查通过（target/a05-group-frb-build.log）。CUA 打开 b07-runtime-check 合成库：分组树有根与子分组，子分组查询 0 条，根分组查询恢复 2 条；未修改或保存。正常退出、确认进程停止、注销后移入废纸篓；正式应用未触碰。未声称大规模分组 GUI 分页、完整视觉或 VoiceOver 验收通过。
+- 顶层仍为 **28/37 完成、9/37 未完成**；此子任务不改变分母或剩余数。
+
 ## 2026-10-30：删除旧 FRB 读取入口（A-05t）
 
 - 删除 host_state JSON、host_state_any、host_state_any_typed、entry_page All 包装和 HostRegistry.first；仅保留显式 host 的类型化 HostState 与统一 query_entry_page。Dart 旧快照模型/解析器和测试 mock 冗余入口同步删除，精确 handle/epoch/unlocked 匹配保留，并增加跨会话组合拒绝断言。

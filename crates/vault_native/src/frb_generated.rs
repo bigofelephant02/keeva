@@ -28,7 +28,7 @@
 // Section: imports
 
 use flutter_rust_bridge::for_generated::byteorder::{NativeEndian, ReadBytesExt, WriteBytesExt};
-use flutter_rust_bridge::for_generated::{transform_result_dco, Lifetimeable, Lockable};
+use flutter_rust_bridge::for_generated::{Lifetimeable, Lockable, transform_result_dco};
 use flutter_rust_bridge::{Handler, IntoIntoDart};
 
 // Section: boilerplate
@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1622938614;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 399394929;
 
 // Section: executor
 
@@ -155,6 +155,47 @@ fn wire__crate__api__query_entry_page_impl(
         },
     )
 }
+fn wire__crate__api__query_group_page_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "query_group_page",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_host_handle = <u64>::sse_decode(&mut deserializer);
+            let api_session_handle = <u64>::sse_decode(&mut deserializer);
+            let api_epoch = <u64>::sse_decode(&mut deserializer);
+            let api_offset = <u64>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::BridgeReadError>((move || {
+                    let output_ok = crate::api::query_group_page(
+                        api_host_handle,
+                        api_session_handle,
+                        api_epoch,
+                        api_offset,
+                    )?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 
 // Section: dart2rust
 
@@ -231,6 +272,52 @@ impl SseDecode for crate::api::BridgeEntrySummary {
     }
 }
 
+impl SseDecode for crate::api::BridgeGroupPage {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_epoch = <u64>::sse_decode(deserializer);
+        let mut var_revision = <u64>::sse_decode(deserializer);
+        let mut var_offset = <u64>::sse_decode(deserializer);
+        let mut var_total = <u64>::sse_decode(deserializer);
+        let mut var_groups = <Vec<crate::api::BridgeGroupSummary>>::sse_decode(deserializer);
+        return crate::api::BridgeGroupPage {
+            epoch: var_epoch,
+            revision: var_revision,
+            offset: var_offset,
+            total: var_total,
+            groups: var_groups,
+        };
+    }
+}
+
+impl SseDecode for crate::api::BridgeGroupSummary {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_parent = <Option<String>>::sse_decode(deserializer);
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_path = <String>::sse_decode(deserializer);
+        let mut var_tags = <Vec<String>>::sse_decode(deserializer);
+        let mut var_depth = <u32>::sse_decode(deserializer);
+        let mut var_hasChildren = <bool>::sse_decode(deserializer);
+        let mut var_entries = <u64>::sse_decode(deserializer);
+        let mut var_recycleBin = <bool>::sse_decode(deserializer);
+        let mut var_recycled = <bool>::sse_decode(deserializer);
+        return crate::api::BridgeGroupSummary {
+            id: var_id,
+            parent: var_parent,
+            name: var_name,
+            path: var_path,
+            tags: var_tags,
+            depth: var_depth,
+            has_children: var_hasChildren,
+            entries: var_entries,
+            recycle_bin: var_recycleBin,
+            recycled: var_recycled,
+        };
+    }
+}
+
 impl SseDecode for crate::api::BridgeHostSession {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -286,6 +373,18 @@ impl SseDecode for i32 {
     }
 }
 
+impl SseDecode for Vec<String> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<String>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<crate::api::BridgeEntrySummary> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -293,6 +392,18 @@ impl SseDecode for Vec<crate::api::BridgeEntrySummary> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<crate::api::BridgeEntrySummary>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::BridgeGroupSummary> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::BridgeGroupSummary>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -371,6 +482,7 @@ fn pde_ffi_dispatcher_primary_impl(
         1 => wire__crate__api__bridge_abi_version_impl(port, ptr, rust_vec_len, data_len),
         2 => wire__crate__api__host_state_typed_impl(port, ptr, rust_vec_len, data_len),
         3 => wire__crate__api__query_entry_page_impl(port, ptr, rust_vec_len, data_len),
+        4 => wire__crate__api__query_group_page_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -470,6 +582,56 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgeEntrySummary>
     for crate::api::BridgeEntrySummary
 {
     fn into_into_dart(self) -> crate::api::BridgeEntrySummary {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::BridgeGroupPage {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.epoch.into_into_dart().into_dart(),
+            self.revision.into_into_dart().into_dart(),
+            self.offset.into_into_dart().into_dart(),
+            self.total.into_into_dart().into_dart(),
+            self.groups.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::BridgeGroupPage {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgeGroupPage>
+    for crate::api::BridgeGroupPage
+{
+    fn into_into_dart(self) -> crate::api::BridgeGroupPage {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::BridgeGroupSummary {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.id.into_into_dart().into_dart(),
+            self.parent.into_into_dart().into_dart(),
+            self.name.into_into_dart().into_dart(),
+            self.path.into_into_dart().into_dart(),
+            self.tags.into_into_dart().into_dart(),
+            self.depth.into_into_dart().into_dart(),
+            self.has_children.into_into_dart().into_dart(),
+            self.entries.into_into_dart().into_dart(),
+            self.recycle_bin.into_into_dart().into_dart(),
+            self.recycled.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::BridgeGroupSummary
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgeGroupSummary>
+    for crate::api::BridgeGroupSummary
+{
+    fn into_into_dart(self) -> crate::api::BridgeGroupSummary {
         self
     }
 }
@@ -599,6 +761,33 @@ impl SseEncode for crate::api::BridgeEntrySummary {
     }
 }
 
+impl SseEncode for crate::api::BridgeGroupPage {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u64>::sse_encode(self.epoch, serializer);
+        <u64>::sse_encode(self.revision, serializer);
+        <u64>::sse_encode(self.offset, serializer);
+        <u64>::sse_encode(self.total, serializer);
+        <Vec<crate::api::BridgeGroupSummary>>::sse_encode(self.groups, serializer);
+    }
+}
+
+impl SseEncode for crate::api::BridgeGroupSummary {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <Option<String>>::sse_encode(self.parent, serializer);
+        <String>::sse_encode(self.name, serializer);
+        <String>::sse_encode(self.path, serializer);
+        <Vec<String>>::sse_encode(self.tags, serializer);
+        <u32>::sse_encode(self.depth, serializer);
+        <bool>::sse_encode(self.has_children, serializer);
+        <u64>::sse_encode(self.entries, serializer);
+        <bool>::sse_encode(self.recycle_bin, serializer);
+        <bool>::sse_encode(self.recycled, serializer);
+    }
+}
+
 impl SseEncode for crate::api::BridgeHostSession {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -649,12 +838,32 @@ impl SseEncode for i32 {
     }
 }
 
+impl SseEncode for Vec<String> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <String>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<crate::api::BridgeEntrySummary> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::BridgeEntrySummary>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::BridgeGroupSummary> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::BridgeGroupSummary>::sse_encode(item, serializer);
         }
     }
 }
@@ -726,7 +935,7 @@ mod io {
     use flutter_rust_bridge::for_generated::byteorder::{
         NativeEndian, ReadBytesExt, WriteBytesExt,
     };
-    use flutter_rust_bridge::for_generated::{transform_result_dco, Lifetimeable, Lockable};
+    use flutter_rust_bridge::for_generated::{Lifetimeable, Lockable, transform_result_dco};
     use flutter_rust_bridge::{Handler, IntoIntoDart};
 
     // Section: boilerplate
@@ -750,7 +959,7 @@ mod web {
     };
     use flutter_rust_bridge::for_generated::wasm_bindgen;
     use flutter_rust_bridge::for_generated::wasm_bindgen::prelude::*;
-    use flutter_rust_bridge::for_generated::{transform_result_dco, Lifetimeable, Lockable};
+    use flutter_rust_bridge::for_generated::{Lifetimeable, Lockable, transform_result_dco};
     use flutter_rust_bridge::{Handler, IntoIntoDart};
 
     // Section: boilerplate

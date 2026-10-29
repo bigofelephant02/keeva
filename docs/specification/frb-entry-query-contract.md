@@ -20,6 +20,12 @@
 
 Rust 的 query_document 在读取前后校验会话 epoch、文档身份及 revision，lock/shutdown 或并发变更不能发布迟到结果。Flutter 另按窗口 operation/searchRequest/会话 epoch 拒绝过期发布；无效类型化投影或传输故障没有 MethodChannel 列表回退。
 
-FRB 绑定由仓库固定的 2.13.0 生成器与 flutter_rust_bridge.yaml 同步产生；Rust/Dart content hash 同步，Native C ABI 布局与 header 不变。FRB 协议版本 2 已删除旧 entry_page All 包装及 JSON/任意 host 的 HostState API；启动门控要求版本 2。Native C ABI 版本仍为 10，kl_host_state/kl_entry_page 保留供原生合同使用。分组树/详情/字段读取及写命令的迁移仍属 A-05 待办。
+FRB 绑定由仓库固定的 2.13.0 生成器与 flutter_rust_bridge.yaml 同步产生；Rust/Dart content hash 同步，Native C ABI 布局与 header 不变。FRB 协议版本 2 已删除旧 entry_page All 包装及 JSON/任意 host 的 HostState API；启动门控要求版本 2。Native C ABI 版本仍为 10，kl_host_state/kl_entry_page 保留供原生合同使用。分组树分页已由下述合同迁移；详情/字段读取及写命令仍属 A-05 待办。
 
 验证入口：Rust api.rs 的参数路由/边界与四查询×lock/shutdown 撤销矩阵；Flutter 现有分页、搜索迟到结果、分组、标签、收藏/最近回归；verify_foundation.py；隔离 Release 的合成库查询。实际通过范围与日志见 progress.md，不能仅凭本文件宣称通过全部 A-05。
+
+## 分组树分页
+
+query_group_page / queryGroupPage 与条目查询共用显式 host/session/epoch/offset、MAX_PAGE_SIZE=100 和 CoreHost.query_document 的撤销及 revision 检查。响应包含 epoch/revision/offset/total，每项完整保留 id、parent、name、path、tags、depth、has_children、entries、recycle_bin、recycled，不传递解密模型或 Protected 字段。
+
+Flutter readGroupPage 拒绝 epoch/offset 不匹配、空 ID、过大分页及无法表示的计数；loadGroups 额外检查窗口 operation 与 groupRequest，含错误结果也不能覆盖后续请求。分组元数据在现有展示边界转换为 Map，未建立第二个业务状态源，没有 MethodChannel 异常回退。旧 Native C ABI 分组入口仍保留；分组写入与详情/字段迁移仍未完成。

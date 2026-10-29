@@ -67,7 +67,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -1622938614;
+  int get rustContentHash => 399394929;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -89,6 +89,13 @@ abstract class RustLibApi extends BaseApi {
     required BigInt epoch,
     required BigInt offset,
     required BridgeEntryQuery query,
+  });
+
+  Future<BridgeGroupPage> crateApiQueryGroupPage({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt offset,
   });
 }
 
@@ -197,6 +204,44 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     argNames: ["hostHandle", "sessionHandle", "epoch", "offset", "query"],
   );
 
+  @override
+  Future<BridgeGroupPage> crateApiQueryGroupPage({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt offset,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_64(hostHandle, serializer);
+          sse_encode_u_64(sessionHandle, serializer);
+          sse_encode_u_64(epoch, serializer);
+          sse_encode_u_64(offset, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 4,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bridge_group_page,
+          decodeErrorData: sse_decode_bridge_read_error,
+        ),
+        constMeta: kCrateApiQueryGroupPageConstMeta,
+        argValues: [hostHandle, sessionHandle, epoch, offset],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiQueryGroupPageConstMeta => const TaskConstMeta(
+    debugName: "query_group_page",
+    argNames: ["hostHandle", "sessionHandle", "epoch", "offset"],
+  );
+
   @protected
   String dco_decode_String(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -262,6 +307,41 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BridgeGroupPage dco_decode_bridge_group_page(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return BridgeGroupPage(
+      epoch: dco_decode_u_64(arr[0]),
+      revision: dco_decode_u_64(arr[1]),
+      offset: dco_decode_u_64(arr[2]),
+      total: dco_decode_u_64(arr[3]),
+      groups: dco_decode_list_bridge_group_summary(arr[4]),
+    );
+  }
+
+  @protected
+  BridgeGroupSummary dco_decode_bridge_group_summary(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 10)
+      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
+    return BridgeGroupSummary(
+      id: dco_decode_String(arr[0]),
+      parent: dco_decode_opt_String(arr[1]),
+      name: dco_decode_String(arr[2]),
+      path: dco_decode_String(arr[3]),
+      tags: dco_decode_list_String(arr[4]),
+      depth: dco_decode_u_32(arr[5]),
+      hasChildren: dco_decode_bool(arr[6]),
+      entries: dco_decode_u_64(arr[7]),
+      recycleBin: dco_decode_bool(arr[8]),
+      recycled: dco_decode_bool(arr[9]),
+    );
+  }
+
+  @protected
   BridgeHostSession dco_decode_bridge_host_session(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -299,9 +379,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<String> dco_decode_list_String(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_String).toList();
+  }
+
+  @protected
   List<BridgeEntrySummary> dco_decode_list_bridge_entry_summary(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_bridge_entry_summary).toList();
+  }
+
+  @protected
+  List<BridgeGroupSummary> dco_decode_list_bridge_group_summary(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_bridge_group_summary).toList();
   }
 
   @protected
@@ -417,6 +509,52 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BridgeGroupPage sse_decode_bridge_group_page(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_epoch = sse_decode_u_64(deserializer);
+    var var_revision = sse_decode_u_64(deserializer);
+    var var_offset = sse_decode_u_64(deserializer);
+    var var_total = sse_decode_u_64(deserializer);
+    var var_groups = sse_decode_list_bridge_group_summary(deserializer);
+    return BridgeGroupPage(
+      epoch: var_epoch,
+      revision: var_revision,
+      offset: var_offset,
+      total: var_total,
+      groups: var_groups,
+    );
+  }
+
+  @protected
+  BridgeGroupSummary sse_decode_bridge_group_summary(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_id = sse_decode_String(deserializer);
+    var var_parent = sse_decode_opt_String(deserializer);
+    var var_name = sse_decode_String(deserializer);
+    var var_path = sse_decode_String(deserializer);
+    var var_tags = sse_decode_list_String(deserializer);
+    var var_depth = sse_decode_u_32(deserializer);
+    var var_hasChildren = sse_decode_bool(deserializer);
+    var var_entries = sse_decode_u_64(deserializer);
+    var var_recycleBin = sse_decode_bool(deserializer);
+    var var_recycled = sse_decode_bool(deserializer);
+    return BridgeGroupSummary(
+      id: var_id,
+      parent: var_parent,
+      name: var_name,
+      path: var_path,
+      tags: var_tags,
+      depth: var_depth,
+      hasChildren: var_hasChildren,
+      entries: var_entries,
+      recycleBin: var_recycleBin,
+      recycled: var_recycled,
+    );
+  }
+
+  @protected
   BridgeHostSession sse_decode_bridge_host_session(
     SseDeserializer deserializer,
   ) {
@@ -453,6 +591,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<String> sse_decode_list_String(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <String>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_String(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   List<BridgeEntrySummary> sse_decode_list_bridge_entry_summary(
     SseDeserializer deserializer,
   ) {
@@ -462,6 +612,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <BridgeEntrySummary>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_bridge_entry_summary(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<BridgeGroupSummary> sse_decode_list_bridge_group_summary(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <BridgeGroupSummary>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_bridge_group_summary(deserializer));
     }
     return ans_;
   }
@@ -586,6 +750,37 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_bridge_group_page(
+    BridgeGroupPage self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_64(self.epoch, serializer);
+    sse_encode_u_64(self.revision, serializer);
+    sse_encode_u_64(self.offset, serializer);
+    sse_encode_u_64(self.total, serializer);
+    sse_encode_list_bridge_group_summary(self.groups, serializer);
+  }
+
+  @protected
+  void sse_encode_bridge_group_summary(
+    BridgeGroupSummary self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.id, serializer);
+    sse_encode_opt_String(self.parent, serializer);
+    sse_encode_String(self.name, serializer);
+    sse_encode_String(self.path, serializer);
+    sse_encode_list_String(self.tags, serializer);
+    sse_encode_u_32(self.depth, serializer);
+    sse_encode_bool(self.hasChildren, serializer);
+    sse_encode_u_64(self.entries, serializer);
+    sse_encode_bool(self.recycleBin, serializer);
+    sse_encode_bool(self.recycled, serializer);
+  }
+
+  @protected
   void sse_encode_bridge_host_session(
     BridgeHostSession self,
     SseSerializer serializer,
@@ -622,6 +817,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_String(List<String> self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_String(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_bridge_entry_summary(
     List<BridgeEntrySummary> self,
     SseSerializer serializer,
@@ -630,6 +834,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_bridge_entry_summary(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_bridge_group_summary(
+    List<BridgeGroupSummary> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_bridge_group_summary(item, serializer);
     }
   }
 

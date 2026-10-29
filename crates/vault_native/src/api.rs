@@ -24,6 +24,27 @@ pub struct BridgeEntryPage {
     pub entries: Vec<BridgeEntrySummary>,
 }
 
+pub struct BridgeGroupSummary {
+    pub id: String,
+    pub parent: Option<String>,
+    pub name: String,
+    pub path: String,
+    pub tags: Vec<String>,
+    pub depth: u32,
+    pub has_children: bool,
+    pub entries: u64,
+    pub recycle_bin: bool,
+    pub recycled: bool,
+}
+
+pub struct BridgeGroupPage {
+    pub epoch: u64,
+    pub revision: u64,
+    pub offset: u64,
+    pub total: u64,
+    pub groups: Vec<BridgeGroupSummary>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BridgeEntryQueryKind {
     All,
@@ -142,6 +163,49 @@ pub fn query_entry_page(
     })
 }
 
+pub fn query_group_page(
+    host_handle: u64,
+    session_handle: u64,
+    epoch: u64,
+    offset: u64,
+) -> Result<BridgeGroupPage, BridgeReadError> {
+    let host = super::hosts()
+        .get(host_handle)
+        .map_err(BridgeReadError::from)?;
+    let page = host
+        .groups(
+            vault_application::SessionToken {
+                handle: session_handle,
+                epoch,
+            },
+            offset,
+            vault_domain::MAX_PAGE_SIZE,
+        )
+        .map_err(BridgeReadError::from)?;
+    Ok(BridgeGroupPage {
+        epoch: page.epoch,
+        revision: page.revision,
+        offset,
+        total: page.total,
+        groups: page
+            .groups
+            .into_iter()
+            .map(|group| BridgeGroupSummary {
+                id: group.id,
+                parent: group.parent,
+                name: group.name,
+                path: group.path,
+                tags: group.tags,
+                depth: group.depth,
+                has_children: group.has_children,
+                entries: group.entries,
+                recycle_bin: group.recycle_bin,
+                recycled: group.recycled,
+            })
+            .collect(),
+    })
+}
+
 fn project_host_state(snapshot: vault_domain::HostStateSnapshot) -> BridgeHostState {
     BridgeHostState {
         generation: snapshot.generation,
@@ -183,6 +247,15 @@ mod tests {
     }
 
     impl VaultDocument for BlockingDocument {
+        fn groups(
+            &self,
+            _: u64,
+            _: u32,
+        ) -> Result<(u64, Vec<vault_domain::GroupSummary>), CoreError> {
+            self.entered.wait();
+            self.resume.wait();
+            Ok((1, vec![synthetic_group()]))
+        }
         fn page(&self, _: u64, _: u32) -> Result<(u64, Vec<EntrySummary>), CoreError> {
             Ok((0, vec![]))
         }
@@ -245,6 +318,15 @@ mod tests {
         }
     }
     impl VaultDocument for RoutingDocument {
+        fn groups(
+            &self,
+            offset: u64,
+            limit: u32,
+        ) -> Result<(u64, Vec<vault_domain::GroupSummary>), CoreError> {
+            assert_eq!(offset, 7);
+            assert_eq!(limit, vault_domain::MAX_PAGE_SIZE);
+            Ok((9, vec![synthetic_group()]))
+        }
         fn page(&self, _: u64, _: u32) -> Result<(u64, Vec<EntrySummary>), CoreError> {
             unreachable!()
         }
@@ -271,6 +353,86 @@ mod tests {
             limit: u32,
         ) -> Result<(u64, Vec<EntrySummary>), CoreError> {
             Self::result("tag", value, offset, limit)
+        }
+    }
+
+    fn synthetic_group() -> vault_domain::GroupSummary {
+        vault_domain::GroupSummary {
+            id: "group-id".into(),
+            parent: Some("root-id".into()),
+            name: "group".into(),
+            path: "root/group".into(),
+            tags: vec!["tag".into()],
+            depth: 1,
+            has_children: true,
+            entries: 3,
+            recycle_bin: false,
+            recycled: true,
+        }
+    }
+
+    #[test]
+    fn typed_groups_preserve_paging_and_complete_projection() {
+        let id = super::super::hosts().create().unwrap();
+        let host = super::super::hosts().get(id).unwrap();
+        let token = host
+            .unlock(&RoutingCodec, b"synthetic", "synthetic")
+            .unwrap();
+        let page = super::query_group_page(id, token.handle, token.epoch, 7).unwrap();
+        assert_eq!(
+            (page.epoch, page.revision, page.offset, page.total),
+            (token.epoch, 0, 7, 9)
+        );
+        let group = &page.groups[0];
+        assert_eq!(group.id, "group-id");
+        assert_eq!(group.parent.as_deref(), Some("root-id"));
+        assert_eq!((&*group.name, &*group.path), ("group", "root/group"));
+        assert_eq!(group.tags, ["tag"]);
+        assert_eq!((group.depth, group.entries), (1, 3));
+        assert!(group.has_children && group.recycled && !group.recycle_bin);
+        host.shutdown();
+        super::super::hosts().remove(id).unwrap();
+        assert!(matches!(
+            super::query_group_page(id, token.handle, token.epoch, 7),
+            Err(super::BridgeReadError::InvalidHandle)
+        ));
+    }
+
+    #[test]
+    fn typed_groups_revoke_inflight_results_after_lock_and_shutdown() {
+        for shutdown in [false, true] {
+            let id = super::super::hosts().create().unwrap();
+            let host = super::super::hosts().get(id).unwrap();
+            let entered = Arc::new(Barrier::new(2));
+            let resume = Arc::new(Barrier::new(2));
+            let token = host
+                .unlock(
+                    &BlockingCodec {
+                        entered: entered.clone(),
+                        resume: resume.clone(),
+                    },
+                    b"synthetic",
+                    "synthetic",
+                )
+                .unwrap();
+            let reading = std::thread::spawn(move || {
+                super::query_group_page(id, token.handle, token.epoch, 0)
+            });
+            entered.wait();
+            if shutdown {
+                host.shutdown();
+            } else {
+                host.lock(token.handle).unwrap();
+            }
+            resume.wait();
+            let expected = if shutdown {
+                super::BridgeReadError::InvalidHandle
+            } else {
+                super::BridgeReadError::StaleEpoch
+            };
+            assert!(matches!(reading.join().unwrap(), Err(error) if error == expected));
+            host.shutdown();
+            super::super::hosts().remove(id).unwrap();
         }
     }
 

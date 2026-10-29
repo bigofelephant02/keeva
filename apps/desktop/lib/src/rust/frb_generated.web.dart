@@ -45,6 +45,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeEntrySummary dco_decode_bridge_entry_summary(dynamic raw);
 
   @protected
+  BridgeGroupPage dco_decode_bridge_group_page(dynamic raw);
+
+  @protected
+  BridgeGroupSummary dco_decode_bridge_group_summary(dynamic raw);
+
+  @protected
   BridgeHostSession dco_decode_bridge_host_session(dynamic raw);
 
   @protected
@@ -57,7 +63,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int dco_decode_i_32(dynamic raw);
 
   @protected
+  List<String> dco_decode_list_String(dynamic raw);
+
+  @protected
   List<BridgeEntrySummary> dco_decode_list_bridge_entry_summary(dynamic raw);
+
+  @protected
+  List<BridgeGroupSummary> dco_decode_list_bridge_group_summary(dynamic raw);
 
   @protected
   List<BridgeHostSession> dco_decode_list_bridge_host_session(dynamic raw);
@@ -108,6 +120,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeGroupPage sse_decode_bridge_group_page(SseDeserializer deserializer);
+
+  @protected
+  BridgeGroupSummary sse_decode_bridge_group_summary(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeHostSession sse_decode_bridge_host_session(
     SseDeserializer deserializer,
   );
@@ -122,7 +142,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int sse_decode_i_32(SseDeserializer deserializer);
 
   @protected
+  List<String> sse_decode_list_String(SseDeserializer deserializer);
+
+  @protected
   List<BridgeEntrySummary> sse_decode_list_bridge_entry_summary(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<BridgeGroupSummary> sse_decode_list_bridge_group_summary(
     SseDeserializer deserializer,
   );
 
@@ -186,6 +214,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_bridge_group_page(
+    BridgeGroupPage self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_group_summary(
+    BridgeGroupSummary self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bridge_host_session(
     BridgeHostSession self,
     SseSerializer serializer,
@@ -207,8 +247,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_i_32(int self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_String(List<String> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_bridge_entry_summary(
     List<BridgeEntrySummary> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_bridge_group_summary(
+    List<BridgeGroupSummary> self,
     SseSerializer serializer,
   );
 

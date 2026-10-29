@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'bridge/group_queries.dart';
 import 'application/action_registry.dart';
 import 'application/window_navigation.dart';
 import 'application/window_session.dart';
@@ -3932,27 +3933,36 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   Future<void> loadGroups({bool more = false}) async {
-    final current = token, started = operation, request = ++groupRequest;
-    if (current == null) return;
+    if (!mounted) return;
+    final session = ref.read(windowSessionProvider).session;
+    final started = operation, request = ++groupRequest;
+    if (session == null) return;
     try {
-      final raw = await coreChannel.invokeMethod<String>('groups', {
-        ...current,
-        'offset': more ? groups.length : 0,
-      });
-      if (!mounted ||
-          started != operation ||
-          request != groupRequest ||
-          raw == null)
-        return;
-      final data = jsonDecode(raw) as Map<String, dynamic>;
-      if (data['epoch'] != current['epoch']) return;
+      final data = await readGroupPage(session, more ? groups.length : 0);
+      if (!mounted || started != operation || request != groupRequest) return;
+      final items = [
+        for (final group in data.groups)
+          <String, dynamic>{
+            'id': group.id,
+            'parent': group.parent,
+            'name': group.name,
+            'path': group.path,
+            'tags': group.tags,
+            'depth': group.depth,
+            'has_children': group.hasChildren,
+            'entries': group.entries.toInt(),
+            'recycle_bin': group.recycleBin,
+            'recycled': group.recycled,
+          },
+      ];
       setState(() {
-        final items = (data['groups'] as List).cast<Map<String, dynamic>>();
         groups = more ? [...groups, ...items] : items;
-        groupTotal = data['total'] as int;
+        groupTotal = data.total.toInt();
       });
     } on PlatformException catch (e) {
-      if (mounted && started == operation) setState(() => failure(e));
+      if (mounted && started == operation && request == groupRequest) {
+        setState(() => failure(e));
+      }
     }
   }
 

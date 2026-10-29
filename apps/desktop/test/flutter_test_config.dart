@@ -93,6 +93,56 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  Future<frb.BridgeGroupPage> crateApiQueryGroupPage({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt offset,
+  }) async {
+    String? raw;
+    try {
+      raw = await coreChannel.invokeMethod<String>('groups', {
+        'host': hostHandle.toInt(),
+        'handle': sessionHandle.toInt(),
+        'epoch': epoch.toInt(),
+        'offset': offset.toInt(),
+      });
+    } on PlatformException catch (error) {
+      if (error.code == 'synthetic_group_transport')
+        throw StateError('synthetic transport');
+      if (error.code == 'synthetic_group_locked')
+        throw frb.BridgeReadError.locked;
+      throw frb.BridgeReadError.internal;
+    }
+    final state = raw == null ? null : jsonDecode(raw) as Map;
+    return frb.BridgeGroupPage(
+      epoch: BigInt.from((state?['epoch'] as int?) ?? epoch.toInt()),
+      revision: BigInt.from((state?['revision'] as int?) ?? 0),
+      offset: offset,
+      total: BigInt.from((state?['total'] as int?) ?? 0),
+      groups: [
+        for (final group in state?['groups'] as List? ?? [])
+          frb.BridgeGroupSummary(
+            id: group['id'] as String,
+            parent: group['parent'] as String?,
+            name: (group['name'] as String?) ?? '',
+            path: (group['path'] as String?) ?? '',
+            tags: (group['tags'] as List? ?? []).cast<String>(),
+            depth: (group['depth'] as int?) ?? 0,
+            hasChildren:
+                (group['has_children'] as bool?) ??
+                (state!['groups'] as List).any(
+                  (candidate) => candidate['parent'] == group['id'],
+                ),
+            entries: BigInt.from((group['entries'] as int?) ?? 0),
+            recycleBin: (group['recycle_bin'] as bool?) ?? false,
+            recycled: (group['recycled'] as bool?) ?? false,
+          ),
+      ],
+    );
+  }
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError(
     'No synthetic FRB implementation for this query',
   );
