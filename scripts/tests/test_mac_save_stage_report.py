@@ -42,6 +42,22 @@ class SaveStageReportTest(unittest.TestCase):
         saved['save_stage'] = 0; report['save_stage'] = 0
         self.assertFalse(verifier.valid_restore(report, saved))
 
+    def test_explicit_restore_requires_reconciliation_after_bookmarks_and_before_auth_result(self):
+        saved = {'run_id': 'run', 'credential_mode': 'password', 'save_stage': 4}
+        stages = ['private_workspace_opened', 'current_file_bookmark_renewed', 'bookmarks_restored',
+                  'namespace_recovered_by_explicit_restore', 'wrong_credentials_rejected', 'cold_draft_restored',
+                  'save_committed', 'independent_native_reopen', 'revoke_regrant', 'recovery_retired']
+        report = {'schema_version': 3, **saved, 'phase': 'restore', 'passed': True, 'synthetic_only': True,
+                  'outside_write_denied_before_scope': True, 'negative_probe_errno': errno.EPERM,
+                  'observations': stages, 'last_stage': stages[-1], 'formal_native_and_production_swift': True,
+                  'private_container_and_persistent_source': True}
+        self.assertTrue(verifier.valid_restore(report, saved))
+        bad = copy.deepcopy(report)
+        bad['observations'][2], bad['observations'][3] = bad['observations'][3], bad['observations'][2]
+        self.assertFalse(verifier.valid_restore(bad, saved))
+        bad = copy.deepcopy(report); bad['native_failure_status'] = 14
+        self.assertFalse(verifier.valid_restore(bad, saved))
+
     def test_failed_matrix_refresh_clears_old_pass(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary); output = root/'matrix-password.json'

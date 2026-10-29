@@ -462,7 +462,12 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
         do {
             let code = try Self.scopes(vaultAccess, vault, recoveryAccess, recovery) { v, r in
                 try Self.selection(name, sourceID) { n, count, id in
-                    p.withUnsafeBytes { pb in k.withUnsafeBytes { kb in
+                    // Only the explicit restore action reaches here. Settle the
+                    // interrupted file transaction before binding the original;
+                    // encrypted draft authentication remains mandatory below.
+                    let recovered = kl_local_file_recover(v, n, count)
+                    guard recovered == KL_OK else { throw NativeCoreFailure(status: recovered) }
+                    return p.withUnsafeBytes { pb in k.withUnsafeBytes { kb in
                         kl_local_restore(host, source, v, r, n, count, id,
                             password == nil ? nil : pb.bindMemory(to: UInt8.self).baseAddress, pb.count,
                             keyfile == nil ? nil : kb.bindMemory(to: UInt8.self).baseAddress, kb.count,

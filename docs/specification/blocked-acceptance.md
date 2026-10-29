@@ -118,3 +118,8 @@ stage5 首轮验证暴露替换前文件书签失效。本 harness 使用仍有�
 ## 主界面发布后已保存记录清理（A-04p）
 
 新鲜 Published SIGKILL 案例经隔离正常 Release 的最近记录冷启动后，明确显示“上次修改已保存”；取消保留事务和密文，确认后在哈希/指纹检查与锁定合同下清理事务、退役精确记录，返回认证页。错误密码拒绝、正确认证打开已发布条目、再次冷启动不再提示通过；事务意图消失、密码库密文不变、KeePassXC 独立核对通过。见 [saved-recovery-gui-evidence.json](saved-recovery-gui-evidence.json)。此增量补齐发布后单密码主界面路径，尚不能替代发布前未保存草稿 GUI、其余凭据/算法、物理掉电或完整 F2 验收。
+
+
+## 发布前主界面恢复与事务协调（A-04q）
+
+实际 stage4 中断复现“恢复修改”在认证前被残留事务拒绝，仅提示重新打开。正式 Swift restore 现于明确恢复操作及有效目录授权内先调用已有 file_recover，再执行强制认证的 kl_local_restore；普通打开/取消不执行恢复。验收 helper 的发布前路径不再预先清理 namespace，以证明正式函数负责协调。错误凭据后原库不变、正确恢复为 dirty、明确保存及 KeePassXC 重开已通过，见 [prepublish-recovery-gui-evidence.json](prepublish-recovery-gui-evidence.json)。只覆盖单密码 stage4 主界面路径，不代替其余阶段/凭据/算法与全部 F2。

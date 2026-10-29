@@ -5,6 +5,16 @@
 
 
 
+## 2026-10-30：发布前中断后主界面明确恢复与保存（A-04q）
+
+- 新 stage4（BeforePublish）真实 SIGKILL 合成案例在未修复 Release 中复现：取消恢复保留原库/事务；选择恢复并系统授权后，还未执行凭据判断即被残留事务阻断，主窗口仅提示“发现未完成的文件操作，请重新打开并恢复”。这是主界面实际失败，不能用此前 helper 主动预清理的通过代替。
+- NativeLocalWriteBinding.restore 现在仅在明确恢复和已持有两个有效 scope 时先调用已有 kl_local_file_recover，成功后继续 kl_local_restore 的强制认证。普通打开、恢复对话框取消、无授权路径均不增加后台恢复。C ABI10/FRB2 不变，无新用户数据库写入准入。
+- helper 发布前 restore 路径移除手工预清理；实际新 stage4 中断由正式恢复函数处理 namespace，错误凭据仍拒绝、原密文不变，并验证 intent/new 已清理，再记录 namespace_recovered_by_explicit_restore。正确认证恢复草稿/保存、独立 Native 重开/撤销重授/幂等退役与 KeePassXC 重开通过。证据 prepublish-recovery-native-evidence.json，日志 target/a04-prepublish-native-*.log。
+- 修复后另造全新 stage4 中断并使用正常隔离 Release：最近记录冷启动，取消后库哈希及目录列表不变；明确恢复+系统目录授权后错误主密码拒绝、原密文不变；重试正确凭据恢复 dirty 视图，保存前原密文仍完全不变。⌘S 保存清除 dirty，KeePassXC 独立核对恢复值；再次冷启动正确识别为 AlreadySaved（不是 Unsaved），经 A-04p 明确清理记录后认证打开，最终密文仍等于此次保存结果。没有冒称首次冷启动完全不出现记录清理提示。证据 prepublish-recovery-gui-evidence.json，运行截图在本轮对话，日志 target/a04-prepublish-{gui,final}-*.log。
+- 28 项 Python 回归通过（新增正式恢复阶段顺序及失败状态拒绝；target/a04-prepublish-fix-script-tests.log）。修复前后 Release 构建/签名/部署目标检查通过（target/a04-prepublish-{gui,fix}-release.log）。python3 scripts/verify_foundation.py 全量退出 0（target/a04-prepublish-fix-foundation.log），含各 Rust 特性/Clippy、产品符号排除、正式 Native/Swift 保存恢复和平台合同；既有 fixture dead_code 与默认 Foundation 归档的部署目标链接警告仍在。无 Dart 修改，不重复此前 317 项全套；主窗口以实际取消/认证/恢复/保存验证。
+- 旧失败复现应用正常退出、注销并移入废纸篓；最终 GUI、helper、本轮 Release build 均确认停止后注销（helper 已提前注销），移入 ~/.Trash 下 a04q 应用包。合成库/密钥/容器保留，正式应用未触碰。
+- 固定顶层 **28/37 完成、9/37 未完成**。该单密码发布前 GUI 恢复缺口已修复；其余阶段/凭据/算法和完整 F2 仍未通过。
+
 ## 2026-10-30：主界面已保存恢复记录明确清理与认证（A-04p）
 
 - 发现 recovery=2 在旧 Flutter 解锁流程中没有专门处理。现在单独提示“上次修改已保存”，只提供取消和清理恢复记录；不会冒充未保存修改、恢复或另存。取消无磁盘操作，确认后回到清空主密码的认证页；不自动解锁。

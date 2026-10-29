@@ -54,12 +54,14 @@ private func exercise(root: URL, phase: String, pinnedDigest: String, credential
             do { _ = try directory.currentReadSelection(filename: unsafeName); throw Failed.invariant(#line) }
             catch FileAccessFailure.invalidGrant {}
         }
-        let code = try writes.withDirectory(write) { lease in try withLocalDirectoryScope(lease) { scope in
-            let name = Array("vault.kdbx".utf8)
-            return name.withUnsafeBufferPointer { kl_local_file_recover(scope, $0.baseAddress, $0.count) }
-        } }
-        try check(code == KL_OK)
-        record("namespace_recovered")
+        if (saveStage ?? 0) >= 5 {
+            let code = try writes.withDirectory(write) { lease in try withLocalDirectoryScope(lease) { scope in
+                let name = Array("vault.kdbx".utf8)
+                return name.withUnsafeBufferPointer { kl_local_file_recover(scope, $0.baseAddress, $0.count) }
+            } }
+            try check(code == KL_OK)
+            record("namespace_recovered")
+        }
         // Atomic publication replaces the file bookmarked before the crash.
         // Recreate the read selection only under the retained directory grant.
         let renewed = try workspace.recentReadSelection(sourceID: identity)
@@ -162,6 +164,11 @@ private func exercise(root: URL, phase: String, pinnedDigest: String, credential
         try check(failure.status == UInt32(KL_AUTHENTICATION_FAILED))
     }
     try check(reads.read(read).bytes == before)
+    if let saveStage, saveStage < 5 {
+        let names = try writes.withDirectory(write) { _ in try FileManager.default.contentsOfDirectory(atPath: root.path) }
+        try check(!names.contains(".keeplune-transaction.intent") && !names.contains(".keeplune-transaction.new"))
+        record("namespace_recovered_by_explicit_restore")
+    }
     record("wrong_credentials_rejected")
     let (restored, token) = try NativeLocalWriteBinding.restore(host: host, source: source.source, name: "vault.kdbx", sourceID: identity,
         password: password, keyfile: keyfile, vaultAccess: writes, vault: write, recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
