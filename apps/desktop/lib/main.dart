@@ -15,6 +15,7 @@ import 'application/draft_history.dart';
 import 'application/draft_form.dart';
 import 'application/draft_submission.dart';
 import 'application/draft_save.dart';
+import 'application/batch_mutation.dart';
 import 'application/draft_lifecycle.dart';
 import 'application/draft_attachments.dart';
 import 'password_generator.dart';
@@ -1695,53 +1696,45 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     List<Map<String, dynamic>> operations,
     String message,
   ) async {
-    final started = operation;
-    final ids = operations.map((item) => item['id']).toSet();
-    if (token?['editable'] != true ||
-        operations.isEmpty ||
-        !batchSelecting ||
-        ids.length != operations.length ||
-        ids.length != batchIDs.length ||
-        ids.any(
-          (id) =>
-              !batchIDs.contains(id) ||
-              !entries.any((entry) => entry['id'] == id),
-        )) {
-      return;
-    }
-    if (!authorized) {
-      await authorize();
-      if (!mounted || started != operation || !authorized) return;
-    }
+    final started = operation, pageRequest = searchRequest;
     final current = token;
-    if (current == null ||
-        current['editable'] != true ||
-        ids.any((id) => !batchIDs.contains(id)))
-      return;
-    setState(() => busy = true);
+    if (current?['editable'] != true) return;
+    final submission = BatchMutation(operations);
+    bool isCurrent() =>
+        mounted && started == operation && pageRequest == searchRequest;
+    bool matchesSelection() => submission.matches(
+      selecting: batchSelecting,
+      selected: batchIDs,
+      visible: entries.map((entry) => entry['id'] as String),
+    );
     try {
-      final result = await coreChannel.invokeMapMethod<String, dynamic>(
-        'mutate',
-        {
-          ...current,
-          'mutation': jsonEncode({'kind': 'batch', 'operations': operations}),
-        },
+      final accepted = await const BatchMutationCoordinator().run(
+        isCurrent: isCurrent,
+        matchesSelection: matchesSelection,
+        isAuthorized: () => authorized,
+        authorize: authorize,
+        onStart: () => setState(() => busy = true),
+        mutate: () => coreChannel.invokeMapMethod<String, dynamic>('mutate', {
+          ...current!,
+          'mutation': submission.encoded,
+        }),
       );
-      if (!mounted || result == null) return;
+      if (!isCurrent() || !matchesSelection() || !accepted) return;
       setState(() {
         batchSelecting = false;
         batchIDs.clear();
         batchAnchorID = null;
       });
       await refreshEditingState();
+      if (!isCurrent()) return;
       await page(offset);
-      if (!mounted) return;
+      if (!mounted || started != operation) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
     } on PlatformException catch (e) {
-      if (mounted) setState(() => failure(e));
+      if (mounted && started == operation) setState(() => failure(e));
     } finally {
-      if (mounted) setState(() => busy = false);
+      if (mounted && started == operation) setState(() => busy = false);
     }
   }
 

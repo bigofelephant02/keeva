@@ -2,6 +2,13 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-29：批量事务请求与授权协调抽离（B-07n）
+
+- application/BatchMutation 在授权前编码完整事务为不可变字符串，嵌套标签列表后续变化不会改变提交；统一检查 ID 非空/字符串/唯一、当前批选恰好匹配及每个目标可见。BatchMutationCoordinator 负责授权往返、修改调用前后和选择有效性检查；仍只发送一次原有 Rust batch mutation，不改变原子事务、历史或保存语义。
+- 修复原 batchMutate 修改返回后仅检查 mounted 的遗漏：当前窗口续执行再次检查 operation、searchRequest 与所选集合，锁定/换库/页面或选择改变后不清理新选择、不刷新新会话或展示旧成功提示。刷新之间、异常与 finally 也按会话代次限定，防止旧回调覆盖新窗口状态。
+- 新增四项测试覆盖嵌套请求冻结及重复/非可见/非完整选择拒绝、授权期间选择变化不执行、取消授权不启动、修改期间会话撤销拒绝迟到结果。最终静态分析无问题、全套 Flutter **286 项通过**（/tmp/keeplune-batch-coordinator-analyze-final2.log、/tmp/keeplune-batch-coordinator-tests-final.log），含既有批量移动/标签/复制/回收及授权取消的 Widget 测试。选择在 mutation 后改变的保护本轮按代码审查补齐，未新增该精确时序的单独测试。
+- 本次无 Native/布局变更，未新增 Release/实机证据。分组/标签对话框及其他命令编排、B-07 整体验收仍缺；**28/37 完成、9/37 未完成**。
+
 ## 2026-10-29：协调器返回窗口后的撤销检查（续 B-07m）
 
 - 复核 await 边界发现：协调器内部最后一次 fence 检查不能代替调用窗口 await 返回后的检查，因为 Future 完成至窗口 continuation 之间仍可插入平台撤销事件。saveEntryWorkspace 在解释结果、更新错误/保存成功 UI 前再次检查 mounted、operation、草稿 instance；避免窗口已卸载或已锁定时访问 provider/退休新草稿。这是代码审查补齐的防御边界，本轮未构造能精确命中该微任务间隙的独立回归，不声称已复现实际故障。
