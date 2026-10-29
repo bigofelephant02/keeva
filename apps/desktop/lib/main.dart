@@ -2988,6 +2988,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           name: field.name,
           protected: field.protected,
           value: field.controller.text,
+          original: field.original,
           removed: field.removed,
           isNew: field.isNew,
         ),
@@ -3057,6 +3058,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             field.name,
             field.protected,
             field.value,
+            original: field.original,
             isNew: field.isNew,
           )..removed = field.removed,
       ];
@@ -7054,12 +7056,14 @@ class _DraftFieldState {
     required this.name,
     required this.protected,
     required this.value,
+    required this.original,
     required this.removed,
     required this.isNew,
   });
   final String name;
   final bool protected;
   final String value;
+  final String original;
   final bool removed;
   final bool isNew;
 
@@ -7067,6 +7071,7 @@ class _DraftFieldState {
       name == other.name &&
       protected == other.protected &&
       value == other.value &&
+      original == other.original &&
       removed == other.removed &&
       isNew == other.isNew;
 }

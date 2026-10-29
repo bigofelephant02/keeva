@@ -148,6 +148,7 @@
 - [x] **C-06o** Native/Swift 原子编辑附件桥接：新增 kl_local_edit_with_attachments、C header 生命周期/错误合同与 Swift editEntry，复用有界二进制借用。Native 12 项测试、all-features clippy、Swift 6 编译通过；verify_atomic_edit_attachments.py 在 AES-AES 四凭据验证精确 revision、无效附件拒绝、一次历史、权限失败不写盘、锁定后拒绝旧命令、加密草稿恢复再保存，并由 KeePassXC 核对当前附件字节与历史 XML。新建附件四凭据回归通过；Flutter 与实际窗口成功保存见 C-06p；本切片无 Sandbox 证明。
 - [x] **C-06p** 已有条目 Flutter 原子编辑入口：移除逐个 applyStagedAttachment 流程，编辑器一次发送字段/目标组/标签/附件增删和精确 revision；候选失败保留 token，写盘失败仅重试 save。243 项 Flutter 测试、静态分析、隔离 Release 通过；实际窗口改标题/移除旧附件/新增两个附件一次保存后，KeePassXC 核对字节精确、历史只加一条、旧附件保留在历史、其他字段/保护位/标签/图标与合成源文件一致。完整 GUI 故障/Sandbox 仍归 G-02。
 - [x] **C-06q** 模板不锁定字段结构：所有标准/自定义字段均可从字段菜单移除并撤销/重做，空模板可创建；菜单合并自定义字段排序/移除，减少常驻按钮。Rust 88 项、Flutter 246 项、静态检查/Release/Foundation 通过；AES-AES 四凭据下独立 KeePass 引擎确认五个标准字段实际删除、一次历史与完整语义/二进制保持，XC 导出时补空标准字段的行为另行标明。隔离 Release 实际删除五字段、撤销/重做、保存并由独立引擎复核，重开后列表/详情显示中性“条目”，其他内容保留。
+- [x] **C-06r** 修复撤销/重做后的字段保存基线：历史快照保留已提交原值，恢复 TextEditingController 时不把草稿当前值当成原值；增强回归真正保存重做后的标题与分组，核对字段 edit 和一次 save。修复前此回归失败，修复后全套 Flutter 测试通过；不新增顶层验收项。
 - [x] **C-06** 同一编辑草稿已补齐附件、标签、TOTP、字段排序和撤销/重做；Protected 显示/复制与保护位保留有测试，新建与既有条目字段/附件原子提交经独立客户端/实机验证，模板任意字段增删和无标题展示经 C-06q 验证。实现切片通过；完整 P0 GUI/Sandbox、VoiceOver 和发布验收仍归 G-01/G-02。
 - [x] **C-07a** 保存成功详情刷新：隔离 Release 通过自动打开/解锁、工作区改标题、保存，实机截图确认列表与详情标题均为新值；修复保存后仅传 id 导致详情回退为“条目”/用户名丢失的问题。证据：`target/c07-saved2.png`、`main.dart`、`editing_test.dart`。
 - [x] **C-07b** 保存失败实机保留草稿：隔离 Release 在保存阶段注入写入失败，工作区保持打开，标题“Synthetic GUI saved”、用户名、密码与自定义字段全部保留，显示“修改已保留，但尚未写入密码库…”，按钮变为“重试保存”；关闭选项为“保留修改并关闭”。证据：`target/c07-failed2.png`。

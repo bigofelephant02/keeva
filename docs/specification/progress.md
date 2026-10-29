@@ -2,6 +2,13 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-29：撤销/重做后仍保存字段修改（C-06r）
+
+- 迁移草稿历史前增强既有“撤销重做文字与分组”测试，在界面恢复后真正保存。旧代码失败：只提交分组 mutation，editedFields 没有标题修改；仅检查控制器文字未能发现此遗漏。
+- 原因是 _restoreWorkspaceDraft 用当前快照值重新创建 EntryDraftField，该构造器也把当前值设置为 original，导致 changed=false。历史字段状态现在同时保留已提交 original 与当前 value，恢复控制器显式传入 original；同值比较也包含该基线，未改 Rust 原子编辑与持久化合同。
+- 回归现在核对 work 目标组、提交标题 Synthetic first revision 和一次磁盘 save；Flutter 静态分析与完整 258 项测试通过（/tmp/keeplune-draft-baseline-analyze.log、/tmp/keeplune-draft-baseline-tests.log）。此提交不宣称新增独立客户端/实机证据，后续草稿迁移完成后继续验证该路径。
+- 固定顶层进度仍为 **28/37 完成、9/37 未完成**；这是既有 C-06 行为修复，B-07 草稿迁移继续进行。
+
 ## 2026-10-29：单条与批量菜单统一动作（B-07e）
 
 - ActionRegistry 新增条目编辑/收藏/移动/回收/恢复/永久删除/附件/历史，以及批量移动/复制/标签/收藏/取消收藏/回收/恢复。详情按钮、macOS 更多菜单、列表右键与批量工具栏共用命令及资格判断；分组带参数操作保留专用流程。普通条目与回收站动作分开，批量资格核对当前列表成员，避免失效选择继续进入 mutation。

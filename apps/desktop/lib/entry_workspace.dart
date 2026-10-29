@@ -7,9 +7,14 @@ import 'password_generator.dart';
 import 'secure_input.dart';
 
 class EntryDraftField {
-  EntryDraftField(this.name, this.protected, String value, {this.isNew = false})
-    : original = value,
-      controller = TextEditingController(text: value);
+  EntryDraftField(
+    this.name,
+    this.protected,
+    String value, {
+    this.isNew = false,
+    String? original,
+  }) : original = original ?? value,
+       controller = TextEditingController(text: value);
 
   final String name;
   final bool protected;

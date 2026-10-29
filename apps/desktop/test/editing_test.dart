@@ -3001,6 +3001,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Work'), findsOneWidget);
     expect(title(), 'Synthetic first revision');
+    await tester.tap(find.byKey(const Key('workspace-save')));
+    await tester.pumpAndSettle();
+    expect(core.editedGroup, 'work');
+    expect(
+      (jsonDecode(core.editedFields!) as List).single['value'],
+      'Synthetic first revision',
+    );
+    expect(core.saves, 1);
     await tester.pumpWidget(const SizedBox.shrink());
   });
   testWidgets('new entry can add a validated protected TOTP URI', (
