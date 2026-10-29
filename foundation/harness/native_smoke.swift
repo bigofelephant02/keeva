@@ -92,6 +92,26 @@ func checkGeneratedPasswords(_ host: UInt64, _ token: KlSessionToken) throws {
         }, Int(KL_INVALID_ARGUMENT), "generator rejects emptied class")
     }
     try require(length == 0, "filtered generator error clears length")
+    for count: UInt32 in [6, 12] {
+        try expect(buffer.withUnsafeMutableBufferPointer {
+            kl_password_phrase_generate(host, token, count, $0.baseAddress, $0.count, &length)
+        }, Int(KL_OK), "generate passphrase")
+        var phraseData = Data(buffer.prefix(length))
+        defer { phraseData.resetBytes(in: 0..<phraseData.count) }
+        let payload = try JSONSerialization.jsonObject(with: phraseData) as? [String:Any]
+        guard let phrase = payload?["value"] as? String, let epoch = payload?["epoch"] as? UInt64 else {
+            throw CheckFailure(description: "passphrase schema")
+        }
+        try require(epoch == token.epoch && phrase.split(separator: " ").count == Int(count), "passphrase count and epoch")
+        try require(phrase.utf8.allSatisfy { (97...122).contains($0) || $0 == 45 || $0 == 32 }, "passphrase alphabet")
+    }
+    for count: UInt32 in [0, 5, 13] {
+        length = 99
+        try expect(buffer.withUnsafeMutableBufferPointer {
+            kl_password_phrase_generate(host, token, count, $0.baseAddress, $0.count, &length)
+        }, Int(KL_INVALID_ARGUMENT), "passphrase rejects invalid count")
+        try require(length == 0, "passphrase error clears length")
+    }
     for policy: (UInt32,UInt32,UInt32) in [(7,15,1),(129,15,1),(24,0,1),(24,16,1),(24,15,2)] {
         length = 99
         try expect(buffer.withUnsafeMutableBufferPointer { kl_password_generate(host, token, policy.0, policy.1, policy.2, $0.baseAddress, $0.count, &length) }, Int(KL_INVALID_ARGUMENT), "generator rejects invalid policy")
@@ -104,7 +124,7 @@ func checkGeneratedPasswords(_ host: UInt64, _ token: KlSessionToken) throws {
 
 func run() throws {
     try require(CommandLine.arguments.count == 4, "expected three synthetic fixture paths")
-    try require(kl_abi_version() == 8, "ABI version mismatch")
+    try require(kl_abi_version() == 9, "ABI version mismatch")
     let encrypted = [UInt8](try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
     var host: UInt64 = 0
     try expect(kl_host_create(&host), Int(KL_OK), "create host")
@@ -199,6 +219,7 @@ func run() throws {
     try require(nameLength == 0, "stale name length cleared")
     var generatedLength = 99
     try expect(kl_password_generate(host, token, 24, 15, 1, nil, 0, &generatedLength), Int(KL_STALE_EPOCH), "generator revoked token")
+    try expect(kl_password_phrase_generate(host, token, 6, nil, 0, &generatedLength), Int(KL_STALE_EPOCH), "passphrase revoked token")
     try require(generatedLength == 0, "revoked generation output cleared")
     try identity.withUnsafeBufferPointer { id in
         detailLength = 99
@@ -349,7 +370,7 @@ func run() throws {
     try require(!empty.resync_required && empty.events.isEmpty, "resume from recovered snapshot cursor")
     // Metadata is caller-owned and must be cleared independently of Rust lock.
     _ = buffer.withUnsafeMutableBytes { $0.initializeMemory(as: UInt8.self, repeating: 0) }
-    print("PASS: ABI v7, authenticated vault name, password/keyfile/combined unlock, bounded projection and lock/revoke")
+    print("PASS: ABI v9, passphrase and random generator, authenticated vault name, composite unlock, bounded projection and lock/revoke")
 }
 
 do { try run() } catch {

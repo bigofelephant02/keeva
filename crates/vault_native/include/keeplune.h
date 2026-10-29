@@ -88,7 +88,7 @@ uint32_t kl_totp_validate(const uint8_t *uri, size_t uri_len, uint8_t *buffer,
  * Same buffer/zero-length-on-failure contract as entry_field. Every successful
  * call/size probe generates a fresh ephemeral value; probes do not pin secrets.
  * Clear caller copies and reject late results after lock/revoke/UI cancellation.
- * Core rechecks epoch/revision after generation. ABI8 remains append-compatible.
+ * Core rechecks epoch/revision after generation. ABI9 remains append-compatible.
  */
 enum { KL_PASSWORD_UPPERCASE=1, KL_PASSWORD_LOWERCASE=2, KL_PASSWORD_DIGITS=4, KL_PASSWORD_SYMBOLS=8 };
 uint32_t kl_password_generate(uint64_t host, KlSessionToken token, uint32_t length,
@@ -99,6 +99,12 @@ uint32_t kl_password_generate(uint64_t host, KlSessionToken token, uint32_t leng
  * secret output. Null is allowed only when excluded_len is zero. */
 uint32_t kl_password_generate_ex(uint64_t host, KlSessionToken token, uint32_t length,
     uint32_t classes, uint32_t exclude_similar, const uint8_t *excluded, size_t excluded_len,
+    uint8_t *buffer, size_t capacity, size_t *out_len);
+/* ABI9: six to twelve independent words from the bundled, fixed EFF 7776-word
+ * list, selected with unbiased OS CSPRNG sampling and joined by spaces.
+ * Same session, revocation, ephemeral secret JSON and failure contract as the
+ * random-password generator. No model mutation or retained secret. */
+uint32_t kl_password_phrase_generate(uint64_t host, KlSessionToken token, uint32_t word_count,
     uint8_t *buffer, size_t capacity, size_t *out_len);
 /* Attachment metadata only, paged1..100; {epoch,revision,total,offset,attachments:[{name,bytes}]}.
  * No bytes returned to UI. Secret export and mutation require exact revision.

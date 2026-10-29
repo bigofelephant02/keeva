@@ -3441,8 +3441,10 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     if (result['epoch'] != current['epoch']) return null;
     final value = result['value'];
     if (value is! String ||
-        value.length != options['length'] ||
-        value.length > 128) {
+        value.length > 128 ||
+        (options['mode'] == 'phrase'
+            ? value.split(' ').length != options['words']
+            : value.length != options['length'])) {
       throw PlatformException(code: 'unavailable');
     }
     return value;

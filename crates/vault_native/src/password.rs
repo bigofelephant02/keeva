@@ -79,6 +79,35 @@ pub unsafe extern "C" fn kl_password_generate_ex(
     })
 }
 
+/// # Safety
+/// Same secret-output ownership and failure-zero-length contract as
+/// kl_password_generate. Every call creates a fresh ephemeral phrase.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_password_phrase_generate(
+    owner: u64,
+    token: KlSessionToken,
+    word_count: u32,
+    buffer: *mut u8,
+    capacity: usize,
+    out_len: *mut usize,
+) -> u32 {
+    guard(|| unsafe {
+        json_output_limited(buffer, capacity, out_len, 1024, || {
+            let value = host(owner)?
+                .generate_password_phrase(
+                    SessionToken {
+                        handle: token.handle,
+                        epoch: token.epoch,
+                    },
+                    word_count,
+                    &SystemEntropy,
+                )
+                .map_err(Status::from)?;
+            serde_json::to_vec(&value).map_err(|_| Status::Internal)
+        })
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -98,6 +127,19 @@ mod tests {
                     buffer.as_mut_ptr(),
                     buffer.len(),
                     &mut length
+                ),
+                2
+            );
+            assert_eq!(length, 0);
+            length = 99;
+            assert_eq!(
+                kl_password_phrase_generate(
+                    0,
+                    KlSessionToken::default(),
+                    6,
+                    buffer.as_mut_ptr(),
+                    buffer.len(),
+                    &mut length,
                 ),
                 2
             );

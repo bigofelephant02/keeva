@@ -30,8 +30,8 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
     debugLabel: 'password generator trigger',
   );
   final TextEditingController excludedController = TextEditingController();
-  int length = 24, classes = 15, request = 0;
-  bool excludeSimilar = true, busy = false;
+  int length = 24, classes = 15, words = 6, request = 0;
+  bool excludeSimilar = true, busy = false, phraseMode = false;
   String? preview, error;
   bool get validExclusion => excludedController.text.runes.every(
     (rune) => rune >= 0x20 && rune <= 0x7e,
@@ -78,7 +78,10 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
   }
 
   Future<void> generatePreview() async {
-    if (busy || classes == 0 || !validExclusion || !widget.enabled) return;
+    if (busy ||
+        (!phraseMode && (classes == 0 || !validExclusion)) ||
+        !widget.enabled)
+      return;
     final current = ++request;
     setState(() {
       busy = true;
@@ -87,12 +90,17 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
     });
     widget.onBusyChanged(true);
     try {
-      final value = await widget.generate({
-        'length': length,
-        'classes': classes,
-        'excludeSimilar': excludeSimilar,
-        'excluded': excludedController.text,
-      });
+      final value = await widget.generate(
+        phraseMode
+            ? {'mode': 'phrase', 'words': words}
+            : {
+                'mode': 'random',
+                'length': length,
+                'classes': classes,
+                'excludeSimilar': excludeSimilar,
+                'excluded': excludedController.text,
+              },
+      );
       if (!mounted ||
           current != request ||
           !portal.isShowing ||
@@ -104,7 +112,7 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
       if (mounted && current == request && portal.isShowing) {
         setState(
           () => error = failure.code == 'core_1'
-              ? '排除字符后没有可用的字符，请调整选项'
+              ? (phraseMode ? '请选择 6 至 12 个单词' : '排除字符后没有可用的字符，请调整选项')
               : '暂时无法生成密码，请重试',
         );
       }
@@ -208,80 +216,119 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
         children: [
           Text('生成密码', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              const Text('长度'),
-              const SizedBox(width: 12),
-              DropdownButton<int>(
-                key: const Key('generator-length'),
-                value: length,
-                items: [
-                  for (var n = 8; n <= 128; n++)
-                    DropdownMenuItem(value: n, child: Text('$n 个字符')),
-                ],
-                onChanged: busy || !widget.enabled
-                    ? null
-                    : (value) => setState(() {
-                        length = value!;
-                        preview = null;
-                      }),
-              ),
+          SegmentedButton<bool>(
+            key: const Key('generator-mode'),
+            segments: const [
+              ButtonSegment(value: false, label: Text('随机密码')),
+              ButtonSegment(value: true, label: Text('易记密码短语')),
             ],
-          ),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              for (final option in {
-                1: '大写字母',
-                2: '小写字母',
-                4: '数字',
-                8: '符号',
-              }.entries)
-                FilterChip(
-                  label: Text(option.value),
-                  selected: classes & option.key != 0,
-                  onSelected: busy || !widget.enabled
-                      ? null
-                      : (selected) => setState(() {
-                          classes = selected
-                              ? classes | option.key
-                              : classes & ~option.key;
-                          preview = null;
-                          error = null;
-                        }),
-                ),
-            ],
-          ),
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            title: const Text('排除易混淆字符'),
-            value: excludeSimilar,
-            onChanged: busy || !widget.enabled
+            selected: {phraseMode},
+            onSelectionChanged: busy || !widget.enabled
                 ? null
-                : (value) => setState(() {
-                    excludeSimilar = value!;
+                : (selection) => setState(() {
+                    phraseMode = selection.single;
                     preview = null;
+                    error = null;
                   }),
           ),
-          const Text('排除指定字符'),
-          TextField(
-            key: const Key('generator-excluded'),
-            controller: excludedController,
-            maxLength: 96,
-            enabled: !busy && widget.enabled,
-            decoration: const InputDecoration(
-              hintText: '例如 @#%',
-              counterText: '',
+          const SizedBox(height: 12),
+          if (phraseMode)
+            Row(
+              children: [
+                const Text('单词数量'),
+                const SizedBox(width: 12),
+                DropdownButton<int>(
+                  key: const Key('generator-words'),
+                  value: words,
+                  items: [
+                    for (var n = 6; n <= 12; n++)
+                      DropdownMenuItem(value: n, child: Text('$n 个单词')),
+                  ],
+                  onChanged: busy || !widget.enabled
+                      ? null
+                      : (value) => setState(() {
+                          words = value!;
+                          preview = null;
+                        }),
+                ),
+              ],
             ),
-            onChanged: (_) => setState(() {
-              preview = null;
-              error = null;
-            }),
-          ),
-          if (classes == 0) const Text('请至少选择一种字符类型'),
-          if (!validExclusion) const Text('请使用英文键盘字符'),
+          if (!phraseMode) ...[
+            Row(
+              children: [
+                const Text('长度'),
+                const SizedBox(width: 12),
+                DropdownButton<int>(
+                  key: const Key('generator-length'),
+                  value: length,
+                  items: [
+                    for (var n = 8; n <= 128; n++)
+                      DropdownMenuItem(value: n, child: Text('$n 个字符')),
+                  ],
+                  onChanged: busy || !widget.enabled
+                      ? null
+                      : (value) => setState(() {
+                          length = value!;
+                          preview = null;
+                        }),
+                ),
+              ],
+            ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final option in {
+                  1: '大写字母',
+                  2: '小写字母',
+                  4: '数字',
+                  8: '符号',
+                }.entries)
+                  FilterChip(
+                    label: Text(option.value),
+                    selected: classes & option.key != 0,
+                    onSelected: busy || !widget.enabled
+                        ? null
+                        : (selected) => setState(() {
+                            classes = selected
+                                ? classes | option.key
+                                : classes & ~option.key;
+                            preview = null;
+                            error = null;
+                          }),
+                  ),
+              ],
+            ),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              title: const Text('排除易混淆字符'),
+              value: excludeSimilar,
+              onChanged: busy || !widget.enabled
+                  ? null
+                  : (value) => setState(() {
+                      excludeSimilar = value!;
+                      preview = null;
+                    }),
+            ),
+            const Text('排除指定字符'),
+            TextField(
+              key: const Key('generator-excluded'),
+              controller: excludedController,
+              maxLength: 96,
+              enabled: !busy && widget.enabled,
+              decoration: const InputDecoration(
+                hintText: '例如 @#%',
+                counterText: '',
+              ),
+              onChanged: (_) => setState(() {
+                preview = null;
+                error = null;
+              }),
+            ),
+          ],
+          if (!phraseMode && classes == 0) const Text('请至少选择一种字符类型'),
+          if (!phraseMode && !validExclusion) const Text('请使用英文键盘字符'),
           if (error != null)
             Text(
               error!,
@@ -315,7 +362,9 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
               TextButton.icon(
                 key: const Key('generate-password'),
                 onPressed:
-                    busy || !widget.enabled || classes == 0 || !validExclusion
+                    busy ||
+                        !widget.enabled ||
+                        (!phraseMode && (classes == 0 || !validExclusion))
                     ? null
                     : generatePreview,
                 icon: const Icon(Icons.refresh),

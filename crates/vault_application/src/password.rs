@@ -1,8 +1,22 @@
 //! Session-bound password generation. Cryptographic entropy is a trusted port;
 //! production adapters must fail closed rather than substitute another source.
 use crate::{CoreHost, SessionToken};
+use std::sync::OnceLock;
 use vault_domain::{CoreError, FieldValue, PasswordOptions};
 use zeroize::{Zeroize, Zeroizing};
+
+const EFF_WORDLIST: &str = include_str!("../resources/eff_large_wordlist_2016.txt");
+const EFF_WORDS: usize = 7776;
+static WORDS: OnceLock<Box<[&str]>> = OnceLock::new();
+
+fn words() -> &'static [&'static str] {
+    WORDS.get_or_init(|| {
+        EFF_WORDLIST
+            .lines()
+            .map(|line| line.split_once('\t').expect("fixed EFF wordlist format").1)
+            .collect()
+    })
+}
 pub trait PasswordEntropy: Send + Sync {
     fn fill(&self, bytes: &mut [u8]) -> Result<(), CoreError>;
 }
@@ -30,6 +44,40 @@ impl Entropy<'_> {
 fn index(byte: u8, count: usize) -> Option<usize> {
     let byte = usize::from(byte);
     (byte < 256 - 256 % count).then_some(byte % count)
+}
+
+fn phrase_index(entropy: &mut Entropy<'_>) -> Result<usize, CoreError> {
+    const LIMIT: usize = 65536 - 65536 % EFF_WORDS;
+    loop {
+        let sample = usize::from(entropy.byte()?) * 256 + usize::from(entropy.byte()?);
+        if sample < LIMIT {
+            return Ok(sample % EFF_WORDS);
+        }
+    }
+}
+
+fn generate_phrase(word_count: u32, source: &dyn PasswordEntropy) -> Result<String, CoreError> {
+    if !(6..=12).contains(&word_count) {
+        return Err(CoreError::InvalidArgument);
+    }
+    let wordlist = words();
+    if wordlist.len() != EFF_WORDS {
+        return Err(CoreError::Internal);
+    }
+    let mut entropy = Entropy {
+        source,
+        buffer: Zeroizing::new([0; 64]),
+        cursor: 64,
+        read: 0,
+    };
+    let mut phrase = Zeroizing::new(String::with_capacity(word_count as usize * 10));
+    for position in 0..word_count {
+        if position != 0 {
+            phrase.push(' ');
+        }
+        phrase.push_str(wordlist[phrase_index(&mut entropy)?]);
+    }
+    Ok(std::mem::take(&mut *phrase))
 }
 fn generate(
     options: PasswordOptions,
@@ -93,6 +141,20 @@ fn generate(
     Err(CoreError::Internal)
 }
 impl CoreHost {
+    pub fn generate_password_phrase(
+        &self,
+        token: SessionToken,
+        word_count: u32,
+        entropy: &dyn PasswordEntropy,
+    ) -> Result<FieldValue, CoreError> {
+        self.query_document(token, |_, revision| {
+            Ok(FieldValue {
+                epoch: token.epoch,
+                revision,
+                value: generate_phrase(word_count, entropy)?,
+            })
+        })
+    }
     pub fn generate_password(
         &self,
         token: SessionToken,
@@ -237,6 +299,68 @@ mod tests {
             assert!(generate(options(4), excluded, &entropy).is_err());
         }
         assert_eq!(entropy.calls.load(Ordering::SeqCst), 0);
+    }
+    #[test]
+    fn fixed_eff_wordlist_and_phrase_sampling_contract() {
+        use sha2::{Digest, Sha256};
+        let checksum = Sha256::digest(EFF_WORDLIST.as_bytes())
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>();
+        assert_eq!(
+            checksum,
+            "addd35536511597a02fa0a9ff1e5284677b8883b83e986e43f15a3db996b903e"
+        );
+        let list = words();
+        assert_eq!(list.len(), 7776);
+        assert_eq!(list[0], "abacus");
+        assert_eq!(list[7775], "zoom");
+        let mut unique = std::collections::HashSet::new();
+        for (position, line) in EFF_WORDLIST.lines().enumerate() {
+            let (dice, word) = line.split_once('\t').unwrap();
+            let mut n = position;
+            let mut expected = [b'1'; 5];
+            for digit in expected.iter_mut().rev() {
+                *digit += (n % 6) as u8;
+                n /= 6;
+            }
+            assert_eq!(dice.as_bytes(), expected);
+            assert_eq!(word, list[position]);
+            assert!(word.is_ascii() && !word.contains(' '));
+            assert!(unique.insert(word));
+        }
+        let mut bins = vec![0u8; EFF_WORDS];
+        for sample in 0..(65536 - 65536 % EFF_WORDS) {
+            bins[sample % EFF_WORDS] += 1;
+        }
+        assert!(bins.iter().all(|count| *count == 8));
+    }
+    #[test]
+    fn phrase_policy_selects_independent_words_and_rejects_before_entropy() {
+        let random = Random(Mutex::new(0x19d28a347));
+        for count in [6, 12] {
+            let mut phrase = generate_phrase(count, &random).unwrap();
+            let parts: Vec<_> = phrase.split(' ').collect();
+            assert_eq!(parts.len(), count as usize);
+            assert!(parts.iter().all(|word| words().contains(word)));
+            phrase.zeroize();
+        }
+        let entropy = Constant {
+            calls: AtomicUsize::new(0),
+            value: 0,
+            fail: false,
+        };
+        for count in [0, 5, 13, u32::MAX] {
+            assert!(generate_phrase(count, &entropy).is_err());
+        }
+        assert_eq!(entropy.calls.load(Ordering::SeqCst), 0);
+        let rejection = Constant {
+            calls: AtomicUsize::new(0),
+            value: 255,
+            fail: false,
+        };
+        assert!(generate_phrase(6, &rejection).is_err());
+        assert_eq!(rejection.calls.load(Ordering::SeqCst), 65536);
     }
     struct Constant {
         calls: AtomicUsize,

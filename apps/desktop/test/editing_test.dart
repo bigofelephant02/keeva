@@ -430,10 +430,12 @@ class SyntheticCore {
         if (failGeneration) throw PlatformException(code: 'core_255');
         return jsonEncode({
           'epoch': 1,
-          'value': List.filled(
-            (args['length'] as int) ~/ 4 + 1,
-            'G7s!',
-          ).join().substring(0, args['length'] as int),
+          'value': args['mode'] == 'phrase'
+              ? List.filled(args['words'] as int, 'synthetic').join(' ')
+              : List.filled(
+                  (args['length'] as int) ~/ 4 + 1,
+                  'G7s!',
+                ).join().substring(0, args['length'] as int),
         });
       case 'history':
         return jsonEncode({
@@ -1635,6 +1637,61 @@ void main() {
     },
   );
   testWidgets(
+    'phrase mode defaults to six words and only updates the draft after use',
+    (tester) async {
+      final core = SyntheticCore();
+      await prepare(tester, core);
+      await tester.tap(find.byKey(const Key('new-entry')));
+      await tester.pumpAndSettle();
+      await openGenerator(tester);
+      await tester.tap(find.text('易记密码短语'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('generator-words')), findsOneWidget);
+      expect(find.byKey(const Key('generator-length')), findsNothing);
+      expect(find.byKey(const Key('generator-excluded')), findsNothing);
+      await tester.ensureVisible(find.byKey(const Key('generate-password')));
+      await tester.tap(find.byKey(const Key('generate-password')));
+      await tester.pumpAndSettle();
+      expect(core.generationOptions!['mode'], 'phrase');
+      expect(core.generationOptions!['words'], 6);
+      expect(find.byKey(const Key('generated-preview')), findsOneWidget);
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('workspace-Password')))
+            .controller!
+            .text,
+        isEmpty,
+      );
+      expect(core.mutations, 0);
+      await tester.tap(find.text('随机密码'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('generated-preview')), findsNothing);
+      await tester.tap(find.text('易记密码短语'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('generate-password')));
+      await tester.tap(find.byKey(const Key('generate-password')));
+      await tester.pumpAndSettle();
+      expect(core.generations, 2);
+      await tester.ensureVisible(
+        find.byKey(const Key('use-generated-password')),
+      );
+      await tester.tap(find.byKey(const Key('use-generated-password')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('workspace-Password')))
+            .controller!
+            .text
+            .split(' ')
+            .length,
+        6,
+      );
+      expect(core.mutations, 0);
+      expect(core.saves, 0);
+      await tester.pump(const Duration(milliseconds: 400));
+    },
+  );
+  testWidgets(
     'generator policy controls forbid empty classes and pass requested settings',
     (tester) async {
       final core = SyntheticCore();
@@ -1703,7 +1760,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(field.controller!.text.length, 24);
       expect(core.generations, 2);
-      await tester.pump(const Duration(milliseconds: 400));
     },
   );
   testWidgets(
@@ -3506,6 +3562,7 @@ void main() {
     );
     expect(core.mutations, 0);
     expect(core.saves, 0);
+    await tester.pump(const Duration(milliseconds: 400));
   });
   testWidgets(
     'workspace rejects a duplicate custom field name before editing',
