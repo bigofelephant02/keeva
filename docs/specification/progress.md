@@ -2,6 +2,14 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-29：Riverpod 会话引用与操作代次（B-07d）
+
+- 每个 VaultWindow 作用域新增 WindowSessionController，持有类型化 BridgeUnlockState 以及界面操作代次；移除 main.dart 的可变 token/operation 字段。桥接调用暂通过只读参数映射访问同一 Rust 会话，操作代次推进不重建该映射，真正会话替换才改变引用身份，保留现有 token==current 的撤销检查。provider 不持有主密码、字段或解密库模型，也不替代 Rust HostRegistry。
+- 解锁结果发布额外要求当前操作代次一致；锁定/断连/源切换沿用既有撤销路径。组件卸载后 operation 返回失效值、token 返回 null，避免迟到回调读取已销毁的 WidgetRef。新增 provider 测试覆盖旧解锁拒发、同 handle 再解锁仍拒绝旧代次、只读映射/稳定身份及窗口作用域隔离。
+- 新增编辑中卸载回归首次发现旧 dispose 未取消 350ms 草稿历史定时器，测试明确失败；现 dispose 取消并清空该定时器、撤销/重做引用并关闭 workspace 标志。修复后卸载期间迟到编辑结果不调用 save，也不访问销毁的 scope。完整 Flutter 静态分析与 258 项测试通过（/tmp/keeplune-b07d-analyze.log、/tmp/keeplune-b07d-tests-final3.log）。
+- 最终源代码隔离 Release 构建、Mach-O 部署目标、codesign 校验通过（target/b07d-session-build.log）。实机打开 b06r-visible-icon 合成库：解锁两条列表、选择 forum 加载详情，⌘L 后详情与秘密动作消失，重新解锁回两条未选中列表。此实机切片不替代在途竞争的 Rust/Swift 与 Widget 测试，也不代表全部 P0 完成。
+- 源 KDBX SHA-256 保持原值，隔离应用正常退出、pgrep 确认、注销并移入废纸篓；正式应用未触碰。B-07d 勾选，草稿整体与条目/批量动作尚未迁移，固定顶层进度 **28/37 完成、9/37 未完成**。
+
 ## 2026-10-29：Riverpod 独立窗口导航（B-07c）
 
 - 固定 flutter_riverpod 3.4.3 及锁文件。每个 VaultWindow 创建独立 ProviderScope override，ConsumerState 观察 WindowNavigation；侧边栏显示、窄窗 groups/entries/detail 路由与中等窗口临时侧栏由独立 Notifier 管理，删除旧三个可变字段。导航 provider 仅含界面布尔/枚举，不持有凭据、内容或 Rust 会话。窄窗返回与侧边栏按钮直接发布 provider 状态，不再依赖 setState 强制刷新。

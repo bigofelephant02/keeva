@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'application/action_registry.dart';
 import 'application/window_navigation.dart';
+import 'application/window_session.dart';
 import 'password_generator.dart';
 import 'history_dialog.dart';
 import 'attachments_dialog.dart';
@@ -165,6 +166,7 @@ class VaultWindow extends StatelessWidget {
   Widget build(BuildContext context) => ProviderScope(
     overrides: [
       windowNavigationProvider.overrideWith(WindowNavigationController.new),
+      windowSessionProvider.overrideWith(WindowSessionController.new),
     ],
     child: _VaultWindowBody(
       onPreferencesChanged: onPreferencesChanged,
@@ -276,12 +278,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   String? workspaceInitialGroup;
   String? workspaceError;
   bool busy = false, syncing = false, usePassword = true, loadingDetail = false;
-  int operation = 0,
-      offset = 0,
-      total = 0,
-      searchRequest = 0,
-      selectionRequest = 0;
-  Map<String, dynamic>? token;
+  int offset = 0, total = 0, searchRequest = 0, selectionRequest = 0;
+  WindowSessionController get sessionController =>
+      ref.read(windowSessionProvider.notifier);
+  // Late callbacks may inspect these after unmount; never read a disposed ref.
+  int get operation => mounted ? ref.read(windowSessionProvider).operation : -1;
+  Map<String, dynamic>? get token =>
+      mounted ? ref.read(windowSessionProvider).arguments : null;
   List<Map<String, dynamic>> entries = [], fields = [];
   final Set<String> favoriteIDs = {};
   bool favoritesOnly = false;
@@ -468,7 +471,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         final keepKeyfile = keyfile, keepUsePassword = usePassword;
         dismissEditor();
         setState(() {
-          operation++;
+          sessionController.advance();
           clearView();
           name = currentName;
           sourceSelection = selection;
@@ -490,6 +493,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     timer?.cancel();
     searchTimer?.cancel();
     totpTimer?.cancel();
+    workspaceDraftTimer?.cancel();
+    workspaceDraftTimer = null;
+    workspaceUndo.clear();
+    workspaceRedo.clear();
+    workspaceOpen = false;
     for (final timer in revealTimers.values) {
       timer.cancel();
     }
@@ -566,7 +574,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     for (final controller in structureControllers) {
       controller.clear();
     }
-    token = null;
+    sessionController.clearSession();
     vaultName = null;
     groups = [];
     collapsedGroups.clear();
@@ -630,7 +638,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       if (!valid) {
         dismissEditor();
         setState(() {
-          operation++;
+          sessionController.advance();
           clearView();
           name = null;
           error = '密码库已锁定，请重新打开。';
@@ -640,7 +648,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       if (mounted && started == operation) {
         dismissEditor();
         setState(() {
-          operation++;
+          sessionController.advance();
           clearView();
           name = null;
           error = '连接已中断，请重新打开密码库。';
@@ -993,7 +1001,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       editing = false;
     });
     if (id == null) return;
-    final request = ++operation;
+    final request = sessionController.advance();
     setState(() {
       busy = true;
       error = null;
@@ -1087,7 +1095,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
 
   Future<void> open({String? recentID}) async {
     if (!await mayLeave() || !mounted) return;
-    final started = ++operation;
+    final started = sessionController.advance();
     setState(() {
       busy = true;
       error = null;
@@ -1229,7 +1237,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         restore = true;
       }
     }
-    final started = ++operation, secret = suppliedSecret ?? password.text;
+    final started = sessionController.advance(),
+        secret = suppliedSecret ?? password.text;
     password.clear();
     setState(() {
       busy = true;
@@ -1270,7 +1279,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         throw PlatformException(code: 'stale', message: '操作已失效，请重新打开');
       }
       setState(() {
-        token = result;
+        sessionController.publish(
+          BridgeUnlockState.parse(result)!,
+          operation: started,
+        );
         vaultName = (result['vaultName'] as String?)?.trim();
       });
       await loadFavorites();
@@ -1281,7 +1293,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     } on PlatformException catch (e) {
       if (mounted && started == operation)
         setState(() {
-          token = null;
+          sessionController.clearSession();
           failure(e);
         });
     } finally {
@@ -2420,7 +2432,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     final currentName = name, selection = sourceSelection;
     final keepKeyfile = keyfile, keepUsePassword = usePassword;
     dismissEditor();
-    ++operation;
+    sessionController.advance();
     setState(() {
       clearView();
       name = currentName;
@@ -3820,7 +3832,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   Future<void> newVault() async {
     if (busy || editing || creatingVault || !await mayLeave() || !mounted)
       return;
-    final started = ++operation;
+    final started = sessionController.advance();
     final title = TextEditingController(text: '我的密码库'),
         secret = TextEditingController(),
         confirmation = TextEditingController();
@@ -5603,6 +5615,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   @override
   Widget build(BuildContext context) {
     final navigation = ref.watch(windowNavigationProvider);
+    ref.watch(windowSessionProvider);
     final draftSaveAvailable =
         workspaceOpen && commands.isEnabled(AppCommand.save);
     final interfaceState =

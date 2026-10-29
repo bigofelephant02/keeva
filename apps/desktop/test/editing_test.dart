@@ -3580,6 +3580,28 @@ void main() {
     expect(core.dirty, isFalse);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+  testWidgets(
+    'unmount during an edit rejects completion without reading disposed session scope',
+    (tester) async {
+      final core = SyntheticCore()..editCompletion = Completer<Object?>();
+      await prepare(tester, core);
+      await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('workspace-Title')),
+        'Unmounted synthetic draft',
+      );
+      await tester.tap(find.byKey(const Key('workspace-save')));
+      await tester.pump();
+      expect(core.fieldEdits, 1);
+      await tester.pumpWidget(const SizedBox.shrink());
+      core.editCompletion!.complete({'dirty': true, 'authorized': true});
+      await tester.pumpAndSettle();
+      expect(core.saves, 0);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('system lock clears editor and refuses late edit result', (
     tester,
   ) async {

@@ -29,7 +29,7 @@
 | Rust `vault_domain`、`vault_application`、`vault_kdbx`、`vault_storage`、`vault_native` | 复用并收紧 | 已有模块边界与合成验证；继续把第三方 KDBX 类型留在适配器内，完成 4.1 写入准入证据。 |
 | AppKit/Swift 窗口宿主与 C ABI | 复用并补齐 | 原生菜单、工具栏、独立设置窗口已实际运行；ABI 修改须同步 header、Swift harness、错误与 epoch 合同。 |
 | Flutter 主题、三栏 Shell、`EntryWorkspace` | 以 V1 规格重构复用 | 当前外观已有中性色与原生 Accent 切片；仍需逐屏对照 PRD、Apple HIG 和实机截图，删除不需要的按钮与旧流程。 |
-| `apps/desktop/lib/main.dart` 中大规模状态和 MethodChannel 编排 | 分步替换 | `flutter_rust_bridge` 已以单静态库接入，HostState 与默认条目列表已有类型化合同，其他业务仍需迁移；窗口级 ActionRegistry 和 Riverpod 窗口导航已接入；会话/草稿状态和其他业务命令仍集中在此文件。继续迁移为有类型的会话/命令合同，不以旧架构为约束。 |
+| `apps/desktop/lib/main.dart` 中大规模状态和 MethodChannel 编排 | 分步替换 | `flutter_rust_bridge` 已以单静态库接入，HostState 与默认条目列表已有类型化合同，其他业务仍需迁移；窗口级 ActionRegistry 和 Riverpod 窗口导航已接入；会话引用/操作代次已由 Riverpod 管理，草稿状态和其他业务命令仍集中在此文件。继续迁移为有类型的会话/命令合同，不以旧架构为约束。 |
 | 旧文档/旧 UI 功能 | 逐项甄别 | PRD 不要求的产品入口不保留；删除动作与对应替代/验证作为独立小任务提交。 |
 
 ## 任务清单
@@ -114,6 +114,7 @@
 - [x] **B-07a** 首批统一动作分发：搜索、新建条目、保存由 ActionRegistry 统一校验当前可用状态；原生菜单/Toolbar 消息、快捷键和对应 Flutter 按钮接入同一处理。修复原生保存绕过条目草稿及编辑时菜单禁用；251 项 Flutter 测试、Release 构建通过，实际文件菜单保存合成新条目后 KeePassXC 独立重开确认。尚未迁移其余动作或引入 Riverpod，B-07 不勾选。
 - [x] **B-07b** 其余窗口动作收敛：打开、新建密码库、另存为、设置、Flutter 锁定、侧边栏接入同一 ActionRegistry；移除重复原生消息分支，保留原生系统锁定直接撤销 Rust 会话。Widget 覆盖编辑态新建/另存为/侧边栏消息不破坏草稿；静态分析及全套测试通过。未新增实机验收，条目/批量动作与 Riverpod 状态迁移仍缺。
 - [x] **B-07c** Riverpod 窗口导航迁移：固定 flutter_riverpod 3.4.3，每个窗口独立 ProviderScope；侧边栏、窄窗页面和中等窗口临时分组面板由 WindowNavigationController 管理，删除原 State 字段。静态分析与 254 项测试通过，覆盖作用域隔离、三宽度切换与锁定重置；Release/实机结果见 progress。会话、草稿和条目/批量动作迁移仍未完成。
+- [x] **B-07d** Riverpod 会话引用与操作代次迁移：独立窗口 provider 持有类型化 Rust 会话引用，兼容参数只读且保持引用身份；解锁发布校验操作代次，原锁定/在途结果检查沿用。卸载时取消遗漏的草稿定时器并清空撤销引用；新增迟到发布、不可变性、作用域隔离和编辑中卸载回归。验证结果见 progress；草稿整体和条目/批量动作仍待迁移。
 - [ ] **B-07** 用 Riverpod 管理会话/导航/草稿状态和 ActionRegistry，替换 `main.dart` 集中编排；分别验证菜单、Toolbar、快捷键触发同一动作。
 
 ### C — 单条目闭环
