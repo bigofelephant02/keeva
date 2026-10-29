@@ -203,6 +203,22 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
 
   bool get recycledGroup =>
       groups.any((g) => g['id'] == selectedGroup && g['recycled'] == true);
+
+  String get workspaceGroupLabel {
+    final id = workspaceGroup;
+    if (id == null) return '密码库根目录';
+    final group = groups.where((group) => group['id'] == id).firstOrNull;
+    for (final value in [group?['path'], group?['name']]) {
+      if (value is String && value.trim().isNotEmpty) return value.trim();
+    }
+    if (id == selectedEntryGroup && selectedEntryGroupLabel != null) {
+      return selectedEntryGroupLabel!;
+    }
+    return group != null && (group['depth'] == 0 || group['parent'] == null)
+        ? '密码库根目录'
+        : '当前分组';
+  }
+
   List<Map<String, dynamic>> groups = [];
   final Set<String> collapsedGroups = {};
   List<Map<String, dynamic>> recentVaults = [];
@@ -5833,20 +5849,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                     template: workspaceTemplate,
                                     onTemplateSelected: selectWorkspaceTemplate,
                                     generatePassword: generatePassword,
-                                    groupName: workspaceGroup == null
-                                        ? '密码库根目录'
-                                        : groups
-                                                  .where(
-                                                    (group) =>
-                                                        group['id'] ==
-                                                        workspaceGroup,
-                                                  )
-                                                  .map(
-                                                    (group) =>
-                                                        group['name'] as String,
-                                                  )
-                                                  .firstOrNull ??
-                                              '当前分组',
+                                    groupName: workspaceGroupLabel,
                                     onChooseGroup: () =>
                                         unawaited(chooseWorkspaceGroup()),
                                     canUndo: workspaceUndo.length > 1,

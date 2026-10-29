@@ -434,13 +434,16 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                 EntryTemplate.server => '服务器信息',
                 _ => '自定义字段',
               };
-        final groupButton = OutlinedButton.icon(
-          key: const Key('workspace-group'),
-          onPressed: widget.saving || widget.staged
-              ? null
-              : widget.onChooseGroup,
-          icon: const Icon(Icons.folder_outlined),
-          label: Text(widget.groupName, overflow: TextOverflow.ellipsis),
+        final groupButton = Tooltip(
+          message: widget.groupName,
+          child: OutlinedButton.icon(
+            key: const Key('workspace-group'),
+            onPressed: widget.saving || widget.staged
+                ? null
+                : widget.onChooseGroup,
+            icon: const Icon(Icons.folder_outlined),
+            label: Text(widget.groupName, overflow: TextOverflow.ellipsis),
+          ),
         );
         final tagsButton = OutlinedButton.icon(
           key: const Key('workspace-tags'),

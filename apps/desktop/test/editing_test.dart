@@ -5001,6 +5001,38 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('workspace gives an unnamed root group a visible label', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..entryGroupId = 'root';
+    core.groupItems.first['name'] = '';
+    core.groupItems.first['path'] = '';
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    expect(find.text('密码库根目录'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('workspace distinguishes nested groups by their full path', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..entryGroupId = 'nested';
+    core.groupItems.add({
+      'id': 'nested',
+      'parent': 'root',
+      'depth': 2,
+      'name': 'Shared',
+      'path': 'Root/Parent/Shared',
+      'entries': 1,
+    });
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    expect(find.text('Root/Parent/Shared'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('workspace removes an attachment in the same edit', (
     tester,
   ) async {
