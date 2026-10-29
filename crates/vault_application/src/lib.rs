@@ -151,6 +151,19 @@ pub trait VaultDocument: Send {
             Err(CoreError::UnsupportedFormat)
         }
     }
+    #[cfg(feature = "local-write")]
+    fn stage_entry_edit(&self, edit: vault_domain::EntryEdit<'_>) -> Result<StagedEdit, CoreError> {
+        if !edit.add_attachments.is_empty() {
+            return Err(CoreError::UnsupportedFormat);
+        }
+        self.stage_edit_with_tags_and_removals(
+            edit.id,
+            edit.fields,
+            edit.group,
+            edit.tags,
+            edit.remove_attachments,
+        )
+    }
     fn format_restrictions(&self) -> Vec<ReadOnlyReason> {
         vec![ReadOnlyReason::FormatNotFullyValidated]
     }

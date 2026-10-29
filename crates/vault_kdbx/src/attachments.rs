@@ -351,11 +351,135 @@ mod tests {
             super::editing::stage_fields(&original, &id, &[], None, None, &["old.bin"]).unwrap();
         let changed = open(&staged.encrypted);
         assert_eq!(changed.attachments(&id, 0, 100).unwrap().0, 0);
+        assert_eq!(changed.history_page(&id, 0, 100).unwrap().0, 1);
         assert_eq!(original.attachments(&id, 0, 100).unwrap().0, 1);
         assert!(matches!(
             super::editing::stage_fields(&original, &id, &[], None, None, &["missing.bin"]),
             Err(vault_domain::CoreError::NotFound)
         ));
+    }
+    #[test]
+    fn entry_draft_combines_fields_tags_attachment_replace_and_one_history() {
+        let (original, id) = fixture();
+        let changes = [vault_domain::FieldEdit {
+            name: "Title".into(),
+            value: "synthetic atomic edit".into(),
+            protected: None,
+            remove: false,
+        }];
+        let additions = [
+            vault_domain::NewAttachment {
+                name: "old.bin",
+                data: &[3, 2, 1],
+            },
+            vault_domain::NewAttachment {
+                name: "empty.bin",
+                data: &[],
+            },
+        ];
+        let tags = ["synthetic-edit".to_owned()];
+        let staged = super::editing::stage_entry(
+            &original,
+            vault_domain::EntryEdit {
+                id: &id,
+                fields: &changes,
+                group: None,
+                tags: Some(&tags),
+                remove_attachments: &["old.bin"],
+                add_attachments: &additions,
+            },
+        )
+        .unwrap();
+        let edited = open(&staged.encrypted);
+        assert_eq!(edited.history_page(&id, 0, 100).unwrap().0, 1);
+        assert_eq!(edited.attachment_bytes(&id, "old.bin").unwrap(), &[3, 2, 1]);
+        assert!(
+            edited
+                .attachment_bytes(&id, "empty.bin")
+                .unwrap()
+                .is_empty()
+        );
+        let entry = edited.selected_entry(&id).unwrap();
+        assert_eq!(
+            entry.fields.get("Title").unwrap().get(),
+            "synthetic atomic edit"
+        );
+        assert_eq!(entry.tags, tags);
+        assert!(
+            entry
+                .attachment_data_by_name("old.bin")
+                .unwrap()
+                .is_protected()
+        );
+        let previous = entry.historical(0).unwrap();
+        assert_eq!(
+            previous.attachment_data_by_name("old.bin").unwrap().get(),
+            &[7, 0, 255]
+        );
+        assert!(previous.attachment_data_by_name("empty.bin").is_none());
+        assert!(!previous.fields.contains_key("Title"));
+        assert_eq!(
+            original.attachment_bytes(&id, "old.bin").unwrap(),
+            &[7, 0, 255]
+        );
+        assert_eq!(original.history_page(&id, 0, 100).unwrap().0, 0);
+    }
+    #[test]
+    fn invalid_added_attachment_rejects_whole_entry_draft_and_attachment_only_edit_works() {
+        let (original, id) = fixture();
+        let changes = [vault_domain::FieldEdit {
+            name: "Title".into(),
+            value: "synthetic rejected edit".into(),
+            protected: None,
+            remove: false,
+        }];
+        let edit = vault_domain::EntryEdit {
+            id: &id,
+            fields: &changes,
+            group: None,
+            tags: None,
+            remove_attachments: &[],
+            add_attachments: &[],
+        };
+        for name in ["old.bin", "../bad"] {
+            assert!(
+                super::editing::stage_entry(
+                    &original,
+                    vault_domain::EntryEdit {
+                        add_attachments: &[vault_domain::NewAttachment { name, data: &[1] }],
+                        ..edit
+                    }
+                )
+                .is_err()
+            );
+        }
+        let staged = super::editing::stage_entry(
+            &original,
+            vault_domain::EntryEdit {
+                fields: &[],
+                add_attachments: &[vault_domain::NewAttachment {
+                    name: "new.bin",
+                    data: &[1],
+                }],
+                ..edit
+            },
+        )
+        .unwrap();
+        let edited = open(&staged.encrypted);
+        assert_eq!(edited.history_page(&id, 0, 100).unwrap().0, 1);
+        assert_eq!(edited.attachment_bytes(&id, "new.bin").unwrap(), &[1]);
+        assert_eq!(
+            edited.attachment_bytes(&id, "old.bin").unwrap(),
+            &[7, 0, 255]
+        );
+        assert_eq!(original.history_page(&id, 0, 100).unwrap().0, 0);
+        assert!(
+            !original
+                .selected_entry(&id)
+                .unwrap()
+                .fields
+                .contains_key("Title")
+        );
     }
     #[test]
     fn add_remove_and_history_restore_preserve_binary_bytes_protection_and_previous_model() {

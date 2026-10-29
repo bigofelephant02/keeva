@@ -369,6 +369,24 @@ mod keeplune_history_prune_tests {
     use super::*;
 
     #[test]
+    fn keeplune_draft_attachment_edits_keep_one_snapshot_and_rebuild_old_references() {
+        let mut db = Database::new();
+        let id = db.root_mut().add_entry().id();
+        let old = db.entry_mut(id).unwrap().add_attachment("old", Value::unprotected(vec![7])).id();
+        let previous = db.entries[&id].clone();
+        db.entries.get_mut(&id).unwrap().history.get_or_insert_default().append_entry(previous);
+        db.attachments.get_mut(&old).unwrap().entries.clear();
+        assert!(!db.edit_entry_attachments_without_history(id, &["missing"], &[("new", &[1])]));
+        assert!(db.entry(id).unwrap().attachment_data_by_name("new").is_none());
+        assert!(db.edit_entry_attachments_without_history(id, &["old"], &[("old", &[9]), ("empty", &[])]));
+        assert_eq!(db.entries[&id].history.as_ref().unwrap().get_entries().len(), 1);
+        assert!(db.attachments[&old].entries.contains(&(id, Some(0))));
+        assert!(!db.attachments[&old].entries.contains(&(id, None)));
+        assert_eq!(db.entry(id).unwrap().attachment_data_by_name("old").unwrap().get(), &[9]);
+        assert_eq!(db.entry(id).unwrap().historical(0).unwrap().attachment_data_by_name("old").unwrap().get(), &[7]);
+    }
+
+    #[test]
     fn trimming_history_removes_only_newly_orphaned_binaries() {
         let mut db = Database::new();
         let id = db.root_mut().add_entry().id();
@@ -719,6 +737,33 @@ impl Database {
             }
         }
         self.attachments.retain(|id, value| !affected.contains(id) || !value.entries.is_empty());
+        true
+    }
+    /// Apply one adapter-owned draft after its caller snapshots the entry once.
+    /// Caller prepays binary/map/reference growth; this method adds no history.
+    /// Validate all names first and retain binaries referenced by prior history.
+    #[cfg(feature = "save_kdbx4")]
+    pub fn edit_entry_attachments_without_history(
+        &mut self,
+        id: EntryId,
+        removals: &[&str],
+        additions: &[(&str, &[u8])],
+    ) -> bool {
+        let Some(entry) = self.entries.get(&id) else { return false; };
+        if removals.iter().enumerate().any(|(index, name)|
+            !entry.attachments.contains_key(*name) || removals[..index].contains(name))
+            || additions.iter().enumerate().any(|(index, (name, _))|
+                additions[..index].iter().any(|(previous, _)| previous == name)
+                || (entry.attachments.contains_key(*name) && !removals.contains(name))) {
+            return false;
+        }
+        let entry = self.entries.get_mut(&id).expect("validated entry");
+        for name in removals { entry.attachments.remove(*name); }
+        for (name, data) in additions {
+            self.entry_mut(id).expect("validated entry")
+                .add_attachment(*name, Value::protected(data.to_vec()));
+        }
+        self.rebuild_entry_resource_references(id);
         true
     }
     /// Caller prepays the snapshot, input binary, bucket growth and ref rebuild.

@@ -6,8 +6,16 @@ archive when introducing this patch. `keeplune.patch` is the complete diff from
 those files. `scripts/verify_vendor.py` reverses the diff in a temporary directory
 and checks the upstream fingerprints. Do not edit the baseline fingerprints when
 updating a local patch; regenerate the diff and review it.
+It also reapplies the patch to that verified baseline and compares every source
+byte with this directory, so reverse-only patch success is insufficient.
 
 Changes:
+
+- 2026-10-29: opt-in `edit_entry_attachments_without_history` applies already
+  validated adapter draft removals/additions after one caller-owned snapshot.
+  It validates all references before mutation, rebuilds current/history reverse
+  references, and keeps old pooled binaries for history. It never appends an
+  extra history record per attachment; upstream tracked editing is unchanged.
 
 - Opt-in `Database::parse_kdbx4_limited` for read-only KDBX 4.0/4.1 adapters. The
   caller must preflight outer headers and KDF parameters. Upstream APIs retain

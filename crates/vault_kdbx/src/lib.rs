@@ -423,6 +423,14 @@ impl VaultDocument for KdbxDocument {
         editing::stage_fields(self, id, fields, group, tags, removals)
     }
 
+    #[cfg(feature = "local-write")]
+    fn stage_entry_edit(
+        &self,
+        edit: vault_domain::EntryEdit<'_>,
+    ) -> Result<vault_application::StagedEdit, CoreError> {
+        editing::stage_entry(self, edit)
+    }
+
     fn groups(
         &self,
         offset: u64,

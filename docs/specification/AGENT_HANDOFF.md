@@ -96,7 +96,7 @@ platform/
 - **A-04**：真实 App Sandbox 保存授权与 F2 故障恢复；本地 APFS ENOSPC 已验证，Sandbox 下仍缺；
 - **A-05**：单静态库 FRB 的 HostState JSON 传输已运行，但结构化业务合同、明确 host 选择、会话命令与写入迁移仍缺（见 `frb-gap.md`）；
 - **B-06/B-07**：PRD 逐屏视觉与旧入口清理、真实 VoiceOver/完整焦点链、Riverpod/ActionRegistry；
-- **C-06**：新建字段/标签/附件已接通产品入口，四凭据恢复保存与 KeePassXC 重开、隔离 Release 实际创建保存通过；既有条目新增附件与字段仍分开 staged，需合并成同一候选。完整 GUI 故障/Sandbox 矩阵仍待完成；
+- **C-06**：新建字段/标签/附件已接通产品入口，四凭据恢复保存与 KeePassXC 重开、隔离 Release 实际创建保存通过；Rust EntryEdit 已支持既有条目的字段/标签/附件增删同一候选与精确 revision，产品 Native/Flutter 还需接通，目前仍分开 staged。完整 GUI 故障/Sandbox 矩阵仍待完成；
 - **D-06** 已补齐：收藏/最近使用逐页读取全库摘要；真实 GUI/Sandbox 验收仍归 G 阶段；
 - **F-03/F-04b**：设置辅助功能实测，以及规格 §3.3 的可选择快速解锁与当前禁用决策之间的差距；
 - **G-01/G-02**：全部 P0、人工 GUI、真实 Sandbox、完整安全/性能审计、Developer ID 签名/公证与正式安装。

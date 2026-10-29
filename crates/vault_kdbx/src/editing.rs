@@ -111,11 +111,41 @@ pub(super) fn stage_fields(
     tags: Option<&[String]>,
     remove_attachments: &[&str],
 ) -> Result<vault_application::StagedEdit, CoreError> {
+    stage_entry(
+        document,
+        vault_domain::EntryEdit {
+            id,
+            fields: changes,
+            group: destination,
+            tags,
+            remove_attachments,
+            add_attachments: &[],
+        },
+    )
+}
+
+#[cfg(feature = "local-write")]
+pub(super) fn stage_entry(
+    document: &KdbxDocument,
+    edit: vault_domain::EntryEdit<'_>,
+) -> Result<vault_application::StagedEdit, CoreError> {
+    let vault_domain::EntryEdit {
+        id,
+        fields: changes,
+        group: destination,
+        tags,
+        remove_attachments,
+        add_attachments,
+    } = edit;
     if document.session_key.is_none() {
         return Err(CoreError::UnsupportedFormat);
     }
     if changes.len() > 256
-        || (changes.is_empty() && tags.is_none() && remove_attachments.is_empty())
+        || (changes.is_empty()
+            && destination.is_none()
+            && tags.is_none()
+            && remove_attachments.is_empty()
+            && add_attachments.is_empty())
     {
         return Err(CoreError::InvalidArgument);
     }
@@ -179,6 +209,19 @@ pub(super) fn stage_fields(
         .database
         .entry(entry_id)
         .ok_or(CoreError::NotFound)?;
+    let added_charge = attachments::creation_charge(document, add_attachments)?;
+    if !add_attachments.is_empty() {
+        if recycle::is_recycled(&document.database, entry.parent().id()) {
+            return Err(CoreError::InvalidArgument);
+        }
+        for attachment in add_attachments {
+            if entry.attachment_data_by_name(attachment.name).is_some()
+                && !remove_attachments.contains(&attachment.name)
+            {
+                return Err(CoreError::Conflict);
+            }
+        }
+    }
     if changes.iter().any(|change| change.remove) {
         if recycle::is_recycled(&document.database, entry.parent().id()) {
             return Err(CoreError::InvalidArgument);
@@ -248,12 +291,21 @@ pub(super) fn stage_fields(
             .ok_or(CoreError::ResourceLimit)
     })?;
     let scratch = history::prune_scratch_charge(&document.database, entry_id)?;
+    let references = if remove_attachments.is_empty() && add_attachments.is_empty() {
+        0
+    } else {
+        entry
+            .attachment_edit_allocation_charge(0, 0)
+            .ok_or(CoreError::ResourceLimit)?
+    };
     let additional = entry
         .field_edit_allocation_charge(bytes, changes.len())
         .and_then(|n| n.checked_add(scratch))
         .and_then(|n| n.checked_add(if destination.is_some() { 64 * 1024 } else { 0 }))
         .and_then(|n| n.checked_add(if tags.is_some() { 4096 } else { 0 }))
         .and_then(|n| n.checked_add(attachment_bytes * 8))
+        .and_then(|n| n.checked_add(added_charge))
+        .and_then(|n| n.checked_add(references))
         .ok_or(CoreError::ResourceLimit)?;
     // Pay the full model clone BEFORE cloning, in the original model's pool.
     // Original and staged model own distinct leases; no cancellation returns
@@ -316,17 +368,17 @@ pub(super) fn stage_fields(
             entry.tags = tags.to_vec();
         }
     }
-    if !remove_attachments.is_empty() {
-        let entry_uuid = entry_id.uuid().to_string();
-        for name in remove_attachments {
-            super::attachments::apply(
-                &mut staged.database,
-                vault_domain::VaultMutation::RemoveAttachment {
-                    id: &entry_uuid,
-                    name,
-                    revision: 0,
-                },
-            )?;
+    if !remove_attachments.is_empty() || !add_attachments.is_empty() {
+        let additions: Vec<_> = add_attachments
+            .iter()
+            .map(|attachment| (attachment.name, attachment.data))
+            .collect();
+        if !staged.database.edit_entry_attachments_without_history(
+            entry_id,
+            remove_attachments,
+            &additions,
+        ) {
+            return Err(CoreError::Internal);
         }
         let mut entry = staged
             .database

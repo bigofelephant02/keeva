@@ -2,6 +2,13 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-29：已有条目原子附件编辑的 Rust 端口（C-06n）
+
+- 新增 Domain 借用 EntryEdit（字段/目标组/标签/附件增删）与 Application 精确 revision 的加密恢复准备；未实现二进制编辑的适配器必须明确拒绝，不能忽略附件后返回成功。KDBX 在克隆前验证名称/重复/冲突和资源预算，字段、标签、附件替换/新增放进同一候选，预付二进制与历史引用重建的内存费用。
+- 检查发现旧 C-06i 在字段历史快照之后又调用会追加历史的 change_entry_attachment，每移除一个附件多产生一条历史。现由 caller 创建一次原内容快照，vendor edit_entry_attachments_without_history 只改引用并重建当前/历史反向集合；旧二进制仍属于旧历史。同名替换必须显式移除原附件，不静默覆盖。
+- Application local-write 89 项、KDBX local-write 87 项、vendor keeplune 19 项通过；新测试核对字段/标签/两个附件的一次历史、当前与历史字节/保护位、空附件、仅附件编辑、冲突时原库不变，以及错误 revision/不支持端口时不发布恢复草稿。workspace all-targets/all-features clippy -D warnings、Native local-product Release 编译和 verify_vendor.py 上游指纹还原通过。补丁保留固定 UPSTREAM.json，合并同一文件的重复 patch 段；verify_vendor.py 新增正向重应用后逐字节比较，也已通过。
+- 本切片未改变 C ABI/Swift/Flutter；产品已有条目新增附件仍走旧的分步 staged 路径，需下一步接通新端口并独立客户端/实机核对。C-06 仍未通过，固定进度 **27/37 完成、10/37 未完成**。
+
 ## 2026-10-29：新建条目附件产品入口与实机保存（C-06k）
 
 - 新建工作区启用“添加附件…”，没有选中既有条目时也可暂存；保存携带 token 列表，经 MethodChannel createEntry 交给 Native/Swift 同一 Rust 创建候选。仅在候选成功且代次仍有效时清除 Native token；候选失败保留暂存供重试，写盘失败保留完整只读草稿并仅重试 save，不再重复创建条目。没有新增独立保存按钮。

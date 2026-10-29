@@ -194,6 +194,17 @@ pub struct NewAttachment<'a> {
     pub data: &'a [u8],
 }
 
+/// One borrowed entry draft; no transport or KDBX-library types.
+#[derive(Clone, Copy)]
+pub struct EntryEdit<'a> {
+    pub id: &'a str,
+    pub fields: &'a [FieldEdit],
+    pub group: Option<&'a str>,
+    pub tags: Option<&'a [String]>,
+    pub remove_attachments: &'a [&'a str],
+    pub add_attachments: &'a [NewAttachment<'a>],
+}
+
 /// User-requested recoverable changes. Borrowed inputs, never log commands.
 #[derive(Clone, Copy)]
 pub enum VaultMutation<'a> {

@@ -97,6 +97,52 @@ fn edit_encode_save_and_revision_are_owned_by_core() {
     assert_eq!(status.revision, status.saved_revision);
     assert_eq!(host.save_begin(plan.ticket), Err(CoreError::StaleEpoch));
 }
+#[cfg(feature = "local-write")]
+#[test]
+fn attachment_draft_requires_exact_revision_and_cannot_silently_drop_unsupported_binaries() {
+    struct Store(std::sync::atomic::AtomicUsize);
+    impl RecoveryStore for Store {
+        fn persist(
+            &self,
+            _: RecoveryDraft<'_>,
+            _: &RecoveryPublication<'_>,
+        ) -> Result<(), StorageError> {
+            self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Err(StorageError::Unavailable)
+        }
+    }
+    let store = Store(std::sync::atomic::AtomicUsize::new(0));
+    let (host, token, binding) = setup();
+    let additions = [vault_domain::NewAttachment {
+        name: "synthetic.bin",
+        data: &[1],
+    }];
+    let edit = vault_domain::EntryEdit {
+        id: "entry",
+        fields: &[],
+        group: None,
+        tags: None,
+        remove_attachments: &[],
+        add_attachments: &additions,
+    };
+    let source = RecoveryId::new([41; 32]).unwrap();
+    assert!(matches!(
+        host.edit_prepare_recoverable_with_attachments(token, binding, 1, edit, source, &store),
+        Err(CoreError::Conflict)
+    ));
+    assert!(matches!(
+        host.edit_prepare_recoverable_with_attachments(token, binding, 0, edit, source, &store),
+        Err(CoreError::UnsupportedFormat)
+    ));
+    assert_eq!(store.0.load(std::sync::atomic::Ordering::SeqCst), 0);
+    let state = host.save_status(binding).unwrap();
+    assert_eq!(state.revision, 0);
+    assert_eq!(state.phase, SavePhase::Clean);
+    assert_eq!(
+        host.page(token, 0, 1).unwrap().entries[0].title.as_deref(),
+        Some("old")
+    );
+}
 #[test]
 fn uncertainty_needs_actual_snapshot_even_if_journal_was_cleaned() {
     let (host, token, id) = setup();

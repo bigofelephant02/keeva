@@ -34,7 +34,13 @@ def main():
         for name, digest in expected.items():
             if hashlib.sha256((work / name).read_bytes()).hexdigest() != digest:
                 raise SystemExit(f"Codec upstream fingerprint mismatch: {name}")
-    print("PASS: codec patch reconstructs pinned keepass 0.17.0 upstream files")
+        reapplied = subprocess.run(["patch", "--batch", "--silent", "-p1", "-i", str(VENDOR / "keeplune.patch")], cwd=work, capture_output=True)
+        if reapplied.returncode:
+            raise SystemExit("Codec patch no longer applies to pinned upstream")
+        for name in set(expected) | additions:
+            if (work / name).read_bytes() != (VENDOR / name).read_bytes():
+                raise SystemExit(f"Reapplied codec differs from reviewed source: {name}")
+    print("PASS: codec patch reconstructs pinned keepass 0.17.0 upstream and reapplies exactly")
 
 
 if __name__ == "__main__":

@@ -248,6 +248,45 @@ impl CoreHost {
             },
         )
     }
+    #[cfg(feature = "local-write")]
+    pub fn edit_prepare_recoverable_with_attachments(
+        &self,
+        token: SessionToken,
+        id: u64,
+        revision: u64,
+        edit: vault_domain::EntryEdit<'_>,
+        source: RecoveryId,
+        store: &dyn RecoveryStore,
+    ) -> Result<SavePlan, CoreError> {
+        if edit.id.is_empty()
+            || edit.id.len() > 256
+            || edit.fields.len() > 256
+            || edit
+                .group
+                .is_some_and(|group| group.is_empty() || group.len() > 256)
+            || (edit.fields.is_empty()
+                && edit.group.is_none()
+                && edit.tags.is_none()
+                && edit.remove_attachments.is_empty()
+                && edit.add_attachments.is_empty())
+        {
+            return Err(CoreError::InvalidArgument);
+        }
+        self.prepare_using_revision(
+            token,
+            id,
+            true,
+            Some(RecoveryTarget { id: source, store }),
+            Some(revision),
+            |model| {
+                let staged = model.stage_entry_edit(edit)?;
+                Ok(EncodedCandidate {
+                    encrypted: staged.encrypted,
+                    replacement: Some(staged.document),
+                })
+            },
+        )
+    }
     /// New credentials become the session encoding key only together with a
     /// verified, durable encrypted draft. Recovery authenticates that draft
     /// directly with the latest credentials, without needing the former key.

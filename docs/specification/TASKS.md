@@ -137,6 +137,7 @@
 - [x] **C-06k2** Native/Swift 原子创建附件：新增借用描述符数组的 `kl_local_create_with_attachments` 与 C header/Swift 封装，字段/标签/二进制组成一个加密恢复候选。`verify_create_attachments.py` 在 AES-AES 四种凭据下核对重名整批拒绝、只增加一次 revision、锁定后旧命令拒绝、恢复草稿再保存；KeePassXC 独立重开核对六字段、标签、两个附件精确字节、无初始历史和原库不变。产品 Flutter/MethodChannel 入口与实际窗口成功保存见 C-06k；本切片不证明 App Sandbox。
 - [x] **C-06l** 新附件暂存与撤销的一致性：移除新增附件只撤销对应 Native token，保留其他暂存附件；Widget 覆盖两个 token 中移除一个后保存另一个。隔离 Release 在合成库实际添加两个附件、移除第一个并保存，KeePassXC 独立重开确认第二个存在、第一个不存在；取消全量清理由 C-06j 覆盖。C-06 顶层仍未通过：C-06k 与同一 Rust candidate 缺口未解决。
 - [x] **C-06m** 文件选择迟到结果撤销：编辑器关闭/重开或锁定后返回的暂存附件按 token 丢弃，不进入新草稿；macOS 宿主在打开文件面板前记录 generation。Widget 覆盖关闭并重开后的迟到结果；239 项 Flutter 测试、静态分析及隔离 Release 构建通过。真实文件面板期间的系统锁定仍归 G-02 实机矩阵。
+- [x] **C-06n** Rust 已有条目字段/标签/附件增删同一候选：新增借用 EntryEdit 端口与 exact-revision 加密恢复准备，KDBX 一次克隆、一次原内容历史，允许显式移除后同名替换；无效附件整体拒绝。修复旧附件移除每个额外追加一条历史的问题，vendor 无历史追加的增删方法重建当前/历史引用。Application 89 项、KDBX 87 项、vendor 19 项、上游指纹还原、workspace all-features clippy 和 Native Release 编译通过。产品 Native/Flutter 尚未调用新端口，C-06 不通过。
 - [ ] **C-06** 在同一编辑草稿中补齐附件、标签、TOTP、字段排序和撤销/重做；Protected 显示与复制遵循规格，逐项跨客户端验证。新建字段/标签/附件已原子创建；既有条目的标签/TOTP/字段排序及附件移除有证据，但既有条目新增附件仍通过独立 staged mutation 应用，未与字段组成同一 Rust candidate。该缺口解决并独立客户端复核前不通过。
 - [x] **C-07a** 保存成功详情刷新：隔离 Release 通过自动打开/解锁、工作区改标题、保存，实机截图确认列表与详情标题均为新值；修复保存后仅传 id 导致详情回退为“条目”/用户名丢失的问题。证据：`target/c07-saved2.png`、`main.dart`、`editing_test.dart`。
 - [x] **C-07b** 保存失败实机保留草稿：隔离 Release 在保存阶段注入写入失败，工作区保持打开，标题“Synthetic GUI saved”、用户名、密码与自定义字段全部保留，显示“修改已保留，但尚未写入密码库…”，按钮变为“重试保存”；关闭选项为“保留修改并关闭”。证据：`target/c07-failed2.png`。
