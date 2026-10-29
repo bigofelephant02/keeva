@@ -93,7 +93,7 @@ platform/
 
 ### 仍未完成
 
-- **A-04**：内部及正式 Native/Swift 的真实 Sandbox 授权/冷恢复及四凭据切片已通过（A-04h/i/j）；本地及正式 Native Sandbox APFS ENOSPC 恢复已验证（A-04k）；Sandbox 持久草稿 SIGKILL 四凭据已通过（A-04l）；保存中途精确中断和完整 F2 放行仍缺；
+- **A-04**：内部及正式 Native/Swift 的真实 Sandbox 授权/冷恢复及四凭据切片已通过（A-04h/i/j）；本地及正式 Native Sandbox APFS ENOSPC 恢复已验证（A-04k）；Sandbox 持久草稿 SIGKILL 四凭据已通过（A-04l）；内部八阶段观察器与产品归档排除检查已通过（A-04m，仅测试基础设施）；实际保存中途精确中断和完整 F2 放行仍缺；
 - **A-05**：单静态库 FRB 已使用显式 host 的类型化 HostState 和统一列表查询；旧 JSON/任意 host API 已删除，FRB 协议为 2。分组树分页也已迁移；详情/字段、会话命令与写入迁移仍缺（见 `frb-gap.md`）；
 - **B-06/B-07**：PRD 逐屏视觉与旧入口清理、真实 VoiceOver/完整焦点链、Riverpod/ActionRegistry；
 - **D-06** 已补齐：收藏/最近使用逐页读取全库摘要；真实 GUI/Sandbox 验收仍归 G 阶段；

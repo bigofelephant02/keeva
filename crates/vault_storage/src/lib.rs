@@ -25,3 +25,6 @@ mod transaction;
 
 #[cfg(all(unix, feature = "dev-fixtures"))]
 pub mod fd_fixture;
+
+#[cfg(all(unix, feature = "acceptance-probe"))]
+pub mod acceptance_probe;

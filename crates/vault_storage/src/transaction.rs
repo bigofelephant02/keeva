@@ -208,6 +208,11 @@ impl<D: Directory> Transaction<D> {
         expected: Option<StorageVersion>,
         mut hook: impl FnMut(Stage) -> io::Result<()>,
     ) -> Result<StorageVersion, StorageError> {
+        #[cfg(feature = "acceptance-probe")]
+        let mut hook = |stage| {
+            crate::acceptance_probe::notify(name, stage);
+            hook(stage)
+        };
         if bytes.len() > MAX_SNAPSHOT_BYTES {
             return Err(StorageError::ResourceLimit);
         }

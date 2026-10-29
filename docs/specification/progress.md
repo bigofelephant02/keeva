@@ -2,6 +2,16 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+
+## 2026-10-30：保存阶段观察器与产品排除验证（A-04m）
+
+- 新增显式 acceptance-storage-probe 特性与独立内部 C ABI1，只观察正式事务既有的八个 checkpoint；主 Native ABI10/FRB2 不变。指定 vault.kdbx、指定阶段、当前 OS 线程每次 arm 最多回调一次，不增加 IO 权限、文件写入路径或产品开关。C header、Swift 6 smoke 与生命周期/错误合同见 storage-stage-probe-contract.md。
+- Rust 测试通过真实 AuthorizedFileState 提交覆盖八阶段、单次触发、不同文件过滤、线程隔离与 disarm；Python 23 项回归通过，包含失败清除旧 passed 和产品 feature 泄漏阻断。日志 target/a04-stage-probe-script-tests.log、target/a04-stage-probe-tests-final.log。
+- verify_acceptance_probe 实际检查 local-product/copy-product feature 图、正常 copy-product 静态归档符号缺失、专用归档全部三个符号存在，并以 Swift 6 warnings-as-errors 编译/运行参数及生命周期 smoke；证据 storage-stage-probe-evidence.json。失败先将旧证据置 incomplete，独立 target-dir 避免产品/验收归档混用。
+- python3 scripts/verify_foundation.py 本轮全量退出 0，含 workspace/各特性 Rust 测试、all-features Clippy、主 ABI 静态/动态 Swift、正式 local-product 与既有事务/保存链验证；日志 target/a04-stage-probe-foundation.log。cargo fmt --all --check、git diff --check 通过。既有 fixture 构建有 checked_tags dead_code 以及默认 Foundation 归档的 macOS 部署目标链接警告；不能据此声称最低系统实机通过，正式产品部署目标已有单独验证入口。
+- 本切片没有构建/交付 .app，也未读取真实库或修改正式应用。它只为下一轮真实 Sandbox 保存中途逐阶段 SIGKILL 提供精确断点，不能替代该矩阵、物理掉电或完整 F2 放行。
+- 固定顶层仍为 **28/37 完成、9/37 未完成**。本次完成 A-04 的测试基础设施子项，A-04 本身保持未通过。
+
 ## 2026-10-30：Sandbox 持久草稿 SIGKILL 四凭据恢复（A-04l）
 
 - 既有正式 Native/Swift harness 增加仅内部可用的持久草稿 checkpoint：edit 接受并确认原密文未改后、任何 lock/shutdown/deinit 之前输出脱敏事件并暂停。新 verify_mac_local_crash 控制器校验 run/mode、负向 Sandbox errno、阶段和 PID，再逐字核对 ps 的完整 argv 后对该唯一合成 helper 发送 SIGKILL；等待 LaunchServices 退出和 PID 消失，验证原密文哈希未改。没有对正式应用或其他进程发信号。

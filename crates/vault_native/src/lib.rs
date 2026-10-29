@@ -8,6 +8,8 @@ use std::{
 use vault_application::{CoreHost, SessionToken, UnlockCredentials, allocate_handle};
 use vault_domain::{CoreError, HostCursor};
 use vault_kdbx::{KdbxCodec, MAX_DATABASE_BYTES, MAX_KEYFILE_BYTES, MAX_PASSWORD_BYTES};
+#[cfg(all(unix, feature = "acceptance-storage-probe"))]
+mod acceptance_probe;
 mod api;
 mod frb_generated;
 

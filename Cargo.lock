@@ -1267,6 +1267,7 @@ dependencies = [
  "libc",
  "serde",
  "serde_json",
+ "tempfile",
  "vault_application",
  "vault_domain",
  "vault_host",

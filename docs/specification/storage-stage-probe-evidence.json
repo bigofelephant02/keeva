@@ -1,0 +1,11 @@
+{
+  "status": "passed",
+  "abi": 1,
+  "product_feature_graphs_exclude_observer": true,
+  "product_archive_excludes_acceptance_symbols": true,
+  "acceptance_archive_contains_symbols": true,
+  "swift_abi_lifecycle_smoke": true,
+  "limits": [
+    "infrastructure only; does not prove the Sandbox mid-save SIGKILL matrix"
+  ]
+}

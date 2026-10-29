@@ -6,6 +6,8 @@ rust-version.workspace = true
 publish.workspace = true
 
 [features]
+# Internal synchronous observation only; never enabled by product builds.
+acceptance-probe = ["authorized-storage"]
 # Formal borrowed-directory adapter. Opt-in only; no default/product ABI enables it.
 authorized-storage = ["dep:vault_application", "dep:sha2", "dep:rustix"]
 # Qualified create-only upgrade destination; not enabled by Native yet.

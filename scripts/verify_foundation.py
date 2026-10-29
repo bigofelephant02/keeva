@@ -49,6 +49,7 @@ def main() -> None:
         run("cargo", "test", "-p", "vault_kdbx", "--features", "copy-upgrade", "--locked")
         run("cargo", "test", "-p", "vault_native", "--features", "local-product", "--locked")
         run("cargo", "test", "-p", "vault_native", "--features", "copy-product", "--locked")
+        run("cargo", "test", "-p", "vault_native", "--features", "acceptance-storage-probe", "--locked")
     run("cargo", "test", "--manifest-path", "vendor/keepass/Cargo.toml",
         "--target-dir", "target/vendor-tests", "--lib", "keeplune", "--features", "save_kdbx4", "--locked")
     run("cargo", "clippy", "--workspace", "--all-targets", "--all-features", "--locked", "--", "-D", "warnings")
@@ -56,6 +57,7 @@ def main() -> None:
     if platform.system() != "Darwin":
         print("Swift harness not executed: requires macOS. Rust checks passed.")
         return
+    run("python3", "scripts/verify_acceptance_probe.py", "--skip-tests")
     bridge_manifest = "foundation/fixture_bridge/Cargo.toml"
     bridge_target = str(ROOT / "target/fixture-bridge")
     run("cargo", "fmt", "--manifest-path", bridge_manifest, "--", "--check")

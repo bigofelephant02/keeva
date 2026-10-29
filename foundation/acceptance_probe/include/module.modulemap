@@ -1,0 +1,4 @@
+module KeepluneAcceptanceProbe {
+    header "AcceptanceProbe.h"
+    export *
+}
