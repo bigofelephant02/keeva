@@ -2,6 +2,12 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-29：Riverpod 表单元数据迁移（B-07j）
+
+- 新增窗口独立 DraftForm provider，持有当前分组、模板、标签、校验错误和初始分组/标签基线；移除主窗口对应可变成员。标签输入和输出均为不可变列表，增删发布新快照；退休草稿一次清空元数据与比较基线。已有撤销/重做恢复和提交快照读取该 provider；持久化业务状态仍归 Rust。
+- 新增四项 provider 回归：外部输入列表修改不污染快照/基线、显式清除 nullable 分组/错误、退休整体重置、不同窗口隔离。最终静态分析无问题、Flutter 全套 274 项通过，日志 /tmp/keeplune-b07-form-analyze-final.log 与 /tmp/keeplune-b07-form-tests-final.log；全套包含既有关闭/重开、撤销/重做、失败重试、附件、迟到结果和锁定测试。
+- 未改变布局、Native 接口或用户操作入口，本轮未新增 Release、实机视觉或 VoiceOver 验收证据。字段控制器仍由 UI 持有，字段当前快照与参数化动作编排仍待迁移，不能把本次 metadata provider 当成 B-07 整体完成。固定顶层进度 **28/37 完成、9/37 未完成**。
+
 ## 2026-10-29：保存期间固定已验证草稿（B-07i）
 
 - 保存入口在首次异步调用前捕获不可变 WorkspaceDraft、附件添加/移除集合、创建状态与详情 revision；大小/标题/TOTP 校验和 create/edit/move 使用同一份提交值，避免验证期间控制器收到迟到输入后写入未经验证的新内容。原 session/operation/草稿 instance 撤销检查与 staged 重试保持有效。

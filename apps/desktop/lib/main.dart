@@ -12,6 +12,7 @@ import 'application/action_registry.dart';
 import 'application/window_navigation.dart';
 import 'application/window_session.dart';
 import 'application/draft_history.dart';
+import 'application/draft_form.dart';
 import 'application/draft_lifecycle.dart';
 import 'application/draft_attachments.dart';
 import 'password_generator.dart';
@@ -184,6 +185,7 @@ class VaultWindow extends StatelessWidget {
       windowNavigationProvider.overrideWith(WindowNavigationController.new),
       windowSessionProvider.overrideWith(WindowSessionController.new),
       draftHistoryProvider.overrideWith(DraftHistoryController.new),
+      draftFormProvider.overrideWith(DraftFormController.new),
       draftLifecycleProvider.overrideWith(DraftLifecycleController.new),
       draftAttachmentsProvider.overrideWith(createDraftAttachmentsController),
     ],
@@ -300,14 +302,28 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   bool get workspaceSaving => draftLifecycle.saving;
   bool get workspaceStaged => draftLifecycle.staged;
   bool get workspaceCreating => draftLifecycle.creating;
-  List<String> selectedTags = [],
-      selectedInheritedTags = [],
-      workspaceTags = [],
-      workspaceInitialTags = [];
-  EntryTemplate workspaceTemplate = EntryTemplate.login;
-  String? workspaceGroup;
-  String? workspaceInitialGroup;
-  String? workspaceError;
+  List<String> selectedTags = [], selectedInheritedTags = [];
+  DraftForm get draftForm => ref.read(draftFormProvider);
+  DraftFormController get draftFormController =>
+      ref.read(draftFormProvider.notifier);
+  List<String> get workspaceTags => draftForm.tags;
+  set workspaceTags(List<String> value) =>
+      draftFormController.update(tags: value);
+  List<String> get workspaceInitialTags => draftForm.initialTags;
+  set workspaceInitialTags(List<String> value) =>
+      draftFormController.update(initialTags: value);
+  EntryTemplate get workspaceTemplate => draftForm.template;
+  set workspaceTemplate(EntryTemplate value) =>
+      draftFormController.update(template: value);
+  String? get workspaceGroup => draftForm.group;
+  set workspaceGroup(String? value) =>
+      draftFormController.update(group: () => value);
+  String? get workspaceInitialGroup => draftForm.initialGroup;
+  set workspaceInitialGroup(String? value) =>
+      draftFormController.update(initialGroup: () => value);
+  String? get workspaceError => draftForm.error;
+  set workspaceError(String? value) =>
+      draftFormController.update(error: () => value);
   bool busy = false, syncing = false, usePassword = true, loadingDetail = false;
   int offset = 0, total = 0, searchRequest = 0, selectionRequest = 0;
   WindowSessionController get sessionController =>
@@ -2609,12 +2625,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
     workspaceFields = [];
     draftAttachmentsController.clear();
-    workspaceTemplate = EntryTemplate.login;
-    workspaceGroup = null;
-    workspaceInitialGroup = null;
-    workspaceTags = [];
-    workspaceInitialTags = [];
-    workspaceError = null;
+    draftFormController.clear();
     draftHistoryController.clear();
     workspaceRestoring = false;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -2963,13 +2974,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         workspaceTags.length >= 64) {
       return;
     }
-    setState(() => workspaceTags.add(tag));
+    setState(() => workspaceTags = [...workspaceTags, tag]);
     recordWorkspaceChange(immediate: true);
   }
 
   void removeWorkspaceTag(String tag) {
-    if (!workspaceTags.remove(tag)) return;
-    setState(() {});
+    if (!workspaceTags.contains(tag)) return;
+    setState(
+      () => workspaceTags = workspaceTags.where((item) => item != tag).toList(),
+    );
     recordWorkspaceChange(immediate: true);
   }
 
@@ -5713,6 +5726,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   Widget build(BuildContext context) {
     final navigation = ref.watch(windowNavigationProvider);
     ref.watch(windowSessionProvider);
+    ref.watch(draftFormProvider);
     final draftHistory = ref.watch(draftHistoryProvider);
     ref.watch(draftLifecycleProvider);
     ref.watch(draftAttachmentsProvider);
