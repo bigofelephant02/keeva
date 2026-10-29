@@ -4812,6 +4812,63 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('attachment-only draft asks before discard and revokes staging', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..attachmentItems.clear();
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const Key('workspace-add-attachment')),
+    );
+    await tester.tap(find.byKey(const Key('workspace-add-attachment')));
+    await tester.pumpAndSettle();
+    expect(core.stagedAttachmentTokens, ['staged-token']);
+
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(find.text('放弃未保存的草稿？'), findsOneWidget);
+    await tester.tap(find.text('继续编辑'));
+    await tester.pumpAndSettle();
+    expect(core.stagedAttachmentTokens, ['staged-token']);
+    expect(find.byKey(const Key('workspace-added-draft.bin')), findsOneWidget);
+
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('放弃草稿'));
+    await tester.pumpAndSettle();
+    expect(core.stagedAttachmentTokens, isEmpty);
+    expect(core.saves, 0);
+    expect(find.byKey(const Key('workspace-save')), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('attachment removal alone asks before discard', (tester) async {
+    final core = SyntheticCore();
+    core.attachmentItems
+      ..clear()
+      ..add({'name': 'remove-me.bin', 'bytes': 3});
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const Key('workspace-attachment-remove-me.bin')),
+    );
+    await tester.tap(
+      find.byKey(const Key('workspace-attachment-remove-me.bin')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(find.text('放弃未保存的草稿？'), findsOneWidget);
+    await tester.tap(find.text('放弃草稿'));
+    await tester.pumpAndSettle();
+    expect(core.removedAttachments, isEmpty);
+    expect(core.saves, 0);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('successful workspace save refreshes the detail title', (
     tester,
   ) async {

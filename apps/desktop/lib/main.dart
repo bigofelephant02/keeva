@@ -2878,7 +2878,9 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     if (!workspaceStaged &&
         (workspaceFields.any((field) => field.changed) ||
             workspaceGroup != workspaceInitialGroup ||
-            !listEquals(workspaceTags, workspaceInitialTags))) {
+            !listEquals(workspaceTags, workspaceInitialTags) ||
+            workspaceAddedAttachments.isNotEmpty ||
+            workspaceRemovedAttachments.isNotEmpty)) {
       final discard = await showDialog<bool>(
         context: context,
         builder: (dialog) {
