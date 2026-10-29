@@ -240,10 +240,11 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
           ),
           const SizedBox(height: 12),
           if (phraseMode)
-            Row(
+            Wrap(
+              spacing: 12,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 const Text('单词数量'),
-                const SizedBox(width: 12),
                 DropdownButton<int>(
                   key: const Key('generator-words'),
                   value: words,
@@ -261,10 +262,11 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
               ],
             ),
           if (!phraseMode) ...[
-            Row(
+            Wrap(
+              spacing: 12,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 const Text('长度'),
-                const SizedBox(width: 12),
                 DropdownButton<int>(
                   key: const Key('generator-length'),
                   value: length,

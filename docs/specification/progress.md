@@ -2,6 +2,13 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-30：生成器放大文字换行（B-06ag）
+
+- 对照规格 §8 和项目 UI/UX skill 检查 Popover。生成器已有 Rust 随机性下界提示，未重复新增；新增 360×800、TextScaler 2 回归在旧代码复现 RenderFlex 右侧溢出 9.5 px（/tmp/keeplune-generator-layout-before.log）。长度/单词数量行改为 Wrap，在空间不足时换行，不缩小字体、不裁切选项、不增加按钮。
+- 新回归检查随机模式边界、短语模式无异常、生成仅预览、明确使用才调用草稿回调并关闭 Popover。Flutter analyze 无问题，全套 303 项通过（/tmp/keeplune-generator-wrap-analyze.log、/tmp/keeplune-generator-wrap-tests.log）。仅 Flutter 布局变化，Rust/C/Swift 合同未改，不重复 Foundation；上一任务 A-05u Foundation 全量通过。
+- 隔离 Release 构建/签名/minimum 检查通过（target/b06-generator-wrap-build.log）。CUA 在合成库新建草稿中检查实际随机密码 Popover 截图，长度、字符类型、排除、操作按钮可见；短语模式显示单词数量与 6 个单词，Escape 关闭后取消草稿，未生成或保存实际密码。正常退出、注销并移入废纸篓，正式用户应用未触碰。
+- 两倍文字与紧凑空间由 Widget 回归验证，实际 macOS 仅普通字号；未声称实机放大文字、深色/高对比或 VoiceOver 完整通过。固定进度仍为 **28/37 完成、9/37 未完成**，B-06 总关保持开放。
+
 ## 2026-10-30：类型化分组树分页（A-05u）
 
 - query_group_page 通过同一个 HostRegistry/CoreHost.groups 读取固定最多 100 项，显式 host/session/epoch/offset；完整投影 id/parent/name/path/tags/depth/has_children/entries/recycle_bin/recycled，响应包含 epoch/revision/offset/total。固定 FRB 2.13.0 重新生成全部绑定，协议保持 2，C ABI/header 不变。
