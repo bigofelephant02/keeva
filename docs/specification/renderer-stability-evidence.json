@@ -1,0 +1,23 @@
+{
+  "synthetic_only": true,
+  "flutter": "3.47.7",
+  "baseline_crash": {
+    "report": "Keeplune-2026-10-30-072020.ips",
+    "signal": "SIGSEGV",
+    "top_frame": "impeller::Canvas::SetupRenderPass",
+    "source": "canvas.cc:1615"
+  },
+  "official_deployment_reference": "https://docs.flutter.dev/perf/impeller#macos",
+  "release_plist_FLTEnableImpeller": false,
+  "release_build_and_signatures": "passed",
+  "actual_lock_unlock_cycles": 10,
+  "actual_edit_save_backup_restore_reauthenticate": "passed",
+  "no_saved_draft_prompt": true,
+  "same_gui_includes_pending_F03l": true,
+  "official_application_untouched": true,
+  "owned_app_cleanup": "normal quit or confirmed exited, unregistered, moved to Trash",
+  "limits": [
+    "Workaround, not an upstream engine root-cause fix.",
+    "One machine only; full visual/VoiceOver and multi-GPU gates incomplete."
+  ]
+}

@@ -135,6 +135,7 @@
 - [x] **B-06ag** 生成器放大文字布局：长度/单词数量标签与下拉选项可换行，修复两倍文字横向溢出；360×800、两倍文字的随机/短语模式及预览后明确使用流程通过，303 项 Flutter 与隔离 Release 普通字号实机检查通过。实机放大文字/VoiceOver 未验收，不改变 B-06 总关状态。
 - [x] **B-06ah** 欢迎页可通过 File→打开最近的密码库访问已有记录：独立选择器复用现有 recent/open、ActionRegistry 与忙碌资格，不在欢迎页新增按钮。取消、空列表、错误重试、重复请求、Return 选择和 520×652 双倍文字长列表通过；322 项 Flutter、analyze、Release 与实际欢迎页菜单/禁用/取消/键盘打开到空密码认证页通过。主库密文不变；完整视觉/VoiceOver 仍未验收。见 recent-menu-evidence.json。
 - [x] **B-06ai** 修复原生搜索 AX 名称：macOS 用 NSSearchField 复用输入上下文/同步协议，保留其他平台 TextField；实际 AX 名称“搜索条目”、⌘F 即时聚焦/选择替换、筛选/清除/全选删除/Down 选中/锁定撤销与重新认证后空查询通过。324 项 Flutter、analyze、Swift 生命周期 smoke、最终 Release 通过；真实 VoiceOver 仍未验收。见 native-search-acceptance.md / native-search-evidence.json。
+- [x] **B-06aj** macOS窗口转换渲染稳定性：本轮实机复现Impeller SetupRenderPass退出，按Flutter3.47官方部署配置切换Skia；当前Release/签名与10轮锁定解锁、编辑保存→备份恢复→重新认证通过。保留PRD窗口行为，不宣称上游根因或全部GPU/视觉/VoiceOver通过；见renderer-stability.md / renderer-stability-evidence.json。
 - [ ] **B-06** 按原 PRD 参考完成整套视觉复核：深海军蓝/银白月牙图标、克制的中性色界面、全部真实窗口截图、深浅色/高对比/文本缩放/VoiceOver/键盘操作；清理旧 UI 多余按钮和入口。深色、全屏、高对比主题、150% 文本缩放、语义标签、快捷键、焦点顺序、错误 live region、方向键导航及可见自定义图标已通过；真实辅助功能开关、VoiceOver、完整焦点链、内置图标样式矩阵与全部入口清理仍缺。
 - [x] **B-07a** 首批统一动作分发：搜索、新建条目、保存由 ActionRegistry 统一校验当前可用状态；原生菜单/Toolbar 消息、快捷键和对应 Flutter 按钮接入同一处理。修复原生保存绕过条目草稿及编辑时菜单禁用；251 项 Flutter 测试、Release 构建通过，实际文件菜单保存合成新条目后 KeePassXC 独立重开确认。尚未迁移其余动作或引入 Riverpod，B-07 不勾选。
 - [x] **B-07b** 其余窗口动作收敛：打开、新建密码库、另存为、设置、Flutter 锁定、侧边栏接入同一 ActionRegistry；移除重复原生消息分支，保留原生系统锁定直接撤销 Rust 会话。Widget 覆盖编辑态新建/另存为/侧边栏消息不破坏草稿；静态分析及全套测试通过。未新增实机验收，条目/批量动作与 Riverpod 状态迁移仍缺。

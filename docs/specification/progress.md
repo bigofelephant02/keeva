@@ -5,6 +5,14 @@
 
 
 
+## 2026-10-30：macOS 窗口转换渲染后端稳定性（B-06aj）
+
+- 当前3.47.7隔离Release在恢复成功、文件已回滚后退出；新报告Keeplune-2026-10-30-072020.ips为SIGSEGV，栈顶impeller::Canvas::SetupRenderPass(canvas.cc:1615)，与既有035329报告相同。只记录必要栈信息，不保存用户环境/寄存器或完整报告；不把历史报告误当本轮证据。
+- 按Flutter官方macOS部署文档设置FLTEnableImpeller=false，保留原有紧凑/标准尺寸、Toolbar及原生安全输入。当前3.47支持此配置，未来SDK升级须重新验证；这是已验证的渲染后端规避，不宣称修复上游Impeller根因。见renderer-stability.md。
+- 当前Release构建、最低macOS12与严格签名检查通过，构建Info.plist确认false；隔离实机10轮锁定/解锁、冷重开以及编辑保存→校验备份→恢复→重新认证通过，未再退出。恢复前后原库密文和标题由KeePassXC独立核对；同次GUI包含正在收尾的F-03l草稿修复，业务修复另行提交。
+- 隔离和build应用均已正常退出/确认进程停止，注销并移入废纸篓；仅保留合成fixture与加密恢复档案，未触碰正式应用及真实库。单机10轮不证明所有GPU/多显示器或完整视觉与VoiceOver验收。
+- 固定顶层 **28/37完成、9/37未完成**；只勾选B-06aj，B-06和G关卡仍未完成。
+
 ## 2026-10-30：备份恢复生命周期修复（F-03k）
 
 - 旧 084072d 的合成回归证实：Core 会话锁定后调用恢复仍替换原文件。新增 Core 独占恢复 ticket，绑定会话、generation、source epoch、authority、revision 与 attempt；KDF/IO 不持 Core 锁，目录发布在 Core→Native 锁序下复核。lock/shutdown/revoke/source refresh 撤销旧 ticket，旧 worker 不得关闭后来打开的会话。
