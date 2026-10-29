@@ -2,6 +2,14 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-30：删除旧 FRB 读取入口（A-05t）
+
+- 删除 host_state JSON、host_state_any、host_state_any_typed、entry_page All 包装和 HostRegistry.first；仅保留显式 host 的类型化 HostState 与统一 query_entry_page。Dart 旧快照模型/解析器和测试 mock 冗余入口同步删除，精确 handle/epoch/unlocked 匹配保留，并增加跨会话组合拒绝断言。
+- FRB 协议版本 1→2，启动门控同步要求 2；固定 2.13.0 生成器重新生成绑定。Native C ABI 仍为 10，header、kl_host_state/kl_entry_page 及 Swift 生命周期合同不变。
+- Flutter analyze 无问题，全套 298 项通过（/tmp/keeplune-host-api-clean-analyze.log、/tmp/keeplune-host-api-clean-tests.log）；最终生成器完成（/tmp/keeplune-host-api-clean-codegen-final.log）。Foundation 全量退出 0（target/a05-host-api-clean-foundation.log），包含 workspace/all-features clippy、Native 产品特性和 Swift harness。隔离 Release 构建、签名及最低系统检查通过（target/a05-host-api-clean-build.log）。
+- CUA 实际启动通过版本门控，打开 b07-runtime-check 合成库并解锁，显示两条列表；未执行修改或保存。隔离应用正常退出，确认进程停止后注销并移入废纸篓；未接触正式用户应用。此证据不代表完整视觉、VoiceOver 或 A-05 全部迁移通过。
+- 固定顶层进度仍为 **28/37 完成、9/37 未完成**。本次是 A-05 的子任务，分母与剩余数不变。
+
 ## 2026-10-30：Sidebar 过滤视图高亮互斥（B-06af）
 
 - A-05r 实机截图发现最近使用与全部条目同时高亮；全部条目的 selected 条件只排除了分组和收藏，遗漏 recentOnly/tagFilter。补齐两项排除，不改变查询语义或增加按钮。

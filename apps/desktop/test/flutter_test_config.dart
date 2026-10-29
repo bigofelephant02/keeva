@@ -39,25 +39,6 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
-  Future<frb.BridgeEntryPage> crateApiEntryPage({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required BigInt offset,
-  }) async {
-    return crateApiQueryEntryPage(
-      hostHandle: hostHandle,
-      sessionHandle: sessionHandle,
-      epoch: epoch,
-      offset: offset,
-      query: const frb.BridgeEntryQuery(
-        kind: frb.BridgeEntryQueryKind.all,
-        value: '',
-      ),
-    );
-  }
-
-  @override
   Future<frb.BridgeEntryPage> crateApiQueryEntryPage({
     required BigInt hostHandle,
     required BigInt sessionHandle,

@@ -82,29 +82,7 @@ impl std::fmt::Display for BridgeReadError {
 impl std::error::Error for BridgeReadError {}
 
 pub fn bridge_abi_version() -> u32 {
-    1
-}
-
-pub fn host_state(host_handle: u64) -> Result<String, String> {
-    let host = super::hosts()
-        .get(host_handle)
-        .map_err(|error| format!("{error:?}"))?;
-    let snapshot = host.host_snapshot().map_err(|error| format!("{error:?}"))?;
-    serde_json::to_string(&snapshot).map_err(|_| "snapshot serialization failed".into())
-}
-
-pub fn host_state_any() -> Result<String, String> {
-    let host = super::hosts()
-        .first()
-        .map_err(|error| format!("{error:?}"))?;
-    let snapshot = host.host_snapshot().map_err(|error| format!("{error:?}"))?;
-    serde_json::to_string(&snapshot).map_err(|_| "snapshot serialization failed".into())
-}
-
-pub fn host_state_any_typed() -> Result<BridgeHostState, BridgeReadError> {
-    let host = super::hosts().first().map_err(BridgeReadError::from)?;
-    let snapshot = host.host_snapshot().map_err(BridgeReadError::from)?;
-    Ok(project_host_state(snapshot))
+    2
 }
 
 pub fn host_state_typed(host_handle: u64) -> Result<BridgeHostState, BridgeReadError> {
@@ -113,24 +91,6 @@ pub fn host_state_typed(host_handle: u64) -> Result<BridgeHostState, BridgeReadE
         .map_err(BridgeReadError::from)?;
     let snapshot = host.host_snapshot().map_err(BridgeReadError::from)?;
     Ok(project_host_state(snapshot))
-}
-
-pub fn entry_page(
-    host_handle: u64,
-    session_handle: u64,
-    epoch: u64,
-    offset: u64,
-) -> Result<BridgeEntryPage, BridgeReadError> {
-    query_entry_page(
-        host_handle,
-        session_handle,
-        epoch,
-        offset,
-        BridgeEntryQuery {
-            kind: BridgeEntryQueryKind::All,
-            value: String::new(),
-        },
-    )
 }
 
 pub fn query_entry_page(
@@ -441,11 +401,40 @@ mod tests {
                     super::BridgeReadError::StaleEpoch
                 };
                 assert!(matches!(reading.join().unwrap(), Err(error) if error == expected));
-                assert!(super::entry_page(host_handle, token.handle, token.epoch, 0).is_err());
+                assert!(
+                    super::query_entry_page(
+                        host_handle,
+                        token.handle,
+                        token.epoch,
+                        0,
+                        super::BridgeEntryQuery {
+                            kind,
+                            value: if kind == super::BridgeEntryQueryKind::All {
+                                String::new()
+                            } else {
+                                "synthetic".into()
+                            },
+                        }
+                    )
+                    .is_err()
+                );
                 host.shutdown();
                 super::super::hosts().remove(host_handle).unwrap();
                 assert!(matches!(
-                    super::entry_page(host_handle, token.handle, token.epoch, 0),
+                    super::query_entry_page(
+                        host_handle,
+                        token.handle,
+                        token.epoch,
+                        0,
+                        super::BridgeEntryQuery {
+                            kind,
+                            value: if kind == super::BridgeEntryQueryKind::All {
+                                String::new()
+                            } else {
+                                "synthetic".into()
+                            },
+                        }
+                    ),
                     Err(super::BridgeReadError::InvalidHandle)
                 ));
             }

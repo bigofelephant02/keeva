@@ -67,7 +67,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -158416972;
+  int get rustContentHash => -1622938614;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -80,19 +80,6 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
 
 abstract class RustLibApi extends BaseApi {
   Future<int> crateApiBridgeAbiVersion();
-
-  Future<BridgeEntryPage> crateApiEntryPage({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required BigInt offset,
-  });
-
-  Future<String> crateApiHostState({required BigInt hostHandle});
-
-  Future<String> crateApiHostStateAny();
-
-  Future<BridgeHostState> crateApiHostStateAnyTyped();
 
   Future<BridgeHostState> crateApiHostStateTyped({required BigInt hostHandle});
 
@@ -141,126 +128,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "bridge_abi_version", argNames: []);
 
   @override
-  Future<BridgeEntryPage> crateApiEntryPage({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required BigInt offset,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sessionHandle, serializer);
-          sse_encode_u_64(epoch, serializer);
-          sse_encode_u_64(offset, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 2,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_bridge_entry_page,
-          decodeErrorData: sse_decode_bridge_read_error,
-        ),
-        constMeta: kCrateApiEntryPageConstMeta,
-        argValues: [hostHandle, sessionHandle, epoch, offset],
-        apiImpl: this,
-      ),
-    );
-  }
-
-  TaskConstMeta get kCrateApiEntryPageConstMeta => const TaskConstMeta(
-    debugName: "entry_page",
-    argNames: ["hostHandle", "sessionHandle", "epoch", "offset"],
-  );
-
-  @override
-  Future<String> crateApiHostState({required BigInt hostHandle}) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 3,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_String,
-          decodeErrorData: sse_decode_String,
-        ),
-        constMeta: kCrateApiHostStateConstMeta,
-        argValues: [hostHandle],
-        apiImpl: this,
-      ),
-    );
-  }
-
-  TaskConstMeta get kCrateApiHostStateConstMeta =>
-      const TaskConstMeta(debugName: "host_state", argNames: ["hostHandle"]);
-
-  @override
-  Future<String> crateApiHostStateAny() {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 4,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_String,
-          decodeErrorData: sse_decode_String,
-        ),
-        constMeta: kCrateApiHostStateAnyConstMeta,
-        argValues: [],
-        apiImpl: this,
-      ),
-    );
-  }
-
-  TaskConstMeta get kCrateApiHostStateAnyConstMeta =>
-      const TaskConstMeta(debugName: "host_state_any", argNames: []);
-
-  @override
-  Future<BridgeHostState> crateApiHostStateAnyTyped() {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 5,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_bridge_host_state,
-          decodeErrorData: sse_decode_bridge_read_error,
-        ),
-        constMeta: kCrateApiHostStateAnyTypedConstMeta,
-        argValues: [],
-        apiImpl: this,
-      ),
-    );
-  }
-
-  TaskConstMeta get kCrateApiHostStateAnyTypedConstMeta =>
-      const TaskConstMeta(debugName: "host_state_any_typed", argNames: []);
-
-  @override
   Future<BridgeHostState> crateApiHostStateTyped({required BigInt hostHandle}) {
     return handler.executeNormal(
       NormalTask(
@@ -270,7 +137,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 6,
+            funcId: 2,
             port: port_,
           );
         },
@@ -310,7 +177,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 7,
+            funcId: 3,
             port: port_,
           );
         },

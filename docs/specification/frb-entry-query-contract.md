@@ -20,6 +20,6 @@
 
 Rust 的 query_document 在读取前后校验会话 epoch、文档身份及 revision，lock/shutdown 或并发变更不能发布迟到结果。Flutter 另按窗口 operation/searchRequest/会话 epoch 拒绝过期发布；无效类型化投影或传输故障没有 MethodChannel 列表回退。
 
-FRB 绑定由仓库固定的 2.13.0 生成器与 flutter_rust_bridge.yaml 同步产生；Rust/Dart content hash 同步，Native C ABI 布局与 header 不变。旧 FRB entry_page 保留为 All 包装，旧 JSON HostState API、分组树/详情/字段读取及写命令的清理另属 A-05 待办。
+FRB 绑定由仓库固定的 2.13.0 生成器与 flutter_rust_bridge.yaml 同步产生；Rust/Dart content hash 同步，Native C ABI 布局与 header 不变。FRB 协议版本 2 已删除旧 entry_page All 包装及 JSON/任意 host 的 HostState API；启动门控要求版本 2。Native C ABI 版本仍为 10，kl_host_state/kl_entry_page 保留供原生合同使用。分组树/详情/字段读取及写命令的迁移仍属 A-05 待办。
 
 验证入口：Rust api.rs 的参数路由/边界与四查询×lock/shutdown 撤销矩阵；Flutter 现有分页、搜索迟到结果、分组、标签、收藏/最近回归；verify_foundation.py；隔离 Release 的合成库查询。实际通过范围与日志见 progress.md，不能仅凭本文件宣称通过全部 A-05。

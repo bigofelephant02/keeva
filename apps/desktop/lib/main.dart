@@ -68,7 +68,7 @@ Future<void> initializeRustBridge() async {
     await RustLib.init(
       externalLibrary: ExternalLibrary.process(iKnowHowToUseIt: true),
     );
-    if (await bridgeAbiVersion() != 1)
+    if (await bridgeAbiVersion() != 2)
       throw StateError('Unsupported bridge ABI');
   } catch (_) {
     RustLib.dispose();

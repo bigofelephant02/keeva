@@ -75,6 +75,7 @@
 - [x] **A-05q** 默认全库列表禁止 FRB 传输/投影异常回退旧 page，失败同时清空总数/页码/批选；测试专用 API 直接返回类型化分页，传输/锁定故障验证一次读取，旧代码双读先失败后通过。最终测试及实机结果见 progress；搜索/分组/标签/收藏最近等查询和写命令仍需迁移，A-05 不勾选。
 - [x] **A-05r** 统一类型化条目查询：全部/搜索/分组/标签及收藏最近扫描接入 BridgeEntryQuery，同一 HostRegistry 的会话/epoch/分页/错误合同；标签新增带 revision 的 page_by_tag 并保留旧 C ABI tuple。Flutter 297、Rust 默认特性路由/四查询撤销矩阵及 Release 实机通过；Foundation 首轮与 owner 原子登记前置修复后全量复验均通过；合同与剩余边界见 progress。
 - [x] **A-05s** copy_prepare 的共享 HostRegistry 原子登记：owner 身份核对与 COPIES 插入期间保持 registry 锁，与 owner remove/drain 串行；修复旧 Mutex API 编译断点并替换既有仅 get 补丁。Registry 三项及 Foundation 全量复验通过，见 progress；不改变 C ABI 布局或增加覆盖写入路径。
+- [x] **A-05t** 删除旧 FRB JSON HostState、任意 host 入口及冗余 All 分页包装，同时删除 Dart 旧解析器与 HostRegistry.first；FRB 协议升至 2，Native C ABI 保持 10。Foundation、298 项 Flutter、Release 与合成库启动/列表实测通过，完整 A-05 仍开放。
 - [ ] **A-05** 完成规格指定的类型化 FRB 合同：把 HostState 及至少一个会话绑定的真实业务命令改为强类型请求/结果/错误，验证 lock/shutdown 后在途结果撤销；业务状态仍由同一个 Rust HostRegistry 持有。HostState 与全部/搜索/分组/标签等统一列表查询已有类型化 FRB 请求/响应与稳定错误，四查询的 Rust 在途 lock/shutdown 撤销已验证；HostState 异常回退已移除；旧 JSON API 及尚未迁移的 MethodChannel 查询/写入命令仍待清理。差距见 [frb-gap.md](frb-gap.md)。
 
 ### B — macOS 原生窗口与 Flutter Shell

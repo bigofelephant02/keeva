@@ -13,28 +13,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 Future<int> bridgeAbiVersion() =>
     RustLib.instance.api.crateApiBridgeAbiVersion();
 
-Future<String> hostState({required BigInt hostHandle}) =>
-    RustLib.instance.api.crateApiHostState(hostHandle: hostHandle);
-
-Future<String> hostStateAny() => RustLib.instance.api.crateApiHostStateAny();
-
-Future<BridgeHostState> hostStateAnyTyped() =>
-    RustLib.instance.api.crateApiHostStateAnyTyped();
-
 Future<BridgeHostState> hostStateTyped({required BigInt hostHandle}) =>
     RustLib.instance.api.crateApiHostStateTyped(hostHandle: hostHandle);
-
-Future<BridgeEntryPage> entryPage({
-  required BigInt hostHandle,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-  required BigInt offset,
-}) => RustLib.instance.api.crateApiEntryPage(
-  hostHandle: hostHandle,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-  offset: offset,
-);
 
 Future<BridgeEntryPage> queryEntryPage({
   required BigInt hostHandle,

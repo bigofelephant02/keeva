@@ -94,7 +94,7 @@ platform/
 ### 仍未完成
 
 - **A-04**：真实 App Sandbox 保存授权与 F2 故障恢复；本地 APFS ENOSPC 已验证，Sandbox 下仍缺；
-- **A-05**：单静态库 FRB 的 HostState JSON 传输已运行，但结构化业务合同、明确 host 选择、会话命令与写入迁移仍缺（见 `frb-gap.md`）；
+- **A-05**：单静态库 FRB 已使用显式 host 的类型化 HostState 和统一列表查询；旧 JSON/任意 host API 已删除，FRB 协议为 2。分组树、详情/字段、会话命令与写入迁移仍缺（见 `frb-gap.md`）；
 - **B-06/B-07**：PRD 逐屏视觉与旧入口清理、真实 VoiceOver/完整焦点链、Riverpod/ActionRegistry；
 - **D-06** 已补齐：收藏/最近使用逐页读取全库摘要；真实 GUI/Sandbox 验收仍归 G 阶段；
 - **F-03/F-04b**：设置辅助功能实测，以及规格 §3.3 的可选择快速解锁与当前禁用决策之间的差距；

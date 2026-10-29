@@ -3,28 +3,39 @@ import 'package:keeplune/bridge/host_state.dart';
 import 'package:keeplune/src/rust/api.dart' as frb;
 
 void main() {
-  test('typed host snapshot validates lifecycle fields', () {
-    final state = BridgeHostState.parse({
-      'generation': 7,
-      'sessions': [
-        {'handle': 1, 'epoch': 2, 'unlocked': true},
-      ],
-    });
-    expect(state, isNotNull);
-    expect(state!.contains(handle: 1, epoch: 2), isTrue);
-    expect(state.contains(handle: 1, epoch: 3), isFalse);
-    expect(
-      BridgeHostState.parse({
-        'generation': 1,
-        'sessions': [{}],
-      }),
-      isNull,
-    );
-    expect(
-      BridgeHostState.parse({'generation': 'bad', 'sessions': []}),
-      isNull,
-    );
-  });
+  test(
+    'typed host snapshot cannot combine identity from different sessions',
+    () {
+      final state = frb.BridgeHostState(
+        generation: BigInt.from(7),
+        sessions: [
+          frb.BridgeHostSession(
+            handle: BigInt.one,
+            epoch: BigInt.from(2),
+            unlocked: false,
+          ),
+          frb.BridgeHostSession(
+            handle: BigInt.from(3),
+            epoch: BigInt.from(4),
+            unlocked: true,
+          ),
+        ],
+      );
+      expect(
+        BridgeHostState.containsTyped(state, handle: 1, epoch: 4),
+        isFalse,
+      );
+      expect(
+        BridgeHostState.containsTyped(state, handle: 3, epoch: 2),
+        isFalse,
+      );
+      expect(
+        BridgeHostState.containsTyped(state, handle: 1, epoch: 2),
+        isFalse,
+      );
+      expect(BridgeHostState.containsTyped(state, handle: 3, epoch: 4), isTrue);
+    },
+  );
 
   test('FRB host snapshot checks the exact unlocked session epoch', () {
     final state = frb.BridgeHostState(
