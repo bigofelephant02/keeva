@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-29：附件文件选择迟到结果撤销（C-06m）
+
+- 关闭旧编辑器并重开后，先前文件选择返回的 token 现在立即按 token 丢弃，不会进入新草稿；macOS 宿主在打开 NSOpenPanel 前捕获 generation，面板期间会话变化后不再暂存。定向 Widget 验证关闭/重开路径，Flutter 静态分析无问题、全套 239 项测试通过，隔离 Release 构建与签名校验通过。真实系统锁定发生在文件面板期间的实机验证仍归 G-02。
+- C-06 顶层仍缺新建条目附件和新增附件与字段同一个 Rust candidate，保持未完成。固定进度 **27/37 完成、10/37 未完成**。
+
 ## 2026-10-29：单个暂存附件撤销（C-06l）
 
 - Native 新增按 token 丢弃暂存附件；Flutter 只在对应 token 成功撤销后移除草稿 chip。Widget 用两个合成附件验证移除第一个仍可保存第二个。`fvm flutter analyze` 无问题，238 项 Flutter 测试通过，隔离 Release 构建通过。

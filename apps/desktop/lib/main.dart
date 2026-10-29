@@ -223,6 +223,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   List<EntryDraftField> workspaceFields = [];
   List<Map<String, dynamic>> workspaceAttachments = [];
   List<Map<String, dynamic>> workspaceAddedAttachments = [];
+  int workspaceInstance = 0;
   final Set<String> workspaceRemovedAttachments = {};
   List<String> selectedTags = [],
       selectedInheritedTags = [],
@@ -1740,7 +1741,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   }
 
   Future<void> stageWorkspaceAttachment() async {
-    final current = token, id = selected;
+    final current = token, id = selected, started = operation;
+    final instance = workspaceInstance;
     if (current == null || id == null || workspaceSaving || workspaceStaged) {
       return;
     }
@@ -1748,12 +1750,32 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       final value = await coreChannel.invokeMapMethod<String, dynamic>(
         'stageAttachment',
       );
-      if (!mounted || !workspaceOpen || value == null) return;
+      if (value == null) return;
+      if (!mounted ||
+          started != operation ||
+          instance != workspaceInstance ||
+          !workspaceOpen ||
+          selected != id ||
+          token != current) {
+        unawaited(
+          coreChannel
+              .invokeMethod<void>('discardStagedAttachment', {
+                'token': value['token'],
+              })
+              .catchError((Object _) {}),
+        );
+        return;
+      }
       setState(() {
         workspaceAddedAttachments.add(value);
       });
     } on PlatformException catch (e) {
-      if (mounted) setState(() => workspaceError = e.message ?? '无法添加附件');
+      if (mounted &&
+          started == operation &&
+          instance == workspaceInstance &&
+          workspaceOpen) {
+        setState(() => workspaceError = e.message ?? '无法添加附件');
+      }
     }
   }
 
@@ -2375,6 +2397,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
 
   void retireWorkspace() {
     if (!workspaceOpen && workspaceFields.isEmpty) return;
+    workspaceInstance++;
     final retired = workspaceFields;
     for (final field in retired) {
       field.controller.clear();

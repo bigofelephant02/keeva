@@ -50,6 +50,7 @@ class SyntheticCore {
   String? editedFields, editedGroup, editedTags;
   List<String> removedAttachments = [];
   final List<String> stagedAttachmentTokens = [];
+  Completer<Object?>? stageAttachmentCompletion;
   final List<String> appliedAttachmentTokens = [];
   int stagedAttachmentSequence = 0;
   int appliedAttachments = 0;
@@ -188,6 +189,9 @@ class SyntheticCore {
         historyRevision++;
         return {'dirty': true, 'authorized': true, 'revision': historyRevision};
       case 'stageAttachment':
+        if (stageAttachmentCompletion != null) {
+          await stageAttachmentCompletion!.future;
+        }
         final index = ++stagedAttachmentSequence;
         final token = index == 1 ? 'staged-token' : 'staged-token-$index';
         stagedAttachmentTokens.add(token);
@@ -4820,6 +4824,30 @@ void main() {
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
     expect(core.appliedAttachments, 1);
+    expect(core.stagedAttachmentTokens, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('late attachment selection cannot enter a reopened workspace', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..attachmentItems.clear();
+    core.stageAttachmentCompletion = Completer<Object?>();
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const Key('workspace-add-attachment')),
+    );
+    await tester.tap(find.byKey(const Key('workspace-add-attachment')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('workspace-cancel')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    core.stageAttachmentCompletion!.complete();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('workspace-added-draft.bin')), findsNothing);
     expect(core.stagedAttachmentTokens, isEmpty);
     await tester.pumpWidget(const SizedBox.shrink());
   });

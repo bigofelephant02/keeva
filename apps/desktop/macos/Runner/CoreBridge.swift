@@ -926,13 +926,13 @@ class CoreBridge {
         guard stagedAttachments.count < 8 else {
             result(FlutterError(code: "resource", message: "一次最多暂存 8 个附件", details: nil)); return
         }
+        let started = generation
         let panel = NSOpenPanel()
         panel.title = "添加附件"
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
         panel.message = "选择要随本次编辑保存的文件，单个文件最多 16 MB。"
         guard panel.runModal() == .OK, let url = panel.url else { result(nil); return }
-        let started = generation
         guard started == generation else { result(nil); return }
         let accessing = url.startAccessingSecurityScopedResource()
         defer { if accessing { url.stopAccessingSecurityScopedResource() } }
