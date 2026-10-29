@@ -2,6 +2,15 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-30：正式 Native/Swift Sandbox 冷恢复通过（A-04i）
+
+- 复用 local_product_grant_app 的生产 kl_local/NativeReadSourceBinding/NativeLocalWriteBinding/RecoveryWorkspace 路径，修复旧全部标志=passed 的报告，增加实际负向 errno、独立阶段、run/phase/schema 绑定；通过启动 stdout 收集脱敏证据，不从外部读取应用容器。选择阶段不声称冷恢复已完成，restore 必须完整通过全部阶段。
+- 首轮正常授权与冷恢复通过后，补充锁定后的原密文不变及错误密码恢复拒绝断言，以全新合成目录重跑最终两阶段。第一进程编辑后锁定并退出，外部 SHA-256 仍等于初始值；第二进程授权前实际 EPERM，恢复书签后错误密码被 KL_AUTHENTICATION_FAILED 拒绝且原库不变，正确凭据恢复并保存、另一 Native host 重开、撤销重授、幂等退役未保存草稿与原文件保持通过。collect 退出 0。
+- KeePassXC 在内存独立导出最终文件，核对持久化 Title 是冷恢复保存值，明确放弃的 Title 未出现在当前条目；没有输出或保存 XML/字段值。证据 sandbox-formal-native-evidence.json。范围为单密码合成 KDBX 4.1，未将其当作全部凭据/格式/未知元数据或完整 F2 放行。
+- 10 项 Python 报告契约回归通过（target/a04-formal-sandbox-script-tests.log），覆盖完整阶段、旧压缩报告、部分成功、错误原生状态、真实 errno 与错 run/phase 拒绝。Swift 6 warnings-as-errors + 正式 local-product Release 编译/签名检查通过（target/a04-formal-sandbox-final-prepare.log），最终 select/restore/evidence 日志在 target/a04-formal-sandbox-final-*.log。仅内部验收源码/脚本变化，未改产品 Rust/C/Swift 合同，不重复已通过的 F-03f Foundation 或 F-03g Flutter 314 项。
+- 两个阶段 app 均正常退出，确认进程停止、注销并移入废纸篓；合成库和私有恢复数据保留，正式应用未触碰。更新 blocked-acceptance/AGENT_HANDOFF，避免后续 Agent 继续沿用“没有真实 Sandbox 授权证据”的旧结论。
+- A-04 仍缺 Sandbox ENOSPC/精确故障、其他凭据及完整 F2 发布放行；固定顶层 **28/37 完成、9/37 未完成**。
+
 ## 2026-10-30：Sandbox 授权观测纠正与实机通过（A-04h）
 
 - 审查旧 core_save_grant_app.swift 发现 outside_write_denied_before_grant 与其他标志都直接等于整轮 passed；后续失败被误记成授权前可写。改为真实 directProbe errno、可空观测、独立阶段和 invariant 行号，不记录字段/凭据；版本 2 报告绑定 run_id/phase，收集器必须同时验证拒绝码与所有成功阶段，旧报告不能放行。

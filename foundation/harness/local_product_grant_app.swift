@@ -8,11 +8,12 @@ import KeepluneNative
 private enum Failed: Error { case invariant(Int) }
 private func check(_ condition: Bool, line: Int = #line) throws { if !condition { throw Failed.invariant(line) } }
 private func digest(_ data: Data) -> String { SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() }
-private func directDenied(_ root: URL) -> Bool {
+private func directProbe(_ root: URL) -> (denied: Bool, error: Int32) {
     let path = root.appendingPathComponent(".sandbox-negative").path
     let fd = Darwin.open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0o600)
-    if fd >= 0 { Darwin.close(fd); _ = unlink(path); return false }
-    return errno == EACCES || errno == EPERM
+    if fd >= 0 { Darwin.close(fd); _ = unlink(path); return (false, 0) }
+    let observed = errno
+    return (observed == EACCES || observed == EPERM, observed)
 }
 private func entry(_ host: UInt64, _ token: KlSessionToken) throws -> String {
     var bytes = [UInt8](repeating: 0, count: 64 * 1024), length = 0
@@ -33,8 +34,9 @@ private func title(_ host: UInt64, _ token: KlSessionToken, _ id: String) throws
     guard let object = try JSONSerialization.jsonObject(with: Data(bytes.prefix(length))) as? [String: Any], let value = object["value"] as? String else { throw Failed.invariant(#line) }
     return value
 }
-private func exercise(root: URL, phase: String, pinnedDigest: String) throws {
+private func exercise(root: URL, phase: String, pinnedDigest: String, record: (String) -> Void) throws {
     let workspace = try NativeRecoveryWorkspace.openForCurrentApplication(), file = root.appendingPathComponent("vault.kdbx")
+    record("private_workspace_opened")
     let identity = try workspace.sourceIdentity(forVaultAt: file)
     let location = try workspace.location(sourceID: identity)
     try check(location != nil)
@@ -43,6 +45,7 @@ private func exercise(root: URL, phase: String, pinnedDigest: String) throws {
     defer { writes.shutdown(); reads.shutdown() }
     let write = try writes.openBookmark(DirectoryWriteBookmark.restore(directoryBookmark))
     let read = try reads.openBookmark(location!.location.readBookmark)
+    record("bookmarks_restored")
     let before = try reads.read(read).bytes
     try check(digest(before) == pinnedDigest)
     var host: UInt64 = 0
@@ -63,15 +66,29 @@ private func exercise(root: URL, phase: String, pinnedDigest: String) throws {
         try binding.edit(entry: entry(host, token), fields: fields)
         try check(binding.state().phase == 1 && reads.read(read).bytes == before)
         try check(kl_host_lock_all(host) == KL_OK)
+        try check(reads.read(read).bytes == before)
+        record("dirty_draft_written_locked")
         return // Draft and mapping must outlive the entire process.
     }
+    do {
+        _ = try NativeLocalWriteBinding.restore(host: host, source: source.source, name: "vault.kdbx", sourceID: identity,
+            password: Data("fixture-wrong".utf8), keyfile: nil, vaultAccess: writes, vault: write,
+            recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
+        throw Failed.invariant(#line)
+    } catch let failure as NativeCoreFailure {
+        try check(failure.status == UInt32(KL_AUTHENTICATION_FAILED))
+    }
+    try check(reads.read(read).bytes == before)
+    record("wrong_password_rejected")
     let (restored, token) = try NativeLocalWriteBinding.restore(host: host, source: source.source, name: "vault.kdbx", sourceID: identity,
         password: password, keyfile: nil, vaultAccess: writes, vault: write, recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
     try check(restored.state().phase == 1 && title(host, token, entry(host, token)) == "synthetic-cold-recovery")
+    record("cold_draft_restored")
     try restored.save()
     try check(restored.state().phase == 0)
     let saved = try reads.read(read).bytes
     try check(saved != before)
+    record("save_committed")
     // Reopening uses a separate host/source. Refreshing the writer's own source
     // intentionally invalidates its session and cannot precede reauthorization.
     var readHost: UInt64 = 0
@@ -81,12 +98,14 @@ private func exercise(root: URL, phase: String, pinnedDigest: String) throws {
     try reopenedSource.refresh()
     let reader = try reopenedSource.unlock(password: password)
     try check(title(readHost, reader, entry(readHost, reader)) == "synthetic-cold-recovery")
+    record("independent_native_reopen")
     // Actual scope revocation propagates synchronously to the live Core binding.
     writes.revoke(write)
     let fresh = try writes.openBookmark(DirectoryWriteBookmark.restore(directoryBookmark))
     let rebound = try restored.reauthorized(vaultAccess: writes, vault: fresh,
         recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
     try check(rebound.state().phase == 0)
+    record("revoke_regrant")
     let fields = try JSONSerialization.data(withJSONObject: [["name":"Title", "value":"synthetic-explicit-discard", "protected":NSNull()]])
     try rebound.edit(entry: entry(host, token), fields: fields)
     let observation = try NativeLocalWriteBinding.inspectRecovery(sourceID: identity, observed: saved,
@@ -97,21 +116,32 @@ private func exercise(root: URL, phase: String, pinnedDigest: String) throws {
     let absent = try NativeLocalWriteBinding.inspectRecovery(sourceID: identity, observed: saved,
         access: workspace.recoveryAccess, capability: workspace.recovery)
     try check(absent.disposition == 0 && reads.read(read).bytes == saved)
+    record("recovery_retired")
 }
 
 @MainActor
 private final class Delegate: NSObject, NSApplicationDelegate {
     private var report: URL?
     private var phase = "unknown"
-    private func finish(_ passed: Bool, failureLine: Int? = nil, status: UInt32? = nil) {
-        var value: [String: Any] = ["phase":phase, "passed":passed, "synthetic_only":true,
-            "formal_native_and_production_swift":passed, "outside_write_denied_before_scope":passed,
-            "private_container_and_persistent_source":passed, "cold_draft_reauthentication_and_save":phase == "restore" && passed,
-            "explicit_retirement_preserves_original":phase == "restore" && passed]
+    private var runID: String?
+    private var probe: (denied: Bool, error: Int32)?
+    private var stage = "arguments"
+    private func finish(_ passed: Bool, observations: [String] = [], failureLine: Int? = nil, status: UInt32? = nil) {
+        var value: [String: Any] = ["schema_version": 2, "run_id": runID as Any? ?? NSNull(),
+            "phase":phase, "passed":passed, "synthetic_only":true,
+            "outside_write_denied_before_scope": probe.map { $0.denied as Any } ?? NSNull(),
+            "negative_probe_errno": probe.map { Int($0.error) as Any } ?? NSNull(),
+            "last_stage": observations.last ?? stage, "observations": observations,
+            "formal_native_and_production_swift": observations.contains(phase == "select" ? "dirty_draft_written_locked" : "recovery_retired"),
+            "private_container_and_persistent_source": observations.contains("bookmarks_restored"),
+            "cold_draft_reauthentication_and_save": observations.contains("cold_draft_restored") && observations.contains("save_committed"),
+            "explicit_retirement_preserves_original": observations.contains("recovery_retired")]
         if let failureLine { value["failure_line"] = failureLine }
         if let status { value["native_failure_status"] = status }
         if let report, let bytes = try? JSONSerialization.data(withJSONObject: value, options: .sortedKeys) {
             try? bytes.write(to: report, options: .atomic)
+            FileHandle.standardOutput.write(bytes)
+            FileHandle.standardOutput.write(Data([10]))
         }
         NSApplication.shared.terminate(nil)
     }
@@ -119,12 +149,15 @@ private final class Delegate: NSObject, NSApplicationDelegate {
         do {
             let arguments = CommandLine.arguments
             try check(arguments.count == 5 && ["select","restore"].contains(arguments[1]) && UUID(uuidString: arguments[3]) != nil && arguments[4].count == 64)
-            phase = arguments[1]
+            phase = arguments[1]; runID = arguments[3]
             let expected = URL(fileURLWithPath: arguments[2], isDirectory: true).standardizedFileURL
             let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
             report = support.appendingPathComponent(arguments[3] + "-" + phase + ".json")
-            try check(directDenied(expected))
+            stage = "negative_probe"
+            probe = directProbe(expected)
+            try check(probe?.denied == true)
             if phase == "select" {
+                stage = "select_directory"
                 let panel = NSOpenPanel()
                 panel.title = "Keeplune 独立合成保存验证"
                 panel.message = "仅选择本次新建的合成目录。此窗口不属于 Keeplune 产品。"
@@ -146,14 +179,17 @@ private final class Delegate: NSObject, NSApplicationDelegate {
             let selectedPhase = phase, original = arguments[4]
             DispatchQueue.global().async {
                 var passed = false, failureLine: Int?, status: UInt32?
-                do { try exercise(root: expected, phase: selectedPhase, pinnedDigest: original); passed = true }
+                var observations: [String] = []
+                do { try exercise(root: expected, phase: selectedPhase, pinnedDigest: original) { observations.append($0) }; passed = true }
                 catch Failed.invariant(let line) { failureLine = line }
                 catch let failure as NativeCoreFailure { status = failure.status }
                 catch {}
-                let outcome = passed, line = failureLine, code = status
-                DispatchQueue.main.async { self.finish(outcome, failureLine: line, status: code) }
+                let outcome = passed, line = failureLine, code = status, completed = observations
+                DispatchQueue.main.async { self.finish(outcome, observations: completed, failureLine: line, status: code) }
             }
-        } catch { finish(false) }
+        } catch Failed.invariant(let line) { finish(false, failureLine: line) }
+        catch let failure as NativeCoreFailure { finish(false, status: failure.status) }
+        catch { finish(false) }
     }
 }
 @main

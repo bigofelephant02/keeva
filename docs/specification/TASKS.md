@@ -56,7 +56,8 @@
 - [x] **A-04f** Sandbox 签名诊断历史切片（结论已纠正）：旧脚本按证书/profile 推断 sandbox_enforceable=false，无法证明运行时状态；A-04h 已撤销此推断并改为静态信息+独立运行时观测。不得继续引用旧“需要 Developer ID/profile”作为内部 harness 阻断原因。
 - [x] **A-04g** 规格 §4.5 附件资源准入整改：移除 Swift/Application/KDBX/ABI/导出中的独立 16 MiB 限制，聚合二进制共享现有整库 32 MiB 载荷包络并服从模型/工作预算；Native 暂存共享快照额度，面板改为大文件影响提示。17 MiB 不可压缩合成附件经四凭据编辑/失败恢复、KeePass 全语义/历史/二进制比较及重存、KeePassXC 精确导出；33 MiB 预算拒绝不改原库。实机 17 MiB 保存与 XC 字节核对、Foundation 全量通过，详见 progress；不代表 A-04 的真实 Sandbox/F2 总关通过。
 - [x] **A-04h** 修复 Sandbox 验收假观测：报告分别记录负向 errno、阶段/失败行，schema/run/phase 绑定且收集器拒绝旧压缩标志；签名工具不推断运行时。内部 app 选择授权与冷恢复两阶段 EPERM→授权→提交/备份/撤销重授/重开锁定通过，KeePassXC 重开最终库及备份通过，7 项脚本回归通过。正式 Native/F2 总关仍缺。
-- [ ] **A-04** 完成 KDBX 4.1 写入准入、F2 独立客户端互操作和故障恢复门槛；未达到前不增加真实用户库覆盖写入路径。涵盖权限、空间不足、崩溃/掉电模拟与未知元数据。真实本地 ENOSPC 和内部 Sandbox harness 的选择授权/冷恢复已有证据；正式 Native 路径的真实 Sandbox/F2 故障矩阵与最终放行仍缺。
+- [x] **A-04i** 正式 Native/Swift 真实 Sandbox 授权与冷草稿恢复：两进程授权前实际 EPERM；写草稿锁定退出原密文不变，冷恢复拒绝错误密码后正确认证保存、独立 host 重开、撤销重授和幂等草稿退役通过；XC 核对保存值且放弃值未入磁盘。10 项脚本回归通过，schema/run/phase/独立观测绑定；单密码 KDBX 4.1 切片，不替代完整 F2/故障矩阵。
+- [ ] **A-04** 完成 KDBX 4.1 写入准入、F2 独立客户端互操作和故障恢复门槛；未达到前不增加真实用户库覆盖写入路径。涵盖权限、空间不足、崩溃/掉电模拟与未知元数据。真实本地 ENOSPC 和内部 Sandbox harness 的选择授权/冷恢复已有证据；正式 Native 正常/冷恢复 Sandbox 切片也已通过；Sandbox ENOSPC/精确故障、其他凭据和完整 F2 放行仍缺。
 - [x] **A-05a** 类型化只读 HostState 切片：新增 `BridgeHostState`/`BridgeHostSession`，严格校验 generation/sessions/handle/epoch/unlocked，`synchronize` 用它判断会话是否仍解锁；畸形投影拒绝。仍走 MethodChannel，不是 FRB。证据：`bridge/host_state.dart`、`host_state_test.dart`。
 - [x] **A-05b** 类型化解锁/编辑态：`BridgeUnlockState` 严格校验 handle/epoch/editable/selection，`BridgeEditingState` 校验 dirty/authorized；解锁与 refreshEditingState 使用解析结果，畸形结果拒绝。仍走 MethodChannel，不是 FRB。证据：`bridge/editing_state.dart`、`host_state_test.dart`、`editing_state_test.dart`。
 - [x] **A-05c** 类型化打开结果：`BridgeOpenResult` 严格校验 name/selection/recovery/readOnlyNotice，open/openRecent 使用解析结果；畸形结果拒绝。仍走 MethodChannel，不是 FRB。证据：`bridge/open_result.dart`、`open_result_test.dart`。

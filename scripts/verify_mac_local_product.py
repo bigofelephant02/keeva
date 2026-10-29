@@ -6,6 +6,7 @@ selection permitted. Two independent launches verify selection and cold restore.
 """
 import argparse
 import hashlib
+import errno
 import json
 import os
 from pathlib import Path
@@ -65,15 +66,34 @@ def state():
     return saved
 
 
+def valid_result(result, phase, run_id):
+    required = ['private_workspace_opened', 'bookmarks_restored']
+    required += (['dirty_draft_written_locked'] if phase == 'select' else
+                 ['wrong_password_rejected', 'cold_draft_restored', 'save_committed', 'independent_native_reopen', 'revoke_regrant', 'recovery_retired'])
+    return (isinstance(result, dict) and result.get('schema_version') == 2
+            and result.get('run_id') == run_id and result.get('phase') == phase
+            and result.get('passed') is True and result.get('synthetic_only') is True
+            and result.get('outside_write_denied_before_scope') is True
+            and type(result.get('negative_probe_errno')) is int
+            and result['negative_probe_errno'] in (errno.EACCES, errno.EPERM)
+            and result.get('observations') == required
+            and result.get('last_stage') == required[-1]
+            and result.get('formal_native_and_production_swift') is True
+            and result.get('private_container_and_persistent_source') is True
+            and (phase != 'restore' or (result.get('cold_draft_reauthentication_and_save') is True
+                                       and result.get('explicit_retirement_preserves_original') is True))
+            and result.get('failure_line') is None and result.get('native_failure_status') is None)
+
+
 def collect():
     saved = state()
-    support = Path.home()/f'Library/Containers/{BUNDLE_ID}/Data/Library/Application Support'
+    support = WORK / 'reports'
     results = {}
     for phase in ['select', 'restore']:
         report = support/(saved['run_id']+'-'+phase+'.json')
         if report.exists():
             results[phase] = json.loads(report.read_text())
-    passed = set(results) == {'select', 'restore'} and all(result.get('passed') for result in results.values())
+    passed = set(results) == {'select', 'restore'} and all(valid_result(result, phase, saved['run_id']) for phase, result in results.items())
     evidence = {'status': 'passed' if passed else 'incomplete_or_failed', 'synthetic': True,
         'signing': 'ad-hoc App Sandbox; not Developer ID or Credential Provider', 'results': results,
         'source_sha256': saved['source_sha256'], 'final_sha256': hashlib.sha256((Path(saved['directory'])/'vault.kdbx').read_bytes()).hexdigest(),
@@ -94,7 +114,12 @@ def main():
         collect()
     else:
         saved = state()
-        run(['open', '-W', '-n', APP, '--args', args.phase, saved['directory'], saved['run_id'], saved['source_sha256']])
+        reports = WORK / 'reports'
+        reports.mkdir(exist_ok=True)
+        report = reports / (saved['run_id'] + '-' + args.phase + '.json')
+        if report.exists():
+            raise SystemExit('Report exists; prepare a fresh run')
+        run(['open', '-W', '-n', APP, '--stdout', report, '--stderr', reports / (saved['run_id'] + '-' + args.phase + '.stderr'), '--args', args.phase, saved['directory'], saved['run_id'], saved['source_sha256']])
 
 
 if __name__ == '__main__':

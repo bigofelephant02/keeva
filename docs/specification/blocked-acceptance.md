@@ -1,6 +1,6 @@
 # 需要人工/系统授权的验收项
 
-日期：2026-10-28。以下项目已实现，但当前会话无法自动完成；不得用合成测试替代。
+更新：2026-10-30。各节分别记录已解除的阻断与仍缺证据，不能把旧阻断当作当前事实，也不能用单元测试替代实际平台验收。
 
 ## 1. 真实 App Sandbox 保存授权
 
@@ -21,7 +21,17 @@ python3 -m unittest discover -s scripts/tests
 
 报告经 LaunchServices 连接的 stdout 写到 target/mac-core-save/reports；收集器不再读取应用私有容器。书签继续由验证 app 在自身容器中存取。验证 app 用完正常退出、注销并移入废纸篓，不作为用户软件交付。
 
-**仍缺**：这是内部 fixture ABI、单一密码凭据的 KDBX 4.1 切片，不是正式 Native 保存准入。正式路径的真实 Sandbox 故障时序、ENOSPC、未知数据和完整 F2 独立客户端矩阵仍需验证；不增加真实用户库覆盖写入路径，不将 A-04/G-02 标为通过。
+正式 Native/Swift 路径也已新增实机证据，见 [sandbox-formal-native-evidence.json](sandbox-formal-native-evidence.json)：第一进程受控目录内写加密草稿、锁定退出后原文件哈希不变；第二进程授权前仍 EPERM，恢复书签后拒绝错误密码，再正确认证恢复/保存；独立 Native host 重开、撤销重授、幂等退役草稿通过，KeePassXC 核对最终持久化值且没有写入已放弃草稿。
+
+```bash
+python3 scripts/verify_mac_local_product.py prepare
+python3 scripts/verify_mac_local_product.py select
+# 只授权脚本本轮新建的合成目录
+python3 scripts/verify_mac_local_product.py restore
+python3 scripts/verify_mac_local_product.py collect
+```
+
+正式 harness 仍是隔离验证应用，不是主 Flutter 界面，也不是全面发布准入。**仍缺**：密码+密钥文件等其他凭据、完整格式/未知元数据、真实 Sandbox ENOSPC/精确故障时序与完整 F2 放行。不增加真实用户库覆盖写入路径，不将 A-04/G-02 标为通过。
 
 ## 2. VoiceOver 实机
 
