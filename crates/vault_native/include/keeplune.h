@@ -338,28 +338,32 @@ uint32_t kl_backup_scope_verify(KlLocalScope directory, const uint8_t *vault_id,
     size_t vault_id_len, uint32_t limit, const uint8_t *name, size_t name_len,
     const uint8_t *password, size_t password_len, uint8_t *buffer, size_t capacity, size_t *out_len);
 
-/* Explicit authenticated backup replacement. Native borrows BOTH the original
- * vault write grant and backup-directory grant throughout this synchronous call.
- * Core exclusively reserves a clean binding (existing preparation phase) before
- * backup IO/KDF, capturing revision/source epoch/generation/authority. It blocks
- * edits and concurrent saves until cancellation/completion. Each original
- * namespace action rechecks under Core then Native locks. A retired worker
- * cannot close a subsequently opened session. Lock/shutdown/revoke/reauthorize
- * or source replacement retire the old operation. Unknown
- * external original changes conflict; original is replaced only after a durable
- * pre-restore encrypted snapshot. The selected backup is pinned until original
- * replacement completes, including at retention 1; failed restore keeps it
- * retryable alongside its protection point. Success then applies retention and
- * closes old Core sessions/sources atomically while the operation is current.
- * Never hold Core's mutex during KDF or bulk file IO. COMMIT_UNCERTAIN dominates
- * subsequent failures after possible publication; Native outer scope failure
- * after success must retain that uncertainty. No new write eligibility is granted.
- * Private kl_local_restore_backup uses the same business publication gate.
- */
+/* Legacy two-directory ABI: returns RECOVERY_REQUIRED without filesystem IO.
+ * It cannot inspect/retire persisted drafts. Use the additive three-directory
+ * API below. Existing symbols, main ABI10/local ABI1 and layouts stay stable. */
 uint32_t kl_local_restore_backup_scope(uint64_t host, uint64_t context,
     KlLocalScope vault, KlLocalScope backups, const uint8_t *vault_id,
     size_t vault_id_len, uint32_t limit, const uint8_t *name, size_t name_len,
     const uint8_t *password, size_t password_len);
+/* Explicit authenticated backup replacement. Borrow original, backup and bound
+ * recovery-directory scopes for this synchronous call; retain/duplicate no FD.
+ * Core exclusively reserves a clean saved binding, capturing token, generation,
+ * source epoch, authority, revision and attempt. Edits/concurrent saves refuse.
+ * KDF/IO runs outside Core's mutex; namespace publication rechecks Core->Native.
+ * Lock/shutdown/revoke/reauthorize/source refresh retire the ticket. A retired
+ * worker cannot close a later session. External original changes conflict.
+ * Only an exact AlreadySaved envelope matching the observed original is archived
+ * before replacement. Unknown/Unsaved drafts refuse restoration. Archives remain
+ * encrypted. A failed replacement retains original and protection point, with
+ * the Core marker cleared only for the exact archived saved candidate.
+ * Selected backup stays pinned until successful replacement, including limit1;
+ * limit0 refuses. Successful replacement rotates then closes old Core sessions.
+ * COMMIT_UNCERTAIN dominates failures after possible publication; Native outer
+ * scope failure after success must preserve it. No write eligibility added. */
+uint32_t kl_local_restore_backup_recovery(uint64_t host, uint64_t context,
+    KlLocalScope vault, KlLocalScope backups, KlLocalScope recovery,
+    const uint8_t *vault_id, size_t vault_id_len, uint32_t limit,
+    const uint8_t *name, size_t name_len, const uint8_t *password, size_t password_len);
 typedef struct {
     const uint8_t *name; size_t name_len;
     const uint8_t *data; size_t data_len;
@@ -428,7 +432,9 @@ uint32_t kl_local_edit_in_group(uint64_t host, uint64_t context, KlLocalScope re
  * tags_json: ["tag", ...], 0..64 unique UTF-8 tags (empty clears), <=128 bytes each, total
  * <=2048, no semicolon/control characters. Empty fields are accepted when tags
  * are supplied. Same recovery/revocation contract as kl_local_edit. */
-/* Restore a verified automatic backup over the current vault. A high-risk
+/* Legacy path ABI returns RECOVERY_REQUIRED without filesystem IO. Use
+ * kl_local_restore_backup_recovery with the Native recovery grant.
+ * Historical contract: restore a verified automatic backup. A high-risk
  * pre-restore snapshot of the current file is written first; the replacement
  * uses the authorized directory provider with the observed current version, so
  * an external change between observation and commit is CONFLICT. The backup is

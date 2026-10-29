@@ -208,14 +208,51 @@ pub unsafe extern "C" fn kl_backup_scope_verify(
 }
 
 /// # Safety
-/// Both complete directory scopes, names and credentials remain borrowed for
-/// the synchronous call. No paths, handles, pointers or plaintext are retained.
+/// Legacy two-directory ABI refuses without filesystem IO. No input pointer
+/// or callback is dereferenced. Use kl_local_restore_backup_recovery.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_local_restore_backup_scope(
     host_handle: u64,
     handle: u64,
     vault: KlLocalScope,
     backups: KlLocalScope,
+    vault_id: *const u8,
+    vault_id_len: usize,
+    limit: u32,
+    name: *const u8,
+    name_len: usize,
+    password: *const u8,
+    password_len: usize,
+) -> u32 {
+    let _ = (
+        vault,
+        backups,
+        vault_id,
+        vault_id_len,
+        name,
+        name_len,
+        password,
+        password_len,
+    );
+    guard(|| {
+        if limit == 0 || limit > 100 {
+            return Err(Status::InvalidArgument);
+        }
+        let c = context(host_handle, handle)?;
+        RestoreOperation::new(&c)?.complete(Err(Status::RecoveryRequired))
+    })
+}
+
+/// # Safety
+/// All three complete scopes and bounded inputs remain borrowed synchronously.
+/// Recovery directory must be the one bound to this local context. No scope is retained.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_local_restore_backup_recovery(
+    host_handle: u64,
+    handle: u64,
+    vault: KlLocalScope,
+    backups: KlLocalScope,
+    recovery: KlLocalScope,
     vault_id: *const u8,
     vault_id_len: usize,
     limit: u32,
@@ -239,7 +276,17 @@ pub unsafe extern "C" fn kl_local_restore_backup_scope(
             (|| {
                 let workspace =
                     BackupWorkspace::bind(fd, &fence, vault_id, limit as usize).map_err(status)?;
-                unsafe { restore_backup(&c, operation.ticket, vault, &workspace, name, password) }
+                unsafe {
+                    restore_backup(
+                        &c,
+                        operation.ticket,
+                        vault,
+                        recovery,
+                        &workspace,
+                        name,
+                        password,
+                    )
+                }
             })()
             .map_err(|error| fence.error(error))
         })();

@@ -392,34 +392,11 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
     }
     func restoreBackup(root: String, vaultID: String, limit: UInt32,
                        name: String, password: Data) throws {
-        let rootBytes = Array(root.utf8), vaultBytes = Array(vaultID.utf8)
-        let nameBytes = Array(name.utf8)
-        var secret = password
-        defer { secret.resetBytes(in: 0..<secret.count) }
-        var attempted = false, code = UInt32(KL_STORAGE_UNAVAILABLE)
-        do {
-            try vaultAccess.withDirectory(vault) { lease in try withLocalDirectoryScope(lease) { scope in
-                attempted = true
-                code = rootBytes.withUnsafeBufferPointer { root in
-                    vaultBytes.withUnsafeBufferPointer { identity in
-                        nameBytes.withUnsafeBufferPointer { entry in
-                            secret.withUnsafeBytes { payload in
-                                kl_local_restore_backup(owner.host, owner.context, scope,
-                                                        root.baseAddress, root.count,
-                                                        identity.baseAddress, identity.count,
-                                                        limit, entry.baseAddress, entry.count,
-                                                        payload.bindMemory(to: UInt8.self).baseAddress,
-                                                        payload.count)
-                            }
-                        }
-                    }
-                }
-            } }
-            guard code == KL_OK else { throw NativeCoreFailure(status: code) }
-        } catch {
-            if attempted && (code == KL_OK || code == KL_COMMIT_UNCERTAIN) { throw NativeCoreFailure(status: UInt32(KL_COMMIT_UNCERTAIN)) }
-            throw error
-        }
+        // This root is the app-owned backup workspace, never an external grant.
+        let (access, capability) = try NativeWriteDirectoryAccess.forPrivateContainerDirectory(URL(fileURLWithPath: root, isDirectory: true))
+        defer { access.shutdown() }
+        try restoreBackup(backupAccess: access, backup: capability,
+                          vaultID: vaultID, limit: limit, name: name, password: password)
     }
     func restoreBackup(backupAccess: NativeWriteDirectoryAccess, backup: WriteDirectoryCapability,
                        vaultID: String, limit: UInt32, name: String, password: Data) throws {
@@ -429,13 +406,17 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
         var attempted = false, code = UInt32(KL_STORAGE_UNAVAILABLE)
         do {
             try Self.scopes(vaultAccess, vault, backupAccess, backup) { v, b in
-                attempted = true
-                code = vaultBytes.withUnsafeBufferPointer { identity in
-                    nameBytes.withUnsafeBufferPointer { entry in secret.withUnsafeBytes { payload in
-                        kl_local_restore_backup_scope(owner.host, owner.context, v, b,
-                            identity.baseAddress, identity.count, limit, entry.baseAddress, entry.count,
-                            payload.bindMemory(to: UInt8.self).baseAddress, payload.count)
-                    } }
+                try recoveryAccess.withDirectory(recovery) { lease in
+                    try withLocalDirectoryScope(lease) { r in
+                        attempted = true
+                        code = vaultBytes.withUnsafeBufferPointer { identity in
+                            nameBytes.withUnsafeBufferPointer { entry in secret.withUnsafeBytes { payload in
+                                kl_local_restore_backup_recovery(owner.host, owner.context, v, b, r,
+                                    identity.baseAddress, identity.count, limit, entry.baseAddress, entry.count,
+                                    payload.bindMemory(to: UInt8.self).baseAddress, payload.count)
+                            } }
+                        }
+                    }
                 }
             }
             guard code == KL_OK else { throw NativeCoreFailure(status: code) }

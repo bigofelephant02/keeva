@@ -121,6 +121,32 @@ impl CoreHost {
         drop(state);
         Ok(result)
     }
+    /// Native has durably archived the exact envelope whose encrypted candidate
+    /// equals the current saved base. Keep the reservation while clearing only
+    /// that matching recovery marker; a failed original replacement can then be
+    /// retried or edited without expecting an active envelope that was retired.
+    pub fn backup_restore_recovery_retired(
+        &self,
+        ticket: BackupRestoreTicket,
+        source: RecoveryId,
+        candidate: EncryptedIdentity,
+    ) -> Result<(), CoreError> {
+        let mut state = self.state()?;
+        let b = restore_binding(&state, ticket)?;
+        if candidate != b.base
+            || b.recovery
+                .is_some_and(|record| record != (source, candidate))
+        {
+            return Err(CoreError::Conflict);
+        }
+        state
+            .saves
+            .bindings
+            .get_mut(&ticket.binding)
+            .ok_or(CoreError::InvalidHandle)?
+            .recovery = None;
+        state.changed()
+    }
     /// Release an unpublished operation, or atomically close the old host view
     /// after successful/uncertain replacement. A retired ticket NEVER closes a
     /// later session, even when that older worker has already published bytes.

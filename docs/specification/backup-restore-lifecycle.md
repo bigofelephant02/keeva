@@ -25,3 +25,5 @@ Core 现在先为 Clean、已保存且无冲突的 binding 预留独占 restore 
 Core local-write 96项、backup-store 17项以及 preferences相关17项测试已通过。最终全量结果以 `progress.md` 对应记录为准，不以开始运行替代通过。
 
 未完成：真实 Sandbox及provider冷恢复、外部备份位置设置/持久授权、已由当前Release GUI复现的已保存恢复草稿与主动回滚旧版本的交互故障、完整GUI矩阵和VoiceOver验证。后续必须专门验证草稿，不得为了恢复而无条件删除它。F-03、A-04及发布关卡保持未完成。
+
+后续 F-03l 已补三目录恢复接口与精确草稿归档；旧路径/双目录恢复符号改为拒绝，当前合同见 [backup-restore-saved-drafts.md](backup-restore-saved-drafts.md)。本文件保留 F-03k 的验证范围与当时复现记录。

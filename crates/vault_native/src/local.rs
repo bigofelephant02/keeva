@@ -1079,13 +1079,12 @@ impl Drop for RestoreOperation {
     }
 }
 
-/// Replace the current vault file with a verified automatic backup. A
-/// pre-restore high-risk snapshot of the current bytes is created first; the
-/// replacement uses the same atomic authorized-directory provider with the
-/// current version as expected. All sessions/sources are locked on success.
+/// Legacy ABI without a recovery-directory grant. It cannot prove that an
+/// existing persisted draft is safe to retire, so refuses without filesystem IO.
+/// Native must use kl_local_restore_backup_recovery with all three grants.
 ///
 /// # Safety
-/// Bounded root/vault/name/password inputs; no credentials or bytes are returned.
+/// Existing bounded-input contract is retained; no pointer is dereferenced.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_local_restore_backup(
     host_handle: u64,
@@ -1101,36 +1100,33 @@ pub unsafe extern "C" fn kl_local_restore_backup(
     password: *const u8,
     password_len: usize,
 ) -> u32 {
+    // This legacy ABI cannot prove that no persisted recovery draft exists:
+    // it has no borrowed recovery directory. Keep the symbol, fail closed.
+    let _ = (
+        vault,
+        root,
+        root_len,
+        vault_id,
+        vault_id_len,
+        name,
+        name_len,
+        password,
+        password_len,
+    );
     guard(|| {
         if limit == 0 || limit > 100 {
             return Err(Status::InvalidArgument);
         }
         let c = context(host_handle, handle)?;
-        let operation = RestoreOperation::new(&c)?;
-        let result = (|| {
-            let root = std::str::from_utf8(unsafe { bytes(root, root_len, 4096)? })
-                .map_err(|_| Status::InvalidArgument)?;
-            let vault_id = std::str::from_utf8(unsafe { bytes(vault_id, vault_id_len, 32)? })
-                .map_err(|_| Status::InvalidArgument)?;
-            let name = std::str::from_utf8(unsafe { bytes(name, name_len, 256)? })
-                .map_err(|_| Status::InvalidArgument)?;
-            let password = std::str::from_utf8(unsafe { bytes(password, password_len, 1024)? })
-                .map_err(|_| Status::InvalidArgument)?;
-            let workspace = vault_storage::backup::BackupWorkspace::open(
-                std::path::Path::new(root),
-                vault_id,
-                limit as usize,
-            )
-            .map_err(|_| Status::InvalidArgument)?;
-            unsafe { restore_backup(&c, operation.ticket, vault, &workspace, name, password) }
-        })();
-        operation.complete(result)
+        RestoreOperation::new(&c)?.complete(Err(Status::RecoveryRequired))
     })
 }
+
 unsafe fn restore_backup(
     c: &Context,
     ticket: BackupRestoreTicket,
     vault: KlLocalScope,
+    recovery: KlLocalScope,
     workspace: &vault_storage::backup::BackupWorkspace<'_>,
     name: &str,
     password: &str,
@@ -1159,6 +1155,27 @@ unsafe fn restore_backup(
     c.host
         .save_check_base(c.binding, &observed)
         .map_err(Status::from)?;
+    let (recovery_fd, mut recovery_fence) = unsafe { scope(recovery)? };
+    recovery_fence.restore = Some((c.host.clone(), ticket));
+    let store = c
+        .recovery
+        .bind(recovery_fd, &recovery_fence)
+        .map_err(|error| recovery_fence.error(storage(error)))?;
+    store
+        .recover_transaction()
+        .map_err(|error| recovery_fence.error(storage(error)))?;
+    let saved_recovery = match store.read() {
+        Ok(blob) => {
+            if blob.disposition(c.id, &observed.bytes).map_err(storage)?
+                != RecoveryDisposition::AlreadySaved
+            {
+                return Err(Status::RecoveryRequired);
+            }
+            Some((blob.fingerprint(), blob.candidate()))
+        }
+        Err(StorageError::NotFound) => None,
+        Err(error) => return Err(recovery_fence.error(storage(error))),
+    };
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_err(|_| Status::Internal)?
@@ -1169,6 +1186,14 @@ unsafe fn restore_backup(
             vault_storage::backup::BackupError::Uncertain => Status::CommitUncertain,
             _ => Status::RecoveryRequired,
         })?;
+    if let Some((fingerprint, candidate)) = saved_recovery {
+        store
+            .retire(fingerprint)
+            .map_err(|error| recovery_fence.error(storage(error)))?;
+        c.host
+            .backup_restore_recovery_retired(ticket, c.id, candidate)
+            .map_err(Status::from)?;
+    }
     provider
         .commit(&c.name, &backup, Some(observed.version))
         .map_err(|error| fence.error(storage(error)))?;

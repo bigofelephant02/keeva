@@ -54,7 +54,8 @@ impl RecoveryFileState {
 }
 impl FileRecoveryStore<'_> {
     /// Explicit user discard of an exact observed draft. The caller must first
-    /// revoke its editing session. Archives remain encrypted and are not purged.
+    /// revoke its editing session, or hold an exclusive Core restore reservation
+    /// after proving the candidate equals the saved original. Archives remain encrypted.
     pub fn retire(&self, expected: [u8; 32]) -> Result<(), StorageError> {
         match self.read() {
             Ok(blob) if blob.fingerprint() == expected => {}

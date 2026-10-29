@@ -42,9 +42,13 @@ private func source(_ host: UInt64, _ encrypted: Data) throws -> UInt64 {
         let backupPassword = CommandLine.arguments.count > 3
             ? Data(CommandLine.arguments[3].utf8) : password
         let vaultID = "0123456789abcdef"
+        let rawMode = CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : "normal"
+        let scoped = rawMode.hasPrefix("scoped:")
+        let mode = scoped ? String(rawMode.dropFirst(7)) : rawMode
         let current = try Data(contentsOf: root.appendingPathComponent("input.kdbx"))
-        let backupSource = try Data(contentsOf: root.appendingPathComponent("backup-source.kdbx"))
-        try check(current != backupSource)
+        let hasDraft = mode.contains("draft")
+        let backupSource = hasDraft ? current : try Data(contentsOf: root.appendingPathComponent("backup-source.kdbx"))
+        try check(hasDraft || current != backupSource)
         let backups = root.appendingPathComponent("backups", isDirectory: true)
         try FileManager.default.createDirectory(at: backups, withIntermediateDirectories: false,
                                                 attributes: [.posixPermissions: 0o700])
@@ -112,10 +116,7 @@ private func source(_ host: UInt64, _ encrypted: Data) throws -> UInt64 {
             }
         } == KL_INVALID_ARGUMENT)
         try check(try Data(contentsOf: backups.appendingPathComponent(backupName)) == backupSource)
-        let rawMode = CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : "normal"
-        let scoped = rawMode.hasPrefix("scoped:")
-        let mode = scoped ? String(rawMode.dropFirst(7)) : rawMode
-        try check(["normal", "different-password", "wrong-password", "corrupt-backup", "read-only-vault", "locked-vault", "externally-modified", "inflight-lock", "inflight-shutdown", "inflight-revoke", "outer-revoked", "single-retention", "single-retention-readonly", "zero-retention"].contains(mode))
+        try check(["normal", "different-password", "wrong-password", "corrupt-backup", "read-only-vault", "locked-vault", "externally-modified", "inflight-lock", "inflight-shutdown", "inflight-revoke", "outer-revoked", "single-retention", "single-retention-readonly", "zero-retention", "saved-draft", "saved-draft-readonly-vault", "saved-draft-readonly-recovery", "unsaved-draft", "cold-unsaved-draft", "cold-conflicting-draft"].contains(mode))
         if mode == "corrupt-backup" {
             try Data("not a kdbx".utf8).write(to: backups.appendingPathComponent(backupName))
         } else {
@@ -125,7 +126,7 @@ private func source(_ host: UInt64, _ encrypted: Data) throws -> UInt64 {
         var host: UInt64 = 0
         try check(kl_host_create(&host) == KL_OK)
         defer { _ = kl_host_destroy(host) }
-        let sourceID = try source(host, current)
+        var sourceID = try source(host, current)
         let afterRestore = AfterRestoreAccess()
         let access = NativeWriteDirectoryAccess(backend: Scope(root), afterAccess: { afterRestore.fire() })
         afterRestore.access = access
@@ -134,18 +135,54 @@ private func source(_ host: UInt64, _ encrypted: Data) throws -> UInt64 {
         try FileManager.default.createDirectory(at: root.appendingPathComponent("private"), withIntermediateDirectories: false)
         let workspace = try NativeRecoveryWorkspace.open(applicationSupport: root.appendingPathComponent("private"), applicationIdentifier: "dev.keeplune.restore-probe")
         let identity = try workspace.sourceIdentity(forVaultAt: root.appendingPathComponent("rust.kdbx"))
-        let token = try NativeLocalWriteBinding.unlockSource(host: host, source: sourceID, password: password, keyfile: nil)
+        var token = try NativeLocalWriteBinding.unlockSource(host: host, source: sourceID, password: password, keyfile: nil)
         let backupAccess = NativeWriteDirectoryAccess(backend: Scope(backups))
         defer { backupAccess.shutdown() }
         let backupGrant = try backupAccess.openBookmark(DirectoryWriteBookmark.restore(Data("keeplune-directory-write-v1\0restore-backup-synthetic".utf8)))
         let racing = mode.hasPrefix("inflight-")
-        let binding = racing ? nil : try NativeLocalWriteBinding(host: host, token: token, name: "rust.kdbx", sourceID: identity,
+        var binding = racing ? nil : try NativeLocalWriteBinding(host: host, token: token, name: "rust.kdbx", sourceID: identity,
                                                   vaultAccess: access, vault: grant,
                                                   recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
-        let expectedCurrent = mode == "externally-modified" ? try Data(contentsOf: root.appendingPathComponent("external.kdbx")) : current
+        let recoveryPath = root.appendingPathComponent("private/dev.keeplune.restore-probe/Recovery", isDirectory: true)
+        let draftPath = recoveryPath.appendingPathComponent("recovery-" + identity.map { String(format: "%02x", $0) }.joined() + ".klr")
+        var draftEnvelope: Data?
+        var draftEntry: String?
+        var expectedCurrent = mode == "externally-modified" ? try Data(contentsOf: root.appendingPathComponent("external.kdbx")) : current
+        if hasDraft {
+            var page = [UInt8](repeating: 0, count: 65536), length = 0
+            try check(kl_entries_page(host, token, 0, 1, &page, page.count, &length) == KL_OK)
+            let object = try JSONSerialization.jsonObject(with: Data(page.prefix(length))) as! [String: Any]
+            let id = (object["entries"] as! [[String: Any]])[0]["id"] as! String
+            draftEntry = id
+            let fields = try JSONSerialization.data(withJSONObject: [["name":"Title", "value":"synthetic-saved-rollback", "protected":NSNull()]])
+            try binding!.edit(entry: id, fields: fields)
+            if mode.hasPrefix("saved-draft") {
+                try binding!.save()
+                expectedCurrent = try Data(contentsOf: root.appendingPathComponent("rust.kdbx"))
+                try expectedCurrent.write(to: root.appendingPathComponent("expected-current.kdbx"))
+            }
+            let info = try NativeLocalWriteBinding.inspectRecovery(sourceID: identity, observed: expectedCurrent,
+                access: workspace.recoveryAccess, capability: workspace.recovery)
+            try check(info.disposition == (mode.hasPrefix("saved-draft") ? 2 : 1))
+            draftEnvelope = try Data(contentsOf: draftPath)
+            if mode.hasPrefix("cold-") {
+                binding = nil
+                try check(kl_host_lock_sessions(host) == KL_OK)
+                if mode == "cold-conflicting-draft" {
+                    expectedCurrent = try Data(contentsOf: root.appendingPathComponent("external.kdbx"))
+                    try expectedCurrent.write(to: root.appendingPathComponent("rust.kdbx"))
+                }
+                sourceID = try source(host, expectedCurrent)
+                token = try NativeLocalWriteBinding.unlockSource(host: host, source: sourceID, password: password, keyfile: nil)
+                binding = try NativeLocalWriteBinding(host: host, token: token, name: "rust.kdbx", sourceID: identity,
+                    vaultAccess: access, vault: grant, recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
+            }
+        }
         if mode == "externally-modified" { try expectedCurrent.write(to: root.appendingPathComponent("rust.kdbx")) }
-        if mode == "read-only-vault" || mode == "single-retention-readonly" {
-            try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: root.path)
+        let readonlyVault = mode == "read-only-vault" || mode == "single-retention-readonly" || mode == "saved-draft-readonly-vault"
+        if readonlyVault { try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: root.path) }
+        if mode == "saved-draft-readonly-recovery" {
+            try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: recoveryPath.path)
         }
         if mode == "locked-vault" {
             try check(kl_host_lock_sessions(host) == KL_OK)
@@ -174,14 +211,14 @@ private func source(_ host: UInt64, _ encrypted: Data) throws -> UInt64 {
             refused = true
             uncertain = failure.status == KL_COMMIT_UNCERTAIN
         } catch FileAccessFailure.permissionDenied {
-            try check(mode == "read-only-vault" || mode == "single-retention-readonly")
+            try check(readonlyVault || mode == "saved-draft-readonly-recovery")
             refused = true
         }
         if mode == "single-retention-readonly" {
             try check(try Data(contentsOf: backups.appendingPathComponent(backupName)) == backupSource)
         }
         let files = try FileManager.default.contentsOfDirectory(atPath: backups.path)
-        if mode == "normal" || mode == "different-password" || mode == "outer-revoked" || mode == "single-retention" {
+        if mode == "normal" || mode == "different-password" || mode == "outer-revoked" || mode == "single-retention" || mode == "saved-draft" {
             try check(mode == "outer-revoked" ? (refused && uncertain) : !refused)
             try check(try Data(contentsOf: root.appendingPathComponent("rust.kdbx")) == backupSource)
             try check(try Data(contentsOf: root.appendingPathComponent("input.kdbx")) == current)
@@ -194,14 +231,44 @@ private func source(_ host: UInt64, _ encrypted: Data) throws -> UInt64 {
         } else {
             try check(refused)
             try check(try Data(contentsOf: root.appendingPathComponent("rust.kdbx")) == expectedCurrent)
-            if mode != "read-only-vault" && mode != "single-retention-readonly" {
+            if !readonlyVault && mode != "saved-draft-readonly-recovery" {
                 try check(!files.contains { $0.contains("-h-") && $0.hasSuffix(".kdbx") })
             } else {
                 // The protection snapshot is written before the failing commit.
                 try check(files.contains { $0.contains("-h-") && $0.hasSuffix(".kdbx") })
                 try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: root.path)
             }
+            if mode == "saved-draft-readonly-recovery" {
+                try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: recoveryPath.path)
+            }
             print("PASS: restore refused \(mode) without changing the current vault")
         }
+        if hasDraft {
+            let (freshAccess, freshCapability) = try NativeWriteDirectoryAccess.forPrivateContainerDirectory(recoveryPath)
+            defer { freshAccess.shutdown() }
+            let observed = try Data(contentsOf: root.appendingPathComponent("rust.kdbx"))
+            let after = try NativeLocalWriteBinding.inspectRecovery(sourceID: identity, observed: observed,
+                access: freshAccess, capability: freshCapability)
+            let retired = mode == "saved-draft" || mode == "saved-draft-readonly-vault"
+            try check(after.disposition == (retired ? 0 : (mode == "saved-draft-readonly-recovery" ? 2 : (mode == "cold-conflicting-draft" ? 3 : 1))))
+            let recoveryNames = try FileManager.default.contentsOfDirectory(atPath: recoveryPath.path)
+            if retired {
+                let archiveNames = recoveryNames.filter { $0.hasPrefix(".keeplune-retired-") }
+                try check(archiveNames.count == 1)
+                try check(try Data(contentsOf: recoveryPath.appendingPathComponent(archiveNames[0])) == draftEnvelope)
+                if mode == "saved-draft-readonly-vault" {
+                    // Reauthorizing after IO denial must not expect the retired envelope.
+                    let freshGrant = try access.openBookmark(try DirectoryWriteBookmark.restore(Data("keeplune-directory-write-v1\0restore-retry-synthetic".utf8)))
+                    binding = try binding!.reauthorized(vaultAccess: access, vault: freshGrant,
+                        recoveryAccess: freshAccess, recovery: freshCapability)
+                    let fields = try JSONSerialization.data(withJSONObject: [["name":"Title", "value":"synthetic-retry-after-restore-failure", "protected":NSNull()]])
+                    try binding!.edit(entry: draftEntry!, fields: fields)
+                }
+            } else {
+                try check(try Data(contentsOf: draftPath) == draftEnvelope)
+                try check(!recoveryNames.contains { $0.hasPrefix(".keeplune-retired-") })
+            }
+        }
+
     }
 }

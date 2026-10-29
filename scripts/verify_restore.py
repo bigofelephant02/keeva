@@ -39,15 +39,17 @@ def main():
     with tempfile.TemporaryDirectory(prefix="keeplune-restore-") as temporary:
         base = Path(temporary)
         cases = []
-        for mode in ["normal", "different-password", "wrong-password", "corrupt-backup", "read-only-vault", "locked-vault", "externally-modified", "inflight-lock", "inflight-shutdown", "inflight-revoke", "outer-revoked", "single-retention", "single-retention-readonly", "zero-retention"]:
+        for mode in ["normal", "different-password", "wrong-password", "corrupt-backup", "read-only-vault", "locked-vault", "externally-modified", "inflight-lock", "inflight-shutdown", "inflight-revoke", "outer-revoked", "single-retention", "single-retention-readonly", "zero-retention", "saved-draft", "saved-draft-readonly-vault", "saved-draft-readonly-recovery", "unsaved-draft", "cold-unsaved-draft", "cold-conflicting-draft"]:
             work = base / mode
             work.mkdir()
             (work / ".keeplune-interop-fixture").write_bytes(b"synthetic-only-v1\n")
             checked([str(ROOT / "target/release/examples/make_fixture"), str(work / "input.kdbx")])
             checked([str(ROOT / "target/release/examples/make_fixture"), str(work / "backup-source.kdbx")])
+            if "draft" in mode:
+                (work / "backup-source.kdbx").write_bytes((work / "input.kdbx").read_bytes())
             original = (work / "input.kdbx").read_bytes()
             expected_current = original
-            if mode == 'externally-modified':
+            if mode in ('externally-modified', 'cold-conflicting-draft'):
                 checked([str(ROOT / "target/release/examples/make_fixture"), str(work / "external.kdbx")])
                 expected_current = (work / "external.kdbx").read_bytes()
             arguments = [str(binary), str(work), f"scoped:{mode}" if options.transport == "scoped" else mode]
@@ -64,10 +66,12 @@ def main():
                 raise RuntimeError(f'restore {options.transport}/{mode} failed: {detail}')
             if not result.stdout.startswith(b"PASS:"):
                 raise RuntimeError("restore harness did not report a pass")
+            if (work / "expected-current.kdbx").exists():
+                expected_current = (work / "expected-current.kdbx").read_bytes()
             if (work / "input.kdbx").read_bytes() != original:
                 raise RuntimeError("original source changed")
             high = list((work / "backups").glob("*-h-*.kdbx"))
-            if mode in ("normal", "different-password", "outer-revoked", "single-retention"):
+            if mode in ("normal", "different-password", "outer-revoked", "single-retention", "saved-draft"):
                 restored = (work / "rust.kdbx").read_bytes()
                 if restored != backup:
                     raise RuntimeError("restored file differs from backup")
@@ -83,7 +87,7 @@ def main():
             else:
                 if (work / "rust.kdbx").read_bytes() != expected_current:
                     raise RuntimeError("refused restore changed the current vault")
-                if mode in ("read-only-vault", "single-retention-readonly"):
+                if mode in ("read-only-vault", "single-retention-readonly", "saved-draft-readonly-vault", "saved-draft-readonly-recovery"):
                     if not high:
                         raise RuntimeError("failed restore did not keep its pre-restore snapshot")
                 elif high:

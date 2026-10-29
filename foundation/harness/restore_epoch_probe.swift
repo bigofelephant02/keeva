@@ -77,18 +77,28 @@ func restoreEpochProbe(host: UInt64, token: KlSessionToken, sourceID: Data,
     guard bind == KL_OK else { throw EpochFailure.failed }
     defer { _ = kl_local_close(host, context) }
     let rootBytes = Array(root.utf8), vaultBytes = Array(vaultID.utf8), nameBytes = Array(name.utf8)
-    func invoke(_ scope: KlLocalScope, _ backups: KlLocalScope?) throws -> UInt32 {
+    func invoke(_ scope: KlLocalScope, _ backups: KlLocalScope, _ recovery: KlLocalScope) throws -> UInt32 {
+        let legacy = rootBytes.withUnsafeBufferPointer { path in vaultBytes.withUnsafeBufferPointer { id in
+            nameBytes.withUnsafeBufferPointer { name in password.withUnsafeBytes { secret in
+                kl_local_restore_backup(host, context, scope, path.baseAddress, path.count,
+                    id.baseAddress, id.count, 12, name.baseAddress, name.count,
+                    secret.bindMemory(to: UInt8.self).baseAddress, secret.count)
+            } }
+        } }
+        let legacyScoped = vaultBytes.withUnsafeBufferPointer { id in nameBytes.withUnsafeBufferPointer { name in
+            password.withUnsafeBytes { secret in
+                kl_local_restore_backup_scope(host, context, scope, backups,
+                    id.baseAddress, id.count, 12, name.baseAddress, name.count,
+                    secret.bindMemory(to: UInt8.self).baseAddress, secret.count)
+            }
+        } }
+        guard legacy == KL_RECOVERY_REQUIRED, legacyScoped == KL_RECOVERY_REQUIRED else { throw EpochFailure.failed }
         let actor = EpochActor(inner: scope, host: host, context: context, authority: authority, action: action)
         actor.start()
         defer { withExtendedLifetime(actor) {} }
-        let code = rootBytes.withUnsafeBufferPointer { root in vaultBytes.withUnsafeBufferPointer { identity in
+        let code = rootBytes.withUnsafeBufferPointer { _ in vaultBytes.withUnsafeBufferPointer { identity in
             nameBytes.withUnsafeBufferPointer { entry in password.withUnsafeBytes { secret in
-                if let backups {
-                    return kl_local_restore_backup_scope(host, context, actor.scope, backups,
-                        identity.baseAddress, identity.count, 12, entry.baseAddress, entry.count,
-                        secret.bindMemory(to: UInt8.self).baseAddress, secret.count)
-                }
-                return kl_local_restore_backup(host, context, actor.scope, root.baseAddress, root.count,
+                return kl_local_restore_backup_recovery(host, context, actor.scope, backups, recovery,
                     identity.baseAddress, identity.count, 12, entry.baseAddress, entry.count,
                     secret.bindMemory(to: UInt8.self).baseAddress, secret.count)
             } }
@@ -96,10 +106,14 @@ func restoreEpochProbe(host: UInt64, token: KlSessionToken, sourceID: Data,
         try actor.finish()
         return code
     }
+    // Both transports now require the recovery grant. Their difference is the
+    // private root convenience wrapper versus an explicitly selected grant.
+    let _ = scoped
     return try vaultAccess.withDirectory(vault) { v in try withLocalDirectoryScope(v) { vs in
-        if scoped {
-            return try backupAccess.withDirectory(backup) { b in try withLocalDirectoryScope(b) { bs in try invoke(vs, bs) } }
-        }
-        return try invoke(vs, nil)
+        try backupAccess.withDirectory(backup) { b in try withLocalDirectoryScope(b) { bs in
+            try recoveryAccess.withDirectory(recovery) { r in try withLocalDirectoryScope(r) { rs in
+                try invoke(vs, bs, rs)
+            } }
+        } }
     } }
 }

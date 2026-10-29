@@ -21,7 +21,7 @@ def main():
     checked(['cargo', 'build', *shlex.split(os.environ.get('KEEPLUNE_CARGO_ARGS', '')),
              '--locked', '-p', 'vault_native', '--release'])
     expected = ['_kl_backup_scope_due', '_kl_backup_scope_list',
-                '_kl_backup_scope_create', '_kl_backup_scope_verify', '_kl_local_restore_backup_scope']
+                '_kl_backup_scope_create', '_kl_backup_scope_verify', '_kl_local_restore_backup_scope', '_kl_local_restore_backup_recovery']
     reader = subprocess.run(['nm', '-gU', str(ROOT / 'target/release/libvault_native.a')],
                             capture_output=True, check=True, text=True).stdout
     qualified = subprocess.run(['nm', '-gU', str(target / 'release/libvault_native.a')],

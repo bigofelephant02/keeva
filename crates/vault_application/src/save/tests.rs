@@ -87,6 +87,59 @@ fn backup_restore_ticket_requires_clean_state_and_rejects_a_later_edit() {
 }
 
 #[test]
+fn backup_restore_retires_only_its_exact_saved_marker_and_keeps_retry_editable() {
+    let (host, token, id) = setup();
+    let source = RecoveryId::new([42; 32]).unwrap();
+    let base = {
+        let mut state = host.state().unwrap();
+        let b = state.saves.bindings.get_mut(&id).unwrap();
+        b.recovery = Some((source, b.base));
+        b.base
+    };
+    let ticket = host.backup_restore_ticket(token, id).unwrap();
+    assert_eq!(
+        host.backup_restore_recovery_retired(
+            ticket,
+            source,
+            EncryptedIdentity::of(b"another candidate")
+        ),
+        Err(CoreError::Conflict)
+    );
+    assert_eq!(
+        host.backup_restore_recovery_retired(ticket, RecoveryId::new([43; 32]).unwrap(), base),
+        Err(CoreError::Conflict)
+    );
+    assert!(host.state().unwrap().saves.bindings[&id].recovery.is_some());
+    host.backup_restore_recovery_retired(ticket, source, base)
+        .unwrap();
+    assert!(host.state().unwrap().saves.bindings[&id].recovery.is_none());
+    host.backup_restore_finish(ticket, false).unwrap();
+    host.edit_title(token, id, "entry", "retry after failed replacement")
+        .unwrap();
+}
+
+#[test]
+fn a_retired_restore_ticket_cannot_clear_a_recovery_marker() {
+    let (host, token, id) = setup();
+    let source = RecoveryId::new([42; 32]).unwrap();
+    let base = host.state().unwrap().saves.bindings[&id].base;
+    let ticket = host.backup_restore_ticket(token, id).unwrap();
+    host.backup_restore_finish(ticket, false).unwrap();
+    host.state()
+        .unwrap()
+        .saves
+        .bindings
+        .get_mut(&id)
+        .unwrap()
+        .recovery = Some((source, base));
+    assert!(
+        host.backup_restore_recovery_retired(ticket, source, base)
+            .is_err()
+    );
+    assert!(host.state().unwrap().saves.bindings[&id].recovery.is_some());
+}
+
+#[test]
 fn backup_restore_old_authority_is_not_revived_by_reauthorization() {
     let (host, token, id) = setup();
     let old = host.backup_restore_ticket(token, id).unwrap();

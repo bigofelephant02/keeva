@@ -13,6 +13,15 @@
 - 隔离和build应用均已正常退出/确认进程停止，注销并移入废纸篓；仅保留合成fixture与加密恢复档案，未触碰正式应用及真实库。单机10轮不证明所有GPU/多显示器或完整视觉与VoiceOver验收。
 - 固定顶层 **28/37完成、9/37未完成**；只勾选B-06aj，B-06和G关卡仍未完成。
 
+## 2026-10-30：已保存恢复草稿随主动回滚精确退役（F-03l）
+
+- 前一轮 F-03k 的 Foundation（session52703，target/f03-restore-foundation-final.log）已完整退出0，结果对应 cfe93be生产源码；该提交已推送私有origin。新草稿回归先在未修改的生产源码复现失败，证明问题不只是界面提示。
+- 新增三目录同步借用ABI，恢复前只归档与当前已保存密文精确一致的 AlreadySaved envelope，再清对应Core marker。未知/未保存/冲突记录拒绝，档案保持加密；旧缺少恢复目录的两个ABI保留符号并拒绝执行恢复，Swift正式流程改用完整入口。见 backup-restore-saved-drafts.md。
+- Core local-write98项和Native local-product严格Clippy通过；私有目录20场景通过（target/f03-saved-draft-private-final.log），包含归档后写入失败仍可重新授权编辑、恢复目录只读不替换原库、冷启动未保存/冲突草稿原字节保留。
+- 授权目录20场景与reader/qualified六符号隔离、Swift6 scope检查通过。当前Release构建/签名通过；第一次实机恢复已精确回滚密文但触发已有Impeller渲染退出，未误记为GUI通过；B-06aj另行切换支持的macOS渲染配置后，冷重开、10轮锁定解锁、再次编辑保存→校验→恢复→重认证通过，无旧草稿提示。KeePassXC独立重开核对原标题，密文等于初始SHA-256，专属合成库两份加密archive均保留、活跃草稿为0。隔离/build应用正常退出、注销并移入废纸篓，正式应用未触碰。
+- 当前全量Foundation仍运行：session50520，日志target/f03-saved-draft-foundation-final.log；接续先查此进程，不重复启动或声称已通过。产品Flutter源码未变，沿用F-03k的333项/analyze，Native桥接由当前构建及GUI另证。
+- 固定顶层 **28/37完成、9/37未完成**；只勾选F-03l切片，F-03及其他顶层项保持未完成。
+
 ## 2026-10-30：备份恢复生命周期修复（F-03k）
 
 - 旧 084072d 的合成回归证实：Core 会话锁定后调用恢复仍替换原文件。新增 Core 独占恢复 ticket，绑定会话、generation、source epoch、authority、revision 与 attempt；KDF/IO 不持 Core 锁，目录发布在 Core→Native 锁序下复核。lock/shutdown/revoke/source refresh 撤销旧 ticket，旧 worker 不得关闭后来打开的会话。
