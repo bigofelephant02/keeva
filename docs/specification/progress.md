@@ -2,6 +2,14 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-29：统一搜索/新建/保存动作与原生草稿保存（B-07a）
+
+- 新建 application/ActionRegistry 与类型化 AppCommand；搜索、新建条目和保存的可用状态及执行入口收敛。原生 findRequested/newEntryRequested/saveRequested、对应快捷键、条目工作区保存按钮与 Flutter 新建/保存入口走同一个 registry；业务状态仍归 Rust，不新增业务模型。
+- 修复实际行为差异：原生 saveRequested 过去直接调用 save()，在 editing=true 时返回失败；现在与 ⌘S 一样提交活动条目草稿。Swift 菜单过去在编辑态统一禁用；interfaceState 新增 draftSaveAvailable，只用于宿主菜单可用状态，仍验证 selection、有效可写会话并在源切换/锁定时重置。保存进行中/加载/离开状态禁止重复发起，真正提交仍服从现有 Rust revision/epoch 合同。
+- Flutter 静态分析与全套 251 项测试通过；新增原生保存消息确实提交一次字段编辑/一次磁盘保存、保存前后 draftSaveAvailable 更新，以及只读会话拒绝新建。隔离 Release 构建、部署目标检查、codesign 校验通过（target/b07-actions-build.log）。
+- 实机复制 b06r-visible-icon 为 b07-actions-ui 合成副本，⌘N 进入新建工作区，填写合成标题后检查文件菜单：保存可用，其他受阻操作禁用；点击原生保存后工作区关闭、列表 2→3。KeePassXC CLI 独立解锁并列出恰好一个新增标题及两条原记录；原源库 SHA-256 不变。只证明该切片保存与独立重开，不代替完整字段语义/附件/P0 矩阵。验证应用正常退出、pgrep 确认、注销并移入废纸篓。
+- Riverpod、其余动作和会话/导航/草稿状态迁移仍未完成；B-07 保持未完成。固定顶层进度 **28/37 完成、9/37 未完成**。
+
 ## 2026-10-29：Rust/C 与 Flutter 部署目标一致性（G-02g）
 
 - 上轮 Release 中 FRB C wrapper/dart_api_dl 对象要求 macOS 26.5，而 Xcode 应用声明 12.0。新增 macos_build_environment.py 从项目中读取唯一一致的部署目标，run_macos.py 与 verify_desktop.py 将该目标显式传给 Cargo/Flutter，覆盖本机环境的不同目标值；没有改动固定 SDK 或应用最低系统声明。

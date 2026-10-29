@@ -58,6 +58,7 @@ class MainFlutterWindow: NSWindow, NSToolbarDelegate, NSToolbarItemValidation {
   var canUseCommands: Bool { core?.canUseCommands ?? false }
   var canSearch: Bool { core?.canSearch ?? false }
   var canSaveAs: Bool { core?.canSaveAs ?? false }
+  var canSaveWorkspace: Bool { core?.canSaveWorkspace ?? false }
   var canCreateEntry: Bool { canUseCommands && canSaveAs }
   var hasDirtyEdits: Bool { core?.hasDirtyEdits ?? false }
   var currentPreferences: NativeAppPreferences { core?.currentPreferences ?? NativePreferencesStore().load() }

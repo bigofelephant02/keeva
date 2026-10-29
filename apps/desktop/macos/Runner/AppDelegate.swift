@@ -178,11 +178,14 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
       return (target as? NSMenuItemValidation)?.validateMenuItem(original) ?? true
     }
     if menuItem.action == #selector(lockVault(_:)) { return vaultWindow != nil }
+    if menuItem.action == #selector(saveVault(_:)) {
+      return vaultWindow?.canSaveWorkspace == true ||
+        (vaultWindow?.canUseCommands == true && vaultWindow?.hasDirtyEdits == true && vaultWindow?.canSaveAs == true)
+    }
     guard vaultWindow?.canUseCommands == true else { return false }
     if menuItem.action == #selector(findVault(_:)) { return vaultWindow?.canSearch == true }
     if menuItem.action == #selector(newEntry(_:)) { return vaultWindow?.canCreateEntry == true }
     if menuItem.action == #selector(saveAsVault(_:)) { return vaultWindow?.canSaveAs == true }
-    if menuItem.action == #selector(saveVault(_:)) { return vaultWindow?.hasDirtyEdits == true && vaultWindow?.canSaveAs == true }
     return vaultWindow != nil
   }
 

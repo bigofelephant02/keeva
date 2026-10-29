@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'application/action_registry.dart';
 import 'password_generator.dart';
 import 'history_dialog.dart';
 import 'attachments_dialog.dart';
@@ -280,6 +281,38 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   Timer? workspaceDraftTimer;
   bool workspaceRestoring = false;
   final Map<String, String> revealed = {};
+  late final ActionRegistry commands = ActionRegistry({
+    AppCommand.find: CommandBinding(
+      enabled: () => mounted && token != null && !busy && !editing && !leaving,
+      execute: focusSearch,
+    ),
+    AppCommand.newEntry: CommandBinding(
+      enabled: () =>
+          mounted &&
+          token?['editable'] == true &&
+          !busy &&
+          !editing &&
+          !leaving &&
+          !recycledGroup,
+      execute: openCreateWorkspace,
+    ),
+    AppCommand.save: CommandBinding(
+      enabled: () =>
+          mounted &&
+          token != null &&
+          !busy &&
+          !leaving &&
+          (workspaceOpen ? !workspaceSaving && !workspaceLoading : !editing),
+      execute: () async {
+        if (workspaceOpen) {
+          await saveEntryWorkspace();
+        } else {
+          await save();
+        }
+      },
+    ),
+  });
+
   @override
   void initState() {
     super.initState();
@@ -367,19 +400,14 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         await showHelp();
         return null;
       }
-      if (call.method == 'findRequested') {
-        focusSearch();
-        return null;
-      }
-      if (call.method == 'newEntryRequested') {
-        if (token != null &&
-            token?['editable'] == true &&
-            !busy &&
-            !editing &&
-            !leaving &&
-            !recycledGroup) {
-          unawaited(openCreateWorkspace());
-        }
+      final nativeCommand = switch (call.method) {
+        'findRequested' => AppCommand.find,
+        'newEntryRequested' => AppCommand.newEntry,
+        'saveRequested' => AppCommand.save,
+        _ => null,
+      };
+      if (nativeCommand != null) {
+        await commands.invoke(nativeCommand);
         return null;
       }
       if (call.method == 'toggleSidebarRequested') {
@@ -404,10 +432,6 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       }
       if (call.method == 'saveAsRequested') {
         await saveAs();
-        return null;
-      }
-      if (call.method == 'saveRequested') {
-        await save();
         return null;
       }
       if (call.method == 'openRequested') {
@@ -5546,7 +5570,10 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         );
   @override
   Widget build(BuildContext context) {
-    final interfaceState = '$sourceSelection/${busy || editing || leaving}';
+    final draftSaveAvailable =
+        workspaceOpen && commands.isEnabled(AppCommand.save);
+    final interfaceState =
+        '$sourceSelection/${busy || editing || leaving}/$draftSaveAvailable';
     if (interfaceState != reportedInterfaceState) {
       reportedInterfaceState = interfaceState;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -5556,6 +5583,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
               .invokeMethod<void>('interfaceState', {
                 'selection': sourceSelection,
                 'blocked': busy || editing || leaving,
+                'draftSaveAvailable': draftSaveAvailable,
               })
               .catchError((Object _) {}),
         );
@@ -5578,19 +5606,14 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
             dismissEditor();
           }
         },
-        const SingleActivator(LogicalKeyboardKey.keyF, meta: true): focusSearch,
+        const SingleActivator(LogicalKeyboardKey.keyF, meta: true): () {
+          unawaited(commands.invoke(AppCommand.find));
+        },
         const SingleActivator(LogicalKeyboardKey.comma, meta: true): () {
           unawaited(showPreferences());
         },
         const SingleActivator(LogicalKeyboardKey.keyN, meta: true): () {
-          if (token != null &&
-              token?['editable'] == true &&
-              !busy &&
-              !editing &&
-              !leaving &&
-              !recycledGroup) {
-            unawaited(openCreateWorkspace());
-          }
+          unawaited(commands.invoke(AppCommand.newEntry));
         },
         const SingleActivator(
           LogicalKeyboardKey.keyN,
@@ -5607,11 +5630,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
           unawaited(saveAs());
         },
         const SingleActivator(LogicalKeyboardKey.keyS, meta: true): () {
-          if (workspaceOpen) {
-            unawaited(saveEntryWorkspace());
-          } else if (!editing && !leaving) {
-            unawaited(save());
-          }
+          unawaited(commands.invoke(AppCommand.save));
         },
         const SingleActivator(LogicalKeyboardKey.keyO, meta: true): () {
           if (!busy) unawaited(open());
@@ -5647,7 +5666,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                             case 'open':
                               unawaited(open());
                             case 'save':
-                              unawaited(save());
+                              unawaited(commands.invoke(AppCommand.save));
                             case 'authorize':
                               unawaited(authorize());
                             case 'save-as':
@@ -5752,16 +5771,19 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                       if (unlocked && token?['editable'] == true)
                         TextButton.icon(
                           key: const Key('new-entry'),
-                          onPressed: busy || editing || recycledGroup
-                              ? null
-                              : openCreateWorkspace,
+                          onPressed: commands.isEnabled(AppCommand.newEntry)
+                              ? () => commands.invoke(AppCommand.newEntry)
+                              : null,
                           icon: const Icon(Icons.add),
                           label: const Text('新建条目'),
                         ),
                       if (unlocked && token?['editable'] == true)
                         TextButton.icon(
                           key: const Key('save'),
-                          onPressed: !busy && dirty && !editing ? save : null,
+                          onPressed:
+                              dirty && commands.isEnabled(AppCommand.save)
+                              ? () => commands.invoke(AppCommand.save)
+                              : null,
                           icon: const Icon(Icons.save_outlined),
                           label: const Text('保存'),
                         ),
@@ -5829,8 +5851,9 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                     saving: workspaceSaving,
                                     staged: workspaceStaged,
                                     error: workspaceError,
-                                    onSave: () =>
-                                        unawaited(saveEntryWorkspace()),
+                                    onSave: () => unawaited(
+                                      commands.invoke(AppCommand.save),
+                                    ),
                                     onCancel: () =>
                                         unawaited(closeEntryWorkspace()),
                                     onAddField: (name, protected) {

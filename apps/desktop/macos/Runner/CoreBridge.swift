@@ -43,6 +43,7 @@ class CoreBridge {
     private var discardChoice: (ticket: String, observation: NativeRecoveryRetirementObservation)?
     private var closePending = false
     private var interfaceBlocked = false
+    private var draftSaveAvailable = false
     private var creationKeyfile: (access: NativeFileAccess, capability: FileCapability, name: String, url: URL)?
     private var creatingRequest: NativeNewVaultRequest?
     private struct NewLocation { let url: URL; let access: NativeWriteDirectoryAccess; let capability: WriteDirectoryCapability; let bookmark: DirectoryWriteBookmark }
@@ -381,6 +382,7 @@ class CoreBridge {
         revokeInputs()
         channel?.invokeMethod("clipboardContextChanged", arguments: nil)
         interfaceBlocked = false
+        draftSaveAvailable = false
         detachedRecoveryName = nil; recoveryListing = [:]
         editableToken = nil; activeSession = nil
         displayVaultName = nil
@@ -412,6 +414,7 @@ class CoreBridge {
         revokeInputs()
         channel?.invokeMethod("clipboardContextChanged", arguments: nil)
         interfaceBlocked = false
+        draftSaveAvailable = false
         detachedRecoveryName = nil; recoveryListing = [:]
         editableToken = nil; activeSession = nil
         displayVaultName = nil
@@ -538,6 +541,7 @@ class CoreBridge {
         let fallback = vaultURL?.deletingPathExtension().lastPathComponent ?? ""
         return fallback.isEmpty ? "密码库" : fallback
     }
+    var canSaveWorkspace: Bool { draftSaveAvailable && canSaveAs }
     var canUseCommands: Bool { !interfaceBlocked }
     var canSearch: Bool {
         guard let token = activeSession else { return false }
@@ -1030,7 +1034,9 @@ class CoreBridge {
             result((255 << 24) | (red << 16) | (green << 8) | blue)
         case "interfaceState":
             guard args["selection"] as? String == selectionID, let blocked = args["blocked"] as? Bool else { result(false); return }
-            interfaceBlocked = blocked; result(true)
+            interfaceBlocked = blocked
+            draftSaveAvailable = args["draftSaveAvailable"] as? Bool ?? false
+            result(true)
         case "pointerModifiers":
             result(["meta": lastEntryPointerModifiers.contains(.command),
                     "shift": lastEntryPointerModifiers.contains(.shift)])

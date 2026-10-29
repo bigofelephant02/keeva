@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/main.dart';
 
 class SyntheticCore {
+  Map? reportedInterface;
   bool dirty = false, authorized = false, failEdit = false, failSave = false;
   bool cancelAuthorization = false;
   int recoveryDisposition = 0, recoveryPreparations = 0, recoveryCopies = 0;
@@ -96,6 +97,9 @@ class SyntheticCore {
   Future<Object?> handle(MethodCall call) async {
     final args = (call.arguments as Map?) ?? {};
     switch (call.method) {
+      case 'interfaceState':
+        reportedInterface = args;
+        return true;
       case 'pointerModifiers':
         return {'meta': nativePointerMeta, 'shift': nativePointerShift};
       case 'clipboardContext':
@@ -771,6 +775,55 @@ void main() {
       expect(core.mutations, 0);
     },
   );
+
+  testWidgets('native save command commits the active entry workspace', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    expect(core.reportedInterface?['blocked'], isTrue);
+    expect(core.reportedInterface?['draftSaveAvailable'], isTrue);
+    await tester.enterText(
+      find.byKey(const Key('workspace-Title')),
+      'Revised synthetic title',
+    );
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+          coreChannel.name,
+          StandardMethodCodec().encodeMethodCall(
+            const MethodCall('saveRequested'),
+          ),
+          (_) {},
+        );
+    await tester.pumpAndSettle();
+    expect(core.reportedInterface?['draftSaveAvailable'], isFalse);
+    expect(core.fieldEdits, 1);
+    expect(core.saves, 1);
+    expect(find.byKey(const Key('workspace-save')), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('native new entry command respects read-only session', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..readOnly = true;
+    await prepare(tester, core);
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+          coreChannel.name,
+          StandardMethodCodec().encodeMethodCall(
+            const MethodCall('newEntryRequested'),
+          ),
+          (_) {},
+        );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('workspace-save')), findsNothing);
+    expect(core.creates, 0);
+    expect(core.authorizations, 0);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   Future<void> chooseSaveAs(WidgetTester tester) async {
     await tester.tap(find.byTooltip('密码库操作'));
