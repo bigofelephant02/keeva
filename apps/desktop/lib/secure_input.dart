@@ -60,10 +60,36 @@ Widget _protectedTextField(TextField field, {String? semanticLabel}) {
   );
 }
 
+// The pinned macOS engine does not expose names on its generic text-field
+// proxy. Use our public AppKit input transport for the single search control.
+Widget platformSearchField(TextField field, {ValueChanged<int>? onNavigate}) {
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.macOS) {
+    return Semantics(label: '搜索条目', child: field);
+  }
+  return KeyedSubtree(
+    key: ValueKey(protectedClipboard.revision),
+    child: _SecureInput(
+      key: field.key,
+      field: field,
+      label: '搜索条目',
+      searching: true,
+      onNavigate: onNavigate,
+    ),
+  );
+}
+
 class _SecureInput extends StatefulWidget {
-  const _SecureInput({super.key, required this.field, required this.label});
+  const _SecureInput({
+    super.key,
+    required this.field,
+    required this.label,
+    this.searching = false,
+    this.onNavigate,
+  });
   final TextField field;
   final String label;
+  final bool searching;
+  final ValueChanged<int>? onNavigate;
   @override
   State<_SecureInput> createState() => _SecureInputState();
 }
@@ -102,6 +128,8 @@ class _SecureInputState extends State<_SecureInput> {
     if (!_creating) {
       _creating = true;
       unawaited(_create());
+    } else if (widget.searching && _view != null) {
+      unawaited(_settings());
     }
   }
 
@@ -113,12 +141,16 @@ class _SecureInputState extends State<_SecureInput> {
       final id = platformViewsRegistry.getNextPlatformViewId();
       view = await PlatformViewsService.initAppKitView(
         id: id,
-        viewType: 'dev.keeplune/secure-input',
+        viewType: widget.searching
+            ? 'dev.keeplune/search-input'
+            : 'dev.keeplune/secure-input',
         layoutDirection: Directionality.of(context),
         creationParams: {'context': contextToken, 'label': widget.label},
         creationParamsCodec: const StandardMessageCodec(),
       );
-      final channel = MethodChannel('dev.keeplune/secure-input/$id');
+      final channel = MethodChannel(
+        '${widget.searching ? 'dev.keeplune/search-input' : 'dev.keeplune/secure-input'}/$id',
+      );
       if (!_current) {
         await channel.invokeMethod<void>('dispose');
         await view.dispose();
@@ -130,7 +162,7 @@ class _SecureInputState extends State<_SecureInput> {
       _desiredText = _controller.text;
       await _synchronize();
       if (_current && _problem == null)
-        await _settings(autofocus: widget.field.autofocus);
+        await _settings(autofocus: widget.field.autofocus || _focus.hasFocus);
     } catch (_) {
       if (view != null && _view == null) {
         try {
@@ -139,7 +171,12 @@ class _SecureInputState extends State<_SecureInput> {
           /* Engine may already be closed. */
         }
       }
-      if (_current) setState(() => _problem = '密码输入暂时不可用，请重新打开窗口');
+      if (_current)
+        setState(
+          () => _problem = widget.searching
+              ? '搜索输入暂时不可用，请重新打开窗口'
+              : '密码输入暂时不可用，请重新打开窗口',
+        );
     }
   }
 
@@ -168,6 +205,9 @@ class _SecureInputState extends State<_SecureInput> {
       } else if (_focus.hasFocus) {
         _focus.unfocus();
       }
+    } else if (call.method == 'navigate' && widget.searching) {
+      final delta = call.arguments;
+      if (delta == 1 || delta == -1) widget.onNavigate?.call(delta as int);
     } else if (call.method == 'submitted') {
       if (_syncing) {
         _pendingSubmit = true;
@@ -237,7 +277,12 @@ class _SecureInputState extends State<_SecureInput> {
           _nativeRevision = revision;
       }
     } catch (_) {
-      if (_current) setState(() => _problem = '密码输入暂时不可用，请重新打开窗口');
+      if (_current)
+        setState(
+          () => _problem = widget.searching
+              ? '搜索输入暂时不可用，请重新打开窗口'
+              : '密码输入暂时不可用，请重新打开窗口',
+        );
     } finally {
       _syncing = false;
       final pending = _pendingEdit;
@@ -262,9 +307,16 @@ class _SecureInputState extends State<_SecureInput> {
         'enabled':
             (widget.field.enabled ?? true) && _problem == null && !_revoked,
         'autofocus': autofocus,
+        if (widget.searching)
+          'fontSize': MediaQuery.textScalerOf(context).scale(14),
       });
     } catch (_) {
-      if (_current) setState(() => _problem = '密码输入暂时不可用，请重新打开窗口');
+      if (_current)
+        setState(
+          () => _problem = widget.searching
+              ? '搜索输入暂时不可用，请重新打开窗口'
+              : '密码输入暂时不可用，请重新打开窗口',
+        );
     }
   }
 
@@ -326,6 +378,24 @@ class _SecureInputState extends State<_SecureInput> {
           enabled: (widget.field.enabled ?? true) && !_revoked,
           errorText: _problem,
         );
+    if (widget.searching) {
+      return Focus(
+        focusNode: _focus,
+        canRequestFocus:
+            (widget.field.enabled ?? true) && !_revoked && _problem == null,
+        child: SizedBox(
+          height: MediaQuery.textScalerOf(context).scale(14) + 22,
+          child: _problem != null
+              ? Text(
+                  _problem!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                )
+              : _view == null
+              ? const SizedBox.expand()
+              : _SecureSurface(controller: _view!),
+        ),
+      );
+    }
     return Focus(
       focusNode: _focus,
       canRequestFocus:

@@ -157,7 +157,9 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
     NSApp.activate(ignoringOtherApps: true)
   }
   @objc private func showHelp(_ sender: Any?) { vaultWindow?.requestAction("helpRequested") }
-  @objc private func findVault(_ sender: Any?) { vaultWindow?.requestAction("findRequested") }
+  @objc private func findVault(_ sender: Any?) {
+    if vaultWindow?.focusNativeSearch() != true { vaultWindow?.requestAction("findRequested") }
+  }
   @objc private func newVault(_ sender: Any?) { vaultWindow?.requestAction("newRequested") }
   @objc private func newEntry(_ sender: Any?) { vaultWindow?.requestAction("newEntryRequested") }
   @objc private func recoverDrafts(_ sender: Any?) { vaultWindow?.requestAction("recoveryRequested") }
@@ -182,6 +184,7 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
         if name == "selectAll" { NSApp.sendAction(native, to: editor, from: sender) }
         return
       }
+      if let editor = window.searchInputEditor { NSApp.sendAction(native, to: editor, from: sender); return }
       window.requestEditingCommand(name)
     } else { NSApp.sendAction(native, to: nil, from: sender) }
   }
@@ -193,6 +196,9 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
     if let selector = editingSelector(menuItem.action) {
       if let window = editingWindow as? MainFlutterWindow {
         if window.secureInputEditor != nil { return selector == NSSelectorFromString("selectAll:") }
+        if let editor = window.searchInputEditor {
+          return selector == NSSelectorFromString("selectAll:") || editor.selectedRange().length > 0
+        }
         if selector == NSSelectorFromString("selectAll:"), window.canSearch { return true }
         guard let editor = window.firstResponder as? NSTextView else { return false }
         return selector == NSSelectorFromString("selectAll:") || editor.selectedRange().length > 0

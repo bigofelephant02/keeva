@@ -8,13 +8,15 @@ import 'package:keeplune/protected_clipboard.dart';
 import 'package:keeplune/secure_input.dart';
 
 class InputSlot {
-  InputSlot(this.id);
+  InputSlot(this.id, {this.type = 'dev.keeplune/secure-input'});
+  final String type;
   final int id;
   int revision = 0;
   bool disposed = false;
   final values = <String>[];
+  final settings = <Map>[];
   Completer<Object?>? heldReplace;
-  String get name => 'dev.keeplune/secure-input/$id';
+  String get name => '$type/$id';
 }
 
 class InputHost {
@@ -36,7 +38,10 @@ class InputHost {
     ) async {
       if (call.method == 'create') {
         final args = call.arguments as Map;
-        final slot = InputSlot(args['id'] as int);
+        final slot = InputSlot(
+          args['id'] as int,
+          type: args['viewType'] as String,
+        );
         slots.add(slot);
         final params = args['params'] as Uint8List;
         creationParameters.add(
@@ -53,6 +58,8 @@ class InputHost {
             if (slot.heldReplace != null) return slot.heldReplace!.future;
             return {'revision': slot.revision};
           }
+          if (call.method == 'settings')
+            slot.settings.add(call.arguments as Map);
           if (call.method == 'dispose') slot.disposed = true;
           return null;
         });
@@ -116,6 +123,85 @@ void main() {
   setUp(() {
     protectedClipboard.invalidate();
   });
+
+  testWidgets('native search scales control geometry with text size', (
+    tester,
+  ) async {
+    final host = InputHost()..install();
+    final controller = TextEditingController();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: Scaffold(
+            body: SizedBox(
+              width: 320,
+              child: platformSearchField(TextField(controller: controller)),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(host.slots.single.settings.last['fontSize'], 28);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    controller.dispose();
+    host.uninstall();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets(
+    'Mac search uses a named native control and rejects late edits and navigation',
+    (tester) async {
+      final host = InputHost()..install();
+      final controller = TextEditingController(text: 'initial-query');
+      final focus = FocusNode();
+      final queries = <String>[], moves = <int>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 320,
+              child: platformSearchField(
+                TextField(
+                  controller: controller,
+                  focusNode: focus,
+                  onChanged: queries.add,
+                ),
+                onNavigate: moves.add,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final slot = host.slots.single;
+      expect(slot.type, 'dev.keeplune/search-input');
+      expect(host.creationParameters.single['label'], '搜索条目');
+      expect(find.byType(EditableText), findsNothing);
+      await host.event(slot, 'changed', {'revision': 100, 'value': 'mail'});
+      await tester.pumpAndSettle();
+      expect(controller.text, 'mail');
+      expect(queries, ['mail']);
+      await host.event(slot, 'navigate', 1);
+      await host.event(slot, 'navigate', -1);
+      await host.event(slot, 'navigate', 99);
+      expect(moves, [1, -1]);
+      protectedClipboard.invalidate();
+      await host.event(slot, 'changed', {'revision': 101, 'value': 'late'});
+      await host.event(slot, 'navigate', 1);
+      expect(controller.text, 'mail');
+      expect(moves, [1, -1]);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      expect(slot.disposed, isTrue);
+      controller.dispose();
+      focus.dispose();
+      host.uninstall();
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
 
   testWidgets(
     'concealed Mac inputs use the platform surface and never create editable Flutter semantics',

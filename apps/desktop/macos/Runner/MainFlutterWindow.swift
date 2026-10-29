@@ -9,12 +9,14 @@ private enum VaultToolbarItem {
 
 class MainFlutterWindow: NSWindow, NSToolbarDelegate, NSToolbarItemValidation {
   private var core: CoreBridge?
+  private var searchInputs: NativeSecureInputFactory?
+  var searchInputEditor: NSTextView? { searchInputs?.editor(in: self) }
   private var secureInputs: NativeSecureInputFactory?
   var secureInputEditor: NSTextView? { secureInputs?.editor(in: self) }
   override func accessibilityChildren() -> [Any]? {
     // This SDK does not merge AppKit platform-view accessibility into Flutter's
-    // semantics tree. Publish only our live secure controls through public AX.
-    (super.accessibilityChildren() ?? []) + (secureInputs?.accessibilityFields(in: self) ?? [])
+    // semantics tree. Publish only our live input controls through public AX.
+    (super.accessibilityChildren() ?? []) + (secureInputs?.accessibilityFields(in: self) ?? []) + (searchInputs?.accessibilityFields(in: self) ?? [])
   }
   private var presentationTimer: Timer?
   deinit { presentationTimer?.invalidate() }
@@ -72,6 +74,10 @@ class MainFlutterWindow: NSWindow, NSToolbarDelegate, NSToolbarItemValidation {
   }
   func requestEditingCommand(_ name: String) { core?.requestEditingCommand(name) }
   func requestAction(_ name: String) { core?.requestAction(name) }
+  func focusNativeSearch() -> Bool {
+    guard canUseCommands, canSearch else { return false }
+    return searchInputs?.focusSearch(in: self) ?? false
+  }
   func lockVault() { core?.lockNow() }
   @objc private func toggleSidebar(_ sender: Any?) { requestAction("toggleSidebarRequested") }
   @objc private func newEntry(_ sender: Any?) { requestAction("newEntryRequested") }
@@ -119,6 +125,8 @@ class MainFlutterWindow: NSWindow, NSToolbarDelegate, NSToolbarItemValidation {
     let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
       .subtracting([.capsLock, .numericPad, .function])
     if event.type == .keyDown, modifiers == .command,
+       event.charactersIgnoringModifiers?.lowercased() == "f", focusNativeSearch() { return true }
+    if event.type == .keyDown, modifiers == .command,
        event.charactersIgnoringModifiers?.lowercased() == "l" {
       lockVault()
       return true
@@ -151,7 +159,12 @@ class MainFlutterWindow: NSWindow, NSToolbarDelegate, NSToolbarItemValidation {
     let inputs = NativeSecureInputFactory(messenger: messenger) { [weak self] in self?.core?.inputPrivacyContext }
     secureInputs = inputs
     flutterViewController.registrar(forPlugin: "KeepluneSecureInput").register(inputs, withId: "dev.keeplune/secure-input")
-    core = CoreBridge(messenger: messenger, revokeInputs: { [weak inputs] in inputs?.revokeAll() })
+    let searches = NativeSecureInputFactory(messenger: messenger, searching: true) { [weak self] in self?.core?.inputPrivacyContext }
+    searchInputs = searches
+    flutterViewController.registrar(forPlugin: "KeepluneSearchInput").register(searches, withId: "dev.keeplune/search-input")
+    core = CoreBridge(messenger: messenger, revokeInputs: { [weak inputs, weak searches] in
+      inputs?.revokeAll(); searches?.revokeAll()
+    })
     let nativeToolbar = NSToolbar(identifier: "dev.keeplune.main")
     nativeToolbar.delegate = self
     nativeToolbar.displayMode = .iconOnly

@@ -6086,9 +6086,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                           child: Row(
                                             children: [
                                               Expanded(
-                                                child: Semantics(
-                                                  label: '搜索条目',
-                                                  child: TextField(
+                                                child: platformSearchField(
+                                                  TextField(
                                                     autofillHints: null,
                                                     enableIMEPersonalizedLearning:
                                                         false,
@@ -6117,6 +6116,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                               OutlineInputBorder(),
                                                         ),
                                                   ),
+                                                  onNavigate: moveSelectionBy,
                                                 ),
                                               ),
                                               if (defaultTargetPlatform ==

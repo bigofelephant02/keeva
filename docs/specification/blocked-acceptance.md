@@ -60,14 +60,10 @@ python3 scripts/verify_mac_local_crash.py collect-matrix
 
 ## 2. VoiceOver 实机
 
-尝试：
+此前记录中 VoiceOver 停在 Quickstart，AppleScript 查询阻塞；该历史记录不证明当前仍需要新增系统授权。后续通过 cua_repl 或人工操作 VoiceOver，实际核对朗读与焦点链，不使用 AppleScript 查询替代实机验收，也不把启用成功或 AX 树存在当作朗读通过。
 
-```bash
-open -a VoiceOver
-osascript -e 'tell application "VoiceOver" to get content of last phrase'
-```
+B-06ai 已通过真实 NSSearchField 的 AX 名称“搜索条目”、键盘与锁定撤销；这关闭了原生搜索无名称缺口，但以下 VoiceOver 范围仍未通过：
 
-当前 VoiceOver 停在 Quickstart，AppleScript 查询阻塞；需要在“系统设置 → 隐私与安全性 → 辅助功能/自动化”授权后，人工朗读并记录：
 - 登录/解锁；
 - 条目列表与详情；
 - 编辑工作区错误 live region；

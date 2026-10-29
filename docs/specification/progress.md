@@ -5,6 +5,16 @@
 
 
 
+## 2026-10-30：原生搜索 AX 名称与输入生命周期（B-06ai）
+
+- B-06ab 的 Flutter 语义合并无法解决实际原生文本框无名称。对照固定 3.47.7 的 FlutterTextInputSemanticsObject 源码和实机 AX，选择公开 NSSearchField 适配而不 patch/swizzle engine。Mac 主搜索复用既有 Native 输入生命周期/同步协议，其他平台保持原 TextField；详细实现与主来源见 native-search-acceptance.md。
+- 新 search-input factory/channel 与默认 secure-input 分开，密码仍实际创建 NSSecureTextField。共享既有 command/revision/context 撤销；搜索 Native 与 Dart 都拒绝迟到编辑/导航，锁定清空字段/编辑器并移出公开 AX。禁止搜索历史自动保存；原生 search editor 正确处理菜单全选等，secure editor 的秘密操作限制不变。搜索字号/高度跟随 Flutter text scaler，系统圆角/焦点环可见。
+- 首轮实机已显示命名搜索框，⌘F/筛选/清除/全选删除/Down/⌘L 正常；视觉检查补齐系统圆角和焦点环。随后发现异步焦点转交时立即输入可能丢失，改为 Native window/menu 同步聚焦并选中已有查询；最终 Release 重验立即输入保留、再次 ⌘F 替换已有查询、清除、锁定移除搜索 AX、重新认证查询为空，原生安全密码输入与 Return 正常。没有把初次丢字忽略为通过。
+- 最终 324 项 Flutter 全套与 analyze 通过（target/b06-search-native-{flutter,analyze}-final.log）；输入生命周期 Swift 6 warnings-as-errors smoke 通过（target/b06-native-input-lifecycle.log），新增搜索迟到编辑/导航拒绝与双倍文字配置回归。最终 Release 构建/签名/最低部署目标检查通过（target/b06-search-native-release-final3.log），实际 AX 搜索文本框 Description=搜索条目、identifier=keeplune-search。证据 native-search-evidence.json，运行截图在本轮对话。
+- 没有 Rust/C ABI/保存代码变更，不重复 b399821 的 Foundation 全量；本次对共享 Native 输入实施 Swift 生命周期 smoke、全套 Flutter（含既有安全输入）和实际认证/搜索/锁定检查。此范围不能替代更完整安全审计、VoiceOver 朗读、真实系统文字缩放、深色/高对比/多屏验收。
+- 所有构建只在独立合成容器运行，合成库密文 SHA-256 未改；初始/中间/最终隔离 GUI 及本轮 Release build 均正常退出、确认停止、注销并移入 ~/.Trash 的 b06ai 命名应用包。正式应用/真实密码库未触碰。
+- 固定顶层 **28/37 完成、9/37 未完成**。本次关闭搜索原生 AX 命名缺口；完整 B-06/G-02 仍未通过。
+
 ## 2026-10-30：欢迎页的原生最近密码库入口（B-06ah）
 
 - 实机发现关闭“启动时打开最近库”后，欢迎页没有可访问的最近记录入口；既有 recentMenu 只在主界面布局内。按规格 §1 的紧凑首次欢迎保持创建/打开两个主要按钮，File 菜单补充“打开最近的密码库…”；不向欢迎页叠加第三组按钮。
