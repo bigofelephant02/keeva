@@ -31,7 +31,19 @@ python3 scripts/verify_mac_local_product.py restore
 python3 scripts/verify_mac_local_product.py collect
 ```
 
-正式 harness 仍是隔离验证应用，不是主 Flutter 界面，也不是全面发布准入。**仍缺**：密码+密钥文件等其他凭据、完整格式/未知元数据、真实 Sandbox ENOSPC/精确故障时序与完整 F2 放行。不增加真实用户库覆盖写入路径，不将 A-04/G-02 标为通过。
+四凭据矩阵增量已通过，见 [sandbox-credential-matrix-evidence.json](sandbox-credential-matrix-evidence.json)：密码、密码+XML 密钥文件、仅 XML 密钥文件、空密码+XML 密钥文件均完成独立 select/restore 进程、授权前 EPERM、错误凭据拒绝、草稿恢复保存、重开/撤销重授及退役；KeePassXC 分别重开核对保存值与放弃值未持久化。报告 schema 3 绑定凭据模式，旧结果不能混入。
+
+```bash
+# 对 password / combo / keyfile-only / empty-combo 分别执行以下四步
+python3 scripts/verify_mac_local_product.py prepare --credential-mode combo
+python3 scripts/verify_mac_local_product.py select
+python3 scripts/verify_mac_local_product.py restore
+python3 scripts/verify_mac_local_product.py collect
+# 四种组合完成后，独立客户端验证全部输出
+python3 scripts/verify_mac_local_product.py collect-matrix
+```
+
+正式 harness 仍是隔离验证应用，不是主 Flutter 界面，也不是全面发布准入。**仍缺**：此 Sandbox 矩阵仅一个显式开发 AES KDF 的 KDBX 4.1 fixture，完整格式/未知元数据、真实 Sandbox ENOSPC/精确故障时序与完整 F2 放行仍需验证。不增加真实用户库覆盖写入路径，不将 A-04/G-02 标为通过。
 
 ## 2. VoiceOver 实机
 

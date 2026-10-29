@@ -14,6 +14,7 @@ import plistlib
 import shlex
 import subprocess
 import uuid
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / 'target/mac-local-product'
@@ -26,7 +27,7 @@ def run(args):
     subprocess.run([str(arg) for arg in args], cwd=ROOT, check=True)
 
 
-def prepare():
+def prepare(credential_mode="password"):
     WORK.mkdir(parents=True, exist_ok=True)
     cargo = shlex.split(os.environ.get('KEEPLUNE_CARGO_ARGS', ''))
     run(['cargo', 'build', *cargo, '--locked', '-p', 'vault_native', '--features', 'local-product', '--release', '--target-dir', 'target/local-product'])
@@ -49,9 +50,10 @@ def prepare():
     directory.mkdir(parents=True, mode=0o700)
     (directory/'.synthetic-workspace').write_bytes(b'Keeplune synthetic storage workspace v1\n')
     os.chmod(directory/'.synthetic-workspace', 0o600)
-    run(['cargo', 'run', *cargo, '--locked', '-p', 'vault_kdbx', '--features', 'dev-fixtures', '--example', 'make_fixture', '--', directory/'vault.kdbx'])
+    fixture_args = [] if credential_mode == 'password' else [credential_mode]
+    run(['cargo', 'run', *cargo, '--locked', '-p', 'vault_kdbx', '--features', 'dev-fixtures', '--example', 'make_fixture', '--', directory/'vault.kdbx', *fixture_args])
     os.chmod(directory/'vault.kdbx', 0o600)
-    saved = {'run_id': run_id, 'directory': str(directory), 'source_sha256': hashlib.sha256((directory/'vault.kdbx').read_bytes()).hexdigest()}
+    saved = {'credential_mode': credential_mode, 'run_id': run_id, 'directory': str(directory), 'source_sha256': hashlib.sha256((directory/'vault.kdbx').read_bytes()).hexdigest()}
     STATE.write_text(json.dumps(saved, indent=2)+'\n')
     print(json.dumps({'prepared': True, 'app': str(APP), 'synthetic_directory': str(directory)}))
 
@@ -66,11 +68,12 @@ def state():
     return saved
 
 
-def valid_result(result, phase, run_id):
+def valid_result(result, phase, run_id, credential_mode="password"):
     required = ['private_workspace_opened', 'bookmarks_restored']
     required += (['dirty_draft_written_locked'] if phase == 'select' else
-                 ['wrong_password_rejected', 'cold_draft_restored', 'save_committed', 'independent_native_reopen', 'revoke_regrant', 'recovery_retired'])
-    return (isinstance(result, dict) and result.get('schema_version') == 2
+                 ['wrong_credentials_rejected', 'cold_draft_restored', 'save_committed', 'independent_native_reopen', 'revoke_regrant', 'recovery_retired'])
+    return (isinstance(result, dict) and result.get('schema_version') == 3
+            and result.get('credential_mode') == credential_mode
             and result.get('run_id') == run_id and result.get('phase') == phase
             and result.get('passed') is True and result.get('synthetic_only') is True
             and result.get('outside_write_denied_before_scope') is True
@@ -93,23 +96,75 @@ def collect():
         report = support/(saved['run_id']+'-'+phase+'.json')
         if report.exists():
             results[phase] = json.loads(report.read_text())
-    passed = set(results) == {'select', 'restore'} and all(valid_result(result, phase, saved['run_id']) for phase, result in results.items())
-    evidence = {'status': 'passed' if passed else 'incomplete_or_failed', 'synthetic': True,
+    passed = set(results) == {'select', 'restore'} and all(valid_result(result, phase, saved['run_id'], saved['credential_mode']) for phase, result in results.items())
+    evidence = {'credential_mode': saved['credential_mode'], 'status': 'passed' if passed else 'incomplete_or_failed', 'synthetic': True,
         'signing': 'ad-hoc App Sandbox; not Developer ID or Credential Provider', 'results': results,
         'source_sha256': saved['source_sha256'], 'final_sha256': hashlib.sha256((Path(saved['directory'])/'vault.kdbx').read_bytes()).hexdigest(),
         'limits': ['explicit registry revocation, not OS permission-removal detection', 'no physical power loss, full disk, hostile noncooperating writer or main product GUI acceptance']}
     (WORK/'evidence.json').write_text(json.dumps(evidence, indent=2)+'\n')
+    (WORK/('evidence-' + saved['credential_mode'] + '.json')).write_text(json.dumps(evidence, indent=2)+'\n')
     print(json.dumps(evidence))
     if not passed:
         raise SystemExit(1)
 
 
+def collect_matrix(cli):
+    matrix_path = WORK / 'matrix-evidence.json'
+    matrix_path.write_text(json.dumps({'status': 'incomplete', 'synthetic_only': True}) + '\n')
+    cases = []
+    for mode in ['password', 'combo', 'keyfile-only', 'empty-combo']:
+        evidence = json.loads((WORK / ('evidence-' + mode + '.json')).read_text())
+        results = evidence.get('results', {})
+        run_id = results.get('select', {}).get('run_id', '')
+        if str(uuid.UUID(run_id)) != run_id or set(results) != {'select', 'restore'}:
+            raise SystemExit('Invalid matrix run identity')
+        if evidence.get('credential_mode') != mode or evidence.get('status') != 'passed' or not all(
+                valid_result(result, phase, run_id, mode) for phase, result in results.items()):
+            raise SystemExit('Incomplete Native credential case: ' + mode)
+        root = WORK / 'fixtures' / run_id
+        if root.is_symlink() or (root / '.synthetic-workspace').read_bytes() != b'Keeplune synthetic storage workspace v1\n':
+            raise SystemExit('Unknown matrix fixture')
+        database = root / 'vault.kdbx'
+        before = hashlib.sha256(database.read_bytes()).hexdigest()
+        if before != evidence['final_sha256']:
+            raise SystemExit('Matrix output changed before independent verification')
+        auth = [] if mode == 'password' else ['-k', str(root / 'vault.keyx')]
+        if mode == 'keyfile-only':
+            auth += ['--no-password']
+        secret = b'\n' if mode in ['keyfile-only', 'empty-combo'] else b'fixture-only\n'
+        result = subprocess.run([str(cli), 'export', '-f', 'xml', *auth, str(database)],
+                                input=secret, capture_output=True, timeout=60)
+        if result.returncode:
+            raise SystemExit('Independent client failed: ' + mode)
+        try:
+            model = ET.fromstring(result.stdout)
+            values = [entry.findtext('String[Key="Title"]/Value') for entry in model.findall('Root/Group/Entry')]
+        except ET.ParseError:
+            raise SystemExit('Invalid independent export: ' + mode)
+        if 'synthetic-cold-recovery' not in values or 'synthetic-explicit-discard' in values:
+            raise SystemExit('Independent saved/discarded state mismatch: ' + mode)
+        if hashlib.sha256(database.read_bytes()).hexdigest() != before:
+            raise SystemExit('Independent read modified the database')
+        evidence.update(independent_keepassxc_reopen=True, independent_saved_title_verified=True,
+                        discarded_title_not_persisted=True, independent_read_unchanged=True)
+        cases.append(evidence)
+    matrix = {'status': 'passed', 'synthetic_only': True, 'cases': cases,
+              'limits': ['KDBX 4.1 with explicit development AES KDF fixture only',
+                         'no real Sandbox ENOSPC, crash/power-loss matrix, main Flutter GUI or full F2 release approval']}
+    (WORK / 'matrix-evidence.json').write_text(json.dumps(matrix, indent=2) + '\n')
+    print(json.dumps({'status': 'passed', 'credential_cases': len(cases), 'independent_client': 'KeePassXC'}))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('phase', choices=['prepare', 'select', 'restore', 'collect'])
+    parser.add_argument('phase', choices=['prepare', 'select', 'restore', 'collect', 'collect-matrix'])
+    parser.add_argument('--credential-mode', choices=['password', 'combo', 'keyfile-only', 'empty-combo'], default='password')
+    parser.add_argument('--keepassxc', type=Path, default=Path('/Applications/KeePassXC.app/Contents/MacOS/keepassxc-cli'))
     args = parser.parse_args()
     if args.phase == 'prepare':
-        prepare()
+        prepare(args.credential_mode)
+    elif args.phase == 'collect-matrix':
+        collect_matrix(args.keepassxc)
     elif args.phase == 'collect':
         collect()
     else:
@@ -119,7 +174,7 @@ def main():
         report = reports / (saved['run_id'] + '-' + args.phase + '.json')
         if report.exists():
             raise SystemExit('Report exists; prepare a fresh run')
-        run(['open', '-W', '-n', APP, '--stdout', report, '--stderr', reports / (saved['run_id'] + '-' + args.phase + '.stderr'), '--args', args.phase, saved['directory'], saved['run_id'], saved['source_sha256']])
+        run(['open', '-W', '-n', APP, '--stdout', report, '--stderr', reports / (saved['run_id'] + '-' + args.phase + '.stderr'), '--args', args.phase, saved['directory'], saved['run_id'], saved['source_sha256'], saved['credential_mode']])
 
 
 if __name__ == '__main__':

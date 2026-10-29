@@ -34,7 +34,7 @@ private func title(_ host: UInt64, _ token: KlSessionToken, _ id: String) throws
     guard let object = try JSONSerialization.jsonObject(with: Data(bytes.prefix(length))) as? [String: Any], let value = object["value"] as? String else { throw Failed.invariant(#line) }
     return value
 }
-private func exercise(root: URL, phase: String, pinnedDigest: String, record: (String) -> Void) throws {
+private func exercise(root: URL, phase: String, pinnedDigest: String, credentialMode: String, record: (String) -> Void) throws {
     let workspace = try NativeRecoveryWorkspace.openForCurrentApplication(), file = root.appendingPathComponent("vault.kdbx")
     record("private_workspace_opened")
     let identity = try workspace.sourceIdentity(forVaultAt: file)
@@ -53,13 +53,15 @@ private func exercise(root: URL, phase: String, pinnedDigest: String, record: (S
     defer { _ = kl_host_destroy(host) }
     let source = try NativeReadSourceBinding(host: host, access: reads, capability: read)
     try source.refresh()
-    let password = Data("fixture-only".utf8)
+    let password: Data? = credentialMode == "keyfile-only" ? nil :
+        (credentialMode == "empty-combo" ? Data() : Data("fixture-only".utf8))
+    let keyfile: Data? = credentialMode == "password" ? nil : try writes.withDirectory(write) { _ in
+        let bytes = try Data(contentsOf: root.appendingPathComponent("vault.keyx"))
+        try check(!bytes.isEmpty && bytes.count < 4096)
+        return bytes
+    }
     if phase == "select" {
-        var token = KlSessionToken()
-        let code = password.withUnsafeBytes {
-            kl_local_source_unlock(host, source.source, $0.bindMemory(to: UInt8.self).baseAddress, $0.count, nil, 0, UInt32(KL_CREDENTIAL_PASSWORD), &token)
-        }
-        try check(code == KL_OK)
+        let token = try NativeLocalWriteBinding.unlockSource(host: host, source: source.source, password: password, keyfile: keyfile)
         let binding = try NativeLocalWriteBinding(host: host, token: token, name: "vault.kdbx", sourceID: identity,
             vaultAccess: writes, vault: write, recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
         let fields = try JSONSerialization.data(withJSONObject: [["name":"Title", "value":"synthetic-cold-recovery", "protected":NSNull()]])
@@ -72,16 +74,17 @@ private func exercise(root: URL, phase: String, pinnedDigest: String, record: (S
     }
     do {
         _ = try NativeLocalWriteBinding.restore(host: host, source: source.source, name: "vault.kdbx", sourceID: identity,
-            password: Data("fixture-wrong".utf8), keyfile: nil, vaultAccess: writes, vault: write,
+            password: credentialMode == "keyfile-only" ? nil : Data("fixture-wrong".utf8),
+            keyfile: credentialMode == "keyfile-only" ? Data(repeating: 8, count: 32) : keyfile, vaultAccess: writes, vault: write,
             recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
         throw Failed.invariant(#line)
     } catch let failure as NativeCoreFailure {
         try check(failure.status == UInt32(KL_AUTHENTICATION_FAILED))
     }
     try check(reads.read(read).bytes == before)
-    record("wrong_password_rejected")
+    record("wrong_credentials_rejected")
     let (restored, token) = try NativeLocalWriteBinding.restore(host: host, source: source.source, name: "vault.kdbx", sourceID: identity,
-        password: password, keyfile: nil, vaultAccess: writes, vault: write, recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
+        password: password, keyfile: keyfile, vaultAccess: writes, vault: write, recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
     try check(restored.state().phase == 1 && title(host, token, entry(host, token)) == "synthetic-cold-recovery")
     record("cold_draft_restored")
     try restored.save()
@@ -96,7 +99,7 @@ private func exercise(root: URL, phase: String, pinnedDigest: String, record: (S
     defer { _ = kl_host_destroy(readHost) }
     let reopenedSource = try NativeReadSourceBinding(host: readHost, access: reads, capability: read)
     try reopenedSource.refresh()
-    let reader = try reopenedSource.unlock(password: password)
+    let reader = try reopenedSource.unlock(password: password, keyfile: keyfile)
     try check(title(readHost, reader, entry(readHost, reader)) == "synthetic-cold-recovery")
     record("independent_native_reopen")
     // Actual scope revocation propagates synchronously to the live Core binding.
@@ -124,10 +127,11 @@ private final class Delegate: NSObject, NSApplicationDelegate {
     private var report: URL?
     private var phase = "unknown"
     private var runID: String?
+    private var credentialMode = "password"
     private var probe: (denied: Bool, error: Int32)?
     private var stage = "arguments"
     private func finish(_ passed: Bool, observations: [String] = [], failureLine: Int? = nil, status: UInt32? = nil) {
-        var value: [String: Any] = ["schema_version": 2, "run_id": runID as Any? ?? NSNull(),
+        var value: [String: Any] = ["schema_version": 3, "credential_mode": credentialMode, "run_id": runID as Any? ?? NSNull(),
             "phase":phase, "passed":passed, "synthetic_only":true,
             "outside_write_denied_before_scope": probe.map { $0.denied as Any } ?? NSNull(),
             "negative_probe_errno": probe.map { Int($0.error) as Any } ?? NSNull(),
@@ -148,8 +152,9 @@ private final class Delegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         do {
             let arguments = CommandLine.arguments
-            try check(arguments.count == 5 && ["select","restore"].contains(arguments[1]) && UUID(uuidString: arguments[3]) != nil && arguments[4].count == 64)
-            phase = arguments[1]; runID = arguments[3]
+            try check(arguments.count == 6 && ["select","restore"].contains(arguments[1]) && UUID(uuidString: arguments[3]) != nil && arguments[4].count == 64)
+            phase = arguments[1]; runID = arguments[3]; credentialMode = arguments[5]
+            try check(["password", "combo", "keyfile-only", "empty-combo"].contains(credentialMode))
             let expected = URL(fileURLWithPath: arguments[2], isDirectory: true).standardizedFileURL
             let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
             report = support.appendingPathComponent(arguments[3] + "-" + phase + ".json")
@@ -176,11 +181,11 @@ private final class Delegate: NSObject, NSApplicationDelegate {
                 try workspace.rememberSelection(.init(sourceID: identity, filename: "vault.kdbx", readBookmark: read,
                     writeDirectoryBookmark: write.storedData(), lastOpened: Date()), replacing: nil)
             }
-            let selectedPhase = phase, original = arguments[4]
+            let selectedPhase = phase, original = arguments[4], selectedMode = credentialMode
             DispatchQueue.global().async {
                 var passed = false, failureLine: Int?, status: UInt32?
                 var observations: [String] = []
-                do { try exercise(root: expected, phase: selectedPhase, pinnedDigest: original) { observations.append($0) }; passed = true }
+                do { try exercise(root: expected, phase: selectedPhase, pinnedDigest: original, credentialMode: selectedMode) { observations.append($0) }; passed = true }
                 catch Failed.invariant(let line) { failureLine = line }
                 catch let failure as NativeCoreFailure { status = failure.status }
                 catch {}

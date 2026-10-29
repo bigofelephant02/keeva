@@ -2,6 +2,15 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-30：正式 Sandbox 四凭据冷恢复矩阵（A-04j）
+
+- 扩展同一正式 Native/Swift 验证工具，prepare 支持 password/combo/keyfile-only/empty-combo，复用现有显式开发 fixture 生成器；XML 密钥文件在所选目录的安全作用域内读取，使用生产 unlockSource/restore/unlock 绑定。nil 密码与 Data() 空密码分别传递，未把测试凭据或低成本 KDF 加入用户应用。
+- 四组各自全新 UUID 合成目录和两个独立进程均通过：授权前 EPERM、写草稿锁定后原密文不变、错误凭据拒绝且保留草稿、正确凭据冷恢复保存、独立 Native host 重开、撤销重授、幂等退役与放弃不改原库。仅密钥文件的负例使用错误密钥，其余负例用错误密码与正确 XML 密钥。schema 3 报告绑定 credential_mode/run/phase，旧报告不能混用。
+- 新 collect-matrix 只读取带 marker 的本轮 UUID fixture，逐一检查 Native 完整证据、输出哈希，再用 KeePassXC 独立重开四个结果；在内存核对持久化值正确、放弃值未入当前条目，确认独立读取未修改密文，不输出/保存 XML、字段或凭据。矩阵开始即将旧状态置 incomplete，失败不能保留旧 passed；成功证据见 sandbox-credential-matrix-evidence.json。
+- 12 项 Python 报告测试通过（target/a04-sandbox-credentials-tests.log），包括模式绑定与失败刷新清除旧通过状态。四模式 Swift 6 warnings-as-errors 编译/签名、实际系统目录授权与冷启动 restore/collect 全部通过（target/a04-sandbox-credentials-<mode>-*.log）；最终 collect-matrix 退出 0，报告四组通过（target/a04-sandbox-credentials-independent.log）。产品 Rust/C/Flutter 未变，不重复此前全量 Foundation/Flutter。
+- 所有阶段 app 均正常退出，确认进程停止、注销并移入废纸篓；合成库、测试密钥和私有恢复数据保留，未读取真实库或修改正式应用。当前 Sandbox 矩阵是单一开发 AES KDF 的 KDBX 4.1，不代表全部格式/算法/未知元数据、真实 ENOSPC 或崩溃故障矩阵通过。
+- 固定顶层仍 **28/37 完成、9/37 未完成**。A-04 剩余 Sandbox ENOSPC/精确故障与完整 F2 发布放行，四凭据正常/冷恢复这一缺口已补齐。
+
 ## 2026-10-30：正式 Native/Swift Sandbox 冷恢复通过（A-04i）
 
 - 复用 local_product_grant_app 的生产 kl_local/NativeReadSourceBinding/NativeLocalWriteBinding/RecoveryWorkspace 路径，修复旧全部标志=passed 的报告，增加实际负向 errno、独立阶段、run/phase/schema 绑定；通过启动 stdout 收集脱敏证据，不从外部读取应用容器。选择阶段不声称冷恢复已完成，restore 必须完整通过全部阶段。
