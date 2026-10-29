@@ -16,7 +16,7 @@ Keeplune 由 Keep 与 lune（月亮）组合而成，中文名「月匣」，寓
 
 macOS本地完整个人试用版实施中，尚未完成。已接入KDBX4.1建库、主密码／密钥文件／组合认证、三栏浏览、条目和分组创建／编辑／移动、回收站、历史查看与恢复、附件添加／删除／导出、主密码／密钥文件修改、最近打开、包含分组路径的全库搜索／⌘F、密码生成、按需显示和复制，以及手动保存／加密草稿恢复／关闭确认。这些功能已有分项Core、独立客户端和组件证据，新增功能的实际GUI完整闭环仍待验收。常规另存与冲突处理、设置和安装包继续开发。详见[实际进度](docs/progress.md)及[完整交付目标](docs/macos-trial-plan.md)。
 
-默认Cargo Native reader保持隔离；Mac产品构建显式链接已验证的正式local-product接口，不含合成开发保存桥。Native主ABI9／可选本地扩展1，Swift、Flutter与Rust分层不变；不把构建或组件测试当作全部真实应用验收。
+默认Cargo Native reader保持隔离；Mac产品构建显式链接已验证的正式local-product接口，不含合成开发保存桥。Native主ABI10／可选本地扩展1，Swift、Flutter与Rust分层不变；不把构建或组件测试当作全部真实应用验收。
 本阶段保持现有 Flutter／Swift MethodChannel 与独立 Native ABI，不同时迁移 FRB；扩展与更多平台分别验收。KDBX 写入仅对通过对应保真、授权与恢复验证的内容开放。
 
 ## 运行 macOS 预览

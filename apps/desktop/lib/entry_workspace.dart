@@ -70,7 +70,8 @@ class EntryWorkspace extends StatefulWidget {
   final void Function(String name, bool protected) onAddField;
   final EntryTemplate template;
   final Future<void> Function(EntryTemplate) onTemplateSelected;
-  final Future<String?> Function(Map<String, dynamic>) generatePassword;
+  final Future<GeneratedPassword?> Function(Map<String, dynamic>)
+  generatePassword;
   final String groupName;
   final VoidCallback onChooseGroup;
   final bool canUndo;

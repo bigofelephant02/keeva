@@ -3428,7 +3428,9 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     }
   }
 
-  Future<String?> generatePassword(Map<String, dynamic> options) async {
+  Future<GeneratedPassword?> generatePassword(
+    Map<String, dynamic> options,
+  ) async {
     final current = token, started = operation;
     if (current == null) return null;
     final raw = await coreChannel.invokeMethod<String>('generatePassword', {
@@ -3440,14 +3442,18 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     final result = jsonDecode(raw) as Map;
     if (result['epoch'] != current['epoch']) return null;
     final value = result['value'];
+    final entropyBits = result['entropyBits'];
     if (value is! String ||
+        entropyBits is! int ||
+        entropyBits < 0 ||
+        entropyBits > 1000 ||
         value.length > 128 ||
         (options['mode'] == 'phrase'
             ? value.split(' ').length != options['words']
             : value.length != options['length'])) {
       throw PlatformException(code: 'unavailable');
     }
-    return value;
+    return GeneratedPassword(value, entropyBits);
   }
 
   Future<void> editField(String? field, {bool protected = false}) async {

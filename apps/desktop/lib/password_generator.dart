@@ -3,6 +3,12 @@ import 'package:flutter/services.dart';
 
 import 'protected_clipboard.dart';
 
+class GeneratedPassword {
+  const GeneratedPassword(this.value, this.entropyBits);
+  final String value;
+  final int entropyBits;
+}
+
 /// A draft-scoped password preview. Only an explicit use action edits the draft.
 class PasswordGenerator extends StatefulWidget {
   const PasswordGenerator({
@@ -12,7 +18,7 @@ class PasswordGenerator extends StatefulWidget {
     required this.onBusyChanged,
     this.enabled = true,
   });
-  final Future<String?> Function(Map<String, dynamic>) generate;
+  final Future<GeneratedPassword?> Function(Map<String, dynamic>) generate;
   final ValueChanged<String> onGenerated;
   final ValueChanged<bool> onBusyChanged;
   final bool enabled;
@@ -32,7 +38,8 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
   final TextEditingController excludedController = TextEditingController();
   int length = 24, classes = 15, words = 6, request = 0;
   bool excludeSimilar = true, busy = false, phraseMode = false;
-  String? preview, error;
+  GeneratedPassword? preview;
+  String? error;
   bool get validExclusion => excludedController.text.runes.every(
     (rune) => rune >= 0x20 && rune <= 0x7e,
   );
@@ -342,10 +349,21 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
               constraints: const BoxConstraints(maxHeight: 100),
               child: SingleChildScrollView(
                 child: SelectableText(
-                  value,
+                  value.value,
                   key: const Key('generated-preview'),
                   style: const TextStyle(fontFamily: 'monospace'),
                 ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                value.entropyBits < 50
+                    ? '随机性下界：${value.entropyBits} 位。建议增加长度或可选范围；修改后估计不适用。'
+                    : '随机性下界：${value.entropyBits} 位。按当前生成设置估算，修改后不适用。',
+                key: const Key('generated-entropy-hint'),
+                style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
           ],
@@ -374,7 +392,7 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
                 IconButton(
                   key: const Key('copy-generated-password'),
                   tooltip: '复制候选密码',
-                  onPressed: () => protectedClipboard.copy(preview!),
+                  onPressed: () => protectedClipboard.copy(preview!.value),
                   icon: const Icon(Icons.copy_outlined),
                 ),
               FilledButton(
@@ -382,7 +400,7 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
                 onPressed: preview == null || busy || !widget.enabled
                     ? null
                     : () {
-                        final value = preview!;
+                        final value = preview!.value;
                         widget.onGenerated(value);
                         preview = null;
                         closePreview();

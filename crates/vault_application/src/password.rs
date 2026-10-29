@@ -57,9 +57,7 @@ fn phrase_index(entropy: &mut Entropy<'_>) -> Result<usize, CoreError> {
 }
 
 fn generate_phrase(word_count: u32, source: &dyn PasswordEntropy) -> Result<String, CoreError> {
-    if !(6..=12).contains(&word_count) {
-        return Err(CoreError::InvalidArgument);
-    }
+    phrase_entropy_floor(word_count)?;
     let wordlist = words();
     if wordlist.len() != EFF_WORDS {
         return Err(CoreError::Internal);
@@ -79,11 +77,14 @@ fn generate_phrase(word_count: u32, source: &dyn PasswordEntropy) -> Result<Stri
     }
     Ok(std::mem::take(&mut *phrase))
 }
-fn generate(
-    options: PasswordOptions,
-    excluded: &str,
-    source: &dyn PasswordEntropy,
-) -> Result<String, CoreError> {
+pub fn phrase_entropy_floor(word_count: u32) -> Result<u32, CoreError> {
+    if !(6..=12).contains(&word_count) {
+        return Err(CoreError::InvalidArgument);
+    }
+    Ok((f64::from(word_count) * (EFF_WORDS as f64).log2()).floor() as u32)
+}
+
+fn alphabet(options: PasswordOptions, excluded: &str) -> Result<Vec<(u8, u32)>, CoreError> {
     if !(8..=128).contains(&options.length) || options.classes == 0 || options.classes & !15 != 0 {
         return Err(CoreError::InvalidArgument);
     }
@@ -114,6 +115,32 @@ fn generate(
     if available != options.classes {
         return Err(CoreError::InvalidArgument);
     }
+    Ok(alphabet)
+}
+
+/// A conservative lower bound for uniform strings conditioned on every
+/// selected class appearing. Fix one position per class, then allow every
+/// remaining position to draw from the whole filtered alphabet.
+pub fn random_entropy_floor(options: PasswordOptions, excluded: &str) -> Result<u32, CoreError> {
+    let alphabet = alphabet(options, excluded)?;
+    let mut class_sizes = [0usize; 4];
+    for (_, class) in &alphabet {
+        class_sizes[class.trailing_zeros() as usize] += 1;
+    }
+    let selected = class_sizes.iter().filter(|size| **size > 0);
+    let class_count = selected.clone().count();
+    let bits = f64::from(options.length - class_count as u32) * (alphabet.len() as f64).log2()
+        + selected.map(|size| (*size as f64).log2()).sum::<f64>();
+    // Leave a tiny margin so floating-point rounding never raises the claim.
+    Ok((bits - 1e-9).max(0.0).floor() as u32)
+}
+
+fn generate(
+    options: PasswordOptions,
+    excluded: &str,
+    source: &dyn PasswordEntropy,
+) -> Result<String, CoreError> {
+    let alphabet = alphabet(options, excluded)?;
     let mut entropy = Entropy {
         source,
         buffer: Zeroizing::new([0; 64]),
@@ -361,6 +388,27 @@ mod tests {
         };
         assert!(generate_phrase(6, &rejection).is_err());
         assert_eq!(rejection.calls.load(Ordering::SeqCst), 65536);
+    }
+    #[test]
+    fn entropy_hint_uses_filtered_alphabet_and_word_count() {
+        assert_eq!(phrase_entropy_floor(6), Ok(77));
+        assert_eq!(phrase_entropy_floor(12), Ok(155));
+        assert!(phrase_entropy_floor(5).is_err());
+        let digits = PasswordOptions {
+            length: 8,
+            classes: 4,
+            exclude_similar: false,
+        };
+        assert_eq!(random_entropy_floor(digits, "01234567"), Ok(7));
+        assert_eq!(random_entropy_floor(digits, "012345678"), Ok(0));
+        assert!(random_entropy_floor(digits, "0123456789").is_err());
+        let longer = PasswordOptions {
+            length: 24,
+            ..digits
+        };
+        assert!(
+            random_entropy_floor(longer, "").unwrap() > random_entropy_floor(digits, "").unwrap()
+        );
     }
     struct Constant {
         calls: AtomicUsize,

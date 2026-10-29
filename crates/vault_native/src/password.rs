@@ -1,5 +1,6 @@
 use super::*;
-use vault_application::password::PasswordEntropy;
+use vault_application::password::{PasswordEntropy, phrase_entropy_floor, random_entropy_floor};
+
 struct SystemEntropy;
 impl PasswordEntropy for SystemEntropy {
     fn fill(&self, bytes: &mut [u8]) -> Result<(), CoreError> {
@@ -59,22 +60,30 @@ pub unsafe extern "C" fn kl_password_generate_ex(
             }
             let excluded = std::str::from_utf8(bytes(excluded, excluded_len, 96)?)
                 .map_err(|_| Status::InvalidArgument)?;
+            let options = vault_domain::PasswordOptions {
+                length,
+                classes,
+                exclude_similar: exclude_similar == 1,
+            };
+            let entropy_bits = random_entropy_floor(options, excluded).map_err(Status::from)?;
             let value = host(owner)?
                 .generate_password_excluding(
                     SessionToken {
                         handle: token.handle,
                         epoch: token.epoch,
                     },
-                    vault_domain::PasswordOptions {
-                        length,
-                        classes,
-                        exclude_similar: exclude_similar == 1,
-                    },
+                    options,
                     excluded,
                     &SystemEntropy,
                 )
                 .map_err(Status::from)?;
-            serde_json::to_vec(&value).map_err(|_| Status::Internal)
+            serde_json::to_vec(&serde_json::json!({
+                "epoch": value.epoch,
+                "revision": value.revision,
+                "value": value.value,
+                "entropyBits": entropy_bits,
+            }))
+            .map_err(|_| Status::Internal)
         })
     })
 }
@@ -93,6 +102,7 @@ pub unsafe extern "C" fn kl_password_phrase_generate(
 ) -> u32 {
     guard(|| unsafe {
         json_output_limited(buffer, capacity, out_len, 1024, || {
+            let entropy_bits = phrase_entropy_floor(word_count).map_err(Status::from)?;
             let value = host(owner)?
                 .generate_password_phrase(
                     SessionToken {
@@ -103,7 +113,13 @@ pub unsafe extern "C" fn kl_password_phrase_generate(
                     &SystemEntropy,
                 )
                 .map_err(Status::from)?;
-            serde_json::to_vec(&value).map_err(|_| Status::Internal)
+            serde_json::to_vec(&serde_json::json!({
+                "epoch": value.epoch,
+                "revision": value.revision,
+                "value": value.value,
+                "entropyBits": entropy_bits,
+            }))
+            .map_err(|_| Status::Internal)
         })
     })
 }

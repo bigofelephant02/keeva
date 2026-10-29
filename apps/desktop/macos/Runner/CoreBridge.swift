@@ -1033,7 +1033,7 @@ class CoreBridge {
     }
 
     private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
-        guard host != 0, kl_abi_version() == 9 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
+        guard host != 0, kl_abi_version() == 10 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
         let args = call.arguments as? [String: Any] ?? [:]
         switch call.method {
         case "systemAccent":

@@ -60,8 +60,10 @@ func checkGeneratedPasswords(_ host: UInt64, _ token: KlSessionToken) throws {
                 var data = Data(buffer.prefix(length))
                 defer { data.resetBytes(in: 0..<data.count) }
                 let payload = try JSONSerialization.jsonObject(with: data) as? [String:Any]
-                guard let value = payload?["value"] as? String, let epoch = payload?["epoch"] as? UInt64 else { throw CheckFailure(description:"generated schema") }
+                guard let value = payload?["value"] as? String, let epoch = payload?["epoch"] as? UInt64,
+                      let entropyBits = payload?["entropyBits"] as? Int else { throw CheckFailure(description:"generated schema") }
                 try require(epoch == token.epoch && value.utf8.count == Int(count), "generated length and epoch")
+                try require((0...1000).contains(entropyBits), "generated policy entropy estimate")
                 var seen: UInt32 = 0
                 for byte in value.utf8 {
                     let category: UInt32 = (65...90).contains(byte) ? 1 : (97...122).contains(byte) ? 2 : (48...57).contains(byte) ? 4 : 8
@@ -99,10 +101,12 @@ func checkGeneratedPasswords(_ host: UInt64, _ token: KlSessionToken) throws {
         var phraseData = Data(buffer.prefix(length))
         defer { phraseData.resetBytes(in: 0..<phraseData.count) }
         let payload = try JSONSerialization.jsonObject(with: phraseData) as? [String:Any]
-        guard let phrase = payload?["value"] as? String, let epoch = payload?["epoch"] as? UInt64 else {
+        guard let phrase = payload?["value"] as? String, let epoch = payload?["epoch"] as? UInt64,
+              let entropyBits = payload?["entropyBits"] as? Int else {
             throw CheckFailure(description: "passphrase schema")
         }
         try require(epoch == token.epoch && phrase.split(separator: " ").count == Int(count), "passphrase count and epoch")
+        try require(entropyBits == (count == 6 ? 77 : 155), "passphrase entropy estimate")
         try require(phrase.utf8.allSatisfy { (97...122).contains($0) || $0 == 45 || $0 == 32 }, "passphrase alphabet")
     }
     for count: UInt32 in [0, 5, 13] {
@@ -124,7 +128,7 @@ func checkGeneratedPasswords(_ host: UInt64, _ token: KlSessionToken) throws {
 
 func run() throws {
     try require(CommandLine.arguments.count == 4, "expected three synthetic fixture paths")
-    try require(kl_abi_version() == 9, "ABI version mismatch")
+    try require(kl_abi_version() == 10, "ABI version mismatch")
     let encrypted = [UInt8](try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
     var host: UInt64 = 0
     try expect(kl_host_create(&host), Int(KL_OK), "create host")
@@ -370,7 +374,7 @@ func run() throws {
     try require(!empty.resync_required && empty.events.isEmpty, "resume from recovered snapshot cursor")
     // Metadata is caller-owned and must be cleared independently of Rust lock.
     _ = buffer.withUnsafeMutableBytes { $0.initializeMemory(as: UInt8.self, repeating: 0) }
-    print("PASS: ABI v9, passphrase and random generator, authenticated vault name, composite unlock, bounded projection and lock/revoke")
+    print("PASS: ABI v10, passphrase and random generator entropy hints, authenticated vault name, composite unlock, bounded projection and lock/revoke")
 }
 
 do { try run() } catch {

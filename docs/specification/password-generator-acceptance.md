@@ -2,11 +2,17 @@
 
 日期：2026-10-27。只使用合成数据；不记录生成结果。
 
+## 2026-10-29 增量：随机性下界提示
+
+- Rust 对随机密码按排除字符后的实际字母表估算保守熵下界：每个选定字符类至少预留一个位置，剩余位置按完整字母表计；对易记短语按 `floor(词数 × log2(7776))` 计算。该提示是生成策略的下界估计，不是对用户修改后文本的强度测量。
+- ABI10 的生成结果增加 `entropyBits`；C header、Swift 桥接和 Native harness 同步。Flutter 只在候选生成后显示下界及“修改后不适用”，低于 50 位时提示增加长度或可选范围；切换模式、关闭候选后清除。候选仍须明确使用才进入草稿。
+- Rust/Flutter/Foundation 验证与合成库隔离 Release 实机结果见 `progress.md`。真实 VoiceOver 与 B-06 总体验收仍未完成。
+
 ## 2026-10-29 增量：易记密码短语
 
 - Rust 固定 EFF 2016 大词表 7,776 词和 SHA-256；每词用系统 CSPRNG 两字节拒绝采样，6–12 词、默认 6。词表结构/唯一性/校验和、采样均匀性、策略失败先于熵读取均有单元测试；来源和边界见 `password-phrase-wordlist.md`。
 - 主 ABI9、Swift 桥接与 Native harness 覆盖短语入口、无效数量、锁定撤销。Flutter 弹层模式切换不复用旧候选，短语先预览、明确使用后只进入草稿；合成库隔离 Release 实机确认模式布局与默认词数。
-- 强度/随机性提示及真实 VoiceOver 验收仍未完成，规格 §8 与 B-06 阶段出口保持未通过。
+- 此时强度/随机性提示及真实 VoiceOver 验收仍未完成；后续随机性提示增量见上节。B-06 阶段出口保持未通过。
 
 ## 2026-10-29 增量：指定排除字符
 
@@ -21,7 +27,7 @@ V1 生成器为 **会话绑定、只读模型、失败关闭** 的实现：
 
 - 生产熵源：`crates/vault_native/src/password.rs` 的 `SystemEntropy` 直接调用 `getrandom::fill`，不使用时间、计数器或 Flutter 随机数。
 - 策略与采样：`crates/vault_application/src/password.rs`。
-- Native 边界：`kl_password_generate` 只返回 `{epoch,revision,value}` 的 JSON，长度 ≤1024 字节；坏句柄/epoch/策略失败时输出长度为零。
+- Native 边界：`kl_password_generate` 返回 `{epoch,revision,value,entropyBits}` 的 JSON，长度 ≤1024 字节；坏句柄/epoch/策略失败时输出长度为零。
 - Flutter 只把结果填入当前草稿的受保护密码输入框，不调用 `edit`/`mutate`/`save`，不写入 KDBX。
 
 结论：F-01 的实现与草稿插入验收通过。剩余限制是未做形式化统计/第三方熵认证；安全性依赖操作系统 CSPRNG。

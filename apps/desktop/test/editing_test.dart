@@ -45,6 +45,7 @@ class SyntheticCore {
   int historyTotal = 2, historyRevision = 0, historyReads = 0;
   Completer<Object?>? historyCompletion;
   int generations = 0;
+  int generatedEntropyBits = 120;
   Map? generationOptions;
   String? editedFields, editedGroup, editedTags;
   List<String> removedAttachments = [];
@@ -430,6 +431,7 @@ class SyntheticCore {
         if (failGeneration) throw PlatformException(code: 'core_255');
         return jsonEncode({
           'epoch': 1,
+          'entropyBits': args['mode'] == 'phrase' ? 77 : generatedEntropyBits,
           'value': args['mode'] == 'phrase'
               ? List.filled(args['words'] as int, 'synthetic').join(' ')
               : List.filled(
@@ -1575,6 +1577,7 @@ void main() {
       );
       expect(fieldBeforeUse.controller!.text, isEmpty);
       expect(find.byKey(const Key('generated-preview')), findsOneWidget);
+      expect(find.textContaining('随机性下界：120 位'), findsOneWidget);
       expect(core.mutations, 0);
       await tester.ensureVisible(
         find.byKey(const Key('use-generated-password')),
@@ -1616,6 +1619,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(core.editedFields, isNull);
       expect(find.byKey(const Key('generated-preview')), findsOneWidget);
+      expect(find.textContaining('随机性下界：120 位'), findsOneWidget);
       await tester.ensureVisible(
         find.byKey(const Key('use-generated-password')),
       );
@@ -1655,6 +1659,7 @@ void main() {
       expect(core.generationOptions!['mode'], 'phrase');
       expect(core.generationOptions!['words'], 6);
       expect(find.byKey(const Key('generated-preview')), findsOneWidget);
+      expect(find.textContaining('随机性下界：77 位'), findsOneWidget);
       expect(
         tester
             .widget<TextField>(find.byKey(const Key('workspace-Password')))
@@ -1666,6 +1671,7 @@ void main() {
       await tester.tap(find.text('随机密码'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('generated-preview')), findsNothing);
+      expect(find.byKey(const Key('generated-entropy-hint')), findsNothing);
       await tester.tap(find.text('易记密码短语'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.byKey(const Key('generate-password')));
@@ -1728,6 +1734,33 @@ void main() {
       expect(core.generationOptions!['excluded'], '09');
     },
   );
+  testWidgets('low entropy hint recommends changing the generation policy', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final core = SyntheticCore()..generatedEntropyBits = 0;
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('new-entry')));
+    await tester.pumpAndSettle();
+    await openGenerator(tester);
+    expect(find.byKey(const Key('generated-entropy-hint')), findsNothing);
+    await tester.ensureVisible(find.byKey(const Key('generate-password')));
+    await tester.tap(find.byKey(const Key('generate-password')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('随机性下界：0 位。建议增加长度'), findsOneWidget);
+    expect(
+      tester
+          .getSemantics(find.byKey(const Key('generated-entropy-hint')))
+          .getSemanticsData()
+          .flagsCollection
+          .isLiveRegion,
+      isTrue,
+    );
+    expect(core.mutations, 0);
+    await tester.tap(find.byKey(const Key('cancel-generated-password')));
+    await tester.pumpAndSettle();
+    handle.dispose();
+  });
   testWidgets(
     'generator failure leaves current password intact and permits retry',
     (tester) async {
@@ -1833,7 +1866,11 @@ void main() {
     await tester.tap(find.byKey(const Key('workspace-cancel')));
     await tester.pumpAndSettle();
     core.generationCompletion!.complete(
-      jsonEncode({'epoch': 1, 'value': List.filled(24, 'G').join()}),
+      jsonEncode({
+        'epoch': 1,
+        'entropyBits': 120,
+        'value': List.filled(24, 'G').join(),
+      }),
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('workspace-Password')), findsNothing);
@@ -1861,7 +1898,11 @@ void main() {
         );
     await tester.pumpAndSettle();
     core.generationCompletion!.complete(
-      jsonEncode({'epoch': 1, 'value': List.filled(24, 'G').join()}),
+      jsonEncode({
+        'epoch': 1,
+        'entropyBits': 120,
+        'value': List.filled(24, 'G').join(),
+      }),
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('workspace-Password')), findsNothing);
@@ -1904,7 +1945,11 @@ void main() {
     expect(find.byKey(const Key('generator-popover')), findsNothing);
     expect(find.byKey(const Key('workspace-save')), findsOneWidget);
     core.generationCompletion!.complete(
-      jsonEncode({'epoch': 1, 'value': List.filled(24, 'G').join()}),
+      jsonEncode({
+        'epoch': 1,
+        'entropyBits': 120,
+        'value': List.filled(24, 'G').join(),
+      }),
     );
     await tester.pumpAndSettle();
     expect(

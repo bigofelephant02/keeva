@@ -76,7 +76,7 @@ The three independent launches and native races passed; see
 ADR 038 introduces product ABI v6 selected-entry metadata, explicit field reads and whole-document unprotected title/username/URL search. The macOS bridge uses the existing source unlock credential flags for keyfile-only/combined unlock, and handles clipboard writes without returning copied values to Dart. Native owns screen/sleep/termination notification and clipboard lifecycle wiring; actual OS behavior still needs separate acceptance. No production file writer is added. The standalone synthetic bridge remains ABI3 and stays out of the app.
 # 正式本地保存接线
 
-LocalWriteBinding.swift使用可选正式本地扩展ABI1（主ABI9兼容），只持Native授权和observer，Core持有dirty／revision／恢复及保存结果。默认reader不链接该扩展，主应用尚未加入此文件；正式静态库通过local-product特性单独构建。不得把foundation/fixture_bridge接入产品。
+LocalWriteBinding.swift使用可选正式本地扩展ABI1（主ABI10兼容），只持Native授权和observer，Core持有dirty／revision／恢复及保存结果。默认reader不链接该扩展，主应用尚未加入此文件；正式静态库通过local-product特性单独构建。不得把foundation/fixture_bridge接入产品。
 
 原库与私有恢复目录都在每次同步调用中借用lease，callbacks不留存；权限拒绝仅latch，完整accessor结束后才撤销。Swift在Native accessor之外处理Core错误，保存后的外层失败保留不确定状态；新授权需先核对已知事务再重绑，不能自动覆盖未知外部内容。完整合同与实际证据见ADR043、docs/macos-native-local-evidence.json；新验证不等同实际App Sandbox／GUI验收。
 
@@ -90,7 +90,7 @@ ADR046：主应用现已编入上述正式模块并链接独立local-product归�
 ADR049：`UpgradeCopyBinding.swift`使用独立copy-product归档的可选copy ABI1，提供明确4.0副本重新认证、create-only保存与确切目标重授权核对，不编入当前主Runner。四认证及24组独立保真见docs/macos-native-copy-evidence.json；真实沙盒和另存UI仍待完成。
 
 
-## Attachment operations (main ABI9 / local extension1)
+## Attachment operations (main ABI10 / local extension1)
 
 Attachment pages return only names, byte counts, session epoch and revision. Add
 lends a selected file's bounded bytes to the formal local mutation; remove uses
@@ -109,7 +109,7 @@ still require the same session, generation, entry and route. Synthetic tests and
 helpers remain outside the product bundle.
 
 
-## Credential changes (main ABI9 / local extension1)
+## Credential changes (main ABI10 / local extension1)
 
 `changeCredentials` borrows the new password/keyfile through the scoped recovery
 accessor and requires the exact observed revision. Rust accepts a new encoding
