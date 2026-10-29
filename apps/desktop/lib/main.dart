@@ -398,126 +398,161 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     _ => null,
   };
 
-  late final ActionRegistry commands = ActionRegistry({
-    AppCommand.editEntry: CommandBinding(
-      enabled: () => canEditEntry && !selectedRecycled,
-      execute: openEntryWorkspace,
-    ),
-    AppCommand.favoriteEntry: CommandBinding(
-      enabled: () => canActOnEntry,
-      execute: () => toggleFavorite(selected!),
-    ),
-    AppCommand.moveEntry: CommandBinding(
-      enabled: () => canEditEntry && !selectedRecycled,
-      execute: () => moveItem(),
-    ),
-    AppCommand.trashEntry: CommandBinding(
-      enabled: () => canEditEntry && !selectedRecycled,
-      execute: () => changeRecycle('trash_entry'),
-    ),
-    AppCommand.restoreEntry: CommandBinding(
-      enabled: () => canEditEntry && selectedRecycled,
-      execute: () => changeRecycle('restore_entry'),
-    ),
-    AppCommand.deleteEntry: CommandBinding(
-      enabled: () => canEditEntry && selectedRecycled,
-      execute: () => changeRecycle('delete_entry'),
-    ),
-    AppCommand.attachments: CommandBinding(
-      enabled: () => canActOnEntry,
-      execute: showAttachments,
-    ),
-    AppCommand.history: CommandBinding(
-      enabled: () => canActOnEntry,
-      execute: showHistory,
-    ),
-    AppCommand.batchMove: CommandBinding(
-      enabled: () => canMutateBatch && !recycledGroup,
-      execute: batchMove,
-    ),
-    AppCommand.batchCopy: CommandBinding(
-      enabled: () => canMutateBatch && !recycledGroup,
-      execute: batchCopy,
-    ),
-    AppCommand.batchTags: CommandBinding(
-      enabled: () => canMutateBatch,
-      execute: batchAddTags,
-    ),
-    AppCommand.batchFavorite: CommandBinding(
-      enabled: () => canActOnBatch && !recycledGroup,
-      execute: () => setBatchFavorites(true),
-    ),
-    AppCommand.batchUnfavorite: CommandBinding(
-      enabled: () => canActOnBatch && !recycledGroup,
-      execute: () => setBatchFavorites(false),
-    ),
-    AppCommand.batchTrash: CommandBinding(
-      enabled: () => canMutateBatch && !recycledGroup,
-      execute: () => batchRecycle('trash_entry'),
-    ),
-    AppCommand.batchRestore: CommandBinding(
-      enabled: () => canMutateBatch && recycledGroup,
-      execute: () => batchRecycle('restore_entry'),
-    ),
-    AppCommand.open: CommandBinding(
-      enabled: () => mounted && !busy && !leaving,
-      execute: () => open(),
-    ),
-    AppCommand.newVault: CommandBinding(
-      enabled: () => mounted && !busy && !editing && !leaving && !creatingVault,
-      execute: newVault,
-    ),
-    AppCommand.saveAs: CommandBinding(
-      enabled: () =>
-          mounted &&
-          token?['editable'] == true &&
-          !busy &&
-          !editing &&
-          !leaving,
-      execute: () => saveAs(),
-    ),
-    AppCommand.settings: CommandBinding(
-      enabled: () =>
-          mounted &&
-          (defaultTargetPlatform == TargetPlatform.macOS ||
-              (!busy && !editing && !leaving)),
-      execute: showPreferences,
-    ),
-    AppCommand.lock: CommandBinding(enabled: () => mounted, execute: lock),
-    AppCommand.toggleSidebar: CommandBinding(
-      enabled: () => mounted && token != null && !busy && !editing && !leaving,
-      execute: toggleSidebar,
-    ),
-    AppCommand.find: CommandBinding(
-      enabled: () => mounted && token != null && !busy && !editing && !leaving,
-      execute: focusSearch,
-    ),
-    AppCommand.newEntry: CommandBinding(
-      enabled: () =>
-          mounted &&
-          token?['editable'] == true &&
-          !busy &&
-          !editing &&
-          !leaving &&
-          !recycledGroup,
-      execute: openCreateWorkspace,
-    ),
-    AppCommand.save: CommandBinding(
-      enabled: () =>
-          mounted &&
-          token != null &&
-          !busy &&
-          !leaving &&
-          (workspaceOpen ? !workspaceSaving && !workspaceLoading : !editing),
-      execute: () async {
-        if (workspaceOpen) {
-          await saveEntryWorkspace();
-        } else {
-          await save();
-        }
-      },
-    ),
-  });
+  late final ActionRegistry commands =
+      ActionRegistry({
+        AppCommand.editEntry: CommandBinding(
+          enabled: () => canEditEntry && !selectedRecycled,
+          execute: openEntryWorkspace,
+        ),
+        AppCommand.favoriteEntry: CommandBinding(
+          enabled: () => canActOnEntry,
+          execute: () => toggleFavorite(selected!),
+        ),
+        AppCommand.moveEntry: CommandBinding(
+          enabled: () => canEditEntry && !selectedRecycled,
+          execute: () => moveItem(),
+        ),
+        AppCommand.trashEntry: CommandBinding(
+          enabled: () => canEditEntry && !selectedRecycled,
+          execute: () => changeRecycle('trash_entry'),
+        ),
+        AppCommand.restoreEntry: CommandBinding(
+          enabled: () => canEditEntry && selectedRecycled,
+          execute: () => changeRecycle('restore_entry'),
+        ),
+        AppCommand.deleteEntry: CommandBinding(
+          enabled: () => canEditEntry && selectedRecycled,
+          execute: () => changeRecycle('delete_entry'),
+        ),
+        AppCommand.attachments: CommandBinding(
+          enabled: () => canActOnEntry,
+          execute: showAttachments,
+        ),
+        AppCommand.history: CommandBinding(
+          enabled: () => canActOnEntry,
+          execute: showHistory,
+        ),
+        AppCommand.batchMove: CommandBinding(
+          enabled: () => canMutateBatch && !recycledGroup,
+          execute: batchMove,
+        ),
+        AppCommand.batchCopy: CommandBinding(
+          enabled: () => canMutateBatch && !recycledGroup,
+          execute: batchCopy,
+        ),
+        AppCommand.batchTags: CommandBinding(
+          enabled: () => canMutateBatch,
+          execute: batchAddTags,
+        ),
+        AppCommand.batchFavorite: CommandBinding(
+          enabled: () => canActOnBatch && !recycledGroup,
+          execute: () => setBatchFavorites(true),
+        ),
+        AppCommand.batchUnfavorite: CommandBinding(
+          enabled: () => canActOnBatch && !recycledGroup,
+          execute: () => setBatchFavorites(false),
+        ),
+        AppCommand.batchTrash: CommandBinding(
+          enabled: () => canMutateBatch && !recycledGroup,
+          execute: () => batchRecycle('trash_entry'),
+        ),
+        AppCommand.batchRestore: CommandBinding(
+          enabled: () => canMutateBatch && recycledGroup,
+          execute: () => batchRecycle('restore_entry'),
+        ),
+        AppCommand.open: CommandBinding(
+          enabled: () => mounted && !busy && !leaving,
+          execute: () => open(),
+        ),
+        AppCommand.newVault: CommandBinding(
+          enabled: () =>
+              mounted && !busy && !editing && !leaving && !creatingVault,
+          execute: newVault,
+        ),
+        AppCommand.saveAs: CommandBinding(
+          enabled: () =>
+              mounted &&
+              token?['editable'] == true &&
+              !busy &&
+              !editing &&
+              !leaving,
+          execute: () => saveAs(),
+        ),
+        AppCommand.settings: CommandBinding(
+          enabled: () =>
+              mounted &&
+              (defaultTargetPlatform == TargetPlatform.macOS ||
+                  (!busy && !editing && !leaving)),
+          execute: showPreferences,
+        ),
+        AppCommand.lock: CommandBinding(enabled: () => mounted, execute: lock),
+        AppCommand.toggleSidebar: CommandBinding(
+          enabled: () =>
+              mounted && token != null && !busy && !editing && !leaving,
+          execute: toggleSidebar,
+        ),
+        AppCommand.find: CommandBinding(
+          enabled: () =>
+              mounted && token != null && !busy && !editing && !leaving,
+          execute: focusSearch,
+        ),
+        AppCommand.newEntry: CommandBinding(
+          enabled: () =>
+              mounted &&
+              token?['editable'] == true &&
+              !busy &&
+              !editing &&
+              !leaving &&
+              !recycledGroup,
+          execute: openCreateWorkspace,
+        ),
+        AppCommand.save: CommandBinding(
+          enabled: () =>
+              mounted &&
+              token != null &&
+              !busy &&
+              !leaving &&
+              (workspaceOpen
+                  ? !workspaceSaving && !workspaceLoading
+                  : !editing),
+          execute: () async {
+            if (workspaceOpen) {
+              await saveEntryWorkspace();
+            } else {
+              await save();
+            }
+          },
+        ),
+      })..registerArgument(
+        groupEditorCommand,
+        ArgumentBinding<GroupEditorRequest>(
+          enabled: (request) =>
+              mounted &&
+              !busy &&
+              !editing &&
+              !leaving &&
+              !recycledGroup &&
+              token?['editable'] == true &&
+              (request.id == null ||
+                  groups.any(
+                    (group) =>
+                        group['id'] == request.id &&
+                        group['recycle_bin'] != true,
+                  )) &&
+              (request.parent == null ||
+                  groups.any(
+                    (group) =>
+                        group['id'] == request.parent &&
+                        group['recycle_bin'] != true,
+                  )),
+          execute: (request) => editGroup(
+            group: request.id == null
+                ? null
+                : groups.firstWhere((group) => group['id'] == request.id),
+            parent: request.parent,
+          ),
+        ),
+      );
 
   @override
   void initState() {
@@ -4361,6 +4396,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     await page(0);
   }
 
+  Future<void> dispatchGroupEditor({
+    Map<String, dynamic>? group,
+    String? parent,
+  }) => commands.invokeArgument(
+    groupEditorCommand,
+    GroupEditorRequest(id: group?['id'] as String?, parent: parent),
+  );
+
   Future<void> editGroup({Map<String, dynamic>? group, String? parent}) async {
     if (busy ||
         editing ||
@@ -6372,7 +6415,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                             onSelected: (action) =>
                                                                 action ==
                                                                     'new-child'
-                                                                ? editGroup(
+                                                                ? dispatchGroupEditor(
                                                                     parent:
                                                                         group['id']
                                                                             as String,
@@ -6385,7 +6428,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                                   )
                                                                 : action ==
                                                                       'rename'
-                                                                ? editGroup(
+                                                                ? dispatchGroupEditor(
                                                                     group:
                                                                         group,
                                                                   )
@@ -6401,9 +6444,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                         token?['editable'] ==
                                                                 true &&
                                                             !busy
-                                                        ? () => editGroup(
-                                                            group: group,
-                                                          )
+                                                        ? () =>
+                                                              dispatchGroupEditor(
+                                                                group: group,
+                                                              )
                                                         : null,
                                                   ),
                                                 if (groups.length < groupTotal)
@@ -6425,7 +6469,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                       editing ||
                                                       recycledGroup
                                                   ? null
-                                                  : () => editGroup(),
+                                                  : () => dispatchGroupEditor(),
                                               icon: const Icon(
                                                 Icons
                                                     .create_new_folder_outlined,

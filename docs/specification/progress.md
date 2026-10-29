@@ -2,6 +2,13 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-29：分组编辑接入参数化 ActionRegistry（B-07k）
+
+- ActionRegistry 增加类型化 ArgumentCommand/ArgumentBinding 注册、可用性查询与执行入口；执行时重新检查资格，未注册命令不执行。分组编辑请求仅携带目标 ID/父 ID，执行时解析当前分组，不保留菜单构建时的可变投影对象。
+- 新建分组、子分组、菜单重命名及长按重命名均经该入口；检查 mounted、busy/editing/leaving、可编辑会话、当前回收站状态，以及目标/父分组仍存在且非回收站节点。Rust 保持最终业务校验，原编辑/授权/安全保存流程沿用。
+- 新增两项参数命令测试，覆盖可用性从真变假、目标消失、重新可用、未注册命令与同类型不同键隔离。静态分析无问题，全部 Flutter **277 项通过**，包括实际菜单重命名、新建分组保存/失败重试/冲突回归。日志 /tmp/keeplune-b07-group-analyze-final.log、/tmp/keeplune-b07-group-tests.log。
+- 本轮未改变视觉和 Native 合同，未新增实机或 Release 证据。分组移动/回收和旧字段动作仍待接入，主窗口编排仍有待清理，B-07 不勾选。固定顶层进度 **28/37 完成、9/37 未完成**。
+
 ## 2026-10-29：当前字段快照接入表单 provider（续 B-07j）
 
 - DraftForm 扩展为不可变字段列表及统一 WorkspaceDraft 投影；输入变更、字段增删/排序、模板、历史记录及提交前，将 UI 控制器缓冲发布到当前表单，历史与保存读取 provider 的同一快照。撤销/重做恢复控制器时同步 provider 字段，关闭沿用 clear 一次清空字段与元数据。保留 original/protected/removed/isNew，不改变历史与保存语义。
