@@ -20,13 +20,47 @@ pub unsafe extern "C" fn kl_password_generate(
     capacity: usize,
     out_len: *mut usize,
 ) -> u32 {
+    unsafe {
+        kl_password_generate_ex(
+            owner,
+            token,
+            length,
+            classes,
+            exclude_similar,
+            std::ptr::null(),
+            0,
+            buffer,
+            capacity,
+            out_len,
+        )
+    }
+}
+
+/// # Safety
+/// excluded must be a readable UTF-8 range when nonempty; all other output
+/// ownership and revocation rules match kl_password_generate.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_password_generate_ex(
+    owner: u64,
+    token: KlSessionToken,
+    length: u32,
+    classes: u32,
+    exclude_similar: u32,
+    excluded: *const u8,
+    excluded_len: usize,
+    buffer: *mut u8,
+    capacity: usize,
+    out_len: *mut usize,
+) -> u32 {
     guard(|| unsafe {
         json_output_limited(buffer, capacity, out_len, 1024, || {
             if exclude_similar > 1 {
                 return Err(Status::InvalidArgument);
             }
+            let excluded = std::str::from_utf8(bytes(excluded, excluded_len, 96)?)
+                .map_err(|_| Status::InvalidArgument)?;
             let value = host(owner)?
-                .generate_password(
+                .generate_password_excluding(
                     SessionToken {
                         handle: token.handle,
                         epoch: token.epoch,
@@ -36,6 +70,7 @@ pub unsafe extern "C" fn kl_password_generate(
                         classes,
                         exclude_similar: exclude_similar == 1,
                     },
+                    excluded,
                     &SystemEntropy,
                 )
                 .map_err(Status::from)?;
@@ -65,6 +100,41 @@ mod tests {
                     &mut length
                 ),
                 2
+            );
+            assert_eq!(length, 0);
+            length = 99;
+            assert_eq!(
+                kl_password_generate_ex(
+                    0,
+                    KlSessionToken::default(),
+                    24,
+                    15,
+                    1,
+                    std::ptr::null(),
+                    1,
+                    buffer.as_mut_ptr(),
+                    buffer.len(),
+                    &mut length,
+                ),
+                1
+            );
+            assert_eq!(length, 0);
+            let invalid_utf8 = [0xff];
+            length = 99;
+            assert_eq!(
+                kl_password_generate_ex(
+                    0,
+                    KlSessionToken::default(),
+                    24,
+                    15,
+                    1,
+                    invalid_utf8.as_ptr(),
+                    invalid_utf8.len(),
+                    buffer.as_mut_ptr(),
+                    buffer.len(),
+                    &mut length,
+                ),
+                1
             );
             assert_eq!(length, 0);
             assert!(buffer.iter().all(|b| *b == 0xA5));

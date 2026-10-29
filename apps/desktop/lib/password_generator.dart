@@ -29,9 +29,13 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
   final FocusNode triggerFocus = FocusNode(
     debugLabel: 'password generator trigger',
   );
+  final TextEditingController excludedController = TextEditingController();
   int length = 24, classes = 15, request = 0;
   bool excludeSimilar = true, busy = false;
   String? preview, error;
+  bool get validExclusion => excludedController.text.runes.every(
+    (rune) => rune >= 0x20 && rune <= 0x7e,
+  );
 
   @override
   void didUpdateWidget(covariant PasswordGenerator oldWidget) {
@@ -46,6 +50,7 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
     preview = null;
     popoverFocus.dispose();
     triggerFocus.dispose();
+    excludedController.dispose();
     super.dispose();
   }
 
@@ -73,7 +78,7 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
   }
 
   Future<void> generatePreview() async {
-    if (busy || classes == 0 || !widget.enabled) return;
+    if (busy || classes == 0 || !validExclusion || !widget.enabled) return;
     final current = ++request;
     setState(() {
       busy = true;
@@ -86,6 +91,7 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
         'length': length,
         'classes': classes,
         'excludeSimilar': excludeSimilar,
+        'excluded': excludedController.text,
       });
       if (!mounted ||
           current != request ||
@@ -94,6 +100,14 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
         return;
       }
       if (value != null) setState(() => preview = value);
+    } on PlatformException catch (failure) {
+      if (mounted && current == request && portal.isShowing) {
+        setState(
+          () => error = failure.code == 'core_1'
+              ? '排除字符后没有可用的字符，请调整选项'
+              : '暂时无法生成密码，请重试',
+        );
+      }
     } catch (_) {
       if (mounted && current == request && portal.isShowing) {
         setState(() => error = '暂时无法生成密码，请重试');
@@ -251,7 +265,27 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
                     preview = null;
                   }),
           ),
+          Semantics(
+            label: '排除指定字符',
+            textField: true,
+            child: TextField(
+              key: const Key('generator-excluded'),
+              controller: excludedController,
+              maxLength: 96,
+              enabled: !busy && widget.enabled,
+              decoration: const InputDecoration(
+                labelText: '排除指定字符',
+                hintText: '例如 @#%',
+                counterText: '',
+              ),
+              onChanged: (_) => setState(() {
+                preview = null;
+                error = null;
+              }),
+            ),
+          ),
           if (classes == 0) const Text('请至少选择一种字符类型'),
+          if (!validExclusion) const Text('请使用英文键盘字符'),
           if (error != null)
             Text(
               error!,
@@ -284,7 +318,8 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
               ),
               TextButton.icon(
                 key: const Key('generate-password'),
-                onPressed: busy || !widget.enabled || classes == 0
+                onPressed:
+                    busy || !widget.enabled || classes == 0 || !validExclusion
                     ? null
                     : generatePreview,
                 icon: const Icon(Icons.refresh),

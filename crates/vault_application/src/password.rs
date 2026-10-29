@@ -31,11 +31,19 @@ fn index(byte: u8, count: usize) -> Option<usize> {
     let byte = usize::from(byte);
     (byte < 256 - 256 % count).then_some(byte % count)
 }
-fn generate(options: PasswordOptions, source: &dyn PasswordEntropy) -> Result<String, CoreError> {
+fn generate(
+    options: PasswordOptions,
+    excluded: &str,
+    source: &dyn PasswordEntropy,
+) -> Result<String, CoreError> {
     if !(8..=128).contains(&options.length) || options.classes == 0 || options.classes & !15 != 0 {
         return Err(CoreError::InvalidArgument);
     }
+    if excluded.len() > 96 || !excluded.bytes().all(|byte| (0x20..=0x7e).contains(&byte)) {
+        return Err(CoreError::InvalidArgument);
+    }
     let mut alphabet = Vec::with_capacity(96);
+    let mut available = 0;
     for (class, bytes) in [
         (1, b"ABCDEFGHIJKLMNOPQRSTUVWXYZ".as_slice()),
         (2, b"abcdefghijklmnopqrstuvwxyz".as_slice()),
@@ -46,11 +54,17 @@ fn generate(options: PasswordOptions, source: &dyn PasswordEntropy) -> Result<St
             continue;
         }
         for &byte in bytes {
-            if options.exclude_similar && b"IlOo01".contains(&byte) {
+            if (options.exclude_similar && b"IlOo01".contains(&byte))
+                || excluded.as_bytes().contains(&byte)
+            {
                 continue;
             }
             alphabet.push((byte, class));
+            available |= class;
         }
+    }
+    if available != options.classes {
+        return Err(CoreError::InvalidArgument);
     }
     let mut entropy = Entropy {
         source,
@@ -85,11 +99,21 @@ impl CoreHost {
         options: PasswordOptions,
         entropy: &dyn PasswordEntropy,
     ) -> Result<FieldValue, CoreError> {
+        self.generate_password_excluding(token, options, "", entropy)
+    }
+
+    pub fn generate_password_excluding(
+        &self,
+        token: SessionToken,
+        options: PasswordOptions,
+        excluded: &str,
+        entropy: &dyn PasswordEntropy,
+    ) -> Result<FieldValue, CoreError> {
         self.query_document(token, |_, revision| {
             Ok(FieldValue {
                 epoch: token.epoch,
                 revision,
-                value: generate(options, entropy)?,
+                value: generate(options, excluded, entropy)?,
             })
         })
     }
@@ -165,6 +189,7 @@ mod tests {
                             classes,
                             exclude_similar,
                         },
+                        "",
                         &entropy,
                     )
                     .unwrap();
@@ -193,6 +218,25 @@ mod tests {
                 }
             }
         }
+    }
+    #[test]
+    fn specified_exclusions_filter_without_biasing_or_leaking_invalid_policies() {
+        let entropy = Random(Mutex::new(0x19d28a347));
+        let mut value = generate(options(15), "Zz9@", &entropy).unwrap();
+        assert_eq!(value.len(), 24);
+        assert!(value.bytes().all(|byte| !b"Zz9@".contains(&byte)));
+        value.zeroize();
+
+        let entropy = Constant {
+            calls: AtomicUsize::new(0),
+            value: 0,
+            fail: false,
+        };
+        let too_long = "x".repeat(97);
+        for excluded in ["0123456789", "é", "\n", too_long.as_str()] {
+            assert!(generate(options(4), excluded, &entropy).is_err());
+        }
+        assert_eq!(entropy.calls.load(Ordering::SeqCst), 0);
     }
     struct Constant {
         calls: AtomicUsize,
@@ -224,27 +268,28 @@ mod tests {
                         classes,
                         exclude_similar: false
                     },
+                    "",
                     &entropy
                 )
                 .is_err()
             );
         }
         assert_eq!(entropy.calls.load(Ordering::SeqCst), 0);
-        assert!(generate(options(1), &entropy).is_err());
+        assert!(generate(options(1), "", &entropy).is_err());
         assert_eq!(entropy.calls.load(Ordering::SeqCst), 65536);
         let incomplete = Constant {
             calls: AtomicUsize::new(0),
             value: 0,
             fail: false,
         };
-        assert!(generate(options(15), &incomplete).is_err());
+        assert!(generate(options(15), "", &incomplete).is_err());
         assert!(incomplete.calls.load(Ordering::SeqCst) <= 65536);
         let failed = Constant {
             calls: AtomicUsize::new(0),
             value: 0,
             fail: true,
         };
-        assert!(generate(options(15), &failed).is_err());
+        assert!(generate(options(15), "", &failed).is_err());
         assert_eq!(failed.calls.load(Ordering::SeqCst), 64);
     }
     struct Blocking {

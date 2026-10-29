@@ -41,6 +41,7 @@ class SyntheticCore {
 
   bool failMutation = false;
   bool failGeneration = false;
+  bool invalidGeneration = false;
   int historyTotal = 2, historyRevision = 0, historyReads = 0;
   Completer<Object?>? historyCompletion;
   int generations = 0;
@@ -425,6 +426,7 @@ class SyntheticCore {
         generations++;
         generationOptions = args;
         if (generationCompletion != null) return generationCompletion!.future;
+        if (invalidGeneration) throw PlatformException(code: 'core_1');
         if (failGeneration) throw PlatformException(code: 'core_255');
         return jsonEncode({
           'epoch': 1,
@@ -1657,12 +1659,16 @@ void main() {
       );
       dropdown.onChanged!(32);
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('generator-excluded')));
+      await tester.enterText(find.byKey(const Key('generator-excluded')), '09');
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.byKey(const Key('generate-password')));
       await tester.tap(find.byKey(const Key('generate-password')));
       await tester.pumpAndSettle();
       expect(core.generationOptions!['classes'], 4);
       expect(core.generationOptions!['length'], 32);
       expect(core.generationOptions!['excludeSimilar'], isTrue);
+      expect(core.generationOptions!['excluded'], '09');
     },
   );
   testWidgets(
@@ -1700,6 +1706,55 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
     },
   );
+  testWidgets(
+    'generator rejects unsupported exclusion input before Core call',
+    (tester) async {
+      final core = SyntheticCore();
+      await prepare(tester, core);
+      await tester.tap(find.byKey(const Key('new-entry')));
+      await tester.pumpAndSettle();
+      await openGenerator(tester);
+      await tester.ensureVisible(find.byKey(const Key('generator-excluded')));
+      await tester.enterText(find.byKey(const Key('generator-excluded')), 'é');
+      await tester.pumpAndSettle();
+      expect(find.text('请使用英文键盘字符'), findsOneWidget);
+      expect(
+        tester
+            .widget<TextButton>(find.byKey(const Key('generate-password')))
+            .onPressed,
+        isNull,
+      );
+      expect(core.generations, 0);
+      await tester.enterText(find.byKey(const Key('generator-excluded')), '@#');
+      await tester.pumpAndSettle();
+      expect(find.text('请使用英文键盘字符'), findsNothing);
+      expect(
+        tester
+            .widget<TextButton>(find.byKey(const Key('generate-password')))
+            .onPressed,
+        isNotNull,
+      );
+    },
+  );
+  testWidgets('generator explains an exclusion that empties a selected class', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..invalidGeneration = true;
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('new-entry')));
+    await tester.pumpAndSettle();
+    await openGenerator(tester);
+    await tester.ensureVisible(find.byKey(const Key('generator-excluded')));
+    await tester.enterText(
+      find.byKey(const Key('generator-excluded')),
+      '0123456789',
+    );
+    await tester.ensureVisible(find.byKey(const Key('generate-password')));
+    await tester.tap(find.byKey(const Key('generate-password')));
+    await tester.pumpAndSettle();
+    expect(find.text('排除字符后没有可用的字符，请调整选项'), findsOneWidget);
+    expect(core.mutations, 0);
+  });
   testWidgets('cancel during generation cannot fill a closed editor', (
     tester,
   ) async {
@@ -1785,6 +1840,7 @@ void main() {
     await tester.tap(find.byKey(const Key('new-entry')));
     await tester.pumpAndSettle();
     await openGenerator(tester);
+    await tester.ensureVisible(find.byKey(const Key('generate-password')));
     await tester.tap(find.byKey(const Key('generate-password')));
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);

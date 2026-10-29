@@ -1033,7 +1033,7 @@ class CoreBridge {
     }
 
     private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
-        guard host != 0, kl_abi_version() == 7 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
+        guard host != 0, kl_abi_version() == 8 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
         let args = call.arguments as? [String: Any] ?? [:]
         switch call.method {
         case "systemAccent":
@@ -1370,10 +1370,18 @@ class CoreBridge {
         case "generatePassword":
             guard let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
                   let length = args["length"] as? UInt32, let classes = args["classes"] as? UInt32,
-                  let exclude = args["excludeSimilar"] as? Bool else {
+                  let exclude = args["excludeSimilar"] as? Bool,
+                  let excluded = args["excluded"] as? String else {
                 result(FlutterError(code: "invalid", message: "请选择密码长度和字符类型", details: nil)); return
             }
-            work(result) { try self.json(capacity: 1024) { kl_password_generate(self.host, KlSessionToken(handle: handle, epoch: epoch), length, classes, exclude ? 1 : 0, $0, $1, $2) } }
+            let excludedBytes = Array(excluded.utf8)
+            work(result) {
+                try excludedBytes.withUnsafeBufferPointer { input in
+                    try self.json(capacity: 1024) {
+                        kl_password_generate_ex(self.host, KlSessionToken(handle: handle, epoch: epoch), length, classes, exclude ? 1 : 0, input.baseAddress, input.count, $0, $1, $2)
+                    }
+                }
+            }
         case "changeCredentials":
             guard let local, let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
                   local.acceptsSession(handle: handle, epoch: epoch), attachmentSessionIsCurrent(handle, epoch),

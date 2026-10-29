@@ -73,6 +73,25 @@ func checkGeneratedPasswords(_ host: UInt64, _ token: KlSessionToken) throws {
             }
         }
     }
+    let excluded = Array("@#0Z".utf8)
+    try excluded.withUnsafeBufferPointer { input in
+        try expect(buffer.withUnsafeMutableBufferPointer {
+            kl_password_generate_ex(host, token, 24, 15, 0, input.baseAddress, input.count, $0.baseAddress, $0.count, &length)
+        }, Int(KL_OK), "generate password with excluded characters")
+    }
+    var filtered = Data(buffer.prefix(length))
+    defer { filtered.resetBytes(in: 0..<filtered.count) }
+    let filteredPayload = try JSONSerialization.jsonObject(with: filtered) as? [String:Any]
+    guard let filteredValue = filteredPayload?["value"] as? String else { throw CheckFailure(description:"filtered generator schema") }
+    try require(filteredValue.utf8.count == 24 && filteredValue.utf8.allSatisfy { !excluded.contains($0) }, "excluded characters absent")
+    let noDigits = Array("0123456789".utf8)
+    length = 99
+    try noDigits.withUnsafeBufferPointer { input in
+        try expect(buffer.withUnsafeMutableBufferPointer {
+            kl_password_generate_ex(host, token, 24, 4, 0, input.baseAddress, input.count, $0.baseAddress, $0.count, &length)
+        }, Int(KL_INVALID_ARGUMENT), "generator rejects emptied class")
+    }
+    try require(length == 0, "filtered generator error clears length")
     for policy: (UInt32,UInt32,UInt32) in [(7,15,1),(129,15,1),(24,0,1),(24,16,1),(24,15,2)] {
         length = 99
         try expect(buffer.withUnsafeMutableBufferPointer { kl_password_generate(host, token, policy.0, policy.1, policy.2, $0.baseAddress, $0.count, &length) }, Int(KL_INVALID_ARGUMENT), "generator rejects invalid policy")
@@ -85,7 +104,7 @@ func checkGeneratedPasswords(_ host: UInt64, _ token: KlSessionToken) throws {
 
 func run() throws {
     try require(CommandLine.arguments.count == 4, "expected three synthetic fixture paths")
-    try require(kl_abi_version() == 7, "ABI version mismatch")
+    try require(kl_abi_version() == 8, "ABI version mismatch")
     let encrypted = [UInt8](try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
     var host: UInt64 = 0
     try expect(kl_host_create(&host), Int(KL_OK), "create host")
