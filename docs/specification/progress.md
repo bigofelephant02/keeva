@@ -2,6 +2,13 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-30：File 菜单备份浏览与统一资格（F-03g）
+
+- 核对规格 §6.3 发现 File 菜单缺“浏览密码库备份”，已有入口仅设置。新增原生菜单 selector，并将原 backupListRequested 直接调用改为 AppCommand.backupList；设置与 File 共用既有浏览/校验/恢复工作流。Native 两个备份菜单项及设置按钮同时检查 canSearch/canUseCommands，SettingsModel 执行前也复核，避免在途操作中隐藏设置后请求被忽略。
+- 既有 Widget 备份浏览回归增加重复 native 请求，核对 backupList 只读一次且仅一个对话框。Flutter analyze 无问题、全套 314 项通过（/tmp/keeplune-backup-menu-analyze.log、/tmp/keeplune-backup-menu-tests.log）。仅菜单/动作资格变化，Rust/C/存储未改，不重复 Foundation；上一 F-03f Foundation 全量已通过。
+- 隔离 Release 构建/签名/minimum 检查通过（target/f03-backup-menu-build.log）。CUA：欢迎页两备份项禁用；合成库解锁后两项启用；File“浏览密码库备份…”打开现有备份对话框；对话框在途时两项均禁用。关闭后正常退出，确认进程停止、注销并移入废纸篓；未修改/保存 KDBX，正式用户应用未触碰。未将此菜单切片声称为完整备份恢复、VoiceOver 或发布通过。
+- 顶层仍 **28/37 完成、9/37 未完成**；F-03 余项继续为非敏感导航恢复、自动备份位置选择及辅助功能验收。
+
 ## 2026-10-30：独立手动备份（F-03f）
 
 - 设置与 File 菜单新增规格要求的手动备份入口，共用 AppCommand.manualBackup；只在当前会话有效且无编辑/离开/在途操作时执行。读取实际 dirty 状态，未保存修改先要求保存或放弃；状态读取失败显示错误，不继续。明确成功响应才能提示备份成功，无效响应不清空当前视图。

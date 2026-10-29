@@ -495,6 +495,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 !leaving,
             execute: () => saveAs(),
           ),
+          AppCommand.backupList: CommandBinding(
+            enabled: () => mounted && !busy && !editing && !leaving,
+            execute: showBackupList,
+          ),
           AppCommand.manualBackup: CommandBinding(
             enabled: () =>
                 mounted && token != null && !busy && !editing && !leaving,
@@ -678,7 +682,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         return null;
       }
       if (call.method == 'backupListRequested' && mounted) {
-        await showBackupList();
+        await commands.invoke(AppCommand.backupList);
         return null;
       }
       if (call.method == 'recoveryRequested') {

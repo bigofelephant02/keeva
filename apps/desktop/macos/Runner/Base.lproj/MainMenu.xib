@@ -99,6 +99,11 @@
                                     <action selector="saveVault:" target="Voe-Tx-rLC" id="KFA-00-002" />
                                 </connections>
                             </menuItem>
+                            <menuItem title="浏览密码库备份…" id="KFI-BBK-001">
+                                <connections>
+                                    <action selector="browseVaultBackups:" target="Voe-Tx-rLC" id="KFA-BBK-001" />
+                                </connections>
+                            </menuItem>
                             <menuItem title="手动备份…" id="KFI-MBK-001">
                                 <connections>
                                     <action selector="manualBackup:" target="Voe-Tx-rLC" id="KFA-MBK-001" />

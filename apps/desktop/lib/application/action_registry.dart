@@ -10,6 +10,7 @@ enum AppCommand {
   newVault,
   saveAs,
   manualBackup,
+  backupList,
   settings,
   lock,
   toggleSidebar,

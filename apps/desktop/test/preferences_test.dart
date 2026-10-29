@@ -20,7 +20,7 @@ class PreferencesBackend {
   bool fail = false;
   bool restoreConflict = false;
   String? vaultName;
-  int writes = 0;
+  int writes = 0, backupReads = 0;
   Completer<Object?>? pending;
   Future<Object?> handle(MethodCall call) async {
     switch (call.method) {
@@ -61,6 +61,7 @@ class PreferencesBackend {
           'recovery': 0,
         };
       case 'backupList':
+        backupReads++;
         return jsonEncode([
           {
             'name': 'keeplune-backup-0123456789abcdef-1700000000-a-1.kdbx',
@@ -309,6 +310,10 @@ void main() {
     await setup(tester, backend);
     unawaited(native('backupListRequested'));
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('backup-list-dialog')), findsOneWidget);
+    unawaited(native('backupListRequested'));
+    await tester.pumpAndSettle();
+    expect(backend.backupReads, 1);
     expect(find.byKey(const Key('backup-list-dialog')), findsOneWidget);
     expect(find.textContaining('高风险操作前'), findsOneWidget);
     expect(find.textContaining('每日自动'), findsOneWidget);
