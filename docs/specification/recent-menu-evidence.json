@@ -1,0 +1,18 @@
+{
+  "status": "passed",
+  "synthetic_only": true,
+  "welcome_preserves_two_primary_actions": true,
+  "native_file_recent_menu_enabled_at_welcome": true,
+  "recent_picker_blocks_native_commands": true,
+  "cancel_preserves_welcome": true,
+  "return_selects_first_recent_vault": true,
+  "selection_opens_locked_authentication_without_credentials": true,
+  "represented_url_matches_synthetic_run": "c62e26dc-f702-44ad-a306-98a25e4568be",
+  "ciphertext_unchanged": true,
+  "flutter_tests": 322,
+  "limits": [
+    "single real macOS light compact-window flow",
+    "empty/error/retry and doubled text verified in Widget tests",
+    "not full visual/VoiceOver acceptance"
+  ]
+}

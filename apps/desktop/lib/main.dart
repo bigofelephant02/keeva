@@ -27,6 +27,7 @@ import 'credentials_dialog.dart';
 import 'preferences_dialog.dart';
 import 'help_dialog.dart';
 import 'recovery_picker.dart';
+import 'recent_vault_picker.dart';
 import 'protected_clipboard.dart';
 import 'secure_input.dart';
 import 'entry_workspace.dart';
@@ -481,6 +482,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             enabled: () => mounted && !busy && !leaving,
             execute: () => open(),
           ),
+          AppCommand.openRecent: CommandBinding(
+            enabled: () => mounted && !busy && !editing && !leaving,
+            execute: chooseRecentVault,
+          ),
           AppCommand.newVault: CommandBinding(
             enabled: () =>
                 mounted && !busy && !editing && !leaving && !creatingVault,
@@ -698,6 +703,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         'newEntryRequested' => AppCommand.newEntry,
         'saveRequested' => AppCommand.save,
         'openRequested' => AppCommand.open,
+        'openRecentRequested' => AppCommand.openRecent,
         'newRequested' => AppCommand.newVault,
         'saveAsRequested' => AppCommand.saveAs,
         'settingsRequested' => AppCommand.settings,
@@ -1314,6 +1320,37 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       await loadRecentVaults();
     } on PlatformException catch (e) {
       if (mounted) setState(() => failure(e));
+    }
+  }
+
+  Future<void> chooseRecentVault() async {
+    if (!mounted || busy || editing || leaving) return;
+    final started = operation;
+    RecentVaultChoice? choice;
+    setState(() => busy = true);
+    try {
+      await loadRecentVaults();
+      if (!mounted || started != operation) return;
+      final vaults = [
+        for (final item in recentVaults)
+          (id: item['id'] as String, name: item['name'] as String),
+      ];
+      choice = await showDialog<RecentVaultChoice>(
+        context: context,
+        builder: (context) {
+          editorContext = context;
+          return RecentVaultPicker(vaults: vaults, failed: recentError != null);
+        },
+      );
+    } finally {
+      editorContext = null;
+      if (mounted && started == operation) setState(() => busy = false);
+    }
+    if (!mounted || started != operation || choice == null) return;
+    if (choice.retry) {
+      await chooseRecentVault();
+    } else if (choice.id case final id?) {
+      await open(recentID: id);
     }
   }
 

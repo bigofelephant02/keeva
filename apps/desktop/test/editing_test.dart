@@ -21,7 +21,7 @@ class SyntheticCore {
   bool conflictSave = false, denyDiscardInspection = false, failDiscard = false;
   final List<Map<String, String>> recents = [];
   String? recentID;
-  bool failRecent = false;
+  bool failRecent = false, failRecentRead = false;
   int credentialChanges = 0;
   bool failCredentials = false,
       snapshotUnlocked = true,
@@ -264,6 +264,8 @@ class SyntheticCore {
         dirty = true;
         return {'dirty': true, 'authorized': true};
       case 'recentVaults':
+        if (failRecentRead)
+          throw PlatformException(code: 'file_access', message: '无法读取最近记录');
         return recents;
       case 'clearRecentVaults':
         clearedRecents++;
@@ -756,6 +758,101 @@ Future<void> stageGroup(WidgetTester tester, SyntheticCore core) async {
 }
 
 void main() {
+  Future<void> welcome(WidgetTester tester, SyntheticCore core) async {
+    tester.view.physicalSize = const Size(520, 652);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(coreChannel, core.handle);
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(coreChannel, null),
+    );
+    await tester.pumpWidget(const KeepluneApp());
+    await tester.pumpAndSettle();
+  }
+
+  void requestRecent() {
+    unawaited(
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(
+            coreChannel.name,
+            const StandardMethodCodec().encodeMethodCall(
+              const MethodCall('openRecentRequested'),
+            ),
+            (_) {},
+          ),
+    );
+  }
+
+  testWidgets(
+    'native recent menu opens a locked vault from welcome without credentials',
+    (tester) async {
+      final core = SyntheticCore()
+        ..recents.add({'id': 'recent-native', 'name': 'Personal.kdbx'});
+      await welcome(tester, core);
+      expect(core.opens + core.unlocks, 0);
+      requestRecent();
+      await tester.pumpAndSettle();
+      expect(find.text('最近打开的密码库'), findsOneWidget);
+      expect(core.reportedInterface?['blocked'], isTrue);
+      requestRecent();
+      await tester.pumpAndSettle();
+      expect(find.text('最近打开的密码库'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(core.recentID, 'recent-native');
+      expect(core.opens, 1);
+      expect(core.unlocks, 0);
+      expect(find.byKey(const Key('password')), findsOneWidget);
+    },
+  );
+  testWidgets('cancelling the recent picker keeps the welcome page', (
+    tester,
+  ) async {
+    final core = SyntheticCore()
+      ..recents.add({'id': 'recent-native', 'name': 'Personal.kdbx'});
+    await welcome(tester, core);
+    requestRecent();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(core.opens + core.unlocks, 0);
+    expect(find.text('你的密码，安心收好'), findsOneWidget);
+    expect(core.reportedInterface?['blocked'], isFalse);
+  });
+  testWidgets('recent picker empty state performs no file open', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    await welcome(tester, core);
+    requestRecent();
+    await tester.pumpAndSettle();
+    expect(find.text('尚无最近打开的密码库。'), findsOneWidget);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(core.opens + core.unlocks, 0);
+  });
+  testWidgets(
+    'recent picker can retry unavailable metadata without opening a file',
+    (tester) async {
+      final core = SyntheticCore()..failRecentRead = true;
+      await welcome(tester, core);
+      requestRecent();
+      await tester.pumpAndSettle();
+      expect(find.text('重试'), findsOneWidget);
+      core.failRecentRead = false;
+      core.recents.add({'id': 'retried', 'name': 'Retried.kdbx'});
+      await tester.tap(find.text('重试'));
+      await tester.pumpAndSettle();
+      expect(find.text('Retried.kdbx'), findsOneWidget);
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      expect(core.opens + core.unlocks, 0);
+      expect(tester.takeException(), isNull);
+    },
+  );
   for (final mode in [
     'success',
     'pending',

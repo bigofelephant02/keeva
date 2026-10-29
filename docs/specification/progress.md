@@ -5,6 +5,16 @@
 
 
 
+## 2026-10-30：欢迎页的原生最近密码库入口（B-06ah）
+
+- 实机发现关闭“启动时打开最近库”后，欢迎页没有可访问的最近记录入口；既有 recentMenu 只在主界面布局内。按规格 §1 的紧凑首次欢迎保持创建/打开两个主要按钮，File 菜单补充“打开最近的密码库…”；不向欢迎页叠加第三组按钮。
+- Native 菜单与 Flutter 通过 AppCommand.openRecent / ActionRegistry 统一资格和分发。RecentVaultPicker 仅展示已有最近记录元数据，使用现有 open(recentID) 与 Native 书签/selection 校验；没有主密码传递或自动解锁。元数据加载/选择期间使用已有 busy/interfaceState 禁用原生重复打开及其他操作；取消/在途生命周期撤销不打开文件。空列表、读取失败/重试独立呈现，名称可两行并纵向滚动，首项有键盘焦点。
+- 新增四项主流程 Widget（欢迎页选择到锁定页、取消、空列表、错误重试），同时覆盖重复 Native 请求只出现一个选择器与 Return 打开；新增 520×652、双倍文字、12 个长名称滚动测试。最终 322 项 Flutter 全套通过（target/b06-recent-menu-flutter-final.log），analyze 无问题（target/b06-recent-menu-analyze-final.log）。首轮错误重试测试误用仅影响 openRecent 的失败开关，未模拟 recentVaults 读取失败；改为独立元数据故障替身后全套重跑通过，旧失败日志保留 target/b06-recent-menu-flutter.log，没有放宽产品断言。
+- Release 构建/签名/最低部署目标检查通过（target/b06-recent-menu-release.log）；MainMenu.xib XML 解析通过。没有 Rust、Native 文件授权/保存或主 ABI 修改，不重复 b399821 刚通过的 Foundation 全量；新 Native selector/XIB 与资格以实际 Release 验证。
+- 隔离正常 Release 使用原独立合成容器，在设置关闭启动恢复后正常退出/重启，欢迎页仍是两个主要按钮。实际 File 菜单最近入口启用；打开选择器后打开/创建/最近入口均禁用，取消恢复欢迎页；重开后 Return 选择首项进入对应 c62e26dc 合成库的认证页，密码为空，未解锁。库 SHA-256 与此前已验证输出不变。证据 recent-menu-evidence.json，实际截图在本轮对话。测试中只改变独立容器设置，正式应用未触碰。
+- 隔离 GUI 与本轮 build Release 已正常退出、确认停止、注销并移入 ~/.Trash 下 b06ah 应用包；合成数据/容器保留。此切片没有完成 VoiceOver、真实放大文字/深色/高对比全屏矩阵或 B-06 总验收。
+- 固定顶层 **28/37 完成、9/37 未完成**。本次关闭“欢迎页最近记录不可访问”这个 B-06 子缺口，V1 尚未完成。
+
 ## 2026-10-30：发布前中断后主界面明确恢复与保存（A-04q）
 
 - 新 stage4（BeforePublish）真实 SIGKILL 合成案例在未修复 Release 中复现：取消恢复保留原库/事务；选择恢复并系统授权后，还未执行凭据判断即被残留事务阻断，主窗口仅提示“发现未完成的文件操作，请重新打开并恢复”。这是主界面实际失败，不能用此前 helper 主动预清理的通过代替。

@@ -89,6 +89,11 @@
                                     <action selector="openVault:" target="Voe-Tx-rLC" id="KFA-00-001" />
                                 </connections>
                             </menuItem>
+                            <menuItem title="打开最近的密码库…" id="KFI-V1-RECENT">
+                                <connections>
+                                    <action selector="openRecentVault:" target="Voe-Tx-rLC" id="KFA-V1-RECENT" />
+                                </connections>
+                            </menuItem>
                             <menuItem title="恢复未保存的修改…" id="KFI-00-010A">
                                 <connections>
                                     <action selector="recoverDrafts:" target="Voe-Tx-rLC" id="KFA-00-010A" />
