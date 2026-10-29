@@ -13,6 +13,7 @@ import 'application/window_navigation.dart';
 import 'application/window_session.dart';
 import 'application/draft_history.dart';
 import 'application/draft_form.dart';
+import 'application/draft_submission.dart';
 import 'application/draft_lifecycle.dart';
 import 'application/draft_attachments.dart';
 import 'password_generator.dart';
@@ -3214,49 +3215,34 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       return;
     // Freeze the submitted values before asynchronous validation yields.
     final draft = _snapshotWorkspace();
-    final addedAttachments = List.of(workspaceAddedAttachments);
-    final removedAttachments = List.of(workspaceRemovedAttachments);
-    final creating = workspaceCreating;
-    final revision = detailRevision;
-    final changed = draft.fields
-        .where(
-          (field) =>
-              (field.isNew
-                  ? !field.removed
-                  : field.removed || field.value != field.original) &&
-              !(field.name == 'otp' &&
-                  field.isNew &&
-                  field.value.trim().isEmpty),
-        )
-        .toList();
-    final groupChanged = !creating && draft.group != workspaceInitialGroup;
-    final tagsChanged =
-        !creating && !listEquals(draft.tags, workspaceInitialTags);
-    if (!creating &&
-        !workspaceStaged &&
-        changed.isEmpty &&
-        !groupChanged &&
-        !tagsChanged &&
-        removedAttachments.isEmpty &&
-        addedAttachments.isEmpty) {
+    final submission = DraftSubmission(
+      draft: draft,
+      creating: workspaceCreating,
+      id: id,
+      revision: detailRevision,
+      initialGroup: workspaceInitialGroup,
+      initialTags: workspaceInitialTags,
+      rootGroup:
+          groups
+                  .where(
+                    (group) =>
+                        group['parent'] == null && group['recycle_bin'] != true,
+                  )
+                  .firstOrNull?['id']
+              as String?,
+      attachmentTokens: [
+        for (final attachment in workspaceAddedAttachments)
+          attachment['token'] as String,
+      ],
+      removedAttachments: workspaceRemovedAttachments.toList(),
+    );
+    if (!workspaceStaged && !submission.hasChanges) {
       await closeEntryWorkspace();
       return;
     }
-    if (!workspaceStaged &&
-        draft.fields.any(
-          (field) => !field.removed && utf8.encode(field.value).length > 8192,
-        )) {
-      setState(() => workspaceError = '内容过长，请缩短后重试');
-      return;
-    }
-    if (!workspaceStaged &&
-        draft.fields.any(
-          (field) =>
-              !field.removed &&
-              field.name == 'Title' &&
-              field.value.trim().isEmpty,
-        )) {
-      setState(() => workspaceError = '请输入标题');
+    final validationError = submission.validationError;
+    if (!workspaceStaged && validationError != null) {
+      setState(() => workspaceError = validationError);
       return;
     }
     if (!draftLifecycleController.beginSave(instance)) return;
@@ -3282,84 +3268,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         }
       }
       if (!workspaceStaged) {
-        final rootGroup =
-            groups.firstWhere(
-                  (group) =>
-                      group['parent'] == null && group['recycle_bin'] != true,
-                  orElse: () => <String, dynamic>{'id': null},
-                )['id']
-                as String?;
-        final destination = draft.group ?? rootGroup;
-        final result = creating
-            ? await coreChannel.invokeMapMethod<String, dynamic>(
-                'createEntry',
-                {
-                  ...current,
-                  'attachmentTokens': [
-                    for (final attachment in addedAttachments)
-                      attachment['token'],
-                  ],
-                  'mutation': jsonEncode({
-                    'kind': 'create_entry',
-                    'group': draft.group,
-                    'tags': draft.tags,
-                    'fields': [
-                      for (final field in draft.fields)
-                        if (!field.removed)
-                          {
-                            'name': field.name,
-                            'value': field.value,
-                            'protected': field.name == 'otp'
-                                ? true
-                                : field.protected
-                                ? true
-                                : null,
-                          },
-                    ],
-                  }),
-                },
-              )
-            : changed.isEmpty &&
-                  groupChanged &&
-                  !tagsChanged &&
-                  removedAttachments.isEmpty &&
-                  addedAttachments.isEmpty
-            ? await coreChannel.invokeMapMethod<String, dynamic>('mutate', {
-                ...current,
-                'mutation': jsonEncode({
-                  'kind': 'move_entry',
-                  'id': id,
-                  'group': destination,
-                }),
-              })
-            : await coreChannel.invokeMapMethod<String, dynamic>('edit', {
-                ...current,
-                'id': id,
-                'revision': revision,
-                'attachmentTokens': [
-                  for (final attachment in addedAttachments)
-                    attachment['token'],
-                ],
-                if (groupChanged) 'group': destination,
-                if (tagsChanged) 'tags': jsonEncode(draft.tags),
-                if (removedAttachments.isNotEmpty)
-                  'removeAttachments': removedAttachments.toList(),
-                'fields': jsonEncode([
-                  for (final field in changed)
-                    {
-                      'name': field.name,
-                      'value': field.removed ? '' : field.value,
-                      'protected': field.removed
-                          ? null
-                          : field.name == 'otp'
-                          ? true
-                          : field.isNew
-                          ? field.protected
-                          : null,
-                      if (field.removed) 'remove': true,
-                    },
-                ]),
-              });
+        final mutation = submission.mutation;
+        final result = await coreChannel.invokeMapMethod<String, dynamic>(
+          mutation.method,
+          {...current, ...mutation.arguments},
+        );
         if (!mounted ||
             started != operation ||
             !draftLifecycleController.accepts(instance))
