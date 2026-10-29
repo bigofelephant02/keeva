@@ -576,6 +576,11 @@ class SyntheticCore {
         if (failEdit)
           throw PlatformException(code: 'storage', message: '无法保留修改，请重试');
         if (editCompletion != null) return editCompletion!.future;
+        final tokens =
+            (args['attachmentTokens'] as List?)?.cast<String>() ?? [];
+        expect(tokens.every(stagedAttachmentTokens.contains), isTrue);
+        appliedAttachmentTokens.addAll(tokens);
+        stagedAttachmentTokens.removeWhere(tokens.contains);
         dirty = true;
         return {'dirty': true, 'authorized': true};
       case 'reload':
@@ -4929,6 +4934,78 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  for (final rejectCandidate in [true, false]) {
+    testWidgets(
+      'atomic workspace attachments survive ${rejectCandidate ? 'candidate' : 'disk'} failure',
+      (tester) async {
+        final core = SyntheticCore()
+          ..failEdit = rejectCandidate
+          ..failSave = !rejectCandidate;
+        await prepare(tester, core);
+        await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('workspace-Title')),
+          'Synthetic atomic edit',
+        );
+        FocusManager.instance.primaryFocus?.unfocus();
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(
+          find.byKey(const Key('workspace-attachment-synthetic.bin')),
+        );
+        await tester.tap(
+          find.byKey(const Key('workspace-attachment-synthetic.bin')),
+        );
+        await tester.pumpAndSettle();
+        for (var i = 0; i < 2; i++) {
+          await tester.ensureVisible(
+            find.byKey(const Key('workspace-add-attachment')),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const Key('workspace-add-attachment')));
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.byKey(const Key('workspace-save')));
+        await tester.pumpAndSettle();
+        expect(core.fieldEdits, 1);
+        expect(core.appliedAttachments, 0);
+        expect(core.removedAttachments, ['synthetic.bin']);
+        expect(
+          (jsonDecode(core.editedFields!) as List).single['value'],
+          'Synthetic atomic edit',
+        );
+        expect(
+          find.byKey(const Key('workspace-added-draft.bin')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('workspace-added-draft-2.bin')),
+          findsOneWidget,
+        );
+        expect(
+          core.stagedAttachmentTokens,
+          rejectCandidate ? ['staged-token', 'staged-token-2'] : isEmpty,
+        );
+        expect(
+          core.appliedAttachmentTokens,
+          rejectCandidate ? isEmpty : ['staged-token', 'staged-token-2'],
+        );
+        core.failEdit = false;
+        core.failSave = false;
+        await tester.tap(find.byKey(const Key('workspace-save')));
+        await tester.pumpAndSettle();
+        expect(core.fieldEdits, rejectCandidate ? 2 : 1);
+        expect(core.saves, rejectCandidate ? 1 : 2);
+        expect(core.appliedAttachmentTokens, [
+          'staged-token',
+          'staged-token-2',
+        ]);
+        expect(core.stagedAttachmentTokens, isEmpty);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
+
   testWidgets('workspace stages a new attachment and applies it on save', (
     tester,
   ) async {
@@ -4945,7 +5022,8 @@ void main() {
     expect(find.byKey(const Key('workspace-added-draft.bin')), findsOneWidget);
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
-    expect(core.appliedAttachments, 1);
+    expect(core.appliedAttachments, 0);
+    expect(core.fieldEdits, 1);
     expect(core.stagedAttachmentTokens, isEmpty);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -5004,7 +5082,8 @@ void main() {
 
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
-    expect(core.appliedAttachments, 1);
+    expect(core.appliedAttachments, 0);
+    expect(core.fieldEdits, 1);
     expect(core.appliedAttachmentTokens, ['staged-token-2']);
     expect(core.stagedAttachmentTokens, isEmpty);
     await tester.pumpWidget(const SizedBox.shrink());

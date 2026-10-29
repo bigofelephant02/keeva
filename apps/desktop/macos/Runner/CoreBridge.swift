@@ -948,20 +948,6 @@ class CoreBridge {
         }
     }
 
-    private func applyStagedAttachment(_ args: [String: Any], _ result: @escaping FlutterResult) {
-        guard let local, let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
-              local.acceptsSession(handle: handle, epoch: epoch), attachmentSessionIsCurrent(handle, epoch),
-              let id = args["id"] as? String, let revision = args["revision"] as? UInt64,
-              let token = args["token"] as? String, let staged = stagedAttachments[token] else {
-            result(FlutterError(code: "authorization", message: "请重新打开编辑器后重试", details: nil)); return
-        }
-        work(result) {
-            try local.addAttachment(entry: id, name: staged.name, data: staged.data, revision: revision)
-            self.stagedAttachments.removeValue(forKey: token)
-            return self.editingState(try local.state())
-        }
-    }
-
     private func addAttachment(_ args: [String: Any], _ result: @escaping FlutterResult) {
         guard let local, let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
               local.acceptsSession(handle: handle, epoch: epoch), attachmentSessionIsCurrent(handle, epoch), let id = args["id"] as? String,
@@ -1428,7 +1414,6 @@ class CoreBridge {
                 return self.editingState(try local.state())
             }
         case "stageAttachment": stageAttachment(result)
-        case "applyStagedAttachment": applyStagedAttachment(args, result)
         case "discardStagedAttachment":
             guard let token = args["token"] as? String, !token.isEmpty else {
                 result(FlutterError(code: "invalid", message: "附件暂存标识无效", details: nil)); return
@@ -1461,6 +1446,28 @@ class CoreBridge {
             guard removals.count <= 1024,
                   removals.allSatisfy({ !$0.isEmpty && $0.utf8.count <= 255 }) else {
                 result(FlutterError(code: "invalid", message: "附件名称无效", details: nil)); return
+            }
+            if let tokens = args["attachmentTokens"] as? [String] {
+                guard let revision = args["revision"] as? UInt64,
+                      attachmentSessionIsCurrent(handle, epoch), tokens.count <= 8,
+                      Set(tokens).count == tokens.count, tokens.allSatisfy({ stagedAttachments[$0] != nil }) else {
+                    result(FlutterError(code: "authorization", message: "附件选择已失效，请重新打开编辑器", details: nil)); return
+                }
+                let attachments = tokens.compactMap { token in stagedAttachments[token].map { NativeNewAttachment(name: $0.name, data: $0.data) } }
+                work(result, publish: { payload in
+                    for token in tokens { self.stagedAttachments.removeValue(forKey: token) }
+                    return payload
+                }) {
+                    let input = Data(fields.utf8)
+                    try NativeFieldInputLimits.validate(input)
+                    var edit: [String:Any] = ["id":entry, "revision":revision,
+                        "fields":try JSONSerialization.jsonObject(with:input), "remove_attachments":removals]
+                    if let group { edit["group"] = group }
+                    if let tags { edit["tags"] = try JSONSerialization.jsonObject(with:Data(tags.utf8)) }
+                    try local.editEntry(JSONSerialization.data(withJSONObject:edit), attachments:attachments)
+                    return self.editingState(try local.state())
+                }
+                return
             }
             work(result) {
                 let input = Data(fields.utf8)

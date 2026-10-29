@@ -3013,44 +3013,6 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         });
         return;
       }
-      if (!workspaceStaged &&
-          !workspaceCreating &&
-          workspaceAddedAttachments.isNotEmpty) {
-        for (final attachment in List<Map<String, dynamic>>.of(
-          workspaceAddedAttachments,
-        )) {
-          final applied = await coreChannel.invokeMapMethod<String, dynamic>(
-            'applyStagedAttachment',
-            {
-              ...current,
-              'id': id,
-              'revision': detailRevision,
-              'token': attachment['token'],
-            },
-          );
-          if (!mounted || started != operation || !workspaceOpen) return;
-          if (applied == null) {
-            throw PlatformException(
-              code: 'attachment',
-              message: '附件未能加入草稿，请重试',
-            );
-          }
-          setState(() {
-            workspaceAddedAttachments.removeWhere(
-              (value) => value['token'] == attachment['token'],
-            );
-            dirty = applied['dirty'] == true;
-          });
-        }
-        final otherChanges =
-            changed.isNotEmpty ||
-            groupChanged ||
-            tagsChanged ||
-            workspaceRemovedAttachments.isNotEmpty;
-        if (!otherChanges && !workspaceCreating) {
-          setState(() => workspaceStaged = true);
-        }
-      }
       if (!workspaceStaged) {
         final rootGroup =
             groups.firstWhere(
@@ -3092,7 +3054,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
             : changed.isEmpty &&
                   groupChanged &&
                   !tagsChanged &&
-                  workspaceRemovedAttachments.isEmpty
+                  workspaceRemovedAttachments.isEmpty &&
+                  workspaceAddedAttachments.isEmpty
             ? await coreChannel.invokeMapMethod<String, dynamic>('mutate', {
                 ...current,
                 'mutation': jsonEncode({
@@ -3104,6 +3067,11 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
             : await coreChannel.invokeMapMethod<String, dynamic>('edit', {
                 ...current,
                 'id': id,
+                'revision': detailRevision,
+                'attachmentTokens': [
+                  for (final attachment in workspaceAddedAttachments)
+                    attachment['token'],
+                ],
                 if (groupChanged) 'group': destination,
                 if (tagsChanged) 'tags': jsonEncode(workspaceTags),
                 if (workspaceRemovedAttachments.isNotEmpty)
@@ -3125,12 +3093,12 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                 ]),
               });
         if (!mounted || started != operation || !workspaceOpen) return;
-        if (workspaceCreating && result == null) {
-          throw PlatformException(code: 'creation', message: '未能创建条目，请重试');
+        if (result == null) {
+          throw PlatformException(code: 'edit_pending', message: '尚未确认修改，请重试');
         }
         setState(() {
           workspaceStaged = true;
-          dirty = result?['dirty'] == true;
+          dirty = result['dirty'] == true;
         });
       }
       final saved = await coreChannel.invokeMapMethod<String, dynamic>(

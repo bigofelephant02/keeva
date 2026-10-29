@@ -16,7 +16,7 @@
 | --- | --- | --- | --- |
 | A 核心可靠性 | A-03 互操作矩阵、合成故障、FRB HostState 与默认列表分页切片 | **未通过**：真实 Sandbox/F2 故障恢复及完整类型化 FRB 合同仍缺 | A-04 / A-05 |
 | B macOS 窗口与 Shell | 原生窗口、三布局、紧凑欢迎/解锁、深浅色/全屏 | **未通过**：PRD 逐屏视觉、真实 VoiceOver/焦点链和状态层重构仍缺 | B-06 / B-07 |
-| C 单条目闭环 | 新建字段/标签/附件原子创建、既有条目标签/TOTP/排序/撤销、字段+分组原子移动、ENTRY/HIST 实机切片 | **未通过**：既有条目新增附件与字段的原子提交及完整 P0 GUI/Sandbox 矩阵仍缺 | C-06 / G-01 |
+| C 单条目闭环 | 新建与既有条目字段/附件原子提交、标签/TOTP/排序/撤销、ENTRY/HIST 实机切片 | **未通过**：模板标准字段仍被禁止删除，完整 P0 GUI/Sandbox 矩阵仍缺 | C-06 / G-01 |
 | D 内容组织 | 分组、标签、收藏/最近跨页读取、完整多选批量及回收站均有实现与切片验证 | **交互切片通过**；第 15 节完整 P0 GUI/Sandbox 仍归 G-01/G-02 | G-01 |
 | E 备份与冲突 | 自动备份、恢复与外部修改冲突均有实现与合成验证 | **未通过发布验收**：真实 Sandbox/故障时序和 GUI 恢复矩阵仍缺 | A-04 / G-01 |
 | F 工具与设置 | 密码生成器、TOTP、独立设置窗口与生物识别禁用决策 | **未通过**：设置完整性/辅助功能及规格要求的条件性快速解锁仍缺 | F-03 / F-04b |
@@ -137,9 +137,11 @@
 - [x] **C-06k2** Native/Swift 原子创建附件：新增借用描述符数组的 `kl_local_create_with_attachments` 与 C header/Swift 封装，字段/标签/二进制组成一个加密恢复候选。`verify_create_attachments.py` 在 AES-AES 四种凭据下核对重名整批拒绝、只增加一次 revision、锁定后旧命令拒绝、恢复草稿再保存；KeePassXC 独立重开核对六字段、标签、两个附件精确字节、无初始历史和原库不变。产品 Flutter/MethodChannel 入口与实际窗口成功保存见 C-06k；本切片不证明 App Sandbox。
 - [x] **C-06l** 新附件暂存与撤销的一致性：移除新增附件只撤销对应 Native token，保留其他暂存附件；Widget 覆盖两个 token 中移除一个后保存另一个。隔离 Release 在合成库实际添加两个附件、移除第一个并保存，KeePassXC 独立重开确认第二个存在、第一个不存在；取消全量清理由 C-06j 覆盖。C-06 顶层仍未通过：C-06k 与同一 Rust candidate 缺口未解决。
 - [x] **C-06m** 文件选择迟到结果撤销：编辑器关闭/重开或锁定后返回的暂存附件按 token 丢弃，不进入新草稿；macOS 宿主在打开文件面板前记录 generation。Widget 覆盖关闭并重开后的迟到结果；239 项 Flutter 测试、静态分析及隔离 Release 构建通过。真实文件面板期间的系统锁定仍归 G-02 实机矩阵。
-- [x] **C-06n** Rust 已有条目字段/标签/附件增删同一候选：新增借用 EntryEdit 端口与 exact-revision 加密恢复准备，KDBX 一次克隆、一次原内容历史，允许显式移除后同名替换；无效附件整体拒绝。修复旧附件移除每个额外追加一条历史的问题，vendor 无历史追加的增删方法重建当前/历史引用。Application 89 项、KDBX 87 项、vendor 19 项、上游指纹还原、workspace all-features clippy 和 Native Release 编译通过。产品 MethodChannel/Flutter 尚未切换新端口，C-06 不通过。
-- [x] **C-06o** Native/Swift 原子编辑附件桥接：新增 kl_local_edit_with_attachments、C header 生命周期/错误合同与 Swift editEntry，复用有界二进制借用。Native 12 项测试、all-features clippy、Swift 6 编译通过；verify_atomic_edit_attachments.py 在 AES-AES 四凭据验证精确 revision、无效附件拒绝、一次历史、权限失败不写盘、锁定后拒绝旧命令、加密草稿恢复再保存，并由 KeePassXC 核对当前附件字节与历史 XML。新建附件四凭据回归通过；产品 Flutter 尚未切换，无 GUI/Sandbox 证明。
-- [ ] **C-06** 在同一编辑草稿中补齐附件、标签、TOTP、字段排序和撤销/重做；Protected 显示与复制遵循规格，逐项跨客户端验证。新建字段/标签/附件已原子创建；既有条目的标签/TOTP/字段排序及附件移除有证据，但既有条目新增附件仍通过独立 staged mutation 应用，未与字段组成同一 Rust candidate。该缺口解决并独立客户端复核前不通过。
+- [x] **C-06n** Rust 已有条目字段/标签/附件增删同一候选：新增借用 EntryEdit 端口与 exact-revision 加密恢复准备，KDBX 一次克隆、一次原内容历史，允许显式移除后同名替换；无效附件整体拒绝。修复旧附件移除每个额外追加一条历史的问题，vendor 无历史追加的增删方法重建当前/历史引用。Application 89 项、KDBX 87 项、vendor 19 项、上游指纹还原、workspace all-features clippy 和 Native Release 编译通过。产品接入及实际保存见 C-06p；完整 C-06 尚未通过。
+- [x] **C-06o** Native/Swift 原子编辑附件桥接：新增 kl_local_edit_with_attachments、C header 生命周期/错误合同与 Swift editEntry，复用有界二进制借用。Native 12 项测试、all-features clippy、Swift 6 编译通过；verify_atomic_edit_attachments.py 在 AES-AES 四凭据验证精确 revision、无效附件拒绝、一次历史、权限失败不写盘、锁定后拒绝旧命令、加密草稿恢复再保存，并由 KeePassXC 核对当前附件字节与历史 XML。新建附件四凭据回归通过；Flutter 与实际窗口成功保存见 C-06p；本切片无 Sandbox 证明。
+- [x] **C-06p** 已有条目 Flutter 原子编辑入口：移除逐个 applyStagedAttachment 流程，编辑器一次发送字段/目标组/标签/附件增删和精确 revision；候选失败保留 token，写盘失败仅重试 save。243 项 Flutter 测试、静态分析、隔离 Release 通过；实际窗口改标题/移除旧附件/新增两个附件一次保存后，KeePassXC 核对字节精确、历史只加一条、旧附件保留在历史、其他字段/保护位/标签/图标与合成源文件一致。完整 GUI 故障/Sandbox 仍归 G-02。
+- [ ] **C-06q** 规格 §4.4 模板字段不能锁定结构：EntryWorkspace 仅对自定义字段提供删除，Rust stage_fields 也显式拒绝移除 Title/UserName/Password/URL/Notes；这与“所有字段都可编辑/删除/新增”不符。取消这些模板结构锁定，验证增删/撤销/保存/独立重开及缺省标题展示。
+- [ ] **C-06** 在同一编辑草稿中补齐附件、标签、TOTP、字段排序和撤销/重做；Protected 显示与复制遵循规格，逐项跨客户端验证。新建与既有条目字段/附件已原子提交并有独立客户端/实机证据；模板标准字段仍禁止删除，尚未满足规格 §4.4。C-06q 解决并验证前不通过。
 - [x] **C-07a** 保存成功详情刷新：隔离 Release 通过自动打开/解锁、工作区改标题、保存，实机截图确认列表与详情标题均为新值；修复保存后仅传 id 导致详情回退为“条目”/用户名丢失的问题。证据：`target/c07-saved2.png`、`main.dart`、`editing_test.dart`。
 - [x] **C-07b** 保存失败实机保留草稿：隔离 Release 在保存阶段注入写入失败，工作区保持打开，标题“Synthetic GUI saved”、用户名、密码与自定义字段全部保留，显示“修改已保留，但尚未写入密码库…”，按钮变为“重试保存”；关闭选项为“保留修改并关闭”。证据：`target/c07-failed2.png`。
 - [x] **C-07c** 历史记录实机界面：隔离 Release 打开富历史合成库，选中条目后打开“历史记录”，实机显示 2 个历史版本、每版 4 字段/2 附件、分页与刷新/关闭/恢复按钮；真实恢复点击与历史撤销仍由 Native/Widget 测试覆盖。证据：`target/c07-history.png`。
@@ -225,7 +227,7 @@
 每完成并提交一个小任务，向用户报告固定总验收项的剩余数量，以及尚未通过的关键 V1 发布关卡；子项只说明推进了哪个总项，不换算成产品完成百分比。
 
 1. **B-06**：对照 PRD 与 UI/UX skill 逐屏清点产品入口、按钮和视觉层次；先修复用户能直接看到的偏差，再做真实 macOS 焦点链/VoiceOver 验收。
-2. **C-06**：实现新建条目附件、按 token 撤销与同一 Rust 编辑候选，并复验跨客户端保存。
+2. **C-06**：完成 C-06q，取消模板标准字段结构锁定并验证增删/撤销与跨客户端保存；附件原子提交已由 C-06k/n/o/p 验证。
 3. **B-07**：统一主菜单、右键、Toolbar、快捷键的动作资格与执行。
 4. **A-05 / F-03 / F-04b**：类型化 FRB 会话合同、设置辅助功能与条件性快速解锁差距。
 5. **A-04 / G-01 / G-02**：用可强制 Sandbox 的签名环境和真实故障时序完成发布阻断项；当前证书/provisioning 限制见 [blocked-acceptance.md](blocked-acceptance.md)。

@@ -2,6 +2,12 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-29：已有条目 Flutter 原子附件保存（C-06p）
+
+- 宽编辑器移除逐个 applyStagedAttachment，统一通过一次 edit 携带精确 revision 和 token 列表；Native 将字段/组/标签/附件增删交给同一个 Rust 候选，成功且 generation 有效时才清 token，废弃的 MethodChannel 单项应用方法已移除。候选失败保留可编辑草稿，写盘失败保留完整暂存显示并仅重试 save，空结果不能被当作编辑成功。
+- 新 Widget 分别验证字段修改+移除旧附件+添加两个附件在候选失败和写盘失败后的重试；不会单独应用附件、重复编辑或丢 token。Flutter 静态分析无问题、全套 243 项通过；隔离 Release 构建通过。实际窗口一次保存上述操作，KeePassXC 重开逐项核对标题、两个当前附件字节、旧附件从当前移除且保留在新增历史、历史恰好 +1，其他字段/保护位/标签/图标保持，原合成源 SHA-256 未变。检查了实际草稿截图；隔离应用正常退出、注销并移入废纸篓。
+- Foundation 新全量正在运行，日志 target/c06p-foundation.log；未把在运行命令记为通过。重新对照规格 §4.4 确认模板标准字段的删除仍同时被 UI 与 Rust 禁止，新增 C-06q 明列该缺口，C-06 不勾选。顶层总数不变，仍为 **27/37 完成、10/37 未完成**。
+
 ## 2026-10-29：已有条目原子附件编辑 Native/Swift（C-06o）
 
 - 新增 kl_local_edit_with_attachments：有界 JSON 接收条目/精确 revision/字段/组/标签/移除列表，二进制沿用 KlNewAttachment 借用数组；所有输入只借用到同步调用结束，字段/附件在同一加密恢复候选发布。C header 与 Swift editEntry 同步维护；创建和编辑共享描述符验证，Native 单测覆盖空数组/空二进制、指针/长度边界、UTF-8 与借用无复制。
