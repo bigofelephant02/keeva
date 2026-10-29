@@ -67,10 +67,11 @@ def main() -> None:
     run("cargo", "build", "--locked", "--manifest-path", bridge_manifest, "--target-dir", bridge_target)
     symbols = subprocess.check_output(["nm", "-gU", str(ROOT / "target/release/libvault_native.a")],
                                       stderr=subprocess.DEVNULL, text=True)
-    if any(symbol in symbols for symbol in ["_kltf_", "EditableKdbxCodec", "_kl_local_bind", "_kl_local_save", "_kl_copy_prepare", "_kl_copy_create"]):
+    if any(symbol in symbols for symbol in ["_kltf_", "EditableKdbxCodec", "_kl_local_bind", "_kl_local_save", "_kl_backup_scope_", "_kl_copy_prepare", "_kl_copy_create"]):
         raise SystemExit("Development transaction symbols must not enter the product Native archive")
     print("PASS: Native product archive excludes development transaction bridge", flush=True)
     run("python3", "scripts/verify_local_product.py")
+    run("python3", "scripts/verify_scoped_backup.py")
     with tempfile.TemporaryDirectory(prefix="keeplune-foundation-") as tmp:
         work = Path(tmp)
         fixture = work / "synthetic.kdbx"

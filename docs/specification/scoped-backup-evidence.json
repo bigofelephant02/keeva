@@ -1,0 +1,82 @@
+{
+  "status": "passed_with_limits",
+  "synthetic_only": true,
+  "scope": "Borrowed-directory backup storage adapter and additive qualified C ABI; not external destination UI",
+  "rust_backup_store_tests_passed": 14,
+  "rust_scoped_abi_tests_passed": 3,
+  "storage_and_native_clippy_warnings_as_errors": "passed",
+  "swift6_and_fresh_export_qualification": {
+    "synthetic_only": true,
+    "native_swift_scope_contract": "passed",
+    "fresh_reader_excludes_scope_exports": true,
+    "qualified_contains_scope_exports": true,
+    "source_unchanged": true,
+    "ciphertext_sha256": "8d074c4663469883a81264b745b121525d17f808b02dfd24dedc9abc16bda265",
+    "real_app_sandbox_selection": "not_tested",
+    "external_settings_ui": "not_implemented"
+  },
+  "private_backup_restore_compatibility": {
+    "synthetic_only": true,
+    "cases": [
+      {
+        "mode": "normal",
+        "restore": "passed",
+        "keepassxc_reopen": "passed",
+        "pre_restore_high_risk": 1,
+        "restored_sha256": "afadac0161f6a493a5bab959db8f20dc94c6c06a7a261c780a57a1c5cb328c33"
+      },
+      {
+        "mode": "different-password",
+        "restore": "passed",
+        "keepassxc_reopen": "passed",
+        "pre_restore_high_risk": 1,
+        "restored_sha256": "5b2fd04e66d78d15c3010dfdee8b57d24ba0704189182edfe70846ede5142c03"
+      },
+      {
+        "mode": "wrong-password",
+        "restore": "refused",
+        "current_unchanged": true,
+        "protection_snapshot": false
+      },
+      {
+        "mode": "corrupt-backup",
+        "restore": "refused",
+        "current_unchanged": true,
+        "protection_snapshot": false
+      },
+      {
+        "mode": "read-only-vault",
+        "restore": "refused",
+        "current_unchanged": true,
+        "protection_snapshot": true
+      }
+    ],
+    "case_count": 5,
+    "normal_source_unchanged": true
+  },
+  "abi": {
+    "main_version_unchanged": 10,
+    "local_extension_layout_unchanged": 1,
+    "additive_local_product_only_exports": [
+      "kl_backup_scope_due",
+      "kl_backup_scope_list",
+      "kl_backup_scope_create",
+      "kl_backup_scope_verify"
+    ],
+    "descriptor_retained_or_duplicated": false,
+    "directory_authority": "Native live scope plus synchronous check/publish/io_denied callbacks",
+    "output_preflight": "create requires at least 256 output bytes before IO",
+    "uncertain_publication": "COMMIT_UNCERTAIN dominates later revocation; outputs remain empty on error"
+  },
+  "foundation": {
+    "exit_code": 0,
+    "log": "target/f03-navigation-foundation.log",
+    "note": "Continued original process across working-tree edits; full run includes first two scoped ABI tests. Final post-publication case and current adapter are covered separately by 14 storage/3 ABI tests, both strict Clippy runs, fresh reader/product builds and Swift smoke. Not presented as an immutable single-commit run."
+  },
+  "limits": [
+    "Directory selector, persisted external bookmark and cold Sandbox selection not implemented/accepted",
+    "Scoped original-vault restore API not added; must complete lifecycle/publication fencing before UI integration",
+    "No new real-user original-vault overwrite admission",
+    "No new user app installed or delivered; synthetic Scope backend stays in internal harness"
+  ]
+}

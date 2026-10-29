@@ -73,7 +73,7 @@
   },
   "abi_layout_changed": false,
   "rust_native_abi_regression": "passed (1 test; due/list/create and foreign-name verify rejection)",
-  "foundation_full_regression": "running (target/f03-navigation-foundation.log; original process continued, not restarted)",
+  "foundation_full_regression": "original process completed exit 0; target/f03-navigation-foundation.log; run spans edits, see scoped-backup-contract.md for final targeted coverage",
   "limits": [
     "External backup destination selection remains unimplemented",
     "No new external directory authority or real user vault overwrite admission",

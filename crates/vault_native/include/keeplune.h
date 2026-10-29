@@ -312,6 +312,32 @@ typedef struct {
     void (*io_denied)(void *context);
 } KlLocalCallbacks;
 typedef struct { int32_t descriptor; uint32_t reserved; KlLocalCallbacks callbacks; } KlLocalScope;
+/* Additive scoped automatic-backup operations, local-product only. Same live
+ * borrowed scope/callback/namespace-fence and no-retention contract as local IO.
+ * FD is not authority. Native supplies the user-selected write grant throughout
+ * each synchronous call and rejects stale late results using its generation.
+ * No paths or directories are created/resolved, no FD is duplicated/retained.
+ * due/list/verify share the private backup value/JSON limits; names are vault-
+ * bound. create REQUIRES >=256 output capacity before any IO, no mutating probe.
+ * Existing private path APIs remain for private container compatibility only.
+ * Scope refusal maps to STALE_EPOCH, IO to STORAGE_UNAVAILABLE, corrupt index to
+ * INVALID_DATABASE; index publication/sync uncertainty remains COMMIT_UNCERTAIN
+ * even when authority is subsequently revoked. No original vault write/restore
+ * is exposed by these calls.
+ * Callers must not blindly retry uncertain IO: a valid encrypted orphan may be
+ * left before index publication; inspect the fresh index before another create.
+ */
+uint32_t kl_backup_scope_due(KlLocalScope directory, const uint8_t *vault_id,
+    size_t vault_id_len, uint32_t limit, uint64_t now, uint32_t *out_due);
+uint32_t kl_backup_scope_list(KlLocalScope directory, const uint8_t *vault_id,
+    size_t vault_id_len, uint32_t limit, uint8_t *buffer, size_t capacity, size_t *out_len);
+uint32_t kl_backup_scope_create(KlLocalScope directory, const uint8_t *vault_id,
+    size_t vault_id_len, uint32_t limit, uint64_t now, uint32_t high_risk,
+    const uint8_t *payload, size_t payload_len, uint8_t *buffer, size_t capacity, size_t *out_len);
+uint32_t kl_backup_scope_verify(KlLocalScope directory, const uint8_t *vault_id,
+    size_t vault_id_len, uint32_t limit, const uint8_t *name, size_t name_len,
+    const uint8_t *password, size_t password_len, uint8_t *buffer, size_t capacity, size_t *out_len);
+
 typedef struct {
     const uint8_t *name; size_t name_len;
     const uint8_t *data; size_t data_len;

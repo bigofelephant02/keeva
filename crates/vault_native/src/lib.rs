@@ -388,6 +388,7 @@ fn backup_status(error: vault_storage::backup::BackupError) -> Status {
         BackupError::Invalid => Status::InvalidArgument,
         BackupError::ResourceLimit => Status::ResourceLimit,
         BackupError::Corrupt => Status::InvalidDatabase,
+        BackupError::Uncertain => Status::CommitUncertain,
     }
 }
 

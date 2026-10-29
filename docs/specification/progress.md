@@ -5,6 +5,16 @@
 
 
 
+## 2026-10-30：授权目录备份存储/ABI 基础（F-03j）
+
+- 为外部位置建立真实目录权限边界：BackupWorkspace 私有路径也固定为自有 FD，外部目录借用 Native FD/fence；openat/statat NOFOLLOW/NONBLOCK，发布与清理走 sealed syscall。路径替换不重定向，撤销不继续读写，管道/非目录拒绝。索引发布/同步不确定和发布后撤销保持 COMMIT_UNCERTAIN；已索引旧备份不提前删除。
+- 增加 local-product 专属 kl_backup_scope_due/list/create/verify，不改变主 ABI10/local ABI1 布局；header 维护调用/错误/生命周期合同。create 在任何 IO 前要求 >=256 输出容量；所有失败输出清空，verify 认证后仅返回名称/数量。没有原库写入/恢复新入口，也没有将外部目录提升为普通路径权限。
+- 最终 14 项存储和 3 项 C ABI 测试通过（target/f03-scoped-backup-{storage,native}-final.log），含发布后撤销不降级的回归；storage/native 两组 all-targets Clippy -D warnings 通过。Swift 6 新 harness 使用正式 withLocalDirectoryScope，fixture 后端仅内部合成目录；创建、列表、校验、跨库/错误密码拒绝、Native 撤销、源密文不变通过。重新构建默认 reader 与 qualified 产品归档，nm 分别证明四个符号缺席/存在（target/f03-scoped-backup-swift-final.log）。
+- 私有路径五场景恢复脚本在 FD 重构后再次通过，正常/不同密码的恢复由 KeePassXC 独立重开，错误密码/损坏/只读拒绝且原库不变（target/f03-scoped-backup-private-restore.log）。没有 Flutter/UI 变更，不重复 Flutter/窗口构建；没有安装或交付测试应用。
+- 上轮持续运行的 Foundation 原进程现已退出 0（target/f03-navigation-foundation.log）：各 Rust 特性/Clippy、归档符号、Native/Swift 正式与 fixture 合同均完成。运行跨越工作树编辑，完整日志包括前两项 scoped ABI 测试，不冒称不可变单提交；最终第三项和新版 adapter 由上述最终 14/3、严格 Clippy、新归档/Swift 单独覆盖。此前两个 evidence 文件的 pending 状态同步更新；新 verifier 已加入今后的常规 Foundation，旧运行尚不含该新 hook，本次已直接执行 verifier 并通过。既有 dead_code/未使用项及部署目标链接警告仍保留日志，没有把警告清理混入功能提交。
+- scoped-backup-contract.md 与 scoped-backup-evidence.json 明确下一步：外部书签、系统选择/取消/失效、scoped 原库 restore 的 Core epoch/publication fencing、实机 Sandbox 和设置入口；当前还不能作为外部自动备份位置已完成或真实用户覆盖写入放行。
+- 固定顶层 **28/37 完成、9/37 未完成**；只关闭 F-03 的存储/ABI 子任务，F-03 保持未完成。
+
 ## 2026-10-30：自动备份库隔离及份数生效（F-03i）
 
 - 为接入外部备份位置检查现有实现，发现同一私有目录所有库共用 index.json，而 BackupIndex 仅属于一库；文件名只校验语法、不核对当前库；load_index 沿用磁盘旧份数。新增三个回归在修复前均失败（target/f03-backup-isolation-before.log，3 通过/3 失败），不是仅凭静态猜测。

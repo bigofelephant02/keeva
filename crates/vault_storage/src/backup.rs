@@ -1,12 +1,20 @@
-//! Encrypted automatic-backup files and their index in one private directory.
+//! Encrypted automatic-backup files in a private or explicitly authorized directory.
 //! Native owns when to call this store; this module owns only bounded file IO.
 use std::{
     fs::{self, File, OpenOptions},
     io::{self, Read, Write},
-    os::unix::fs::{OpenOptionsExt, PermissionsExt},
-    path::{Path, PathBuf},
+    os::{
+        fd::{AsFd, BorrowedFd},
+        unix::fs::{OpenOptionsExt, PermissionsExt},
+    },
+    path::Path,
 };
 use vault_application::backup::{BackupDescriptor, BackupIndex, BackupKind, MAX_INDEX_BYTES};
+
+use crate::fd_directory::{
+    NamespaceFence, NamespaceMutation, backup_remove, backup_rename, directory_identity,
+};
+use rustix::fs::{self as fd_fs, AtFlags, FileType, Mode, OFlags};
 
 const MAX_BACKUP_BYTES: usize = 32 * 1024 * 1024;
 const LEGACY_INDEX_NAME: &str = "index.json";
@@ -17,6 +25,7 @@ pub enum BackupError {
     Invalid,
     ResourceLimit,
     Corrupt,
+    Uncertain,
 }
 impl std::fmt::Display for BackupError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -25,41 +34,85 @@ impl std::fmt::Display for BackupError {
             Self::Invalid => "invalid backup request",
             Self::ResourceLimit => "backup limit reached",
             Self::Corrupt => "backup index is corrupt",
+            Self::Uncertain => "backup index publication is uncertain",
         })
     }
 }
 impl std::error::Error for BackupError {}
 
-pub struct BackupWorkspace {
-    root: PathBuf,
+pub struct BackupWorkspace<'a> {
+    root: BackupRoot<'a>,
     vault_id: String,
     limit: usize,
 }
 
-impl BackupWorkspace {
+impl BackupWorkspace<'static> {
     pub fn open(root: &Path, vault_id: &str, limit: usize) -> Result<Self, BackupError> {
         let index = BackupIndex::new(vault_id, limit).map_err(|_| BackupError::Invalid)?;
         fs::create_dir_all(root).map_err(|_| BackupError::Io)?;
-        let metadata = fs::symlink_metadata(root).map_err(|_| BackupError::Io)?;
-        if !metadata.is_dir() || metadata.permissions().mode() & 0o077 != 0 {
+        let directory = OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC)
+            .open(root)
+            .map_err(|_| BackupError::Io)?;
+        if !directory.metadata().map_err(|_| BackupError::Io)?.is_dir()
+            || directory
+                .metadata()
+                .map_err(|_| BackupError::Io)?
+                .permissions()
+                .mode()
+                & 0o077
+                != 0
+        {
             return Err(BackupError::Invalid);
         }
         let workspace = Self {
-            root: root.to_owned(),
+            root: BackupRoot::Private(directory),
             vault_id: index.vault_id().to_owned(),
             limit,
         };
-        match fs::symlink_metadata(workspace.root.join(workspace.index_name())) {
-            Ok(metadata) if metadata.is_file() => {}
-            Ok(_) => return Err(BackupError::Invalid),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                // A legacy single-vault index is copied only for its owner.
-                // Leave the original metadata and every unrelated vault intact.
-                workspace.save_index(&workspace.load_index()?)?;
-            }
-            Err(_) => return Err(BackupError::Io),
-        }
+        workspace.initialize()?;
         Ok(workspace)
+    }
+}
+impl<'a> BackupWorkspace<'a> {
+    /// Native borrows the live scope for the entire synchronous call. Neither
+    /// path resolution nor descriptor duplication/retention grants authority.
+    pub fn bind(
+        descriptor: BorrowedFd<'a>,
+        fence: &'a dyn NamespaceFence,
+        vault_id: &str,
+        limit: usize,
+    ) -> Result<Self, BackupError> {
+        let index = BackupIndex::new(vault_id, limit).map_err(|_| BackupError::Invalid)?;
+        fence.check().map_err(|error| {
+            fence.observe_io_error(&error);
+            BackupError::Io
+        })?;
+        let identity = directory_identity(descriptor, false).map_err(|_| BackupError::Invalid)?;
+        let workspace = Self {
+            root: BackupRoot::Authorized {
+                descriptor,
+                identity,
+                fence,
+            },
+            vault_id: index.vault_id().to_owned(),
+            limit,
+        };
+        workspace.initialize()?;
+        Ok(workspace)
+    }
+    fn initialize(&self) -> Result<(), BackupError> {
+        match self.root.metadata(&self.index_name()) {
+            Ok(metadata) if FileType::from_raw_mode(metadata.st_mode) == FileType::RegularFile => {
+                Ok(())
+            }
+            Ok(_) => Err(BackupError::Invalid),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                self.save_index(&self.load_index()?)
+            }
+            Err(_) => Err(BackupError::Io),
+        }
     }
 
     pub fn vault_id(&self) -> &str {
@@ -71,21 +124,20 @@ impl BackupWorkspace {
     }
 
     pub fn load_index(&self) -> Result<BackupIndex, BackupError> {
-        let (bytes, legacy) =
-            match read_bounded(&self.root.join(self.index_name()), MAX_INDEX_BYTES) {
-                Ok(bytes) => (bytes, false),
-                Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                    match read_bounded(&self.root.join(LEGACY_INDEX_NAME), MAX_INDEX_BYTES) {
-                        Ok(bytes) => (bytes, true),
-                        Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                            return BackupIndex::new(&self.vault_id, self.limit)
-                                .map_err(|_| BackupError::Invalid);
-                        }
-                        Err(_) => return Err(BackupError::Io),
+        let (bytes, legacy) = match self.root.read_bounded(&self.index_name(), MAX_INDEX_BYTES) {
+            Ok(bytes) => (bytes, false),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                match self.root.read_bounded(LEGACY_INDEX_NAME, MAX_INDEX_BYTES) {
+                    Ok(bytes) => (bytes, true),
+                    Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                        return BackupIndex::new(&self.vault_id, self.limit)
+                            .map_err(|_| BackupError::Invalid);
                     }
+                    Err(_) => return Err(BackupError::Io),
                 }
-                Err(_) => return Err(BackupError::Io),
-            };
+            }
+            Err(_) => return Err(BackupError::Io),
+        };
         let stored = BackupIndex::decode(&bytes).map_err(|_| BackupError::Corrupt)?;
         BackupIndex::new(stored.vault_id(), stored.limit()).map_err(|_| BackupError::Corrupt)?;
         if stored.vault_id() != self.vault_id && !legacy {
@@ -150,7 +202,7 @@ impl BackupWorkspace {
         self.save_index(&index)?;
         for entry in removed {
             if let Ok(name) = entry.file_name() {
-                let _ = fs::remove_file(self.root.join(name));
+                let _ = self.root.remove(&name);
             }
         }
         Ok(descriptor)
@@ -170,70 +222,149 @@ impl BackupWorkspace {
 
     pub fn snapshot_size(&self, name: &str) -> Result<u64, BackupError> {
         self.validate_name(name)?;
-        let metadata = fs::symlink_metadata(self.root.join(name)).map_err(|_| BackupError::Io)?;
-        if !metadata.is_file() || metadata.len() > MAX_BACKUP_BYTES as u64 {
+        let metadata = self.root.metadata(name).map_err(|_| BackupError::Io)?;
+        if FileType::from_raw_mode(metadata.st_mode) != FileType::RegularFile
+            || metadata.st_size < 0
+            || metadata.st_size as u64 > MAX_BACKUP_BYTES as u64
+        {
             return Err(BackupError::Invalid);
         }
-        Ok(metadata.len())
+        Ok(metadata.st_size as u64)
     }
 
     pub fn read_snapshot(&self, name: &str) -> Result<Vec<u8>, BackupError> {
         self.validate_name(name)?;
-        read_bounded(&self.root.join(name), MAX_BACKUP_BYTES).map_err(|_| BackupError::Io)
+        self.root
+            .read_bounded(name, MAX_BACKUP_BYTES)
+            .map_err(|_| BackupError::Io)
     }
 
     pub fn remove_snapshot(&self, name: &str) -> Result<(), BackupError> {
         self.validate_name(name)?;
-        fs::remove_file(self.root.join(name)).map_err(|_| BackupError::Io)
+        self.root.remove(name).map_err(|_| BackupError::Io)
     }
 
     fn write_file(&self, name: &str, bytes: &[u8]) -> Result<(), BackupError> {
-        let path = self.root.join(name);
-        let mut file = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .custom_flags(libc::O_NOFOLLOW)
-            .open(path)
-            .map_err(|_| BackupError::Io)?;
-        file.write_all(bytes).map_err(|_| BackupError::Io)?;
-        file.sync_all().map_err(|_| BackupError::Io)
+        self.root
+            .write_new(name, bytes)
+            .map_err(|_| BackupError::Io)
     }
 
     fn save_index(&self, index: &BackupIndex) -> Result<(), BackupError> {
         let bytes = index.encode().map_err(|_| BackupError::ResourceLimit)?;
-        let temporary = self.root.join(format!("{}.tmp", self.index_name()));
-        let _ = fs::remove_file(&temporary);
-        let mut file = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .custom_flags(libc::O_NOFOLLOW)
-            .open(&temporary)
+        let target = self.index_name();
+        let temporary = format!("{target}.tmp");
+        match self.root.remove(&temporary) {
+            Ok(()) => {}
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(_) => return Err(BackupError::Io),
+        }
+        self.root
+            .write_new(&temporary, &bytes)
             .map_err(|_| BackupError::Io)?;
-        file.write_all(&bytes).map_err(|_| BackupError::Io)?;
-        file.sync_all().map_err(|_| BackupError::Io)?;
-        fs::rename(&temporary, self.root.join(self.index_name())).map_err(|_| BackupError::Io)?;
-        File::open(&self.root)
-            .and_then(|directory| directory.sync_all())
-            .map_err(|_| BackupError::Io)
+        self.root
+            .rename(&temporary, &target)
+            .map_err(|_| BackupError::Uncertain)?;
+        self.root.sync().map_err(|_| BackupError::Uncertain)
     }
 }
 
-fn read_bounded(path: &Path, maximum: usize) -> io::Result<Vec<u8>> {
-    let file = OpenOptions::new()
-        .read(true)
-        .custom_flags(libc::O_NOFOLLOW)
-        .open(path)?;
-    if !file.metadata()?.is_file() || file.metadata()?.len() > maximum as u64 {
-        return Err(io::Error::other("backup file rejected"));
+enum BackupRoot<'a> {
+    Private(File),
+    Authorized {
+        descriptor: BorrowedFd<'a>,
+        identity: (u64, u64),
+        fence: &'a dyn NamespaceFence,
+    },
+}
+impl BackupRoot<'_> {
+    fn descriptor(&self) -> BorrowedFd<'_> {
+        match self {
+            Self::Private(file) => file.as_fd(),
+            Self::Authorized { descriptor, .. } => *descriptor,
+        }
     }
-    let mut bytes = Vec::new();
-    file.take(maximum as u64 + 1).read_to_end(&mut bytes)?;
-    if bytes.len() > maximum {
-        return Err(io::Error::other("backup file too large"));
+    fn observed<T>(&self, result: io::Result<T>) -> io::Result<T> {
+        if let (Err(error), Self::Authorized { fence, .. }) = (&result, self) {
+            fence.observe_io_error(error);
+        }
+        result
     }
-    Ok(bytes)
+    fn check(&self) -> io::Result<()> {
+        if let Self::Authorized {
+            descriptor,
+            identity,
+            fence,
+        } = self
+        {
+            self.observed(fence.check())?;
+            if directory_identity(*descriptor, false)
+                .map_err(|_| io::Error::other("backup directory unavailable"))?
+                != *identity
+            {
+                return Err(io::Error::other("backup directory changed"));
+            }
+        }
+        Ok(())
+    }
+    fn metadata(&self, name: &str) -> io::Result<fd_fs::Stat> {
+        self.check()?;
+        self.observed(
+            fd_fs::statat(self.descriptor(), name, AtFlags::SYMLINK_NOFOLLOW).map_err(Into::into),
+        )
+    }
+    fn open(&self, name: &str, flags: OFlags) -> io::Result<File> {
+        self.check()?;
+        let file = File::from(
+            self.observed(
+                fd_fs::openat(
+                    self.descriptor(),
+                    name,
+                    flags | OFlags::NOFOLLOW | OFlags::CLOEXEC | OFlags::NONBLOCK,
+                    Mode::RUSR | Mode::WUSR,
+                )
+                .map_err(Into::into),
+            )?,
+        );
+        if !file.metadata()?.is_file() {
+            return Err(io::Error::other("backup file rejected"));
+        }
+        Ok(file)
+    }
+    fn read_bounded(&self, name: &str, maximum: usize) -> io::Result<Vec<u8>> {
+        let file = self.open(name, OFlags::RDONLY)?;
+        if file.metadata()?.len() > maximum as u64 {
+            return Err(io::Error::other("backup file too large"));
+        }
+        let mut bytes = Vec::new();
+        self.observed(file.take(maximum as u64 + 1).read_to_end(&mut bytes))?;
+        if bytes.len() > maximum {
+            return Err(io::Error::other("backup file too large"));
+        }
+        Ok(bytes)
+    }
+    fn write_new(&self, name: &str, bytes: &[u8]) -> io::Result<()> {
+        let mut file = self.open(name, OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL)?;
+        self.observed(file.write_all(bytes))?;
+        self.observed(file.sync_all())
+    }
+    fn mutate(&self, operation: NamespaceMutation<'_>) -> io::Result<()> {
+        self.check()?;
+        self.observed(match self {
+            Self::Private(_) => operation.execute(),
+            Self::Authorized { fence, .. } => fence.publish(operation),
+        })
+    }
+    fn remove(&self, name: &str) -> io::Result<()> {
+        self.mutate(backup_remove(self.descriptor(), name))
+    }
+    fn rename(&self, from: &str, to: &str) -> io::Result<()> {
+        self.mutate(backup_rename(self.descriptor(), from, to))
+    }
+    fn sync(&self) -> io::Result<()> {
+        self.check()?;
+        self.observed(fd_fs::fsync(self.descriptor()).map_err(Into::into))
+    }
 }
 
 #[cfg(test)]
@@ -241,11 +372,173 @@ mod tests {
     use super::*;
     use std::os::unix::fs::symlink;
 
-    fn workspace() -> (tempfile::TempDir, BackupWorkspace) {
+    fn workspace() -> (tempfile::TempDir, BackupWorkspace<'static>) {
         let dir = tempfile::tempdir().unwrap();
         fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o700)).unwrap();
         let workspace = BackupWorkspace::open(dir.path(), "0123456789abcdef", 4).unwrap();
         (dir, workspace)
+    }
+
+    use std::sync::atomic::{AtomicBool, Ordering};
+    struct Granted {
+        revoked: AtomicBool,
+        refuse_publication: AtomicBool,
+        revoke_after_publication: AtomicBool,
+    }
+    impl Granted {
+        fn new() -> Self {
+            Self {
+                revoked: AtomicBool::new(false),
+                refuse_publication: AtomicBool::new(false),
+                revoke_after_publication: AtomicBool::new(false),
+            }
+        }
+    }
+    impl NamespaceFence for Granted {
+        fn check(&self) -> io::Result<()> {
+            if self.revoked.load(Ordering::SeqCst) {
+                Err(io::Error::other("revoked"))
+            } else {
+                Ok(())
+            }
+        }
+        fn publish(&self, mutation: NamespaceMutation<'_>) -> io::Result<()> {
+            self.check()?;
+            if self.refuse_publication.load(Ordering::SeqCst) {
+                return Err(io::Error::other("refused"));
+            }
+            let result = mutation.execute();
+            if result.is_ok() && self.revoke_after_publication.load(Ordering::SeqCst) {
+                self.revoked.store(true, Ordering::SeqCst);
+            }
+            result
+        }
+    }
+
+    #[test]
+    fn authorized_directory_uses_its_borrowed_inode_after_path_replacement() {
+        let parent = tempfile::tempdir().unwrap();
+        let selected = parent.path().join("selected");
+        let moved = parent.path().join("moved");
+        fs::create_dir(&selected).unwrap();
+        let directory = File::open(&selected).unwrap();
+        let grant = Granted::new();
+        let backup =
+            BackupWorkspace::bind(directory.as_fd(), &grant, "0123456789abcdef", 3).unwrap();
+        fs::rename(&selected, &moved).unwrap();
+        fs::create_dir(&selected).unwrap();
+        let point = backup
+            .create_snapshot(1, BackupKind::Automatic, b"encrypted")
+            .unwrap();
+        assert_eq!(
+            backup.read_snapshot(&point.file_name().unwrap()).unwrap(),
+            b"encrypted"
+        );
+        assert!(moved.join(point.file_name().unwrap()).is_file());
+        assert_eq!(fs::read_dir(&selected).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn revoked_backup_scope_cannot_read_publish_or_remove() {
+        let directory = tempfile::tempdir().unwrap();
+        let file = File::open(directory.path()).unwrap();
+        let grant = Granted::new();
+        let backup = BackupWorkspace::bind(file.as_fd(), &grant, "0123456789abcdef", 3).unwrap();
+        let point = backup
+            .create_snapshot(1, BackupKind::Automatic, b"encrypted")
+            .unwrap();
+        let name = point.file_name().unwrap();
+        let index = fs::read(directory.path().join(backup.index_name())).unwrap();
+        grant.revoked.store(true, Ordering::SeqCst);
+        assert!(backup.load_index().is_err());
+        assert!(backup.read_snapshot(&name).is_err());
+        assert!(backup.remove_snapshot(&name).is_err());
+        assert!(
+            backup
+                .create_snapshot(2, BackupKind::Automatic, b"late")
+                .is_err()
+        );
+        assert!(BackupWorkspace::bind(file.as_fd(), &grant, "fedcba9876543210", 3).is_err());
+        assert_eq!(
+            fs::read(directory.path().join(backup.index_name())).unwrap(),
+            index
+        );
+        assert_eq!(fs::read(directory.path().join(name)).unwrap(), b"encrypted");
+    }
+
+    #[test]
+    fn refused_index_publication_preserves_old_index_and_rotation_targets() {
+        let directory = tempfile::tempdir().unwrap();
+        let file = File::open(directory.path()).unwrap();
+        let grant = Granted::new();
+        let backup = BackupWorkspace::bind(file.as_fd(), &grant, "0123456789abcdef", 1).unwrap();
+        let point = backup
+            .create_snapshot(1, BackupKind::Automatic, b"first")
+            .unwrap();
+        let before = fs::read(directory.path().join(backup.index_name())).unwrap();
+        grant.refuse_publication.store(true, Ordering::SeqCst);
+        assert!(
+            backup
+                .create_snapshot(2, BackupKind::Automatic, b"second")
+                .is_err()
+        );
+        assert_eq!(
+            fs::read(directory.path().join(backup.index_name())).unwrap(),
+            before
+        );
+        assert_eq!(
+            backup.read_snapshot(&point.file_name().unwrap()).unwrap(),
+            b"first"
+        );
+        grant.refuse_publication.store(false, Ordering::SeqCst);
+        backup
+            .create_snapshot(3, BackupKind::Automatic, b"third")
+            .unwrap();
+        assert_eq!(backup.load_index().unwrap().entries().len(), 1);
+    }
+
+    #[test]
+    fn revocation_after_index_rename_is_uncertain_and_preserves_the_published_snapshot() {
+        let directory = tempfile::tempdir().unwrap();
+        let file = File::open(directory.path()).unwrap();
+        let grant = Granted::new();
+        let backup = BackupWorkspace::bind(file.as_fd(), &grant, "0123456789abcdef", 1).unwrap();
+        grant.revoke_after_publication.store(true, Ordering::SeqCst);
+        assert!(matches!(
+            backup.create_snapshot(1, BackupKind::Automatic, b"published"),
+            Err(BackupError::Uncertain)
+        ));
+        let bytes = fs::read(directory.path().join(backup.index_name())).unwrap();
+        let index = BackupIndex::decode(&bytes).unwrap();
+        assert_eq!(index.entries().len(), 1);
+        let name = index.entries()[0].file_name().unwrap();
+        assert_eq!(fs::read(directory.path().join(name)).unwrap(), b"published");
+        assert!(backup.load_index().is_err());
+        grant
+            .revoke_after_publication
+            .store(false, Ordering::SeqCst);
+        grant.revoked.store(false, Ordering::SeqCst);
+        assert_eq!(backup.load_index().unwrap().entries().len(), 1);
+    }
+
+    #[test]
+    fn a_file_descriptor_and_pipe_snapshot_are_rejected_without_blocking() {
+        let directory = tempfile::tempdir().unwrap();
+        let ordinary = File::create(directory.path().join("ordinary")).unwrap();
+        let grant = Granted::new();
+        assert!(BackupWorkspace::bind(ordinary.as_fd(), &grant, "0123456789abcdef", 1).is_err());
+        let root = File::open(directory.path()).unwrap();
+        let backup = BackupWorkspace::bind(root.as_fd(), &grant, "0123456789abcdef", 1).unwrap();
+        let name = "keeplune-backup-0123456789abcdef-1-a-1.kdbx";
+        assert!(
+            std::process::Command::new("mkfifo")
+                .arg(directory.path().join(name))
+                .status()
+                .unwrap()
+                .success()
+        );
+        assert!(backup.read_snapshot(name).is_err());
+        assert!(backup.snapshot_size(name).is_err());
     }
 
     #[test]

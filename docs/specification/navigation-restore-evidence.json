@@ -46,5 +46,5 @@
     "Multi-vault isolation and bounded retention exercised in the Swift store smoke, not a multi-vault GUI matrix",
     "Full F-03 still requires external automatic backup destination and accessibility acceptance"
   ],
-  "foundation_full_regression": "running; not claimed passed (target/f03-navigation-foundation.log)"
+  "foundation_full_regression": "original process completed exit 0; target/f03-navigation-foundation.log; run spans edits, see scoped-backup-contract.md for final targeted coverage"
 }

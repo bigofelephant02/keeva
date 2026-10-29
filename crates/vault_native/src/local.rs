@@ -1,6 +1,7 @@
 //! Formal local-product transport. No fixture APIs, credentials, debug hooks or paths.
 use super::*;
 mod attachments;
+mod backup;
 #[cfg(feature = "copy-product")]
 mod copy;
 mod creation;

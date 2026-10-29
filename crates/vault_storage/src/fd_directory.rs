@@ -44,6 +44,24 @@ pub(crate) fn link_new<'a>(
         operation: MutationKind::Link(from, to),
     }
 }
+#[cfg(feature = "backup-store")]
+pub(crate) fn backup_rename<'a>(
+    directory: BorrowedFd<'a>,
+    from: &'a str,
+    to: &'a str,
+) -> NamespaceMutation<'a> {
+    NamespaceMutation {
+        directory,
+        operation: MutationKind::Rename(from, to),
+    }
+}
+#[cfg(feature = "backup-store")]
+pub(crate) fn backup_remove<'a>(directory: BorrowedFd<'a>, name: &'a str) -> NamespaceMutation<'a> {
+    NamespaceMutation {
+        directory,
+        operation: MutationKind::Remove(name),
+    }
+}
 /// Synchronous platform fence. The mutation must execute once inside its grant
 /// lock, or be refused. No retention, cross-thread dispatch or registry reentry.
 pub trait NamespaceFence: Send + Sync {
