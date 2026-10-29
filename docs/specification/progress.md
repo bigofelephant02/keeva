@@ -3,6 +3,17 @@
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
 
+
+## 2026-10-30：真实 Sandbox 八保存阶段 SIGKILL 与冷恢复（A-04n）
+
+- 新 verify_mac_save_stage 控制器复用正式 Native/Swift 绑定，专用构建才开启 STORAGE_STAGE_PROBE / acceptance-storage-probe。每轮新 UUID 合成目录、实际 NSOpenPanel 选目录；授权前真实 EPERM，checkpoint 绑定 run/mode/stage/PID。控制器逐字比对 ps 完整 argv 后只对该唯一 helper 发 SIGKILL，确认进程消失并核对发布边界前后的密文哈希。
+- 单密码开发 AES KDF KDBX 4.1 的八阶段全部实际终止并冷重启通过：0 半候选写入；1 候选文件/目录同步；2 旧库备份同步；3 意图日志同步；4 发布前；5 发布后/目录同步前；6 发布目录同步后；7 清理同步后。0–4 原密文不变，正式 file_recover 后重新认证恢复草稿并保存，独立 Native host 重开及撤销/重授/幂等草稿退役通过。5–7 新密文保留，错误凭据拒绝，当前值认证成功，恢复观察为 AlreadySaved；lock 后显式幂等退役该草稿，最终密文与终止后逐字哈希一致，没有再保存一次。
+- 首次 stage5 冷启动在旧文件书签打开处失败（只有 private_workspace_opened）；原子替换后此前文件书签不可继续当作当前文件能力。本验收改为先恢复原目录授权、正式 namespace recover，再在该目录授权内重建/持久化当前文件读取书签，记录 current_file_bookmark_renewed。新 UUID 重跑 stage5 通过；stage0 也按统一合同重跑。**这没有修复主 Flutter GUI 的 openRecent 旧书签失败路径**；该产品恢复缺口属于 A-04/G-01，不能用本 harness 替代。
+- collect-matrix 重验全部八案例及当前输出，KeePassXC 再次独立重开，内存核对恢复值存在/放弃值不存在、独立读取不改密文；8/8，退出 0（target/a04-save-stage-matrix.log）。证据 sandbox-save-stage-evidence.json。阶段日志 target/a04-stage<id>-*.log，最终 0 为 final、5 为 matrix 后缀，失败早期报告保留。无 XML/字段/凭据输出或落盘。
+- 27 项 Python 回归通过（target/a04-stage-save-script-tests.log），覆盖错误 checkpoint 不能授权发信号、发布后必须走已保存退役路径、失败清除旧 pass；专用 Swift 6 warnings-as-errors 每阶段实际编译，未启用观察器的既有 harness 也编译通过（target/a04-stage-no-probe-compile.log；既有归档部署目标链接警告仍在）。产品代码和主 ABI 未改，不重复刚通过的 A-04m Foundation 全量。
+- 所有恢复进程正常结束，刻意终止进程均已确认退出；注销专用 app 并移入 ~/.Trash/Keeplune-Save-Stage-Harness-a04n.app，合成库/密钥/容器保留，正式应用未触碰。此证据不覆盖其余凭据/算法、物理掉电、主界面或完整 F2 发布放行。
+- 固定顶层仍为 **28/37 完成、9/37 未完成**。A-04n 子项完成；A-04 本身仍未通过。下一实际产品缺口是发布中断后旧文件书签失效的冷启动/显式恢复流程。
+
 ## 2026-10-30：保存阶段观察器与产品排除验证（A-04m）
 
 - 新增显式 acceptance-storage-probe 特性与独立内部 C ABI1，只观察正式事务既有的八个 checkpoint；主 Native ABI10/FRB2 不变。指定 vault.kdbx、指定阶段、当前 OS 线程每次 arm 最多回调一次，不增加 IO 权限、文件写入路径或产品开关。C header、Swift 6 smoke 与生命周期/错误合同见 storage-stage-probe-contract.md。

@@ -101,3 +101,10 @@ python3 scripts/verify_mac_native_enospc.py cleanup
 - Gatekeeper 首次启动验证；
 - 只保留一个 `~/Applications/Keeplune.app`；
 - 发布说明与 SHA-256。
+
+
+## 真实 Sandbox 保存中途八阶段增量（A-04n）
+
+单密码开发 AES KDF KDBX 4.1 的八保存 checkpoint 均已实际 SIGKILL、独立冷启动恢复并由 KeePassXC 重开核对，见 [sandbox-save-stage-evidence.json](sandbox-save-stage-evidence.json)。0–4 保留旧库后认证恢复草稿保存；5–7 认证已发布库，识别 AlreadySaved 并退役草稿，密文不重写。该证据补齐本文此前笼统列出的“没有真实保存中途精确中断”缺口，但不代表全凭据/算法矩阵、物理掉电或 F2 全量通过。
+
+stage5 首轮验证暴露替换前文件书签失效。本 harness 使用仍有效的原目录授权，显式 namespace recovery 后重建当前文件书签；主 GUI `CoreBridge.openRecent` 仍先解析旧 readBookmark，未实现这一冷启动恢复流程。必须完成产品路径修复和合成实机验收，不能把 harness 通过当作用户流程已修好。A-04/G-01/G-02 仍未通过。

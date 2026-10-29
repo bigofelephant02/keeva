@@ -27,17 +27,20 @@ def run(args):
     subprocess.run([str(arg) for arg in args], cwd=ROOT, check=True)
 
 
-def prepare(credential_mode="password"):
+def prepare(credential_mode="password", *, stage_probe=False):
     WORK.mkdir(parents=True, exist_ok=True)
     cargo = shlex.split(os.environ.get('KEEPLUNE_CARGO_ARGS', ''))
-    run(['cargo', 'build', *cargo, '--locked', '-p', 'vault_native', '--features', 'local-product', '--release', '--target-dir', 'target/local-product'])
+    features = 'local-product,acceptance-storage-probe' if stage_probe else 'local-product'
+    target = 'target/acceptance-stage-probe' if stage_probe else 'target/local-product'
+    swift_flags = ['-D', 'STORAGE_STAGE_PROBE', '-I', ROOT/'foundation/acceptance_probe/include'] if stage_probe else []
+    run(['cargo', 'build', *cargo, '--locked', '-p', 'vault_native', '--features', features, '--release', '--target-dir', target])
     executable = APP / 'Contents/MacOS/LocalProductHarness'
     executable.parent.mkdir(parents=True, exist_ok=True)
-    run(['swiftc', '-swift-version', '6', '-warnings-as-errors', '-parse-as-library',
+    run(['swiftc', *swift_flags, '-swift-version', '6', '-warnings-as-errors', '-parse-as-library',
          ROOT/'native/apple/FileAccess.swift', ROOT/'native/apple/WriteDirectoryAccess.swift',
          ROOT/'native/apple/ReadSourceBinding.swift', ROOT/'native/apple/LocalWriteBinding.swift',
          ROOT/'native/apple/RecoveryWorkspace.swift', ROOT/'foundation/harness/local_product_grant_app.swift',
-         '-I', ROOT/'crates/vault_native/include', ROOT/'target/local-product/release/libvault_native.a', '-o', executable])
+         '-I', ROOT/'crates/vault_native/include', ROOT/target/'release/libvault_native.a', '-o', executable])
     (APP/'Contents/Info.plist').write_bytes(plistlib.dumps({'CFBundleIdentifier': BUNDLE_ID, 'CFBundleName': 'Keeplune Local Product Harness',
         'CFBundleExecutable': 'LocalProductHarness', 'CFBundlePackageType': 'APPL', 'CFBundleVersion': '1', 'CFBundleShortVersionString': '0.1'}))
     entitlements = WORK/'entitlements.plist'
