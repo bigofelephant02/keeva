@@ -495,6 +495,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 !leaving,
             execute: () => saveAs(),
           ),
+          AppCommand.manualBackup: CommandBinding(
+            enabled: () =>
+                mounted && token != null && !busy && !editing && !leaving,
+            execute: manualBackup,
+          ),
           AppCommand.settings: CommandBinding(
             enabled: () =>
                 mounted &&
@@ -666,6 +671,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             Map<String, dynamic>.from(call.arguments as Map),
           ),
         );
+        return null;
+      }
+      if (call.method == 'manualBackupRequested' && mounted) {
+        await commands.invoke(AppCommand.manualBackup);
         return null;
       }
       if (call.method == 'backupListRequested' && mounted) {
@@ -3412,6 +3421,33 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
+  Future<void> manualBackup() async {
+    final started = operation;
+    if (busy || editing || leaving || token == null) return;
+    try {
+      await refreshEditingState();
+    } on PlatformException catch (e) {
+      if (mounted && started == operation) setState(() => failure(e));
+      return;
+    }
+    if (!mounted ||
+        started != operation ||
+        busy ||
+        editing ||
+        leaving ||
+        token == null)
+      return;
+    if (dirty) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('请先保存或放弃当前修改，再创建备份')));
+      return;
+    }
+    await runSaveAs('manualBackup', {
+      ...token!,
+      'selection': sourceSelection,
+    }, backup: true);
+  }
+
   Future<void> saveAs({bool fromConflict = false}) async {
     if (busy ||
         editing ||
@@ -3424,8 +3460,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
 
   Future<void> runSaveAs(
     String initialMethod,
-    Map<String, dynamic> arguments,
-  ) async {
+    Map<String, dynamic> arguments, {
+    bool backup = false,
+  }) async {
     final started = operation;
     setState(() {
       busy = true;
@@ -3443,6 +3480,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           );
           if (!mounted || started != operation) return;
           if (result != null) {
+            if (backup) {
+              if (result['backedUp'] != true)
+                throw PlatformException(
+                  code: 'invalid',
+                  message: '无法确认备份结果，请检查所选文件',
+                );
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(const SnackBar(content: Text('备份已保存，当前密码库保持打开。')));
+              return;
+            }
             setState(() {
               clearView();
               name = result['name'] as String?;
@@ -3455,7 +3503,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             return;
           }
           if (method == initialMethod) return;
-          message = '尚未检查保存结果。可以重新选择刚才的文件夹，或取消另存。';
+          message = backup
+              ? '尚未确认备份结果。请重新选择刚才的文件夹，或结束备份。'
+              : '尚未检查保存结果。可以重新选择刚才的文件夹，或取消另存。';
         } on PlatformException catch (e) {
           if (!mounted || started != operation) return;
           if (method == 'openSavedCopy') {
@@ -3477,12 +3527,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           builder: (context) {
             editorContext = context;
             return AlertDialog(
-              title: const Text('检查另存结果'),
+              title: Text(backup ? '检查备份结果' : '检查另存结果'),
               content: Text('$message\n取消不会删除已经保存的文件。'),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context, 'cancel'),
-                  child: const Text('取消另存'),
+                  child: Text(backup ? '结束备份' : '取消另存'),
                 ),
                 if (savedCopyAvailable)
                   TextButton(

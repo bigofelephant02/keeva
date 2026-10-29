@@ -12,11 +12,11 @@ private final class SettingsModel: ObservableObject {
     vaultWindow = window
     value = window.currentPreferences
   }
-  func browseBackups() {
+  func browseBackups(_ action: String = "backupListRequested") {
     guard let vaultWindow, vaultWindow.canSearch else { return }
     settingsWindow?.orderOut(nil)
     vaultWindow.makeKeyAndOrderFront(nil)
-    vaultWindow.requestAction("backupListRequested")
+    vaultWindow.requestAction(action)
   }
   func change(_ update: (inout NativeAppPreferences) -> Void) {
     var next = value
@@ -88,6 +88,8 @@ private struct SettingsView: View {
         }
         Text("每日首次保存及高风险操作前创建独立加密备份。")
           .font(.footnote).foregroundStyle(.secondary)
+        Button("手动备份…") { model.browseBackups("manualBackupRequested") }
+          .disabled(model.vaultWindow?.canSearch != true)
         Button("浏览备份…") {
           model.browseBackups()
         }
@@ -160,6 +162,7 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
   @objc private func newEntry(_ sender: Any?) { vaultWindow?.requestAction("newEntryRequested") }
   @objc private func recoverDrafts(_ sender: Any?) { vaultWindow?.requestAction("recoveryRequested") }
   @objc private func openVault(_ sender: Any?) { vaultWindow?.requestAction("openRequested") }
+  @objc private func manualBackup(_ sender: Any?) { vaultWindow?.requestAction("manualBackupRequested") }
   @objc private func saveAsVault(_ sender: Any?) { vaultWindow?.requestAction("saveAsRequested") }
   @objc private func saveVault(_ sender: Any?) { vaultWindow?.requestAction("saveRequested") }
   @objc private func lockVault(_ sender: Any?) { vaultWindow?.lockVault() }
@@ -204,6 +207,7 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
     guard vaultWindow?.canUseCommands == true else { return false }
     if menuItem.action == #selector(findVault(_:)) { return vaultWindow?.canSearch == true }
     if menuItem.action == #selector(newEntry(_:)) { return vaultWindow?.canCreateEntry == true }
+    if menuItem.action == #selector(manualBackup(_:)) { return vaultWindow?.canSearch == true }
     if menuItem.action == #selector(saveAsVault(_:)) { return vaultWindow?.canSaveAs == true }
     return vaultWindow != nil
   }

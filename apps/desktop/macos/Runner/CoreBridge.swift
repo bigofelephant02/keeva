@@ -49,6 +49,7 @@ class CoreBridge {
     private struct NewLocation { let url: URL; let access: NativeWriteDirectoryAccess; let capability: WriteDirectoryCapability; let bookmark: DirectoryWriteBookmark }
     private var creationLocation: NewLocation?
     private var pendingRecoveryCopy: NativeRecoverySaveAsRequest?
+    private var savingAsIsBackup = false
     private var savingAs: NativeSaveAsBinding?
     private var saveAsLocation: NewLocation?
     private var savedCopyBookmark: Data?
@@ -387,7 +388,7 @@ class CoreBridge {
         editableToken = nil; activeSession = nil
         displayVaultName = nil
         pendingRecoveryCopy?.cancel(); pendingRecoveryCopy = nil
-        savingAs?.cancel(); savingAs = nil
+        savingAs?.cancel(); savingAs = nil; savingAsIsBackup = false
         saveAsLocation?.access.shutdown(); saveAsLocation = nil; savedCopyBookmark = nil
         attachmentRead?.shutdown(); attachmentRead = nil
         attachmentExportAccess?.shutdown(); attachmentExportAccess = nil
@@ -419,7 +420,7 @@ class CoreBridge {
         editableToken = nil; activeSession = nil
         displayVaultName = nil
         pendingRecoveryCopy?.cancel(); pendingRecoveryCopy = nil
-        savingAs?.cancel(); savingAs = nil
+        savingAs?.cancel(); savingAs = nil; savingAsIsBackup = false
         saveAsLocation?.access.shutdown(); saveAsLocation = nil; savedCopyBookmark = nil
         attachmentRead?.shutdown(); attachmentRead = nil
         attachmentExportAccess?.shutdown(); attachmentExportAccess = nil
@@ -726,12 +727,12 @@ class CoreBridge {
         } catch { result(failure(error)) }
     }
 
-    private func chooseSaveAsLocation() throws -> NewLocation? {
+    private func chooseSaveAsLocation(backup: Bool = false) throws -> NewLocation? {
         guard let filename = vaultURL?.lastPathComponent ?? detachedRecoveryName else { throw FileAccessFailure.invalidGrant }
         let started = generation
-        let panel = NSSavePanel(); panel.title = "密码库另存为"; panel.canCreateDirectories = true
+        let panel = NSSavePanel(); panel.title = backup ? "手动备份密码库" : "密码库另存为"; panel.canCreateDirectories = true
         panel.message = "保存当前内容到新文件。原文件保持不变，现有文件不会被覆盖。"
-        panel.nameFieldStringValue = (filename as NSString).deletingPathExtension + " 副本.kdbx"
+        panel.nameFieldStringValue = (filename as NSString).deletingPathExtension + (backup ? " 备份.kdbx" : " 副本.kdbx")
         guard panel.runModal() == .OK, let url = panel.url else { return nil }
         guard started == generation else { throw FileAccessFailure.revoked }
         let directory = NSOpenPanel(); directory.title = "允许保存密码库"
@@ -797,18 +798,24 @@ class CoreBridge {
         }
     }
 
-    private func saveAs(_ args: [String: Any], _ result: @escaping FlutterResult) {
+    private func saveAs(_ args: [String: Any], _ result: @escaping FlutterResult, backup: Bool = false) {
         guard args["selection"] as? String == selectionID, savingAs == nil,
               let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
               attachmentSessionIsCurrent(handle, epoch), vaultURL != nil, pendingRecoveryCopy == nil else {
             result(FlutterError(code: "stale", message: "请先解锁密码库，或完成当前另存操作", details: nil)); return
         }
         do {
-            guard let location = try chooseSaveAsLocation() else { result(nil); return }
+            if backup && hasDirtyEdits {
+                result(FlutterError(code: "dirty", message: "请先保存或放弃当前修改，再创建备份", details: nil)); return
+            }
+            guard let location = try chooseSaveAsLocation(backup: backup) else { result(nil); return }
+            if backup && hasDirtyEdits { location.access.shutdown(); throw NativeCoreFailure(status: UInt32(KL_CONFLICT)) }
+            savingAsIsBackup = backup
             let writes = location.access, grant = location.capability
             saveAsLocation = location
             let prepared: FlutterResult = { payload in
                 if payload is FlutterError, self.savingAs == nil {
+                    self.savingAsIsBackup = false
                     if self.saveAsLocation?.access === writes { self.saveAsLocation = nil }
                     writes.shutdown()
                 }
@@ -826,9 +833,12 @@ class CoreBridge {
                 return try NativeSaveAsBinding.prepare(host: self.host, token: KlSessionToken(handle: handle, epoch: epoch), revision: revision,
                     access: writes, capability: grant, name: location.url.lastPathComponent)
             }
-        } catch { saveAsLocation?.access.shutdown(); saveAsLocation = nil; result(failure(error)) }
+        } catch { savingAsIsBackup = false; saveAsLocation?.access.shutdown(); saveAsLocation = nil; result(failure(error)) }
     }
     private func pendingSaveAsFailure(_ error: FlutterError) -> FlutterError {
+        if savingAsIsBackup {
+            return FlutterError(code: "save_as_pending", message: "备份结果尚未确认。请检查同一位置的文件；原密码库保持不变。", details: nil)
+        }
         if savedCopyBookmark != nil {
             return FlutterError(code: "save_as_saved", message: "副本已保存，暂时无法完成切换。可以打开副本继续使用，原库的未保存修改仍会保留。", details: nil)
         }
@@ -839,14 +849,31 @@ class CoreBridge {
               let bookmark = savedCopyBookmark, let location = saveAsLocation else {
             result(FlutterError(code: "stale", message: "请使用“打开密码库”重新选择副本", details: nil)); return
         }
-        savingAs = nil; saveAsLocation = nil; savedCopyBookmark = nil
+        savingAs = nil; savingAsIsBackup = false; saveAsLocation = nil; savedCopyBookmark = nil
         openLocation(url: location.url, bookmark: bookmark, selectedWrites: location, result: result)
     }
     private func completeSaveAs(_ request: NativeSaveAsBinding, location: NewLocation, _ result: @escaping FlutterResult) {
+        if savingAsIsBackup {
+            let completion: FlutterResult = { payload in
+                if let error = payload as? FlutterError { result(self.pendingSaveAsFailure(error)) }
+                else { result(payload) }
+            }
+            work(completion, publish: { _ in
+                request.cancel()
+                self.savingAs = nil; self.savingAsIsBackup = false
+                self.saveAsLocation = nil; location.access.shutdown()
+                return ["backedUp": true]
+            }) {
+                if try request.state() == 0 { try request.create() }
+                guard try request.state() == 4 else { throw NativeCoreFailure(status: UInt32(KL_COMMIT_UNCERTAIN)) }
+                return true
+            }
+            return
+        }
         guard let workspace else { result(FlutterError(code: "closed", message: "请重新打开密码库", details: nil)); return }
         let completion: FlutterResult = { payload in
             if let bookmark = payload as? Data {
-                self.savingAs = nil; self.saveAsLocation = nil; self.savedCopyBookmark = nil
+                self.savingAs = nil; self.savingAsIsBackup = false; self.saveAsLocation = nil; self.savedCopyBookmark = nil
                 self.openLocation(url: location.url, bookmark: bookmark, selectedWrites: location) { value in
                     if var opened = value as? [String: Any] { opened["savedAs"] = true; result(opened) }
                     else if value is FlutterError { result(FlutterError(code: "saved_not_opened", message: "副本已写入，但未能打开。请检查所选文件，或使用“打开密码库”重新打开它。", details: nil)) }
@@ -881,7 +908,7 @@ class CoreBridge {
         do {
             if try request.state() == 4 { completeSaveAs(request, location: previous, result); return }
             let started = generation, panel = NSOpenPanel()
-            panel.title = "检查另存结果"; panel.message = "选择刚才另存的文件夹。已有文件不会被覆盖。"
+            panel.title = savingAsIsBackup ? "检查备份结果" : "检查另存结果"; panel.message = "选择刚才保存的文件夹。已有文件不会被覆盖。"
             panel.canChooseFiles = false; panel.canChooseDirectories = true; panel.allowsMultipleSelection = false
             panel.directoryURL = previous.url.deletingLastPathComponent()
             guard panel.runModal() == .OK, let directory = panel.url else { result(nil); return }
@@ -1222,12 +1249,13 @@ class CoreBridge {
             }
         case "prepareRecoveryCopy": prepareRecoveryCopy(args, result)
         case "saveRecoveryCopy": saveRecoveryCopy(args, result)
+        case "manualBackup": saveAs(args, result, backup: true)
         case "saveAs": saveAs(args, result)
         case "checkSaveAs": checkSaveAs(args, result)
         case "openSavedCopy": openSavedCopy(args, result)
         case "cancelSaveAs":
             guard args["selection"] as? String == selectionID else { result(false); return }
-            savingAs?.cancel(); savingAs = nil
+            savingAs?.cancel(); savingAs = nil; savingAsIsBackup = false
             saveAsLocation?.access.shutdown(); saveAsLocation = nil; savedCopyBookmark = nil; result(true)
         case "createVault": createVault(args, result)
         case "recoverCreation": recoverCreation(result)

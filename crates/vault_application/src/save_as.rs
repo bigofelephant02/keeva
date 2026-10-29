@@ -431,6 +431,24 @@ mod tests {
         assert!(host.page(token, 0, 1).is_ok());
     }
     #[test]
+    fn independent_copy_can_release_verified_request_without_closing_source() {
+        let host = CoreHost::default();
+        let token = host.unlock(&codec(), b"synthetic", "synthetic").unwrap();
+        let plan = host.prepare_save_as(token, 0).unwrap();
+        let publication = host.begin_save_as(&plan, 1).unwrap();
+        let snapshot = crate::storage::EncryptedSnapshot {
+            bytes: publication.encrypted().to_vec(),
+            version: crate::storage::StorageVersion(1),
+        };
+        publication.complete(Some(snapshot)).unwrap();
+        assert_eq!(host.save_as_phase(&plan).unwrap(), SaveAsPhase::Created);
+        host.cancel_save_as(&plan).unwrap();
+        assert!(host.page(token, 0, 1).is_ok());
+        assert!(host.prepare_save_as(token, 0).is_ok());
+        assert!(host.finish_save_as(&plan).is_err());
+    }
+
+    #[test]
     fn finish_only_closes_the_unchanged_session_after_verified_creation() {
         let host = CoreHost::default();
         let token = host.unlock(&codec(), b"synthetic", "synthetic").unwrap();

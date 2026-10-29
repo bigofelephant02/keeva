@@ -1,0 +1,14 @@
+{
+  "synthetic_only": true,
+  "source_sha256": "14acafc6670e16e50b0f4073da71c9f00f3ab1a09c120a4a8ddaf123c41be2c9",
+  "backup_sha256": "df6ac23a5e3bbb47c6b4a1e1b8388abf75f8386ee60f78a8f635efe81ab54e89",
+  "keepassxc_reopen": true,
+  "logical_content_equal": true,
+  "source_unchanged": true,
+  "backup_bytes": 2963,
+  "settings_create_verified": true,
+  "file_menu_cancel_verified": true,
+  "source_session_kept": true,
+  "automatic_backup_list_excludes_manual": true,
+  "final_registry_dispatch_cancel_verified": true
+}

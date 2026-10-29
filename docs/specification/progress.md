@@ -2,6 +2,15 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-30：独立手动备份（F-03f）
+
+- 设置与 File 菜单新增规格要求的手动备份入口，共用 AppCommand.manualBackup；只在当前会话有效且无编辑/离开/在途操作时执行。读取实际 dirty 状态，未保存修改先要求保存或放弃；状态读取失败显示错误，不继续。明确成功响应才能提示备份成功，无效响应不清空当前视图。
+- Native 复用 NativeSaveAsBinding/Rust SaveAsPlan 的加密候选、受控目录授权、独占创建/验证及不确定结果复核，不调用 finish/openLocation，不覆盖现有文件。创建验证完成后 close/cancel 只释放请求，源会话保留；手动文件不入自动备份索引/轮换。仅增加现有事务的 Native 调用模式，无 C ABI/header 或 Rust 产品实现变更；新增 Rust 测试验证已创建请求释放后源会话可继续分页/准备副本，原请求不能 finish。
+- Flutter 六场景覆盖成功、取消、未保存修改、复核、无效响应及状态读取失败。首轮测试失败来自新 mock 回调内 expect 的异步 guard 冲突，改用 expectSync 后通过；未放宽产品预期。最终 analyze 无问题、全套 314 项通过（/tmp/keeplune-manual-backup-analyze-final4.log、/tmp/keeplune-manual-backup-tests-final4.log）。Foundation 全量退出 0（target/f03-manual-backup-foundation.log）。
+- Release 构建/签名/minimum 检查通过（target/f03-manual-backup-build.log、target/f03-manual-backup-final-build.log、target/f03-manual-backup-delivery-build.log）。CUA 首版真实从设置创建 f03-manual-backup 合成备份，原库 URL 与两条列表保留、显示备份成功；File 菜单同一入口及取消正常。设置截图完整，自动备份列表仍为空。ActionRegistry 收敛后的最终入口再实测设置→面板→取消；最后仅补充状态读取失败 UI 捕获，由最终 314 项与 delivery 构建覆盖，未重复冒称触发实机传输故障。
+- KeePassXC CLI 在内存独立导出源与备份，完整 XML 元素/属性/文本规范化相等，源 SHA-256 与操作前一致；没有落盘/打印解密 XML。哈希/布尔证据见 manual-backup-evidence.json，范围见 manual-backup-acceptance.md。所有验证 app 均正常退出或未启动，确认进程停止、注销后移入废纸篓；源和备份文件保留，正式用户应用未触碰。
+- 此切片不替代四凭据全矩阵、真实 Sandbox/ENOSPC 或 VoiceOver。F-03 剩余非敏感导航恢复、自动备份位置选择、辅助功能验收。固定顶层仍 **28/37 完成、9/37 未完成**。
+
 ## 2026-10-30：启动恢复最近密码库（F-03e）
 
 - 按规格 §12 在通用设置新增“启动时打开最近的密码库”，明确仍需解锁；默认关闭，旧偏好缺字段迁移为关闭。NativeAppPreferences/Dart transport 同步为 7 字段，严格布尔校验，copyWith 保留新设置；不存凭据或新增文件位置字段。

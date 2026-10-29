@@ -34,6 +34,10 @@ class SyntheticCore {
     {'name': 'synthetic.bin', 'bytes': 3},
   ];
   int clearedRecents = 0;
+  Map<String, dynamic>? manualBackupResult = {'backedUp': true};
+  bool failEditingStateRead = false;
+  int manualBackups = 0;
+  bool manualBackupPending = false;
   int saveAsCalls = 0, saveAsChecks = 0, saveAsCancels = 0, savedCopyOpens = 0;
   bool savedCopyHandoffFailed = false, failSavedCopyOpen = false;
   bool uncertainSaveAs = false, cancelSaveAsPanel = false;
@@ -127,10 +131,21 @@ class SyntheticCore {
         if (failRecoveryAuthentication)
           throw PlatformException(code: 'core_5', message: '密码或密钥文件不正确');
         return true;
+      case 'manualBackup':
+        manualBackups++;
+        expectSync(args['selection'], expectedSource);
+        expectSync(args.containsKey('password'), isFalse);
+        if (manualBackupPending)
+          throw PlatformException(code: 'save_as_pending', message: '备份结果尚未确认');
+        return manualBackupResult;
       case 'openSavedCopy':
       case 'saveRecoveryCopy':
       case 'saveAs':
       case 'checkSaveAs':
+        if (call.method == 'checkSaveAs' && manualBackups > 0) {
+          saveAsChecks++;
+          return {'backedUp': true};
+        }
         expect(args['selection'], expectedSource);
         expect(args.containsKey('password'), isFalse);
         if (call.method == 'saveAs') {
@@ -321,6 +336,8 @@ class SyntheticCore {
       case 'writeStatus':
         return jsonEncode({'epoch': 1});
       case 'editingState':
+        if (failEditingStateRead)
+          throw PlatformException(code: 'state', message: '无法读取密码库状态，请重试');
         return {
           'dirty': dirty,
           'authorized': authorized,
@@ -737,6 +754,61 @@ Future<void> stageGroup(WidgetTester tester, SyntheticCore core) async {
 }
 
 void main() {
+  for (final mode in [
+    'success',
+    'pending',
+    'dirty',
+    'cancel',
+    'invalid',
+    'state-error',
+  ]) {
+    testWidgets('manual backup keeps source session: $mode', (tester) async {
+      final core = SyntheticCore();
+      await prepare(tester, core);
+      core.manualBackupPending = mode == 'pending';
+      if (mode == 'cancel') core.manualBackupResult = null;
+      if (mode == 'invalid')
+        core.manualBackupResult = {'name': 'unexpected-copy'};
+      core.dirty = mode == 'dirty';
+      core.failEditingStateRead = mode == 'state-error';
+      unawaited(
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .handlePlatformMessage(
+              coreChannel.name,
+              const StandardMethodCodec().encodeMethodCall(
+                const MethodCall('manualBackupRequested'),
+              ),
+              (_) {},
+            ),
+      );
+      await tester.pumpAndSettle();
+      if (mode == 'pending') {
+        expect(find.text('检查备份结果'), findsOneWidget);
+        await tester.tap(find.text('检查保存结果'));
+        await tester.pumpAndSettle();
+        expect(core.saveAsChecks, 1);
+      }
+      expect(
+        core.manualBackups,
+        mode == 'dirty' || mode == 'state-error' ? 0 : 1,
+      );
+      expect(core.saves + core.saveAsCalls + core.savedCopyOpens, 0);
+      expect(
+        find.byKey(const Key('error')),
+        mode == 'invalid' || mode == 'state-error'
+            ? findsOneWidget
+            : findsNothing,
+      );
+      expect(find.text('Synthetic title'), findsWidgets);
+      expect(find.byKey(const Key('password')), findsNothing);
+      if (mode == 'dirty') {
+        expect(find.text('请先保存或放弃当前修改，再创建备份'), findsOneWidget);
+      } else if (mode == 'success' || mode == 'pending') {
+        expect(find.text('备份已保存，当前密码库保持打开。'), findsOneWidget);
+      }
+    });
+  }
+
   testWidgets(
     'sidebar highlights only the active all favorites recent or tag view',
     (tester) async {
