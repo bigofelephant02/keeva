@@ -2,6 +2,13 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-30：FRB 启动失败不再静默降级（A-05p）
+
+- main 启动 BridgeBootstrap：必须完成 RustLib.init（包含生成绑定匹配检查）及 FRB 协议版本 1 校验，才能挂载 KeepluneApp/密码库操作界面。初始化失败会 dispose FRB 初始化状态后重新抛出，由门控展示“暂时无法打开 Keeplune”及重试说明，不暴露 ABI、内部异常或调试入口；重试重新执行初始化。FRB 协议 1 与 Native C ABI 版本是不同合同，未修改 C ABI/header。
+- 等待期间只显示启动进度，失败时业务界面保持未挂载；失败标题采用当前深浅色主题并使用 liveRegion。四项 Widget 测试覆盖成功前不构建业务子树、失败无内部异常且重试可恢复、卸载后忽略迟到失败、深色错误标题颜色。测试使用注入的合成初始化 Future，不打包测试入口；没有增加产品故障开关。
+- 最终静态分析无问题、Flutter 全套 **294 项通过**（/tmp/keeplune-bootstrap-analyze-final.log、/tmp/keeplune-bootstrap-tests-final.log）。隔离 Release 构建、strict/deep 签名及 macOS 12.0 minimum 校验通过（target/a05-bootstrap-build.log）。CUA 实际启动后正常通过门控进入紧凑欢迎页，截图与 AX 均仅有新建/打开两项密码库入口，随后正常退出；未打开任何密码库。确认进程停止后注销并移入废纸篓，正式应用未触碰。
+- 真实初始化失败/重试没有做运行时故障注入，故障展示/重试证据来自上述 Widget 测试；不冒称真实 VoiceOver 或完整启动故障矩阵通过。旧 JSON API、其他查询异常回退和业务命令迁移仍缺，A-05 保持开放；**28/37 完成、9/37 未完成**。
+
 ## 2026-10-30：HostState 同步移除异常回退（A-05o）
 
 - synchronize 只调用 hostStateTyped(hostHandle)，类型化失败不再读 MethodChannel snapshot。invalidHandle/locked/staleEpoch 显示锁定提示，其他类型化/传输错误显示连接中断；沿用 UI 会话撤销、草稿清空与迟到结果代次检查。该错误处理撤销的是 UI 引用，不声称本轮新增了 Rust/Native 锁定协议。

@@ -45,6 +45,7 @@ import 'src/rust/frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'bridge/host_state.dart';
+import 'bridge_bootstrap.dart';
 import 'bridge/open_result.dart';
 import 'keelune_theme.dart';
 
@@ -62,18 +63,28 @@ void discardNativeAttachmentTokens(Iterable<String> tokens) {
 DraftAttachmentsController createDraftAttachmentsController() =>
     DraftAttachmentsController(discard: discardNativeAttachmentTokens);
 
-Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+Future<void> initializeRustBridge() async {
   try {
     await RustLib.init(
       externalLibrary: ExternalLibrary.process(iKnowHowToUseIt: true),
     );
-    await bridgeAbiVersion();
+    if (await bridgeAbiVersion() != 1)
+      throw StateError('Unsupported bridge ABI');
   } catch (_) {
-    // The legacy Swift bridge remains the product path until A-05 completes.
+    RustLib.dispose();
+    rethrow;
   }
+}
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
   ProtectedClipboardBinding();
-  runApp(const KeepluneApp());
+  runApp(
+    BridgeBootstrap(
+      initialize: initializeRustBridge,
+      child: const KeepluneApp(),
+    ),
+  );
 }
 
 class KeepluneApp extends StatefulWidget {

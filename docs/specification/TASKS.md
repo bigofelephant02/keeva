@@ -71,6 +71,7 @@
 - [x] **A-05m** 默认条目列表分页改用会话绑定 FRB 结构化查询：显式 host、session、epoch、offset 入参，Rust 同一 CoreHost 的空查询只返回 ID/标题/用户名摘要，Flutter 验证代次后发布；查询在途 lock 与 shutdown 均拒绝迟到结果。Native 11 项、Flutter 225 项与静态分析通过；隔离 Release 合成库显示两条，另在隔离构建副本临时禁用默认分页回退后仍显示两条，证明实际命中 FRB。搜索/分组/标签分页、类型化错误和生产回退清理仍缺。
 - [x] **A-05n** FRB 只读查询错误类型化：HostState 与默认列表返回稳定 `BridgeReadError` 枚举，完整映射无路径/字段内容；Flutter 默认列表把类型化错误转换成用户可操作提示，仅桥接异常保留迁移期回退。Native 11 项、Flutter 226 项、静态分析与隔离 Release 构建通过；隔离副本故意传无效 host，实机显示“密码库已锁定，请重新打开”、0 条目，未被旧分页回退填充。生产 Swift/Flutter 源未带故障注入。
 - [x] **A-05o** HostState 同步移除 MethodChannel 异常回退，稳定枚举区分锁定类与连接类错误并清理旧 UI 会话；测试专用 FRB 合成适配器支持错误/快照回归，无产品测试开关。旧代码双读回归失败、修复后一次读取，290 项 Flutter 测试及隔离 Release/实际轮询通过，见 progress。其他查询回退、旧 API/写命令迁移仍缺，A-05 不勾选。
+- [x] **A-05p** FRB 启动门控：初始化及协议检查成功后才挂载密码库界面，失败显示重试状态，清理失败初始化后可再试，内部异常不进入产品文案。等待/重试/卸载/深色提示测试与最终构建/实机启动见 progress；其他查询/命令迁移仍缺，A-05 不勾选。
 - [ ] **A-05** 完成规格指定的类型化 FRB 合同：把 HostState 及至少一个会话绑定的真实业务命令改为强类型请求/结果/错误，验证 lock/shutdown 后在途结果撤销；业务状态仍由同一个 Rust HostRegistry 持有。HostState 与默认列表查询已有结构化 FRB 响应和稳定只读错误枚举，列表查询的 Rust 在途 lock/shutdown 撤销已验证；HostState 异常回退已移除；旧 JSON API、其他查询的 MethodChannel 异常回退及查询/写入命令仍待迁移清理。差距见 [frb-gap.md](frb-gap.md)。
 
 ### B — macOS 原生窗口与 Flutter Shell
