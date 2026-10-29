@@ -5,6 +5,16 @@
 
 
 
+## 2026-10-30：主界面已保存恢复记录明确清理与认证（A-04p）
+
+- 发现 recovery=2 在旧 Flutter 解锁流程中没有专门处理。现在单独提示“上次修改已保存”，只提供取消和清理恢复记录；不会冒充未保存修改、恢复或另存。取消无磁盘操作，确认后回到清空主密码的认证页；不自动解锁。
+- prepareDiscard 的 savedOnly 模式在 Native 重新检查 AlreadySaved，确认票据携带精确加密草稿观察和库 SHA-256。确认先锁定/撤销会话，再恢复原目录授权；正式 retireSavedRecovery 重新核对库哈希、草稿指纹和 disposition，显式 file_recover 后确认库密文未变、退役准确记录并再次核对。C ABI 未变，主 Native ABI10/FRB2 不变；没有增加用户库写入准入。
+- Native/Swift 真实 Sandbox Published SIGKILL 新案例中，错误 expectedHash 被 KL_CONFLICT 拒绝；正确精确观察的事务恢复/草稿退役、幂等重试、密文不重写及 KeePassXC 重开通过，见 saved-recovery-native-evidence.json，target/a04-saved-native-*.log。
+- 再造全新 stage5 中断，切换同独立容器的正常 Release UI：最近记录冷启动到认证页，打开已保存确认并取消，外部核对库哈希和事务目录列表不变；再次确认清理后返回认证页且主密码为空，错误密码拒绝、正确密码打开已发布条目；正常退出再冷启动认证，不再重复提示。意图文件已清除、库 SHA-256 从中断后到整个流程结束不变，KeePassXC 独立重开核对已保存值通过。证据 saved-recovery-gui-evidence.json，实际运行截图在本轮对话，日志 target/a04-saved-gui-*.log。
+- Flutter analyze 无问题，317 项全套通过（新增取消、清理重载、确认失效三场景；target/a04-saved-recovery-{analyze,flutter}.log）；Release 构建/签名/部署目标检查通过（target/a04-saved-recovery-release.log）；27 项 Python 回归通过（target/a04-saved-recovery-script-tests.log）。python3 scripts/verify_foundation.py 全量退出 0（target/a04-saved-recovery-foundation.log），含各特性 Rust、all-features Clippy、产品符号排除、正式 Native 与 Swift 平台/事务/保存链；既有 fixture dead_code 与默认 Foundation 归档部署目标链接警告未消除，不代表最低系统真机通过。
+- 独立 GUI、helper、本轮 Release build 已正常退出/确认停止并注销（helper 在启动 GUI 前已注销），移入 ~/.Trash 下 a04p 应用包；保留合成库/密钥/容器，未触碰正式应用。
+- 固定顶层 **28/37 完成、9/37 未完成**。此切片只通过单密码发布后完整 GUI 路径；发布前草稿恢复 GUI、其他凭据/算法与全部 F2 仍未通过。
+
 ## 2026-10-30：产品最近打开修复发布后旧文件书签（A-04o）
 
 - 新增 DirectoryWriteBookmark.currentReadSelection，仅在恢复原目录授权并持有实际 lease/FD 时为同名直接普通文件创建只读书签；拒绝空/点/子路径/NUL/过长文件名及符号链接，比较 URL/FD 的 device/inode、创建后再次核对。NativeRecoveryWorkspace.recentReadSelection 优先已有有效只读书签，否则在原目录授权内更新；同一逻辑 sourceID 与 location CAS 必须匹配，不从只读授权构造目录写权限。

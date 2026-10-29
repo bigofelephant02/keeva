@@ -162,6 +162,32 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
         let fingerprint = withUnsafeBytes(of: info.fingerprint) { Data($0) }
         return NativeRecoveryObservation(disposition: info.disposition, sourceID: sourceID, fingerprint: fingerprint)
     }
+    static func savedRecoveryObservation(sourceID: Data, observed: Data,
+                                         access: NativeWriteDirectoryAccess, capability: WriteDirectoryCapability) throws -> NativeRecoveryRetirementObservation {
+        let info = try inspectRecovery(sourceID: sourceID, observed: observed, access: access, capability: capability)
+        guard info.disposition == 2 else { throw NativeCoreFailure(status: UInt32(KL_CONFLICT)) }
+        return NativeRecoveryRetirementObservation(sourceID: sourceID, fingerprint: info.fingerprint)
+    }
+
+    // Explicit confirmation only, after the caller has locked/revoked sessions.
+    static func retireSavedRecovery(_ observation: NativeRecoveryRetirementObservation, expectedHash: Data,
+                                    name: String, reads: NativeFileAccess, read: FileCapability,
+                                    writes: NativeWriteDirectoryAccess, vault: WriteDirectoryCapability,
+                                    recoveryAccess: NativeWriteDirectoryAccess, recovery: WriteDirectoryCapability) throws {
+        let before = try reads.read(read)
+        guard before.observation.sha256 == expectedHash else { throw NativeCoreFailure(status: UInt32(KL_CONFLICT)) }
+        let info = try inspectRecovery(sourceID: observation.sourceID, observed: before.bytes, access: recoveryAccess, capability: recovery)
+        guard info.disposition == 2, info.fingerprint == observation.fingerprint else { throw NativeCoreFailure(status: UInt32(KL_CONFLICT)) }
+        let code = try writes.withDirectory(vault) { lease in try withLocalDirectoryScope(lease) { scope in
+            let bytes = Array(name.utf8)
+            return bytes.withUnsafeBufferPointer { kl_local_file_recover(scope, $0.baseAddress, $0.count) }
+        } }
+        guard code == KL_OK else { throw NativeCoreFailure(status: code) }
+        guard try reads.read(read).bytes == before.bytes else { throw NativeCoreFailure(status: UInt32(KL_CONFLICT)) }
+        try retireRecovery(observation, access: recoveryAccess, capability: recovery)
+        guard try reads.read(read).bytes == before.bytes else { throw NativeCoreFailure(status: UInt32(KL_CONFLICT)) }
+    }
+
     static func observeRecoveryForRetirement(sourceID: Data, access: NativeWriteDirectoryAccess,
                                               capability: WriteDirectoryCapability) throws -> NativeRecoveryRetirementObservation {
         guard sourceID.count == 32 else { throw NativeCoreFailure(status: UInt32(KL_INVALID_ARGUMENT)) }

@@ -133,8 +133,18 @@ private func exercise(root: URL, phase: String, pinnedDigest: String, credential
             access: workspace.recoveryAccess, capability: workspace.recovery)
         try check(observation.disposition == 2)
         record("already_saved_draft_identified")
+        let savedObservation = try NativeLocalWriteBinding.savedRecoveryObservation(sourceID: identity, observed: before,
+            access: workspace.recoveryAccess, capability: workspace.recovery)
         try check(kl_host_lock_all(host) == KL_OK)
-        try NativeLocalWriteBinding.retireRecovery(observation, access: workspace.recoveryAccess, capability: workspace.recovery)
+        do {
+            try NativeLocalWriteBinding.retireSavedRecovery(savedObservation, expectedHash: Data(repeating: 0, count: 32),
+                name: "vault.kdbx", reads: reads, read: read, writes: writes, vault: write,
+                recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
+            throw Failed.invariant(#line)
+        } catch let failure as NativeCoreFailure { try check(failure.status == UInt32(KL_CONFLICT)) }
+        try NativeLocalWriteBinding.retireSavedRecovery(savedObservation, expectedHash: Data(SHA256.hash(data: before)),
+            name: "vault.kdbx", reads: reads, read: read, writes: writes, vault: write,
+            recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
         try NativeLocalWriteBinding.retireRecovery(observation, access: workspace.recoveryAccess, capability: workspace.recovery)
         let absent = try NativeLocalWriteBinding.inspectRecovery(sourceID: identity, observed: before,
             access: workspace.recoveryAccess, capability: workspace.recovery)

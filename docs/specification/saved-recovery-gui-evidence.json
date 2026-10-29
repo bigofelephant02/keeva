@@ -1,0 +1,25 @@
+{
+  "status": "passed",
+  "synthetic_only": true,
+  "run_id": "53b05565-e6ab-491b-8dc9-99336055c624",
+  "stage": 5,
+  "actual_isolated_release_gui": true,
+  "cancel_preserves_vault_and_pending_transaction": true,
+  "explicit_cleanup_returns_to_locked_authentication": true,
+  "wrong_credentials_rejected": true,
+  "correct_credentials_open_published_entries": true,
+  "ciphertext_unchanged_through_cleanup_and_authentication": true,
+  "final_sha256": "390ae7737fc0b3e47da9bc299c4217ace63545d3ab5473dfcd2e97de4b126300",
+  "pending_intent_removed": true,
+  "independent_keepassxc_current_value_verified": true,
+  "flutter_tests_passed": 317,
+  "limits": [
+    "single password development AES KDF fixture",
+    "not full F2 or all GUI crash stages",
+    "VoiceOver not accepted"
+  ],
+  "fresh_process_reopen_without_repeated_cleanup_prompt": true,
+  "foundation_full_verification": "passed",
+  "flutter_analyze": "passed",
+  "release_build_signature_and_deployment_checks": "passed"
+}

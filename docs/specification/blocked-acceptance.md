@@ -113,3 +113,8 @@ stage5 首轮验证暴露替换前文件书签失效。本 harness 使用仍有�
 ## 产品最近打开的书签修复（A-04o）
 
 上述 A-04n 暴露的 `CoreBridge.openRecent` 旧只读书签问题现已修复：已有目录授权内重建当前直接普通文件的只读书签，验证原 sourceID/CAS，不清理事务或自动解锁。正式 Native 函数 Sandbox 复验，以及隔离 Release 对全新 Published 中断后的旧记录实际冷启动到正确认证页通过；库哈希和待恢复事务目录列表不变。见 [recent-bookmark-renewal.md](recent-bookmark-renewal.md)。完整主 GUI 显式恢复、其余凭据/算法及 F2 仍未通过；不能再把最近打开的旧书签修复列为缺失。
+
+
+## 主界面发布后已保存记录清理（A-04p）
+
+新鲜 Published SIGKILL 案例经隔离正常 Release 的最近记录冷启动后，明确显示“上次修改已保存”；取消保留事务和密文，确认后在哈希/指纹检查与锁定合同下清理事务、退役精确记录，返回认证页。错误密码拒绝、正确认证打开已发布条目、再次冷启动不再提示通过；事务意图消失、密码库密文不变、KeePassXC 独立核对通过。见 [saved-recovery-gui-evidence.json](saved-recovery-gui-evidence.json)。此增量补齐发布后单密码主界面路径，尚不能替代发布前未保存草稿 GUI、其余凭据/算法、物理掉电或完整 F2 验收。
