@@ -2,7 +2,17 @@ import 'dart:async';
 
 /// UI commands share dispatch and current availability across native and Flutter
 /// entry points. Business state and mutation validation remain in Rust.
-enum AppCommand { find, newEntry, save }
+enum AppCommand {
+  find,
+  newEntry,
+  save,
+  open,
+  newVault,
+  saveAs,
+  settings,
+  lock,
+  toggleSidebar,
+}
 
 class CommandBinding {
   const CommandBinding({required this.enabled, required this.execute});

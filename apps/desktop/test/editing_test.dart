@@ -772,6 +772,22 @@ void main() {
       expect(find.byKey(const Key('new-group')), findsOneWidget);
       await native('newEntryRequested');
       expect(find.byKey(const Key('workspace-Title')), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const Key('workspace-Title')),
+        'Draft stays here',
+      );
+      await native('toggleSidebarRequested');
+      await native('newRequested');
+      await native('saveAsRequested');
+      expect(find.byKey(const Key('workspace-Title')), findsOneWidget);
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('workspace-Title')))
+            .controller!
+            .text,
+        'Draft stays here',
+      );
+      expect(core.saveAsCalls, 0);
       expect(core.mutations, 0);
     },
   );

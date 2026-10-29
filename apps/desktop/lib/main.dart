@@ -282,6 +282,35 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   bool workspaceRestoring = false;
   final Map<String, String> revealed = {};
   late final ActionRegistry commands = ActionRegistry({
+    AppCommand.open: CommandBinding(
+      enabled: () => mounted && !busy && !leaving,
+      execute: () => open(),
+    ),
+    AppCommand.newVault: CommandBinding(
+      enabled: () => mounted && !busy && !editing && !leaving && !creatingVault,
+      execute: newVault,
+    ),
+    AppCommand.saveAs: CommandBinding(
+      enabled: () =>
+          mounted &&
+          token?['editable'] == true &&
+          !busy &&
+          !editing &&
+          !leaving,
+      execute: () => saveAs(),
+    ),
+    AppCommand.settings: CommandBinding(
+      enabled: () =>
+          mounted &&
+          (defaultTargetPlatform == TargetPlatform.macOS ||
+              (!busy && !editing && !leaving)),
+      execute: showPreferences,
+    ),
+    AppCommand.lock: CommandBinding(enabled: () => mounted, execute: lock),
+    AppCommand.toggleSidebar: CommandBinding(
+      enabled: () => mounted && token != null && !busy && !editing && !leaving,
+      execute: toggleSidebar,
+    ),
     AppCommand.find: CommandBinding(
       enabled: () => mounted && token != null && !busy && !editing && !leaving,
       execute: focusSearch,
@@ -388,10 +417,6 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         await showBackupList();
         return null;
       }
-      if (call.method == 'settingsRequested') {
-        await showPreferences();
-        return null;
-      }
       if (call.method == 'recoveryRequested') {
         await showRecoveries();
         return null;
@@ -404,40 +429,18 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         'findRequested' => AppCommand.find,
         'newEntryRequested' => AppCommand.newEntry,
         'saveRequested' => AppCommand.save,
+        'openRequested' => AppCommand.open,
+        'newRequested' => AppCommand.newVault,
+        'saveAsRequested' => AppCommand.saveAs,
+        'settingsRequested' => AppCommand.settings,
+        'toggleSidebarRequested' => AppCommand.toggleSidebar,
         _ => null,
       };
       if (nativeCommand != null) {
         await commands.invoke(nativeCommand);
         return null;
       }
-      if (call.method == 'toggleSidebarRequested') {
-        if (mounted && token != null && !busy && !editing && !leaving) {
-          setState(() {
-            final width = MediaQuery.sizeOf(context).width;
-            if (width < 820) {
-              narrowPane = narrowPane == 0 ? 1 : 0;
-            } else if (width < 1120 && selected != null) {
-              mediumSidebarRequested = !mediumSidebarRequested;
-            } else {
-              sidebarVisible = !sidebarVisible;
-            }
-          });
-        }
-        return null;
-      }
       if (call.method == 'requestClose') return await mayLeave();
-      if (call.method == 'newRequested') {
-        await newVault();
-        return null;
-      }
-      if (call.method == 'saveAsRequested') {
-        await saveAs();
-        return null;
-      }
-      if (call.method == 'openRequested') {
-        await open();
-        return null;
-      }
       if (call.method == 'locked' && mounted) {
         final currentName = name, selection = sourceSelection;
         final keepKeyfile = keyfile, keepUsePassword = usePassword;
@@ -629,6 +632,19 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
 
   void failure(PlatformException e) {
     error = e.message ?? '无法完成操作，请重试';
+  }
+
+  void toggleSidebar() {
+    setState(() {
+      final width = MediaQuery.sizeOf(context).width;
+      if (width < 820) {
+        narrowPane = narrowPane == 0 ? 1 : 0;
+      } else if (width < 1120 && selected != null) {
+        mediumSidebarRequested = !mediumSidebarRequested;
+      } else {
+        sidebarVisible = !sidebarVisible;
+      }
+    });
   }
 
   void focusSearch() {
@@ -5610,7 +5626,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
           unawaited(commands.invoke(AppCommand.find));
         },
         const SingleActivator(LogicalKeyboardKey.comma, meta: true): () {
-          unawaited(showPreferences());
+          unawaited(commands.invoke(AppCommand.settings));
         },
         const SingleActivator(LogicalKeyboardKey.keyN, meta: true): () {
           unawaited(commands.invoke(AppCommand.newEntry));
@@ -5620,23 +5636,23 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
           meta: true,
           shift: true,
         ): () {
-          unawaited(newVault());
+          unawaited(commands.invoke(AppCommand.newVault));
         },
         const SingleActivator(
           LogicalKeyboardKey.keyS,
           meta: true,
           shift: true,
         ): () {
-          unawaited(saveAs());
+          unawaited(commands.invoke(AppCommand.saveAs));
         },
         const SingleActivator(LogicalKeyboardKey.keyS, meta: true): () {
           unawaited(commands.invoke(AppCommand.save));
         },
         const SingleActivator(LogicalKeyboardKey.keyO, meta: true): () {
-          if (!busy) unawaited(open());
+          unawaited(commands.invoke(AppCommand.open));
         },
         const SingleActivator(LogicalKeyboardKey.keyL, meta: true): () {
-          unawaited(lock());
+          unawaited(commands.invoke(AppCommand.lock));
         },
       },
       child: Focus(
@@ -5660,21 +5676,21 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                         onSelected: (action) {
                           switch (action) {
                             case 'preferences':
-                              unawaited(showPreferences());
+                              unawaited(commands.invoke(AppCommand.settings));
                             case 'new-vault':
-                              unawaited(newVault());
+                              unawaited(commands.invoke(AppCommand.newVault));
                             case 'open':
-                              unawaited(open());
+                              unawaited(commands.invoke(AppCommand.open));
                             case 'save':
                               unawaited(commands.invoke(AppCommand.save));
                             case 'authorize':
                               unawaited(authorize());
                             case 'save-as':
-                              unawaited(saveAs());
+                              unawaited(commands.invoke(AppCommand.saveAs));
                             case 'credentials':
                               unawaited(changeCredentials());
                             case 'lock':
-                              unawaited(lock());
+                              unawaited(commands.invoke(AppCommand.lock));
                           }
                         },
                         itemBuilder: (_) => [
@@ -5727,9 +5743,9 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                       IconButton(
                         key: const Key('preferences'),
                         tooltip: '设置',
-                        onPressed: busy || editing || leaving
-                            ? null
-                            : showPreferences,
+                        onPressed: commands.isEnabled(AppCommand.settings)
+                            ? () => commands.invoke(AppCommand.settings)
+                            : null,
                         icon: const Icon(
                           Icons.settings_outlined,
                           semanticLabel: '设置',
@@ -5738,7 +5754,9 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                       IconButton(
                         key: const Key('new-vault'),
                         tooltip: '新建密码库',
-                        onPressed: busy || editing ? null : newVault,
+                        onPressed: commands.isEnabled(AppCommand.newVault)
+                            ? () => commands.invoke(AppCommand.newVault)
+                            : null,
                         icon: const Icon(
                           Icons.note_add_outlined,
                           semanticLabel: '新建密码库',
@@ -5753,7 +5771,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                           ),
                           enabled: !busy && !editing && !leaving,
                           onSelected: (value) {
-                            if (value == 'save-as') unawaited(saveAs());
+                            if (value == 'save-as')
+                              unawaited(commands.invoke(AppCommand.saveAs));
                             if (value == 'credentials')
                               unawaited(changeCredentials());
                           },
@@ -5795,13 +5814,15 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                       if (name != null || unlocked || busy)
                         TextButton.icon(
                           key: const Key('lock'),
-                          onPressed: lock,
+                          onPressed: () => commands.invoke(AppCommand.lock),
                           icon: const Icon(Icons.lock_outline),
                           label: const Text('锁定'),
                         ),
                       TextButton.icon(
                         key: const Key('open'),
-                        onPressed: busy ? null : open,
+                        onPressed: commands.isEnabled(AppCommand.open)
+                            ? () => commands.invoke(AppCommand.open)
+                            : null,
                         icon: const Icon(Icons.folder_open),
                         label: const Text('打开密码库'),
                       ),
@@ -5818,7 +5839,9 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                   content: Text(sourceNotice!),
                   actions: [
                     TextButton(
-                      onPressed: busy || editing ? null : () => open(),
+                      onPressed: commands.isEnabled(AppCommand.open)
+                          ? () => commands.invoke(AppCommand.open)
+                          : null,
                       child: const Text('重新打开'),
                     ),
                   ],
@@ -6760,7 +6783,14 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                   TargetPlatform.macOS
                                               ? const Key('open')
                                               : null,
-                                          onPressed: busy ? null : open,
+                                          onPressed:
+                                              commands.isEnabled(
+                                                AppCommand.open,
+                                              )
+                                              ? () => commands.invoke(
+                                                  AppCommand.open,
+                                                )
+                                              : null,
                                           icon: const Icon(
                                             Icons.folder_open_outlined,
                                           ),
