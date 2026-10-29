@@ -8,6 +8,7 @@ import hashlib
 import shlex
 import shutil
 import subprocess
+from macos_build_environment import macos_build_environment, verify_macos_deployment
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'apps/desktop'
 WORK = ROOT / 'target/desktop-integration-source'
@@ -46,11 +47,13 @@ def main():
     for path in [WORK / 'macos/Runner.xcodeproj/project.pbxproj', WORK / 'macos/Runner.xcodeproj/xcshareddata/xcschemes/Runner.xcscheme']:
         path.write_text(path.read_text().replace('Keeplune.app', 'KeepluneIntegration.app'))
     cargo = shlex.split(os.environ.get('KEEPLUNE_CARGO_ARGS', ''))
-    subprocess.run(['cargo', 'build', *cargo, '--locked', '-p', 'vault_native', '--features', 'local-product', '--release', '--target-dir', 'target/local-product'], cwd=ROOT, check=True)
+    subprocess.run(['cargo', 'build', *cargo, '--locked', '-p', 'vault_native', '--features', 'local-product', '--release', '--target-dir', 'target/local-product'], cwd=ROOT, env=macos_build_environment(), check=True)
+    verify_macos_deployment(ROOT / 'target/local-product/release/libvault_native.a')
     if args.build_only:
-        subprocess.run(['fvm', 'flutter', '--no-version-check', 'pub', 'get', '--offline'], cwd=WORK, check=True)
-        subprocess.run(['fvm', 'flutter', '--no-version-check', 'build', 'macos', '--release', '--no-pub'], cwd=WORK, check=True)
+        subprocess.run(['fvm', 'flutter', '--no-version-check', 'pub', 'get', '--offline'], cwd=WORK, env=macos_build_environment(), check=True)
+        subprocess.run(['fvm', 'flutter', '--no-version-check', 'build', 'macos', '--release', '--no-pub'], cwd=WORK, env=macos_build_environment(), check=True)
         bundle = WORK / 'build/macos/Build/Products/Release/KeepluneIntegration.app'
+        verify_macos_deployment(bundle / 'Contents/MacOS/KeepluneIntegration')
         for item in [bundle/'Contents/Frameworks/App.framework', bundle]:
             command = ['codesign','--force','--sign','-','--timestamp=none']
             if item == bundle: command += ['--entitlements',str(WORK/'macos/Runner/Release.entitlements')]
@@ -62,8 +65,8 @@ def main():
     checksum = fixture.with_suffix('.sha256')
     if not fixture.is_file() or not checksum.is_file() or checksum.read_text().strip() != hashlib.sha256(fixture.read_bytes()).hexdigest():
         raise SystemExit('Prepare a checksum-pinned synthetic fixture in target/desktop-fixtures before this internal verification')
-    subprocess.run(['fvm', 'flutter', '--no-version-check', 'pub', 'get', '--offline'], cwd=WORK, check=True)
-    subprocess.run(['fvm', 'flutter', '--no-version-check', 'test', 'integration_test/app_smoke_test.dart', '-d', 'macos'], cwd=WORK, check=True)
+    subprocess.run(['fvm', 'flutter', '--no-version-check', 'pub', 'get', '--offline'], cwd=WORK, env=macos_build_environment(), check=True)
+    subprocess.run(['fvm', 'flutter', '--no-version-check', 'test', 'integration_test/app_smoke_test.dart', '-d', 'macos'], cwd=WORK, env=macos_build_environment(), check=True)
     print('PASS: isolated macOS integration app; original build and sandbox container unchanged')
 
 if __name__ == '__main__':

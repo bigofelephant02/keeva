@@ -5,11 +5,12 @@ import argparse
 import os
 import shlex
 import subprocess
+from macos_build_environment import macos_build_environment, verify_macos_deployment
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / 'apps/desktop'
 
 def run(args, cwd=ROOT):
-    subprocess.run([str(a) for a in args], cwd=cwd, check=True)
+    subprocess.run([str(a) for a in args], cwd=cwd, env=macos_build_environment(), check=True)
 
 def seal(bundle):
     # Flutter incremental AOT builds can replace App.framework after its prior
@@ -28,9 +29,11 @@ def main():
     args = parser.parse_args()
     cargo = shlex.split(os.environ.get('KEEPLUNE_CARGO_ARGS', ''))
     run(['cargo', 'build', *cargo, '--locked', '-p', 'vault_native', '--features', 'local-product', '--release', '--target-dir', 'target/local-product'])
+    verify_macos_deployment(ROOT / 'target/local-product/release/libvault_native.a')
     run(['fvm', 'flutter', '--no-version-check', 'pub', 'get'], APP)
     run(['fvm', 'flutter', '--no-version-check', 'build', 'macos', '--release'], APP)
     bundle = APP / 'build/macos/Build/Products/Release/Keeplune.app'
+    verify_macos_deployment(bundle / 'Contents/MacOS/Keeplune')
     seal(bundle)
     print(f'Built {bundle}')
     if not args.build_only:

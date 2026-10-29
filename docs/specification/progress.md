@@ -2,6 +2,13 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-29：Rust/C 与 Flutter 部署目标一致性（G-02g）
+
+- 上轮 Release 中 FRB C wrapper/dart_api_dl 对象要求 macOS 26.5，而 Xcode 应用声明 12.0。新增 macos_build_environment.py 从项目中读取唯一一致的部署目标，run_macos.py 与 verify_desktop.py 将该目标显式传给 Cargo/Flutter，覆盖本机环境的不同目标值；没有改动固定 SDK 或应用最低系统声明。
+- 构建增加 Mach-O 检查：otool 读取 LC_BUILD_VERSION/minos 和旧 LC_VERSION_MIN_MACOSX/version，拒绝没有最低版本证据或要求比目标更高的静态库成员/应用。当前静态库 701 个对象与最终可执行通过 <=12.0；实际用 clang 编译的 26.5 合成对象被明确拒绝。
+- 隔离 Release 全部构建成功、codesign deep/strict 校验通过，target/g02-deployment-target.log 未再出现 was built for newer 警告；Python 三个脚本编译检查通过。新门禁在该产物上单独执行通过。未运行这份应用，注销后移入废纸篓；未覆盖正式应用。此检查只证明声明的构建目标一致，不证明 macOS 12 实机运行、全部依赖 API 可用或发布通过。
+- 固定顶层进度仍为 **28/37 完成、9/37 未完成**。G-02g 勾选，G-02 保持未完成。
+
 ## 2026-10-29：搜索语义修复的真实 macOS 复验（B-06ab 后续证据）
 
 - `python3 scripts/verify_desktop.py --build-only --isolation b06ab-search` Release 构建和 codesign 校验成功（target/b06ab-build.log）。仅打开 b06r-visible-icon.kdbx 合成库，⌘F 输入 forum 后列表 2→1，仅剩 Synthetic forum；清空后 ⌘L 回解锁页，原生主密码输入保留名称。

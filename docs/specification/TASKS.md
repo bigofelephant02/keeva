@@ -221,6 +221,7 @@
 - [x] **G-02d** 发布验证入口：`scripts/verify_release.py` 串行执行 fmt、workspace tests、Flutter analyze/test、证据索引；`--full` 追加 clippy all-features 与 Foundation；输出 `target/release-verification.json`。快速档与 `--full` 档均通过（fmt、workspace tests、Flutter analyze/test、证据索引、clippy all-features、Foundation）。2026-10-28 再次全量通过；此前发现标签筛选改动未格式化，已 `cargo fmt --all` 修复。
 - [x] **G-02e** 发布证据刷新：`verify_release_evidence.py` 增加设置保存/冷启动重开/高对比 3 张截图，当前 12 张证据全部存在；`release-evidence.md` 同步。另记录 KeePassXC CLI `db-create` 默认写出 KDBX 3.1，无法作为 4.1 来源矩阵生成器。
 - [x] **G-02f** 可交付归档与清单：`build_release_artifact.py` 构建 Release、`ditto` 归档、记录版本/bundle/SHA-256/签名/Sandbox/UTC；当前 `Keeplune-0.1.0-15.zip` 13,508,438 B，ad-hoc、`codesign --verify --strict --deep` 通过、Sandbox、SHA-256 `f3dfdbfd…`。归档仅在 `target`，未提交、未安装正式应用。
+- [x] **G-02g** 统一 Rust/C 与 Flutter 的 macOS 部署目标：正式/隔离构建从 Xcode 项目读取 12.0 并传给 Cargo/Flutter，构建后检查静态库和应用 Mach-O 最低版本；701 个库对象及应用通过，实际 26.5 负向对象被拒绝，Release 不再有目标版本链接警告。未做 macOS 12 真机运行，不代表最低系统兼容性或 G-02 通过。
 - [ ] **G-02** 真实 macOS 原生窗口全流程截图/操作记录、KeePassXC 双向 fixture 回归、性能与安全审计、Release Notes 风险披露；构建成功或 Widget 测试不能替代。证据索引/安全性能/发布说明草案/归档清单已建立；人工走查、Sandbox/ENOSPC、VoiceOver、Instruments/在线漏洞扫描、签名公证仍缺。需要人工/系统授权的步骤见 [blocked-acceptance.md](blocked-acceptance.md)。
 - [ ] **G-03** 完成 Release 应用验收后，确认正式应用无未保存用户内容，再交付唯一的 `~/Applications/Keeplune.app`；清理隔离 `.app`，不删除密码库、密钥或应用数据。
 
