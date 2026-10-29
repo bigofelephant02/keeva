@@ -1429,6 +1429,14 @@ class CoreBridge {
             }
         case "stageAttachment": stageAttachment(result)
         case "applyStagedAttachment": applyStagedAttachment(args, result)
+        case "discardStagedAttachment":
+            guard let token = args["token"] as? String, !token.isEmpty else {
+                result(FlutterError(code: "invalid", message: "附件暂存标识无效", details: nil)); return
+            }
+            if let staged = stagedAttachments.removeValue(forKey: token) {
+                var data = staged.data; data.resetBytes(in: 0..<data.count)
+            }
+            result(nil)
         case "discardStagedAttachments":
             for (_, staged) in stagedAttachments { var data = staged.data; data.resetBytes(in: 0..<data.count) }
             stagedAttachments.removeAll()

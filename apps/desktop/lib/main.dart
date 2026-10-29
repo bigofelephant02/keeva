@@ -1757,18 +1757,24 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     }
   }
 
-  void removeWorkspaceAttachment(String token) {
+  Future<void> removeWorkspaceAttachment(String attachmentToken) async {
     if (workspaceSaving || workspaceStaged) return;
-    setState(() {
-      workspaceAddedAttachments.removeWhere(
-        (attachment) => attachment['token'] == token,
-      );
-    });
-    unawaited(
-      coreChannel
-          .invokeMethod<void>('discardStagedAttachments')
-          .catchError((Object _) {}),
-    );
+    final started = operation;
+    try {
+      await coreChannel.invokeMethod<void>('discardStagedAttachment', {
+        'token': attachmentToken,
+      });
+      if (!mounted || started != operation || !workspaceOpen) return;
+      setState(() {
+        workspaceAddedAttachments.removeWhere(
+          (attachment) => attachment['token'] == attachmentToken,
+        );
+      });
+    } on PlatformException catch (e) {
+      if (mounted && started == operation && workspaceOpen) {
+        setState(() => workspaceError = e.message ?? '无法移除暂存附件，请重试');
+      }
+    }
   }
 
   Future<void> filterByTag() async {

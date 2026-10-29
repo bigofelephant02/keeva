@@ -50,6 +50,8 @@ class SyntheticCore {
   String? editedFields, editedGroup, editedTags;
   List<String> removedAttachments = [];
   final List<String> stagedAttachmentTokens = [];
+  final List<String> appliedAttachmentTokens = [];
+  int stagedAttachmentSequence = 0;
   int appliedAttachments = 0;
   List<String> entryTags = [];
   final Map<String, List<String>> entryTagsById = {};
@@ -186,13 +188,23 @@ class SyntheticCore {
         historyRevision++;
         return {'dirty': true, 'authorized': true, 'revision': historyRevision};
       case 'stageAttachment':
-        stagedAttachmentTokens.add('staged-token');
-        return {'token': 'staged-token', 'name': 'draft.bin', 'bytes': 4};
+        final index = ++stagedAttachmentSequence;
+        final token = index == 1 ? 'staged-token' : 'staged-token-$index';
+        stagedAttachmentTokens.add(token);
+        return {
+          'token': token,
+          'name': index == 1 ? 'draft.bin' : 'draft-$index.bin',
+          'bytes': 4,
+        };
       case 'applyStagedAttachment':
         appliedAttachments++;
+        appliedAttachmentTokens.add(args['token'] as String);
         stagedAttachmentTokens.remove(args['token']);
         dirty = true;
         return {'dirty': true, 'authorized': true};
+      case 'discardStagedAttachment':
+        stagedAttachmentTokens.remove(args['token']);
+        return null;
       case 'discardStagedAttachments':
         stagedAttachmentTokens.clear();
         return null;
@@ -4808,6 +4820,42 @@ void main() {
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
     expect(core.appliedAttachments, 1);
+    expect(core.stagedAttachmentTokens, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('discarding one staged attachment preserves the other token', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..attachmentItems.clear();
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const Key('workspace-add-attachment')),
+    );
+    await tester.tap(find.byKey(const Key('workspace-add-attachment')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('workspace-add-attachment')));
+    await tester.pumpAndSettle();
+    expect(core.stagedAttachmentTokens, ['staged-token', 'staged-token-2']);
+
+    final first = tester.widget<InputChip>(
+      find.byKey(const Key('workspace-added-draft.bin')),
+    );
+    first.onDeleted!();
+    await tester.pumpAndSettle();
+    expect(core.stagedAttachmentTokens, ['staged-token-2']);
+    expect(find.byKey(const Key('workspace-added-draft.bin')), findsNothing);
+    expect(
+      find.byKey(const Key('workspace-added-draft-2.bin')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const Key('workspace-save')));
+    await tester.pumpAndSettle();
+    expect(core.appliedAttachments, 1);
+    expect(core.appliedAttachmentTokens, ['staged-token-2']);
     expect(core.stagedAttachmentTokens, isEmpty);
     await tester.pumpWidget(const SizedBox.shrink());
   });

@@ -2,6 +2,11 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-29：单个暂存附件撤销（C-06l）
+
+- Native 新增按 token 丢弃暂存附件；Flutter 只在对应 token 成功撤销后移除草稿 chip。Widget 用两个合成附件验证移除第一个仍可保存第二个。`fvm flutter analyze` 无问题，238 项 Flutter 测试通过，隔离 Release 构建通过。
+- 隔离 Release 实际打开合成库，在已有条目添加 `c06l-a.txt` 和 `c06l-b.txt`，移除前者后保存；KeePassXC CLI 独立重开保存后的 KDBX，确认只新增 `c06l-b.txt`，未新增 `c06l-a.txt`。C-06k 与新增附件未同字段进入单一 Rust candidate 仍待解决。顶层进度保持 **27/37 完成、10/37 未完成**。
+
 ## 2026-10-29：附件草稿取消保护与 C-06 重开（C-06j）
 
 - 已有条目只暂存新附件或只勾选移除附件时，取消此前直接关闭；现纳入“放弃未保存的草稿？”判断。Widget 分别核对继续编辑保留暂存、确认放弃后 token 清空且不保存，以及仅移除附件时也提示。`fvm flutter analyze` 无问题，237 项 Flutter 测试通过；隔离 Release 合成库中真实勾选 `synthetic.bin`、取消、继续、再次取消并放弃，界面行为吻合。验证应用正常退出、注销并移入废纸篓，正式应用未触碰。

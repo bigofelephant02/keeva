@@ -133,7 +133,7 @@
 - [x] **C-06i** 附件移除同草稿：`edit` 新增 `removeAttachments`，由 `kl_local_edit_with_removals` 在同一个克隆的字段/分组/标签编辑中删除附件；缺失名称整体拒绝。工作区加载附件并以 chip 标记移除，保存时随字段一次提交。Rust 附件测试 + Widget 测试覆盖；附件新增同草稿仍未实现。证据：`editing.rs`、`local.rs`、`LocalWriteBinding.swift`、`entry_workspace.dart`、`editing_test.dart`。
 - [x] **C-06j** 仅附件草稿的取消保护：已有条目只新增或只标记移除附件时，取消会询问是否放弃；继续编辑保留选择，确认放弃才清理暂存，不写盘。Widget 覆盖两种路径；隔离 Release 合成附件实机确认移除→取消→继续→取消→放弃的完整流程。
 - [ ] **C-06k** 新建条目同草稿添加附件：目前“添加附件…”在新建工作区禁用，规格 §4.2/4.3/4.5 要求新建时可设置附件；须与创建一次可靠提交并完成 KeePassXC 重开与失败恢复验证。
-- [ ] **C-06l** 新附件暂存与撤销的一致性：目前移除单个新增附件会调用 `discardStagedAttachments` 清除 Native 全部 token，但 Flutter 列表只移除一个，多个附件时剩余草稿会失效；需按 token 撤销并验证多附件保存/取消。
+- [x] **C-06l** 新附件暂存与撤销的一致性：移除新增附件只撤销对应 Native token，保留其他暂存附件；Widget 覆盖两个 token 中移除一个后保存另一个。隔离 Release 在合成库实际添加两个附件、移除第一个并保存，KeePassXC 独立重开确认第二个存在、第一个不存在；取消全量清理由 C-06j 覆盖。C-06 顶层仍未通过：C-06k 与同一 Rust candidate 缺口未解决。
 - [ ] **C-06** 在同一编辑草稿中补齐附件、标签、TOTP、字段排序和撤销/重做；Protected 显示与复制遵循规格，逐项跨客户端验证。既有条目的标签/TOTP/字段排序及附件移除有证据；新增附件仍通过独立 staged mutation 应用，未与字段组成同一 Rust candidate；新建条目附件禁用，多个暂存 token 的单项撤销会清掉全部 Native token。以上缺口解决并独立客户端复核前不通过。
 - [x] **C-07a** 保存成功详情刷新：隔离 Release 通过自动打开/解锁、工作区改标题、保存，实机截图确认列表与详情标题均为新值；修复保存后仅传 id 导致详情回退为“条目”/用户名丢失的问题。证据：`target/c07-saved2.png`、`main.dart`、`editing_test.dart`。
 - [x] **C-07b** 保存失败实机保留草稿：隔离 Release 在保存阶段注入写入失败，工作区保持打开，标题“Synthetic GUI saved”、用户名、密码与自定义字段全部保留，显示“修改已保留，但尚未写入密码库…”，按钮变为“重试保存”；关闭选项为“保留修改并关闭”。证据：`target/c07-failed2.png`。
