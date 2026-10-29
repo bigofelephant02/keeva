@@ -16,7 +16,7 @@
 | 附件互操作 | `scripts/verify_attachments.py` | 24/24 |
 | 历史互操作 | `scripts/verify_history.py` | 24/24 |
 | 管理/新建 | `scripts/verify_management.py` | 24/24 |
-| 新建附件 Native/Swift | `scripts/verify_create_attachments.py` | AES-AES 四凭据恢复/保存与 KeePassXC 当前附件字节通过；GUI/Sandbox 未验收 |
+| 新建附件 Native/Swift | `scripts/verify_create_attachments.py` | AES-AES 四凭据恢复/保存与 KeePassXC 当前附件字节通过；C-06k 隔离 GUI 成功保存通过，完整故障/Sandbox 未验收 |
 | 标签/移动 | `scripts/verify_edit_move.py --tags` | 通过 |
 | 回收站 | `scripts/verify_recycle.py` | 24/24 |
 | 恢复 | `scripts/verify_restore.py` | 5/5 |

@@ -1470,6 +1470,25 @@ class CoreBridge {
                                removals: removals, fields: input)
                 return self.editingState(try local.state())
             }
+        case "createEntry":
+            guard let local, let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
+                  local.acceptsSession(handle: handle, epoch: epoch), attachmentSessionIsCurrent(handle, epoch),
+                  let json = args["mutation"] as? String,
+                  let tokens = args["attachmentTokens"] as? [String], tokens.count <= 8,
+                  Set(tokens).count == tokens.count, tokens.allSatisfy({ stagedAttachments[$0] != nil }) else {
+                result(FlutterError(code: "authorization", message: "附件选择已失效，请重新打开编辑器", details: nil)); return
+            }
+            guard json.utf8.count <= 5 * 1024 * 1024 else { result(failure(NativeFieldInputFailure.valueTooLong)); return }
+            let attachments = tokens.compactMap { token in stagedAttachments[token].map { NativeNewAttachment(name: $0.name, data: $0.data) } }
+            work(result, publish: { payload in
+                for token in tokens { self.stagedAttachments.removeValue(forKey: token) }
+                return payload
+            }) {
+                let input = Data(json.utf8)
+                try NativeFieldInputLimits.validateMutation(input)
+                try local.createEntry(input, attachments: attachments)
+                return self.editingState(try local.state())
+            }
         case "mutate":
             guard let local, let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
                   local.acceptsSession(handle: handle, epoch: epoch),

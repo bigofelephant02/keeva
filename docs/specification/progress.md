@@ -2,6 +2,13 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-29：新建条目附件产品入口与实机保存（C-06k）
+
+- 新建工作区启用“添加附件…”，没有选中既有条目时也可暂存；保存携带 token 列表，经 MethodChannel createEntry 交给 Native/Swift 同一 Rust 创建候选。仅在候选成功且代次仍有效时清除 Native token；候选失败保留暂存供重试，写盘失败保留完整只读草稿并仅重试 save，不再重复创建条目。没有新增独立保存按钮。
+- 定向测试覆盖两个附件创建后写盘失败/重试只创建一次，以及候选失败/重试保留 token。首次测试失败是懒加载附件区和标题焦点自动滚动影响点击，修正为先结束标题输入、滚动并重新定位后通过；Flutter 静态分析无问题，全套 241 项测试通过。隔离 Release 构建与 Native all-features clippy -D warnings 通过。
+- 隔离 Release 打开合成库，从未选择条目的状态经原生 Toolbar 新建、目录授权、系统文件面板添加两个合成附件并保存；实际列表 2→3。KeePassXC 独立重开确认恰好一条目标新条目、两个文件名与字节精确、无初始历史。检查了实际编辑器截图；界面自动化填写标题时以实际键盘输入和保存结果为准，未把 AX setValue 的表面值当成保存证据。验证应用正常退出、注销并移入废纸篓；正式应用未触碰。
+- 上轮 Foundation 命令已退出 0，日志 `target/c06k-rust-foundation.log`；该命令不替代本次 UI 的 241 项测试与 Release 实机验证。C-06k 勾选，C-06 仍缺既有条目新增附件与字段同一候选；固定顶层进度 **27/37 完成、10/37 未完成**。
+
 ## 2026-10-29：Native/Swift 创建附件与独立重开（C-06k2）
 
 - 新增 `KlNewAttachment` 借用描述符和 `kl_local_create_with_attachments`：只接受有界 create_entry JSON，检查数组/名称/数据长度，沿用原子加密恢复发布与 epoch/authority 撤销；C header 记录指针生命周期、错误与 lock_all 后 session 移除返回 InvalidHandle。Swift 同步借用所有 Data 缓冲区直到调用返回，二进制不经过 Flutter。

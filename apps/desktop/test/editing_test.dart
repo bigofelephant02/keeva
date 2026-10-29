@@ -52,6 +52,7 @@ class SyntheticCore {
   final List<String> stagedAttachmentTokens = [];
   Completer<Object?>? stageAttachmentCompletion;
   final List<String> appliedAttachmentTokens = [];
+  final List<List<String>> createdAttachmentTokenBatches = [];
   int stagedAttachmentSequence = 0;
   int appliedAttachments = 0;
   List<String> entryTags = [];
@@ -324,6 +325,7 @@ class SyntheticCore {
           'total': groupItems.length,
           'groups': groupItems,
         });
+      case 'createEntry':
       case 'mutate':
         mutations++;
         if (failMutation)
@@ -378,6 +380,12 @@ class SyntheticCore {
           groupItems.firstWhere((g) => g['id'] == mutation['id'])['name'] =
               mutation['name'];
         if (mutation['kind'] == 'create_entry') {
+          if (call.method == 'createEntry') {
+            final tokens = (args['attachmentTokens'] as List).cast<String>();
+            expect(tokens.every(stagedAttachmentTokens.contains), isTrue);
+            createdAttachmentTokenBatches.add(List.of(tokens));
+            stagedAttachmentTokens.removeWhere(tokens.contains);
+          }
           final fields = mutation['fields'] as List;
           created.add({
             'id': 'created-entry',
@@ -3499,6 +3507,120 @@ void main() {
     expect(core.saves, 1);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+  testWidgets(
+    'new entry attachment candidate retries only disk save after failure',
+    (tester) async {
+      final core = SyntheticCore()..failSave = true;
+      await prepare(tester, core);
+      await tester.tap(find.byKey(const ValueKey('group-root')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('new-entry')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('workspace-Title')),
+        'Synthetic attachments',
+      );
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('workspace-add-attachment')),
+        250,
+        scrollable: find
+            .descendant(
+              of: find.byType(ListView).last,
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const Key('workspace-add-attachment')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('workspace-add-attachment')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const Key('workspace-add-attachment')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('workspace-add-attachment')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('workspace-save')));
+      await tester.pumpAndSettle();
+      expect(core.createdAttachmentTokenBatches, [
+        ['staged-token', 'staged-token-2'],
+      ]);
+      expect(core.mutations, 1);
+      expect(core.created.length, 1);
+      expect(core.appliedAttachments, 0);
+      expect(
+        find.byKey(const Key('workspace-added-draft.bin')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('workspace-added-draft-2.bin')),
+        findsOneWidget,
+      );
+      core.failSave = false;
+      await tester.tap(find.byKey(const Key('workspace-save')));
+      await tester.pumpAndSettle();
+      expect(core.mutations, 1);
+      expect(core.created.length, 1);
+      expect(core.saves, 2);
+      expect(core.stagedAttachmentTokens, isEmpty);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'new entry candidate failure retains attachment token for retry',
+    (tester) async {
+      final core = SyntheticCore()..failMutation = true;
+      await prepare(tester, core);
+      await tester.tap(find.byKey(const Key('new-entry')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('workspace-Title')),
+        'Synthetic retry',
+      );
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('workspace-add-attachment')),
+        250,
+        scrollable: find
+            .descendant(
+              of: find.byType(ListView).last,
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const Key('workspace-add-attachment')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('workspace-add-attachment')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('workspace-save')));
+      await tester.pumpAndSettle();
+      expect(core.stagedAttachmentTokens, ['staged-token']);
+      expect(core.created, isEmpty);
+      expect(core.saves, 0);
+      expect(
+        find.byKey(const Key('workspace-added-draft.bin')),
+        findsOneWidget,
+      );
+      core.failMutation = false;
+      await tester.tap(find.byKey(const Key('workspace-save')));
+      await tester.pumpAndSettle();
+      expect(core.created.length, 1);
+      expect(core.saves, 1);
+      expect(core.stagedAttachmentTokens, isEmpty);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('new entry saves a custom field with the same transaction', (
     tester,
   ) async {

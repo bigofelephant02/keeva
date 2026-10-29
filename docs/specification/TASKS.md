@@ -16,7 +16,7 @@
 | --- | --- | --- | --- |
 | A 核心可靠性 | A-03 互操作矩阵、合成故障、FRB HostState 与默认列表分页切片 | **未通过**：真实 Sandbox/F2 故障恢复及完整类型化 FRB 合同仍缺 | A-04 / A-05 |
 | B macOS 窗口与 Shell | 原生窗口、三布局、紧凑欢迎/解锁、深浅色/全屏 | **未通过**：PRD 逐屏视觉、真实 VoiceOver/焦点链和状态层重构仍缺 | B-06 / B-07 |
-| C 单条目闭环 | 既有条目附件/标签/TOTP/排序/撤销、字段+分组原子移动、ENTRY/HIST 实机切片 | **未通过**：新建条目附件、附件草稿完整性及完整 P0 GUI/Sandbox 矩阵仍缺 | C-06 / G-01 |
+| C 单条目闭环 | 新建字段/标签/附件原子创建、既有条目标签/TOTP/排序/撤销、字段+分组原子移动、ENTRY/HIST 实机切片 | **未通过**：既有条目新增附件与字段的原子提交及完整 P0 GUI/Sandbox 矩阵仍缺 | C-06 / G-01 |
 | D 内容组织 | 分组、标签、收藏/最近跨页读取、完整多选批量及回收站均有实现与切片验证 | **交互切片通过**；第 15 节完整 P0 GUI/Sandbox 仍归 G-01/G-02 | G-01 |
 | E 备份与冲突 | 自动备份、恢复与外部修改冲突均有实现与合成验证 | **未通过发布验收**：真实 Sandbox/故障时序和 GUI 恢复矩阵仍缺 | A-04 / G-01 |
 | F 工具与设置 | 密码生成器、TOTP、独立设置窗口与生物识别禁用决策 | **未通过**：设置完整性/辅助功能及规格要求的条件性快速解锁仍缺 | F-03 / F-04b |
@@ -132,12 +132,12 @@
 - [x] **C-06h** 新建条目标签独立客户端核对：`management_smoke` 的 create_entry 写入 `["synthetic-new-tag"]`，`verify_management.py` 在 24 个 KDF/凭据组合中让 KeePassXC 重开后确认新条目 Tags 含该标签，原库语义与附件保持；源文件不变。证据：`management_smoke.swift`、`verify_management.py`。
 - [x] **C-06i** 附件移除同草稿：`edit` 新增 `removeAttachments`，由 `kl_local_edit_with_removals` 在同一个克隆的字段/分组/标签编辑中删除附件；缺失名称整体拒绝。工作区加载附件并以 chip 标记移除，保存时随字段一次提交。Rust 附件测试 + Widget 测试覆盖；附件新增同草稿仍未实现。证据：`editing.rs`、`local.rs`、`LocalWriteBinding.swift`、`entry_workspace.dart`、`editing_test.dart`。
 - [x] **C-06j** 仅附件草稿的取消保护：已有条目只新增或只标记移除附件时，取消会询问是否放弃；继续编辑保留选择，确认放弃才清理暂存，不写盘。Widget 覆盖两种路径；隔离 Release 合成附件实机确认移除→取消→继续→取消→放弃的完整流程。
-- [ ] **C-06k** 新建条目同草稿添加附件：目前“添加附件…”在新建工作区禁用，规格 §4.2/4.3/4.5 要求新建时可设置附件；须与创建一次可靠提交并完成 KeePassXC 重开与失败恢复验证。
-- [x] **C-06k1** Rust 创建候选同时接收字段、标签与有界附件：借用二进制输入，在克隆前校验名称、重复、数量和资源预算，附件以 Protected 内容加入新条目；一次加密候选，不追加虚假历史。85 项 KDBX local-write 测试通过，其中新增合成测试核对加密重开、空附件、保护位、原库不变及无效附件整批拒绝。Native local-product Release 编译和最终创建定向测试通过；Native JSON 旧入口仍传空附件。Foundation 全量尚在运行，不作为已通过证据；C-06k 尚未接通产品 UI 或独立客户端验收。
-- [x] **C-06k2** Native/Swift 原子创建附件：新增借用描述符数组的 `kl_local_create_with_attachments` 与 C header/Swift 封装，字段/标签/二进制组成一个加密恢复候选。`verify_create_attachments.py` 在 AES-AES 四种凭据下核对重名整批拒绝、只增加一次 revision、锁定后旧命令拒绝、恢复草稿再保存；KeePassXC 独立重开核对六字段、标签、两个附件精确字节、无初始历史和原库不变。产品 Flutter/MethodChannel 入口仍待接通；无 GUI/App Sandbox 证明。
+- [x] **C-06k** 新建条目同草稿添加附件：编辑器可在没有选中既有条目时暂存多个附件，保存通过 createEntry 一次提交字段/标签/附件；失败保留草稿，候选创建失败可重试，写盘失败只重试 save 不重复创建。241 项 Flutter 测试、静态分析、隔离 Release 构建/实际窗口保存通过；KeePassXC 重开确认恰好新增一条、两个附件字节精确、无初始历史。加密草稿恢复由 C-06k2 四凭据验证；完整 GUI 故障/Sandbox 矩阵仍归 G-02。
+- [x] **C-06k1** Rust 创建候选同时接收字段、标签与有界附件：借用二进制输入，在克隆前校验名称、重复、数量和资源预算，附件以 Protected 内容加入新条目；一次加密候选，不追加虚假历史。85 项 KDBX local-write 测试通过，其中新增合成测试核对加密重开、空附件、保护位、原库不变及无效附件整批拒绝。Native local-product Release 编译和最终创建定向测试通过；Native JSON 旧入口仍传空附件。Foundation 全量随后退出 0；产品 UI 与独立重开证据见 C-06k。
+- [x] **C-06k2** Native/Swift 原子创建附件：新增借用描述符数组的 `kl_local_create_with_attachments` 与 C header/Swift 封装，字段/标签/二进制组成一个加密恢复候选。`verify_create_attachments.py` 在 AES-AES 四种凭据下核对重名整批拒绝、只增加一次 revision、锁定后旧命令拒绝、恢复草稿再保存；KeePassXC 独立重开核对六字段、标签、两个附件精确字节、无初始历史和原库不变。产品 Flutter/MethodChannel 入口与实际窗口成功保存见 C-06k；本切片不证明 App Sandbox。
 - [x] **C-06l** 新附件暂存与撤销的一致性：移除新增附件只撤销对应 Native token，保留其他暂存附件；Widget 覆盖两个 token 中移除一个后保存另一个。隔离 Release 在合成库实际添加两个附件、移除第一个并保存，KeePassXC 独立重开确认第二个存在、第一个不存在；取消全量清理由 C-06j 覆盖。C-06 顶层仍未通过：C-06k 与同一 Rust candidate 缺口未解决。
 - [x] **C-06m** 文件选择迟到结果撤销：编辑器关闭/重开或锁定后返回的暂存附件按 token 丢弃，不进入新草稿；macOS 宿主在打开文件面板前记录 generation。Widget 覆盖关闭并重开后的迟到结果；239 项 Flutter 测试、静态分析及隔离 Release 构建通过。真实文件面板期间的系统锁定仍归 G-02 实机矩阵。
-- [ ] **C-06** 在同一编辑草稿中补齐附件、标签、TOTP、字段排序和撤销/重做；Protected 显示与复制遵循规格，逐项跨客户端验证。既有条目的标签/TOTP/字段排序及附件移除有证据；新增附件仍通过独立 staged mutation 应用，未与字段组成同一 Rust candidate；新建条目附件禁用。以上缺口解决并独立客户端复核前不通过。
+- [ ] **C-06** 在同一编辑草稿中补齐附件、标签、TOTP、字段排序和撤销/重做；Protected 显示与复制遵循规格，逐项跨客户端验证。新建字段/标签/附件已原子创建；既有条目的标签/TOTP/字段排序及附件移除有证据，但既有条目新增附件仍通过独立 staged mutation 应用，未与字段组成同一 Rust candidate。该缺口解决并独立客户端复核前不通过。
 - [x] **C-07a** 保存成功详情刷新：隔离 Release 通过自动打开/解锁、工作区改标题、保存，实机截图确认列表与详情标题均为新值；修复保存后仅传 id 导致详情回退为“条目”/用户名丢失的问题。证据：`target/c07-saved2.png`、`main.dart`、`editing_test.dart`。
 - [x] **C-07b** 保存失败实机保留草稿：隔离 Release 在保存阶段注入写入失败，工作区保持打开，标题“Synthetic GUI saved”、用户名、密码与自定义字段全部保留，显示“修改已保留，但尚未写入密码库…”，按钮变为“重试保存”；关闭选项为“保留修改并关闭”。证据：`target/c07-failed2.png`。
 - [x] **C-07c** 历史记录实机界面：隔离 Release 打开富历史合成库，选中条目后打开“历史记录”，实机显示 2 个历史版本、每版 4 字段/2 附件、分页与刷新/关闭/恢复按钮；真实恢复点击与历史撤销仍由 Native/Widget 测试覆盖。证据：`target/c07-history.png`。

@@ -1743,7 +1743,10 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   Future<void> stageWorkspaceAttachment() async {
     final current = token, id = selected, started = operation;
     final instance = workspaceInstance;
-    if (current == null || id == null || workspaceSaving || workspaceStaged) {
+    if (current == null ||
+        (!workspaceCreating && id == null) ||
+        workspaceSaving ||
+        workspaceStaged) {
       return;
     }
     try {
@@ -3058,27 +3061,34 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                 as String?;
         final destination = workspaceGroup ?? rootGroup;
         final result = workspaceCreating
-            ? await coreChannel.invokeMapMethod<String, dynamic>('mutate', {
-                ...current,
-                'mutation': jsonEncode({
-                  'kind': 'create_entry',
-                  'group': workspaceGroup,
-                  'tags': workspaceTags,
-                  'fields': [
-                    for (final field in workspaceFields)
-                      if (!field.removed)
-                        {
-                          'name': field.name,
-                          'value': field.controller.text,
-                          'protected': field.name == 'otp'
-                              ? true
-                              : field.protected
-                              ? true
-                              : null,
-                        },
+            ? await coreChannel.invokeMapMethod<String, dynamic>(
+                'createEntry',
+                {
+                  ...current,
+                  'attachmentTokens': [
+                    for (final attachment in workspaceAddedAttachments)
+                      attachment['token'],
                   ],
-                }),
-              })
+                  'mutation': jsonEncode({
+                    'kind': 'create_entry',
+                    'group': workspaceGroup,
+                    'tags': workspaceTags,
+                    'fields': [
+                      for (final field in workspaceFields)
+                        if (!field.removed)
+                          {
+                            'name': field.name,
+                            'value': field.controller.text,
+                            'protected': field.name == 'otp'
+                                ? true
+                                : field.protected
+                                ? true
+                                : null,
+                          },
+                    ],
+                  }),
+                },
+              )
             : changed.isEmpty &&
                   groupChanged &&
                   !tagsChanged &&
@@ -3115,6 +3125,9 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                 ]),
               });
         if (!mounted || started != operation || !workspaceOpen) return;
+        if (workspaceCreating && result == null) {
+          throw PlatformException(code: 'creation', message: '未能创建条目，请重试');
+        }
         setState(() {
           workspaceStaged = true;
           dirty = result?['dirty'] == true;

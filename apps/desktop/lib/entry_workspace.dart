@@ -735,8 +735,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                         const SizedBox(height: 6),
                         OutlinedButton.icon(
                           key: const Key('workspace-add-attachment'),
-                          onPressed:
-                              widget.saving || widget.staged || widget.creating
+                          onPressed: widget.saving || widget.staged
                               ? null
                               : widget.onAddAttachment,
                           icon: const Icon(Icons.attach_file),
