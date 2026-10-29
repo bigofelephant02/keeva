@@ -187,6 +187,13 @@ impl Drop for FieldEdit {
     }
 }
 
+/// Borrowed new attachment content. Never persist or log command inputs.
+#[derive(Clone, Copy)]
+pub struct NewAttachment<'a> {
+    pub name: &'a str,
+    pub data: &'a [u8],
+}
+
 /// User-requested recoverable changes. Borrowed inputs, never log commands.
 #[derive(Clone, Copy)]
 pub enum VaultMutation<'a> {
@@ -256,6 +263,7 @@ pub enum VaultMutation<'a> {
         group: Option<&'a str>,
         fields: &'a [FieldEdit],
         tags: &'a [String],
+        attachments: &'a [NewAttachment<'a>],
     },
     /// Add tags to an existing entry, preserving existing tags.
     AddTags {

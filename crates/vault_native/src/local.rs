@@ -699,6 +699,7 @@ pub unsafe extern "C" fn kl_local_mutate(
                     group: group.as_deref(),
                     fields: &edits,
                     tags,
+                    attachments: &[],
                 }
             }
         };

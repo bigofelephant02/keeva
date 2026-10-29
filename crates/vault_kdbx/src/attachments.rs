@@ -45,6 +45,75 @@ pub(super) fn page(
     Ok((total, selected))
 }
 #[cfg(feature = "local-write")]
+pub(super) fn creation_charge(
+    document: &KdbxDocument,
+    attachments: &[vault_domain::NewAttachment<'_>],
+) -> Result<usize, CoreError> {
+    if attachments.is_empty() {
+        return Ok(0);
+    }
+    if attachments.len() > 1024 || document.database.num_attachments() + attachments.len() > 1024 {
+        return Err(CoreError::ResourceLimit);
+    }
+    let mut names = std::collections::BTreeSet::new();
+    let mut bytes = 0usize;
+    let mut charge = (document.database.num_attachments() + attachments.len())
+        .checked_mul(1024)
+        .ok_or(CoreError::ResourceLimit)?;
+    for attachment in attachments {
+        checked_name(attachment.name)?;
+        if !names.insert(attachment.name) {
+            return Err(CoreError::Conflict);
+        }
+        if attachment.data.len() > vault_application::attachments::MAX_ATTACHMENT_BYTES {
+            return Err(CoreError::ResourceLimit);
+        }
+        bytes = bytes
+            .checked_add(attachment.data.len())
+            .ok_or(CoreError::ResourceLimit)?;
+        charge = attachment
+            .data
+            .len()
+            .checked_mul(4)
+            .and_then(|n| {
+                attachment
+                    .name
+                    .len()
+                    .checked_mul(8)
+                    .and_then(|name| n.checked_add(name))
+            })
+            .and_then(|n| charge.checked_add(n))
+            .ok_or(CoreError::ResourceLimit)?;
+    }
+    let total = document
+        .database
+        .iter_all_attachments()
+        .try_fold(bytes, |n, binary| {
+            n.checked_add(binary.data.get().len())
+                .ok_or(CoreError::ResourceLimit)
+        })?;
+    if total > payload::MAX_BINARY_BYTES {
+        return Err(CoreError::ResourceLimit);
+    }
+    Ok(charge)
+}
+
+#[cfg(feature = "local-write")]
+fn checked_name(name: &str) -> Result<(), CoreError> {
+    if name.is_empty()
+        || name.len() > 255
+        || name == "."
+        || name == ".."
+        || name
+            .chars()
+            .any(|c| c.is_control() || c == '/' || c == '\\')
+    {
+        return Err(CoreError::InvalidArgument);
+    }
+    Ok(())
+}
+
+#[cfg(feature = "local-write")]
 pub(super) fn fee(
     document: &KdbxDocument,
     mutation: &VaultMutation<'_>,
@@ -57,16 +126,7 @@ pub(super) fn fee(
     let entry = document.selected_entry(id)?;
     let existing = entry.attachment_data_by_name(name).is_some();
     if let Some(data) = data {
-        if name.is_empty()
-            || name.len() > 255
-            || name
-                .chars()
-                .any(|c| c.is_control() || c == '/' || c == '\\')
-            || name == "."
-            || name == ".."
-        {
-            return Err(CoreError::InvalidArgument);
-        }
+        checked_name(name)?;
         if existing {
             return Err(CoreError::Conflict);
         }
@@ -139,6 +199,150 @@ mod tests {
     }
     fn changed(doc: &KdbxDocument, command: VaultMutation<'_>) -> KdbxDocument {
         open(&structure::stage(doc, command).unwrap().encrypted)
+    }
+    #[test]
+    fn creation_stages_fields_tags_and_protected_attachments_together_without_history() {
+        let (original, old_id) = fixture();
+        let fields = [vault_domain::FieldEdit {
+            name: "Title".into(),
+            value: "synthetic attachment creation".into(),
+            protected: None,
+            remove: false,
+        }];
+        let attachments = [
+            vault_domain::NewAttachment {
+                name: "new.bin",
+                data: &[9, 0, 253],
+            },
+            vault_domain::NewAttachment {
+                name: "empty.bin",
+                data: &[],
+            },
+        ];
+        let tags = ["synthetic-tag".to_owned()];
+        let created = changed(
+            &original,
+            VaultMutation::CreateEntry {
+                group: None,
+                fields: &fields,
+                tags: &tags,
+                attachments: &attachments,
+            },
+        );
+        assert_eq!(original.order.len(), 1);
+        assert_eq!(original.database.num_attachments(), 1);
+        assert_eq!(created.order.len(), 2);
+        let id = created
+            .order
+            .iter()
+            .find(|id| id.uuid().to_string() != old_id)
+            .unwrap()
+            .uuid()
+            .to_string();
+        let entry = created.selected_entry(&id).unwrap();
+        assert_eq!(entry.tags, tags);
+        assert!(
+            entry
+                .history
+                .as_ref()
+                .is_none_or(|h| h.get_entries().is_empty())
+        );
+        assert_eq!(
+            created.attachment_bytes(&id, "new.bin").unwrap(),
+            &[9, 0, 253]
+        );
+        assert!(
+            created
+                .attachment_bytes(&id, "empty.bin")
+                .unwrap()
+                .is_empty()
+        );
+        assert!(
+            entry
+                .attachment_data_by_name("new.bin")
+                .unwrap()
+                .is_protected()
+        );
+        assert_eq!(
+            created.attachment_bytes(&old_id, "old.bin").unwrap(),
+            &[7, 0, 255]
+        );
+    }
+
+    #[test]
+    fn creation_rejects_invalid_attachment_batch_without_partial_entry() {
+        use vault_domain::NewAttachment;
+        let (original, old_id) = fixture();
+        let fields = [vault_domain::FieldEdit {
+            name: "Title".into(),
+            value: "synthetic rejected creation".into(),
+            protected: None,
+            remove: false,
+        }];
+        for attachments in [
+            vec![
+                NewAttachment {
+                    name: "valid.bin",
+                    data: &[1],
+                },
+                NewAttachment {
+                    name: "../bad",
+                    data: &[],
+                },
+            ],
+            vec![
+                NewAttachment {
+                    name: "same.bin",
+                    data: &[1],
+                },
+                NewAttachment {
+                    name: "same.bin",
+                    data: &[2],
+                },
+            ],
+            vec![
+                NewAttachment {
+                    name: "many.bin",
+                    data: &[]
+                };
+                1025
+            ],
+        ] {
+            assert!(
+                structure::stage(
+                    &original,
+                    VaultMutation::CreateEntry {
+                        group: None,
+                        fields: &fields,
+                        tags: &[],
+                        attachments: &attachments,
+                    }
+                )
+                .is_err()
+            );
+        }
+        let too_big = vec![0; vault_application::attachments::MAX_ATTACHMENT_BYTES + 1];
+        assert!(matches!(
+            structure::stage(
+                &original,
+                VaultMutation::CreateEntry {
+                    group: None,
+                    fields: &fields,
+                    tags: &[],
+                    attachments: &[NewAttachment {
+                        name: "oversize.bin",
+                        data: &too_big
+                    }],
+                }
+            ),
+            Err(CoreError::ResourceLimit)
+        ));
+        assert_eq!(original.order.len(), 1);
+        assert_eq!(original.database.num_attachments(), 1);
+        assert_eq!(
+            original.attachment_bytes(&old_id, "old.bin").unwrap(),
+            &[7, 0, 255]
+        );
     }
     #[test]
     fn staged_field_edit_removes_named_attachment_in_one_candidate() {

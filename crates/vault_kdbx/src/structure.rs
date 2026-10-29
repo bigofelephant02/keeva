@@ -207,7 +207,12 @@ pub(super) fn stage(
         | VaultMutation::RestoreHistory { id, .. } => Some(document.selected_entry(id)?.id()),
         _ => None,
     };
-    let attachment_fee = attachments::fee(document, &mutation)?;
+    let attachment_fee = match &mutation {
+        VaultMutation::CreateEntry { attachments, .. } => {
+            attachments::creation_charge(document, attachments)?
+        }
+        _ => attachments::fee(document, &mutation)?,
+    };
     let history_fee = match &mutation {
         VaultMutation::RemoveField { id, name, .. } => {
             if name.is_empty()
@@ -334,6 +339,7 @@ pub(super) fn stage(
             group: parent,
             fields,
             tags,
+            ..
         } => {
             if fields.is_empty() || fields.len() > 256 {
                 return Err(CoreError::InvalidArgument);
@@ -736,6 +742,7 @@ pub(super) fn stage(
         VaultMutation::CreateEntry {
             fields: changes,
             tags,
+            attachments,
             ..
         } => {
             let defaults = staged
@@ -765,6 +772,9 @@ pub(super) fn stage(
                 }
             }
             entry.tags = tags.to_vec();
+            for attachment in attachments {
+                entry.add_attachment(attachment.name, Value::protected(attachment.data.to_vec()));
+            }
         }
     }
     if let Some(id) = history_target {
@@ -1005,6 +1015,7 @@ mod tests {
                 group: None,
                 fields: &fields,
                 tags: &[],
+                attachments: &[],
             },
         )
         .unwrap();
@@ -1135,7 +1146,8 @@ mod tests {
                 VaultMutation::CreateEntry {
                     group: None,
                     fields: &fields,
-                    tags: &[]
+                    tags: &[],
+                    attachments: &[],
                 }
             )
             .is_err()

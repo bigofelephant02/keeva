@@ -2,6 +2,12 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-29：创建条目的 Rust 附件候选（C-06k1）
+
+- `VaultMutation::CreateEntry` 可借用附件名称和二进制数据；KDBX 适配器在克隆前校验名称、重名、已有二进制总量与数量资源预算并预付分配，字段/标签/附件在同一候选中生成。新附件使用 Protected 内容，新条目不产生虚假旧版本历史。现有 Native JSON 创建入口仍传空附件，本次未改变 C ABI。
+- KDBX local-write 全套 85 项测试通过：新增测试核对新条目与两个附件加密重开、空附件、精确字节、保护位、标签与无历史；无效名称、同名、超量和超大输入整体拒绝，原库保持不变。Native/Flutter 接入、KeePassXC 独立重开及恢复路径仍待完成，C-06k/C-06 不勾选。固定进度 **27/37 完成、10/37 未完成**。
+- Native local-product Release 编译与最终创建定向测试通过，C-06k1 按切片范围勾选。Foundation 全量命令仍在运行，日志 `target/c06k-rust-foundation.log`；workspace 已通过，其余特性/Swift 与静态检查尚未全部返回，不作为本次已通过证据。接续先检查现有进程与日志，不重复启动同一验证。
+
 ## 2026-10-29：附件文件选择迟到结果撤销（C-06m）
 
 - 关闭旧编辑器并重开后，先前文件选择返回的 token 现在立即按 token 丢弃，不会进入新草稿；macOS 宿主在打开 NSOpenPanel 前捕获 generation，面板期间会话变化后不再暂存。定向 Widget 验证关闭/重开路径，Flutter 静态分析无问题、全套 239 项测试通过，隔离 Release 构建与签名校验通过。真实系统锁定发生在文件面板期间的实机验证仍归 G-02。
