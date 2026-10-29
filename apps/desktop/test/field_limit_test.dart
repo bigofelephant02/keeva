@@ -35,16 +35,16 @@ void main() {
       await prepare(tester, core);
       await startEdit(tester);
       final input = List.filled(2731, '界').join();
-      await tester.enterText(find.byKey(const Key('field-editor')), input);
-      await tester.tap(find.byKey(const Key('apply-edit')));
+      await tester.enterText(find.byKey(const Key('workspace-Title')), input);
+      await tester.tap(find.byKey(const Key('workspace-save')));
       await tester.pumpAndSettle();
-      expect(find.text(limitMessage), findsOneWidget);
+      expect(find.text('内容过长，请缩短后重试'), findsOneWidget);
       final controller = tester
-          .widget<TextField>(find.byKey(const Key('field-editor')))
+          .widget<TextField>(find.byKey(const Key('workspace-Title')))
           .controller!;
       expect(controller.text == input, isTrue);
       expect(core.dirty, isFalse);
-      expect(find.byKey(const Key('apply-edit')), findsOneWidget);
+      expect(find.byKey(const Key('workspace-save')), findsOneWidget);
     },
   );
   testWidgets('oversize new entry remains editable after rejection', (
@@ -59,10 +59,7 @@ void main() {
       'Synthetic entry',
     );
     final input = List.filled(8193, 'x').join();
-    await tester.drag(
-      find.byType(ListView).last,
-      const Offset(0, -320),
-    );
+    await tester.drag(find.byType(ListView).last, const Offset(0, -320));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('workspace-Notes')), input);
     await tester.tap(find.byKey(const Key('workspace-save')));

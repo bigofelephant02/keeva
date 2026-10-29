@@ -280,7 +280,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       ref.read(windowNavigationProvider.notifier);
   bool creatingVault = false;
   String? reportedInterfaceState;
-  TextEditingController? editorController, editorNameController;
   BuildContext? editorContext;
   List<EntryDraftField> workspaceFields = [];
   DraftAttachmentsController get draftAttachmentsController =>
@@ -774,8 +773,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     retireWorkspace();
     protectedClipboard.invalidate();
     unawaited(protectedClipboard.refresh());
-    editorController?.clear();
-    editorNameController?.clear();
     for (final controller in structureControllers) {
       controller.clear();
     }
@@ -2669,8 +2666,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     for (final controller in structureControllers) {
       controller.clear();
     }
-    editorController?.clear();
-    editorNameController?.clear();
     editing = false;
     final dialog = editorContext;
     if (dialog != null && dialog.mounted) Navigator.of(dialog).pop();
@@ -3762,270 +3757,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     return GeneratedPassword(value, entropyBits);
   }
 
-  Future<void> editField(String? field, {bool protected = false}) async {
-    final current = token, id = selected, started = operation;
-    if (current == null || id == null || editing || busy || leaving) return;
-    if (!authorized) {
-      await authorize();
-      if (!authorized || !mounted || started != operation) return;
-    }
-    editing = true;
-    final controller = TextEditingController(),
-        nameController = TextEditingController(text: field ?? '');
-    editorController = controller;
-    editorNameController = nameController;
-    bool conflictAfterEditor = false;
-    try {
-      if (field != null) {
-        final raw = await coreChannel.invokeMethod<String>('field', {
-          ...current,
-          'id': id,
-          'field': field,
-        });
-        if (!mounted || started != operation || raw == null) return;
-        final payload = jsonDecode(raw) as Map<String, dynamic>;
-        if (payload['epoch'] != current['epoch']) return;
-        controller.text = payload['value'] as String;
-      }
-      if (!mounted || started != operation) return;
-      bool applying = false,
-          generating = false,
-          concealed = field == null || protected || field == 'Password',
-          protectNew = true,
-          staged = false;
-      String? problem;
-      final route = DialogRoute<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) {
-          editorContext = context;
-          return StatefulBuilder(
-            builder: (context, update) => AlertDialog(
-              title: Text(field == null ? '添加字段' : '编辑${fieldLabel(field)}'),
-              content: SizedBox(
-                width: 440,
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (field == null)
-                        Semantics(
-                          label: '字段名称',
-                          child: TextField(
-                            autofillHints: null,
-                            enableIMEPersonalizedLearning: false,
-                            enableSuggestions: false,
-                            autocorrect: false,
-                            smartDashesType: SmartDashesType.disabled,
-                            smartQuotesType: SmartQuotesType.disabled,
-                            spellCheckConfiguration:
-                                const SpellCheckConfiguration.disabled(),
-                            key: const Key('new-field-name'),
-                            controller: nameController,
-                            decoration: const InputDecoration(
-                              label: ExcludeSemantics(child: Text('字段名称')),
-                            ),
-                            enabled: !applying && !generating && !staged,
-                          ),
-                        ),
-                      Semantics(
-                        label: '内容',
-                        child: protectedTextField(
-                          TextField(
-                            autofillHints: null,
-                            enableIMEPersonalizedLearning: false,
-                            enableSuggestions: false,
-                            autocorrect: false,
-                            smartDashesType: SmartDashesType.disabled,
-                            smartQuotesType: SmartQuotesType.disabled,
-                            spellCheckConfiguration:
-                                const SpellCheckConfiguration.disabled(),
-                            key: const Key('field-editor'),
-                            controller: controller,
-                            obscureText: concealed,
-                            maxLines: concealed ? 1 : 5,
-                            minLines: concealed ? 1 : 2,
-                            enabled: !applying && !generating && !staged,
-                            onChanged: (_) {},
-                            decoration: InputDecoration(
-                              label: ExcludeSemantics(child: Text('内容')),
-                              suffixIcon: const SizedBox(width: 48),
-                            ),
-                          ),
-                          visibilityControl: IconButton(
-                            tooltip: concealed ? '显示' : '隐藏',
-                            onPressed: () => update(() {
-                              concealed = !concealed;
-                            }),
-                            icon: Icon(
-                              concealed
-                                  ? Icons.visibility
-                                  : Icons.visibility_off,
-                              semanticLabel: concealed ? '显示内容' : '隐藏内容',
-                            ),
-                          ),
-                        ),
-                      ),
-                      if (field == 'Password')
-                        PasswordGenerator(
-                          generate: generatePassword,
-                          enabled: !applying && !staged,
-                          onBusyChanged: (value) {
-                            if (context.mounted &&
-                                (ModalRoute.of(context)?.isCurrent ?? false))
-                              update(() => generating = value);
-                          },
-                          onGenerated: (value) {
-                            update(() {
-                              controller.text = value;
-                              concealed = true;
-                            });
-                          },
-                        ),
-                      if (field == null)
-                        CheckboxListTile(
-                          title: const Text('保护此字段'),
-                          value: protectNew,
-                          onChanged: applying || staged
-                              ? null
-                              : (value) => update(() {
-                                  protectNew = value ?? true;
-                                }),
-                        ),
-                      if (problem != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 12),
-                          child: Text(problem!),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: applying ? null : () => Navigator.pop(context),
-                  child: Text(staged ? '保留修改并关闭' : '取消'),
-                ),
-                FilledButton(
-                  key: const Key('apply-edit'),
-                  onPressed: applying || generating
-                      ? null
-                      : () async {
-                          if (!staged && nameController.text.isEmpty) {
-                            update(() {
-                              problem = '请输入字段名称';
-                            });
-                            return;
-                          }
-                          update(() {
-                            applying = true;
-                            problem = null;
-                          });
-                          try {
-                            if (!staged) {
-                              final result = await coreChannel
-                                  .invokeMapMethod<String, dynamic>('edit', {
-                                    ...current,
-                                    'id': id,
-                                    'fields': jsonEncode([
-                                      {
-                                        'name': nameController.text,
-                                        'value': controller.text,
-                                        'protected': field == null
-                                            ? protectNew
-                                            : null,
-                                      },
-                                    ]),
-                                  });
-                              if (!mounted ||
-                                  started != operation ||
-                                  !context.mounted)
-                                return;
-                              staged = true;
-                              setState(() => dirty = result?['dirty'] == true);
-                            }
-                            final saved = await coreChannel
-                                .invokeMapMethod<String, dynamic>(
-                                  'save',
-                                  current,
-                                );
-                            if (!mounted ||
-                                started != operation ||
-                                !context.mounted)
-                              return;
-                            if (saved?['dirty'] != false) {
-                              throw PlatformException(
-                                code: 'save_pending',
-                                message: '尚未确认写入磁盘，请重试保存',
-                              );
-                            }
-                            setState(() {
-                              dirty = false;
-                              clearSelection();
-                            });
-                            controller.clear();
-                            Navigator.pop(context);
-                          } on PlatformException catch (e) {
-                            if (e.code == 'core_10' &&
-                                staged &&
-                                mounted &&
-                                started == operation &&
-                                context.mounted) {
-                              conflictAfterEditor = true;
-                              Navigator.pop(context);
-                              return;
-                            }
-                            if (mounted &&
-                                started == operation &&
-                                context.mounted)
-                              update(() {
-                                problem = staged
-                                    ? '修改已安全保留，但尚未写入密码库。${e.message ?? '请重试保存'}'
-                                    : e.message ?? '无法应用修改，请重试';
-                                applying = false;
-                              });
-                          }
-                        },
-                  child: Text(
-                    applying
-                        ? (staged ? '正在写入密码库…' : '正在保留修改…')
-                        : staged
-                        ? '重试保存'
-                        : '保存',
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      );
-      await Navigator.of(context).push(route);
-      await route.completed;
-      if (mounted && started == operation) {
-        await page(0);
-        if (mounted && started == operation) await selectRefreshedEntry(id);
-      }
-    } on PlatformException catch (e) {
-      if (mounted && started == operation) setState(() => failure(e));
-    } finally {
-      editorContext = null;
-      editorController = null;
-      editorNameController = null;
-      controller.clear();
-      controller.dispose();
-      nameController.clear();
-      nameController.dispose();
-      if (mounted) {
-        setState(() => editing = false);
-      } else {
-        editing = false;
-      }
-    }
-    if (conflictAfterEditor && mounted && started == operation) {
-      await resolveSaveConflict(started);
-    }
-  }
-
   Future<void> newVault() async {
     if (busy || editing || creatingVault || !await mayLeave() || !mounted)
       return;
@@ -4973,122 +4704,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
-  Future<void> removeField(String field) async {
-    final current = token, id = selected, revision = detailRevision;
-    if (busy ||
-        editing ||
-        leaving ||
-        current?['editable'] != true ||
-        id == null ||
-        revision == null ||
-        selectedRecycled ||
-        const {'Title', 'UserName', 'Password', 'URL', 'Notes'}.contains(field))
-      return;
-    final started = operation;
-    if (!authorized) {
-      await authorize();
-      if (!mounted || started != operation || !authorized) return;
-    }
-    setState(() => editing = true);
-    bool saving = false;
-    String? problem;
-    final route = DialogRoute<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialog) {
-        editorContext = dialog;
-        return StatefulBuilder(
-          builder: (dialog, update) => AlertDialog(
-            title: const Text('删除自定义字段？'),
-            content: SizedBox(
-              width: 400,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(field, maxLines: 3, overflow: TextOverflow.ellipsis),
-                  const SizedBox(height: 12),
-                  const Text('删除前的条目版本会保留在历史记录中。修改后仍需保存密码库。'),
-                  if (problem != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 12),
-                      child: Text(problem!),
-                    ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: saving ? null : () => Navigator.pop(dialog, false),
-                child: const Text('取消'),
-              ),
-              FilledButton(
-                key: const Key('confirm-remove-field'),
-                onPressed: saving
-                    ? null
-                    : () async {
-                        update(() {
-                          saving = true;
-                          problem = null;
-                        });
-                        try {
-                          final value = await coreChannel
-                              .invokeMapMethod<String, dynamic>('mutate', {
-                                ...current!,
-                                'mutation': jsonEncode({
-                                  'kind': 'remove_field',
-                                  'id': id,
-                                  'name': field,
-                                  'revision': revision,
-                                }),
-                              });
-                          if (!mounted ||
-                              started != operation ||
-                              !dialog.mounted)
-                            return;
-                          setState(() {
-                            dirty = value?['dirty'] == true;
-                            authorized = value?['authorized'] == true;
-                            clearSelection();
-                          });
-                          Navigator.pop(dialog, true);
-                        } on PlatformException catch (e) {
-                          if (mounted && started == operation && dialog.mounted)
-                            update(() {
-                              saving = false;
-                              problem =
-                                  e.code == 'core_10' || e.code == 'core_11'
-                                  ? '条目已改变，请取消后重新打开条目。'
-                                  : (e.message ?? '无法删除字段，请重试');
-                            });
-                        }
-                      },
-                child: Text(saving ? '正在删除…' : '删除字段'),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-    try {
-      final accepted = await Navigator.of(context).push(route);
-      await route.completed;
-      if (accepted == true && mounted && started == operation) {
-        await page(0);
-        if (mounted && started == operation) await selectRefreshedEntry(id);
-      }
-    } finally {
-      if (started == operation) {
-        editorContext = null;
-        if (mounted) {
-          setState(() => editing = false);
-        } else {
-          editing = false;
-        }
-      }
-    }
-  }
-
   Future<void> changeCredentials() async {
     final current = token, started = operation;
     if (current == null ||
@@ -5594,12 +5209,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                             icon: const Icon(Icons.edit_note_outlined),
                             label: const Text('编辑条目'),
                           ),
-                        if (token?['editable'] == true)
-                          TextButton.icon(
-                            onPressed: busy ? null : () => editField(null),
-                            icon: const Icon(Icons.add),
-                            label: const Text('添加字段'),
-                          ),
                       ],
                     ],
                   ),
@@ -5719,22 +5328,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                               style: Theme.of(context).textTheme.labelLarge,
                             ),
                           ),
-                          if (defaultTargetPlatform != TargetPlatform.macOS &&
-                              token?['editable'] == true)
-                            IconButton(
-                              tooltip: '编辑字段',
-                              onPressed: busy
-                                  ? null
-                                  : () => editField(
-                                      field['name'] as String,
-                                      protected: field['protected'] == true,
-                                    ),
-                              icon: Icon(
-                                Icons.edit_outlined,
-                                semanticLabel:
-                                    '编辑${fieldLabel(field['name'] as String)}',
-                              ),
-                            ),
                           if (field['name'] == 'URL')
                             IconButton(
                               key: const Key('open-entry-url'),
@@ -5746,32 +5339,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                               icon: const Icon(
                                 Icons.open_in_new,
                                 semanticLabel: '打开网址',
-                              ),
-                            ),
-                          if (defaultTargetPlatform != TargetPlatform.macOS &&
-                              token?['editable'] == true &&
-                              !selectedRecycled &&
-                              !const {
-                                'Title',
-                                'UserName',
-                                'Password',
-                                'URL',
-                                'Notes',
-                              }.contains(field['name']))
-                            IconButton(
-                              key: ValueKey('remove-field-${field['name']}'),
-                              tooltip: '删除自定义字段',
-                              onPressed:
-                                  busy ||
-                                      editing ||
-                                      leaving ||
-                                      detailRevision == null
-                                  ? null
-                                  : () => removeField(field['name'] as String),
-                              icon: Icon(
-                                Icons.delete_outline,
-                                semanticLabel:
-                                    '删除${fieldLabel(field['name'] as String)}',
                               ),
                             ),
                           if (defaultTargetPlatform != TargetPlatform.macOS ||

@@ -690,11 +690,11 @@ Future<void> prepare(
   }
 }
 
-Future<void> startEdit(WidgetTester tester) async {
-  await tester.tap(find.byIcon(Icons.edit_outlined).first);
+Future<void> startEdit(WidgetTester tester, {String field = 'Title'}) async {
+  await tester.tap(find.byKey(const Key('edit-entry-workspace')));
   await tester.pumpAndSettle();
   await tester.enterText(
-    find.byKey(const Key('field-editor')),
+    find.byKey(Key('workspace-$field')),
     'synthetic-change',
   );
 }
@@ -706,7 +706,7 @@ Future<void> openGenerator(WidgetTester tester) async {
 }
 
 Future<void> apply(WidgetTester tester) async {
-  await tester.tap(find.byKey(const Key('apply-edit')));
+  await tester.tap(find.byKey(const Key('workspace-save')));
   await tester.pumpAndSettle();
 }
 
@@ -1723,7 +1723,7 @@ void main() {
     (tester) async {
       final core = SyntheticCore();
       await prepare(tester, core);
-      await tester.tap(find.byTooltip('编辑字段').last);
+      await tester.tap(find.byKey(const Key('edit-entry-workspace')));
       await tester.pumpAndSettle();
       await openGenerator(tester);
       await tester.ensureVisible(find.byKey(const Key('generate-password')));
@@ -1739,12 +1739,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester
-            .widget<TextField>(find.byKey(const Key('field-editor')))
+            .widget<TextField>(find.byKey(const Key('workspace-Password')))
             .obscureText,
         isTrue,
       );
-      await tester.ensureVisible(find.byKey(const Key('apply-edit')));
-      await tester.tap(find.byKey(const Key('apply-edit')));
+      await tester.ensureVisible(find.byKey(const Key('workspace-save')));
+      await tester.tap(find.byKey(const Key('workspace-save')));
       await tester.pumpAndSettle();
       final edits = jsonDecode(core.editedFields!) as List;
       expect(edits.length, 1);
@@ -2276,13 +2276,13 @@ void main() {
       await prepare(tester, core);
       expect(find.byKey(const Key('read-only-notice')), findsOneWidget);
       expect(find.byTooltip('查看'), findsWidgets);
-      expect(find.byTooltip('编辑字段'), findsNothing);
+      expect(find.byKey(const Key('edit-entry-workspace')), findsNothing);
       expect(find.byKey(const Key('new-group')), findsNothing);
       expect(core.authorizations, 0);
       core.metadataUnavailable = false;
       // Availability changing alone cannot promote the existing read-only token.
       await tester.pump(const Duration(seconds: 2));
-      expect(find.byTooltip('编辑字段'), findsNothing);
+      expect(find.byKey(const Key('edit-entry-workspace')), findsNothing);
       await tester.tap(find.text('重新打开'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('read-only-notice')), findsNothing);
@@ -2295,7 +2295,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Synthetic title'));
       await tester.pumpAndSettle();
-      expect(find.byTooltip('编辑字段'), findsWidgets);
+      expect(find.byKey(const Key('edit-entry-workspace')), findsWidgets);
       expect(core.unlocks, 2);
       expect(core.saves, 0);
     },
@@ -2309,7 +2309,7 @@ void main() {
       await tester.tap(find.text('重新打开'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('read-only-notice')), findsOneWidget);
-      expect(find.byTooltip('编辑字段'), findsNothing);
+      expect(find.byKey(const Key('edit-entry-workspace')), findsNothing);
       await tester.tap(find.byKey(const Key('lock')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('read-only-notice')), findsNothing);
@@ -3492,26 +3492,26 @@ void main() {
     expect(core.saves, 1);
     expect(core.dirty, isTrue);
     expect(find.textContaining('尚未写入密码库'), findsOneWidget);
-    expect(find.byKey(const Key('field-editor')), findsOneWidget);
+    expect(find.byKey(const Key('workspace-Title')), findsOneWidget);
     core.failSave = false;
     await apply(tester);
     expect(core.saves, 2);
     expect(core.dirty, isFalse);
-    expect(find.byKey(const Key('field-editor')), findsNothing);
+    expect(find.byKey(const Key('workspace-Title')), findsNothing);
   });
   testWidgets('field editor waits for confirmed disk save', (tester) async {
     final core = SyntheticCore()..saveCompletion = Completer<Object?>();
     await prepare(tester, core);
     await startEdit(tester);
-    await tester.tap(find.byKey(const Key('apply-edit')));
+    await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pump();
     expect(core.saves, 1);
     expect(core.dirty, isTrue);
-    expect(find.byKey(const Key('field-editor')), findsOneWidget);
+    expect(find.byKey(const Key('workspace-Title')), findsOneWidget);
     core.saveCompletion!.complete(null);
     await tester.pumpAndSettle();
     expect(core.dirty, isFalse);
-    expect(find.byKey(const Key('field-editor')), findsNothing);
+    expect(find.byKey(const Key('workspace-Title')), findsNothing);
   });
   testWidgets('field save conflict enters recovery without overwriting', (
     tester,
@@ -3537,7 +3537,7 @@ void main() {
     expect(find.text('无法保留修改，请重试'), findsOneWidget);
     expect(
       tester
-              .widget<TextField>(find.byKey(const Key('field-editor')))
+              .widget<TextField>(find.byKey(const Key('workspace-Title')))
               .controller!
               .text ==
           'synthetic-change',
@@ -3698,9 +3698,9 @@ void main() {
     await prepare(tester, core);
     await startEdit(tester);
     final controller = tester
-        .widget<TextField>(find.byKey(const Key('field-editor')))
+        .widget<TextField>(find.byKey(const Key('workspace-Title')))
         .controller!;
-    await tester.tap(find.byKey(const Key('apply-edit')));
+    await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pump();
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -3713,7 +3713,7 @@ void main() {
     expect(controller.text.isEmpty, isTrue);
     core.editCompletion!.complete({'dirty': true, 'authorized': true});
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('field-editor')), findsNothing);
+    expect(find.byKey(const Key('workspace-Title')), findsNothing);
     expect(find.textContaining('· 未保存'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });

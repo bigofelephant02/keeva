@@ -188,7 +188,7 @@ void main() {
       await prepare(tester, SyntheticCore());
       await startEdit(tester);
       final field = tester.widget<TextField>(
-        find.byKey(const Key('field-editor')),
+        find.byKey(const Key('workspace-Title')),
       );
       expect(field.autofillHints, isNull);
       final client = tester.testTextInput.log.lastWhere(
@@ -208,7 +208,9 @@ void main() {
     'Native select all copy and cut invoke the focused Flutter editor with the current context',
     (tester) async {
       await prepare(tester, ContextCore());
-      await startEdit(tester);
+      await startEdit(tester, field: 'Password');
+      await tester.tap(find.byTooltip('显示密码'));
+      await tester.pump();
       String? copied;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(SystemChannels.platform, (call) async {
@@ -223,7 +225,7 @@ void main() {
       await editingCommand('selectAll', 'synthetic-context');
       await tester.pump();
       final field = tester.widget<TextField>(
-        find.byKey(const Key('field-editor')),
+        find.byKey(const Key('workspace-Password')),
       );
       expect(
         field.controller!.selection.textInside(field.controller!.text),
@@ -236,12 +238,12 @@ void main() {
       await tester.pump();
       expect(copied, 'synthetic-change');
       copied = null;
-      await tester.tap(find.byTooltip('隐藏'));
+      await tester.tap(find.byTooltip('隐藏密码'));
       await tester.pump();
       await editingCommand('copy', 'synthetic-context');
       await tester.pump();
       expect(copied, isNull);
-      await tester.tap(find.byTooltip('显示'));
+      await tester.tap(find.byTooltip('显示密码'));
       await tester.pump();
       await editingCommand('cut', 'synthetic-context');
       await tester.pump();
