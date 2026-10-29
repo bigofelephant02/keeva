@@ -7,9 +7,16 @@ private final class SettingsModel: ObservableObject {
   @Published var value: NativeAppPreferences
   @Published var error: String?
   weak var vaultWindow: MainFlutterWindow?
+  weak var settingsWindow: NSWindow?
   init(window: MainFlutterWindow) {
     vaultWindow = window
     value = window.currentPreferences
+  }
+  func browseBackups() {
+    guard let vaultWindow, vaultWindow.canSearch else { return }
+    settingsWindow?.orderOut(nil)
+    vaultWindow.makeKeyAndOrderFront(nil)
+    vaultWindow.requestAction("backupListRequested")
   }
   func change(_ update: (inout NativeAppPreferences) -> Void) {
     var next = value
@@ -73,7 +80,7 @@ private struct SettingsView: View {
         Text("每日首次保存及高风险操作前创建独立加密备份。")
           .font(.footnote).foregroundStyle(.secondary)
         Button("浏览备份…") {
-          model.vaultWindow?.requestAction("backupListRequested")
+          model.browseBackups()
         }
         .disabled(model.vaultWindow?.canSearch != true)
       }
@@ -125,6 +132,7 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
     guard let vaultWindow else { return }
     let model = SettingsModel(window: vaultWindow)
     let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model)))
+    model.settingsWindow = window
     window.title = "设置"
     window.styleMask = [.titled, .closable, .miniaturizable]
     window.setContentSize(NSSize(width: 560, height: 560))
