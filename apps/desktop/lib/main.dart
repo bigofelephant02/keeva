@@ -3026,22 +3026,24 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
-  WorkspaceDraft _snapshotWorkspace() => WorkspaceDraft(
-    fields: [
-      for (final field in workspaceFields)
-        DraftFieldState(
-          name: field.name,
-          protected: field.protected,
-          value: field.controller.text,
-          original: field.original,
-          removed: field.removed,
-          isNew: field.isNew,
-        ),
-    ],
-    group: workspaceGroup,
-    template: workspaceTemplate,
-    tags: List.of(workspaceTags),
-  );
+  WorkspaceDraft _snapshotWorkspace() {
+    // Controllers buffer platform input; publish immutable values before any
+    // history or save operation consumes the current form.
+    draftFormController.update(
+      fields: [
+        for (final field in workspaceFields)
+          DraftFieldState(
+            name: field.name,
+            protected: field.protected,
+            value: field.controller.text,
+            original: field.original,
+            removed: field.removed,
+            isNew: field.isNew,
+          ),
+      ],
+    );
+    return draftForm.snapshot;
+  }
 
   void _resetWorkspaceHistory() {
     draftHistoryController.reset(_snapshotWorkspace());
@@ -3086,6 +3088,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       workspaceTemplate = draft.template;
       workspaceTags = List.of(draft.tags);
       workspaceError = null;
+      draftFormController.update(fields: draft.fields);
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       for (final field in retired) {

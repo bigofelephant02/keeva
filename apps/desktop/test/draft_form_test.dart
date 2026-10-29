@@ -1,9 +1,36 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/draft_form.dart';
+import 'package:keeplune/application/draft_history.dart';
 import 'package:keeplune/entry_templates.dart';
 
 void main() {
+  test('field snapshots preserve originals and survive later form changes', () {
+    final container = ProviderContainer.test();
+    final controller = container.read(draftFormProvider.notifier);
+    final fields = [
+      const DraftFieldState(
+        name: 'Title',
+        protected: false,
+        value: 'edited',
+        original: 'original',
+        removed: false,
+        isNew: false,
+      ),
+    ];
+    controller.update(fields: fields, tags: ['first']);
+    final submitted = container.read(draftFormProvider).snapshot;
+    fields.clear();
+    controller.update(tags: ['later']);
+    expect(submitted.fields.single.value, 'edited');
+    expect(submitted.fields.single.original, 'original');
+    expect(submitted.tags, ['first']);
+    expect(container.read(draftFormProvider).fields.single.value, 'edited');
+    expect(() => submitted.fields.clear(), throwsUnsupportedError);
+    controller.clear();
+    expect(container.read(draftFormProvider).fields, isEmpty);
+  });
+
   test('form changes retain baseline and publish immutable tag snapshots', () {
     final container = ProviderContainer.test();
     final controller = container.read(draftFormProvider.notifier);
