@@ -53,9 +53,10 @@
 - [x] **A-03** 补全独立客户端 fixture 矩阵：深层分组、Protected 字段、附件、历史、TOTP、回收站、标签、未知扩展按项列明现有覆盖与缺口；逐项 Rust 读取、修改、加密写入、KeePassXC 再读，并报告原样保留或明确拒写。矩阵、跨客户端编辑、80 层修改、标签继承/编辑/筛选、XC 4.1 四凭据、XC 重存 18 组 KDF/cipher 已完成。**限制**：KeePassXC CLI 不能选择 KDF/cipher，KDF/cipher 由 SDK 生成、XC 重存；empty-combo 仅在 XC 默认 profile 覆盖。
 - [x] **A-04a** 复验正式 Native/Swift 合成字段编辑与安全保存：24 组算法/凭据组合、KeePassXC 与独立 KeePass 引擎重开、编辑候选与恢复封套各 48 个故障点。真实 App Sandbox/GUI 与完整 F2 放行仍缺。证据：`progress.md` 最新记录。
 - [x] **A-04e** 真实 ENOSPC 纠证：旧脚本的正式保存实际位于卷外临时目录，errno 28 来自随后写入验证输出文件；该旧结论已撤销。修正后在 40 MB APFS sparse image 内的正式 authorized-directory 事务直接修改 16 MB 附件合成库，卷满时存储层观测 errno 28，源库 SHA-256 不变；失败留下 `.keeplune-transaction.new`，释放空间后显式 `recover` 返回 `Aborted` 并清理候选，源库仍不变。证据：`verify_enospc.py`。限制：本地 APFS，非 App Sandbox。
-- [x] **A-04f** Sandbox 签名诊断：`check_sandbox_signing.py` 检查 app-sandbox entitlement、签名 Authority/Team、嵌入 provisioning profile；当前 harness 为 Apple Development、无 profile，`sandbox_enforceable=false`。解释 ad-hoc/开发证书下授权前仍可写的实验现象，避免把假拒绝当通过。
+- [x] **A-04f** Sandbox 签名诊断历史切片（结论已纠正）：旧脚本按证书/profile 推断 sandbox_enforceable=false，无法证明运行时状态；A-04h 已撤销此推断并改为静态信息+独立运行时观测。不得继续引用旧“需要 Developer ID/profile”作为内部 harness 阻断原因。
 - [x] **A-04g** 规格 §4.5 附件资源准入整改：移除 Swift/Application/KDBX/ABI/导出中的独立 16 MiB 限制，聚合二进制共享现有整库 32 MiB 载荷包络并服从模型/工作预算；Native 暂存共享快照额度，面板改为大文件影响提示。17 MiB 不可压缩合成附件经四凭据编辑/失败恢复、KeePass 全语义/历史/二进制比较及重存、KeePassXC 精确导出；33 MiB 预算拒绝不改原库。实机 17 MiB 保存与 XC 字节核对、Foundation 全量通过，详见 progress；不代表 A-04 的真实 Sandbox/F2 总关通过。
-- [ ] **A-04** 完成 KDBX 4.1 写入准入、F2 独立客户端互操作和故障恢复门槛；未达到前不增加真实用户库覆盖写入路径。涵盖权限、空间不足、崩溃/掉电模拟与未知元数据。真实本地 ENOSPC 与签名诊断已覆盖；真实 App Sandbox 授权、F2 独立客户端故障恢复与最终清理仍缺。
+- [x] **A-04h** 修复 Sandbox 验收假观测：报告分别记录负向 errno、阶段/失败行，schema/run/phase 绑定且收集器拒绝旧压缩标志；签名工具不推断运行时。内部 app 选择授权与冷恢复两阶段 EPERM→授权→提交/备份/撤销重授/重开锁定通过，KeePassXC 重开最终库及备份通过，7 项脚本回归通过。正式 Native/F2 总关仍缺。
+- [ ] **A-04** 完成 KDBX 4.1 写入准入、F2 独立客户端互操作和故障恢复门槛；未达到前不增加真实用户库覆盖写入路径。涵盖权限、空间不足、崩溃/掉电模拟与未知元数据。真实本地 ENOSPC 和内部 Sandbox harness 的选择授权/冷恢复已有证据；正式 Native 路径的真实 Sandbox/F2 故障矩阵与最终放行仍缺。
 - [x] **A-05a** 类型化只读 HostState 切片：新增 `BridgeHostState`/`BridgeHostSession`，严格校验 generation/sessions/handle/epoch/unlocked，`synchronize` 用它判断会话是否仍解锁；畸形投影拒绝。仍走 MethodChannel，不是 FRB。证据：`bridge/host_state.dart`、`host_state_test.dart`。
 - [x] **A-05b** 类型化解锁/编辑态：`BridgeUnlockState` 严格校验 handle/epoch/editable/selection，`BridgeEditingState` 校验 dirty/authorized；解锁与 refreshEditingState 使用解析结果，畸形结果拒绝。仍走 MethodChannel，不是 FRB。证据：`bridge/editing_state.dart`、`host_state_test.dart`、`editing_state_test.dart`。
 - [x] **A-05c** 类型化打开结果：`BridgeOpenResult` 严格校验 name/selection/recovery/readOnlyNotice，open/openRecent 使用解析结果；畸形结果拒绝。仍走 MethodChannel，不是 FRB。证据：`bridge/open_result.dart`、`open_result_test.dart`。
@@ -265,6 +266,6 @@
 1. **B-06**：对照 PRD 与 UI/UX skill 逐屏清点产品入口、按钮和视觉层次；先修复用户能直接看到的偏差，再做真实 macOS 焦点链/VoiceOver 验收。
 2. **B-07**：统一主菜单、右键、Toolbar、快捷键的动作资格与执行。
 3. **A-05 / F-03 / F-04b**：类型化 FRB 会话合同、设置辅助功能与条件性快速解锁差距。
-4. **A-04 / G-01 / G-02**：用可强制 Sandbox 的签名环境和真实故障时序完成发布阻断项；当前证书/provisioning 限制见 [blocked-acceptance.md](blocked-acceptance.md)。
+4. **A-04 / G-01 / G-02**：用有实际负向拒绝证据的隔离应用验证正式 Native 保存路径及真实故障时序；内部 harness 已通过，剩余范围见 [blocked-acceptance.md](blocked-acceptance.md)。
 
 工作树可能存在其他 Agent 的未提交改动；接手者先确认其归属，不要混入自己的任务提交。正式应用可能正在运行，不要强制退出；实机验证只用隔离 Release + 合成库。

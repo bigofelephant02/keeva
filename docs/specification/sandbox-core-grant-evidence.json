@@ -1,0 +1,53 @@
+{
+  "status": "passed",
+  "synthetic": true,
+  "signing": "ad-hoc App Sandbox; not Developer ID or Credential Provider",
+  "results": {
+    "select": {
+      "failure_line": null,
+      "last_stage": "reopen_and_lock_verified",
+      "negative_probe_errno": 1,
+      "observations": [
+        "bookmark_scope_opened",
+        "scoped_commit_and_backup_verified",
+        "revocation_observed",
+        "dirty_regrant_committed",
+        "reopen_and_lock_verified"
+      ],
+      "outside_write_denied_before_grant": true,
+      "passed": true,
+      "phase": "select",
+      "run_id": "6e1161c1-4cda-4869-9e5e-1b85032c8b29",
+      "schema_version": 2,
+      "scoped_core_edit_commit_backup_reopen": true,
+      "synchronous_revoke_dirty_preserving_regrant": true
+    },
+    "restore": {
+      "failure_line": null,
+      "last_stage": "reopen_and_lock_verified",
+      "negative_probe_errno": 1,
+      "observations": [
+        "bookmark_scope_opened",
+        "scoped_commit_and_backup_verified",
+        "revocation_observed",
+        "dirty_regrant_committed",
+        "reopen_and_lock_verified"
+      ],
+      "outside_write_denied_before_grant": true,
+      "passed": true,
+      "phase": "restore",
+      "run_id": "6e1161c1-4cda-4869-9e5e-1b85032c8b29",
+      "schema_version": 2,
+      "scoped_core_edit_commit_backup_reopen": true,
+      "synchronous_revoke_dirty_preserving_regrant": true
+    }
+  },
+  "source_sha256": "d9ef6f9a263b9a12326707f88d76008931eed16abe48a51e2e0ab7b022cb03ef",
+  "final_sha256": "aaf4d7ebaa266d69946cabc6ab768973bcd7f2d76f6b3f3194ae0957e098b3bd",
+  "limits": [
+    "explicit registry revocation, not OS permission-removal detection",
+    "no physical power loss, full disk, hostile noncooperating writer or production save approval",
+    "internal fixture ABI and one password-only synthetic KDBX 4.1; not the product Native save or full F2 gate"
+  ],
+  "independent_keepassxc_reopen_current_and_backup": true
+}

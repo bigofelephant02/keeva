@@ -4,18 +4,24 @@
 
 ## 1. 真实 App Sandbox 保存授权
 
-状态：代码与合成 Native/Swift 验证通过；`scripts/verify_mac_core_save.py` 的保存授权面板需要人工点击。
+2026-10-30 更正：内部 CoreSave harness 的选择授权与冷启动书签恢复已通过，见 [sandbox-core-grant-evidence.json](sandbox-core-grant-evidence.json)。两次独立进程授权前的写入均实际返回 EPERM，随后受控目录内的提交/备份、撤销、保留 dirty 的重新授权、重开与锁定均通过；KeePassXC 独立重开最终合成库与加密备份成功。
 
-人工步骤：
+旧报告把 outside_write_denied_before_grant 直接设为整轮 passed，所以 false 不能证明授权前可写；旧的“缺 Developer ID/profile 导致不能强制 Sandbox”推断撤销。签名脚本现在只报告解析后的 entitlement、签名验证和证书/profile 元数据，运行时结论为 not_tested，不能凭证书类别断言可强制或不可强制。新 harness 分别记录负向 errno、阶段和失败位置，收集器拒绝旧版、错 run/phase、未观测或部分通过的报告。
+
+复现：
 
 ```bash
-KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml' python3 scripts/verify_mac_core_save.py prepare
-KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml' python3 scripts/verify_mac_core_save.py select
-KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml' python3 scripts/verify_mac_core_save.py restore
+python3 scripts/verify_mac_core_save.py prepare
+python3 scripts/verify_mac_core_save.py select
+# 在系统面板中只选择脚本输出的本轮合成目录
+python3 scripts/verify_mac_core_save.py restore
 python3 scripts/verify_mac_core_save.py collect
+python3 -m unittest discover -s scripts/tests
 ```
 
-2026-10-28 实测：ad-hoc 签名的隔离 harness 启动后 `outside_write_denied_before_grant=false`，即应用在授权前已经能写该目录，未形成真实 Sandbox 拒绝证据；随后 harness 自行退出，未显示可用面板。用本机 Apple Development 证书重签后结果相同（仍为 false），说明仅换成开发证书不足以让该 ad-hoc/无 provisioning 的 harness 强制 App Sandbox。需要 Developer ID + 正确 provisioning/App Store 签名环境，或修正 harness 的 Sandbox 强制方式后重试。
+报告经 LaunchServices 连接的 stdout 写到 target/mac-core-save/reports；收集器不再读取应用私有容器。书签继续由验证 app 在自身容器中存取。验证 app 用完正常退出、注销并移入废纸篓，不作为用户软件交付。
+
+**仍缺**：这是内部 fixture ABI、单一密码凭据的 KDBX 4.1 切片，不是正式 Native 保存准入。正式路径的真实 Sandbox 故障时序、ENOSPC、未知数据和完整 F2 独立客户端矩阵仍需验证；不增加真实用户库覆盖写入路径，不将 A-04/G-02 标为通过。
 
 ## 2. VoiceOver 实机
 

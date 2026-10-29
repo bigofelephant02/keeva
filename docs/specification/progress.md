@@ -2,6 +2,15 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-30：Sandbox 授权观测纠正与实机通过（A-04h）
+
+- 审查旧 core_save_grant_app.swift 发现 outside_write_denied_before_grant 与其他标志都直接等于整轮 passed；后续失败被误记成授权前可写。改为真实 directProbe errno、可空观测、独立阶段和 invariant 行号，不记录字段/凭据；版本 2 报告绑定 run_id/phase，收集器必须同时验证拒绝码与所有成功阶段，旧报告不能放行。
+- 首次内部 app 已显示系统授权面板，随后退出；从外部读取容器报告的 Python 进程阻塞在 open，未将此当作工具失败后盲目重跑。采样确认等待后终止该只读观察进程，改用 open --stdout/--stderr 显式连接脱敏报告到本轮 target/reports，避免依赖额外容器读取权限；书签仍由 app 自身在容器读写。新鲜 run 重新 prepare，选择严格限制为新合成目录。
+- 实际选择授权与冷启动 restore 两阶段均 passed：授权前写入实际 EPERM；bookmark scope、提交与备份校验、显式撤销、dirty 保留重授后提交、重开与锁定全部独立记录。collect 退出 0；证据 sandbox-core-grant-evidence.json。KeePassXC CLI 在内存独立导出最终 vault.kdbx 与 .vault.kdbx.bak，两者均可读取；无 XML/凭据落盘或打印。
+- check_sandbox_signing.py 旧按字符串存在检查 entitlement、按 Developer ID/profile 推断 enforceable 的逻辑撤销；现在解析 plist 真布尔、检查实际签名，仅输出静态元数据，运行时状态为 not_tested。实际本轮 app 签名有效、app-sandbox=true、ad-hoc、无 profile，不能据此推断完整发布资格。
+- 7 项 Python 回归通过（target/a04-observation-tests.log），覆盖旧/部分报告拒绝、真实 errno、run/phase 绑定、布尔 entitlement 解析及无效输入。Swift 6 warnings-as-errors 编译与签名检查通过（target/a04-core-save-observed-prepare.log）；select/restore/collect 记录在 target/a04-core-save-observed-*.log。未修改产品 Rust/C/Flutter，未重复产品全量，上一 F-03f Foundation 与 F-03g Flutter 314 项已通过。
+- 内部 app 正常结束、确认进程停止、注销并移入废纸篓，合成库/备份/自身容器保留，正式应用未触碰。历史文档的证书阻断推断明确撤销，而非宣称旧运行实际成功。此证据仅内部 fixture ABI + 单密码 KDBX 4.1，正式 Native 路径 Sandbox/ENOSPC/完整 F2 仍缺；固定顶层 **28/37 完成、9/37 未完成**。
+
 ## 2026-10-30：File 菜单备份浏览与统一资格（F-03g）
 
 - 核对规格 §6.3 发现 File 菜单缺“浏览密码库备份”，已有入口仅设置。新增原生菜单 selector，并将原 backupListRequested 直接调用改为 AppCommand.backupList；设置与 File 共用既有浏览/校验/恢复工作流。Native 两个备份菜单项及设置按钮同时检查 canSearch/canUseCommands，SettingsModel 执行前也复核，避免在途操作中隐藏设置后请求被忽略。
