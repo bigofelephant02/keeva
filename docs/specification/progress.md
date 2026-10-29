@@ -2,13 +2,20 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-30：Sidebar 过滤视图高亮互斥（B-06af）
+
+- A-05r 实机截图发现最近使用与全部条目同时高亮；全部条目的 selected 条件只排除了分组和收藏，遗漏 recentOnly/tagFilter。补齐两项排除，不改变查询语义或增加按钮。
+- 新 Widget 回归从全部条目依次进入最近、收藏、标签再返回全部，核对四入口各自选中/未选中状态。修改前在最近页面的全部条目 selected=true 处失败（/tmp/keeplune-sidebar-exclusive-before.log），修复后通过。
+- 静态分析无问题、Flutter 全套 **298 项通过**（/tmp/keeplune-sidebar-exclusive-analyze.log、/tmp/keeplune-sidebar-exclusive-tests.log）。本次只改 UI 选中条件，沿用前一任务已通过的 Foundation 全量，不重复无关 Rust 检查；未新增修复后的 Native 截图或 VoiceOver 证据，不宣称 B-06 完整视觉通过。
+- 固定顶层 **28/37 完成、9/37 未完成**；A-05 与 B-06 总关继续开放。
+
 ## 2026-10-30：统一类型化条目查询（A-05r）
 
 - query_entry_page/BridgeEntryQuery 统一 All/Search/Group/Tag，显式 host/session/epoch/offset；读取既有 CoreHost，返回稳定错误和带 revision 的分页。CoreHost.page_by_tag 在同一次 query_document 中捕获 revision 并校验分页/标签边界，旧 entries_by_tag tuple 包装保留。FRB 2.13.0 固定工具链已重新生成 Rust/Dart/io/web 绑定，无 C ABI/header 布局变更。
 - Flutter readEntryPage 接受当前 typed BridgeUnlockState；普通列表及收藏/最近的库内扫描全部经此接口，移除对应旧 page/search/groupPage/tagPage MethodChannel 读取。原全局搜索优先级、直接分组/标签继承及本地收藏/最近语义保持；发布仍检查 operation/searchRequest/epoch。新增入口 mounted 检查，避免退休的翻页回调读取已销毁 provider；新回归先失败后通过（/tmp/keeplune-query-dispose-before.log）。
 - Rust 默认特性 7 项通过，覆盖四种查询×lock/shutdown 在途撤销、kind/value/offset 路由及请求边界；随后补充的 tag limit 边界由当前 Foundation 全量覆盖。最终 Flutter analyze 无问题、297 项通过（/tmp/keeplune-typed-queries-analyze-final2.log、/tmp/keeplune-typed-queries-tests-final2.log）。首轮合成适配器误把所有 kind 发到 page，导致既有搜索/分组/标签回归失败，已纠正测试适配器分发，未更改预期功能断言。
 - 隔离 Release 构建/签名/minimum 检查通过（target/a05-typed-queries-build.log），CUA 实机：全部两条、搜索一条、空子分组零条、根分组两条、second-only 标签一条、收藏和最近扫描各一条。收藏只改隔离应用本地状态；未修改 KDBX，原与保存合成库哈希不变。隔离 app 正常退出、确认进程停止后注销并移入废纸篓，正式应用未触碰。实际运行版本先于随后入口 mounted 防御检查，该检查由最终 Widget 回归覆盖，不冒称实机触发了卸载竞态。
-- Foundation 首轮全量退出 0（target/a05-typed-queries-foundation.log）；提交审查发现既有未提交 copy 补丁依赖与 owner 移除竞态，已改为 HostRegistry.with_current 原子登记，独立 registry 3 项通过。修复后的 Foundation 全量复验也退出 0（target/a05-typed-queries-foundation-final.log），包含 workspace/all-features clippy、Native 产品特性和 Swift copy/事务/生命周期 harness；前置修复已独立提交 eb23ef0。A-05r 据此勾选。发现最近使用时“全部条目”也高亮，属既有 Sidebar selected 条件遗漏，将另行修复，不能把本轮查询实测当作完整视觉通过。
+- Foundation 首轮全量退出 0（target/a05-typed-queries-foundation.log）；提交审查发现既有未提交 copy 补丁依赖与 owner 移除竞态，已改为 HostRegistry.with_current 原子登记，独立 registry 3 项通过。修复后的 Foundation 全量复验也退出 0（target/a05-typed-queries-foundation-final.log），包含 workspace/all-features clippy、Native 产品特性和 Swift copy/事务/生命周期 harness；前置修复已独立提交 eb23ef0。A-05r 据此勾选。发现最近使用时“全部条目”也高亮，属既有 Sidebar selected 条件遗漏，后由 B-06af 独立修复，不能把本轮查询实测当作完整视觉通过。
 - 随后基于最终卸载防御检查与 eb23ef0 owner 修复再次构建 Release，签名/minimum 检查通过（target/a05-query-final-build.log），核对 Main/查询适配器/生成 API 与构建源完全一致；最终包未启动，确认无进程后注销并移入废纸篓。
 - 分组树、详情/字段等读取、写命令与旧 API 清理仍缺，A-05 保持开放；固定顶层 **28/37 完成、9/37 未完成**。
 

@@ -5577,7 +5577,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                             contentPadding: EdgeInsets.zero,
                                             selected:
                                                 selectedGroup == null &&
-                                                !favoritesOnly,
+                                                !favoritesOnly &&
+                                                !recentOnly &&
+                                                tagFilter == null,
                                             leading: const Icon(
                                               Icons.key_outlined,
                                             ),

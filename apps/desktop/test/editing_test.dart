@@ -737,6 +737,49 @@ Future<void> stageGroup(WidgetTester tester, SyntheticCore core) async {
 }
 
 void main() {
+  testWidgets(
+    'sidebar highlights only the active all favorites recent or tag view',
+    (tester) async {
+      final core = SyntheticCore();
+      core.favorites.add('synthetic-id');
+      await prepare(tester, core);
+      bool allSelected() => tester
+          .widget<ListTile>(find.widgetWithText(ListTile, '全部条目'))
+          .selected;
+      bool selected(String key) =>
+          tester.widget<ListTile>(find.byKey(Key(key))).selected;
+      expect(allSelected(), isTrue);
+      await tester.tap(find.byKey(const Key('recent-filter')));
+      await tester.pumpAndSettle();
+      expect(selected('recent-filter'), isTrue);
+      expect(allSelected(), isFalse);
+      await tester.tap(find.byKey(const Key('favorites-filter')));
+      await tester.pumpAndSettle();
+      expect(selected('favorites-filter'), isTrue);
+      expect(selected('recent-filter'), isFalse);
+      expect(allSelected(), isFalse);
+      await tester.tap(find.byKey(const Key('tag-filter')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('tag-filter-input')),
+        'shared',
+      );
+      await tester.tap(find.byKey(const Key('tag-filter-apply')));
+      await tester.pumpAndSettle();
+      expect(selected('tag-filter'), isTrue);
+      expect(selected('favorites-filter'), isFalse);
+      expect(selected('recent-filter'), isFalse);
+      expect(allSelected(), isFalse);
+      await tester.tap(find.widgetWithText(ListTile, '全部条目'));
+      await tester.pumpAndSettle();
+      expect(allSelected(), isTrue);
+      expect(selected('tag-filter'), isFalse);
+      expect(selected('recent-filter'), isFalse);
+      expect(selected('favorites-filter'), isFalse);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('retired page action cannot read a disposed window session', (
     tester,
   ) async {
