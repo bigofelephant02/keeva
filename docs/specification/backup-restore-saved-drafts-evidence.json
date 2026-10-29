@@ -334,8 +334,9 @@
     "external_settings_ui": "not_implemented"
   },
   "current_foundation": {
-    "status": "running",
-    "session": 50520,
+    "status": "passed",
+    "exit_code": 0,
+    "native_source_revision": "8d1ec42",
     "log": "target/f03-saved-draft-foundation-final.log"
   }
 }

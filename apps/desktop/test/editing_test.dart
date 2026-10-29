@@ -9,6 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/main.dart';
 
 class SyntheticCore {
+  String unlockVaultName = 'Synthetic Vault',
+      openedVaultName = 'synthetic.kdbx';
   Map? reportedInterface;
   Map<String, dynamic>? navigationLocation;
   Completer<Object?>? navigationCompletion;
@@ -297,7 +299,7 @@ class SyntheticCore {
         opens++;
         if (opens > 1 && openCompletion != null) return openCompletion!.future;
         return {
-          'name': 'synthetic.kdbx',
+          'name': openedVaultName,
           'selection': expectedSource,
           'recovery': recoveryDisposition,
           if (metadataUnavailable)
@@ -314,7 +316,7 @@ class SyntheticCore {
           'epoch': 1,
           'editable': !readOnly && !metadataUnavailable,
           'selection': expectedSource,
-          'vaultName': 'Synthetic Vault',
+          'vaultName': unlockVaultName,
         };
       case 'lockedRecovery':
         expect(args['selection'], expectedSource);
@@ -771,6 +773,70 @@ Future<void> stageGroup(WidgetTester tester, SyntheticCore core) async {
 }
 
 void main() {
+  for (final systemEvent in [false, true]) {
+    testWidgets(
+      'lock presentation retains readable database name: system=$systemEvent',
+      (tester) async {
+        final core = SyntheticCore()..unlockVaultName = 'Personal.kdbx';
+        await prepare(tester, core, selectEntry: false);
+        if (systemEvent) {
+          await TestDefaultBinaryMessengerBinding
+              .instance
+              .defaultBinaryMessenger
+              .handlePlatformMessage(
+                coreChannel.name,
+                const StandardMethodCodec().encodeMethodCall(
+                  const MethodCall('locked'),
+                ),
+                (_) {},
+              );
+        } else {
+          await tester.tap(find.byKey(const Key('lock')));
+        }
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('password')), findsOneWidget);
+        expect(find.text('Personal.kdbx'), findsOneWidget);
+        expect(find.text('synthetic'), findsNothing);
+        expect(find.text('Synthetic title'), findsNothing);
+        expect(
+          tester
+              .widget<TextField>(find.byKey(const Key('password')))
+              .controller!
+              .text,
+          isEmpty,
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
+  testWidgets(
+    'lock presentation falls back to filename only when database name is empty',
+    (tester) async {
+      final core = SyntheticCore()..unlockVaultName = '  ';
+      await prepare(tester, core, selectEntry: false);
+      await tester.tap(find.byKey(const Key('lock')));
+      await tester.pumpAndSettle();
+      expect(find.text('synthetic'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+  testWidgets(
+    'lock presentation does not retain the previous database name after another file is selected',
+    (tester) async {
+      final core = SyntheticCore()..unlockVaultName = 'Previous vault';
+      await prepare(tester, core, selectEntry: false);
+      await tester.tap(find.byKey(const Key('lock')));
+      await tester.pumpAndSettle();
+      expect(find.text('Previous vault'), findsOneWidget);
+      core.openedVaultName = 'another.kdbx';
+      await tester.tap(find.byKey(const Key('open')));
+      await tester.pumpAndSettle();
+      expect(find.text('another'), findsOneWidget);
+      expect(find.text('Previous vault'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('unlock restores a remembered group without opening an entry', (
     tester,
   ) async {

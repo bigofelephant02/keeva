@@ -5,6 +5,13 @@
 
 
 
+## 2026-10-30：锁定页显示真实库名（B-06ak）
+
+- 对照规格§1.1/§3.2，实机锁定后原界面回退文件名，而不是已认证的数据库名称。先新增回归，修复前4项中3失败；手动锁定与Native locked事件现在只保留必要的非持久化显示标签，其余投影和密码仍清空。clearView统一清理标签，切换源或撤销不能沿用旧库名。未认证或库名为空时才使用文件名回退；合法库名以.kdbx结尾不会被错误裁剪。
+- 修复后4项定向、337项Flutter全套与analyze通过，当前Release构建/最低部署目标/严格签名通过。隔离实机验证首次认证前文件名回退、认证后⌘L显示真实库名、密码为空且条目内容消失、另选文件后清除旧名称。两份合成库密文SHA-256均不变，隔离与build应用正常退出、注销并移入废纸篓，正式应用未改动。见locked-vault-name-evidence.json；系统锁定事件本轮为Widget验证，没有声称实际锁屏验收。
+- 上一轮F-03l Foundation（session50520，target/f03-saved-draft-foundation-final.log）已完整退出0，覆盖当前8d1ec42的Native/Core源码，含两个20场景恢复矩阵与reader/qualified符号隔离。已同步结构化证据；本次只有Flutter显示标签变化，不重复启动Rust全量验证。
+- 固定顶层 **28/37完成、9/37未完成**。只关闭B-06ak，完整视觉、VoiceOver及发布门槛仍未通过。
+
 ## 2026-10-30：macOS 窗口转换渲染后端稳定性（B-06aj）
 
 - 当前3.47.7隔离Release在恢复成功、文件已回滚后退出；新报告Keeplune-2026-10-30-072020.ips为SIGSEGV，栈顶impeller::Canvas::SetupRenderPass(canvas.cc:1615)，与既有035329报告相同。只记录必要栈信息，不保存用户环境/寄存器或完整报告；不把历史报告误当本轮证据。
@@ -19,7 +26,7 @@
 - 新增三目录同步借用ABI，恢复前只归档与当前已保存密文精确一致的 AlreadySaved envelope，再清对应Core marker。未知/未保存/冲突记录拒绝，档案保持加密；旧缺少恢复目录的两个ABI保留符号并拒绝执行恢复，Swift正式流程改用完整入口。见 backup-restore-saved-drafts.md。
 - Core local-write98项和Native local-product严格Clippy通过；私有目录20场景通过（target/f03-saved-draft-private-final.log），包含归档后写入失败仍可重新授权编辑、恢复目录只读不替换原库、冷启动未保存/冲突草稿原字节保留。
 - 授权目录20场景与reader/qualified六符号隔离、Swift6 scope检查通过。当前Release构建/签名通过；第一次实机恢复已精确回滚密文但触发已有Impeller渲染退出，未误记为GUI通过；B-06aj另行切换支持的macOS渲染配置后，冷重开、10轮锁定解锁、再次编辑保存→校验→恢复→重认证通过，无旧草稿提示。KeePassXC独立重开核对原标题，密文等于初始SHA-256，专属合成库两份加密archive均保留、活跃草稿为0。隔离/build应用正常退出、注销并移入废纸篓，正式应用未触碰。
-- 当前全量Foundation仍运行：session50520，日志target/f03-saved-draft-foundation-final.log；接续先查此进程，不重复启动或声称已通过。产品Flutter源码未变，沿用F-03k的333项/analyze，Native桥接由当前构建及GUI另证。
+- 当前全量Foundation已完整退出0：session50520，日志target/f03-saved-draft-foundation-final.log；终态已确认，不重复启动。产品Flutter源码未变，沿用F-03k的333项/analyze，Native桥接由当前构建及GUI另证。
 - 固定顶层 **28/37完成、9/37未完成**；只勾选F-03l切片，F-03及其他顶层项保持未完成。
 
 ## 2026-10-30：备份恢复生命周期修复（F-03k）

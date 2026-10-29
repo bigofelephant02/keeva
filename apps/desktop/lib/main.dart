@@ -235,6 +235,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   final Map<String, Timer> revealTimers = {};
   final Map<String, int> fieldRequests = {};
   String? name,
+      lockedVaultName,
       vaultName,
       error,
       keyfile,
@@ -718,12 +719,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       if (call.method == 'requestClose') return await mayLeave();
       if (call.method == 'locked' && mounted) {
         final currentName = name, selection = sourceSelection;
+        final currentDisplayName = vaultName?.isNotEmpty == true
+            ? vaultName
+            : lockedVaultName;
         final keepKeyfile = keyfile, keepUsePassword = usePassword;
         dismissEditor();
         setState(() {
           sessionController.advance();
           clearView();
           name = currentName;
+          lockedVaultName = currentDisplayName;
           sourceSelection = selection;
           keyfile = keepKeyfile;
           usePassword = keepUsePassword;
@@ -816,6 +821,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
     sessionController.clearSession();
     vaultName = null;
+    lockedVaultName = null;
     groups = [];
     collapsedGroups.clear();
     selectedGroup = null;
@@ -2815,12 +2821,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
 
   Future<void> lock() async {
     final currentName = name, selection = sourceSelection;
+    final currentDisplayName = vaultName?.isNotEmpty == true
+        ? vaultName
+        : lockedVaultName;
     final keepKeyfile = keyfile, keepUsePassword = usePassword;
     dismissEditor();
     sessionController.advance();
     setState(() {
       clearView();
       name = currentName;
+      lockedVaultName = currentDisplayName;
       sourceSelection = selection;
       keyfile = keepKeyfile;
       usePassword = keepUsePassword;
@@ -6707,13 +6717,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                     )
                                   else ...[
                                     Text(
-                                      name!.replaceFirst(
-                                        RegExp(
-                                          r'\.kdbx$',
-                                          caseSensitive: false,
-                                        ),
-                                        '',
-                                      ),
+                                      lockedVaultName ??
+                                          name!.replaceFirst(
+                                            RegExp(
+                                              r'\.kdbx$',
+                                              caseSensitive: false,
+                                            ),
+                                            '',
+                                          ),
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
                                     ),
