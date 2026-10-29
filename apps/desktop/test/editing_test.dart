@@ -1521,9 +1521,11 @@ void main() {
         'recycled': true,
       },
     ]);
+    core.groupItems.first['name'] = '';
     await prepare(tester, core);
     await tester.tap(find.byTooltip('移动条目'));
     await tester.pumpAndSettle();
+    expect(find.text('密码库根目录'), findsOneWidget);
     for (final id in ['source', 'bin', 'recycled-child']) {
       expect(find.byKey(ValueKey('move-target-$id')), findsNothing);
     }
@@ -4977,6 +4979,8 @@ void main() {
       {'id': 'batch-one', 'title': 'Batch one', 'username': 'u1'},
       {'id': 'batch-two', 'title': 'Batch two', 'username': 'u2'},
     ]);
+    core.groupItems.first['name'] = '';
+    core.groupItems.last['path'] = 'Work › Destination';
     await prepare(tester, core);
     await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
     await tester.tap(find.byKey(const Key('entry-0')));
@@ -4986,7 +4990,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('batch-move-target')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Destination').last);
+    expect(find.text('密码库根目录'), findsWidgets);
+    await tester.tap(find.text('Work › Destination').last);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('batch-move-confirm')));
     await tester.pumpAndSettle();

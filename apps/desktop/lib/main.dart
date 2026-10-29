@@ -30,6 +30,7 @@ import 'protected_clipboard.dart';
 import 'secure_input.dart';
 import 'entry_workspace.dart';
 import 'group_editor_dialog.dart';
+import 'group_labels.dart';
 import 'entry_templates.dart';
 import 'bridge/editing_state.dart';
 import 'bridge/entry_page.dart';
@@ -1786,7 +1787,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                   DropdownMenuItem(
                     value: group['id'] as String,
                     child: Text(
-                      group['name'] as String,
+                      groupChoiceLabel(group, groups),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -2879,26 +2880,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     if (!workspaceOpen || workspaceSaving || workspaceStaged) return;
     String? destination = workspaceGroup;
     String? dialogError;
-    final byId = {
-      for (final item in groups)
-        if (item['id'] is String) item['id'] as String: item,
-    };
-    String pathFor(Map<String, dynamic> group) {
-      final names = <String>[];
-      final visited = <String>{};
-      Map<String, dynamic>? current = group;
-      while (current != null && names.length < 256) {
-        final id = current['id'] as String?;
-        if (id == null || !visited.add(id)) break;
-        if (current['parent'] == null) {
-          names.insert(0, '密码库根目录');
-        } else {
-          names.insert(0, current['name'] as String);
-        }
-        current = byId[current['parent']];
-      }
-      return names.join(' › ');
-    }
+    String pathFor(Map<String, dynamic> group) =>
+        groupChoiceLabel(group, groups);
 
     final accepted = await showDialog<bool>(
       context: context,
@@ -2960,10 +2943,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                               await loadGroups(more: true);
                               if (dialog.mounted && started == operation) {
                                 update(() {
-                                  for (final item in groups) {
-                                    if (item['id'] is String)
-                                      byId[item['id'] as String] = item;
-                                  }
                                   if (groups.length == before) {
                                     dialogError = '无法加载更多分组，请重试';
                                   } else {
@@ -4295,7 +4274,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                             selected: destination == candidate['id'],
                             leading: const Icon(Icons.folder_outlined),
                             title: Text(
-                              candidate['name'] as String,
+                              groupChoiceLabel(candidate, groups),
                               overflow: TextOverflow.ellipsis,
                             ),
                             trailing: destination == candidate['id']

@@ -1,0 +1,33 @@
+/// Human-readable destination names from the current Rust group projection.
+/// Missing paginated ancestors are indicated rather than inventing a full path.
+String groupChoiceLabel(
+  Map<String, dynamic> group,
+  Iterable<Map<String, dynamic>> groups,
+) {
+  final path = group['path'];
+  if (path is String && path.trim().isNotEmpty) return path.trim();
+  final byID = {for (final item in groups) item['id']: item};
+  final names = <String>[];
+  final visited = <Object?>{};
+  Map<String, dynamic>? current = group;
+  while (current != null) {
+    if (!visited.add(current['id'])) {
+      names.insert(0, '…');
+      break;
+    }
+    final name = (current['name'] as String?)?.trim() ?? '';
+    names.insert(
+      0,
+      current['parent'] == null
+          ? '密码库根目录'
+          : name.isEmpty
+          ? '未命名分组'
+          : name,
+    );
+    final parent = current['parent'];
+    if (parent == null) break;
+    current = byID[parent];
+    if (current == null) names.insert(0, '…');
+  }
+  return names.join(' › ');
+}
