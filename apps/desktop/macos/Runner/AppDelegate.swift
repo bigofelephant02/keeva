@@ -51,6 +51,12 @@ private struct SettingsView: View {
           get: { model.value.restoreRecentVault },
           set: { enabled in model.change { $0.restoreRecentVault = enabled } }
         ))
+        Toggle("恢复上次浏览位置", isOn: Binding(
+          get: { model.value.restoreNavigation },
+          set: { enabled in model.change { $0.restoreNavigation = enabled } }
+        ))
+        Text("解锁后恢复分组或栏目，不恢复搜索和条目详情。")
+          .font(.footnote).foregroundStyle(.secondary)
         Text("仍需解锁，不保存主密码。")
           .font(.footnote).foregroundStyle(.secondary)
       }

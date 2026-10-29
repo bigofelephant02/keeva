@@ -4,9 +4,10 @@ import 'package:flutter/services.dart';
 class AppPreferences {
   final String appearance, listDensity;
   final int idleMinutes, clipboardSeconds, backupLimit;
-  final bool backupEnabled, restoreRecentVault;
+  final bool backupEnabled, restoreRecentVault, restoreNavigation;
   const AppPreferences({
     this.restoreRecentVault = false,
+    this.restoreNavigation = false,
     this.appearance = 'system',
     this.listDensity = 'standard',
     this.idleMinutes = 5,
@@ -34,6 +35,7 @@ class AppPreferences {
         ? map!['clipboardSeconds'] as int
         : 30,
     restoreRecentVault: map?['restoreRecentVault'] == true,
+    restoreNavigation: map?['restoreNavigation'] == true,
     backupEnabled: map?['backupEnabled'] is bool
         ? map!['backupEnabled'] as bool
         : true,
@@ -54,6 +56,7 @@ class AppPreferences {
     'idleMinutes': idleMinutes,
     'clipboardSeconds': clipboardSeconds,
     'restoreRecentVault': restoreRecentVault,
+    'restoreNavigation': restoreNavigation,
     'backupEnabled': backupEnabled,
     'backupLimit': backupLimit,
   };
@@ -63,6 +66,7 @@ class AppPreferences {
     int? idleMinutes,
     int? clipboardSeconds,
     bool? restoreRecentVault,
+    bool? restoreNavigation,
     bool? backupEnabled,
     int? backupLimit,
   }) => AppPreferences(
@@ -71,6 +75,7 @@ class AppPreferences {
     idleMinutes: idleMinutes ?? this.idleMinutes,
     clipboardSeconds: clipboardSeconds ?? this.clipboardSeconds,
     restoreRecentVault: restoreRecentVault ?? this.restoreRecentVault,
+    restoreNavigation: restoreNavigation ?? this.restoreNavigation,
     backupEnabled: backupEnabled ?? this.backupEnabled,
     backupLimit: backupLimit ?? this.backupLimit,
   );
@@ -134,6 +139,18 @@ class _PreferencesDialogState extends State<PreferencesDialog> {
                   ? null
                   : (enabled) => setState(() {
                       value = value.copyWith(restoreRecentVault: enabled);
+                    }),
+            ),
+            SwitchListTile(
+              key: const Key('restore-navigation-preference'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('恢复上次浏览位置'),
+              subtitle: const Text('解锁后恢复分组或栏目，不恢复搜索和条目详情。'),
+              value: value.restoreNavigation,
+              onChanged: saving
+                  ? null
+                  : (enabled) => setState(() {
+                      value = value.copyWith(restoreNavigation: enabled);
                     }),
             ),
             DropdownButtonFormField<String>(

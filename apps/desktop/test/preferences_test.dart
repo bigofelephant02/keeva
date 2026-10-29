@@ -14,6 +14,7 @@ class PreferencesBackend {
     'idleMinutes': 5,
     'clipboardSeconds': 30,
     'restoreRecentVault': false,
+    'restoreNavigation': false,
     'backupEnabled': true,
     'backupLimit': 12,
   };
@@ -35,6 +36,7 @@ class PreferencesBackend {
           'idleMinutes',
           'clipboardSeconds',
           'restoreRecentVault',
+          'restoreNavigation',
           'backupEnabled',
           'backupLimit',
         });
@@ -138,9 +140,31 @@ void main() {
       'idleMinutes': 5,
       'clipboardSeconds': 30,
       'restoreRecentVault': false,
+      'restoreNavigation': false,
       'backupEnabled': true,
       'backupLimit': 12,
     });
+  });
+  testWidgets('navigation restoration is an explicit saved preference', (
+    tester,
+  ) async {
+    final backend = PreferencesBackend();
+    await setup(tester, backend);
+    await openPreferences(tester);
+    await tester.tap(find.byKey(const Key('restore-navigation-preference')));
+    await tester.ensureVisible(find.byKey(const Key('save-preferences')));
+    await tester.tap(find.byKey(const Key('save-preferences')));
+    await tester.pumpAndSettle();
+    expect(backend.preferences['restoreNavigation'], isTrue);
+    await openPreferences(tester);
+    expect(
+      tester
+          .widget<SwitchListTile>(
+            find.byKey(const Key('restore-navigation-preference')),
+          )
+          .value,
+      isTrue,
+    );
   });
   testWidgets(
     'branded unlock stays usable at minimum size with long selected names',
@@ -180,6 +204,7 @@ void main() {
         'idleMinutes': 2,
         'clipboardSeconds': 15,
         'restoreRecentVault': false,
+        'restoreNavigation': false,
         'backupEnabled': true,
         'backupLimit': 3,
       });
@@ -237,6 +262,7 @@ void main() {
         'idleMinutes': 10,
         'clipboardSeconds': 60,
         'restoreRecentVault': false,
+        'restoreNavigation': false,
         'backupEnabled': true,
         'backupLimit': 12,
       };
@@ -275,6 +301,7 @@ void main() {
         'idleMinutes': 5,
         'clipboardSeconds': 30,
         'restoreRecentVault': false,
+        'restoreNavigation': false,
         'backupEnabled': true,
         'backupLimit': 12,
       });

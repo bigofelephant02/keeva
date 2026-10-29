@@ -5,6 +5,16 @@
 
 
 
+## 2026-10-30：可选恢复非敏感导航位置（F-03h）
+
+- 补规格 §12 的设置缺口：Native 独立设置与 Flutter 后备设置增加“恢复上次浏览位置”。旧偏好迁移为关闭；开启后按当前 Native source identity 保存全部/收藏/最近使用或分组 UUID，最多 10 个库；关闭清除所有导航记录。没有保存搜索词、标签文本、条目选择/内容或草稿，也不自动打开文件或跳过认证。
+- Native 通道必须匹配当前已解锁 handle/epoch，并再次向 Rust 查询会话状态；锁定、切库后的迟到请求拒绝。Flutter 解锁后先验证当前分组树（含分页），已删除分组回到全部；每个 await 后验证操作代次，迟到恢复不能重新填充已撤销界面。原生 store 严格限制栏目/UUID/源 ID/记录大小，重复位置不重复写偏好；关闭后再次开启不会找回旧位置。
+- Swift 6 warnings-as-errors preferences smoke 通过，含旧设置迁移、布尔类型拒绝、分库隔离、非法内容拒绝、10 库保留及清除。新增五个 Widget 场景；首次迟到结果测试误期待认证页，既有 sessionRevoked 实际回欢迎页，修正断言后 329 项 Flutter 全套通过（target/f03-navigation-flutter-final.log），analyze 无问题（target/f03-navigation-analyze.log）。Release 构建/签名/最低部署目标检查通过（target/f03-navigation-release.log）。
+- 本轮没有 Rust/C ABI/存储修改，功能适用验证为上述 Swift 偏好 smoke、全套 Flutter、Release 和实机检查。额外启动的 Foundation 全量回归仍在运行（target/f03-navigation-foundation.log），已完成的 workspace 单元测试通过，不能据此声称整轮通过；后续接续检查原进程/日志，不重复启动。
+- 同一隔离正常 Release 实机验证设置开关保存和冷启动重开、锁定后认证恢复收藏、退出冷启动后认证恢复收藏、分组恢复，以及关闭/再开启清除旧位置后回到全部；恢复不打开条目详情，搜索为空。截图与 AX 在本轮对话；证据 navigation-restore-evidence.json。多库隔离与容量来自 Swift smoke，不冒称 GUI 多库矩阵或真实 VoiceOver 已通过。
+- 合成库密文 SHA-256 与验证前一致，设置还原关闭；隔离 GUI 与本轮 build Release 已确认停止、注销并移入废纸篓。正式应用、真实密码库及数据容器未触碰。
+- 固定顶层 **28/37 完成、9/37 未完成**。F-03 的导航缺口已关闭；自动备份位置选择和辅助功能实测仍缺，F-03 不勾选。
+
 ## 2026-10-30：原生搜索 AX 名称与输入生命周期（B-06ai）
 
 - B-06ab 的 Flutter 语义合并无法解决实际原生文本框无名称。对照固定 3.47.7 的 FlutterTextInputSemanticsObject 源码和实机 AX，选择公开 NSSearchField 适配而不 patch/swizzle engine。Mac 主搜索复用既有 Native 输入生命周期/同步协议，其他平台保持原 TextField；详细实现与主来源见 native-search-acceptance.md。

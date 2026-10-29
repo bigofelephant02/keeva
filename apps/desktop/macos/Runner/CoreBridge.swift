@@ -25,10 +25,12 @@ class CoreBridge {
     private var writeAccess: NativeWriteDirectoryAccess?
     private var writeCapability: WriteDirectoryCapability?
     private let preferencesStore = NativePreferencesStore()
+    private let navigationStore = NativeNavigationStore()
     private var preferences = NativeAppPreferences()
     var currentPreferences: NativeAppPreferences { preferences }
     func updatePreferences(_ value: NativeAppPreferences) throws {
         try preferencesStore.save(value)
+        if !value.restoreNavigation { navigationStore.clear() }
         if value.clipboardSeconds != preferences.clipboardSeconds { clearClipboard() }
         preferences = value
         applyAppearance()
@@ -1081,6 +1083,24 @@ class CoreBridge {
             }
             do { try clipboard.write(text, seconds: preferences.clipboardSeconds); result(true) }
             catch { result(false) }
+        case "navigationLocation", "rememberNavigation":
+            guard let sourceID, let handle = args["handle"] as? UInt64,
+                  let epoch = args["epoch"] as? UInt64,
+                  let session = activeSession, session.handle == handle, session.epoch == epoch,
+                  attachmentSessionIsCurrent(handle, epoch) else {
+                result(FlutterError(code: "stale", message: "请重新解锁密码库", details: nil)); return
+            }
+            guard preferences.restoreNavigation else { result(nil); return }
+            if call.method == "navigationLocation" {
+                result(navigationStore.load(source: sourceID)?.transport)
+            } else {
+                guard let raw = args["location"] as? [String: Any],
+                      let location = NativeNavigationLocation(transport: raw) else {
+                    result(FlutterError(code: "invalid", message: "浏览位置无效", details: nil)); return
+                }
+                do { try navigationStore.save(location, source: sourceID); result(true) }
+                catch { result(false) }
+            }
         case "preferences": result(preferences.transport)
         case "showSettingsWindow":
             (NSApp.delegate as? AppDelegate)?.showPreferences(nil)

@@ -1593,6 +1593,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       await loadRecentEntries();
       await refreshEditingState();
       await loadGroups();
+      await restoreNavigationLocation(started);
       await page(0, started: started);
     } on PlatformException catch (e) {
       if (mounted && started == operation)
@@ -2318,6 +2319,64 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
+  Future<void> restoreNavigationLocation(int started) async {
+    final session = token;
+    if (session == null || started != operation) return;
+    try {
+      final location = await coreChannel.invokeMapMethod<String, dynamic>(
+        'navigationLocation',
+        session,
+      );
+      if (!mounted || started != operation || location == null) return;
+      final section = location['section'];
+      final group = location['group'];
+      if (section == 'group' && group is String) {
+        // Group pages remain Rust projections. Find the saved UUID in the
+        // current tree before applying it; deleted groups fall back to All.
+        while (!groups.any((item) => item['id'] == group) &&
+            groups.length < groupTotal) {
+          final previous = groups.length;
+          await loadGroups(more: true);
+          if (!mounted || started != operation) return;
+          if (groups.length <= previous) break;
+        }
+      }
+      if (!mounted || started != operation) return;
+      setState(() {
+        selectedGroup =
+            section == 'group' &&
+                group is String &&
+                groups.any((item) => item['id'] == group)
+            ? group
+            : null;
+        favoritesOnly = section == 'favorites';
+        recentOnly = section == 'recent';
+      });
+    } on PlatformException {
+      // Optional presentation metadata must never block authentication.
+    }
+  }
+
+  Future<void> rememberNavigationLocation(Map<String, dynamic> session) async {
+    try {
+      await coreChannel.invokeMethod<void>('rememberNavigation', {
+        ...session,
+        'location': {
+          'section': selectedGroup != null
+              ? 'group'
+              : favoritesOnly
+              ? 'favorites'
+              : recentOnly
+              ? 'recent'
+              : 'all',
+          if (selectedGroup != null) 'group': selectedGroup,
+        },
+      });
+    } on PlatformException {
+      // Browsing remains available when optional local metadata cannot be saved.
+    }
+  }
+
   Future<void> page(int next, {int? started}) async {
     if (!mounted) return;
     final generation = started ?? operation,
@@ -2326,6 +2385,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         query = filter.text;
     final session = ref.read(windowSessionProvider).session;
     if (current == null || session == null) return;
+    if (generation != operation) return;
+    unawaited(rememberNavigationLocation(current));
     if (favoritesOnly || recentOnly) {
       setState(() {
         loadingFilteredEntries = true;

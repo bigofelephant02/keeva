@@ -10,6 +10,10 @@ import 'package:keeplune/main.dart';
 
 class SyntheticCore {
   Map? reportedInterface;
+  Map<String, dynamic>? navigationLocation;
+  Completer<Object?>? navigationCompletion;
+  final List<Map> navigationWrites = [];
+
   bool savedRecoveryInspection = false;
   bool dirty = false, authorized = false, failEdit = false, failSave = false;
   bool cancelAuthorization = false;
@@ -108,6 +112,15 @@ class SyntheticCore {
   Future<Object?> handle(MethodCall call) async {
     final args = (call.arguments as Map?) ?? {};
     switch (call.method) {
+      case 'navigationLocation':
+        if (navigationCompletion != null) return navigationCompletion!.future;
+        return navigationLocation;
+      case 'rememberNavigation':
+        expect(args['handle'], 1);
+        expect(args['epoch'], 1);
+        navigationWrites.add(Map.from(args['location'] as Map));
+        return null;
+
       case 'interfaceState':
         reportedInterface = args;
         return true;
@@ -758,6 +771,86 @@ Future<void> stageGroup(WidgetTester tester, SyntheticCore core) async {
 }
 
 void main() {
+  testWidgets('unlock restores a remembered group without opening an entry', (
+    tester,
+  ) async {
+    final core = SyntheticCore()
+      ..navigationLocation = {'section': 'group', 'group': 'root'};
+    await prepare(tester, core, selectEntry: false);
+    expect(core.lastGroup, 'root');
+    expect(find.byKey(const Key('entry-workspace')), findsNothing);
+    expect(core.navigationWrites.last, {'section': 'group', 'group': 'root'});
+    await tester.tap(find.widgetWithText(ListTile, '全部条目'));
+    await tester.pumpAndSettle();
+    expect(core.navigationWrites.last, {'section': 'all'});
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets('a deleted remembered group falls back to all entries', (
+    tester,
+  ) async {
+    final core = SyntheticCore()
+      ..navigationLocation = {'section': 'group', 'group': 'deleted'};
+    await prepare(tester, core, selectEntry: false);
+    expect(core.lastGroup, isNull);
+    expect(core.navigationWrites.last, {'section': 'all'});
+    expect(
+      tester.widget<ListTile>(find.widgetWithText(ListTile, '全部条目')).selected,
+      isTrue,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets('remembered favorites restore without persisting search text', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..navigationLocation = {'section': 'favorites'};
+    core.favorites.add('synthetic-id');
+    await prepare(tester, core, selectEntry: false);
+    expect(
+      tester
+          .widget<ListTile>(find.byKey(const Key('favorites-filter')))
+          .selected,
+      isTrue,
+    );
+    await tester.enterText(
+      find.byKey(const Key('filter')),
+      'synthetic-private-query',
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(
+      core.navigationWrites.every(
+        (value) => value.length == 1 && value['section'] == 'favorites',
+      ),
+      isTrue,
+    );
+    await tester.tap(find.byKey(const Key('recent-filter')));
+    await tester.pumpAndSettle();
+    expect(core.navigationWrites.last, {'section': 'recent'});
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets('late remembered navigation cannot repopulate a locked session', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..navigationCompletion = Completer<Object?>();
+    await prepare(tester, core, selectEntry: false);
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+          coreChannel.name,
+          const StandardMethodCodec().encodeMethodCall(
+            const MethodCall('sessionRevoked'),
+          ),
+          (_) {},
+        );
+    await tester.pumpAndSettle();
+    core.navigationCompletion!.complete({'section': 'favorites'});
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('open')), findsOneWidget);
+    expect(find.byKey(const Key('unlock')), findsNothing);
+    expect(find.byKey(const Key('favorites-filter')), findsNothing);
+    expect(core.navigationWrites, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   Future<void> welcome(WidgetTester tester, SyntheticCore core) async {
     tester.view.physicalSize = const Size(520, 652);
     tester.view.devicePixelRatio = 1;
