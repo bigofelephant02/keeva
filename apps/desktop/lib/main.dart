@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'application/action_registry.dart';
 import 'application/window_navigation.dart';
 import 'application/window_session.dart';
+import 'application/draft_history.dart';
 import 'password_generator.dart';
 import 'history_dialog.dart';
 import 'attachments_dialog.dart';
@@ -167,6 +168,7 @@ class VaultWindow extends StatelessWidget {
     overrides: [
       windowNavigationProvider.overrideWith(WindowNavigationController.new),
       windowSessionProvider.overrideWith(WindowSessionController.new),
+      draftHistoryProvider.overrideWith(DraftHistoryController.new),
     ],
     child: _VaultWindowBody(
       onPreferencesChanged: onPreferencesChanged,
@@ -301,9 +303,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   Map<String, dynamic>? totp;
   Timer? totpTimer;
   int totpRemaining = 0, totpRequest = 0;
-  final List<_WorkspaceDraft> workspaceUndo = [];
-  final List<_WorkspaceDraft> workspaceRedo = [];
-  Timer? workspaceDraftTimer;
+  DraftHistoryController get draftHistoryController =>
+      ref.read(draftHistoryProvider.notifier);
   bool workspaceRestoring = false;
   final Map<String, String> revealed = {};
   bool get canActOnEntry =>
@@ -599,10 +600,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     timer?.cancel();
     searchTimer?.cancel();
     totpTimer?.cancel();
-    workspaceDraftTimer?.cancel();
-    workspaceDraftTimer = null;
-    workspaceUndo.clear();
-    workspaceRedo.clear();
     workspaceOpen = false;
     for (final timer in revealTimers.values) {
       timer.cancel();
@@ -2596,10 +2593,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     workspaceTags = [];
     workspaceInitialTags = [];
     workspaceError = null;
-    workspaceDraftTimer?.cancel();
-    workspaceDraftTimer = null;
-    workspaceUndo.clear();
-    workspaceRedo.clear();
+    draftHistoryController.clear();
     workspaceRestoring = false;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       for (final field in retired) {
@@ -2762,7 +2756,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
     if (!workspaceOpen || !workspaceCreating || workspaceSaving) return;
     final retired = workspaceFields;
-    workspaceDraftTimer?.cancel();
     _pushWorkspaceDraft();
     setState(() {
       workspaceTemplate = choice;
@@ -2981,10 +2974,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
-  _WorkspaceDraft _snapshotWorkspace() => _WorkspaceDraft(
+  WorkspaceDraft _snapshotWorkspace() => WorkspaceDraft(
     fields: [
       for (final field in workspaceFields)
-        _DraftFieldState(
+        DraftFieldState(
           name: field.name,
           protected: field.protected,
           value: field.controller.text,
@@ -2999,56 +2992,31 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   );
 
   void _resetWorkspaceHistory() {
-    workspaceDraftTimer?.cancel();
-    workspaceDraftTimer = null;
-    workspaceUndo
-      ..clear()
-      ..add(_snapshotWorkspace());
-    workspaceRedo.clear();
+    draftHistoryController.reset(_snapshotWorkspace());
     workspaceRestoring = false;
   }
 
   void _pushWorkspaceDraft() {
     if (!workspaceOpen || workspaceRestoring) return;
-    final draft = _snapshotWorkspace();
-    if (workspaceUndo.isNotEmpty && workspaceUndo.last.sameAs(draft)) return;
-    workspaceUndo.add(draft);
-    if (workspaceUndo.length > 60) workspaceUndo.removeAt(0);
-    workspaceRedo.clear();
-    if (mounted) setState(() {});
+    draftHistoryController.flush(_snapshotWorkspace());
   }
 
   void recordWorkspaceChange({bool immediate = false}) {
     if (!workspaceOpen || workspaceRestoring || workspaceSaving) return;
-    if (immediate) {
-      workspaceDraftTimer?.cancel();
-      workspaceDraftTimer = null;
-      _pushWorkspaceDraft();
-      return;
-    }
-    workspaceDraftTimer?.cancel();
-    workspaceDraftTimer = Timer(const Duration(milliseconds: 350), () {
-      if (mounted && workspaceOpen) _pushWorkspaceDraft();
-    });
+    draftHistoryController.record(_snapshotWorkspace(), immediate: immediate);
   }
 
   void undoWorkspace() {
-    workspaceDraftTimer?.cancel();
-    _pushWorkspaceDraft();
-    if (workspaceUndo.length < 2) return;
-    workspaceRedo.add(workspaceUndo.removeLast());
-    _restoreWorkspaceDraft(workspaceUndo.last);
+    final draft = draftHistoryController.undo(_snapshotWorkspace());
+    if (draft != null) _restoreWorkspaceDraft(draft);
   }
 
   void redoWorkspace() {
-    if (workspaceRedo.isEmpty) return;
-    workspaceDraftTimer?.cancel();
-    final draft = workspaceRedo.removeLast();
-    workspaceUndo.add(draft);
-    _restoreWorkspaceDraft(draft);
+    final draft = draftHistoryController.redo();
+    if (draft != null) _restoreWorkspaceDraft(draft);
   }
 
-  void _restoreWorkspaceDraft(_WorkspaceDraft draft) {
+  void _restoreWorkspaceDraft(WorkspaceDraft draft) {
     final retired = workspaceFields;
     workspaceRestoring = true;
     setState(() {
@@ -5681,6 +5649,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   Widget build(BuildContext context) {
     final navigation = ref.watch(windowNavigationProvider);
     ref.watch(windowSessionProvider);
+    final draftHistory = ref.watch(draftHistoryProvider);
     final draftSaveAvailable =
         workspaceOpen && commands.isEnabled(AppCommand.save);
     final interfaceState =
@@ -5993,8 +5962,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                     groupName: workspaceGroupLabel,
                                     onChooseGroup: () =>
                                         unawaited(chooseWorkspaceGroup()),
-                                    canUndo: workspaceUndo.length > 1,
-                                    canRedo: workspaceRedo.isNotEmpty,
+                                    canUndo: draftHistory.canUndo,
+                                    canRedo: draftHistory.canRedo,
                                     onUndo: undoWorkspace,
                                     onRedo: redoWorkspace,
                                     onDraftChanged: recordWorkspaceChange,
@@ -7048,59 +7017,5 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         ),
       ),
     );
-  }
-}
-
-class _DraftFieldState {
-  const _DraftFieldState({
-    required this.name,
-    required this.protected,
-    required this.value,
-    required this.original,
-    required this.removed,
-    required this.isNew,
-  });
-  final String name;
-  final bool protected;
-  final String value;
-  final String original;
-  final bool removed;
-  final bool isNew;
-
-  bool sameAs(_DraftFieldState other) =>
-      name == other.name &&
-      protected == other.protected &&
-      value == other.value &&
-      original == other.original &&
-      removed == other.removed &&
-      isNew == other.isNew;
-}
-
-class _WorkspaceDraft {
-  const _WorkspaceDraft({
-    required this.fields,
-    required this.group,
-    required this.template,
-    required this.tags,
-  });
-  final List<_DraftFieldState> fields;
-  final String? group;
-  final EntryTemplate template;
-  final List<String> tags;
-
-  bool sameAs(_WorkspaceDraft other) {
-    if (group != other.group ||
-        template != other.template ||
-        fields.length != other.fields.length ||
-        tags.length != other.tags.length) {
-      return false;
-    }
-    for (var index = 0; index < tags.length; index++) {
-      if (tags[index] != other.tags[index]) return false;
-    }
-    for (var index = 0; index < fields.length; index++) {
-      if (!fields[index].sameAs(other.fields[index])) return false;
-    }
-    return true;
   }
 }

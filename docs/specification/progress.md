@@ -2,6 +2,15 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-29：Riverpod 草稿历史与真实重做保存（B-07f）
+
+- 将窗口尾部的字段/工作区快照模型与撤销/重做栈迁到 application/draft_history.dart，快照列表不可变并保留已提交 original。DraftHistoryController 管理去重、最多 60 份快照、350ms 输入合并、flush/reset/clear 与分支撤销；窗口仅负责把输入控件转换为快照和恢复控件，不再拥有历史列表/定时器。
+- 作用域销毁通过 ref.onDispose 取消定时器并释放 pending 引用，不在 State.dispose 中发布 provider 状态；retireWorkspace 明确 clear 历史。新输入在合并窗口内也立即清空旧 redo 分支。三项新增回归覆盖原值基线/不可变性/上限、新分支/clear 后待记录不能复活、真实 ProviderScope 卸载无遗留计时器。
+- Flutter 静态分析无问题、完整 261 项测试通过（/tmp/keeplune-b07f-analyze.log、/tmp/keeplune-b07f-tests-final.log），包含此前保存失败重试、锁定、窗口卸载和 C-06r 重做后标题/分组实际提交。隔离 Release 构建、Mach-O 与 codesign 校验通过（target/b07f-draft-history-build.log）。
+- 实机仅编辑 b07f-undo-ui 合成副本的 forum 标题：实际键盘输入新标题，点撤销恢复 Synthetic forum，点重做后截图确认新标题；保存完成后列表和详情均显示新标题。重做时原生 AX 文本值曾仍显示旧值，因此以实际截图和磁盘结果为准，该 AX 缺口继续归 B-06，不能用这次操作宣称 VoiceOver 通过。
+- KeePassXC CLI 独立解锁磁盘副本，恰好一个 B07 draft redo saved synthetic，新标题替换旧 forum、另一个 mail 保留；只核对本切片标题持久化，不新增全库语义/二进制完整性证明。源 fixture SHA-256 未变。验证应用正常退出、pgrep 确认、注销并移入废纸篓，正式应用未触碰。
+- 此轮先单独提交 C-06r 保存基线修复 01525cb，再提交本历史迁移。当前表单/附件暂存和草稿生命周期整体仍待迁移，参数化分组/字段动作仍缺；B-07 未通过，固定顶层进度 **28/37 完成、9/37 未完成**。
+
 ## 2026-10-29：撤销/重做后仍保存字段修改（C-06r）
 
 - 迁移草稿历史前增强既有“撤销重做文字与分组”测试，在界面恢复后真正保存。旧代码失败：只提交分组 mutation，editedFields 没有标题修改；仅检查控制器文字未能发现此遗漏。
