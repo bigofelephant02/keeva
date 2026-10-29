@@ -2,6 +2,14 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-29：重构后真实窗口与独立客户端复核（B-07 实机切片）
+
+- 对 e73fdc1 构建唯一隔离 Release b07-runtime-check，构建、strict/deep codesign 与 macOS 12.0 minimum 校验通过（target/b07-runtime-check-build.log）。仅复制并打开 b06r-visible-icon 合成库为 b07-runtime-check.kdbx，使用 fixture 凭据与目录授权；正式应用未触碰。
+- CUA 实际操作 forum：打开宽编辑工作区、修改标题、撤销回原值、重做到新值；原生文件菜单中保存可用，点击后观察“正在保存…”直至返回列表和新标题详情。随后通过根分组菜单创建子分组，保存后显示；对子分组重命名并添加直接标签，保存后显示新名称，最后正常退出。截图在本轮工具输出中可见，未保存新的本地截图文件，不以已有旧截图充当本轮证据。
+- KeePassXC CLI 独立解锁原合成库与保存库，在内存导出 XML 后核对：全部 live entry UUID 一致，目标标题正确且其他 live fields 不变；附件引用一致，synthetic.bin 独立导出的实际字节相同；目标历史比原先增加一份，最新历史字段等于修改前；子分组唯一、名称与直接标签正确。原合成库 SHA-256 仍为 52c9a18d9c9d89193d4269c17c0ec3aa0657f6e7b4b2f1eb9e44dec169da20fc。没有保存/打印解密 XML 或字段投影；布尔证据和密文哈希见 b07-runtime-evidence.json。
+- 确认隔离进程已停止，注销 app 注册后移入废纸篓，未删除 fixture/应用数据。此轮只做运行复核，无产品代码变化，沿用上一轮 287 项测试，不冒称新跑了测试。
+- 视觉限制：长详情标题旁右侧动作在本轮截图中未完整呈现，尚不能区分窗口在屏幕边缘、捕获裁切或布局问题；需在完整可视窗口进一步核对/修复。宽编辑工作区截图维持中性色、蓝色操作、左右标签输入布局，但不代表全套视觉/VoiceOver 通过。本轮没有覆盖快速锁定、批量操作、故障恢复、深色或全屏。B-06/B-07 保持开放，**28/37 完成、9/37 未完成**。
+
 ## 2026-10-29：条目/分组共用暂存写盘协调（续 B-07o）
 
 - application/MutationSaveCoordinator 统一候选确认、staged 重试和 dirty=false 写盘确认，调用前后与 onStaged 后检查撤销资格；不依赖 Flutter 或平台异常。条目 DraftSaveCoordinator 保留 TOTP 前置验证并委托该协调器；委托 await 返回再次检查撤销，窗口续执行检查仍保留。分组新建/重命名也委托该协调器，原 conflict=true/对话框关闭/resolveSaveConflict 交互保持在窗口。

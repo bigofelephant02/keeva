@@ -1,0 +1,25 @@
+{
+  "synthetic_only": true,
+  "tested_commit": "e73fdc1",
+  "native_file_menu_save": true,
+  "undo_redo_persisted": true,
+  "group_create_rename_tags_persisted": true,
+  "live_entry_uuids_preserved": true,
+  "other_live_fields_preserved": true,
+  "attachment_bytes_equal": true,
+  "title_edit_history_increment": 1,
+  "source_sha256": "52c9a18d9c9d89193d4269c17c0ec3aa0657f6e7b4b2f1eb9e44dec169da20fc",
+  "saved_sha256": "14acafc6670e16e50b0f4073da71c9f00f3ab1a09c120a4a8ddaf123c41be2c9",
+  "full_visual_acceptance": false,
+  "voiceover_tested": false,
+  "runtime_scope": [
+    "synthetic_fixture_open",
+    "entry_edit_undo_redo",
+    "native_file_menu_save",
+    "child_group_create",
+    "group_rename_direct_tags_save",
+    "normal_app_quit",
+    "independent_keepassxc_export_and_attachment_compare"
+  ],
+  "visual_follow_up": "Long detail title and right-side actions were not fully visible in this capture; cause and complete visible-window layout require follow-up."
+}
