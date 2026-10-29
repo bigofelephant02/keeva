@@ -820,29 +820,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     syncing = true;
     final started = operation;
     try {
-      bool? valid;
-      try {
-        final snapshot = await hostStateTyped(
-          hostHandle: BigInt.from(token?['host'] as int),
-        );
-        if (!mounted || started != operation) return;
-        valid = BridgeHostState.containsTyped(
-          snapshot,
-          handle: token?['handle'] as int,
-          epoch: token?['epoch'] as int,
-        );
-      } catch (_) {}
-      if (valid == null) {
-        final raw = await coreChannel.invokeMethod<String>('snapshot');
-        if (!mounted || started != operation || raw == null) return;
-        final snapshot = BridgeHostState.parse(jsonDecode(raw));
-        valid =
-            snapshot != null &&
-            snapshot.contains(
-              handle: token?['handle'] as int,
-              epoch: token?['epoch'] as int,
-            );
-      }
+      final snapshot = await hostStateTyped(
+        hostHandle: BigInt.from(token?['host'] as int),
+      );
+      if (!mounted || started != operation) return;
+      final valid = BridgeHostState.containsTyped(
+        snapshot,
+        handle: token?['handle'] as int,
+        epoch: token?['epoch'] as int,
+      );
       if (!valid) {
         dismissEditor();
         setState(() {
@@ -852,14 +838,22 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           error = '密码库已锁定，请重新打开。';
         });
       }
-    } on PlatformException {
+    } catch (failure) {
       if (mounted && started == operation) {
         dismissEditor();
         setState(() {
           sessionController.advance();
           clearView();
           name = null;
-          error = '连接已中断，请重新打开密码库。';
+          error =
+              failure is BridgeReadError &&
+                  const {
+                    BridgeReadError.invalidHandle,
+                    BridgeReadError.locked,
+                    BridgeReadError.staleEpoch,
+                  }.contains(failure)
+              ? '密码库已锁定，请重新打开。'
+              : '连接已中断，请重新打开密码库。';
         });
       }
     } finally {

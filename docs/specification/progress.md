@@ -2,6 +2,14 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-30：HostState 同步移除异常回退（A-05o）
+
+- synchronize 只调用 hostStateTyped(hostHandle)，类型化失败不再读 MethodChannel snapshot。invalidHandle/locked/staleEpoch 显示锁定提示，其他类型化/传输错误显示连接中断；沿用 UI 会话撤销、草稿清空与迟到结果代次检查。该错误处理撤销的是 UI 引用，不声称本轮新增了 Rust/Native 锁定协议。
+- 测试目录新增 flutter_test_config.dart 的合成 RustLibApi，HostState 生成强类型响应；旧 fixture snapshot 消息仅作为测试内数据源，其他未迁移 FRB 查询仍按原有测试迁移策略处理。该文件不在产品 lib/，没有产品测试开关、第二业务状态源或真实凭据。两项新 Widget 回归注入类型化锁定/连接故障，要求一次读取、输入清空/草稿关闭及正确提示；旧 HEAD 会再读旧快照，计数断言失败（/tmp/keeplune-host-no-fallback-before.log），修复后通过。
+- 最终静态分析无问题、全套 Flutter **290 项通过**（/tmp/keeplune-host-no-fallback-analyze-final.log、/tmp/keeplune-host-no-fallback-tests-final.log）。Release 构建、strict/deep 签名及 macOS 12.0 minimum 校验通过（target/a05-host-no-fallback-build.log）。真实隔离应用解锁 b07-runtime-check 合成库，跨多个一秒 HostState 轮询周期保持会话，⌘F 搜索到一条、清空后默认列表恢复两条，⌘L 原生锁定回解锁页；因产品 synchronize 已无 snapshot 调用，正常实机状态同步依赖真实 FRB，不能由测试合成适配器代替。
+- 正常退出后确认进程停止，注销并将隔离 app 移入废纸篓；源与保存合成库密文哈希均与 b07-runtime-evidence 一致，正式应用未触碰。frb-gap 同步 HostState 回退已移除及当前 B-07 架构事实。
+- 旧 JSON API、FRB 初始化错误吞没、其他查询异常回退和搜索/分组/标签/写命令迁移仍缺，A-05 不勾选；未新增真实 Rust 故障注入或 VoiceOver 证据。固定顶层 **28/37 完成、9/37 未完成**。
+
 ## 2026-10-30：统一可读的分组移动目标（B-06ae）
 
 - 单项条目/分组移动与批量移动原先直接显示 name，空根是空白目标、同名嵌套组难以区分。新增 groupChoiceLabel：优先已有完整 path，否则按当前已加载父组构造根目录/名称路径；空根显示“密码库根目录”，空子组回退“未命名分组”，缺失分页祖先或循环投影用省略前缀表示路径不完整。工作区选择器复用同一 helper，移除其旧本地路径缓存，加载更多后按当前投影重新计算。

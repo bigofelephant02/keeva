@@ -68,6 +68,8 @@ class SyntheticCore {
   bool totpField = false;
   Map<String, dynamic>? selectedIcon;
   int totpReads = 0;
+  int snapshotReads = 0;
+  String? snapshotFailure;
   Completer<Object?>? totpValidationCompletion;
   Completer<Object?>? mutationCompletion;
   int mutations = 0;
@@ -641,6 +643,9 @@ class SyntheticCore {
         discards++;
         return true;
       case 'snapshot':
+        snapshotReads++;
+        if (snapshotFailure != null)
+          throw PlatformException(code: snapshotFailure!);
         return jsonEncode({
           'sessions': [
             {'handle': 1, 'epoch': 1, 'unlocked': snapshotUnlocked},
@@ -2592,6 +2597,39 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+  for (final failure in [
+    'synthetic_host_locked',
+    'synthetic_transport_failure',
+  ]) {
+    testWidgets(
+      'typed HostState $failure closes the draft without legacy retry',
+      (tester) async {
+        final core = SyntheticCore();
+        await prepare(tester, core);
+        await startEdit(tester);
+        final input = tester
+            .widget<TextField>(find.byKey(const Key('workspace-Title')))
+            .controller!;
+        final reads = core.snapshotReads;
+        core.snapshotFailure = failure;
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pumpAndSettle();
+        expect(core.snapshotReads, reads + 1);
+        expect(input.text, isEmpty);
+        expect(find.byKey(const Key('workspace-save')), findsNothing);
+        expect(
+          find.text(
+            failure == 'synthetic_host_locked'
+                ? '密码库已锁定，请重新打开。'
+                : '连接已中断，请重新打开密码库。',
+          ),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
   testWidgets(
     'snapshot invalidation dismisses credentials even when the lock event was missed',
     (tester) async {
