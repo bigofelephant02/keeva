@@ -6287,8 +6287,6 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                             children: [
                                               Expanded(
                                                 child: Semantics(
-                                                  container: true,
-                                                  explicitChildNodes: true,
                                                   label: '搜索条目',
                                                   child: TextField(
                                                     autofillHints: null,

@@ -4919,6 +4919,23 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('search label belongs to the editable semantics node', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await prepare(tester, SyntheticCore());
+    await tester.tap(find.byKey(const Key('filter')));
+    await tester.pumpAndSettle();
+    final data = tester
+        .getSemantics(find.byKey(const Key('filter')))
+        .getSemanticsData();
+    expect(data.flagsCollection.isTextField, isTrue);
+    expect(data.label, contains('搜索条目'));
+    expect(data.hasAction(SemanticsAction.setText), isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+    handle.dispose();
+  });
+
   testWidgets('primary entry actions expose accessible labels', (tester) async {
     final handle = tester.ensureSemantics();
     final core = SyntheticCore();
