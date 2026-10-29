@@ -2,6 +2,14 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-29：单条与批量菜单统一动作（B-07e）
+
+- ActionRegistry 新增条目编辑/收藏/移动/回收/恢复/永久删除/附件/历史，以及批量移动/复制/标签/收藏/取消收藏/回收/恢复。详情按钮、macOS 更多菜单、列表右键与批量工具栏共用命令及资格判断；分组带参数操作保留专用流程。普通条目与回收站动作分开，批量资格核对当前列表成员，避免失效选择继续进入 mutation。
+- 右键菜单保留原有 operation/选中 ID 检查后再分发；批量确认、一次 Rust mutation/save 与权限授权流程保持原实现。字段操作和参数化分组命令尚未迁移，草稿整体也未迁移，不能据新增命令数判定 B-07 完成。
+- Flutter 静态分析无问题、完整 258 项测试通过（/tmp/keeplune-b07e-analyze.log、/tmp/keeplune-b07e-tests-final3.log）。右键回归增强为真正执行两条批量收藏、再右键未选中第三条单独收藏，分别核对集合大小 2/3；首轮测试因侧栏也有“收藏”文字产生 finder 歧义，限定 PopupMenuItem 后通过。现有批量移动/复制/标签、回收站、历史和附件回归均通过。
+- 隔离 Release 构建、Mach-O 与 codesign 校验通过（target/b07e-entry-commands-build.log）。实机截图确认 forum 右键收藏后列表/详情星标及计数 1；⌘ 加选 mail 后右键保留两条批选，批量收藏计数 2；批量详情“取消收藏”使计数清零且重新只显示“收藏所选”。本轮 Flutter AX 子树没有暴露，使用实际截图定位操作；这不是 VoiceOver 验收证据，B-06 缺口保留。未执行永久删除或写 KDBX。
+- 原合成 KDBX SHA-256 不变；验证应用正常退出、pgrep 确认、注销并移入废纸篓，正式应用未触碰。B-07e 勾选，固定顶层进度 **28/37 完成、9/37 未完成**。
+
 ## 2026-10-29：Riverpod 会话引用与操作代次（B-07d）
 
 - 每个 VaultWindow 作用域新增 WindowSessionController，持有类型化 BridgeUnlockState 以及界面操作代次；移除 main.dart 的可变 token/operation 字段。桥接调用暂通过只读参数映射访问同一 Rust 会话，操作代次推进不重建该映射，真正会话替换才改变引用身份，保留现有 token==current 的撤销检查。provider 不持有主密码、字段或解密库模型，也不替代 Rust HostRegistry。

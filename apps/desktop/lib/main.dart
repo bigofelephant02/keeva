@@ -306,7 +306,113 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   Timer? workspaceDraftTimer;
   bool workspaceRestoring = false;
   final Map<String, String> revealed = {};
+  bool get canActOnEntry =>
+      mounted &&
+      token != null &&
+      selected != null &&
+      !batchSelecting &&
+      !busy &&
+      !editing &&
+      !leaving;
+  bool get canEditEntry => canActOnEntry && token?['editable'] == true;
+  bool get canActOnBatch =>
+      mounted &&
+      token != null &&
+      batchSelecting &&
+      batchIDs.isNotEmpty &&
+      !busy &&
+      !editing &&
+      !leaving &&
+      batchIDs.every((id) => entries.any((entry) => entry['id'] == id));
+  bool get canMutateBatch => canActOnBatch && token?['editable'] == true;
+
+  VoidCallback? commandHandler(AppCommand command) =>
+      commands.isEnabled(command)
+      ? () => unawaited(commands.invoke(command))
+      : null;
+
+  AppCommand? entryMenuCommand(String action) => switch (action) {
+    'edit' => AppCommand.editEntry,
+    'favorite' => AppCommand.favoriteEntry,
+    'move' => AppCommand.moveEntry,
+    'attachments' => AppCommand.attachments,
+    'history' => AppCommand.history,
+    'restore' => AppCommand.restoreEntry,
+    'trash' => AppCommand.trashEntry,
+    'delete' => AppCommand.deleteEntry,
+    'recycle' =>
+      selectedRecycled ? AppCommand.restoreEntry : AppCommand.trashEntry,
+    'batch-move' => AppCommand.batchMove,
+    'batch-copy' => AppCommand.batchCopy,
+    'batch-tags' => AppCommand.batchTags,
+    'batch-favorite' => AppCommand.batchFavorite,
+    'batch-unfavorite' => AppCommand.batchUnfavorite,
+    'batch-recycle' =>
+      recycledGroup ? AppCommand.batchRestore : AppCommand.batchTrash,
+    _ => null,
+  };
+
   late final ActionRegistry commands = ActionRegistry({
+    AppCommand.editEntry: CommandBinding(
+      enabled: () => canEditEntry && !selectedRecycled,
+      execute: openEntryWorkspace,
+    ),
+    AppCommand.favoriteEntry: CommandBinding(
+      enabled: () => canActOnEntry,
+      execute: () => toggleFavorite(selected!),
+    ),
+    AppCommand.moveEntry: CommandBinding(
+      enabled: () => canEditEntry && !selectedRecycled,
+      execute: () => moveItem(),
+    ),
+    AppCommand.trashEntry: CommandBinding(
+      enabled: () => canEditEntry && !selectedRecycled,
+      execute: () => changeRecycle('trash_entry'),
+    ),
+    AppCommand.restoreEntry: CommandBinding(
+      enabled: () => canEditEntry && selectedRecycled,
+      execute: () => changeRecycle('restore_entry'),
+    ),
+    AppCommand.deleteEntry: CommandBinding(
+      enabled: () => canEditEntry && selectedRecycled,
+      execute: () => changeRecycle('delete_entry'),
+    ),
+    AppCommand.attachments: CommandBinding(
+      enabled: () => canActOnEntry,
+      execute: showAttachments,
+    ),
+    AppCommand.history: CommandBinding(
+      enabled: () => canActOnEntry,
+      execute: showHistory,
+    ),
+    AppCommand.batchMove: CommandBinding(
+      enabled: () => canMutateBatch && !recycledGroup,
+      execute: batchMove,
+    ),
+    AppCommand.batchCopy: CommandBinding(
+      enabled: () => canMutateBatch && !recycledGroup,
+      execute: batchCopy,
+    ),
+    AppCommand.batchTags: CommandBinding(
+      enabled: () => canMutateBatch,
+      execute: batchAddTags,
+    ),
+    AppCommand.batchFavorite: CommandBinding(
+      enabled: () => canActOnBatch && !recycledGroup,
+      execute: () => setBatchFavorites(true),
+    ),
+    AppCommand.batchUnfavorite: CommandBinding(
+      enabled: () => canActOnBatch && !recycledGroup,
+      execute: () => setBatchFavorites(false),
+    ),
+    AppCommand.batchTrash: CommandBinding(
+      enabled: () => canMutateBatch && !recycledGroup,
+      execute: () => batchRecycle('trash_entry'),
+    ),
+    AppCommand.batchRestore: CommandBinding(
+      enabled: () => canMutateBatch && recycledGroup,
+      execute: () => batchRecycle('restore_entry'),
+    ),
     AppCommand.open: CommandBinding(
       enabled: () => mounted && !busy && !leaving,
       execute: () => open(),
@@ -1483,28 +1589,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         action == null ||
         (retainedBatch ? !batchIDs.contains(id) : selected != id))
       return;
-    switch (action) {
-      case 'batch-move':
-        await batchMove();
-      case 'batch-copy':
-        await batchCopy();
-      case 'batch-tags':
-        await batchAddTags();
-      case 'batch-favorite':
-        await setBatchFavorites(true);
-      case 'batch-unfavorite':
-        await setBatchFavorites(false);
-      case 'batch-recycle':
-        await batchRecycle(recycledGroup ? 'restore_entry' : 'trash_entry');
-      case 'edit':
-        await openEntryWorkspace();
-      case 'favorite':
-        await toggleFavorite(id);
-      case 'move':
-        await moveItem();
-      case 'recycle':
-        await changeRecycle(selectedRecycled ? 'restore_entry' : 'trash_entry');
-    }
+    final command = entryMenuCommand(action);
+    if (command != null) await commands.invoke(command);
   }
 
   Future<void> batchMutate(
@@ -5181,21 +5267,21 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                   children: [
                     TextButton.icon(
                       key: const Key('batch-copy'),
-                      onPressed: busy ? null : batchCopy,
+                      onPressed: commandHandler(AppCommand.batchCopy),
                       icon: const Icon(Icons.copy_outlined),
                       label: const Text('复制所选'),
                     ),
                     if (batchIDs.any((id) => !favoriteIDs.contains(id)))
                       TextButton.icon(
                         key: const Key('batch-favorite'),
-                        onPressed: busy ? null : () => setBatchFavorites(true),
+                        onPressed: commandHandler(AppCommand.batchFavorite),
                         icon: const Icon(Icons.star_border),
                         label: const Text('收藏所选'),
                       ),
                     if (batchIDs.any(favoriteIDs.contains))
                       TextButton.icon(
                         key: const Key('batch-unfavorite'),
-                        onPressed: busy ? null : () => setBatchFavorites(false),
+                        onPressed: commandHandler(AppCommand.batchUnfavorite),
                         icon: const Icon(Icons.star_outline),
                         label: const Text('取消收藏'),
                       ),
@@ -5239,9 +5325,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                       IconButton(
                         key: const Key('favorite-entry'),
                         tooltip: favoriteIDs.contains(selected) ? '取消收藏' : '收藏',
-                        onPressed: busy || editing
-                            ? null
-                            : () => toggleFavorite(selected!),
+                        onPressed: commandHandler(AppCommand.favoriteEntry),
                         icon: Icon(
                           favoriteIDs.contains(selected)
                               ? Icons.star
@@ -5255,9 +5339,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                         if (token?['editable'] == true && !selectedRecycled)
                           TextButton.icon(
                             key: const Key('edit-entry-workspace'),
-                            onPressed: busy || editing
-                                ? null
-                                : openEntryWorkspace,
+                            onPressed: commandHandler(AppCommand.editEntry),
                             icon: const Icon(Icons.edit_outlined),
                             label: const Text('编辑'),
                           ),
@@ -5269,20 +5351,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                             semanticLabel: '更多条目操作',
                           ),
                           onSelected: (action) {
-                            switch (action) {
-                              case 'attachments':
-                                unawaited(showAttachments());
-                              case 'history':
-                                unawaited(showHistory());
-                              case 'move':
-                                unawaited(moveItem());
-                              case 'restore':
-                                unawaited(changeRecycle('restore_entry'));
-                              case 'trash':
-                                unawaited(changeRecycle('trash_entry'));
-                              case 'delete':
-                                unawaited(changeRecycle('delete_entry'));
-                            }
+                            final command = entryMenuCommand(action);
+                            if (command != null)
+                              unawaited(commands.invoke(command));
                           },
                           itemBuilder: (_) => [
                             const PopupMenuItem(
@@ -5317,7 +5388,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                       ] else ...[
                         IconButton(
                           tooltip: '附件',
-                          onPressed: busy || editing ? null : showAttachments,
+                          onPressed: commandHandler(AppCommand.attachments),
                           icon: const Icon(
                             Icons.attach_file,
                             semanticLabel: '附件',
@@ -5325,7 +5396,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                         ),
                         IconButton(
                           tooltip: '历史记录',
-                          onPressed: busy || editing ? null : showHistory,
+                          onPressed: commandHandler(AppCommand.history),
                           icon: const Icon(
                             Icons.history,
                             semanticLabel: '历史记录',
@@ -5334,9 +5405,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                         if (token?['editable'] == true && selectedRecycled)
                           IconButton(
                             tooltip: '恢复条目',
-                            onPressed: busy || editing
-                                ? null
-                                : () => changeRecycle('restore_entry'),
+                            onPressed: commandHandler(AppCommand.restoreEntry),
                             icon: const Icon(
                               Icons.restore_outlined,
                               semanticLabel: '恢复条目',
@@ -5345,13 +5414,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                         if (token?['editable'] == true)
                           IconButton(
                             tooltip: selectedRecycled ? '永久删除条目' : '移入回收站',
-                            onPressed: busy || editing
-                                ? null
-                                : () => changeRecycle(
-                                    selectedRecycled
-                                        ? 'delete_entry'
-                                        : 'trash_entry',
-                                  ),
+                            onPressed: commandHandler(
+                              selectedRecycled
+                                  ? AppCommand.deleteEntry
+                                  : AppCommand.trashEntry,
+                            ),
                             icon: Icon(
                               Icons.delete_outline,
                               semanticLabel: selectedRecycled
@@ -5362,9 +5429,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                         if (token?['editable'] == true)
                           IconButton(
                             tooltip: '移动条目',
-                            onPressed: busy || editing
-                                ? null
-                                : () => moveItem(),
+                            onPressed: commandHandler(AppCommand.moveEntry),
                             icon: const Icon(
                               Icons.drive_file_move_outlined,
                               semanticLabel: '移动条目',
@@ -5373,9 +5438,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                         if (token?['editable'] == true)
                           TextButton.icon(
                             key: const Key('edit-entry-workspace'),
-                            onPressed: busy || editing || selectedRecycled
-                                ? null
-                                : openEntryWorkspace,
+                            onPressed: commandHandler(AppCommand.editEntry),
                             icon: const Icon(Icons.edit_note_outlined),
                             label: const Text('编辑条目'),
                           ),
@@ -6469,10 +6532,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                       'batch-move',
                                                     ),
                                                     tooltip: '移动所选条目',
-                                                    onPressed:
-                                                        batchIDs.isEmpty || busy
-                                                        ? null
-                                                        : batchMove,
+                                                    onPressed: commandHandler(
+                                                      AppCommand.batchMove,
+                                                    ),
                                                     icon: const Icon(
                                                       Icons
                                                           .drive_file_move_outlined,
@@ -6485,10 +6547,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                       'batch-tags',
                                                     ),
                                                     tooltip: '添加标签',
-                                                    onPressed:
-                                                        batchIDs.isEmpty || busy
-                                                        ? null
-                                                        : batchAddTags,
+                                                    onPressed: commandHandler(
+                                                      AppCommand.batchTags,
+                                                    ),
                                                     icon: const Icon(
                                                       Icons.label_outline,
                                                       semanticLabel:
@@ -6503,14 +6564,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                     tooltip: recycledGroup
                                                         ? '恢复所选条目'
                                                         : '移入回收站',
-                                                    onPressed:
-                                                        batchIDs.isEmpty || busy
-                                                        ? null
-                                                        : () => batchRecycle(
-                                                            recycledGroup
-                                                                ? 'restore_entry'
-                                                                : 'trash_entry',
-                                                          ),
+                                                    onPressed: commandHandler(
+                                                      recycledGroup
+                                                          ? AppCommand
+                                                                .batchRestore
+                                                          : AppCommand
+                                                                .batchTrash,
+                                                    ),
                                                     icon: Icon(
                                                       recycledGroup
                                                           ? Icons

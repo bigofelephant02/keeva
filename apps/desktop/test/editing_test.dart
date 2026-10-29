@@ -4751,8 +4751,9 @@ void main() {
       expect(find.text('移动所选条目…'), findsOneWidget);
       expect(find.text('复制所选条目'), findsOneWidget);
       expect(find.text('已选择 2 个条目'), findsWidgets);
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.tap(find.text('收藏所选条目'));
       await tester.pumpAndSettle();
+      expect(core.favorites.length, 2);
       await tester.tap(
         find.byKey(const Key('entry-1')),
         buttons: kSecondaryMouseButton,
@@ -4760,6 +4761,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('编辑条目…'), findsOneWidget);
       expect(find.text('已选择 2 个条目'), findsNothing);
+      await tester.tap(find.widgetWithText(PopupMenuItem<String>, '收藏'));
+      await tester.pumpAndSettle();
+      expect(core.favorites.length, 3);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );

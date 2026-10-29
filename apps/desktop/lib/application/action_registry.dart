@@ -12,6 +12,21 @@ enum AppCommand {
   settings,
   lock,
   toggleSidebar,
+  editEntry,
+  favoriteEntry,
+  moveEntry,
+  trashEntry,
+  restoreEntry,
+  deleteEntry,
+  attachments,
+  history,
+  batchMove,
+  batchCopy,
+  batchTags,
+  batchFavorite,
+  batchUnfavorite,
+  batchTrash,
+  batchRestore,
 }
 
 class CommandBinding {
