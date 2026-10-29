@@ -389,7 +389,10 @@ class SyntheticCore {
           final fields = mutation['fields'] as List;
           created.add({
             'id': 'created-entry',
-            'title': fields.firstWhere((f) => f['name'] == 'Title')['value'],
+            'title': fields.firstWhere(
+              (f) => f['name'] == 'Title',
+              orElse: () => {'value': '条目'},
+            )['value'],
             'username': 'Synthetic user',
           });
         }
@@ -647,7 +650,11 @@ Future<void> openCredentials(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> prepare(WidgetTester tester, SyntheticCore core) async {
+Future<void> prepare(
+  WidgetTester tester,
+  SyntheticCore core, {
+  bool selectEntry = true,
+}) async {
   tester.view.physicalSize = const Size(1120, 760);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
@@ -668,8 +675,10 @@ Future<void> prepare(WidgetTester tester, SyntheticCore core) async {
     await tester.tap(find.byKey(const ValueKey('group-bin')));
     await tester.pumpAndSettle();
   }
-  await tester.tap(find.text('Synthetic title'));
-  await tester.pumpAndSettle();
+  if (selectEntry) {
+    await tester.tap(find.text('Synthetic title'));
+    await tester.pumpAndSettle();
+  }
 }
 
 Future<void> startEdit(WidgetTester tester) async {
@@ -3129,6 +3138,72 @@ void main() {
     expect(core.fieldEdits, 1);
     expect(core.saves, 1);
   });
+  testWidgets('missing summary title uses a neutral entry label', (
+    tester,
+  ) async {
+    final core = SyntheticCore()
+      ..pagedEntries = [
+        {'id': 'untitled', 'title': null, 'username': null},
+      ];
+    await prepare(tester, core, selectEntry: false);
+    expect(find.text('条目'), findsWidgets);
+    expect(find.text('受保护的标题'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('standard field removal supports undo redo and atomic save', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('workspace-order-Title')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('workspace-remove-Title')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('workspace-restore-Title')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('workspace-undo')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('workspace-Title')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('workspace-redo')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('workspace-restore-Title')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('workspace-save')));
+    await tester.pumpAndSettle();
+    expect((jsonDecode(core.editedFields!) as List).single, {
+      'name': 'Title',
+      'value': '',
+      'protected': null,
+      'remove': true,
+    });
+    expect(core.saves, 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+    'new template permits removing every standard field before creation',
+    (tester) async {
+      final core = SyntheticCore();
+      await prepare(tester, core);
+      await tester.tap(find.byKey(const Key('new-entry')));
+      await tester.pumpAndSettle();
+      FocusManager.instance.primaryFocus?.unfocus();
+      for (final name in ['Title', 'UserName', 'Password', 'URL', 'Notes']) {
+        await tester.ensureVisible(find.byKey(Key('workspace-order-$name')));
+        await tester.tap(find.byKey(Key('workspace-order-$name')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(Key('workspace-remove-$name')));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.byKey(const Key('workspace-save')));
+      await tester.pumpAndSettle();
+      expect(core.lastMutation!['fields'], isEmpty);
+      expect(core.saves, 1);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('workspace removes a custom field in one edit and save', (
     tester,
   ) async {
@@ -3137,11 +3212,14 @@ void main() {
     await tester.tap(find.byKey(const Key('edit-entry-workspace')));
     await tester.pumpAndSettle();
     await tester.ensureVisible(
-      find.byKey(const Key('workspace-remove-Synthetic custom')),
+      find.byKey(const Key('workspace-order-Synthetic custom')),
     );
+    await tester.tap(find.byKey(const Key('workspace-order-Synthetic custom')));
+    await tester.pumpAndSettle();
     await tester.tap(
       find.byKey(const Key('workspace-remove-Synthetic custom')),
     );
+    await tester.pumpAndSettle();
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('workspace-Synthetic custom')), findsNothing);
     await tester.tap(
@@ -3149,9 +3227,12 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('workspace-Synthetic custom')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('workspace-order-Synthetic custom')));
+    await tester.pumpAndSettle();
     await tester.tap(
       find.byKey(const Key('workspace-remove-Synthetic custom')),
     );
+    await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('workspace-Title')),
       'Synthetic revised without custom',
@@ -4892,12 +4973,21 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('tab moves focus through login fields in order', (tester) async {
+  testWidgets('tab reaches field actions then the next login field', (
+    tester,
+  ) async {
     final core = SyntheticCore();
     await prepare(tester, core);
     await tester.tap(find.byKey(const Key('edit-entry-workspace')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('workspace-Title')));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('移除字段'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pumpAndSettle();

@@ -273,34 +273,31 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
         ),
       );
     }
-    final removeAction = custom
-        ? IconButton(
-            key: Key('workspace-remove-${field.name}'),
-            tooltip: '移除${label(field.name)}',
-            onPressed: canChange
-                ? () {
-                    setState(() => field.removed = true);
-                    widget.onDraftChanged();
-                  }
-                : null,
-            icon: const Icon(Icons.remove_circle_outline),
-          )
-        : null;
-    final orderAction = custom
-        ? PopupMenuButton<String>(
-            key: Key('workspace-order-${field.name}'),
-            tooltip: '调整${label(field.name)}顺序',
-            enabled: !widget.saving && !widget.staged,
-            onSelected: (value) {
-              final index = widget.fields.indexOf(field);
-              if (index >= 0) widget.onMoveField(index, value == 'up' ? -1 : 1);
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'up', child: Text('上移')),
-              PopupMenuItem(value: 'down', child: Text('下移')),
-            ],
-          )
-        : null;
+    final orderAction = PopupMenuButton<String>(
+      key: Key('workspace-order-${field.name}'),
+      tooltip: '${label(field.name)}操作',
+      enabled: canChange,
+      onSelected: (value) {
+        if (value == 'remove') {
+          setState(() => field.removed = true);
+          widget.onDraftChanged();
+          return;
+        }
+        final index = widget.fields.indexOf(field);
+        if (index >= 0) widget.onMoveField(index, value == 'up' ? -1 : 1);
+      },
+      itemBuilder: (_) => [
+        if (custom) ...[
+          const PopupMenuItem(value: 'up', child: Text('上移')),
+          const PopupMenuItem(value: 'down', child: Text('下移')),
+        ],
+        PopupMenuItem(
+          key: Key('workspace-remove-${field.name}'),
+          value: 'remove',
+          child: const Text('移除字段'),
+        ),
+      ],
+    );
     final sensitive = field.protected || field.name == 'otp';
     final hidden = sensitive && !field.visible;
     final generatorAction = field.name == 'Password'
@@ -378,8 +375,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
             Row(
               children: [
                 Expanded(child: Text(label(field.name))),
-                if (orderAction != null) orderAction,
-                if (removeAction != null) removeAction,
+                orderAction,
               ],
             ),
             const SizedBox(height: 6),
@@ -407,8 +403,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
           ),
           Expanded(child: input),
           if (generatorAction != null) generatorAction,
-          if (orderAction != null) orderAction,
-          if (removeAction != null) removeAction,
+          orderAction,
         ],
       ),
     );

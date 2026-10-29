@@ -341,7 +341,7 @@ pub(super) fn stage(
             tags,
             ..
         } => {
-            if fields.is_empty() || fields.len() > 256 {
+            if fields.len() > 256 {
                 return Err(CoreError::InvalidArgument);
             }
             let mut names = std::collections::BTreeSet::new();
@@ -1041,6 +1041,75 @@ mod tests {
                 .unwrap_or(0),
             0
         );
+    }
+    #[test]
+    fn standard_template_fields_can_all_be_removed_and_empty_entries_created() {
+        let document = document();
+        let fields: Vec<_> = ["Title", "UserName", "Password", "URL", "Notes"]
+            .into_iter()
+            .map(|name| FieldEdit {
+                name: name.into(),
+                value: "synthetic value".into(),
+                protected: None,
+                remove: false,
+            })
+            .collect();
+        let created = stage(
+            &document,
+            VaultMutation::CreateEntry {
+                group: None,
+                fields: &fields,
+                tags: &[],
+                attachments: &[],
+            },
+        )
+        .unwrap();
+        let id = created.document.page(0, 1).unwrap().1[0].id.clone();
+        let removals: Vec<_> = fields
+            .iter()
+            .map(|field| FieldEdit {
+                name: field.name.clone(),
+                value: String::new(),
+                protected: None,
+                remove: true,
+            })
+            .collect();
+        let edited = created
+            .document
+            .stage_entry_edit(vault_domain::EntryEdit {
+                id: &id,
+                fields: &removals,
+                group: None,
+                tags: None,
+                remove_attachments: &[],
+                add_attachments: &[],
+            })
+            .unwrap();
+        let reopened = document
+            .session_key
+            .as_ref()
+            .unwrap()
+            .decode(&edited.encrypted)
+            .unwrap();
+        let entry = reopened.selected_entry(&id).unwrap();
+        assert!(entry.fields.is_empty());
+        assert_eq!(entry.history.as_ref().unwrap().get_entries().len(), 1);
+        let previous = entry.historical(0).unwrap();
+        assert_eq!(previous.fields.len(), 5);
+        assert!(previous.fields["Password"].is_protected());
+        assert!(edited.document.page(0, 1).unwrap().1[0].title.is_none());
+        assert_eq!(created.document.entry_fields(&id).unwrap().len(), 5);
+        let empty = stage(
+            &document,
+            VaultMutation::CreateEntry {
+                group: None,
+                fields: &[],
+                tags: &[],
+                attachments: &[],
+            },
+        )
+        .unwrap();
+        assert!(empty.document.page(0, 1).unwrap().1[0].title.is_none());
     }
     #[test]
     fn group_creation_rename_and_direct_page_survive_authenticated_reopen() {

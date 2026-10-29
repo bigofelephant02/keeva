@@ -176,18 +176,7 @@ pub(super) fn stage_entry(
         if change.name.is_empty() || change.name.len() > 4096 || change.value.len() > 1024 * 1024 {
             return Err(CoreError::ResourceLimit);
         }
-        if change.remove
-            && (!change.value.is_empty()
-                || change.protected.is_some()
-                || matches!(
-                    change.name.as_str(),
-                    fields::TITLE
-                        | fields::USERNAME
-                        | fields::PASSWORD
-                        | fields::URL
-                        | fields::NOTES
-                ))
-        {
+        if change.remove && (!change.value.is_empty() || change.protected.is_some()) {
             return Err(CoreError::InvalidArgument);
         }
         if !names.insert(change.name.as_str()) {

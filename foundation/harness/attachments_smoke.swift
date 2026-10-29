@@ -86,15 +86,19 @@ private func history(_ host: UInt64,_ token: KlSessionToken,_ id: String) throws
         func export(_ session: KlSessionToken, _ name: String, _ revision: UInt64, _ filename: String) throws {
             try NativeLocalWriteBinding.exportAttachment(host:host,token:session,entry:id,name:name,revision:revision,access:access,capability:grant,filename:filename)
         }
-        if CommandLine.arguments.count > 3 && CommandLine.arguments[3] == "atomic" {
+        let removeStandard = CommandLine.arguments.count > 3 && CommandLine.arguments[3] == "standard-fields"
+        if CommandLine.arguments.count > 3 && (CommandLine.arguments[3] == "atomic" || removeStandard) {
             let count = try history(host, token, id)["total"] as? Int
-            let fields: [[String:Any]] = [["name":"Title", "value":"SYNTHETIC_ATOMIC_EDIT", "protected":NSNull()],
+            let fields: [[String:Any]] = removeStandard ? ["Title","UserName","Password","URL","Notes"].map {
+                ["name":$0, "value":"", "protected":NSNull(), "remove":true] as [String:Any]
+            } : [["name":"Title", "value":"SYNTHETIC_ATOMIC_EDIT", "protected":NSNull()],
                                          ["name":"Password", "value":"SYNTHETIC_ATOMIC_PASSWORD", "protected":true]]
             func input(_ revision: UInt64) throws -> Data {
                 try JSONSerialization.data(withJSONObject: ["id":id, "revision":revision,
-                    "fields":fields, "tags":["synthetic-atomic"], "remove_attachments":["shared.bin"]])
+                    "fields":fields, "tags":removeStandard ? NSNull() : ["synthetic-atomic"],
+                    "remove_attachments":removeStandard ? [] : ["shared.bin"]])
             }
-            let attachments = [NativeNewAttachment(name:"added.bin", data:added),
+            let attachments = removeStandard ? [] : [NativeNewAttachment(name:"added.bin", data:added),
                                NativeNewAttachment(name:"empty.bin", data:Data())]
             do { try binding.editEntry(input(1), attachments:attachments); throw Failed.invariant(#line) }
             catch let failure as NativeCoreFailure { try check(failure.status == KL_CONFLICT) }
@@ -119,6 +123,11 @@ private func history(_ host: UInt64,_ token: KlSessionToken,_ id: String) throws
             let (restored,freshToken)=try NativeLocalWriteBinding.restore(host:host,source:fresh,name:"rust.kdbx",sourceID:identity,password:p,keyfile:k,vaultAccess:access,vault:freshGrant,recoveryAccess:workspace.recoveryAccess,recovery:workspace.recovery)
             try check(try history(host,freshToken,id)["total"] as? Int == (count ?? 0) + 1)
             try restored.save()
+            if removeStandard {
+                try NativeLocalWriteBinding.exportAttachment(host:host,token:freshToken,entry:id,name:"shared.bin",
+                    revision:try restored.state().revision,access:access,capability:freshGrant,filename:"standard-fields-export.bin")
+                try check(Data(contentsOf:root.appendingPathComponent("standard-fields-export.bin")) == Data([0,1,255,7]))
+            }
             try check(try Data(contentsOf:root.appendingPathComponent("input.kdbx")) == original)
             print("PASS: atomic field/tag/attachment edit, exact revision, one history, permission failure and encrypted recovery")
             return

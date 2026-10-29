@@ -2,6 +2,14 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-29：模板标准字段删除与 C-06 收口（C-06q）
+
+- 标准字段不再被模板锁定：统一字段菜单提供移除，自定义字段排序/移除合并到同一菜单；草稿可撤销/重做、全部模板字段移除后仍能创建空条目。Rust stage_entry 允许删除任意既有字段，仍拒绝带值/保护位的非法 remove、缺失字段和回收站编辑；一次历史保留原内容。C header 同步字段编辑合同，独立 remove_field 旧命令的自定义字段限制不变。
+- Rust local-write 全套 88 项、Flutter 全套 246 项、静态分析、workspace clippy all-targets/all-features -D warnings、隔离 Release 构建通过。旧测试中的“Title 必须拒绝删除”断言已改为验证标准/自定义字段同时删除、原内容保留在同一历史；前次 Foundation 因该旧断言失败，新一轮 verify_foundation.py 已退出 0，日志 target/c06q-foundation.log。
+- verify_atomic_edit_attachments.py --remove-standard-fields 通过 AES-AES 四凭据的拒绝旧 revision/无效附件、保存权限失败、锁定、加密草稿恢复和保存。KeePass 独立引擎逐项确认五标准字段在 KDBX 中不存在、恰好一次历史、完整剩余语义及二进制字节保持；XC 会在导出模型中补出五个空字段，验证明确区分这种归一化和实际 KDBX 字段缺失。默认原子附件四凭据回归也通过。
+- 隔离 Release 真实窗口经字段菜单依次移除标题/用户名/密码/网址/备注，验证标题移除的撤销/重做后一次保存；独立 KeePass 引擎对实际 GUI 输出做相同的完整比较，合成源 SHA-256 不变。实机发现旧列表把缺失标题误标成“受保护的标题”，改用中性“条目”，最新 Release 重开后列表/详情均正确，自定义字段/TOTP 保留。两次验证应用均正常退出、注销并移入废纸篓，未触碰正式应用。
+- 复核 C-06a–q 的当前代码、测试及独立客户端/实机证据，已无该实现项已知未完成条件；C-06 勾选。固定顶层总数 37，完成 **27→28**、未完成 **10→9**；完整 P0/Sandbox/VoiceOver 和发布验收仍保持未通过。
+
 ## 2026-10-29：已有条目 Flutter 原子附件保存（C-06p）
 
 - 宽编辑器移除逐个 applyStagedAttachment，统一通过一次 edit 携带精确 revision 和 token 列表；Native 将字段/组/标签/附件增删交给同一个 Rust 候选，成功且 generation 有效时才清 token，废弃的 MethodChannel 单项应用方法已移除。候选失败保留可编辑草稿，写盘失败保留完整暂存显示并仅重试 save，空结果不能被当作编辑成功。

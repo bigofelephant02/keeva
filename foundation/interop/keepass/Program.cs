@@ -284,6 +284,24 @@ class Program
         }
     }
 
+    static void CompareStandardFields(string work, string mode, string uuid = null)
+    {
+        var expected = Load(work, "input.kdbx", mode);
+        var actual = Load(work, "rust.kdbx", mode);
+        var entry = uuid == null ? expected.RootGroup.Groups.Single(g => g.Name == "Nested 合成").Entries.GetAt(0)
+            : expected.RootGroup.FindEntry(new PwUuid(Convert.FromBase64String(uuid)), true);
+        var observed = actual.RootGroup.FindEntry(entry.Uuid, true);
+        if (observed == null || observed.History.UCount != entry.History.UCount + 1) throw new ManagementFailure(131);
+        entry.CreateBackup();
+        foreach (string name in new[] { "Title", "UserName", "Password", "URL", "Notes" })
+        {
+            if (entry.Strings.Get(name) == null || observed.Strings.Get(name) != null) throw new ManagementFailure(132);
+            entry.Strings.Remove(name);
+        }
+        entry.LastModificationTime = observed.LastModificationTime;
+        if (!XNode.DeepEquals(Canonical(expected), Canonical(actual))) throw new ManagementFailure(133);
+    }
+
     static void CompareRemovedFields(string work, string mode, int phase, bool resaved)
     {
         string file = phase == 1 ? "removed-protected.kdbx" : phase == 2 ? "removed-both.kdbx" : "restored-fields.kdbx";
@@ -650,7 +668,7 @@ class Program
             if (File.ReadAllText(Path.Combine(work, ".keeplune-interop-fixture")) != "synthetic-only-v1\n") throw new ArgumentException();
             string mode = args.Length > 3 ? args[3] : "password";
             if (!new[] { "password", "combo", "keyfile", "empty-combo" }.Contains(mode)) throw new ArgumentException();
-            if (args[0] == "create" || args[0] == "create-fields" || args[0] == "create-four-zero")
+            if (args[0] == "create" || args[0] == "create-fields" || args[0] == "create-standard-fields" || args[0] == "create-four-zero")
             {
                 if (mode != "password")
                 {
@@ -659,11 +677,20 @@ class Program
                 var db = NewDb(work, mode);
                 Configure(db, args[2]);
                 Populate(db);
-                if (args[0] == "create-fields")
+                if (args[0] == "create-fields" || args[0] == "create-standard-fields")
                 {
                     db.MemoryProtection.ProtectUserName = true;
                     db.MemoryProtection.ProtectUrl = true;
                     db.MemoryProtection.ProtectNotes = true;
+                }
+                if (args[0] == "create-standard-fields")
+                {
+                    foreach (PwEntry entry in db.RootGroup.GetEntries(true))
+                    {
+                        entry.Strings.Set(PwDefs.UserNameField, new ProtectedString(true, "Synthetic standard user"));
+                        entry.Strings.Set(PwDefs.UrlField, new ProtectedString(true, "https://synthetic.invalid/standard"));
+                        entry.Strings.Set(PwDefs.NotesField, new ProtectedString(true, "Synthetic standard notes"));
+                    }
                 }
                 SaveNew(db, Path.Combine(work, "input.kdbx"), args[0] == "create-four-zero" ? 0x00040000U : 0U);
             }
@@ -676,6 +703,7 @@ class Program
             }
             else if (args[0] == "compare-attachments") CompareAttachments(work, mode, int.Parse(args[4]), args.Length > 5 && args[5] == "resaved");
             else if (args[0] == "resave-attachments") { string file = args[4] == "1" ? "added.kdbx" : args[4] == "2" ? "removed.kdbx" : "restored.kdbx"; var database = Load(work, file, mode); SaveNew(database, Path.Combine(work, "independent-" + file)); }
+            else if (args[0] == "compare-standard-fields") CompareStandardFields(work, mode, args.Length > 4 ? args[4] : null);
             else if (args[0] == "compare-removed-fields") CompareRemovedFields(work, mode, int.Parse(args[4]), args.Length > 5 && args[5] == "resaved");
             else if (args[0] == "resave-removed-fields") {
                 string file = args[4] == "1" ? "removed-protected.kdbx" : args[4] == "2" ? "removed-both.kdbx" : "restored-fields.kdbx";

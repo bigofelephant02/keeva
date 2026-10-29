@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Four-mode synthetic Native atomic edit/recovery, independently read by XC."""
 import copy
+import argparse
 import json
 import os
 import re
@@ -24,6 +25,9 @@ def normalized_entry(entry, pool):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--remove-standard-fields", action="store_true")
+    args = parser.parse_args()
     checked(["python3", "scripts/verify_keepass_engine.py"])
     target = ROOT / "target/local-product"
     checked(["cargo", "build", *shlex.split(os.environ.get("KEEPLUNE_CARGO_ARGS", "")),
@@ -40,7 +44,7 @@ def main():
             work = Path(temporary) / mode
             work.mkdir()
             (work / ".keeplune-interop-fixture").write_bytes(b"synthetic-only-v1\n")
-            checked([str(SDK), str(DLL), "create-fields", str(work), "aes-aes", mode])
+            checked([str(SDK), str(DLL), "create-standard-fields" if args.remove_standard_fields else "create-fields", str(work), "aes-aes", mode])
             original = (work / "input.kdbx").read_bytes()
             secret, auth, _ = authentication(mode, work)
             before = xc_export(XC, work / "input.kdbx", auth, secret)
@@ -49,21 +53,37 @@ def main():
             old = next(entry for entry in before_xml.findall(".//Group/Entry")
                        if parent_path(before, entry.findtext("UUID"))[-1:] == ["Nested 合成"])
             identity = old.findtext("UUID")
-            probe = subprocess.run([str(binary), str(work), mode, "atomic"], capture_output=True, timeout=60)
+            probe = subprocess.run([str(binary), str(work), mode, "standard-fields" if args.remove_standard_fields else "atomic"], capture_output=True, timeout=60)
             if probe.returncode:
                 safe = re.fullmatch(rb"ATTACHMENT_(INVARIANT|CORE)_([0-9]+)\n", probe.stderr)
                 raise RuntimeError("Atomic probe " + safe.group(1).decode() + " " + safe.group(2).decode()
                                    if safe else "Atomic probe failed without safe category")
             after = xc_export(XC, work / "rust.kdbx", auth, secret)
-            xc_attachments(work / "rust.kdbx", after, auth, secret, work, expected_exports=3,
+            if args.remove_standard_fields:
+                checked([str(SDK), str(DLL), "compare-standard-fields", str(work), "aes-aes", mode])
+            if not args.remove_standard_fields:
+                xc_attachments(work / "rust.kdbx", after, auth, secret, work, expected_exports=3,
                            expected_bytes={"shared.bin": bytes([0, 1, 255, 7]), "added.bin": bytes([9, 0, 253, 44]), "empty.bin": b""})
             before_feature, after_feature = feature_snapshot(before, identity), feature_snapshot(after, identity)
-            expected_fields = dict(before_feature["fields"], Title="SYNTHETIC_ATOMIC_EDIT", Password="SYNTHETIC_ATOMIC_PASSWORD")
-            if after_feature["fields"] != expected_fields or after_feature["protected"]["Password"] != "True":
+            expected_fields = ({key: value for key, value in before_feature["fields"].items()
+                                if key not in {"Title", "UserName", "Password", "URL", "Notes"}}
+                               if args.remove_standard_fields else dict(before_feature["fields"], Title="SYNTHETIC_ATOMIC_EDIT", Password="SYNTHETIC_ATOMIC_PASSWORD"))
+            expected_protection = {key: value for key, value in before_feature["protected"].items() if key in expected_fields}
+            if not args.remove_standard_fields:
+                expected_protection["Password"] = "True"
+            observed_fields, observed_protection = dict(after_feature["fields"]), dict(after_feature["protected"])
+            if args.remove_standard_fields:
+                # XC creates empty standard fields in its export model; KeePass
+                # independently checks their absence in the actual KDBX above.
+                for key in ["Title", "UserName", "Password", "URL", "Notes"]:
+                    if observed_fields.pop(key, None) not in (None, ""):
+                        raise RuntimeError("Removed standard field still has content")
+                    observed_protection.pop(key, None)
+            if observed_fields != expected_fields or observed_protection != expected_protection:
                 raise RuntimeError("Atomic field edit differs")
             if after_feature["path"] != before_feature["path"] or after_feature["custom_icon"] != before_feature["custom_icon"]:
                 raise RuntimeError("Entry identity/location/icon changed")
-            if after_feature["tags"] != "synthetic-atomic" or after_feature["attachment_names"] != ["added.bin", "empty.bin"]:
+            if after_feature["tags"] != (before_feature["tags"] if args.remove_standard_fields else "synthetic-atomic") or after_feature["attachment_names"] != (before_feature["attachment_names"] if args.remove_standard_fields else ["added.bin", "empty.bin"]):
                 raise RuntimeError("Atomic tag/attachment edit differs")
             after_xml = ET.fromstring(after)
             edited = next(entry for entry in after_xml.findall(".//Group/Entry") if entry.findtext("UUID") == identity)
@@ -90,10 +110,13 @@ def main():
             if (work / "input.kdbx").read_bytes() != original:
                 raise RuntimeError("Independent source changed")
             cases.append({"credentials": mode, "profile": "aes-aes", "atomic_edit_one_history": "passed",
-                          "permission_failure_lock_and_recovery": "passed", "keepassxc_current_attachment_bytes": "passed",
+                          "standard_fields_removed": args.remove_standard_fields,
+                          "keepass_full_standard_removal_comparison": "passed" if args.remove_standard_fields else "not_checked",
+                          "permission_failure_lock_and_recovery": "passed", "keepassxc_current_attachment_bytes": "not_checked" if args.remove_standard_fields else "passed",
                           "history_xml_and_original_semantics": "passed"})
     print(json.dumps({"synthetic_only": True, "cases": cases,
-                      "limits": ["No GUI/App Sandbox proof", "No new independent history-only binary byte proof"]}))
+                      "limits": (["No GUI/App Sandbox proof", "XC exports missing standard fields as empty fields"]
+                                 if args.remove_standard_fields else ["No GUI/App Sandbox proof", "No new independent history-only binary byte proof"])}))
 
 
 if __name__ == "__main__":

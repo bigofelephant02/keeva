@@ -2990,7 +2990,9 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     if (!workspaceStaged &&
         workspaceFields.any(
           (field) =>
-              field.name == 'Title' && field.controller.text.trim().isEmpty,
+              !field.removed &&
+              field.name == 'Title' &&
+              field.controller.text.trim().isEmpty,
         )) {
       setState(() => workspaceError = '请输入标题');
       return;
@@ -6578,7 +6580,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                           title: Text(
                                                             entry['title']
                                                                     as String? ??
-                                                                '受保护的标题',
+                                                                '条目',
                                                             maxLines: 1,
                                                             overflow:
                                                                 TextOverflow

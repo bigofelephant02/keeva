@@ -276,7 +276,7 @@ mod tests {
         }
     }
     #[test]
-    fn staged_replacement_and_custom_removal_share_one_history_snapshot() {
+    fn staged_replacement_and_standard_custom_removals_share_one_history_snapshot() {
         let (host, token, binding, entry, storage) = setup_edit(0);
         let added = host
             .edit_prepare(
@@ -297,10 +297,6 @@ mod tests {
         .unwrap();
 
         assert!(
-            host.edit_prepare(token, binding, &entry, &[remove("Title")])
-                .is_err()
-        );
-        assert!(
             host.edit_prepare(token, binding, &entry, &[remove("missing")])
                 .is_err()
         );
@@ -312,6 +308,7 @@ mod tests {
                 &[
                     change("UserName", "batch-user", None),
                     remove("Synthetic custom"),
+                    remove("Title"),
                 ],
             )
             .unwrap();
@@ -321,9 +318,11 @@ mod tests {
             .unwrap();
         let selected = parsed.selected_entry(&entry).unwrap();
         assert!(!selected.fields.contains_key("Synthetic custom"));
+        assert!(!selected.fields.contains_key("Title"));
         assert_eq!(selected.fields.get("UserName").unwrap().get(), "batch-user");
         let history = selected.history.as_ref().unwrap().get_entries();
         assert_eq!(history.len(), 2);
+        assert!(history.last().unwrap().fields.contains_key("Title"));
         assert!(
             history
                 .last()

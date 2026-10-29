@@ -18,6 +18,7 @@
 | 管理/新建 | `scripts/verify_management.py` | 24/24 |
 | 新建附件 Native/Swift | `scripts/verify_create_attachments.py` | AES-AES 四凭据恢复/保存与 KeePassXC 当前附件字节通过；C-06k 隔离 GUI 成功保存通过，完整故障/Sandbox 未验收 |
 | 原子编辑附件 Native/Swift | `scripts/verify_atomic_edit_attachments.py` | AES-AES 四凭据权限失败/恢复与 XC 当前附件字节、一次历史 XML 通过；C-06p Flutter/隔离 GUI 成功保存通过，完整故障/Sandbox 未验收 |
+| 模板标准字段删除 | `scripts/verify_atomic_edit_attachments.py --remove-standard-fields` | AES-AES 四凭据、KeePass 全语义/二进制比较、隔离 GUI 删除/撤销/重开通过；C-06q，非完整 Sandbox/VoiceOver 证明 |
 | 标签/移动 | `scripts/verify_edit_move.py --tags` | 通过 |
 | 回收站 | `scripts/verify_recycle.py` | 24/24 |
 | 恢复 | `scripts/verify_restore.py` | 5/5 |
