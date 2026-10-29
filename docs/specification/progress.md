@@ -2,6 +2,12 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-29：协调器返回窗口后的撤销检查（续 B-07m）
+
+- 复核 await 边界发现：协调器内部最后一次 fence 检查不能代替调用窗口 await 返回后的检查，因为 Future 完成至窗口 continuation 之间仍可插入平台撤销事件。saveEntryWorkspace 在解释结果、更新错误/保存成功 UI 前再次检查 mounted、operation、草稿 instance；避免窗口已卸载或已锁定时访问 provider/退休新草稿。这是代码审查补齐的防御边界，本轮未构造能精确命中该微任务间隙的独立回归，不声称已复现实际故障。
+- 静态分析无问题、全部 Flutter **282 项通过**（/tmp/keeplune-save-return-fence-analyze.log、/tmp/keeplune-save-return-fence-tests.log），含各阶段撤销、锁定后迟到结果与卸载回归；未新增实机/Release 证据。TASKS 的现有架构取舍表同步已完成的 provider/提交/协调器迁移，去除“草稿仍全部集中在 main”旧描述。
+- B-07 其他业务命令编排与整体复核仍缺；**28/37 完成、9/37 未完成**。
+
 ## 2026-10-29：异步草稿保存协调抽离（续 B-07m）
 
 - application/DraftSaveCoordinator 负责一次提交的 TOTP 验证、暂存修改、真实写盘确认顺序；通过窄 transport/validate 回调访问桥接，不依赖 Flutter Widget、MethodChannel 或具体平台异常。结果枚举区分 saved/revoked/invalidTotp/editUnconfirmed/saveUnconfirmed，窗口将其映射到既有 UI 文案和生命周期处理；桥接异常仍由窗口既有冲突/错误路径处理。

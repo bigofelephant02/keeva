@@ -3269,6 +3269,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           dirty = candidateDirty;
         }),
       );
+      // Awaiting the coordinator itself yields once more to platform events.
+      if (!mounted ||
+          started != operation ||
+          !draftLifecycleController.accepts(instance))
+        return;
       switch (result) {
         case DraftSaveResult.revoked:
           return;

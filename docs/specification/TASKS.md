@@ -29,7 +29,7 @@
 | Rust `vault_domain`、`vault_application`、`vault_kdbx`、`vault_storage`、`vault_native` | 复用并收紧 | 已有模块边界与合成验证；继续把第三方 KDBX 类型留在适配器内，完成 4.1 写入准入证据。 |
 | AppKit/Swift 窗口宿主与 C ABI | 复用并补齐 | 原生菜单、工具栏、独立设置窗口已实际运行；ABI 修改须同步 header、Swift harness、错误与 epoch 合同。 |
 | Flutter 主题、三栏 Shell、`EntryWorkspace` | 以 V1 规格重构复用 | 当前外观已有中性色与原生 Accent 切片；仍需逐屏对照 PRD、Apple HIG 和实机截图，删除不需要的按钮与旧流程。 |
-| `apps/desktop/lib/main.dart` 中大规模状态和 MethodChannel 编排 | 分步替换 | `flutter_rust_bridge` 已以单静态库接入，HostState 与默认条目列表已有类型化合同，其他业务仍需迁移；窗口级 ActionRegistry 和 Riverpod 窗口导航已接入；会话引用/操作代次已由 Riverpod 管理，草稿状态和其他业务命令仍集中在此文件。继续迁移为有类型的会话/命令合同，不以旧架构为约束。 |
+| `apps/desktop/lib/main.dart` 中大规模状态和 MethodChannel 编排 | 分步替换 | `flutter_rust_bridge` 已以单静态库接入，HostState 与默认条目列表已有类型化合同，其他业务仍需迁移；窗口级 ActionRegistry 和 Riverpod 窗口导航已接入；会话引用/操作代次、草稿生命周期/历史/附件/字段与元数据已由 Riverpod 管理，提交请求和异步草稿保存协调已抽离；分组/批量等其他命令与平台对话框仍集中在此文件。继续迁移为有类型的会话/命令合同，不以旧架构为约束。 |
 | 旧文档/旧 UI 功能 | 逐项甄别 | PRD 不要求的产品入口不保留；删除动作与对应替代/验证作为独立小任务提交。 |
 
 ## 任务清单
