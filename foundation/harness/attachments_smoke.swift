@@ -86,6 +86,36 @@ private func history(_ host: UInt64,_ token: KlSessionToken,_ id: String) throws
         func export(_ session: KlSessionToken, _ name: String, _ revision: UInt64, _ filename: String) throws {
             try NativeLocalWriteBinding.exportAttachment(host:host,token:session,entry:id,name:name,revision:revision,access:access,capability:grant,filename:filename)
         }
+        if CommandLine.arguments.count > 3 && CommandLine.arguments[3] == "large" {
+            let input = try JSONSerialization.data(withJSONObject:["id":id,"revision":0,
+                "fields":[["name":"Title","value":"SYNTHETIC_LARGE_ATTACHMENT","protected":NSNull()]]])
+            do {
+                let oversized = Data(repeating:9,count:NativeFileAccess.maxSnapshotBytes + 1)
+                try binding.editEntry(input,attachments:[NativeNewAttachment(name:"too-large.bin",data:oversized)])
+                throw Failed.invariant(#line)
+            } catch let failure as NativeCoreFailure { try check(failure.status == KL_RESOURCE_LIMIT) }
+            try check(try binding.state().revision == 0)
+            let large = try Data(contentsOf:root.appendingPathComponent("large-input.bin"))
+            try check(large.count == 17 * 1024 * 1024)
+            try binding.editEntry(input,attachments:[NativeNewAttachment(name:"large.bin",data:large)])
+            try check(try binding.state().revision == 1)
+            try export(token,"large.bin",1,"large-native-export.bin")
+            try check(Data(contentsOf:root.appendingPathComponent("large-native-export.bin")) == large)
+            scope.allow(false)
+            var failed = false
+            do { try binding.save() } catch { failed = true }
+            try check(failed)
+            try check(try Data(contentsOf:vault) == original)
+            scope.allow(true)
+            try check(kl_host_lock_all(host) == KL_OK)
+            let fresh = try source(host,original)
+            let freshGrant = try access.openBookmark(try DirectoryWriteBookmark.restore(Data("keeplune-directory-write-v1\0large-synthetic".utf8)))
+            let (restored,_) = try NativeLocalWriteBinding.restore(host:host,source:fresh,name:"rust.kdbx",sourceID:identity,password:p,keyfile:k,vaultAccess:access,vault:freshGrant,recoveryAccess:workspace.recoveryAccess,recovery:workspace.recovery)
+            try restored.save()
+            try check(try Data(contentsOf:root.appendingPathComponent("input.kdbx")) == original)
+            print("PASS: large attachment budget refusal, edit/export, failed save and encrypted recovery")
+            return
+        }
         let removeStandard = CommandLine.arguments.count > 3 && CommandLine.arguments[3] == "standard-fields"
         if CommandLine.arguments.count > 3 && (CommandLine.arguments[3] == "atomic" || removeStandard) {
             let count = try history(host, token, id)["total"] as? Int

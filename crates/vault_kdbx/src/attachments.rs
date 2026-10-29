@@ -65,9 +65,6 @@ pub(super) fn creation_charge(
         if !names.insert(attachment.name) {
             return Err(CoreError::Conflict);
         }
-        if attachment.data.len() > vault_application::attachments::MAX_ATTACHMENT_BYTES {
-            return Err(CoreError::ResourceLimit);
-        }
         bytes = bytes
             .checked_add(attachment.data.len())
             .ok_or(CoreError::ResourceLimit)?;
@@ -138,10 +135,7 @@ pub(super) fn fee(
                     n.checked_add(binary.data.get().len())
                         .ok_or(CoreError::ResourceLimit)
                 })?;
-        if data.len() > vault_application::attachments::MAX_ATTACHMENT_BYTES
-            || total > payload::MAX_BINARY_BYTES
-            || document.database.num_attachments() >= 1024
-        {
+        if total > payload::MAX_BINARY_BYTES || document.database.num_attachments() >= 1024 {
             return Err(CoreError::ResourceLimit);
         }
     } else if !existing {
@@ -200,6 +194,23 @@ mod tests {
     fn changed(doc: &KdbxDocument, command: VaultMutation<'_>) -> KdbxDocument {
         open(&structure::stage(doc, command).unwrap().encrypted)
     }
+    #[test]
+    fn attachment_over_sixteen_mib_uses_document_budget_and_roundtrips() {
+        let (doc, id) = fixture();
+        let data = vec![19u8; 17 * 1024 * 1024];
+        let edited = changed(
+            &doc,
+            VaultMutation::AddAttachment {
+                id: &id,
+                name: "large.bin",
+                data: &data,
+                revision: 0,
+            },
+        );
+        assert_eq!(edited.attachment_bytes(&id, "large.bin").unwrap(), data);
+        assert_eq!(doc.attachments(&id, 0, 100).unwrap().0, 1);
+    }
+
     #[test]
     fn creation_stages_fields_tags_and_protected_attachments_together_without_history() {
         let (original, old_id) = fixture();
@@ -321,7 +332,7 @@ mod tests {
                 .is_err()
             );
         }
-        let too_big = vec![0; vault_application::attachments::MAX_ATTACHMENT_BYTES + 1];
+        let too_big = vec![0; payload::MAX_BINARY_BYTES + 1];
         assert!(matches!(
             structure::stage(
                 &original,
@@ -595,7 +606,7 @@ mod tests {
             ),
             Err(CoreError::NotFound)
         ));
-        let too_big = vec![0; vault_application::attachments::MAX_ATTACHMENT_BYTES + 1];
+        let too_big = vec![0; payload::MAX_BINARY_BYTES + 1];
         assert!(matches!(
             structure::stage(
                 &doc,

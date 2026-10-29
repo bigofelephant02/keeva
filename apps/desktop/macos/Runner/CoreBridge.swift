@@ -927,25 +927,31 @@ class CoreBridge {
         return kl_session_status(host, handle, &status) == KL_OK && status.unlocked == 1 && status.epoch == epoch
     }
     private func stageAttachment(_ result: @escaping FlutterResult) {
-        guard stagedAttachments.count < 8 else {
-            result(FlutterError(code: "resource", message: "一次最多暂存 8 个附件", details: nil)); return
+        guard stagedAttachments.count < 1024 else {
+            result(failure(FileAccessFailure.resourceLimit)); return
         }
         let started = generation
         let panel = NSOpenPanel()
         panel.title = "添加附件"
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
-        panel.message = "选择要随本次编辑保存的文件，单个文件最多 16 MB。"
+        panel.message = "选择要随本次编辑保存的文件。大附件会增加密码库体积和保存时间。"
         guard panel.runModal() == .OK, let url = panel.url else { result(nil); return }
         guard started == generation else { result(nil); return }
-        let accessing = url.startAccessingSecurityScopedResource()
-        defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+        let reads = NativeFileAccess()
+        defer { reads.shutdown() }
         do {
-            var data = try Data(contentsOf: url, options: .mappedIfSafe)
-            guard data.count <= 16 * 1024 * 1024 else { throw FileAccessFailure.resourceLimit }
+            let grant = try reads.openBookmark(SecurityScopedBookmarks.bookmarkForReadSelection(url))
+            var data = try reads.read(grant).bytes
+            defer { data.resetBytes(in: 0..<data.count) }
+            guard started == generation else { throw FileAccessFailure.revoked }
+            // Share the platform snapshot envelope across all staged files;
+            // Rust separately admits the resulting model/payload/work charges.
+            let used = stagedAttachments.values.reduce(0) { $0 + $1.data.count }
+            guard used <= NativeFileAccess.maxSnapshotBytes,
+                  data.count <= NativeFileAccess.maxSnapshotBytes - used else { throw FileAccessFailure.resourceLimit }
             let token = UUID().uuidString
             stagedAttachments[token] = StagedAttachment(name: url.lastPathComponent, data: data)
-            data.resetBytes(in: 0..<data.count)
             result(["token": token, "name": url.lastPathComponent, "bytes": data.count])
         } catch {
             result(failure(error))
@@ -960,7 +966,7 @@ class CoreBridge {
         }
         let started = generation, panel = NSOpenPanel()
         panel.title = "添加附件"; panel.canChooseDirectories = false; panel.allowsMultipleSelection = false
-        panel.message = "选择要保存在条目中的文件，单个文件最多16 MB。"
+        panel.message = "选择要保存在条目中的文件。大附件会增加密码库体积和保存时间。"
         guard panel.runModal() == .OK, let url = panel.url else { result(nil); return }
         do {
             guard started == generation else { throw FileAccessFailure.revoked }
@@ -978,7 +984,6 @@ class CoreBridge {
                 defer { reads.shutdown() }
                 var bytes = try reads.read(grant).bytes
                 defer { bytes.resetBytes(in: 0..<bytes.count) }
-                guard bytes.count <= 16 * 1024 * 1024 else { throw FileAccessFailure.resourceLimit }
                 try local.addAttachment(entry: id, name: url.lastPathComponent, data: bytes, revision: revision)
                 return self.editingState(try local.state())
             }

@@ -316,7 +316,8 @@ typedef struct {
  * Borrow 0..1024 aligned attachment descriptors and every buffer until return;
  * no pointer or plaintext output retained. NULL array allowed only at count=0;
  * names 1..255 UTF8 bytes, unique safe filenames; empty binary allowed, each
- * binary <=16MiB and aggregate model resource limits apply. No HistoryMaxSize
+ * binary must fit the codec image envelope (currently 32MiB); aggregate
+ * payload/model/work budgets still apply. No per-attachment policy cap or HistoryMaxSize
  * override. Fields/tags/binaries form one recovery candidate and one revision;
  * failure publishes none. Existing epoch, authority, lock/shutdown revocation
  * and KL_INVALID_ARGUMENT/KL_RESOURCE_LIMIT/KL_CONFLICT mappings apply;
@@ -527,7 +528,8 @@ uint32_t kl_save_as_close(uint64_t host, uint64_t request);
 uint32_t kl_local_change_credentials(uint64_t host, uint64_t local, KlLocalScope recovery,
     uint64_t revision, const uint8_t *password, size_t password_len,
     const uint8_t *keyfile, size_t keyfile_len, uint32_t flags);
-/* Borrowed data<=16MiB and UTF8 basename<=255. Duplicate name is CONFLICT.
+/* Borrowed data must fit the codec image envelope (currently 32MiB), with
+ * aggregate payload/model/work admission; UTF8 basename<=255. Duplicate name is CONFLICT.
  * Accepted add/remove append full former-current history and persist recovery.
  * Remove uses local_mutate {kind:remove_attachment,id,name,revision}.
  */

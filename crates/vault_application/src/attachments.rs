@@ -1,7 +1,6 @@
 //! Explicit attachment disclosure to an authorized output adapter. No OS types.
 use super::*;
 use storage::StorageError;
-pub const MAX_ATTACHMENT_BYTES: usize = 16 * 1024 * 1024;
 pub trait AttachmentExport: Send + Sync {
     /// Stage bytes without holding Core state; publish only through the gate.
     fn write(
@@ -92,9 +91,6 @@ impl CoreHost {
         };
         publication.check()?;
         let bytes = model.attachment_bytes(id, name)?;
-        if bytes.len() > MAX_ATTACHMENT_BYTES {
-            return Err(CoreError::ResourceLimit.into());
-        }
         let result = destination.write(bytes, &publication);
         // A revoked or replaced model never yields a successful late response.
         publication.check()?;

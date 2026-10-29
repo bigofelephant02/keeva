@@ -2,6 +2,15 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-29：附件按整库资源包络准入，移除独立 16 MiB 限制（A-04g）
+
+- 查实 16 MiB 检查存在于 Swift 两入口、Application 导出、KDBX 读/创建/编辑、Native 借用输入及 Storage 导出；现移除独立附件常量和逐附件政策判断。聚合二进制上界派生自既有 32 MiB 认证载荷包络，Native 借用输入受同一 codec image 上界，整库密文/载荷、模型/解析/转换/KDF 预算仍须同时满足，HistoryMaxItems/HistoryMaxSize 不改。C header 同步资源与借用生命周期合同，未改变 ABI 布局或错误码。
+- Swift 暂存通过 NativeFileAccess 受控/有界读取，全部暂存附件共享快照额度，不再先无界读取再检查附件大小；读取后再次验证 generation，锁定后不能发布旧暂存。面板以“大附件会增加密码库体积和保存时间”提示影响，去除 16 MB 和 8 个附件的产品规则；描述符数量仍受已有模型 1024 资源界限。当前运行包络仍可能拒绝超预算文件，不承诺无限大小。
+- Rust 新测试证明 17 MiB 附件添加/编码/重开精确，原模型不变；已有整库超预算、预付内存、撤销及原子发布检查继续通过。新 verify_large_attachments.py 使用固定 seed 的 17 MiB 不可压缩合成文件，AES-AES 四种凭据均验证：33 MiB 输入拒绝且 revision 不变、一次字段/附件编辑、Native 显式导出、权限失败原库不变、lock_all 后加密恢复/保存；KeePass 引擎比较完整规范化模型/历史/二进制并重存，KeePassXC 对写出和独立重存库均导出精确 SHA-256 字节。结果 target/a04g-large-interop.log。
+- `python3 scripts/verify_foundation.py` 完整退出 0（target/a04g-foundation.log），含 Rust 各特性、vendor、workspace all-features clippy、Native/Swift 生命周期/权限/事务及互操作基础验证；新 Swift 大附件 harness 以 Swift 6 warnings-as-errors 编译通过。新 Python 验证脚本编译检查通过。Release 构建与 Mach-O/codesign 校验通过（target/a04g-desktop-build.log）；最终补充的读取后 generation 检查也经最终 Release 构建验证，见 target/a04g-desktop-final-build.log。
+- 实机在 a04g-ui 合成副本打开 forum 编辑器，文件面板仅显示影响提示，成功加入 a04g-large.bin（17825792 B），明确保存后返回列表/详情；KeePassXC 独立解锁并导出该文件，哈希与合成输入逐字节一致。此 GUI 切片不是完整 App Sandbox 授权或所有算法的大附件矩阵；基础四凭据与故障恢复由专用 harness 覆盖。源 b06r-visible-icon.kdbx SHA-256 不变，已运行副本正常退出，最终仅构建副本未启动；均已注销并移入废纸篓，正式应用未触碰。
+- interop-matrix 同步本轮大附件结果及 A-03f–l 的既有深树/标签/TOTP 索引，移除“尚未实现”旧描述，未把历史证据当成本轮重跑。A-04g 勾选；A-04 的真实 Sandbox、完整 F2 与发布门槛仍未通过。固定顶层进度 **28/37 完成、9/37 未完成**。
+
 ## 2026-10-29：Riverpod 附件草稿与逐 token 资源清理（B-07h）
 
 - DraftAttachmentsController 接管已有附件摘要、暂存附件和移除集合，状态列表/集合及 UI 兼容投影只读。类型化摘要只保留 name/bytes/token，未知 data 等键不会进入投影；附件字节继续由 Native/Rust 管理。载入、添加、删除及已保存确认按精确草稿实例准入，已 staged 草稿保留失败重试数据。

@@ -47,9 +47,6 @@ impl AttachmentExport for AttachmentFile<'_> {
         {
             return Err(StorageError::InvalidLocator);
         }
-        if bytes.len() > vault_application::attachments::MAX_ATTACHMENT_BYTES {
-            return Err(StorageError::ResourceLimit);
-        }
         let mut published = false;
         let mut attempted = false;
         let result = (|| -> io::Result<()> {

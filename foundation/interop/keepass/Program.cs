@@ -284,6 +284,21 @@ class Program
         }
     }
 
+    static void CompareLargeAttachment(string work, string mode, bool resaved)
+    {
+        var expected = Load(work, "input.kdbx", mode);
+        var actual = Load(work, resaved ? "independent-rust.kdbx" : "rust.kdbx", mode);
+        var entry = expected.RootGroup.Groups.Single(g => g.Name == "Nested 合成").Entries.GetAt(0);
+        var observed = actual.RootGroup.FindEntry(entry.Uuid, true);
+        if (observed == null || observed.History.UCount != entry.History.UCount + 1) throw new ManagementFailure(134);
+        entry.CreateBackup();
+        entry.Strings.Set(PwDefs.TitleField, new ProtectedString(false, "SYNTHETIC_LARGE_ATTACHMENT"));
+        entry.Binaries.Set("large.bin", new ProtectedBinary(true, File.ReadAllBytes(Path.Combine(work, "large-input.bin"))));
+        entry.LastModificationTime = observed.LastModificationTime;
+        if (entry.LastModificationTime < Stamp || entry.LastModificationTime > DateTime.UtcNow.AddMinutes(1)) throw new ManagementFailure(135);
+        if (!XNode.DeepEquals(Canonical(expected), Canonical(actual))) throw new ManagementFailure(136);
+    }
+
     static void CompareStandardFields(string work, string mode, string uuid = null)
     {
         var expected = Load(work, "input.kdbx", mode);
@@ -703,6 +718,8 @@ class Program
             }
             else if (args[0] == "compare-attachments") CompareAttachments(work, mode, int.Parse(args[4]), args.Length > 5 && args[5] == "resaved");
             else if (args[0] == "resave-attachments") { string file = args[4] == "1" ? "added.kdbx" : args[4] == "2" ? "removed.kdbx" : "restored.kdbx"; var database = Load(work, file, mode); SaveNew(database, Path.Combine(work, "independent-" + file)); }
+            else if (args[0] == "compare-large-attachment") CompareLargeAttachment(work, mode, args.Length > 4 && args[4] == "resaved");
+            else if (args[0] == "resave-large-attachment") SaveNew(Load(work, "rust.kdbx", mode), Path.Combine(work, "independent-rust.kdbx"));
             else if (args[0] == "compare-standard-fields") CompareStandardFields(work, mode, args.Length > 4 ? args[4] : null);
             else if (args[0] == "compare-removed-fields") CompareRemovedFields(work, mode, int.Parse(args[4]), args.Length > 5 && args[5] == "resaved");
             else if (args[0] == "resave-removed-fields") {

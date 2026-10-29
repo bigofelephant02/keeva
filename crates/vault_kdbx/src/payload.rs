@@ -6,7 +6,9 @@ use quick_xml::{
 use vault_domain::CoreError;
 
 pub(super) const MAX_PAYLOAD_BYTES: usize = 32 * 1024 * 1024;
-pub(super) const MAX_BINARY_BYTES: usize = 16 * 1024 * 1024;
+// Binaries share the authenticated payload envelope; this is not a separate
+// per-attachment policy and never replaces KDBX HistoryMaxSize.
+pub(super) const MAX_BINARY_BYTES: usize = MAX_PAYLOAD_BYTES;
 const MAX_BINARIES: usize = 1024;
 pub(super) const MAX_XML_BYTES: usize = 24 * 1024 * 1024;
 const MAX_DEPTH: usize = 256;

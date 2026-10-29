@@ -365,9 +365,6 @@ impl VaultDocument for KdbxDocument {
         let data = entry
             .attachment_data_by_name(name)
             .ok_or(CoreError::NotFound)?;
-        if data.get().len() > vault_application::attachments::MAX_ATTACHMENT_BYTES {
-            return Err(CoreError::ResourceLimit);
-        }
         Ok(data.get().as_slice())
     }
 
