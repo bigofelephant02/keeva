@@ -13,6 +13,7 @@ import 'application/window_navigation.dart';
 import 'application/window_session.dart';
 import 'application/draft_history.dart';
 import 'application/draft_lifecycle.dart';
+import 'application/draft_attachments.dart';
 import 'password_generator.dart';
 import 'history_dialog.dart';
 import 'attachments_dialog.dart';
@@ -41,6 +42,19 @@ import 'bridge/open_result.dart';
 import 'keelune_theme.dart';
 
 const coreChannel = MethodChannel('dev.keeplune/core');
+void discardNativeAttachmentTokens(Iterable<String> tokens) {
+  for (final token in tokens) {
+    unawaited(
+      coreChannel
+          .invokeMethod<void>('discardStagedAttachment', {'token': token})
+          .catchError((Object _) {}),
+    );
+  }
+}
+
+DraftAttachmentsController createDraftAttachmentsController() =>
+    DraftAttachmentsController(discard: discardNativeAttachmentTokens);
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
@@ -171,6 +185,7 @@ class VaultWindow extends StatelessWidget {
       windowSessionProvider.overrideWith(WindowSessionController.new),
       draftHistoryProvider.overrideWith(DraftHistoryController.new),
       draftLifecycleProvider.overrideWith(DraftLifecycleController.new),
+      draftAttachmentsProvider.overrideWith(createDraftAttachmentsController),
     ],
     child: _VaultWindowBody(
       onPreferencesChanged: onPreferencesChanged,
@@ -266,8 +281,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   TextEditingController? editorController, editorNameController;
   BuildContext? editorContext;
   List<EntryDraftField> workspaceFields = [];
-  List<Map<String, dynamic>> workspaceAttachments = [];
-  List<Map<String, dynamic>> workspaceAddedAttachments = [];
+  DraftAttachmentsController get draftAttachmentsController =>
+      ref.read(draftAttachmentsProvider.notifier);
+  DraftAttachments get draftAttachments => ref.read(draftAttachmentsProvider);
+  List<Map<String, dynamic>> get workspaceAttachments =>
+      List.unmodifiable(draftAttachments.existing.map((item) => item.toMap()));
+  List<Map<String, dynamic>> get workspaceAddedAttachments =>
+      List.unmodifiable(draftAttachments.added.map((item) => item.toMap()));
+  Set<String> get workspaceRemovedAttachments => draftAttachments.removed;
+
   DraftLifecycleController get draftLifecycleController =>
       ref.read(draftLifecycleProvider.notifier);
   DraftLifecycle get draftLifecycle =>
@@ -278,7 +300,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   bool get workspaceSaving => draftLifecycle.saving;
   bool get workspaceStaged => draftLifecycle.staged;
   bool get workspaceCreating => draftLifecycle.creating;
-  final Set<String> workspaceRemovedAttachments = {};
   List<String> selectedTags = [],
       selectedInheritedTags = [],
       workspaceTags = [],
@@ -620,9 +641,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       field.dispose();
     }
     workspaceFields = [];
-    workspaceAttachments = [];
-    workspaceAddedAttachments = [];
-    workspaceRemovedAttachments.clear();
     password.dispose();
     filter.dispose();
     searchFocus.dispose();
@@ -1941,9 +1959,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         );
         return;
       }
-      setState(() {
-        workspaceAddedAttachments.add(value);
-      });
+      final attachment = DraftAttachment.parse(value, staged: true);
+      if (attachment == null ||
+          !draftAttachmentsController.add(instance, attachment)) {
+        final rejectedToken = value['token'];
+        if (rejectedToken is String &&
+            !draftAttachments.added.any(
+              (item) => item.token == rejectedToken,
+            )) {
+          discardNativeAttachmentTokens([rejectedToken]);
+        }
+        if (attachment == null)
+          throw PlatformException(code: 'invalid', message: '无法读取附件信息，请重新选择文件');
+      }
     } on PlatformException catch (e) {
       if (mounted &&
           started == operation &&
@@ -1965,11 +1993,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           started != operation ||
           !draftLifecycleController.accepts(instance))
         return;
-      setState(() {
-        workspaceAddedAttachments.removeWhere(
-          (attachment) => attachment['token'] == attachmentToken,
-        );
-      });
+      draftAttachmentsController.remove(instance, attachmentToken);
     } on PlatformException catch (e) {
       if (mounted &&
           started == operation &&
@@ -2584,16 +2608,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       field.controller.clear();
     }
     workspaceFields = [];
-    if (workspaceAddedAttachments.isNotEmpty) {
-      unawaited(
-        coreChannel
-            .invokeMethod<void>('discardStagedAttachments')
-            .catchError((Object _) {}),
-      );
-    }
-    workspaceAddedAttachments = [];
-    workspaceAttachments = [];
-    workspaceRemovedAttachments.clear();
+    draftAttachmentsController.clear();
     workspaceTemplate = EntryTemplate.login;
     workspaceGroup = null;
     workspaceInitialGroup = null;
@@ -2628,9 +2643,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     setState(() {
       editing = true;
       workspaceError = null;
-      workspaceAttachments = [];
-      workspaceAddedAttachments = [];
-      workspaceRemovedAttachments.clear();
+      draftAttachmentsController.begin(instance);
     });
     final loaded = <EntryDraftField>[];
     try {
@@ -2673,10 +2686,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           ? null
           : jsonDecode(attachmentRaw) as Map<String, dynamic>;
       setState(() {
-        workspaceAttachments =
-            (attachmentData?['attachments'] as List?)
-                ?.cast<Map<String, dynamic>>() ??
-            const [];
+        final existing = <DraftAttachment>[];
+        for (final item
+            in (attachmentData?['attachments'] as List? ?? const [])) {
+          final attachment = DraftAttachment.parse(
+            Map<String, dynamic>.from(item as Map),
+          );
+          if (attachment == null)
+            throw PlatformException(code: 'invalid', message: '无法读取附件列表，请重试');
+          existing.add(attachment);
+        }
+        draftAttachmentsController.load(instance, existing);
         workspaceFields = loaded;
         workspaceGroup = selectedEntryGroup;
         workspaceInitialGroup = selectedEntryGroup;
@@ -2716,7 +2736,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       await authorize();
       if (!mounted || started != operation || !authorized) return;
     }
-    draftLifecycleController.begin(creating: true);
+    final instance = draftLifecycleController.begin(creating: true);
+    draftAttachmentsController.begin(instance);
     setState(() {
       workspaceTemplate = EntryTemplate.login;
       workspaceFields = workspaceTemplate.fields
@@ -3292,7 +3313,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       }
       final created = workspaceCreating;
       setState(() {
-        workspaceAddedAttachments.clear();
+        draftAttachmentsController.saved(instance);
         retireWorkspace();
         editing = false;
         dirty = false;
@@ -5691,6 +5712,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     ref.watch(windowSessionProvider);
     final draftHistory = ref.watch(draftHistoryProvider);
     ref.watch(draftLifecycleProvider);
+    ref.watch(draftAttachmentsProvider);
     final draftSaveAvailable =
         workspaceOpen && commands.isEnabled(AppCommand.save);
     final interfaceState =
@@ -6017,15 +6039,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                         removeWorkspaceAttachment,
                                     removedAttachments:
                                         workspaceRemovedAttachments,
-                                    onToggleAttachmentRemoval: (name) {
-                                      setState(() {
-                                        if (!workspaceRemovedAttachments.remove(
-                                          name,
-                                        )) {
-                                          workspaceRemovedAttachments.add(name);
-                                        }
-                                      });
-                                    },
+                                    onToggleAttachmentRemoval: (name) =>
+                                        draftAttachmentsController
+                                            .toggleRemoval(
+                                              workspaceInstance,
+                                              name,
+                                            ),
                                     tags: workspaceTags,
                                     onTagsChanged: setWorkspaceTags,
                                   );

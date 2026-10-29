@@ -54,6 +54,7 @@
 - [x] **A-04a** 复验正式 Native/Swift 合成字段编辑与安全保存：24 组算法/凭据组合、KeePassXC 与独立 KeePass 引擎重开、编辑候选与恢复封套各 48 个故障点。真实 App Sandbox/GUI 与完整 F2 放行仍缺。证据：`progress.md` 最新记录。
 - [x] **A-04e** 真实 ENOSPC 纠证：旧脚本的正式保存实际位于卷外临时目录，errno 28 来自随后写入验证输出文件；该旧结论已撤销。修正后在 40 MB APFS sparse image 内的正式 authorized-directory 事务直接修改 16 MB 附件合成库，卷满时存储层观测 errno 28，源库 SHA-256 不变；失败留下 `.keeplune-transaction.new`，释放空间后显式 `recover` 返回 `Aborted` 并清理候选，源库仍不变。证据：`verify_enospc.py`。限制：本地 APFS，非 App Sandbox。
 - [x] **A-04f** Sandbox 签名诊断：`check_sandbox_signing.py` 检查 app-sandbox entitlement、签名 Authority/Team、嵌入 provisioning profile；当前 harness 为 Apple Development、无 profile，`sandbox_enforceable=false`。解释 ad-hoc/开发证书下授权前仍可写的实验现象，避免把假拒绝当通过。
+- [ ] **A-04g** 规格 §4.5 附件资源准入整改：2026-10-29 B-07h 实机发现 CoreBridge.swift 两条附件入口仍有固定 16 MiB 拒绝和面板文案；核对 Rust/Native 全链预算，取消把任意单附件硬限当产品规则的路径，提供真实资源准入及大文件影响提示，并验证超过 16 MiB 的合成附件往返/失败保留。此为原规格遗漏实现，归现有 A-04/G-01，不新增顶层项。
 - [ ] **A-04** 完成 KDBX 4.1 写入准入、F2 独立客户端互操作和故障恢复门槛；未达到前不增加真实用户库覆盖写入路径。涵盖权限、空间不足、崩溃/掉电模拟与未知元数据。真实本地 ENOSPC 与签名诊断已覆盖；真实 App Sandbox 授权、F2 独立客户端故障恢复与最终清理仍缺。
 - [x] **A-05a** 类型化只读 HostState 切片：新增 `BridgeHostState`/`BridgeHostSession`，严格校验 generation/sessions/handle/epoch/unlocked，`synchronize` 用它判断会话是否仍解锁；畸形投影拒绝。仍走 MethodChannel，不是 FRB。证据：`bridge/host_state.dart`、`host_state_test.dart`。
 - [x] **A-05b** 类型化解锁/编辑态：`BridgeUnlockState` 严格校验 handle/epoch/editable/selection，`BridgeEditingState` 校验 dirty/authorized；解锁与 refreshEditingState 使用解析结果，畸形结果拒绝。仍走 MethodChannel，不是 FRB。证据：`bridge/editing_state.dart`、`host_state_test.dart`、`editing_state_test.dart`。
@@ -118,6 +119,7 @@
 - [x] **B-07e** 单条目与批量动作分发：编辑、收藏、附件、历史、移动、回收/恢复/永久删除及批量移动/复制/标签/收藏/回收经同一 ActionRegistry；详情按钮与右键菜单共用资格判断，回收站/当前有效批选状态统一检查。Widget 右键测试实际执行批量收藏及未选中条目单独收藏；静态分析/全套测试与实机切片见 progress。参数化分组/字段动作和草稿整体迁移尚缺，B-07 不勾选。
 - [x] **B-07f** Riverpod 草稿历史迁移：不可变字段/分组/模板/标签快照、60 份撤销/重做栈及输入合并定时器迁入独立窗口 provider，移除窗口中的旧列表/计时器；新输入立即清除重做分支，清空/销毁取消待处理记录。261 项测试、Release 构建及实机编辑→撤销→重做→保存后 KeePassXC 独立重开通过；当前表单/附件暂存与生命周期状态尚未整体迁移。
 - [x] **B-07g** Riverpod 草稿生命周期：以阶段模型替代窗口中的 open/loading/saving/staged/creating 布尔状态与实例计数，加载/保存/模板确认/分组确认/附件移除按草稿代次撤销。修复同会话关闭再打开编辑器时旧字段读取覆盖新草稿的竞态；回归先失败后通过，265 项 Flutter 测试通过，Release 与实机切片见 progress。当前表单/附件状态和参数化动作仍待迁移。
+- [x] **B-07h** Riverpod 附件草稿：已有附件元数据、暂存 token 和移除集合迁入只读类型化 provider，按草稿实例拒绝旧结果；取消/卸载只释放本草稿持有的 token，成功保存后解除持有，不接收附件字节。269 项 Flutter 测试通过；Release/实机添加后取消切片见 progress。当前字段表单与参数化动作仍待迁移。
 - [ ] **B-07** 用 Riverpod 管理会话/导航/草稿状态和 ActionRegistry，替换 `main.dart` 集中编排；分别验证菜单、Toolbar、快捷键触发同一动作。
 
 ### C — 单条目闭环

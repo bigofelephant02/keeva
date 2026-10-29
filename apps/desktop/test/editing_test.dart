@@ -5310,6 +5310,27 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('window unmount releases only its owned staged attachments', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..attachmentItems.clear();
+    await prepare(tester, core);
+    core.stagedAttachmentTokens.add('unrelated-token');
+    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const Key('workspace-add-attachment')),
+    );
+    await tester.tap(find.byKey(const Key('workspace-add-attachment')));
+    await tester.pumpAndSettle();
+    expect(core.stagedAttachmentTokens, ['unrelated-token', 'staged-token']);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    expect(core.stagedAttachmentTokens, ['unrelated-token']);
+    expect(core.saves, 0);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('late attachment selection cannot enter a reopened workspace', (
     tester,
   ) async {

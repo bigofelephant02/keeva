@@ -2,6 +2,15 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-29：Riverpod 附件草稿与逐 token 资源清理（B-07h）
+
+- DraftAttachmentsController 接管已有附件摘要、暂存附件和移除集合，状态列表/集合及 UI 兼容投影只读。类型化摘要只保留 name/bytes/token，未知 data 等键不会进入投影；附件字节继续由 Native/Rust 管理。载入、添加、删除及已保存确认按精确草稿实例准入，已 staged 草稿保留失败重试数据。
+- 取消/关闭/销毁改为释放本草稿持有的具体 token，避免全量 discard 波及其他暂存；保存成功解除已消费 token 的持有关系。首轮验证发现 State.dispose 不能读取 WidgetRef，已改为 provider 的 onDispose 清理独立资源持有集合，窗口销毁不再读取/写入 provider。元数据状态与资源持有关系分别负责显示/清理，不新增业务状态源。
+- Flutter 静态分析无问题、完整 269 项测试通过（/tmp/keeplune-b07h-analyze.log、/tmp/keeplune-b07h-tests-final.log）；新增不可变/丢弃字节键、保存失败保留与成功确认、旧实例拒绝及 UI 卸载仅释放 owned token（无关 token 保留）。既有原子附件编辑/创建、失败重试不重复提交、迟到文件选择、取消保留原库等回归通过。
+- 隔离 Release 构建、Mach-O 与 codesign 校验通过（target/b07h-attachments-build.log）。实机打开合成 forum，系统面板选择 b07h-owned.txt 后显示 44 B 草稿 chip；取消要求确认，放弃后回详情，再次编辑只剩原 synthetic.bin，没有新 chip。原合成 KDBX SHA-256 不变；此 UI 证据不单独证明 Native token 清理，精确清理由 Widget mock 与 provider 测试验证。应用正常退出、pgrep 确认、注销并移入废纸篓，正式应用未触碰。
+- **新发现的旧需求缺口**：CoreBridge.swift stageAttachment/addAttachment 的面板和读取逻辑仍写死单附件 16 MiB，与规格 §4.5 不符；已明确列为未完成 A-04g，归原有 A-04/G-01 验收，不能把本轮小文件试验视为大文件要求通过。下一步优先核对全链预算并整改，不只是隐藏文案。
+- B-07h 勾选，当前字段表单、参数化动作与业务编排尚未完成，B-07 保持未完成。固定顶层进度 **28/37 完成、9/37 未完成**，分母未变。
+
 ## 2026-10-29：草稿阶段模型与同会话迟到读取撤销（B-07g）
 
 - 新增独立窗口作用域 DraftLifecycleController，以 closed/loading/editing/saving/stagedSaving/staged 阶段管理草稿，替代 main.dart 的五个可变状态布尔值及实例计数；staged 表示 Rust 已接受候选而非磁盘完成。每次打开和关闭都推进实例代次，phase 校验拒绝 loading/closed 保存和重复提交；写盘失败保留 staged 状态，重试不会重新创建/编辑候选。
