@@ -15,6 +15,7 @@ import 'application/draft_history.dart';
 import 'application/draft_form.dart';
 import 'application/draft_submission.dart';
 import 'application/draft_save.dart';
+import 'application/mutation_save.dart';
 import 'application/batch_mutation.dart';
 import 'application/draft_lifecycle.dart';
 import 'application/draft_attachments.dart';
@@ -4146,45 +4147,52 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 dialogError = null;
               });
               try {
-                if (!staged) {
-                  final state = await coreChannel
-                      .invokeMapMethod<String, dynamic>('mutate', {
+                final result = await const MutationSaveCoordinator().run(
+                  staged: staged,
+                  method: 'mutate',
+                  arguments: {
+                    'mutation': jsonEncode({
+                      'kind': group == null ? 'create_group' : 'rename_group',
+                      if (group == null) 'parent': parentID,
+                      if (group != null) 'id': group['id'],
+                      'name': controller.text,
+                      if (group != null)
+                        'tags': tagsController.text
+                            .split(RegExp(r'[,，]'))
+                            .map((value) => value.trim())
+                            .where((value) => value.isNotEmpty)
+                            .toSet()
+                            .toList(),
+                    }),
+                  },
+                  isCurrent: () =>
+                      mounted && started == operation && dialog.mounted,
+                  invoke: (method, arguments) =>
+                      coreChannel.invokeMapMethod<String, dynamic>(method, {
                         ...current!,
-                        'mutation': jsonEncode({
-                          'kind': group == null
-                              ? 'create_group'
-                              : 'rename_group',
-                          if (group == null) 'parent': parentID,
-                          if (group != null) 'id': group['id'],
-                          'name': controller.text,
-                          if (group != null)
-                            'tags': tagsController.text
-                                .split(RegExp(r'[,，]'))
-                                .map((value) => value.trim())
-                                .where((value) => value.isNotEmpty)
-                                .toSet()
-                                .toList(),
-                        }),
-                      });
-                  if (!mounted || started != operation || !dialog.mounted)
+                        ...arguments,
+                      }),
+                  onStaged: (candidateDirty) {
+                    setState(() => dirty = candidateDirty);
+                    staged = true;
+                  },
+                );
+                if (!mounted || started != operation || !dialog.mounted) return;
+                switch (result) {
+                  case MutationSaveResult.revoked:
                     return;
-                  if (state == null) {
+                  case MutationSaveResult.editUnconfirmed:
                     throw PlatformException(
                       code: 'edit_pending',
                       message: '尚未确认修改，请重试',
                     );
-                  }
-                  setState(() => dirty = state['dirty'] == true);
-                  staged = true;
-                }
-                final saved = await coreChannel
-                    .invokeMapMethod<String, dynamic>('save', current);
-                if (!mounted || started != operation || !dialog.mounted) return;
-                if (saved?['dirty'] != false) {
-                  throw PlatformException(
-                    code: 'save_pending',
-                    message: '尚未确认写入磁盘，请重试保存',
-                  );
+                  case MutationSaveResult.saveUnconfirmed:
+                    throw PlatformException(
+                      code: 'save_pending',
+                      message: '尚未确认写入磁盘，请重试保存',
+                    );
+                  case MutationSaveResult.saved:
+                    break;
                 }
                 setState(() {
                   dirty = false;

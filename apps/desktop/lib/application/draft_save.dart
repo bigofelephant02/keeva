@@ -1,4 +1,5 @@
 import 'draft_submission.dart';
+import 'mutation_save.dart';
 
 enum DraftSaveResult {
   saved,
@@ -8,10 +9,7 @@ enum DraftSaveResult {
   saveUnconfirmed,
 }
 
-typedef DraftTransport = Future<Map<String, dynamic>?> Function(
-  String method,
-  Map<String, dynamic> arguments,
-);
+typedef DraftTransport = MutationTransport;
 
 /// Coordinates one submission; the window supplies its current session fence.
 /// A staged retry only writes the already accepted candidate to disk.
@@ -36,17 +34,22 @@ class DraftSaveCoordinator {
         if (!isCurrent()) return DraftSaveResult.revoked;
         if (!valid) return DraftSaveResult.invalidTotp;
       }
-      final mutation = submission.mutation;
-      final result = await invoke(mutation.method, mutation.arguments);
-      if (!isCurrent()) return DraftSaveResult.revoked;
-      if (result == null) return DraftSaveResult.editUnconfirmed;
-      onStaged(result['dirty'] == true);
     }
+    final mutation = submission.mutation;
+    final result = await const MutationSaveCoordinator().run(
+      staged: staged,
+      method: mutation.method,
+      arguments: mutation.arguments,
+      isCurrent: isCurrent,
+      invoke: invoke,
+      onStaged: onStaged,
+    );
     if (!isCurrent()) return DraftSaveResult.revoked;
-    final saved = await invoke('save', const {});
-    if (!isCurrent()) return DraftSaveResult.revoked;
-    return saved?['dirty'] == false
-        ? DraftSaveResult.saved
-        : DraftSaveResult.saveUnconfirmed;
+    return switch (result) {
+      MutationSaveResult.saved => DraftSaveResult.saved,
+      MutationSaveResult.revoked => DraftSaveResult.revoked,
+      MutationSaveResult.editUnconfirmed => DraftSaveResult.editUnconfirmed,
+      MutationSaveResult.saveUnconfirmed => DraftSaveResult.saveUnconfirmed,
+    };
   }
 }

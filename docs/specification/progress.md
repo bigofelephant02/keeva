@@ -2,6 +2,13 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-29：条目/分组共用暂存写盘协调（续 B-07o）
+
+- application/MutationSaveCoordinator 统一候选确认、staged 重试和 dirty=false 写盘确认，调用前后与 onStaged 后检查撤销资格；不依赖 Flutter 或平台异常。条目 DraftSaveCoordinator 保留 TOTP 前置验证并委托该协调器；委托 await 返回再次检查撤销，窗口续执行检查仍保留。分组新建/重命名也委托该协调器，原 conflict=true/对话框关闭/resolveSaveConflict 交互保持在窗口。
+- 分组请求在调用时编码名称/标签，未确认 mutation 不进入写盘，staged 重试跳过 mutation。原状态更新与安全清空 controller 生命周期保持不变。Rust 仍执行最终事务与 epoch/revision 校验。
+- 最终静态分析无问题、全套 Flutter **287 项通过**（/tmp/keeplune-shared-save-analyze-final.log、/tmp/keeplune-shared-save-tests-final.log），包括共享逻辑的三等待点撤销、暂存重试、分组空响应/失败重试/冲突，以及条目附件/TOTP/锁定回归。隔离 Release 构建、strict/deep 签名和 macOS 12.0 minimum 检查通过（target/b07-shared-save-build.log）。未启动该隔离应用，确认无进程后注销并移入废纸篓，正式应用未触碰。
+- 构建不能代替实际窗口交互/VoiceOver 复核；其他对话框/命令编排及 B-07 整体复核仍缺。更新既有 B-07o 证据，不新增顶层项；**28/37 完成、9/37 未完成**。
+
 ## 2026-10-29：分组编辑表单组件与未确认响应保护（B-07o）
 
 - 新 GroupEditorDialog 仅负责新建/重命名分组的名称、标签、按钮及错误状态展示，沿用现有主题、440 宽约束、输入安全设置、字段 key 和保存/重试文案。controller 和 route 生命周期仍由窗口持有，锁定时既有清空/关闭路径保留；错误文字增加 liveRegion 语义，未宣称真实 VoiceOver 已验收。
