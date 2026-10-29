@@ -81,33 +81,33 @@ pub unsafe extern "C" fn kl_copy_prepare(
         let result = (|| {
             let plan = host.prepare_upgrade_copy(token).map_err(Status::from)?;
             fence.check().map_err(|_| Status::StaleEpoch)?;
-            let owners = hosts().lock().map_err(|_| Status::Internal)?;
-            if !owners.get(&owner).is_some_and(|h| Arc::ptr_eq(h, &host)) {
-                return Err(Status::InvalidHandle);
-            }
-            let mut copies = COPIES.lock().map_err(|_| Status::Internal)?;
-            if copies.len() >= 16 {
-                return Err(Status::ResourceLimit);
-            }
-            // All callbacks have completed. Check lifecycle immediately before
-            // registration; subsequent lock/close also invalidates every fence.
-            host.upgrade_copy_candidate(&plan).map_err(Status::from)?;
-            let handle = allocate_handle().map_err(Status::from)?;
-            copies.insert(
-                handle,
-                Arc::new(CopyContext {
-                    owner,
-                    host: host.clone(),
-                    token,
-                    plan,
-                    destination,
-                    io: Mutex::new(()),
-                }),
-            );
-            unsafe {
-                out.write(handle);
-            }
-            Ok(())
+            hosts()
+                .with_current(owner, &host, || {
+                    let mut copies = COPIES.lock().map_err(|_| Status::Internal)?;
+                    if copies.len() >= 16 {
+                        return Err(Status::ResourceLimit);
+                    }
+                    // All callbacks have completed. Check lifecycle immediately before
+                    // registration; subsequent lock/close also invalidates every fence.
+                    host.upgrade_copy_candidate(&plan).map_err(Status::from)?;
+                    let handle = allocate_handle().map_err(Status::from)?;
+                    copies.insert(
+                        handle,
+                        Arc::new(CopyContext {
+                            owner,
+                            host: host.clone(),
+                            token,
+                            plan,
+                            destination,
+                            io: Mutex::new(()),
+                        }),
+                    );
+                    unsafe {
+                        out.write(handle);
+                    }
+                    Ok(())
+                })
+                .map_err(Status::from)?
         })();
         if result.is_err() {
             let _ = host.close(token.handle);

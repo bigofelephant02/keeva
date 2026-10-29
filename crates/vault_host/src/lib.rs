@@ -1,5 +1,4 @@
-//! Shared host registry, intended to become the single owner used by both the
-//! Native C ABI and the FRB bridge. Not wired yet.
+//! Shared host registry used by both the Native C ABI and the FRB bridge.
 use std::{
     collections::BTreeMap,
     sync::{Arc, Mutex},
@@ -42,6 +41,26 @@ impl HostRegistry {
             .ok_or(CoreError::InvalidHandle)
     }
 
+    /// Serialize owner validation and handle registration against removal.
+    /// The synchronous callback must not re-enter this registry.
+    pub fn with_current<T>(
+        &self,
+        handle: u64,
+        expected: &Arc<CoreHost>,
+        action: impl FnOnce() -> T,
+    ) -> Result<T, CoreError> {
+        let hosts = self.hosts.lock().map_err(|_| CoreError::Internal)?;
+        if !hosts
+            .get(&handle)
+            .is_some_and(|host| Arc::ptr_eq(host, expected))
+        {
+            return Err(CoreError::InvalidHandle);
+        }
+        let result = action();
+        drop(hosts);
+        Ok(result)
+    }
+
     pub fn remove(&self, handle: u64) -> Result<Arc<CoreHost>, CoreError> {
         self.hosts
             .lock()
@@ -70,6 +89,71 @@ impl HostRegistry {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn owner_registration_is_serialized_with_removal() {
+        use std::{
+            sync::{Barrier, mpsc},
+            thread,
+            time::Duration,
+        };
+        let registry = Arc::new(HostRegistry::default());
+        let owner = registry.create().unwrap();
+        let host = registry.get(owner).unwrap();
+        let entered = Arc::new(Barrier::new(2));
+        let release = Arc::new(Barrier::new(2));
+        let registering = {
+            let registry = registry.clone();
+            let entered = entered.clone();
+            let release = release.clone();
+            thread::spawn(move || {
+                registry
+                    .with_current(owner, &host, || {
+                        entered.wait();
+                        release.wait();
+                        17
+                    })
+                    .unwrap()
+            })
+        };
+        entered.wait();
+        let (started_tx, started_rx) = mpsc::channel();
+        let (done_tx, done_rx) = mpsc::channel();
+        let removing = {
+            let registry = registry.clone();
+            thread::spawn(move || {
+                started_tx.send(()).unwrap();
+                registry.remove(owner).unwrap();
+                done_tx.send(()).unwrap();
+            })
+        };
+        started_rx.recv().unwrap();
+        assert!(done_rx.recv_timeout(Duration::from_millis(100)).is_err());
+        release.wait();
+        assert_eq!(registering.join().unwrap(), 17);
+        done_rx.recv_timeout(Duration::from_secs(2)).unwrap();
+        removing.join().unwrap();
+        assert!(registry.get(owner).is_err());
+    }
+
+    #[test]
+    fn registration_rejects_wrong_identity_and_removed_owner() {
+        let registry = HostRegistry::default();
+        let first = registry.create().unwrap();
+        let second = registry.create().unwrap();
+        let host = registry.get(first).unwrap();
+        let other = registry.get(second).unwrap();
+        assert!(matches!(
+            registry.with_current(first, &other, || panic!("wrong owner registered")),
+            Err(CoreError::InvalidHandle)
+        ));
+        registry.remove(first).unwrap();
+        assert!(matches!(
+            registry.with_current(first, &host, || panic!("removed owner registered")),
+            Err(CoreError::InvalidHandle)
+        ));
+        registry.remove(second).unwrap();
+    }
 
     #[test]
     fn registry_owns_handles_and_drains_on_shutdown() {

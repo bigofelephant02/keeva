@@ -2,6 +2,13 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-30：copy owner 原子登记前置修复（A-05s）
+
+- 提交审查发现工作树先前保留了 copy.rs 未提交补丁：HEAD 仍调用已不再存在的 hosts().lock()，该补丁用 get 修复编译但释放了 owner 表锁，可能在 owner remove/清理后再次插入 copy 候选。审查后替换为 HostRegistry.with_current：在同一 registry 锁内核对 Arc 身份并完成 COPIES 注册；remove/drain 只能在登记结束后继续。所有 I/O/作用域回调在锁外完成，锁内仅做既有 host 生命周期/预算检查与登记。
+- 新增 registry 并发移除等待、错误身份、已移除 owner 测试，共三项通过（target/host-registration-tests.log）；Native local-product/copy-product、workspace all-features clippy -D warnings 及 Swift copy/事务/生命周期 harness 随 Foundation 全量复验退出 0（target/a05-typed-queries-foundation-final.log）。该全量基于当前工作树，含随后单独提交的类型化查询迁移；本前置改动仅使用既有 CoreHost/registry 类型，不依赖新查询 API。
+- 修复沿用原 C ABI 的 owner/句柄/撤销合同，未修改 header、错误码或布局，未增加真实库覆盖路径。HostRegistry 源头“尚未接入”旧注释同步为当前 Native/FRB 共享状态。此项是审查后独立完成的前置修复，不将未提交补丁默默算进查询功能。
+- A-05 整体仍未验收；固定顶层 **28/37 完成、9/37 未完成**。
+
 ## 2026-10-30：默认列表移除 FRB 异常回退（A-05q）
 
 - 默认全库、无筛选分页必须走会话绑定的 entryPage；传输异常或无效类型化投影不再进入旧 MethodChannel page，显示可操作错误。强类型 BridgeReadError 仍映射原用户提示；会话/请求/epoch 检查保留。失败时统一清空 entries、total、offset、批选集合与锚点，避免空列表仍显示旧总数或旧批选。

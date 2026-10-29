@@ -73,6 +73,7 @@
 - [x] **A-05o** HostState 同步移除 MethodChannel 异常回退，稳定枚举区分锁定类与连接类错误并清理旧 UI 会话；测试专用 FRB 合成适配器支持错误/快照回归，无产品测试开关。旧代码双读回归失败、修复后一次读取，290 项 Flutter 测试及隔离 Release/实际轮询通过，见 progress。其他查询回退、旧 API/写命令迁移仍缺，A-05 不勾选。
 - [x] **A-05p** FRB 启动门控：初始化及协议检查成功后才挂载密码库界面，失败显示重试状态，清理失败初始化后可再试，内部异常不进入产品文案。等待/重试/卸载/深色提示测试与最终构建/实机启动见 progress；其他查询/命令迁移仍缺，A-05 不勾选。
 - [x] **A-05q** 默认全库列表禁止 FRB 传输/投影异常回退旧 page，失败同时清空总数/页码/批选；测试专用 API 直接返回类型化分页，传输/锁定故障验证一次读取，旧代码双读先失败后通过。最终测试及实机结果见 progress；搜索/分组/标签/收藏最近等查询和写命令仍需迁移，A-05 不勾选。
+- [x] **A-05s** copy_prepare 的共享 HostRegistry 原子登记：owner 身份核对与 COPIES 插入期间保持 registry 锁，与 owner remove/drain 串行；修复旧 Mutex API 编译断点并替换既有仅 get 补丁。Registry 三项及 Foundation 全量复验通过，见 progress；不改变 C ABI 布局或增加覆盖写入路径。
 - [ ] **A-05** 完成规格指定的类型化 FRB 合同：把 HostState 及至少一个会话绑定的真实业务命令改为强类型请求/结果/错误，验证 lock/shutdown 后在途结果撤销；业务状态仍由同一个 Rust HostRegistry 持有。HostState 与默认列表查询已有结构化 FRB 响应和稳定只读错误枚举，列表查询的 Rust 在途 lock/shutdown 撤销已验证；HostState 异常回退已移除；旧 JSON API 及尚未迁移的 MethodChannel 查询/写入命令仍待清理。差距见 [frb-gap.md](frb-gap.md)。
 
 ### B — macOS 原生窗口与 Flutter Shell
