@@ -3,6 +3,31 @@ import 'package:keeplune/application/action_registry.dart';
 
 void main() {
   test(
+    'group commands enforce root recycle-bin and recycled-target boundaries',
+    () {
+      for (final operation in GroupOperation.values) {
+        final request = GroupOperationRequest('synthetic', operation);
+        expect(
+          request.allowsTarget(root: true, recycleBin: false, recycled: false),
+          isFalse,
+        );
+        expect(
+          request.allowsTarget(root: false, recycleBin: true, recycled: true),
+          operation == GroupOperation.emptyRecycleBin,
+        );
+        expect(
+          request.allowsTarget(root: false, recycleBin: false, recycled: false),
+          {GroupOperation.move, GroupOperation.trash}.contains(operation),
+        );
+        expect(
+          request.allowsTarget(root: false, recycleBin: false, recycled: true),
+          {GroupOperation.restore, GroupOperation.delete}.contains(operation),
+        );
+      }
+    },
+  );
+
+  test(
     'argument availability is checked again when a menu action executes',
     () async {
       final registry = ActionRegistry({});

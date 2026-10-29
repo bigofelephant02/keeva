@@ -54,6 +54,32 @@ class GroupEditorRequest {
 
 const groupEditorCommand = ArgumentCommand<GroupEditorRequest>('groupEditor');
 
+enum GroupOperation { move, trash, restore, delete, emptyRecycleBin }
+
+class GroupOperationRequest {
+  const GroupOperationRequest(this.id, this.operation);
+  final String id;
+  final GroupOperation operation;
+
+  bool allowsTarget({
+    required bool root,
+    required bool recycleBin,
+    required bool recycled,
+  }) {
+    if (operation == GroupOperation.emptyRecycleBin) return recycleBin;
+    if (root || recycleBin) return false;
+    return switch (operation) {
+      GroupOperation.move || GroupOperation.trash => !recycled,
+      GroupOperation.restore || GroupOperation.delete => recycled,
+      GroupOperation.emptyRecycleBin => false,
+    };
+  }
+}
+
+const groupOperationCommand = ArgumentCommand<GroupOperationRequest>(
+  'groupOperation',
+);
+
 class ActionRegistry {
   ActionRegistry(this.bindings);
   final Map<AppCommand, CommandBinding> bindings;
