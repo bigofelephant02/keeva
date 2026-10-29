@@ -2,6 +2,12 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-29：真实 ENOSPC 证据纠正与恢复（A-04e）
+
+- 审核 `edit_synthetic_fixture` 发现旧版 `verify_enospc.py` 将正式 authorized-directory 保存放在卷外 `FixtureWorkspace`；空间耗尽时失败的是之后的 `rust-edited.kdbx` 验证输出，之前“正式保存路径已通过 ENOSPC”的结论无效，已从清单与阻碍文档撤销。
+- 内部合成探针新增 `--authorized-enospc`：直接在满载 APFS 卷中的 `input.kdbx` 上执行正式 authorized-directory 保存，存储 fence 仅输出错误码，不输出数据库内容。脚本确认 errno 28、源库 SHA-256 不变；失败候选为 `.keeplune-transaction.new`。释放填充文件后，`--authorized-recover-enospc` 返回 `Aborted`，候选清除，只剩事务锁文件，源库仍与原哈希一致。限制仍是本地 APFS，不是 App Sandbox。
+- `KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml' python3 scripts/verify_enospc.py` 通过；`python3 scripts/verify_foundation.py` 全量通过，日志 `target/a04-enospc-foundation.log`。仅内部合成探针与验证脚本改变，正式产品存储实现未变。
+
 ## 2026-10-29：单页条目列表收敛（B-06z）
 
 - PRD 要求三栏列表保持平整、减少不必要的常驻命令。此前仅 2 条合成条目时底部仍显示两个禁用翻页箭头；现在单页只显示“2 个条目”，多页仍保留上一页/下一页。Widget 用 1 条和 101 条合成数据分别核对单页隐藏与第二页返回。

@@ -46,28 +46,40 @@ def main():
                     except OSError:
                         break
             result = run(["target/release/examples/edit_synthetic_fixture",
-                          str(work), "password", "--authorized-directory"])
+                          str(work), "password", "--authorized-enospc"])
             after = hashlib.sha256(source.read_bytes()).hexdigest()
             if result.returncode == 0:
                 raise RuntimeError("save unexpectedly succeeded with no free space")
             text = (result.stderr + result.stdout).decode(errors="replace")
-            if "No space left on device" not in text and "ENOSPC" not in text:
-                raise RuntimeError("save failed for an unexpected reason: " + text[-2000:])
+            if "synthetic_storage_errno=28" not in text:
+                raise RuntimeError("save failed without observed ENOSPC in the authorized storage path: " + text[-2000:])
             if before != after:
                 raise RuntimeError("source database changed during ENOSPC failure")
             leftovers = sorted(
                 path.name for path in work.iterdir() if path.name not in {".keeplune-interop-fixture", "input.kdbx"}
             )
-            if any(name.endswith(".tmp") or ".tmp." in name for name in leftovers):
-                raise RuntimeError("temporary save file left after ENOSPC: " + repr(leftovers))
+            filler.unlink()
+            recovered = run(["target/release/examples/edit_synthetic_fixture",
+                             str(work), "password", "--authorized-recover-enospc"])
+            if recovered.returncode:
+                raise RuntimeError("disk-full recovery failed: " + recovered.stderr.decode(errors="replace")[-2000:])
+            if hashlib.sha256(source.read_bytes()).hexdigest() != before:
+                raise RuntimeError("source database changed during disk-full recovery")
+            after_recovery = sorted(
+                path.name for path in work.iterdir() if path.name not in {".keeplune-interop-fixture", "input.kdbx"}
+            )
+            if any(name != ".keeplune-transaction.lock" for name in after_recovery):
+                raise RuntimeError("transaction candidate left after explicit recovery: " + repr(after_recovery))
             print(json.dumps({
                 "synthetic_only": True,
                 "filesystem": "APFS sparse image",
                 "enospc_observed": True,
                 "save_error": "No space left on device",
                 "source_unchanged": True,
-                "leftover_files": leftovers,
-                "limits": ["local APFS volume, not App Sandbox", "output candidate may remain zero bytes"],
+                "pre_recovery_files": leftovers,
+                "post_recovery_files": after_recovery,
+                "recovery": "Aborted",
+                "limits": ["local APFS volume, not App Sandbox"],
             }))
         finally:
             if volume and volume.exists():

@@ -35,7 +35,7 @@ osascript -e 'tell application "VoiceOver" to get content of last phrase'
 
 ## 3. 真实 ENOSPC 与外部写入时序
 
-本地 APFS 空间耗尽已由 `scripts/verify_enospc.py` 覆盖：16 MB 附件库填满 40 MB 卷后正式保存返回 ENOSPC，源库不变。仍缺真实 App Sandbox 下的空间耗尽、观察/提交之间的精确竞态与失败候选清理核对。
+本地 APFS 空间耗尽已由修正后的 `scripts/verify_enospc.py` 覆盖：16 MB 附件库填满 40 MB 卷后，正式 authorized-directory 事务在该卷内观测 errno 28，源库不变；释放空间并显式恢复后候选清理、源库仍不变。旧脚本曾把正式保存放在卷外，只测到验证输出文件的失败，不能作为旧版证据。仍缺真实 App Sandbox 下的空间耗尽及观察/提交之间的精确竞态。
 
 ## 4. KeePassXC 来源的 4.1 KDF/凭据矩阵
 

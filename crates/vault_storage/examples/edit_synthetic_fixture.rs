@@ -32,6 +32,11 @@ mod unix {
                 .save_publication(self.ticket, || mutation.execute())
                 .map_err(|_| io::Error::other("revoked"))?
         }
+        fn observe_io_error(&self, error: &io::Error) {
+            if let Some(errno) = error.raw_os_error() {
+                eprintln!("synthetic_storage_errno={errno}");
+            }
+        }
     }
     struct SeedFence;
     impl NamespaceFence for SeedFence {
@@ -110,6 +115,10 @@ mod unix {
             return Err("expected synthetic workspace and credential mode".into());
         }
         let recoverable = args.get(3).is_some_and(|v| v == "--recoverable");
+        let enospc = args.get(3).is_some_and(|v| v == "--authorized-enospc");
+        let recover_enospc = args
+            .get(3)
+            .is_some_and(|v| v == "--authorized-recover-enospc");
         let with_tags = args
             .get(3)
             .is_some_and(|v| v == "--staged-fields-group-tags");
@@ -118,8 +127,10 @@ mod unix {
             .is_some_and(|v| v == "--staged-fields-group-totp");
         let group_move =
             with_tags || with_totp || args.get(3).is_some_and(|v| v == "--staged-fields-group");
-        let authorized_directory =
-            recoverable || args.get(3).is_some_and(|v| v == "--authorized-directory");
+        let authorized_directory = recoverable
+            || enospc
+            || recover_enospc
+            || args.get(3).is_some_and(|v| v == "--authorized-directory");
         let staged_fields = authorized_directory
             || group_move
             || args.get(3).is_some_and(|v| v == "--staged-fields");
@@ -155,16 +166,35 @@ mod unix {
             keyfile: key.as_deref(),
         };
         let original = bounded(&work.join("input.kdbx"), MAX_SNAPSHOT_BYTES)?;
-        let workspace = FixtureWorkspace::create()?;
-        let root = File::open(workspace.path())?;
-        let name = if authorized_directory {
+        let workspace = if enospc || recover_enospc {
+            None
+        } else {
+            Some(FixtureWorkspace::create()?)
+        };
+        let root = File::open(workspace.as_ref().map_or(work, |fixture| fixture.path()))?;
+        let name = if enospc || recover_enospc {
+            "input.kdbx"
+        } else if authorized_directory {
             "合成 密码🌙.kdbx"
         } else {
             "vault.kdbx"
         };
         let state = ProbeState::new(&root, name, authorized_directory)?;
+        if recover_enospc {
+            #[cfg(feature = "authorized-storage")]
+            if let ProbeState::Authorized(state) = &state {
+                let outcome = state.bind(root.as_fd(), &SeedFence)?.recover(name)?;
+                if outcome != vault_storage::authorized::Recovery::Aborted {
+                    return Err("expected an aborted disk-full transaction".into());
+                }
+                return Ok(());
+            }
+            return Err("authorized storage not built".into());
+        }
         let provider = state.bind(&root, &SeedFence)?;
-        provider.commit(name, &original, None)?;
+        if !enospc {
+            provider.commit(name, &original, None)?;
+        }
         let observed = provider.read_snapshot(name)?;
         #[cfg(feature = "recovery-store")]
         let recovery_workspace = FixtureWorkspace::create()?;
