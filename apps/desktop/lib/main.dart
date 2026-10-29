@@ -712,7 +712,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         unawaited(refreshLockedRecovery());
       }
     });
-    unawaited(loadRecentVaults());
+    unawaited(restoreStartupVault());
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
       unawaited(synchronize());
     });
@@ -1239,6 +1239,36 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         setState(() {
           busy = false;
         });
+    }
+  }
+
+  Future<void> restoreStartupVault() async {
+    final started = operation;
+    await loadRecentVaults();
+    if (!mounted ||
+        started != operation ||
+        name != null ||
+        busy ||
+        editing ||
+        leaving)
+      return;
+    try {
+      final raw = await coreChannel.invokeMapMethod<String, dynamic>(
+        'preferences',
+      );
+      if (!mounted ||
+          started != operation ||
+          name != null ||
+          busy ||
+          editing ||
+          leaving ||
+          !AppPreferences.fromMap(raw).restoreRecentVault ||
+          recentVaults.isEmpty)
+        return;
+      final id = recentVaults.first['id'];
+      if (id is String && id.isNotEmpty) await open(recentID: id);
+    } catch (_) {
+      // Preferences unavailable: keep the welcome screen and explicit open flow.
     }
   }
 

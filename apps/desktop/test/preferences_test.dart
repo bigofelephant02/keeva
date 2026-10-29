@@ -13,6 +13,7 @@ class PreferencesBackend {
     'listDensity': 'standard',
     'idleMinutes': 5,
     'clipboardSeconds': 30,
+    'restoreRecentVault': false,
     'backupEnabled': true,
     'backupLimit': 12,
   };
@@ -33,6 +34,7 @@ class PreferencesBackend {
           'listDensity',
           'idleMinutes',
           'clipboardSeconds',
+          'restoreRecentVault',
           'backupEnabled',
           'backupLimit',
         });
@@ -134,6 +136,7 @@ void main() {
       'listDensity': 'standard',
       'idleMinutes': 5,
       'clipboardSeconds': 30,
+      'restoreRecentVault': false,
       'backupEnabled': true,
       'backupLimit': 12,
     });
@@ -175,6 +178,7 @@ void main() {
         'listDensity': 'compact',
         'idleMinutes': 2,
         'clipboardSeconds': 15,
+        'restoreRecentVault': false,
         'backupEnabled': true,
         'backupLimit': 3,
       });
@@ -231,6 +235,7 @@ void main() {
         'listDensity': 'compact',
         'idleMinutes': 10,
         'clipboardSeconds': 60,
+        'restoreRecentVault': false,
         'backupEnabled': true,
         'backupLimit': 12,
       };
@@ -268,6 +273,7 @@ void main() {
         'listDensity': 'standard',
         'idleMinutes': 5,
         'clipboardSeconds': 30,
+        'restoreRecentVault': false,
         'backupEnabled': true,
         'backupLimit': 12,
       });
@@ -366,29 +372,30 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('restore conflict keeps the current vault and explains recovery', (
-    tester,
-  ) async {
-    final backend = PreferencesBackend()..restoreConflict = true;
-    await setup(tester, backend);
-    unawaited(native('backupListRequested'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('每日自动'));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const Key('backup-password')),
-      'synthetic-backup-password',
-    );
-    await tester.tap(find.byKey(const Key('backup-verify')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('backup-restore')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('backup-restore-confirm')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('backup-restore-error')), findsOneWidget);
-    expect(find.textContaining('文件已改变'), findsOneWidget);
-    await tester.tap(find.text('关闭').last);
-    await tester.pumpAndSettle();
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
+  testWidgets(
+    'restore conflict keeps the current vault and explains recovery',
+    (tester) async {
+      final backend = PreferencesBackend()..restoreConflict = true;
+      await setup(tester, backend);
+      unawaited(native('backupListRequested'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('每日自动'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('backup-password')),
+        'synthetic-backup-password',
+      );
+      await tester.tap(find.byKey(const Key('backup-verify')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('backup-restore')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('backup-restore-confirm')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('backup-restore-error')), findsOneWidget);
+      expect(find.textContaining('文件已改变'), findsOneWidget);
+      await tester.tap(find.text('关闭').last);
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 }

@@ -8,6 +8,7 @@ struct NativeAppPreferences: Codable, Equatable, Sendable {
     var listDensity: ListDensity = .standard
     var idleMinutes: Int = 5
     var clipboardSeconds: Int = 30
+    var restoreRecentVault: Bool = false
     var backupEnabled: Bool = true
     var backupLimit: Int = 12
     static let idleChoices = [1, 2, 5, 10, 15, 30]
@@ -21,23 +22,25 @@ struct NativeAppPreferences: Codable, Equatable, Sendable {
     var transport: [String: Any] {
         ["appearance": appearance.rawValue, "listDensity": listDensity.rawValue,
          "idleMinutes": idleMinutes, "clipboardSeconds": clipboardSeconds,
-         "backupEnabled": backupEnabled, "backupLimit": backupLimit]
+         "restoreRecentVault": restoreRecentVault, "backupEnabled": backupEnabled, "backupLimit": backupLimit]
     }
     init() {}
     init?(transport: [String: Any]) {
-        guard transport.count == 6, let a = transport["appearance"] as? String, let appearance = Appearance(rawValue: a),
+        guard transport.count == 7, let a = transport["appearance"] as? String, let appearance = Appearance(rawValue: a),
               let d = transport["listDensity"] as? String, let density = ListDensity(rawValue: d),
               let idle = Self.integer(transport["idleMinutes"]),
               let clipboard = Self.integer(transport["clipboardSeconds"]),
               let enabled = transport["backupEnabled"] as? NSNumber,
               CFGetTypeID(enabled) == CFBooleanGetTypeID(),
+              let restore = transport["restoreRecentVault"] as? NSNumber,
+              CFGetTypeID(restore) == CFBooleanGetTypeID(),
               let backup = Self.integer(transport["backupLimit"]) else { return nil }
         self.appearance = appearance; listDensity = density; idleMinutes = idle; clipboardSeconds = clipboard
-        backupEnabled = enabled.boolValue; backupLimit = backup
+        backupEnabled = enabled.boolValue; backupLimit = backup; restoreRecentVault = restore.boolValue
         guard valid else { return nil }
     }
     private enum CodingKeys: String, CodingKey {
-        case appearance, listDensity, idleMinutes, clipboardSeconds, backupEnabled, backupLimit
+        case appearance, listDensity, idleMinutes, clipboardSeconds, backupEnabled, backupLimit, restoreRecentVault
     }
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -45,6 +48,7 @@ struct NativeAppPreferences: Codable, Equatable, Sendable {
         listDensity = try values.decodeIfPresent(ListDensity.self, forKey: .listDensity) ?? .standard
         idleMinutes = try values.decode(Int.self, forKey: .idleMinutes)
         clipboardSeconds = try values.decode(Int.self, forKey: .clipboardSeconds)
+        restoreRecentVault = try values.decodeIfPresent(Bool.self, forKey: .restoreRecentVault) ?? false
         backupEnabled = try values.decodeIfPresent(Bool.self, forKey: .backupEnabled) ?? true
         backupLimit = try values.decodeIfPresent(Int.self, forKey: .backupLimit) ?? 12
     }

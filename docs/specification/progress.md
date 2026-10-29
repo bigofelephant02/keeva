@@ -2,6 +2,14 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-30：启动恢复最近密码库（F-03e）
+
+- 按规格 §12 在通用设置新增“启动时打开最近的密码库”，明确仍需解锁；默认关闭，旧偏好缺字段迁移为关闭。NativeAppPreferences/Dart transport 同步为 7 字段，严格布尔校验，copyWith 保留新设置；不存凭据或新增文件位置字段。
+- 窗口初始化读取既有最近记录和偏好，启用后调用已有 openRecent，保持书签/来源身份检查和恢复状态流程，只到解锁页，不调用 unlock。窗口卸载、operation 改变、用户已打开库或有活动操作时拒绝迟到恢复；缺失记录、设置读取失败保留欢迎页，失效书签沿用可操作错误和手动打开。原生设置增加滚动容器，确保新增通用段不裁掉安全设置。
+- 新五场景 Widget 覆盖开启、关闭、空记录、打开失败及偏好迟到于手动打开，并断言未调用 unlock。Native harness 验证旧数据迁移、非法数值冒充布尔拒绝、新开关独立冷进程读取。首轮 Flutter 两项失败源于旧 6 字段期望，已同步合同；定向 17 项及最终全套 308 项通过、analyze 无问题（/tmp/keeplune-startup-restore-targeted.log、/tmp/keeplune-startup-restore-tests-final.log、/tmp/keeplune-startup-restore-analyze-final.log）。Foundation 全量退出 0（target/f03-startup-restore-foundation.log）。
+- 隔离 Release 构建/签名/minimum 检查通过（target/f03-startup-restore-build.log）。CUA 实机：通用开关从关闭设为开启，选择合成库但不解锁，退出确认进程停止再启动，截图为对应合成库的空主密码解锁页；设置重开显示开关保持开启。关闭开关、退出再启动恢复欢迎页。没有输入主密码、保存 KDBX 或修改正式应用。原生设置截图内容完整；VoiceOver 朗读/完整焦点链仍未验收。验证 app 正常退出、注销并移入废纸篓，应用数据未删除。
+- F-03 原有范围还缺非敏感导航恢复、可选择备份位置、手动备份入口及辅助功能验收；快速解锁差距仍归 F-04b。固定顶层 **28/37 完成、9/37 未完成**，不将本子任务计入总验收完成数。
+
 ## 2026-10-30：设置备份浏览窗口交接（F-03d）
 
 - SettingsView 原先直接派发 backupListRequested，设置仍为前台窗口，主窗口内的 Flutter 备份对话框可能被遮住。SettingsModel 现在弱引用其设置窗口，在点击时重新检查 canSearch，隐藏设置、激活对应主窗口后派发同一既有动作；设置窗口保留供 ⌘, 重开，没有修改偏好、备份或读取合同。

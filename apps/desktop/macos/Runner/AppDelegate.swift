@@ -44,7 +44,16 @@ private struct SettingsView: View {
   }
   @ObservedObject var model: SettingsModel
   var body: some View {
+    ScrollView {
     Form {
+      Section("通用") {
+        Toggle("启动时打开最近的密码库", isOn: Binding(
+          get: { model.value.restoreRecentVault },
+          set: { enabled in model.change { $0.restoreRecentVault = enabled } }
+        ))
+        Text("仍需解锁，不保存主密码。")
+          .font(.footnote).foregroundStyle(.secondary)
+      }
       Section("外观") {
         Picker("界面外观", selection: Binding(
           get: { model.value.appearance.rawValue },
@@ -114,6 +123,8 @@ private struct SettingsView: View {
       if let error = model.error {
         Text(error).foregroundStyle(.red).accessibilityLabel(error)
       }
+    }
+    .padding(16)
     }
     .frame(minWidth: 520, minHeight: 520, alignment: .topLeading)
   }

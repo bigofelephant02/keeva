@@ -4,8 +4,9 @@ import 'package:flutter/services.dart';
 class AppPreferences {
   final String appearance, listDensity;
   final int idleMinutes, clipboardSeconds, backupLimit;
-  final bool backupEnabled;
+  final bool backupEnabled, restoreRecentVault;
   const AppPreferences({
+    this.restoreRecentVault = false,
     this.appearance = 'system',
     this.listDensity = 'standard',
     this.idleMinutes = 5,
@@ -32,6 +33,7 @@ class AppPreferences {
             clipboardChoices.contains(map?['clipboardSeconds'])
         ? map!['clipboardSeconds'] as int
         : 30,
+    restoreRecentVault: map?['restoreRecentVault'] == true,
     backupEnabled: map?['backupEnabled'] is bool
         ? map!['backupEnabled'] as bool
         : true,
@@ -51,6 +53,7 @@ class AppPreferences {
     'listDensity': listDensity,
     'idleMinutes': idleMinutes,
     'clipboardSeconds': clipboardSeconds,
+    'restoreRecentVault': restoreRecentVault,
     'backupEnabled': backupEnabled,
     'backupLimit': backupLimit,
   };
@@ -59,6 +62,7 @@ class AppPreferences {
     String? listDensity,
     int? idleMinutes,
     int? clipboardSeconds,
+    bool? restoreRecentVault,
     bool? backupEnabled,
     int? backupLimit,
   }) => AppPreferences(
@@ -66,6 +70,7 @@ class AppPreferences {
     listDensity: listDensity ?? this.listDensity,
     idleMinutes: idleMinutes ?? this.idleMinutes,
     clipboardSeconds: clipboardSeconds ?? this.clipboardSeconds,
+    restoreRecentVault: restoreRecentVault ?? this.restoreRecentVault,
     backupEnabled: backupEnabled ?? this.backupEnabled,
     backupLimit: backupLimit ?? this.backupLimit,
   );
@@ -119,6 +124,18 @@ class _PreferencesDialogState extends State<PreferencesDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            SwitchListTile(
+              key: const Key('restore-recent-preference'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('启动时打开最近的密码库'),
+              subtitle: const Text('仍需解锁，不保存主密码。'),
+              value: value.restoreRecentVault,
+              onChanged: saving
+                  ? null
+                  : (enabled) => setState(() {
+                      value = value.copyWith(restoreRecentVault: enabled);
+                    }),
+            ),
             DropdownButtonFormField<String>(
               key: const Key('appearance-preference'),
               initialValue: value.appearance,
