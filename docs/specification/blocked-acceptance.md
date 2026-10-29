@@ -43,7 +43,7 @@ python3 scripts/verify_mac_local_product.py collect
 python3 scripts/verify_mac_local_product.py collect-matrix
 ```
 
-正式 harness 仍是隔离验证应用，不是主 Flutter 界面，也不是全面发布准入。**仍缺**：此 Sandbox 矩阵仅一个显式开发 AES KDF 的 KDBX 4.1 fixture，完整格式/未知元数据、真实 Sandbox ENOSPC/精确故障时序与完整 F2 放行仍需验证。不增加真实用户库覆盖写入路径，不将 A-04/G-02 标为通过。
+正式 harness 仍是隔离验证应用，不是主 Flutter 界面，也不是全面发布准入。**仍缺**：此 Sandbox 矩阵仅一个显式开发 AES KDF 的 KDBX 4.1 fixture，完整格式/未知元数据、真实 Sandbox 崩溃/精确故障时序与完整 F2 放行仍需验证；Sandbox ENOSPC 增量已通过，见第 3 节。不增加真实用户库覆盖写入路径，不将 A-04/G-02 标为通过。
 
 ## 2. VoiceOver 实机
 
@@ -63,7 +63,19 @@ osascript -e 'tell application "VoiceOver" to get content of last phrase'
 
 ## 3. 真实 ENOSPC 与外部写入时序
 
-本地 APFS 空间耗尽已由修正后的 `scripts/verify_enospc.py` 覆盖：16 MB 附件库填满 40 MB 卷后，正式 authorized-directory 事务在该卷内观测 errno 28，源库不变；释放空间并显式恢复后候选清理、源库仍不变。旧脚本曾把正式保存放在卷外，只测到验证输出文件的失败，不能作为旧版证据。仍缺真实 App Sandbox 下的空间耗尽及观察/提交之间的精确竞态。
+本地 APFS 空间耗尽已由修正后的 `scripts/verify_enospc.py` 覆盖：16 MB 附件库填满 40 MB 卷后，正式 authorized-directory 事务在该卷内观测 errno 28，源库不变；释放空间并显式恢复后候选清理、源库仍不变。旧脚本曾把正式保存放在卷外，只测到验证输出文件的失败，不能作为旧版证据。空间耗尽的 Sandbox 增量见下；观察/提交间精确竞态与崩溃矩阵仍缺。
+
+2026-10-30 增量：正式 Native/Swift 的真实 Sandbox APFS 卷满恢复已通过，见 [sandbox-enospc-evidence.json](sandbox-enospc-evidence.json)。64 MiB 独立镜像内有约 16 MiB 附件库；授权前 EPERM，授权目录填充时直接 ENOSPC，Native save 返回 RecoveryRequired，原密文与 dirty 保留；释放空间、reconcile 后同一绑定保存并重开成功，KeePassXC 独立核对保存值与附件完整字节。填充 errno 与 Native 稳定状态分别记录，不声称直接取得保存 syscall 的 errno。
+
+```bash
+python3 scripts/verify_mac_native_enospc.py prepare
+python3 scripts/verify_mac_native_enospc.py run
+# 仅授权脚本新建的 64 MiB 合成测试卷
+python3 scripts/verify_mac_native_enospc.py collect
+python3 scripts/verify_mac_native_enospc.py cleanup
+```
+
+容量上限在实际目录 FD 上检查；工具拒绝普通系统卷、限制最大填充量，cleanup 只正常卸载并保留镜像。此切片是单密码开发 AES KDF fixture，真实 Sandbox 崩溃/精确故障及完整 F2 仍缺。
 
 ## 4. KeePassXC 来源的 4.1 KDF/凭据矩阵
 

@@ -1,0 +1,31 @@
+{
+  "status": "passed",
+  "synthetic_only": true,
+  "report": {
+    "failure_line": null,
+    "filler_errno": 28,
+    "native_save_failure_status": 14,
+    "negative_probe_errno": 1,
+    "observations": [
+      "dirty_draft_accepted",
+      "selected_small_volume_full",
+      "save_failed_source_and_dirty_preserved",
+      "space_released_and_reconciled",
+      "same_native_save_retry_and_reopen_passed"
+    ],
+    "outside_write_denied_before_scope": true,
+    "passed": true,
+    "run_id": "6f50d1a4-c0c4-4e0c-a6bd-929ba8c47b9f",
+    "schema_version": 1,
+    "synthetic_only": true,
+    "volume_bytes": 67067904
+  },
+  "source_sha256": "7567ccce6e6bb4116ff9fc6d4a5d94b43a7eaa9b6bb353ff90a7f48e81bf8219",
+  "final_sha256": "a1fbe7075d10c10948a00e8f3b6b35989ba9a1f1118a1b8e7954d7888364847f",
+  "keepassxc_persisted_value_and_attachment_verified": true,
+  "candidate_and_filler_absent_after_success": true,
+  "limits": [
+    "filler errno is directly observed; Native save returns a stable storage status, not a raw POSIX errno",
+    "single password-only development AES KDF KDBX 4.1 fixture; no full crash/power-loss or F2 release approval"
+  ]
+}

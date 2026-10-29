@@ -2,6 +2,15 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-30：真实 Sandbox APFS 卷满与恢复（A-04k）
+
+- 新增内部 native_enospc_grant_app / verify_mac_native_enospc，复用正式 Native/Swift 绑定；新建有 marker 的 64 MiB APFS sparse image 和约 16 MiB 附件合成 KDBX。实际目录 FD 的 fstatfs 容量检查先于填充创建，拒绝超过 96 MiB 的卷；填充量上限 128 MiB，主机准备阶段要求余量。仅用户选定的本轮合成目录可进入测试，没有填满系统盘或新增产品写入路径。
+- 最终新鲜镜像实际授权前 EPERM，目录内填充直接 ENOSPC（28），正式 Native save 返回 RecoveryRequired（14）；原库字节及 dirty revision 保留。删除本工具 filler、reconcile 后原密文仍不变；同一绑定 save 成功，另一 host/source 重开成功。仅记录填充 errno 和 Native 稳定状态，明确不把前者冒称为保存 syscall errno。
+- KeePassXC 独立导出核对最终持久化值，并实际导出附件比对约 16 MiB 的全部字节，独立读取不改密文；候选和 filler 均已清除。最终 collect 退出 0，证据 sandbox-enospc-evidence.json。复验发现 fixture 附件由迭代器选择条目，可能不属于改名条目；最初附件导出失败后，收集器按独立 XML 实际归属定位且拒绝缺失/歧义，随后相同原生结果重新独立校验通过，没有忽略失败或放宽附件字节断言。
+- 18 项 Python 回归通过（target/a04-sandbox-enospc-script-tests.log），含填充失败不能代替保存失败、容量/负向权限/状态/完整阶段合同、失败收集清除旧 pass，以及附件归属两种合法 fixture 分布。Swift 6 warnings-as-errors、正式 local-product Release/签名检查通过；最终准备/运行/独立核对/卸载日志在 target/a04-sandbox-enospc-final-*.log（成功独立日志后缀 independent2）。仅内部验收源码变化，不重复未变的产品全量。
+- 初次和最终镜像均正常 detach，保留含合成库的 sparseimage；验证 app 已正常退出、确认停止、注销并移入废纸篓，未删除真实密码库/密钥/应用数据或触碰正式应用。限定为单密码开发 AES KDF KDBX 4.1，非全凭据/算法的空间故障或完整 F2 发布通过。
+- 固定顶层 **28/37 完成、9/37 未完成**；A-04 剩余真实 Sandbox 崩溃/精确故障及完整 F2 放行，Sandbox ENOSPC 这一缺口已补齐。
+
 ## 2026-10-30：正式 Sandbox 四凭据冷恢复矩阵（A-04j）
 
 - 扩展同一正式 Native/Swift 验证工具，prepare 支持 password/combo/keyfile-only/empty-combo，复用现有显式开发 fixture 生成器；XML 密钥文件在所选目录的安全作用域内读取，使用生产 unlockSource/restore/unlock 绑定。nil 密码与 Data() 空密码分别传递，未把测试凭据或低成本 KDF 加入用户应用。
