@@ -1,0 +1,20 @@
+{
+  "status": "not_accepted",
+  "scope": "Actual VoiceOver output observation",
+  "observations": {
+    "system_settings_voiceover_toggle_observed_on": true,
+    "quickstart_use_voiceover_action_completed": true,
+    "actual_reader_process_observed_running": true,
+    "caption_panel_initially_enabled": true,
+    "caption_panel_restored_enabled": true,
+    "applescript_control_remained_disabled": true,
+    "readable_caption_output_captured": false,
+    "spoken_output_captured": false,
+    "system_voiceover_toggle_restored_off": true,
+    "reader_process_now_absent": true,
+    "settings_and_utility_normally_quit": true,
+    "isolated_app_stopped_unregistered_and_trashed": true,
+    "no_vault_opened_during_voiceover_probe": true
+  },
+  "conclusion": "VoiceOver starts without new permissions. Current tooling did not expose readable speech/caption output; startup and AX metadata do not prove screen-reader acceptance."
+}

@@ -62,6 +62,8 @@ python3 scripts/verify_mac_local_crash.py collect-matrix
 
 此前记录中 VoiceOver 停在 Quickstart，AppleScript 查询阻塞；该历史记录不证明当前仍需要新增系统授权。后续通过 cua_repl 或人工操作 VoiceOver，实际核对朗读与焦点链，不使用 AppleScript 查询替代实机验收，也不把启用成功或 AX 树存在当作朗读通过。
 
+2026-10-30 实机复核：系统设置开关实际由关闭变为开启后，独立 VoiceOver Quickstart 窗口点击“使用旁白”，随后通过进程路径确认真正的 `/System/Library/CoreServices/VoiceOver.app/Contents/MacOS/VoiceOver` 已运行。不是仍卡在 Quickstart，也没有新增系统隐私授权或开启 AppleScript 控制。当前工具无法取得可读字幕窗口或记录朗读输出；字幕面板原本开启，关闭/再开启后仍未取得可验证输出。因此限制是朗读取证，不是启动能力。已恢复旁白关闭、字幕面板开启、AppleScript 控制关闭，正常退出设置/实用工具和隔离应用，确认 reader 进程已消失；隔离应用注销并移入废纸篓。此轮没有打开密码库。见 [voiceover-observation-evidence.json](voiceover-observation-evidence.json)，完整 VoiceOver 验收仍未通过。
+
 B-06ai 已通过真实 NSSearchField 的 AX 名称“搜索条目”、键盘与锁定撤销；这关闭了原生搜索无名称缺口，但以下 VoiceOver 范围仍未通过：
 
 - 登录/解锁；
