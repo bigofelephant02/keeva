@@ -22,6 +22,38 @@ struct DirectoryWriteBookmark: Sendable {
     }
     func storedData() -> Data { Self.prefix + systemData }
 
+    // Renew only a direct regular child of an already authorized directory.
+    // This never manufactures directory authority from a read-only bookmark.
+    func currentReadSelection(filename: String) throws -> (url: URL, bookmark: Data) {
+        let bytes = Array(filename.utf8)
+        guard !bytes.isEmpty, bytes.count <= 255, !bytes.contains(0), !bytes.contains(47),
+              filename != ".", filename != ".." else { throw FileAccessFailure.invalidGrant }
+        let resolved = try SecurityScopedWriteDirectories().resolveWrite(systemData)
+        guard !resolved.stale else { throw FileAccessFailure.staleBookmark }
+        let access = NativeWriteDirectoryAccess()
+        defer { access.shutdown() }
+        let capability = try access.openBookmark(self)
+        return try access.withDirectory(capability) { lease in try lease.withDescriptor { directory in
+            var child = stat()
+            guard fstatat(directory, filename, &child, AT_SYMLINK_NOFOLLOW) == 0 else {
+                throw NativeWriteDirectoryAccess.ioFailure(errno)
+            }
+            guard child.st_mode & S_IFMT == S_IFREG else { throw FileAccessFailure.invalidGrant }
+            let url = URL(fileURLWithPath: resolved.url.path, isDirectory: true).appendingPathComponent(filename)
+            var atURL = stat()
+            guard lstat(url.path, &atURL) == 0, atURL.st_dev == child.st_dev, atURL.st_ino == child.st_ino,
+                  atURL.st_mode & S_IFMT == S_IFREG else { throw FileAccessFailure.conflict }
+            let bookmark = try SecurityScopedBookmarks.bookmarkForReadSelection(url)
+            let read = try SecurityScopedBookmarks().resolve(bookmark)
+            guard !read.stale, read.url.standardizedFileURL == url.standardizedFileURL else { throw FileAccessFailure.staleBookmark }
+            var after = stat()
+            guard fstatat(directory, filename, &after, AT_SYMLINK_NOFOLLOW) == 0,
+                  after.st_dev == child.st_dev, after.st_ino == child.st_ino,
+                  after.st_mode & S_IFMT == S_IFREG else { throw FileAccessFailure.conflict }
+            return (url, bookmark)
+        } }
+    }
+
     static func forSelectedDirectory(_ url: URL) throws -> Self {
         guard url.isFileURL else { throw FileAccessFailure.invalidGrant }
         do {

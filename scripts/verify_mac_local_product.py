@@ -56,6 +56,8 @@ def prepare(credential_mode="password", *, stage_probe=False):
     fixture_args = [] if credential_mode == 'password' else [credential_mode]
     run(['cargo', 'run', *cargo, '--locked', '-p', 'vault_kdbx', '--features', 'dev-fixtures', '--example', 'make_fixture', '--', directory/'vault.kdbx', *fixture_args])
     os.chmod(directory/'vault.kdbx', 0o600)
+    if stage_probe:
+        os.symlink('vault.kdbx', directory/'synthetic-link.kdbx')
     saved = {'credential_mode': credential_mode, 'run_id': run_id, 'directory': str(directory), 'source_sha256': hashlib.sha256((directory/'vault.kdbx').read_bytes()).hexdigest()}
     STATE.write_text(json.dumps(saved, indent=2)+'\n')
     print(json.dumps({'prepared': True, 'app': str(APP), 'synthetic_directory': str(directory)}))

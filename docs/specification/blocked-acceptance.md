@@ -108,3 +108,8 @@ python3 scripts/verify_mac_native_enospc.py cleanup
 单密码开发 AES KDF KDBX 4.1 的八保存 checkpoint 均已实际 SIGKILL、独立冷启动恢复并由 KeePassXC 重开核对，见 [sandbox-save-stage-evidence.json](sandbox-save-stage-evidence.json)。0–4 保留旧库后认证恢复草稿保存；5–7 认证已发布库，识别 AlreadySaved 并退役草稿，密文不重写。该证据补齐本文此前笼统列出的“没有真实保存中途精确中断”缺口，但不代表全凭据/算法矩阵、物理掉电或 F2 全量通过。
 
 stage5 首轮验证暴露替换前文件书签失效。本 harness 使用仍有效的原目录授权，显式 namespace recovery 后重建当前文件书签；主 GUI `CoreBridge.openRecent` 仍先解析旧 readBookmark，未实现这一冷启动恢复流程。必须完成产品路径修复和合成实机验收，不能把 harness 通过当作用户流程已修好。A-04/G-01/G-02 仍未通过。
+
+
+## 产品最近打开的书签修复（A-04o）
+
+上述 A-04n 暴露的 `CoreBridge.openRecent` 旧只读书签问题现已修复：已有目录授权内重建当前直接普通文件的只读书签，验证原 sourceID/CAS，不清理事务或自动解锁。正式 Native 函数 Sandbox 复验，以及隔离 Release 对全新 Published 中断后的旧记录实际冷启动到正确认证页通过；库哈希和待恢复事务目录列表不变。见 [recent-bookmark-renewal.md](recent-bookmark-renewal.md)。完整主 GUI 显式恢复、其余凭据/算法及 F2 仍未通过；不能再把最近打开的旧书签修复列为缺失。

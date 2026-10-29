@@ -147,6 +147,31 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
         let name = try Self.locationName(sourceID)
         return try withSources { _, directory in try Self.readLocation(directory: directory, name: name, sourceID: sourceID) }
     }
+    struct RecentReadSelection: Sendable { let url: URL; let bookmark: Data }
+
+    // Read-only reopening. Pending save journals remain for explicit recovery.
+    func recentReadSelection(sourceID: Data) throws -> RecentReadSelection {
+        guard let snapshot = try location(sourceID: sourceID) else { throw FileAccessFailure.notFound }
+        let location = snapshot.location
+        do {
+            let read = try SecurityScopedBookmarks().resolve(location.readBookmark)
+            guard !read.stale, read.url.lastPathComponent == location.filename else { throw FileAccessFailure.staleBookmark }
+            guard try sourceIdentity(forVaultAt: read.url) == sourceID else { throw FileAccessFailure.conflict }
+            return RecentReadSelection(url: read.url, bookmark: location.readBookmark)
+        } catch let failure as FileAccessFailure {
+            switch failure {
+            case .invalidGrant, .staleBookmark, .notFound, .unavailable: break
+            default: throw failure
+            }
+        }
+        guard let stored = location.writeDirectoryBookmark else { throw FileAccessFailure.staleBookmark }
+        let current = try DirectoryWriteBookmark.restore(stored).currentReadSelection(filename: location.filename)
+        guard try sourceIdentity(forVaultAt: current.url) == sourceID else { throw FileAccessFailure.conflict }
+        try rememberSelection(.init(sourceID: sourceID, filename: location.filename, readBookmark: current.bookmark,
+            writeDirectoryBookmark: stored, lastOpened: location.lastOpened), replacing: snapshot.version)
+        return RecentReadSelection(url: current.url, bookmark: current.bookmark)
+    }
+
     // Caller passes freshly selected OS bookmarks. This method never constructs
     // a write bookmark from a read grant. Stale metadata is not silently replaced.
     @discardableResult

@@ -4,6 +4,17 @@
 
 
 
+
+## 2026-10-30：产品最近打开修复发布后旧文件书签（A-04o）
+
+- 新增 DirectoryWriteBookmark.currentReadSelection，仅在恢复原目录授权并持有实际 lease/FD 时为同名直接普通文件创建只读书签；拒绝空/点/子路径/NUL/过长文件名及符号链接，比较 URL/FD 的 device/inode、创建后再次核对。NativeRecoveryWorkspace.recentReadSelection 优先已有有效只读书签，否则在原目录授权内更新；同一逻辑 sourceID 与 location CAS 必须匹配，不从只读授权构造目录写权限。
+- CoreBridge.openRecent 工作队列使用共享恢复函数，publish 仍服从 generation/selection 撤销；只更新应用私有书签记录，不清理磁盘保存事务、不自动解锁。没有新 UI、调试开关或密码保存路径。
+- 正式 Native 函数在两个全新 Published 阶段真实 SIGKILL 合成案例中冷恢复成功；最终一轮同时拒绝 ../vault.kdbx 和实际 synthetic-link.kdbx 符号链接，重复 recentReadSelection 书签不变，错误凭据拒绝，当前已保存值认证、AlreadySaved 识别及幂等退役通过，源密文不重写；KeePassXC 独立核对通过。证据 recent-bookmark-native-evidence.json，日志 target/a04-recent-renew-final-*.log。
+- 另建全新 stage5 合成案例，只终止而不运行 restore helper；隔离正常 Release 使用该独立验收容器。通过设置开启启动恢复并正常退出，冷启动真实主窗口自动打开此 UUID 合成库到主密码认证页（represented URL 匹配），没有输入密码或自动解锁；库 SHA-256 及待恢复事务文件列表与 SIGKILL 后完全一致，KeePassXC 再次核对已发布值。证据 recent-bookmark-renewal-evidence.json，运行截图在本轮对话；这是最近打开/认证页验收，不是完整显式恢复操作通过。
+- Native workspace smoke 增加损坏只读书签/无目录授权时拒绝且记录版本不变、不安全文件名拒绝。27 项 Python 测试通过（target/a04-recent-renew-script-tests.log）；verify_local_product 退出 0（target/a04-recent-renew-local.log）；Release 构建、签名、最低部署目标检查通过（target/a04-recent-renew-release.log）。python3 scripts/verify_foundation.py 全量退出 0（target/a04-recent-renew-foundation.log），含共享 Swift 平台/harness、Native 静态/动态 ABI、保存/恢复、各 Rust 特性与 all-features Clippy；既有 fixture dead_code 和默认 Foundation 归档的部署目标链接警告仍在，不代表最低系统真机通过。
+- 所有恢复进程正常结束，刻意终止 helper 已确认消失；独立 GUI、helper 与本轮 build Release 均已停止、注销/确认已注销，并分别移入 ~/.Trash 下 a04o 命名应用包。合成库/密钥/容器保留，正式 ~/Applications/Keeplune.app 未触碰。未修改 Dart，不重复无关 Flutter 全套；共享 Native 以 Foundation 和实际 Release 流程验证。
+- 固定顶层仍 **28/37 完成、9/37 未完成**。A-04o 最近打开缺口已修复；完整主 GUI 显式异常恢复、其余凭据/算法及 F2 仍未通过。详见 recent-bookmark-renewal.md。
+
 ## 2026-10-30：真实 Sandbox 八保存阶段 SIGKILL 与冷恢复（A-04n）
 
 - 新 verify_mac_save_stage 控制器复用正式 Native/Swift 绑定，专用构建才开启 STORAGE_STAGE_PROBE / acceptance-storage-probe。每轮新 UUID 合成目录、实际 NSOpenPanel 选目录；授权前真实 EPERM，checkpoint 绑定 run/mode/stage/PID。控制器逐字比对 ps 完整 argv 后只对该唯一 helper 发 SIGKILL，确认进程消失并核对发布边界前后的密文哈希。

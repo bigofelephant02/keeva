@@ -1196,15 +1196,13 @@ class CoreBridge {
                 result(FlutterError(code: "stale", message: "最近记录已失效，请重新选择密码库", details: nil)); return
             }
             work(result, publish: { payload in
-                guard let location = payload as? NativeRecoveryWorkspace.VaultLocation else { throw FileAccessFailure.invalidGrant }
-                let resolved = try SecurityScopedBookmarks().resolve(location.readBookmark)
-                guard !resolved.stale else { throw FileAccessFailure.staleBookmark }
-                self.openLocation(url: resolved.url, bookmark: location.readBookmark, expectedSource: identity, result: result)
+                guard let read = payload as? NativeRecoveryWorkspace.RecentReadSelection else { throw FileAccessFailure.invalidGrant }
+                self.openLocation(url: read.url, bookmark: read.bookmark, expectedSource: identity, result: result)
                 return DeferredResult.pending
             }) {
                 let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
-                guard let location = try workspace.recentLocations().first(where: { $0.sourceID == identity }) else { throw FileAccessFailure.notFound }
-                return location
+                guard try workspace.recentLocations().contains(where: { $0.sourceID == identity }) else { throw FileAccessFailure.notFound }
+                return try workspace.recentReadSelection(sourceID: identity)
             }
 
         case "recoveryDrafts":

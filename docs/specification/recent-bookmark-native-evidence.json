@@ -1,0 +1,65 @@
+{
+  "status": "passed",
+  "synthetic_only": true,
+  "credential_mode": "password",
+  "run_id": "14f1ed70-7182-4cfd-a8e0-b2b374cd8890",
+  "directory": "/Users/taicheng/dev/source/taicheng/keeplune/target/mac-save-stage/fixtures/14f1ed70-7182-4cfd-a8e0-b2b374cd8890",
+  "source_sha256": "895cbf3763ae1cb860e810ed26edfc184f8957c08c9270c64bc7a721a807d825",
+  "save_stage": 5,
+  "final_sha256": "1d92068cc50737e9897f363c0fac4d1a2d5ba56d2fea89e6bc8d36487de29791",
+  "crash": {
+    "run_id": "14f1ed70-7182-4cfd-a8e0-b2b374cd8890",
+    "credential_mode": "password",
+    "checkpoint": {
+      "credential_mode": "password",
+      "event": "save_stage_checkpoint",
+      "negative_probe_errno": 1,
+      "observations": [
+        "private_workspace_opened",
+        "bookmarks_restored",
+        "durable_draft_accepted"
+      ],
+      "outside_write_denied_before_scope": true,
+      "pid": 32010,
+      "run_id": "14f1ed70-7182-4cfd-a8e0-b2b374cd8890",
+      "save_stage": 5,
+      "schema_version": 1
+    },
+    "exact_pid_argv_verified": true,
+    "controller_sent_sigkill": true,
+    "process_exit_observed": true,
+    "after_kill_sha256": "1d92068cc50737e9897f363c0fac4d1a2d5ba56d2fea89e6bc8d36487de29791",
+    "source_unchanged_after_kill": false,
+    "save_stage": 5
+  },
+  "restore": {
+    "cold_draft_reauthentication_and_save": false,
+    "credential_mode": "password",
+    "explicit_retirement_preserves_original": false,
+    "formal_native_and_production_swift": true,
+    "last_stage": "published_draft_retired_without_rewrite",
+    "negative_probe_errno": 1,
+    "observations": [
+      "private_workspace_opened",
+      "namespace_recovered",
+      "current_file_bookmark_renewed",
+      "bookmarks_restored",
+      "wrong_credentials_rejected",
+      "published_value_authenticated",
+      "already_saved_draft_identified",
+      "published_draft_retired_without_rewrite"
+    ],
+    "outside_write_denied_before_scope": true,
+    "passed": true,
+    "phase": "restore",
+    "private_container_and_persistent_source": true,
+    "run_id": "14f1ed70-7182-4cfd-a8e0-b2b374cd8890",
+    "save_stage": 5,
+    "schema_version": 3,
+    "synthetic_only": true
+  },
+  "independent_keepassxc_reopen_and_value": true,
+  "limits": [
+    "process SIGKILL at synchronous checkpoint; not physical power loss or full F2 approval"
+  ]
+}

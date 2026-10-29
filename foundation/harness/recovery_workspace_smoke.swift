@@ -48,8 +48,15 @@ struct RecoveryWorkspaceSmoke {
                 readBookmark: Data("synthetic-read".utf8), writeDirectoryBookmark: nil, lastOpened: Date())
             let selected = try store.rememberSelection(location, replacing: nil)
             try check(selected.location == location && selected.version.count == 32)
+            // A broken read bookmark without an independently selected write
+            // directory must not manufacture new filesystem authority.
+            try refuses { _ = try store.recentReadSelection(sourceID: identity) }
+            try check(store.location(sourceID: identity)?.version == selected.version)
             try refuses { _ = try store.rememberSelection(location, replacing: nil) }
             let writeBookmark = try DirectoryWriteBookmark.restore(Data("keeplune-directory-write-v1\0synthetic-write".utf8))
+            for unsafeName in ["", ".", "..", "../vault.kdbx", "nested/vault.kdbx", "vault\0.kdbx"] {
+                try refuses { _ = try writeBookmark.currentReadSelection(filename: unsafeName) }
+            }
             let refreshed = NativeRecoveryWorkspace.VaultLocation(sourceID: identity, filename: vault.lastPathComponent,
                 readBookmark: Data("synthetic-read-updated".utf8), writeDirectoryBookmark: writeBookmark.storedData(), lastOpened: Date())
             var updated = try store.rememberSelection(refreshed, replacing: selected.version)

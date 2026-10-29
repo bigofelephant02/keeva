@@ -49,6 +49,11 @@ private func exercise(root: URL, phase: String, pinnedDigest: String, credential
     let write = try writes.openBookmark(DirectoryWriteBookmark.restore(directoryBookmark))
     let read: FileCapability
     if phase == "restore", saveStage != nil {
+        let directory = try DirectoryWriteBookmark.restore(directoryBookmark)
+        for unsafeName in ["../vault.kdbx", "synthetic-link.kdbx"] {
+            do { _ = try directory.currentReadSelection(filename: unsafeName); throw Failed.invariant(#line) }
+            catch FileAccessFailure.invalidGrant {}
+        }
         let code = try writes.withDirectory(write) { lease in try withLocalDirectoryScope(lease) { scope in
             let name = Array("vault.kdbx".utf8)
             return name.withUnsafeBufferPointer { kl_local_file_recover(scope, $0.baseAddress, $0.count) }
@@ -57,10 +62,11 @@ private func exercise(root: URL, phase: String, pinnedDigest: String, credential
         record("namespace_recovered")
         // Atomic publication replaces the file bookmarked before the crash.
         // Recreate the read selection only under the retained directory grant.
-        let freshBookmark = try writes.withDirectory(write) { _ in try SecurityScopedBookmarks.bookmarkForReadSelection(file) }
-        read = try reads.openBookmark(freshBookmark)
-        try workspace.rememberSelection(.init(sourceID: identity, filename: "vault.kdbx", readBookmark: freshBookmark,
-            writeDirectoryBookmark: directoryBookmark, lastOpened: Date()), replacing: location!.version)
+        let renewed = try workspace.recentReadSelection(sourceID: identity)
+        try check(renewed.url.standardizedFileURL == file.standardizedFileURL)
+        read = try reads.openBookmark(renewed.bookmark)
+        let repeated = try workspace.recentReadSelection(sourceID: identity)
+        try check(repeated.url == renewed.url && repeated.bookmark == renewed.bookmark)
         record("current_file_bookmark_renewed")
     } else {
         read = try reads.openBookmark(location!.location.readBookmark)
