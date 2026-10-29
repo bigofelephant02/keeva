@@ -8,7 +8,7 @@
 - FRB API 已并入 `vault_native` 的**同一静态库**；Native C ABI 和 FRB 读取同一个 `vault_host::HostRegistry`，避免两个业务状态源。
 - `apps/desktop/lib/main.dart` 的 `synchronize()` 优先调用 `hostStateTyped(hostHandle)`，从生成的 `BridgeHostState` 直接校验会话；异常时回退 MethodChannel 的 `snapshot`。HostState 与默认列表的 FRB 业务错误已是稳定 `BridgeReadError` 枚举。旧 `host_state_any()` JSON 和 `host_state_any_typed()` API 仍保留供迁移，尚未清理。
 - Swift 解锁结果传入实际 Rust host 句柄，FRB 按该句柄从同一 HostRegistry 查询。默认全库条目分页已走会话绑定 FRB 结构化查询；搜索、分组、标签、unlock/edit/save/recovery 等路径仍主要经过 Swift C ABI/MethodChannel。
-- ActionRegistry 已接入搜索、新建条目、保存、打开、新建库、另存为、设置、侧边栏和 Flutter 锁定；原生消息、快捷键及对应 Flutter 入口共用执行，原生菜单可保存活动草稿。原生系统锁定继续直接撤销 Rust 会话。Riverpod 尚未接入，条目/批量动作与会话/导航/草稿仍由 `main.dart` 编排。
+- ActionRegistry 已接入搜索、新建条目、保存、打开、新建库、另存为、设置、侧边栏和 Flutter 锁定；原生消息、快捷键及对应 Flutter 入口共用执行，原生菜单可保存活动草稿。原生系统锁定继续直接撤销 Rust 会话。Riverpod 已接管独立窗口作用域的侧边栏/窄窗页面/中等窗口临时面板导航；条目/批量动作与会话/草稿仍由 `main.dart` 编排。
 
 ## 尚未通过的合同
 

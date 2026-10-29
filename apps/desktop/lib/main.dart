@@ -6,8 +6,10 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'application/action_registry.dart';
+import 'application/window_navigation.dart';
 import 'password_generator.dart';
 import 'history_dialog.dart';
 import 'attachments_dialog.dart';
@@ -151,7 +153,7 @@ class _KeepluneAppState extends State<KeepluneApp> with WidgetsBindingObserver {
   );
 }
 
-class VaultWindow extends StatefulWidget {
+class VaultWindow extends StatelessWidget {
   final ValueChanged<AppPreferences>? onPreferencesChanged;
   final String listDensity;
   const VaultWindow({
@@ -160,10 +162,30 @@ class VaultWindow extends StatefulWidget {
     this.listDensity = 'standard',
   });
   @override
-  State<VaultWindow> createState() => _VaultWindowState();
+  Widget build(BuildContext context) => ProviderScope(
+    overrides: [
+      windowNavigationProvider.overrideWith(WindowNavigationController.new),
+    ],
+    child: _VaultWindowBody(
+      onPreferencesChanged: onPreferencesChanged,
+      listDensity: listDensity,
+    ),
+  );
 }
 
-class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
+class _VaultWindowBody extends ConsumerStatefulWidget {
+  const _VaultWindowBody({
+    this.onPreferencesChanged,
+    required this.listDensity,
+  });
+  final ValueChanged<AppPreferences>? onPreferencesChanged;
+  final String listDensity;
+  @override
+  ConsumerState<_VaultWindowBody> createState() => _VaultWindowState();
+}
+
+class _VaultWindowState extends ConsumerState<_VaultWindowBody>
+    with WidgetsBindingObserver {
   final password = TextEditingController(), filter = TextEditingController();
   final searchFocus = FocusNode();
   final entryListFocus = FocusNode();
@@ -229,10 +251,10 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   List<TextEditingController> structureControllers = [];
   List<TextEditingController> historyControllers = [];
   bool dirty = false, authorized = false, editing = false, leaving = false;
-  bool sidebarVisible = true;
   double sidebarWidth = 236;
-  bool mediumSidebarRequested = false;
-  int narrowPane = 1; // 0: groups, 1: entries, 2: selected entry.
+  WindowNavigation get navigation => ref.read(windowNavigationProvider);
+  WindowNavigationController get navigationController =>
+      ref.read(windowNavigationProvider.notifier);
   bool creatingVault = false;
   String? reportedInterfaceState;
   TextEditingController? editorController, editorNameController;
@@ -558,8 +580,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     batchSelecting = false;
     batchIDs.clear();
     batchAnchorID = null;
-    narrowPane = 1;
-    mediumSidebarRequested = false;
+    navigationController.resetSession();
     groupTotal = 0;
     groupRequest++;
     dirty = false;
@@ -635,25 +656,18 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
   }
 
   void toggleSidebar() {
-    setState(() {
-      final width = MediaQuery.sizeOf(context).width;
-      if (width < 820) {
-        narrowPane = narrowPane == 0 ? 1 : 0;
-      } else if (width < 1120 && selected != null) {
-        mediumSidebarRequested = !mediumSidebarRequested;
-      } else {
-        sidebarVisible = !sidebarVisible;
-      }
-    });
+    navigationController.toggleSidebar(
+      MediaQuery.sizeOf(context).width,
+      hasSelection: selected != null,
+    );
   }
 
   void focusSearch() {
     if (token == null || editing || leaving || busy) return;
-    setState(() {
-      narrowPane = 1;
-      mediumSidebarRequested = false;
-      if (MediaQuery.sizeOf(context).width < 1120) sidebarVisible = false;
-    });
+    navigationController.showContent(
+      NavigationPane.entries,
+      MediaQuery.sizeOf(context).width,
+    );
     searchFocus.requestFocus();
     filter.selection = TextSelection(
       baseOffset: 0,
@@ -2204,9 +2218,10 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       selectedUsername = entry['username'] as String?;
       loadingDetail = true;
       error = null;
-      narrowPane = 2;
-      mediumSidebarRequested = false;
-      if (MediaQuery.sizeOf(context).width < 1120) sidebarVisible = false;
+      navigationController.showContent(
+        NavigationPane.detail,
+        MediaQuery.sizeOf(context).width,
+      );
     });
     final request = selectionRequest, id = selected;
     try {
@@ -4190,9 +4205,10 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
       tagFilter = null;
       filter.clear();
       clearSelection();
-      narrowPane = 1;
-      mediumSidebarRequested = false;
-      if (MediaQuery.sizeOf(context).width < 1120) sidebarVisible = false;
+      navigationController.showContent(
+        NavigationPane.entries,
+        MediaQuery.sizeOf(context).width,
+      );
     });
     await page(0);
   }
@@ -5586,6 +5602,7 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
         );
   @override
   Widget build(BuildContext context) {
+    final navigation = ref.watch(windowNavigationProvider);
     final draftSaveAvailable =
         workspaceOpen && commands.isEnabled(AppCommand.save);
     final interfaceState =
@@ -5930,15 +5947,18 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                           final medium = width >= 820 && !wide;
                           final narrow = !wide && !medium;
                           final showSidebar = narrow
-                              ? narrowPane == 0
+                              ? navigation.pane == NavigationPane.groups
                               : medium && selected != null
-                              ? mediumSidebarRequested
-                              : sidebarVisible;
-                          final showList = !narrow || narrowPane == 1;
+                              ? navigation.mediumSidebarRequested
+                              : navigation.sidebarVisible;
+                          final showList =
+                              !narrow ||
+                              navigation.pane == NavigationPane.entries;
                           final showDetail =
                               wide ||
                               (medium && !showSidebar) ||
-                              (narrow && narrowPane == 2);
+                              (narrow &&
+                                  navigation.pane == NavigationPane.detail);
                           return Row(
                             children: [
                               if (showSidebar)
@@ -5962,9 +5982,12 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                 key: const Key(
                                                   'groups-to-list',
                                                 ),
-                                                onPressed: () => setState(
-                                                  () => narrowPane = 1,
-                                                ),
+                                                onPressed: () =>
+                                                    navigationController
+                                                        .showPane(
+                                                          NavigationPane
+                                                              .entries,
+                                                        ),
                                                 icon: const Icon(
                                                   Icons.arrow_back,
                                                 ),
@@ -6003,7 +6026,11 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                       recentOnly = false;
                                                       tagFilter = null;
                                                       clearSelection();
-                                                      narrowPane = 1;
+                                                      navigationController
+                                                          .showPane(
+                                                            NavigationPane
+                                                                .entries,
+                                                          );
                                                     });
                                                     await page(0);
                                                   },
@@ -6028,7 +6055,11 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                                       favoritesOnly = false;
                                                       tagFilter = null;
                                                       clearSelection();
-                                                      narrowPane = 1;
+                                                      navigationController
+                                                          .showPane(
+                                                            NavigationPane
+                                                                .entries,
+                                                          );
                                                     });
                                                     await page(0);
                                                   },
@@ -6318,9 +6349,10 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                             alignment: Alignment.centerLeft,
                                             child: TextButton.icon(
                                               key: const Key('list-to-groups'),
-                                              onPressed: () => setState(
-                                                () => narrowPane = 0,
-                                              ),
+                                              onPressed: () =>
+                                                  navigationController.showPane(
+                                                    NavigationPane.groups,
+                                                  ),
                                               icon: const Icon(
                                                 Icons.arrow_back,
                                               ),
@@ -6719,9 +6751,10 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                                             alignment: Alignment.centerLeft,
                                             child: TextButton.icon(
                                               key: const Key('detail-to-list'),
-                                              onPressed: () => setState(
-                                                () => narrowPane = 1,
-                                              ),
+                                              onPressed: () =>
+                                                  navigationController.showPane(
+                                                    NavigationPane.entries,
+                                                  ),
                                               icon: const Icon(
                                                 Icons.arrow_back,
                                               ),

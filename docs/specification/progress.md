@@ -2,6 +2,14 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-29：Riverpod 独立窗口导航（B-07c）
+
+- 固定 flutter_riverpod 3.4.3 及锁文件。每个 VaultWindow 创建独立 ProviderScope override，ConsumerState 观察 WindowNavigation；侧边栏显示、窄窗 groups/entries/detail 路由与中等窗口临时侧栏由独立 Notifier 管理，删除旧三个可变字段。导航 provider 仅含界面布尔/枚举，不持有凭据、内容或 Rust 会话。窄窗返回与侧边栏按钮直接发布 provider 状态，不再依赖 setState 强制刷新。
+- 搜索、选中条目、选组使用统一内容导航；clearView 通过 resetSession 清除详情/临时侧栏，保留宽窗侧栏偏好，与迁移前行为一致。依照 Riverpod 官方 ProviderScope/Consumer/Notifier 生命周期方式接入；会话与草稿迁移尚未完成，不把 provider 接入等同于 B-07 完成。
+- 静态分析无问题，Flutter 全套 254 项通过（/tmp/keeplune-b07c-analyze.log、/tmp/keeplune-b07c-tests-final.log）；新增作用域互不串状态、三宽度切换/退出临时分组及会话重置保留侧栏偏好测试。隔离 Release 构建、Mach-O 部署目标与 codesign 校验通过（target/b07c-navigation-build.log）。
+- 实机打开只用于验证的 b06r-visible-icon 合成库，原生侧栏按钮隐藏后 AX 分组按钮消失，再次切换恢复；⌘F 搜索 forum 列表 2→1，选中条目后锁定回解锁页，重新解锁恢复空搜索/两条列表/未选中详情。未覆盖全部窗口尺寸或 VoiceOver，不替代 B-06 矩阵。源 KDBX SHA-256 保持原值，隔离应用正常退出，pgrep 确认停止，注销并移入废纸篓；正式应用未触碰。
+- B-07c 勾选，固定顶层进度仍为 **28/37 完成、9/37 未完成**。
+
 ## 2026-10-29：窗口级命令分发收敛（B-07b）
 
 - 在首批三个命令基础上，将打开、新建密码库、另存为、设置、Flutter 锁定和侧边栏接入同一类型化 registry。原生消息处理合并为命令映射；Flutter 快捷键、窗口按钮与菜单回调改为调用 registry。打开仍经过 mayLeave 的草稿保护，另存为冲突恢复和最近库打开保留带参数的专用流程，不改变业务事务。
