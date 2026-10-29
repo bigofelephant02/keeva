@@ -4216,6 +4216,34 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('batch copy sends one transaction for visible selected entries', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    core.created.addAll([
+      {'id': 'batch-one', 'title': 'Batch one', 'username': 'u1'},
+      {'id': 'batch-two', 'title': 'Batch two', 'username': 'u2'},
+    ]);
+    await prepare(tester, core);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.tap(find.byKey(const Key('entry-0')));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('favorite-entry')), findsNothing);
+    await tester.tap(find.byKey(const Key('batch-copy')));
+    await tester.pumpAndSettle();
+    expect(core.lastMutation?['kind'], 'batch');
+    expect(core.batchOperations.length, 2);
+    expect(
+      core.batchOperations.every(
+        (operation) => operation['kind'] == 'copy_entry',
+      ),
+      isTrue,
+    );
+    expect(core.saves, 0);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('command click enters batch mode and hides selected secrets', (
     tester,
   ) async {
@@ -4266,6 +4294,7 @@ void main() {
       expect(find.text('已选择 0 个条目'), findsOneWidget);
       expect(find.text('选择条目'), findsOneWidget);
       expect(find.byKey(const Key('batch-move')), findsNothing);
+      expect(find.byKey(const Key('batch-copy')), findsNothing);
       expect(find.byKey(const Key('batch-tags')), findsNothing);
       expect(find.byKey(const Key('batch-recycle')), findsNothing);
       expect(find.byKey(const Key('batch-cancel')), findsOneWidget);
@@ -4273,6 +4302,7 @@ void main() {
       await tester.tap(find.byKey(const Key('batch-check-synthetic-id')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('batch-move')), findsOneWidget);
+      expect(find.byKey(const Key('batch-copy')), findsOneWidget);
       expect(find.byKey(const Key('batch-tags')), findsOneWidget);
       expect(find.byKey(const Key('batch-recycle')), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
@@ -4404,6 +4434,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('移动所选条目…'), findsOneWidget);
+      expect(find.text('复制所选条目'), findsOneWidget);
       expect(find.text('已选择 2 个条目'), findsWidgets);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();

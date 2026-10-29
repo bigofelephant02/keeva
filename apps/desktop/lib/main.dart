@@ -1356,6 +1356,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                   value: 'batch-move',
                   child: Text('移动所选条目…'),
                 ),
+              if (!recycledGroup)
+                const PopupMenuItem(value: 'batch-copy', child: Text('复制所选条目')),
               const PopupMenuItem(
                 value: 'batch-tags',
                 child: Text('为所选条目添加标签…'),
@@ -1401,6 +1403,8 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
     switch (action) {
       case 'batch-move':
         await batchMove();
+      case 'batch-copy':
+        await batchCopy();
       case 'batch-tags':
         await batchAddTags();
       case 'batch-favorite':
@@ -1485,6 +1489,14 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
           ? '已将 ${ids.length} 个条目移入回收站，保存后生效'
           : '已恢复 ${ids.length} 个条目，保存后生效',
     );
+  }
+
+  Future<void> batchCopy() async {
+    if (batchIDs.isEmpty || recycledGroup) return;
+    final ids = batchIDs.toList();
+    await batchMutate([
+      for (final id in ids) {'kind': 'copy_entry', 'id': id},
+    ], '已复制 ${ids.length} 个条目，保存后生效');
   }
 
   Future<void> batchMove() async {
@@ -5069,6 +5081,12 @@ class _VaultWindowState extends State<VaultWindow> with WidgetsBindingObserver {
                   alignment: WrapAlignment.center,
                   spacing: 8,
                   children: [
+                    TextButton.icon(
+                      key: const Key('batch-copy'),
+                      onPressed: busy ? null : batchCopy,
+                      icon: const Icon(Icons.copy_outlined),
+                      label: const Text('复制所选'),
+                    ),
                     if (batchIDs.any((id) => !favoriteIDs.contains(id)))
                       TextButton.icon(
                         key: const Key('batch-favorite'),
