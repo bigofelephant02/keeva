@@ -43,7 +43,20 @@ python3 scripts/verify_mac_local_product.py collect
 python3 scripts/verify_mac_local_product.py collect-matrix
 ```
 
-正式 harness 仍是隔离验证应用，不是主 Flutter 界面，也不是全面发布准入。**仍缺**：此 Sandbox 矩阵仅一个显式开发 AES KDF 的 KDBX 4.1 fixture，完整格式/未知元数据、真实 Sandbox 崩溃/精确故障时序与完整 F2 放行仍需验证；Sandbox ENOSPC 增量已通过，见第 3 节。不增加真实用户库覆盖写入路径，不将 A-04/G-02 标为通过。
+正式 harness 仍是隔离验证应用，不是主 Flutter 界面，也不是全面发布准入。**仍缺**：此 Sandbox 矩阵仅一个显式开发 AES KDF 的 KDBX 4.1 fixture，完整格式/未知元数据、真实 Sandbox 保存中途精确中断与完整 F2 放行仍需验证；Sandbox ENOSPC 增量已通过，见第 3 节。不增加真实用户库覆盖写入路径，不将 A-04/G-02 标为通过。
+
+持久草稿的真实 SIGKILL 四凭据增量也已通过，见 [sandbox-draft-crash-evidence.json](sandbox-draft-crash-evidence.json)。控制器只在校验本轮 checkpoint、PID 和完整命令行后发送 SIGKILL，并观察进程消失、原库密文不变；不存在提前 orderly lock/shutdown。新进程从私有恢复存储恢复并保存，KeePassXC 独立核对四组结果。测试断点在草稿已持久化后，**不覆盖**保存临时写入、fsync、重命名中途或物理掉电。
+
+```bash
+# 对 password / combo / keyfile-only / empty-combo 分别执行
+python3 scripts/verify_mac_local_crash.py prepare --credential-mode combo
+python3 scripts/verify_mac_local_crash.py crash
+# 仅授权本轮合成目录；控制器只终止该验证应用
+python3 scripts/verify_mac_local_crash.py restore
+python3 scripts/verify_mac_local_crash.py collect
+# 四组完成后重新独立校验所有输出
+python3 scripts/verify_mac_local_crash.py collect-matrix
+```
 
 ## 2. VoiceOver 实机
 
@@ -75,7 +88,7 @@ python3 scripts/verify_mac_native_enospc.py collect
 python3 scripts/verify_mac_native_enospc.py cleanup
 ```
 
-容量上限在实际目录 FD 上检查；工具拒绝普通系统卷、限制最大填充量，cleanup 只正常卸载并保留镜像。此切片是单密码开发 AES KDF fixture，真实 Sandbox 崩溃/精确故障及完整 F2 仍缺。
+容量上限在实际目录 FD 上检查；工具拒绝普通系统卷、限制最大填充量，cleanup 只正常卸载并保留镜像。此切片是单密码开发 AES KDF fixture，真实 Sandbox 保存中途精确中断及完整 F2 仍缺。
 
 ## 4. KeePassXC 来源的 4.1 KDF/凭据矩阵
 

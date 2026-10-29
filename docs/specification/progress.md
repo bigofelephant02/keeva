@@ -2,6 +2,15 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-30：Sandbox 持久草稿 SIGKILL 四凭据恢复（A-04l）
+
+- 既有正式 Native/Swift harness 增加仅内部可用的持久草稿 checkpoint：edit 接受并确认原密文未改后、任何 lock/shutdown/deinit 之前输出脱敏事件并暂停。新 verify_mac_local_crash 控制器校验 run/mode、负向 Sandbox errno、阶段和 PID，再逐字核对 ps 的完整 argv 后对该唯一合成 helper 发送 SIGKILL；等待 LaunchServices 退出和 PID 消失，验证原密文哈希未改。没有对正式应用或其他进程发信号。
+- 四个全新合成场景 password/combo/keyfile-only/empty-combo 均实际经历控制器 SIGKILL；新独立进程授权前 EPERM、恢复书签、拒绝错误凭据、正确认证恢复草稿、保存、另一 Native host 重开、撤销重授及幂等草稿退役通过。KeePassXC 对四输出再次独立重开，核对恢复保存值存在、明确放弃值不持久化，读取不改密文。证据 sandbox-draft-crash-evidence.json。
+- 收集器不会用普通 passed/select 完成报告冒充 checkpoint；要求父控制器发送/退出/哈希观察与完整 restore 证据。collect/matrix 先置 incomplete 防止旧 pass 残留，矩阵重验当前文件。21 项 Python 回归通过（target/a04-sandbox-crash-script-tests.log），新增普通退出拒绝、错误 run/mode/PID/权限/阶段拒绝及失败清除旧状态。
+- 四模式 Swift 6 warnings-as-errors 编译、实际系统目录授权、控制器终止/恢复/独立收集均通过（target/a04-sandbox-crash-<mode>-*.log）；collect-matrix 退出 0，四组通过（target/a04-sandbox-crash-matrix.log）。产品 Rust/C/Flutter 与写入资格未改，不重复此前未变的 Foundation/Flutter 全量。
+- 被测试的第一个进程是刻意 SIGKILL，恢复进程正常结束；确认没有 helper 进程后注销应用并移入废纸篓，合成库/密钥及私有恢复数据保留，正式用户应用未触碰。断点仅在已持久化草稿后，不是临时写/fsync/rename 中途或物理断电。
+- 固定顶层 **28/37 完成、9/37 未完成**；A-04 剩余真实 Sandbox 保存中途精确中断矩阵和完整 F2 放行，不再笼统声称没有任何真实崩溃恢复证据。
+
 ## 2026-10-30：真实 Sandbox APFS 卷满与恢复（A-04k）
 
 - 新增内部 native_enospc_grant_app / verify_mac_native_enospc，复用正式 Native/Swift 绑定；新建有 marker 的 64 MiB APFS sparse image 和约 16 MiB 附件合成 KDBX。实际目录 FD 的 fstatfs 容量检查先于填充创建，拒绝超过 96 MiB 的卷；填充量上限 128 MiB，主机准备阶段要求余量。仅用户选定的本轮合成目录可进入测试，没有填满系统盘或新增产品写入路径。

@@ -34,7 +34,7 @@ private func title(_ host: UInt64, _ token: KlSessionToken, _ id: String) throws
     guard let object = try JSONSerialization.jsonObject(with: Data(bytes.prefix(length))) as? [String: Any], let value = object["value"] as? String else { throw Failed.invariant(#line) }
     return value
 }
-private func exercise(root: URL, phase: String, pinnedDigest: String, credentialMode: String, record: (String) -> Void) throws {
+private func exercise(root: URL, phase: String, pinnedDigest: String, credentialMode: String, crashCheckpoint: (() -> Void)? = nil, record: (String) -> Void) throws {
     let workspace = try NativeRecoveryWorkspace.openForCurrentApplication(), file = root.appendingPathComponent("vault.kdbx")
     record("private_workspace_opened")
     let identity = try workspace.sourceIdentity(forVaultAt: file)
@@ -67,6 +67,11 @@ private func exercise(root: URL, phase: String, pinnedDigest: String, credential
         let fields = try JSONSerialization.data(withJSONObject: [["name":"Title", "value":"synthetic-cold-recovery", "protected":NSNull()]])
         try binding.edit(entry: entry(host, token), fields: fields)
         try check(binding.state().phase == 1 && reads.read(read).bytes == before)
+        if let crashCheckpoint {
+            record("durable_draft_checkpoint")
+            crashCheckpoint()
+            throw Failed.invariant(#line)
+        }
         try check(kl_host_lock_all(host) == KL_OK)
         try check(reads.read(read).bytes == before)
         record("dirty_draft_written_locked")
@@ -152,7 +157,7 @@ private final class Delegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         do {
             let arguments = CommandLine.arguments
-            try check(arguments.count == 6 && ["select","restore"].contains(arguments[1]) && UUID(uuidString: arguments[3]) != nil && arguments[4].count == 64)
+            try check((arguments.count == 6 || (arguments.count == 7 && arguments[6] == "--crash-after-draft")) && ["select","restore"].contains(arguments[1]) && UUID(uuidString: arguments[3]) != nil && arguments[4].count == 64)
             phase = arguments[1]; runID = arguments[3]; credentialMode = arguments[5]
             try check(["password", "combo", "keyfile-only", "empty-combo"].contains(credentialMode))
             let expected = URL(fileURLWithPath: arguments[2], isDirectory: true).standardizedFileURL
@@ -182,10 +187,26 @@ private final class Delegate: NSObject, NSApplicationDelegate {
                     writeDirectoryBookmark: write.storedData(), lastOpened: Date()), replacing: nil)
             }
             let selectedPhase = phase, original = arguments[4], selectedMode = credentialMode
+            let crashRequested = arguments.count == 7
+            try check(!crashRequested || selectedPhase == "select")
+            let selectedRun = arguments[3], denied = probe?.denied == true, probeCode = probe?.error ?? 0
             DispatchQueue.global().async {
                 var passed = false, failureLine: Int?, status: UInt32?
                 var observations: [String] = []
-                do { try exercise(root: expected, phase: selectedPhase, pinnedDigest: original, credentialMode: selectedMode) { observations.append($0) }; passed = true }
+                let checkpoint: (() -> Void)? = crashRequested ? {
+                    let value: [String: Any] = ["schema_version": 1, "event": "durable_draft_checkpoint",
+                        "run_id": selectedRun, "credential_mode": selectedMode, "pid": Int(getpid()),
+                        "outside_write_denied_before_scope": denied, "negative_probe_errno": Int(probeCode),
+                        "observations": observations]
+                    if let data = try? JSONSerialization.data(withJSONObject: value, options: [.sortedKeys]) {
+                        FileHandle.standardOutput.write(data); FileHandle.standardOutput.write(Data([10]))
+                    }
+                    // The external controller verifies this exact PID/argv and
+                    // sends SIGKILL. No lock/shutdown/deinit may run first.
+                    while true { _ = pause() }
+                } : nil
+                do { try exercise(root: expected, phase: selectedPhase, pinnedDigest: original,
+                    credentialMode: selectedMode, crashCheckpoint: checkpoint) { observations.append($0) }; passed = true }
                 catch Failed.invariant(let line) { failureLine = line }
                 catch let failure as NativeCoreFailure { status = failure.status }
                 catch {}
