@@ -486,6 +486,9 @@ enum MutationInput {
         id: String,
         group: String,
     },
+    CopyEntry {
+        id: String,
+    },
     MoveGroup {
         id: String,
         parent: String,
@@ -602,6 +605,12 @@ pub unsafe extern "C" fn kl_local_mutate(
                         }
                         vault_domain::VaultMutation::MoveEntry { id, group }
                     }
+                    MutationInput::CopyEntry { id } => {
+                        if !seen.insert(id) {
+                            return Err(Status::InvalidArgument);
+                        }
+                        vault_domain::VaultMutation::CopyEntry { id }
+                    }
                     MutationInput::MoveGroup { id, parent } => {
                         if !seen.insert(id) {
                             return Err(Status::InvalidArgument);
@@ -668,6 +677,7 @@ pub unsafe extern "C" fn kl_local_mutate(
             MutationInput::MoveEntry { id, group } => {
                 vault_domain::VaultMutation::MoveEntry { id, group }
             }
+            MutationInput::CopyEntry { .. } => return Err(Status::InvalidArgument),
             MutationInput::MoveGroup { id, parent } => {
                 vault_domain::VaultMutation::MoveGroup { id, parent }
             }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Native/Swift batch recycle transaction: one mutation and one save."""
+"""Native/Swift batch transactions: one mutation, one save, KeePassXC reopen."""
 import json, os
 from pathlib import Path
 import shlex
@@ -30,7 +30,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="keeplune-batch-") as temporary:
         base = Path(temporary)
         cases = []
-        for mode in ["recycle", "move", "tags", "remove-tags"]:
+        for mode in ["recycle", "move", "tags", "remove-tags", "copy"]:
             work = base / mode
             work.mkdir()
             (work / ".keeplune-interop-fixture").write_bytes(b"synthetic-only-v1\n")
@@ -39,9 +39,13 @@ def main():
             xml = xc_checked([XC, "export", str(work / "rust.kdbx")], secret=b"fixture-only\n").stdout
             root = ET.fromstring(xml)
             entries = [entry for group in root.findall(".//Group") for entry in group.findall("Entry")]
-            if len(entries) != 2:
+            if len(entries) != (4 if mode == "copy" else 2):
                 raise RuntimeError(f"batch changed entry cardinality: {len(entries)}")
-            if mode == "tags":
+            if mode == "copy":
+                ids = [entry.findtext("UUID") for entry in entries]
+                if len(set(ids)) != 4:
+                    raise RuntimeError("batch copy reused an entry UUID")
+            elif mode == "tags":
                 for entry in entries:
                     tags = (entry.findtext("Tags") or "").split(",")
                     if not {"alpha", "beta"}.issubset(set(tags)):

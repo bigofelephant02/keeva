@@ -148,6 +148,7 @@ pub(super) fn stage(
                 | VaultMutation::RestoreGroup { id }
                 | VaultMutation::DeleteGroup { id }
                 | VaultMutation::MoveEntry { id, .. }
+                | VaultMutation::CopyEntry { id }
                 | VaultMutation::MoveGroup { id, .. }
                 | VaultMutation::AddTags { id, .. }
                 | VaultMutation::RemoveTags { id, .. } => id,
@@ -161,6 +162,12 @@ pub(super) fn stage(
                 | VaultMutation::RestoreEntry { .. }
                 | VaultMutation::DeleteEntry { .. } => {
                     document.selected_entry(id)?;
+                }
+                VaultMutation::CopyEntry { .. } => {
+                    let source = document.selected_entry(id)?;
+                    if recycle::is_recycled(&document.database, source.parent().id()) {
+                        return Err(CoreError::InvalidArgument);
+                    }
                 }
                 VaultMutation::TrashGroup { .. }
                 | VaultMutation::RestoreGroup { .. }
@@ -264,6 +271,7 @@ pub(super) fn stage(
                 id.len() + destination.len(),
             )
         }
+        VaultMutation::CopyEntry { .. } => return Err(CoreError::InvalidArgument),
         VaultMutation::MoveGroup { id, parent } => {
             let source = group(document, Some(id))?;
             if source == document.database.root().id() {
@@ -305,6 +313,7 @@ pub(super) fn stage(
                     | VaultMutation::RestoreGroup { id }
                     | VaultMutation::DeleteGroup { id } => id.len(),
                     VaultMutation::MoveEntry { id, group } => id.len() + group.len(),
+                    VaultMutation::CopyEntry { id } => id.len(),
                     VaultMutation::MoveGroup { id, parent } => id.len() + parent.len(),
                     VaultMutation::AddTags { id, tags }
                     | VaultMutation::RemoveTags { id, tags } => {
@@ -360,6 +369,34 @@ pub(super) fn stage(
     }
     let entries = document.database.iter_all_entries().count();
     let groups = document.database.iter_all_groups().count();
+    let (copies, copy_fee) = if let VaultMutation::Batch { operations } = &mutation {
+        operations
+            .iter()
+            .try_fold((0usize, 0usize), |(count, fee), operation| {
+                if let VaultMutation::CopyEntry { id } = operation {
+                    let entry = document.selected_entry(id)?;
+                    let attachment_bytes =
+                        entry
+                            .attachments_named()
+                            .try_fold(0usize, |n, (name, attachment)| {
+                                n.checked_add(name.len())
+                                    .and_then(|n| n.checked_add(attachment.data.get().len()))
+                                    .ok_or(CoreError::ResourceLimit)
+                            })?;
+                    let bytes = entry
+                        .attachment_edit_allocation_charge(0, attachment_bytes)
+                        .ok_or(CoreError::ResourceLimit)?;
+                    Ok::<_, CoreError>((
+                        count + 1,
+                        fee.checked_add(bytes).ok_or(CoreError::ResourceLimit)?,
+                    ))
+                } else {
+                    Ok((count, fee))
+                }
+            })?
+    } else {
+        (0, 0)
+    };
     let history_scratch = history_target
         .map(|id| history::prune_scratch_charge(&document.database, id))
         .transpose()?
@@ -369,6 +406,14 @@ pub(super) fn stage(
             &mutation,
             VaultMutation::CreateGroup { .. } | VaultMutation::CreateEntry { .. }
         )
+    {
+        return Err(CoreError::ResourceLimit);
+    }
+    if entries
+        .checked_add(groups)
+        .and_then(|n| n.checked_add(copies))
+        .filter(|n| *n <= 100_000)
+        .is_none()
     {
         return Err(CoreError::ResourceLimit);
     }
@@ -410,6 +455,7 @@ pub(super) fn stage(
         .and_then(|n| n.checked_add(history_fee))
         .and_then(|n| n.checked_add(history_scratch))
         .and_then(|n| n.checked_add(attachment_fee))
+        .and_then(|n| n.checked_add(copy_fee))
         .and_then(|n| n.checked_add(65536))
         .ok_or(CoreError::ResourceLimit)?;
     let mut lease = document._resident.fork()?;
@@ -474,6 +520,7 @@ pub(super) fn stage(
                 .map_err(|_| CoreError::InvalidArgument)?;
             entry.times.location_changed = Some(keepass::db::Times::now());
         }
+        VaultMutation::CopyEntry { .. } => return Err(CoreError::InvalidArgument),
         VaultMutation::MoveGroup { id, .. } => {
             let id = group(document, Some(id))?;
             let mut source = staged.database.group_mut(id).ok_or(CoreError::NotFound)?;
@@ -594,6 +641,40 @@ pub(super) fn stage(
                             .move_to(group(document, Some(destination))?)
                             .map_err(|_| CoreError::InvalidArgument)?;
                         entry.times.location_changed = Some(keepass::db::Times::now());
+                    }
+                    VaultMutation::CopyEntry { id } => {
+                        let source = document.selected_entry(id)?;
+                        let parent = source.parent().id();
+                        if recycle::is_recycled(&staged.database, parent) {
+                            return Err(CoreError::InvalidArgument);
+                        }
+                        let mut group = staged
+                            .database
+                            .group_mut(parent)
+                            .ok_or(CoreError::NotFound)?;
+                        let mut copy = group.add_entry();
+                        copy.fields = source.fields.clone();
+                        copy.autotype = source.autotype.clone();
+                        copy.tags = source.tags.clone();
+                        copy.custom_data = source.custom_data.clone();
+                        copy.foreground_color = source.foreground_color.clone();
+                        copy.background_color = source.background_color.clone();
+                        copy.override_url = source.override_url.clone();
+                        copy.quality_check = source.quality_check;
+                        copy.times.expiry = source.times.expiry;
+                        copy.times.expires = source.times.expires;
+                        match source.icon() {
+                            Some(keepass::db::Icon::BuiltIn(index)) => {
+                                copy.set_icon_builtin(*index)
+                            }
+                            Some(keepass::db::Icon::Custom(id)) => copy
+                                .set_icon_custom(*id)
+                                .map_err(|_| CoreError::InvalidDatabase)?,
+                            None => {}
+                        }
+                        for (name, attachment) in source.attachments_named() {
+                            copy.add_attachment(name, attachment.data.clone());
+                        }
                     }
                     VaultMutation::MoveGroup { id, parent } => {
                         let source = group(document, Some(id))?;
@@ -1096,6 +1177,95 @@ mod tests {
         };
         doc.order.push(id);
         (doc, left, right, child, id)
+    }
+    #[test]
+    fn batch_copy_creates_new_id_with_current_content_and_no_old_history() {
+        let mut doc = document();
+        let root = doc.database.root().id();
+        let first = {
+            let mut group = doc.database.group_mut(root).unwrap();
+            let mut entry = group.add_entry();
+            entry.set_unprotected("Title", "synthetic copy");
+            entry.set_protected("Password", "synthetic copy secret");
+            entry.tags.push("synthetic-tag".into());
+            entry.add_attachment(
+                "synthetic.bin",
+                keepass::db::Value::protected(vec![1, 2, 3]),
+            );
+            entry
+                .track_changes()
+                .set_unprotected("Title", "synthetic copy current");
+            entry.id()
+        };
+        let second = {
+            let mut group = doc.database.group_mut(root).unwrap();
+            let mut entry = group.add_entry();
+            entry.set_unprotected("Title", "synthetic second");
+            entry.id()
+        };
+        doc.order.extend([first, second]);
+        doc.order.sort_unstable_by_key(|id| id.uuid());
+        let first_id = first.uuid().to_string();
+        let second_id = second.uuid().to_string();
+        let operations = [
+            VaultMutation::CopyEntry { id: &first_id },
+            VaultMutation::CopyEntry { id: &second_id },
+        ];
+        let staged = stage(
+            &doc,
+            VaultMutation::Batch {
+                operations: &operations,
+            },
+        )
+        .unwrap();
+        assert_eq!(doc.database.iter_all_entries().count(), 2);
+        let reopened = doc
+            .session_key
+            .as_ref()
+            .unwrap()
+            .decode(&staged.encrypted)
+            .unwrap();
+        assert_eq!(reopened.database.iter_all_entries().count(), 4);
+        let copied = reopened
+            .database
+            .iter_all_entries()
+            .find(|entry| {
+                entry.id() != first
+                    && entry.id() != second
+                    && entry.get("Title") == Some("synthetic copy current")
+            })
+            .unwrap();
+        assert_eq!(copied.parent().id(), root);
+        assert!(copied.fields.get("Password").unwrap().is_protected());
+        assert_eq!(copied.tags, ["synthetic-tag"]);
+        assert_eq!(copied.history.as_ref().unwrap().get_entries().len(), 0);
+        let attachment = copied.attachment_by_name("synthetic.bin").unwrap();
+        assert!(attachment.data.is_protected());
+        assert_eq!(attachment.data.get(), &[1, 2, 3]);
+        assert!(
+            !reopened
+                .database
+                .entry(first)
+                .unwrap()
+                .history
+                .as_ref()
+                .unwrap()
+                .get_entries()
+                .is_empty()
+        );
+        let repeated = [
+            VaultMutation::CopyEntry { id: &first_id },
+            VaultMutation::CopyEntry { id: &first_id },
+        ];
+        assert!(
+            stage(
+                &doc,
+                VaultMutation::Batch {
+                    operations: &repeated
+                }
+            )
+            .is_err()
+        );
     }
     #[test]
     fn batch_remove_tags_preserves_unselected_tags_and_original() {

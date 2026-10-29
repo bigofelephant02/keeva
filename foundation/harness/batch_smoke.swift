@@ -55,7 +55,7 @@ private func json(_ host: UInt64, _ token: KlSessionToken, _ call: (UnsafeMutabl
         let ids = entries.prefix(2).compactMap { $0["id"] as? String }
         try check(ids.count == 2)
         let mode = CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : "recycle"
-        try check(["recycle", "move", "tags", "remove-tags"].contains(mode))
+        try check(["recycle", "move", "tags", "remove-tags", "copy"].contains(mode))
         if mode == "remove-tags" {
             let seeded = ids.map { ["kind": "add_tags", "id": $0, "tags": ["alpha", "beta"]] }
             try binding.mutate(try JSONSerialization.data(withJSONObject: ["kind": "batch", "operations": seeded]))
@@ -68,7 +68,9 @@ private func json(_ host: UInt64, _ token: KlSessionToken, _ call: (UnsafeMutabl
         let groups = try json(host, token) { kl_groups_page(host, token, 0, 100, $0, $1, $2) }
         guard let allGroups = groups["groups"] as? [[String: Any]] else { throw Failed.invariant(#line) }
         let operations: [[String: Any]]
-        if mode == "remove-tags" {
+        if mode == "copy" {
+            operations = ids.map { ["kind": "copy_entry", "id": $0] }
+        } else if mode == "remove-tags" {
             operations = ids.map { ["kind": "remove_tags", "id": $0, "tags": ["alpha"]] }
         } else if mode == "tags" {
             operations = ids.map { ["kind": "add_tags", "id": $0, "tags": ["alpha", "beta"]] }
@@ -82,7 +84,7 @@ private func json(_ host: UInt64, _ token: KlSessionToken, _ call: (UnsafeMutabl
         }
         let input = try JSONSerialization.data(withJSONObject: ["kind": "batch", "operations": operations])
         try binding.mutate(input)
-        if mode != "tags" && mode != "remove-tags" {
+        if mode != "tags" && mode != "remove-tags" && mode != "copy" {
             let groupsAfter = try json(host, token) { kl_groups_page(host, token, 0, 100, $0, $1, $2) }
             guard let projected = groupsAfter["groups"] as? [[String: Any]] else { throw Failed.invariant(#line) }
             let targetID: String?
@@ -102,6 +104,12 @@ private func json(_ host: UInt64, _ token: KlSessionToken, _ call: (UnsafeMutabl
             try check(pageStatus == KL_OK)
             let page2 = try JSONSerialization.jsonObject(with: Data(pageBuffer.prefix(pageLength))) as? [String: Any]
             try check(page2?["total"] as? Int == 2)
+        }
+        if mode == "copy" {
+            let copied = try json(host, token) { kl_entries_page(host, token, 0, 100, $0, $1, $2) }
+            let all = copied["entries"] as? [[String: Any]] ?? []
+            try check(all.count == 4)
+            try check(Set(all.compactMap { $0["id"] as? String }).count == 4)
         }
         try binding.save()
         print("PASS: batch command applied to two entries and published one save")

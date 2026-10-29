@@ -234,6 +234,11 @@ pub enum VaultMutation<'a> {
         id: &'a str,
         group: &'a str,
     },
+    /// Create a new entry with the current content of an existing live entry.
+    /// The new entry receives a fresh identity and no inherited history.
+    CopyEntry {
+        id: &'a str,
+    },
     MoveGroup {
         id: &'a str,
         parent: &'a str,
