@@ -2,6 +2,13 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-29：分组编辑表单组件与未确认响应保护（B-07o）
+
+- 新 GroupEditorDialog 仅负责新建/重命名分组的名称、标签、按钮及错误状态展示，沿用现有主题、440 宽约束、输入安全设置、字段 key 和保存/重试文案。controller 和 route 生命周期仍由窗口持有，锁定时既有清空/关闭路径保留；错误文字增加 liveRegion 语义，未宣称真实 VoiceOver 已验收。
+- 修复原分组 mutation 返回 null 时仍标记 staged 并继续 save 的问题：现在显示“尚未确认修改，请重试”，名称保持可编辑且不调用磁盘保存。新增 Widget 回归在修改前 HEAD 上失败（/tmp/keeplune-group-dialog-before.log）、修复后通过；重试随后确认只创建一个目标分组且写盘一次。
+- 最终静态分析无问题、全套 Flutter **287 项通过**（/tmp/keeplune-group-dialog-analyze-final.log、/tmp/keeplune-group-dialog-tests.log），包括分组重命名、标签、新建、保存失败重试、冲突和锁定等既有回归。本轮未新增 Release、实机视觉/焦点或 VoiceOver 验收，布局抽离不代表 B-06 视觉通过。
+- 分组保存/冲突业务协调仍在窗口，其他对话框/命令编排及 B-07 整体复核继续开放；**28/37 完成、9/37 未完成**。
+
 ## 2026-10-29：批量事务请求与授权协调抽离（B-07n）
 
 - application/BatchMutation 在授权前编码完整事务为不可变字符串，嵌套标签列表后续变化不会改变提交；统一检查 ID 非空/字符串/唯一、当前批选恰好匹配及每个目标可见。BatchMutationCoordinator 负责授权往返、修改调用前后和选择有效性检查；仍只发送一次原有 Rust batch mutation，不改变原子事务、历史或保存语义。

@@ -4231,6 +4231,37 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+  testWidgets('unconfirmed group mutation never advances to disk save', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..mutationCompletion = Completer<Object?>();
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('new-group')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('new-name')),
+      'Synthetic group',
+    );
+    await tester.tap(find.byKey(const Key('apply-create')));
+    await tester.pump();
+    core.mutationCompletion!.complete(null);
+    await tester.pumpAndSettle();
+    expect(find.text('尚未确认修改，请重试'), findsOneWidget);
+    expect(core.saves, 0);
+    expect(
+      tester.widget<TextField>(find.byKey(const Key('new-name'))).enabled,
+      isTrue,
+    );
+    core.mutationCompletion = null;
+    await tester.tap(find.byKey(const Key('apply-create')));
+    await tester.pumpAndSettle();
+    expect(core.saves, 1);
+    expect(
+      core.groupItems.where((group) => group['name'] == 'Synthetic group'),
+      hasLength(1),
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
   testWidgets('group save failure retries disk write without duplicate group', (
     tester,
   ) async {

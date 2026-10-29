@@ -28,6 +28,7 @@ import 'recovery_picker.dart';
 import 'protected_clipboard.dart';
 import 'secure_input.dart';
 import 'entry_workspace.dart';
+import 'group_editor_dialog.dart';
 import 'entry_templates.dart';
 import 'bridge/editing_state.dart';
 import 'bridge/entry_page.dart';
@@ -4123,160 +4124,90 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       builder: (dialog) {
         editorContext = dialog;
         return StatefulBuilder(
-          builder: (dialog, update) => AlertDialog(
-            title: Text(group == null ? '新建分组' : '重命名分组'),
-            content: SizedBox(
-              width: 440,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Semantics(
-                    label: '分组名称',
-                    child: TextField(
-                      key: const Key('new-name'),
-                      controller: controller,
-                      enabled: !saving && !staged,
-                      autofocus: true,
-                      autofillHints: null,
-                      enableIMEPersonalizedLearning: false,
-                      enableSuggestions: false,
-                      autocorrect: false,
-                      smartDashesType: SmartDashesType.disabled,
-                      smartQuotesType: SmartQuotesType.disabled,
-                      spellCheckConfiguration:
-                          const SpellCheckConfiguration.disabled(),
-                      decoration: const InputDecoration(
-                        label: ExcludeSemantics(child: Text('分组名称')),
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                  ),
-                  if (group != null) ...[
-                    const SizedBox(height: 12),
-                    TextField(
-                      key: const Key('group-tags'),
-                      controller: tagsController,
-                      enabled: !saving && !staged,
-                      autofillHints: null,
-                      enableIMEPersonalizedLearning: false,
-                      enableSuggestions: false,
-                      autocorrect: false,
-                      decoration: const InputDecoration(
-                        labelText: '分组标签（逗号分隔）',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                  ],
-                  if (dialogError != null)
-                    Text(
-                      dialogError!,
-                      key: const Key('create-error'),
-                      style: TextStyle(
-                        color: Theme.of(dialog).colorScheme.error,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: saving ? null : () => Navigator.pop(dialog, false),
-                child: Text(staged ? '保留修改并关闭' : '取消'),
-              ),
-              FilledButton(
-                key: const Key('apply-create'),
-                onPressed: saving
-                    ? null
-                    : () async {
-                        if (!staged &&
-                            utf8.encode(controller.text).length > 8192) {
-                          update(() => dialogError = '内容过长，请缩短后重试');
-                          return;
-                        }
-                        if (!staged && controller.text.trim().isEmpty) {
-                          update(() => dialogError = '请输入分组名称');
-                          return;
-                        }
-                        update(() {
-                          saving = true;
-                          dialogError = null;
-                        });
-                        try {
-                          if (!staged) {
-                            final state = await coreChannel
-                                .invokeMapMethod<String, dynamic>('mutate', {
-                                  ...current!,
-                                  'mutation': jsonEncode({
-                                    'kind': group == null
-                                        ? 'create_group'
-                                        : 'rename_group',
-                                    if (group == null) 'parent': parentID,
-                                    if (group != null) 'id': group['id'],
-                                    'name': controller.text,
-                                    if (group != null)
-                                      'tags': tagsController.text
-                                          .split(RegExp(r'[,，]'))
-                                          .map((value) => value.trim())
-                                          .where((value) => value.isNotEmpty)
-                                          .toSet()
-                                          .toList(),
-                                  }),
-                                });
-                            if (!mounted ||
-                                started != operation ||
-                                !dialog.mounted)
-                              return;
-                            setState(() => dirty = state?['dirty'] == true);
-                            staged = true;
-                          }
-                          final saved = await coreChannel
-                              .invokeMapMethod<String, dynamic>(
-                                'save',
-                                current,
-                              );
-                          if (!mounted ||
-                              started != operation ||
-                              !dialog.mounted)
-                            return;
-                          if (saved?['dirty'] != false) {
-                            throw PlatformException(
-                              code: 'save_pending',
-                              message: '尚未确认写入磁盘，请重试保存',
-                            );
-                          }
-                          setState(() {
-                            dirty = false;
-                            clearSelection();
-                          });
-                          controller.clear();
-                          Navigator.pop(dialog, true);
-                        } on PlatformException catch (e) {
-                          if (mounted &&
-                              started == operation &&
-                              dialog.mounted) {
-                            if (e.code == 'core_10' && staged) {
-                              conflict = true;
-                              Navigator.pop(dialog, false);
-                              return;
-                            }
-                            update(() {
-                              saving = false;
-                              dialogError = staged
-                                  ? '修改已保留，但尚未写入密码库。${e.message ?? '请重试保存'}'
-                                  : e.message ?? '无法保留修改，请重试';
-                            });
-                          }
-                        }
-                      },
-                child: Text(
-                  saving
-                      ? '正在保存…'
-                      : staged
-                      ? '重试保存'
-                      : '保存',
-                ),
-              ),
-            ],
+          builder: (dialog, update) => GroupEditorDialog(
+            creating: group == null,
+            name: controller,
+            tags: tagsController,
+            saving: saving,
+            staged: staged,
+            error: dialogError,
+            onCancel: () => Navigator.pop(dialog, false),
+            onSave: () async {
+              if (!staged && utf8.encode(controller.text).length > 8192) {
+                update(() => dialogError = '内容过长，请缩短后重试');
+                return;
+              }
+              if (!staged && controller.text.trim().isEmpty) {
+                update(() => dialogError = '请输入分组名称');
+                return;
+              }
+              update(() {
+                saving = true;
+                dialogError = null;
+              });
+              try {
+                if (!staged) {
+                  final state = await coreChannel
+                      .invokeMapMethod<String, dynamic>('mutate', {
+                        ...current!,
+                        'mutation': jsonEncode({
+                          'kind': group == null
+                              ? 'create_group'
+                              : 'rename_group',
+                          if (group == null) 'parent': parentID,
+                          if (group != null) 'id': group['id'],
+                          'name': controller.text,
+                          if (group != null)
+                            'tags': tagsController.text
+                                .split(RegExp(r'[,，]'))
+                                .map((value) => value.trim())
+                                .where((value) => value.isNotEmpty)
+                                .toSet()
+                                .toList(),
+                        }),
+                      });
+                  if (!mounted || started != operation || !dialog.mounted)
+                    return;
+                  if (state == null) {
+                    throw PlatformException(
+                      code: 'edit_pending',
+                      message: '尚未确认修改，请重试',
+                    );
+                  }
+                  setState(() => dirty = state['dirty'] == true);
+                  staged = true;
+                }
+                final saved = await coreChannel
+                    .invokeMapMethod<String, dynamic>('save', current);
+                if (!mounted || started != operation || !dialog.mounted) return;
+                if (saved?['dirty'] != false) {
+                  throw PlatformException(
+                    code: 'save_pending',
+                    message: '尚未确认写入磁盘，请重试保存',
+                  );
+                }
+                setState(() {
+                  dirty = false;
+                  clearSelection();
+                });
+                controller.clear();
+                Navigator.pop(dialog, true);
+              } on PlatformException catch (e) {
+                if (mounted && started == operation && dialog.mounted) {
+                  if (e.code == 'core_10' && staged) {
+                    conflict = true;
+                    Navigator.pop(dialog, false);
+                    return;
+                  }
+                  update(() {
+                    saving = false;
+                    dialogError = staged
+                        ? '修改已保留，但尚未写入密码库。${e.message ?? '请重试保存'}'
+                        : e.message ?? '无法保留修改，请重试';
+                  });
+                }
+              }
+            },
           ),
         );
       },
