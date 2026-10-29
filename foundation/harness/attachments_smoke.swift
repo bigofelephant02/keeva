@@ -59,7 +59,8 @@ private func history(_ host: UInt64,_ token: KlSessionToken,_ id: String) throws
         try original.write(to:vault,options:.withoutOverwriting)
         var host:UInt64=0;try check(kl_host_create(&host)==KL_OK);defer{_=kl_host_destroy(host)}
         let sourceID=try source(host,original)
-        let access=NativeWriteDirectoryAccess(backend:Scope(root));defer{access.shutdown()}
+        let scope = Scope(root)
+        let access=NativeWriteDirectoryAccess(backend:scope);defer{access.shutdown()}
         let grant=try access.openBookmark(try DirectoryWriteBookmark.restore(Data("keeplune-directory-write-v1\0history-synthetic".utf8)))
         try FileManager.default.createDirectory(at:root.appendingPathComponent("private"),withIntermediateDirectories:false)
         let workspace=try NativeRecoveryWorkspace.open(applicationSupport:root.appendingPathComponent("private"),applicationIdentifier:"dev.keeplune.history-probe")
@@ -84,6 +85,43 @@ private func history(_ host: UInt64,_ token: KlSessionToken,_ id: String) throws
         }
         func export(_ session: KlSessionToken, _ name: String, _ revision: UInt64, _ filename: String) throws {
             try NativeLocalWriteBinding.exportAttachment(host:host,token:session,entry:id,name:name,revision:revision,access:access,capability:grant,filename:filename)
+        }
+        if CommandLine.arguments.count > 3 && CommandLine.arguments[3] == "atomic" {
+            let count = try history(host, token, id)["total"] as? Int
+            let fields: [[String:Any]] = [["name":"Title", "value":"SYNTHETIC_ATOMIC_EDIT", "protected":NSNull()],
+                                         ["name":"Password", "value":"SYNTHETIC_ATOMIC_PASSWORD", "protected":true]]
+            func input(_ revision: UInt64) throws -> Data {
+                try JSONSerialization.data(withJSONObject: ["id":id, "revision":revision,
+                    "fields":fields, "tags":["synthetic-atomic"], "remove_attachments":["shared.bin"]])
+            }
+            let attachments = [NativeNewAttachment(name:"added.bin", data:added),
+                               NativeNewAttachment(name:"empty.bin", data:Data())]
+            do { try binding.editEntry(input(1), attachments:attachments); throw Failed.invariant(#line) }
+            catch let failure as NativeCoreFailure { try check(failure.status == KL_CONFLICT) }
+            do { try binding.editEntry(input(0), attachments:[NativeNewAttachment(name:"../bad", data:added)]); throw Failed.invariant(#line) }
+            catch let failure as NativeCoreFailure { try check(failure.status == KL_INVALID_ARGUMENT) }
+            try check(try binding.state().revision == 0)
+            try check(try history(host,token,id)["total"] as? Int == count)
+            try binding.editEntry(input(0), attachments:attachments)
+            try check(try binding.state().revision == 1)
+            try check(try history(host,token,id)["total"] as? Int == (count ?? 0) + 1)
+            scope.allow(false)
+            var failed = false
+            do { try binding.save() } catch { failed = true }
+            try check(failed)
+            try check(try Data(contentsOf:vault) == original)
+            scope.allow(true)
+            try check(kl_host_lock_all(host) == KL_OK)
+            do { try binding.editEntry(input(1), attachments:attachments); throw Failed.invariant(#line) }
+            catch let failure as NativeCoreFailure { try check([UInt32(KL_INVALID_HANDLE),UInt32(KL_LOCKED),UInt32(KL_STALE_EPOCH)].contains(failure.status)) }
+            let fresh = try source(host,original)
+            let freshGrant=try access.openBookmark(try DirectoryWriteBookmark.restore(Data("keeplune-directory-write-v1\0atomic-synthetic".utf8)))
+            let (restored,freshToken)=try NativeLocalWriteBinding.restore(host:host,source:fresh,name:"rust.kdbx",sourceID:identity,password:p,keyfile:k,vaultAccess:access,vault:freshGrant,recoveryAccess:workspace.recoveryAccess,recovery:workspace.recovery)
+            try check(try history(host,freshToken,id)["total"] as? Int == (count ?? 0) + 1)
+            try restored.save()
+            try check(try Data(contentsOf:root.appendingPathComponent("input.kdbx")) == original)
+            print("PASS: atomic field/tag/attachment edit, exact revision, one history, permission failure and encrypted recovery")
+            return
         }
         try check(try listing(token)["total"] as? Int == 1)
         try export(token,readName,0,"original-export.bin")

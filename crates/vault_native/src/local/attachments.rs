@@ -9,6 +9,172 @@ pub struct KlNewAttachment {
     data_len: usize,
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn borrowed_descriptors_validate_bounds_utf8_and_empty_binary_without_copying() {
+        unsafe {
+            assert!(
+                borrowed_attachments(std::ptr::null(), 0)
+                    .unwrap()
+                    .is_empty()
+            );
+            assert!(matches!(
+                borrowed_attachments(std::ptr::null(), 1),
+                Err(Status::InvalidArgument)
+            ));
+            assert!(matches!(
+                borrowed_attachments(std::ptr::null(), usize::MAX),
+                Err(Status::ResourceLimit)
+            ));
+            let name = b"synthetic.bin";
+            let bytes = [9u8, 0, 253];
+            let mut input = KlNewAttachment {
+                name: name.as_ptr(),
+                name_len: name.len(),
+                data: bytes.as_ptr(),
+                data_len: bytes.len(),
+            };
+            let borrowed = borrowed_attachments(&input, 1).unwrap();
+            assert_eq!(borrowed[0].data.as_ptr(), bytes.as_ptr());
+            input.data = std::ptr::null();
+            input.data_len = 0;
+            assert!(borrowed_attachments(&input, 1).unwrap()[0].data.is_empty());
+            input.data_len = 1;
+            assert!(matches!(
+                borrowed_attachments(&input, 1),
+                Err(Status::InvalidArgument)
+            ));
+            input.data_len = 0;
+            let invalid_name = [255u8];
+            input.name = invalid_name.as_ptr();
+            input.name_len = 1;
+            assert!(matches!(
+                borrowed_attachments(&input, 1),
+                Err(Status::InvalidArgument)
+            ));
+        }
+    }
+}
+
+unsafe fn borrowed_attachments<'a>(
+    inputs: *const KlNewAttachment,
+    count: usize,
+) -> Result<Vec<vault_domain::NewAttachment<'a>>, Status> {
+    if count > 1024 {
+        return Err(Status::ResourceLimit);
+    }
+    let inputs = if count == 0 {
+        &[][..]
+    } else {
+        if inputs.is_null() || !inputs.is_aligned() {
+            return Err(Status::InvalidArgument);
+        }
+        unsafe { std::slice::from_raw_parts(inputs, count) }
+    };
+    inputs
+        .iter()
+        .map(|input| unsafe {
+            Ok(vault_domain::NewAttachment {
+                name: text(input.name, input.name_len, 255)?,
+                data: bytes(
+                    input.data,
+                    input.data_len,
+                    vault_application::attachments::MAX_ATTACHMENT_BYTES,
+                )?,
+            })
+        })
+        .collect()
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EntryEditInput {
+    id: String,
+    revision: u64,
+    fields: FieldList,
+    #[serde(default)]
+    group: Option<String>,
+    #[serde(default)]
+    tags: Option<Vec<String>>,
+    #[serde(default)]
+    remove_attachments: Vec<String>,
+}
+
+/// # Safety
+/// Caller lends bounded JSON and aligned attachment descriptors/buffers until
+/// return, under the same scoped recovery/lifecycle contract as local_edit.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_local_edit_with_attachments(
+    owner: u64,
+    context_handle: u64,
+    recovery: KlLocalScope,
+    input: *const u8,
+    input_len: usize,
+    attachments: *const KlNewAttachment,
+    attachment_count: usize,
+) -> u32 {
+    guard(|| unsafe {
+        let c = context(owner, context_handle)?;
+        let attachments = borrowed_attachments(attachments, attachment_count)?;
+        let json = bytes(input, input_len, 5 * 1024 * 1024)?;
+        let mut input: EntryEditInput =
+            serde_json::from_slice(json).map_err(|_| Status::InvalidArgument)?;
+        if input.remove_attachments.len() > 1024 {
+            return Err(Status::ResourceLimit);
+        }
+        let edits: Vec<_> = input
+            .fields
+            .0
+            .iter_mut()
+            .map(|field| vault_domain::FieldEdit {
+                name: std::mem::take(&mut field.name),
+                value: std::mem::take(&mut field.value),
+                protected: field.protected,
+                remove: field.remove,
+            })
+            .collect();
+        let removals: Vec<_> = input
+            .remove_attachments
+            .iter()
+            .map(String::as_str)
+            .collect();
+        let (fd, fence) = scope(recovery)?;
+        let store = c.recovery.bind(fd, &fence).map_err(storage)?;
+        let tracked = Tracked {
+            inner: &store,
+            error: AtomicU32::new(0),
+        };
+        let plan = c
+            .host
+            .edit_prepare_recoverable_with_attachments(
+                c.token,
+                c.binding,
+                input.revision,
+                vault_domain::EntryEdit {
+                    id: &input.id,
+                    fields: &edits,
+                    group: input.group.as_deref(),
+                    tags: input.tags.as_deref(),
+                    remove_attachments: &removals,
+                    add_attachments: &attachments,
+                },
+                c.id,
+                &tracked,
+            )
+            .map_err(|error| match tracked.error.load(Ordering::Relaxed) {
+                0 => fence.error(Status::from(error)),
+                9 => Status::ResourceLimit,
+                10 => Status::Conflict,
+                _ => fence.error(Status::RecoveryRequired),
+            })?;
+        c.host
+            .save_cancel_prepared(plan.ticket)
+            .map_err(Status::from)
+    })
+}
+
 /// # Safety
 /// Caller lends create-entry JSON and an aligned readable attachment array,
 /// including every UTF-8 name and binary buffer, until return. No pointer is retained.
@@ -24,30 +190,7 @@ pub unsafe extern "C" fn kl_local_create_with_attachments(
 ) -> u32 {
     guard(|| unsafe {
         let c = context(owner, context_handle)?;
-        if attachment_count > 1024 {
-            return Err(Status::ResourceLimit);
-        }
-        let inputs = if attachment_count == 0 {
-            &[][..]
-        } else {
-            if attachments.is_null() || !attachments.is_aligned() {
-                return Err(Status::InvalidArgument);
-            }
-            std::slice::from_raw_parts(attachments, attachment_count)
-        };
-        let attachments = inputs
-            .iter()
-            .map(|input| {
-                Ok(vault_domain::NewAttachment {
-                    name: text(input.name, input.name_len, 255)?,
-                    data: bytes(
-                        input.data,
-                        input.data_len,
-                        vault_application::attachments::MAX_ATTACHMENT_BYTES,
-                    )?,
-                })
-            })
-            .collect::<Result<Vec<_>, Status>>()?;
+        let attachments = borrowed_attachments(attachments, attachment_count)?;
         let json = bytes(input, input_len, 5 * 1024 * 1024)?;
         let parsed: MutationInput =
             serde_json::from_slice(json).map_err(|_| Status::InvalidArgument)?;

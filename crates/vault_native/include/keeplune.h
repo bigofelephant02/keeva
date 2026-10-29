@@ -325,6 +325,18 @@ typedef struct {
 uint32_t kl_local_create_with_attachments(uint64_t host, uint64_t context,
     KlLocalScope recovery, const uint8_t *input, size_t input_len,
     const KlNewAttachment *attachments, size_t attachment_count);
+/* Same descriptor/buffer bounds and lifetime as create_with_attachments.
+ * JSON <=5MiB: {id:uuid,revision:u64,fields:[bounded local_edit fields],
+ * group:null|uuid,tags:null|[string],remove_attachments:[name]}; unknown keys
+ * rejected. Missing/null group/tags keeps the current values; [] tags clears.
+ * Exact current revision required (KL_CONFLICT otherwise). One candidate,
+ * one prior-content history record, one recoverable publication. Explicit
+ * removal permits same-name replacement. Validation failure publishes none;
+ * lock/shutdown/authority revocation rejects late publication as usual.
+ */
+uint32_t kl_local_edit_with_attachments(uint64_t host, uint64_t context,
+    KlLocalScope recovery, const uint8_t *input, size_t input_len,
+    const KlNewAttachment *attachments, size_t attachment_count);
 /* phase:0 clean,1 dirty,2 encoding,3 prepared,4 saving,5 conflict,
  * 6 recovery_required,7 uncertain,8 reopen_required. Never display codes in UI.
  * State is metadata only; authority is the observer's exact revocation cookie.

@@ -310,6 +310,20 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
         } }
         guard code == KL_OK else { throw NativeCoreFailure(status: code) }
     }
+    func editEntry(_ input: Data, attachments: [NativeNewAttachment]) throws {
+        guard attachments.count <= 8 else { throw NativeCoreFailure(status: UInt32(KL_RESOURCE_LIMIT)) }
+        var json = input
+        defer { json.resetBytes(in: 0..<json.count) }
+        let code = try recoveryAccess.withDirectory(recovery) { lease in try withLocalDirectoryScope(lease) { scope in
+            try withNewAttachments(attachments) { attachments, count in
+                json.withUnsafeBytes { input in
+                    kl_local_edit_with_attachments(owner.host, owner.context, scope,
+                        input.bindMemory(to: UInt8.self).baseAddress, input.count, attachments, count)
+                }
+            }
+        } }
+        guard code == KL_OK else { throw NativeCoreFailure(status: code) }
+    }
     func changeCredentials(password: Data?, keyfile: Data?, revision: UInt64) throws {
         var p = password ?? Data(), k = keyfile ?? Data()
         defer { p.resetBytes(in: 0..<p.count); k.resetBytes(in: 0..<k.count) }

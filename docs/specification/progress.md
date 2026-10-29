@@ -2,6 +2,12 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-29：已有条目原子附件编辑 Native/Swift（C-06o）
+
+- 新增 kl_local_edit_with_attachments：有界 JSON 接收条目/精确 revision/字段/组/标签/移除列表，二进制沿用 KlNewAttachment 借用数组；所有输入只借用到同步调用结束，字段/附件在同一加密恢复候选发布。C header 与 Swift editEntry 同步维护；创建和编辑共享描述符验证，Native 单测覆盖空数组/空二进制、指针/长度边界、UTF-8 与借用无复制。
+- verify_atomic_edit_attachments.py 在 AES-AES 的密码、组合凭据、密钥文件、空密码组合四种合成库通过：旧 revision/无效附件拒绝且状态不变，字段/标签/移除旧附件/添加两个附件只增加一次 revision 和一次历史；撤销保存目录权限后保存失败且磁盘仍为原字节；锁定拒绝旧命令，重新授权后从加密草稿恢复再保存。KeePassXC 独立重开核对字段/标签/三个当前附件的精确字节、原有语义与新增历史快照/顺序。只验证历史 XML/引用关系，未新增历史专属二进制字节的独立证明。
+- Native local-product 12 项、Native all-targets/all-features clippy -D warnings、Swift 6 warnings-as-errors 编译通过；verify_create_attachments.py 四凭据回归也通过。未改 Flutter/MethodChannel，产品已有条目的新增附件仍走分步路径；下一步切换并验收实际保存与重试。固定进度 **27/37 完成、10/37 未完成**。
+
 ## 2026-10-29：已有条目原子附件编辑的 Rust 端口（C-06n）
 
 - 新增 Domain 借用 EntryEdit（字段/目标组/标签/附件增删）与 Application 精确 revision 的加密恢复准备；未实现二进制编辑的适配器必须明确拒绝，不能忽略附件后返回成功。KDBX 在克隆前验证名称/重复/冲突和资源预算，字段、标签、附件替换/新增放进同一候选，预付二进制与历史引用重建的内存费用。
