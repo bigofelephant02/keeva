@@ -2,6 +2,14 @@
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
 
+## 2026-10-30：默认列表移除 FRB 异常回退（A-05q）
+
+- 默认全库、无筛选分页必须走会话绑定的 entryPage；传输异常或无效类型化投影不再进入旧 MethodChannel page，显示可操作错误。强类型 BridgeReadError 仍映射原用户提示；会话/请求/epoch 检查保留。失败时统一清空 entries、total、offset、批选集合与锚点，避免空列表仍显示旧总数或旧批选。
+- 测试专用 SyntheticRustApi 直接返回 BridgeEntryPage/BridgeEntrySummary，旧 page 消息仅作为合成 fixture 数据源；默认分页 Widget 回归不再依赖生产 fallback。新增传输/锁定两项回归，从 101 条列表及单项批选状态触发下一页故障，要求只读取一次、明确提示、总数为零且无旧批选/翻页。传输回归在旧 HEAD 失败，观察到第二次读取（/tmp/keeplune-page-no-fallback-before.log），修复后通过。
+- 最终静态分析无问题、Flutter 全套 **296 项通过**（/tmp/keeplune-page-no-fallback-analyze-final.log、/tmp/keeplune-page-no-fallback-tests-final.log）。Release 构建、strict/deep 签名与 macOS 12.0 minimum 检查通过（target/a05-page-no-fallback-build.log）。CUA 实际通过启动门控解锁既有 b07-runtime-check 合成库，默认列表显示两条并正常打开目标详情，⌘L 回解锁页，随后正常退出。默认分页已无生产异常回退，正常实机读取依赖真实 FRB；真实传输故障本轮未注入，错误证据来自上述回归。
+- 隔离应用确认停进程后注销并移入废纸篓，原/保存合成库哈希均不变，正式应用未触碰。frb-gap 及顶层 A-05 文案同步：剩余是旧 JSON API、尚未迁移的搜索/分组/标签/收藏最近扫描与写命令，不把显式遗留路径含混称为默认分页异常回退。
+- A-05 和完整跨客户端/安全/视觉验收仍开放；**28/37 完成、9/37 未完成**。
+
 ## 2026-10-30：FRB 启动失败不再静默降级（A-05p）
 
 - main 启动 BridgeBootstrap：必须完成 RustLib.init（包含生成绑定匹配检查）及 FRB 协议版本 1 校验，才能挂载 KeepluneApp/密码库操作界面。初始化失败会 dispose FRB 初始化状态后重新抛出，由门控展示“暂时无法打开 Keeplune”及重试说明，不暴露 ABI、内部异常或调试入口；重试重新执行初始化。FRB 协议 1 与 Native C ABI 版本是不同合同，未修改 C ABI/header。

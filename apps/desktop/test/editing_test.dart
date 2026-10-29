@@ -69,6 +69,8 @@ class SyntheticCore {
   Map<String, dynamic>? selectedIcon;
   int totpReads = 0;
   int snapshotReads = 0;
+  int pageReads = 0;
+  String? pageFailure;
   String? snapshotFailure;
   Completer<Object?>? totpValidationCompletion;
   Completer<Object?>? mutationCompletion;
@@ -439,6 +441,8 @@ class SyntheticCore {
           ],
         });
       case 'page':
+        pageReads++;
+        if (pageFailure != null) throw PlatformException(code: pageFailure!);
         if (pagedEntries != null) {
           final start = args['offset'] as int;
           return jsonEncode({
@@ -733,6 +737,46 @@ Future<void> stageGroup(WidgetTester tester, SyntheticCore core) async {
 }
 
 void main() {
+  for (final failure in ['synthetic_page_transport', 'synthetic_page_locked']) {
+    testWidgets(
+      'default FRB page $failure has no fallback and clears stale counts and batch selection',
+      (tester) async {
+        final core = SyntheticCore()
+          ..pagedEntries = [
+            for (var i = 0; i < 101; i++)
+              {
+                'id': 'synthetic-$i',
+                'title': 'Synthetic item $i',
+                'username': '',
+              },
+          ];
+        await prepare(tester, core, selectEntry: false);
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+        await tester.tap(find.byKey(const Key('entry-0')));
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+        await tester.pumpAndSettle();
+        expect(find.text('已选择 1 个条目'), findsWidgets);
+        final reads = core.pageReads;
+        core.pageFailure = failure;
+        await tester.tap(find.byTooltip('下一页条目'));
+        await tester.pumpAndSettle();
+        expect(core.pageReads, reads + 1);
+        expect(
+          find.text(
+            failure == 'synthetic_page_locked'
+                ? '密码库已锁定，请重新打开'
+                : '无法读取条目列表，请重新打开密码库',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('0 个条目'), findsWidgets);
+        expect(find.text('已选择 1 个条目'), findsNothing);
+        expect(find.byTooltip('下一页条目'), findsNothing);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
+
   testWidgets('deep KDBX groups stay reachable through disclosure', (
     tester,
   ) async {

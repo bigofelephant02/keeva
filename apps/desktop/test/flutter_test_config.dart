@@ -39,6 +39,46 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  Future<frb.BridgeEntryPage> crateApiEntryPage({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt offset,
+  }) async {
+    String? raw;
+    try {
+      raw = await coreChannel.invokeMethod<String>('page', {
+        'host': hostHandle.toInt(),
+        'handle': sessionHandle.toInt(),
+        'epoch': epoch.toInt(),
+        'offset': offset.toInt(),
+        'query': '',
+      });
+    } on PlatformException catch (error) {
+      if (error.code == 'synthetic_page_transport')
+        throw StateError('synthetic transport failure');
+      if (error.code == 'synthetic_page_locked')
+        throw frb.BridgeReadError.locked;
+      throw frb.BridgeReadError.internal;
+    }
+    final state = raw == null ? null : jsonDecode(raw) as Map;
+    return frb.BridgeEntryPage(
+      epoch: BigInt.from((state?['epoch'] as int?) ?? epoch.toInt()),
+      revision: BigInt.from((state?['revision'] as int?) ?? 0),
+      offset: offset,
+      total: BigInt.from((state?['total'] as int?) ?? 0),
+      entries: [
+        for (final entry in state?['entries'] as List? ?? [])
+          frb.BridgeEntrySummary(
+            id: entry['id'] as String,
+            title: entry['title'] as String?,
+            username: entry['username'] as String?,
+          ),
+      ],
+    );
+  }
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError(
     'No synthetic FRB implementation for this query',
   );

@@ -13,9 +13,9 @@
 
 ## 尚未通过的合同
 
-1. HostState 的结构化响应、显式 host 句柄及稳定错误枚举已落地；HostState 的 MethodChannel 异常回退已移除，并区分锁定类/连接类错误；仍需移除旧 JSON API 及其他查询的迁移回退。
-2. 默认列表分页的 `host + handle + epoch` FRB 只读业务查询已迁移，Rust 阻塞查询验证 lock/shutdown 后在途结果撤销，隔离实机无回退探针确认命中 FRB，故障探针确认强类型错误不回退。仍需迁移搜索、分组、标签及写入命令，移除桥接异常回退。
+1. HostState 的结构化响应、显式 host 句柄及稳定错误枚举已落地；HostState 的 MethodChannel 异常回退已移除，并区分锁定类/连接类错误；仍需移除旧 JSON API 及尚未迁移的 MethodChannel 查询/命令。
+2. 默认列表分页的 `host + handle + epoch` FRB 只读业务查询已迁移，Rust 阻塞查询验证 lock/shutdown 后在途结果撤销，隔离实机无回退探针确认命中 FRB，故障探针确认强类型错误不回退。默认列表的传输异常/无效类型化投影也已禁止回退，失败清除列表总数和批选；仍需迁移搜索、分组、标签、收藏/最近扫描及写入命令。
 3. 写入路径迁移时保留 macOS 原生文件能力、安全事务、错误分类和现有故障注入结果。FRB 与 MethodChannel 并存期间不得建立第二套 Rust 状态源。
-4. 把菜单、Toolbar、快捷键与 Flutter 操作收敛到统一 ActionRegistry，并以 Riverpod 显式管理会话/导航/草稿；再清理旧 JSON 与回退路径。
+4. 把菜单、Toolbar、快捷键与 Flutter 操作收敛到统一 ActionRegistry，并以 Riverpod 显式管理会话/导航/草稿；再清理旧 JSON 和尚未迁移的查询/命令路径。
 
 以上工作对应 `TASKS.md` 的 A-05 与 B-07，**尚未完成**。A-05k–n 证明只读 HostState 和默认列表分页的结构化传输、显式 host 路由、稳定错误与在途撤销；其余业务路径及状态/动作层还未达到完整合同。

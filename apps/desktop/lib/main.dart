@@ -2312,6 +2312,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             return;
           }
           projection = BridgeEntryPage.fromFrb(typed);
+          if (projection == null)
+            throw StateError('Invalid typed entry projection');
         } on BridgeReadError catch (failure) {
           if (!mounted ||
               generation != operation ||
@@ -2324,9 +2326,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             code: failure.name,
             message: entryPageErrorMessage(failure),
           );
-        } catch (_) {}
-      }
-      if (projection == null) {
+        } catch (_) {
+          throw PlatformException(
+            code: 'bridge_unavailable',
+            message: '无法读取条目列表，请重新打开密码库',
+          );
+        }
+      } else {
         final raw = await coreChannel.invokeMethod<String>(
           query.isEmpty
               ? (tagFilter != null
@@ -2369,6 +2375,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       if (mounted && generation == operation && request == searchRequest)
         setState(() {
           entries = [];
+          total = 0;
+          offset = 0;
+          batchSelecting = false;
+          batchIDs.clear();
+          batchAnchorID = null;
           clearSelection();
           failure(e);
         });
