@@ -265,24 +265,20 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
                     preview = null;
                   }),
           ),
-          Semantics(
-            label: '排除指定字符',
-            textField: true,
-            child: TextField(
-              key: const Key('generator-excluded'),
-              controller: excludedController,
-              maxLength: 96,
-              enabled: !busy && widget.enabled,
-              decoration: const InputDecoration(
-                labelText: '排除指定字符',
-                hintText: '例如 @#%',
-                counterText: '',
-              ),
-              onChanged: (_) => setState(() {
-                preview = null;
-                error = null;
-              }),
+          const Text('排除指定字符'),
+          TextField(
+            key: const Key('generator-excluded'),
+            controller: excludedController,
+            maxLength: 96,
+            enabled: !busy && widget.enabled,
+            decoration: const InputDecoration(
+              hintText: '例如 @#%',
+              counterText: '',
             ),
+            onChanged: (_) => setState(() {
+              preview = null;
+              error = null;
+            }),
           ),
           if (classes == 0) const Text('请至少选择一种字符类型'),
           if (!validExclusion) const Text('请使用英文键盘字符'),
