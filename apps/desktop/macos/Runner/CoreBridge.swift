@@ -86,7 +86,10 @@ class CoreBridge {
     private var lastEntryPointerModifiers: NSEvent.ModifierFlags = []
     private func clearClipboard() { clipboard.clear() }
 
-    init(messenger: FlutterBinaryMessenger, revokeInputs: @escaping () -> Void = {}) {
+    private let prepareWindow: (Bool) -> Void
+
+    init(messenger: FlutterBinaryMessenger, prepareWindow: @escaping (Bool) -> Void = { _ in }, revokeInputs: @escaping () -> Void = {}) {
+        self.prepareWindow = prepareWindow
         self.revokeInputs = revokeInputs
         var created: UInt64 = 0
         _ = kl_host_create(&created)
@@ -536,7 +539,6 @@ class CoreBridge {
     private func editingState(_ state: KlLocalState) -> [String: Any] {
         ["dirty": state.revision != state.saved_revision || state.phase == 7, "authorized": state.phase < 5, "needsRecovery": state.phase >= 5, "revision": state.revision]
     }
-    var representedVaultURL: URL? { vaultURL }
     var representedVaultName: String? {
         guard activeSession != nil else { return nil }
         if let name = displayVaultName, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -1067,8 +1069,15 @@ class CoreBridge {
             let green = Int((color.greenComponent * 255).rounded())
             let blue = Int((color.blueComponent * 255).rounded())
             result((255 << 24) | (red << 16) | (green << 8) | blue)
+        case "prepareWindow":
+            guard args["selection"] as? String == selectionID,
+                  let compact = args["compact"] as? Bool,
+                  compact || activeSession != nil else { result(false); return }
+            prepareWindow(compact)
+            result(true)
         case "interfaceState":
             guard args["selection"] as? String == selectionID, let blocked = args["blocked"] as? Bool else { result(false); return }
+            if let compact = args["compact"] as? Bool, compact == (activeSession == nil) { prepareWindow(compact) }
             interfaceBlocked = blocked
             draftSaveAvailable = args["draftSaveAvailable"] as? Bool ?? false
             result(true)

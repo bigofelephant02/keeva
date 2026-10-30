@@ -140,6 +140,7 @@
 - [x] **B-06al** 按规格§3.2默认尝试最近文件：Native/Flutter及缺项迁移默认开启，已保存关闭选择保留；默认模式先失败后通过，Swift冷进程、Flutter340/analyze/当前Release与新身份实机冷启动/关闭后冷启动通过。仍需主密码且空输入，不自动解锁；见default-startup-evidence.json。
 - [x] **B-06am** 认证自动聚焦/Return与原生键盘交接：认证FocusScope、密码autofocus、Native blur交回Flutter内容视图；默认/开启两项先失败，单flag不足。启动7项/Flutter343/analyze/Release通过，实际手动选库/锁定/错误重试及最终冷启动无需点击输入Return、原生Tab/Shift-Tab往返通过，密文未改。已安装正式binary与验证build相同；见authentication-focus-evidence.json，完整VoiceOver/视觉/时序另验收。
 - [x] **B-06an** 主密码解锁失败提示不再暗示V1支持密钥文件：无法从认证失败可靠判定是否需要复合凭据，明确提示检查主密码/库文件及当前支持边界；合成错误密码实机、相关恢复测试和Flutter345项通过。仅限认证失败文案，完整产品文案审计另验收。
+- [x] **B-06ao** 启动底色、文档图标及紧凑/主窗口切换：Flutter/NSWindow在挂载前采用系统底色；不设置representedURL，消除AppKit重建KeePass代理图标；解锁先准备尺寸，锁定同步撤销Dart状态，interfaceState按Native会话校验修正几何，半秒timer不再控制布局。Flutter345/analyze/Release及最终三轮实际解锁锁定、焦点/库名/无代理图标通过；没有高帧率瞬态测量，完整视觉另验收，见window-presentation-evidence.json。
 - [ ] **B-06** 按原 PRD 参考完成整套视觉复核：深海军蓝/银白月牙图标、克制的中性色界面、全部真实窗口截图、深浅色/高对比/文本缩放/VoiceOver/键盘操作；清理旧 UI 多余按钮和入口。深色、全屏、高对比主题、150% 文本缩放、语义标签、快捷键、焦点顺序、错误 live region、方向键导航及可见自定义图标已通过；真实辅助功能开关、VoiceOver、完整焦点链、内置图标样式矩阵与全部入口清理仍缺。
 - [x] **B-07a** 首批统一动作分发：搜索、新建条目、保存由 ActionRegistry 统一校验当前可用状态；原生菜单/Toolbar 消息、快捷键和对应 Flutter 按钮接入同一处理。修复原生保存绕过条目草稿及编辑时菜单禁用；251 项 Flutter 测试、Release 构建通过，实际文件菜单保存合成新条目后 KeePassXC 独立重开确认。尚未迁移其余动作或引入 Riverpod，B-07 不勾选。
 - [x] **B-07b** 其余窗口动作收敛：打开、新建密码库、另存为、设置、Flutter 锁定、侧边栏接入同一 ActionRegistry；移除重复原生消息分支，保留原生系统锁定直接撤销 Rust 会话。Widget 覆盖编辑态新建/另存为/侧边栏消息不破坏草稿；静态分析及全套测试通过。未新增实机验收，条目/批量动作与 Riverpod 状态迁移仍缺。

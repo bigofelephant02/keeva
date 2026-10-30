@@ -5,6 +5,13 @@
 
 
 
+## 2026-10-30：启动底色与原生窗口切换（B-06ao）
+
+- 用户报告启动黑屏、KeePass标题图标、解锁/锁定先显示旧尺寸。NSWindow和FlutterViewController在挂载前显式使用系统windowBackgroundColor；标题不再绑定文件representedURL，库路径仍留在CoreBridge。单纯隐藏documentIconButton不足，实机切换时AppKit重新创建过，已改成移除其生成条件。
+- 布局不再由0.5秒timer决定。解锁完成且epoch/operation有效后，先等待Native尺寸准备，再发布Flutter会话；其他变更由interfaceState按Native会话存在性核对。锁定同步撤销Dart内容，不等待展示回执；中间实现曾与hostState同步竞争、错误退回欢迎页，实机发现后修复。
+- 最终隔离Release冷启动、三轮解锁→锁定检查通过：标准/紧凑尺寸、认证库名和安全输入焦点保留、标题图标不回弹。Flutter345项、analyze、Release/严格签名/部署目标通过，合成库哈希不变，副本正常退出并注销移入废纸篓。没有高帧率逐帧录屏，不宣称量化证明所有瞬态已消失；完整视觉/VoiceOver/多屏/全屏验收仍开放。
+- 见window-presentation-evidence.json。固定顶层 **28/37完成、9/37未完成**；只关闭B-06ao，B-06保持开放。
+
 ## 2026-10-30：主密码认证失败提示（B-06an）
 
 - Native错误码5不再显示“密码或密钥文件不正确”，改为无法用该主密码解锁、请核对主密码及库文件，并说明V1不支持密钥文件/复合凭据。认证失败本身不能可靠判断需要哪种凭据，未修改Core兼容性或放开产品写入资格。

@@ -723,6 +723,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         return await mayLeave();
       }
       if (call.method == 'locked' && mounted) {
+        // Revoke Dart state synchronously; do not let host-state polling race
+        // the native lock while waiting for a window presentation reply.
+        unawaited(prepareWindow(compact: true));
         final currentName = name, selection = sourceSelection;
         final currentDisplayName = vaultName?.isNotEmpty == true
             ? vaultName
@@ -1672,6 +1675,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       if (raw == null || (jsonDecode(raw) as Map)['epoch'] != result['epoch']) {
         throw PlatformException(code: 'stale', message: '操作已失效，请重新打开');
       }
+      await prepareWindow(compact: false);
+      if (!mounted || started != operation) return;
       setState(() {
         sessionController.publish(
           BridgeUnlockState.parse(result)!,
@@ -2824,12 +2829,25 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
+  Future<void> prepareWindow({required bool compact}) async {
+    if (defaultTargetPlatform != TargetPlatform.macOS) return;
+    try {
+      await coreChannel.invokeMethod<bool>('prepareWindow', {
+        'selection': sourceSelection,
+        'compact': compact,
+      });
+    } on PlatformException {
+      // A window presentation failure must not prevent revoking the session.
+    }
+  }
+
   Future<void> lock() async {
     final currentName = name, selection = sourceSelection;
     final currentDisplayName = vaultName?.isNotEmpty == true
         ? vaultName
         : lockedVaultName;
     final keepKeyfile = keyfile, keepUsePassword = usePassword;
+    unawaited(prepareWindow(compact: true));
     dismissEditor();
     sessionController.advance();
     setState(() {
@@ -5485,7 +5503,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     final draftSaveAvailable =
         workspaceOpen && commands.isEnabled(AppCommand.save);
     final interfaceState =
-        '$sourceSelection/${busy || editing || leaving}/$draftSaveAvailable';
+        '$sourceSelection/${busy || editing || leaving}/$draftSaveAvailable/${token == null}';
     if (interfaceState != reportedInterfaceState) {
       reportedInterfaceState = interfaceState;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -5496,6 +5514,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 'selection': sourceSelection,
                 'blocked': busy || editing || leaving,
                 'draftSaveAvailable': draftSaveAvailable,
+                'compact': token == null,
               })
               .catchError((Object _) {}),
         );

@@ -53,12 +53,12 @@ class MainFlutterWindow: NSWindow, NSToolbarDelegate, NSToolbarItemValidation {
   private func updateDocumentPresentation() {
     let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Keeplune"
     let desiredTitle = core?.representedVaultName ?? appName
-    let url = core?.representedVaultURL
-    if representedURL != url { representedURL = url }
+    // AppKit recreates the document proxy when the title/toolbar changes.
+    // This is an application window; keep the selected file in CoreBridge only.
+    if representedURL != nil { representedURL = nil }
     if title != desiredTitle { title = desiredTitle }
     let dirty = core?.hasDirtyEdits ?? false
     if isDocumentEdited != dirty { isDocumentEdited = dirty }
-    applyWindowLayout(compact: core?.representedVaultName == nil)
     toolbar?.validateVisibleItems()
   }
   var canUseCommands: Bool { core?.canUseCommands ?? false }
@@ -150,6 +150,8 @@ class MainFlutterWindow: NSWindow, NSToolbarDelegate, NSToolbarItemValidation {
     isRestorable = false
     disableSnapshotRestoration()
     let flutterViewController = FlutterViewController()
+    backgroundColor = .windowBackgroundColor
+    flutterViewController.backgroundColor = .windowBackgroundColor
     let windowFrame = self.frame
     self.contentViewController = flutterViewController
     self.setFrame(windowFrame, display: true)
@@ -162,7 +164,9 @@ class MainFlutterWindow: NSWindow, NSToolbarDelegate, NSToolbarItemValidation {
     let searches = NativeSecureInputFactory(messenger: messenger, searching: true) { [weak self] in self?.core?.inputPrivacyContext }
     searchInputs = searches
     flutterViewController.registrar(forPlugin: "KeepluneSearchInput").register(searches, withId: "dev.keeplune/search-input")
-    core = CoreBridge(messenger: messenger, revokeInputs: { [weak inputs, weak searches] in
+    core = CoreBridge(messenger: messenger, prepareWindow: { [weak self] compact in
+      self?.applyWindowLayout(compact: compact)
+    }, revokeInputs: { [weak inputs, weak searches] in
       inputs?.revokeAll(); searches?.revokeAll()
     })
     let nativeToolbar = NSToolbar(identifier: "dev.keeplune.main")
