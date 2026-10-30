@@ -5,6 +5,12 @@
 
 
 
+## 2026-10-30：正式应用更新至Release23
+
+- 正式22与隔离23均正常退出、精确进程确认后，严格验证签名/ID/版本及与验收receipt一致的主程序/App.framework hash，覆盖~/Applications/Keeplune.app。旧22、验证包及构建目录重复app注销并移入废纸篓；库/密钥/数据容器不变，自有备份故障注入目录已恢复。
+- Release23实际包含typed Rust普通保存及每日备份，Swift产品save分支删除。来源f184dca与当前hash见current-application-installation.json，GUI隔离副本与正式源仅identifier/signature差异且framework一致另有receipt。仅合成库验收，未打开真实库。
+- GitHub origin经gh实时查询isPrivate=true；完成切片分步提交推送。完整Foundation/F2/视觉/VoiceOver/安全性能/发布关卡未据此通过，固定顶层 **26/37完成、11/37未完成**。下一步高风险修改分类、typed mutation、另存为/恢复及剩余产品缺口。
+
 ## 2026-10-30：普通安全保存完整迁至Rust（A-05y）
 
 - Flutter七处保存改用同一typed safe_save，无旧通道fallback；删除CoreBridge普通save、SavedPayload与每日保存编排，只保留授权identity和保存后书签更新。Rust决定每日备份/故障阻断/原候选保存及结果，scope ABI2按mask懒借备份目录。

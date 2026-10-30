@@ -3,9 +3,9 @@
   "bundle_identifier": "dev.keeplune.desktop",
   "name": "Keeplune",
   "version": "0.1.0",
-  "build": "22",
-  "main_binary_sha256": "e8648e6d53afc051da798d4801584e436c9503dc01e52bd6c735d8ff0ff8a127",
-  "app_framework_sha256": "1807a3822b2e575ceef9ed48951cdcd2cae851ad371d10248bb2ba7485dc36fc",
+  "build": "23",
+  "main_binary_sha256": "c83d7610072258b31e7bac90467b1b8f47ca9dd127795ee11a72b37caa6ea7d6",
+  "app_framework_sha256": "e4667631850165b443ecd87961994ca9d12475d03d5c2b94696c688c0044798d",
   "release_signature_verified": true,
   "old_application_was_not_running": true,
   "previous_app_moved_to_trash": true,
@@ -13,9 +13,9 @@
   "vaults_keys_and_data_containers_untouched": true,
   "launched_for_real_vault_validation": false,
   "v1_release_gate_complete": false,
-  "source_revision_at_build": "74e5e73",
-  "source_revision_at_install": "8c430583a7b82f651512f78f392ad53a47812da9",
-  "installed_at": "2026-10-30T14:06:58.495278+00:00",
-  "typed_safe_save_included": false,
-  "validation_note": "Release22: master-password-only reset, 445 Flutter tests/analyze; actual human-submitted synthetic GUI password reset, new password reopen/old refusal, independent full semantics/history/attachments and exact pre-change high-risk snapshot. Owned scope-port ABI1 foundation tested but production typed save is a subsequent unbuilt change."
+  "source_revision_at_install": "f184dcaa6881b6d07ccfe13668c391a5cd08531c",
+  "installed_at": "2026-10-30T15:25:32.768075+00:00",
+  "typed_safe_save_included": true,
+  "scope_port_abi": 2,
+  "validation_note": "Release23: typed Rust normal save and daily backup; legacy CoreBridge save removed. 149 Rust tests, 471 Flutter tests, strict Clippy default/all-features, native Swift/harness and actual synthetic Sandbox off/on failure/retry/exact snapshot/independent full comparisons/cold restart passed. Remaining mutation/high-risk/save-as/recovery migration and complete V1 gates open."
 }
