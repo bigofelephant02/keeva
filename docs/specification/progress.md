@@ -5,6 +5,12 @@
 
 
 
+## 2026-10-30：安装窗口确认与图标对齐预览，记录后续缺口
+
+- 用户已授权可自行正常关闭正式应用；通过应用正常⌘Q退出并确认正式进程停止，未强退或代选丢弃。以同父唯一暂存候选核验Release身份/严格签名，再替换~/Applications/Keeplune.app并注册。来源1c3f502，含B-06aq/ar；Native/AOT哈希见current-application-installation.json。旧正式包及本轮全部验证/build包仅针对应用包注销、移入废纸篓，未动库/密钥/容器。没有为测试打开真实用户库，正式应用退出只用于已授权更新。
+- 此前启动检查发现§12当前库设置仍缺metadata投影/变更和macOS菜单完整入口，未迁就旧非macOS弹出菜单。任务被用户的窗口与图标反馈打断，本轮未写Rust元数据功能；现将该既有需求明确列为F-03m，保持未完成，便于后续Agent继续。它属于F-03原范围，不增加顶层分母。
+- 348项Flutter、原生窗口gate严格smoke、analyze/Release及合成实机切片通过，完整逐帧顺滑/VoiceOver/V1发布仍未证明。固定顶层 **28/37完成、9/37未完成**；本次只更新G-03a安装证据。用户提出全面Flutter属于架构讨论，Native Window First及现有规格尚未修改。
+
 ## 2026-10-30：Inspector操作图标垂直居中（B-06ar）
 
 - 用户截图中收藏/编辑/更多不对齐可稳定复现：macOS紧凑TextButton与IconButton高度不同，Wrap默认按顶部排列，编辑图标中心高4 logical px。最初普通平台测试未复现，改为macOS variant并通过内部原生输入fixture真实解锁后，两项可写/只读用例均先失败。

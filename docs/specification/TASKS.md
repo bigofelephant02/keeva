@@ -266,7 +266,8 @@
 - [x] **F-03j** 授权目录备份存储与四个 additive C ABI：固定目录 FD、同步 Native fence、无 FD 保留/复制、输出预检、撤销清空与发布不确定性；14 项存储、3 项 ABI、两组严格 Clippy、Swift 6/默认与 qualified 新归档符号隔离、私有目录五场景恢复/KeePassXC 通过，见 scoped-backup-contract.md。未完成外部位置设置、持久授权、scoped restore 和真实 Sandbox，不关闭 F-03。
 - [x] **F-03k** 备份恢复生命周期修复：独占 Core restore ticket、原目录与备份目录 scoped restore、锁定/撤销/外部变化拒绝、份数1保留恢复输入、Native 不确定结果与弹窗撤销。Core96/存储17/两组14场景及17项界面定向验证通过；Flutter全套333项/analyze/当前Release构建及单库GUI恢复、workspace全features严格Clippy通过，已复现独立F-03l草稿故障；全量 Foundation已进入Swift harness，尚未声称整轮通过。见 backup-restore-lifecycle.md / progress.md，不能视为真实 Sandbox 或完整 GUI 验收通过。
 - [x] **F-03l** 修复“编辑→保存→恢复旧版本”后已保存草稿误报未保存：三目录同步恢复ABI、精确AlreadySaved归档、对应Core marker清理；旧缺少草稿授权的接口保留符号并拒绝写入。98项Core、Native严格Clippy、默认reader/qualified六符号隔离、私有/授权目录各20场景通过；当前隔离Release实际保存恢复后重认证无误报，KeePassXC与密文核对通过，加密档案保留。全量Foundation完整通过，真实Sandbox/完整发布关卡另验收。见backup-restore-saved-drafts.md。
-- [ ] **F-03** 独立设置窗口补齐通用、备份、快速解锁状态等 PRD 项，保存/重开及辅助功能实测。保存/冷启动重开已有切片证据；对照 §12 已补非敏感导航恢复；仍缺自动备份位置选择，以及辅助功能实测（VoiceOver/焦点链）。备份浏览内已有校验/恢复流程；条件性快速解锁差距归 F-04b。上述是 F-03 原有范围的明确拆解，不增加 37 项总数。
+- [ ] **F-03** 独立设置窗口补齐通用、备份、快速解锁状态等 PRD 项，保存/重开及辅助功能实测。保存/冷启动重开已有切片证据；对照 §12 已补非敏感导航恢复；仍缺自动备份位置选择、§12当前库设置完整链路，以及辅助功能实测（VoiceOver/焦点链）。备份浏览内已有校验/恢复流程；条件性快速解锁差距归 F-04b。上述是 F-03 原有范围的明确拆解，不增加 37 项总数。
+- [ ] **F-03m** 补齐既有§12当前库设置需求：独立于App Settings的数据库菜单入口、名称、主密码重设、原生HistoryMaxItems/HistoryMaxSize与回收站配置；降历史上限明确确认并走Rust实际安全保存/修剪/恢复流程。当前Core仅有vault_name查询与既有凭据修改，尚缺metadata投影/变更及完整macOS入口。此为原PRD范围重新核对后的拆解，不增加顶层37项。
 - [x] **F-04** 仅在平台能力与安全门槛满足时接入生物识别；不满足时如实说明条件性功能状态。V1 决策为**不启用**：缺少 Keychain/Secure Enclave 主密钥包装、锁定/降级/撤销与独立安全评审；设置仅显示设备能力与“未启用”说明，不调用 evaluatePolicy、不存生物识别密钥。证据：`biometric-decision.md`、`AppDelegate.swift`。
 - [ ] **F-04b** 解决规格 §3.3 与当前禁用决策的差距：设计并验证可选择开启的安全快速解锁，或由产品需求明确批准调整 V1 范围；不得仅凭“设备支持生物识别”就存储主密码或声称已启用。
 
@@ -284,7 +285,7 @@
 - [x] **G-02g** 统一 Rust/C 与 Flutter 的 macOS 部署目标：正式/隔离构建从 Xcode 项目读取 12.0 并传给 Cargo/Flutter，构建后检查静态库和应用 Mach-O 最低版本；701 个库对象及应用通过，实际 26.5 负向对象被拒绝，Release 不再有目标版本链接警告。未做 macOS 12 真机运行，不代表最低系统兼容性或 G-02 通过。
 - [ ] **G-02** 真实 macOS 原生窗口全流程截图/操作记录、KeePassXC 双向 fixture 回归、性能与安全审计、Release Notes 风险披露；构建成功或 Widget 测试不能替代。证据索引/安全性能/发布说明草案/归档清单已建立；人工走查、Sandbox/ENOSPC、VoiceOver、Instruments/在线漏洞扫描、签名公证仍缺。需要人工/系统授权的步骤见 [blocked-acceptance.md](blocked-acceptance.md)。
 - [ ] **G-03** 完成 Release 应用验收后，确认正式应用无未保存用户内容，再交付唯一的 `~/Applications/Keeplune.app`；清理隔离 `.app`，不删除密码库、密钥或应用数据。
-- [x] **G-03a** 按用户明确请求更新当前可查看的正式应用：已于2026-10-30再次安装包含B-06an/ao/ap的Release（ee204b4）。核对正常退出、身份/签名及同父暂存后替换~/Applications/Keeplune.app，旧包/验证副本/build包注销移入废纸篓；库、密钥和容器未动。仍为当前界面预览，不关闭G-03最终发布关卡，见current-application-installation.json。
+- [x] **G-03a** 按用户明确请求更新当前可查看的正式应用：2026-10-30已再次安装含B-06aq/ar的Release（1c3f502），按用户授权正常退出运行的旧正式应用，确认进程停止后核对身份/签名并以同父暂存替换~/Applications/Keeplune.app；旧包/隔离包/build包均注销移入废纸篓。库、密钥和容器未动，未用真实库验收；仍为当前预览，不关闭G-03，见current-application-installation.json。
 
 ## 当前优先队列（不按阶段字母顺序）
 
