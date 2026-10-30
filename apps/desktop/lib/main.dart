@@ -5093,82 +5093,166 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         editing ||
         leaving)
       return;
-    if (!authorized) {
-      await authorize();
-      if (!mounted || started != operation || !authorized) return;
-    }
     bool valid() => mounted && started == operation && token == current;
+    if (!authorized) {
+      setState(() => busy = true);
+      try {
+        final granted = await coreChannel.invokeMethod<bool>(
+          'authorizeEditing',
+          current,
+        );
+        if (!valid() || granted != true) return;
+        await refreshEditingState();
+      } on PlatformException catch (error) {
+        if (valid())
+          setState(() => this.error = credentialsErrorMessage(error));
+        return;
+      } catch (_) {
+        if (valid()) setState(() => error = '无法授权保存，凭据未更改，请重试');
+        return;
+      } finally {
+        if (valid()) setState(() => busy = false);
+      }
+      if (!valid() || !authorized) return;
+    }
     editing = true;
+    bool staged = false, conflict = false;
     final secret = TextEditingController(),
         confirmation = TextEditingController();
-    structureControllers = [secret, confirmation];
+    final controllers = [secret, confirmation];
+    BuildContext? credentialContext;
+    structureControllers = controllers;
     try {
       await coreChannel.invokeMethod<void>('clearCreationKeyfile');
+      if (!valid()) return;
       final state = await coreChannel.invokeMapMethod<String, dynamic>(
         'editingState',
       );
-      if (!valid() || state == null) return;
+      if (!valid()) return;
+      if (state == null) throw PlatformException(code: 'authorization');
       final revision = state['revision'];
       if (revision is! int || state['authorized'] != true) {
-        throw PlatformException(
-          code: 'authorization',
-          message: '请重新授权编辑后再修改解锁凭据',
-        );
+        throw PlatformException(code: 'authorization');
+      }
+      if (state['dirty'] == true) {
+        setState(() => dirty = true);
+        throw PlatformException(code: 'dirty');
       }
       final route = DialogRoute<bool>(
         context: context,
         barrierDismissible: false,
         builder: (dialog) {
+          credentialContext = dialog;
           editorContext = dialog;
           return CredentialsDialog(
             password: secret,
             confirmation: confirmation,
-            selectKeyfile: () =>
-                coreChannel.invokeMethod<String>('selectCreationKeyfile'),
-            clearKeyfile: () =>
-                coreChannel.invokeMethod<void>('clearCreationKeyfile'),
-            apply: (password, useKeyfile) async {
-              if (!valid()) return false;
-              final result = await coreChannel.invokeMapMethod<String, dynamic>(
-                'changeCredentials',
-                {
-                  ...current,
-                  'revision': revision,
-                  if (password != null) 'password': password,
-                  'useKeyfile': useKeyfile,
-                },
+            selectKeyfile: () async {
+              if (!valid()) return null;
+              final name = await coreChannel.invokeMethod<String>(
+                'selectCreationKeyfile',
               );
-              if (!valid() || result == null) return false;
-              setState(() {
-                dirty = result['dirty'] == true;
-                authorized = result['authorized'] == true;
-              });
-              return true;
+              return valid() ? name : null;
+            },
+            clearKeyfile: () async {
+              if (valid())
+                await coreChannel.invokeMethod<void>('clearCreationKeyfile');
+            },
+            apply: (password, useKeyfile) async {
+              if (!valid() || !dialog.mounted) {
+                return CredentialsSaveResult(saved: false, staged: staged);
+              }
+              final proposal = <String, dynamic>{
+                'revision': revision,
+                if (password != null) 'password': password,
+                'useKeyfile': useKeyfile,
+              };
+              try {
+                final result = await const MutationSaveCoordinator().run(
+                  staged: staged,
+                  method: 'changeCredentials',
+                  arguments: proposal,
+                  isCurrent: () => valid() && dialog.mounted,
+                  invoke: (method, arguments) =>
+                      coreChannel.invokeMapMethod<String, dynamic>(method, {
+                        ...current,
+                        ...arguments,
+                      }),
+                  onStaged: (candidateDirty) {
+                    staged = true;
+                    proposal.remove('password');
+                    secret.clear();
+                    confirmation.clear();
+                    setState(() => dirty = candidateDirty);
+                  },
+                );
+                if (!valid() || !dialog.mounted) {
+                  return CredentialsSaveResult(saved: false, staged: staged);
+                }
+                if (result == MutationSaveResult.saved) {
+                  setState(() => dirty = false);
+                  return const CredentialsSaveResult(saved: true, staged: true);
+                }
+                return CredentialsSaveResult(
+                  saved: false,
+                  staged: staged,
+                  error: staged ? '新凭据已保留，尚未写入密码库，请重试保存' : '尚未确认修改，请重试',
+                );
+              } on PlatformException catch (error) {
+                if (valid() &&
+                    dialog.mounted &&
+                    staged &&
+                    error.code == 'core_10') {
+                  conflict = true;
+                  Navigator.pop(dialog, false);
+                }
+                return CredentialsSaveResult(
+                  saved: false,
+                  staged: staged,
+                  error: credentialsErrorMessage(error, staged: staged),
+                );
+              } catch (_) {
+                return CredentialsSaveResult(
+                  saved: false,
+                  staged: staged,
+                  error: staged ? '新凭据已保留，尚未写入密码库，请重试保存' : '无法修改解锁凭据，请重试',
+                );
+              } finally {
+                proposal.remove('password');
+              }
             },
           );
         },
       );
       await Navigator.of(context).push(route);
       await route.completed;
-    } on PlatformException catch (e) {
-      if (valid()) setState(() => failure(e));
+    } on PlatformException catch (error) {
+      if (valid()) setState(() => this.error = credentialsErrorMessage(error));
+    } catch (_) {
+      if (valid()) setState(() => error = '无法打开凭据设置，请重试');
     } finally {
-      editorContext = null;
-      structureControllers = [];
+      if (identical(editorContext, credentialContext)) editorContext = null;
+      if (identical(structureControllers, controllers))
+        structureControllers = [];
       secret.clear();
       confirmation.clear();
       secret.dispose();
       confirmation.dispose();
-      try {
-        await coreChannel.invokeMethod<void>('clearCreationKeyfile');
-      } on PlatformException {
-        /* Session lifecycle independently revokes pending selections. */
+      // Native transitions revoke old grants. An old dialog must not clear a
+      // newer session's pending key-file selection.
+      if (valid()) {
+        try {
+          await coreChannel.invokeMethod<void>('clearCreationKeyfile');
+        } catch (_) {
+          /* Lifecycle independently revokes pending selections. */
+        }
       }
-      if (mounted)
+      if (valid())
         setState(() => editing = false);
-      else
+      else if (!mounted)
         editing = false;
     }
+    if (valid() && conflict) await resolveSaveConflict(started);
   }
 
   Future<void> showAttachments() async {

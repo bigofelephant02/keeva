@@ -3101,37 +3101,36 @@ void main() {
       expect(core.dirty, isFalse);
     },
   );
-  testWidgets(
-    'credential change marks unsaved and clears dialog inputs without automatic save',
-    (tester) async {
-      final core = SyntheticCore();
-      await prepare(tester, core);
-      await openCredentials(tester);
-      final input = tester
-          .widget<TextField>(find.byKey(const Key('new-master-password')))
-          .controller!;
-      await tester.enterText(
-        find.byKey(const Key('new-master-password')),
-        'synthetic new master',
-      );
-      await tester.enterText(
-        find.byKey(const Key('confirm-master-password')),
-        'synthetic new master',
-      );
-      await tester.tap(find.byKey(const Key('apply-credentials')));
-      await tester.pumpAndSettle();
-      expect(core.credentialChanges, 1);
-      expect(
-        core.credentialArguments?['password'] == 'synthetic new master',
-        isTrue,
-      );
-      expect(core.credentialArguments?['useKeyfile'], isFalse);
-      expect(core.dirty, isTrue);
-      expect(core.saves, 0);
-      expect(find.byKey(const Key('new-master-password')), findsNothing);
-      expect(input.text.isEmpty, isTrue);
-    },
-  );
+  testWidgets('credential confirmation saves once and clears dialog inputs', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    await openCredentials(tester);
+    final input = tester
+        .widget<TextField>(find.byKey(const Key('new-master-password')))
+        .controller!;
+    await tester.enterText(
+      find.byKey(const Key('new-master-password')),
+      'synthetic new master',
+    );
+    await tester.enterText(
+      find.byKey(const Key('confirm-master-password')),
+      'synthetic new master',
+    );
+    await tester.tap(find.byKey(const Key('apply-credentials')));
+    await tester.pumpAndSettle();
+    expect(core.credentialChanges, 1);
+    expect(
+      core.credentialArguments?['password'] == 'synthetic new master',
+      isTrue,
+    );
+    expect(core.credentialArguments?['useKeyfile'], isFalse);
+    expect(core.dirty, isFalse);
+    expect(core.saves, 1);
+    expect(find.byKey(const Key('new-master-password')), findsNothing);
+    expect(input.text.isEmpty, isTrue);
+  });
   testWidgets(
     'keyfile-only credentials omit the password instead of sending an empty component',
     (tester) async {
@@ -3183,7 +3182,7 @@ void main() {
     );
     await tester.tap(find.byKey(const Key('apply-credentials')));
     await tester.pumpAndSettle();
-    expect(find.text('无法安全保留新凭据，请重试'), findsOneWidget);
+    expect(find.text('无法安全保留新凭据，请检查空间与权限后重试'), findsOneWidget);
     expect(core.dirty, isFalse);
     expect(
       tester
@@ -3197,7 +3196,8 @@ void main() {
     await tester.tap(find.byKey(const Key('apply-credentials')));
     await tester.pumpAndSettle();
     expect(core.credentialChanges, 2);
-    expect(core.dirty, isTrue);
+    expect(core.dirty, isFalse);
+    expect(core.saves, 1);
   });
   testWidgets(
     'lock wipes proposed credentials immediately and refuses a late accepted result',
