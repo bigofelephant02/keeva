@@ -5,6 +5,12 @@
 
 
 
+## 2026-10-31：CustomIconUUID与Builtin fallback共同保留修复
+
+- vendor为Group/Entry保留可选custom_icon_fallback，parse/serialize同时带回原IconID；历史克隆、icon设置/移除、merge和资源charge同步，不对原先缺省值创造默认值。修复实际XC输入custom分组0→KeePass默认48的有损路径，独立比较器不改。
+- 275项workspace Rust、20项既有vendor定向及新增独立fallback矩阵1项（Group/Entry/History×None/0/23）通过，默认/all-features严格Clippy通过；修复后重跑24种历史恢复/反向恢复48快照完整独立比较/重存与XC附件回归通过。Flutter界面源码未变化，525项既有验证保留。
+- 准备Release26重做同两项已获准的合成实机验证；旧25失真产物保留且app副本退役，正式24不变。固定 **26/37完成、11/37未完成**。
+
 ## 2026-10-31：历史删除实机发现图标回退保真缺陷
 
 - 用户明确批准两份隔离合成库的删除/容量清理验证。Release25真实备份故障返回未删除，原密文不变；恢复目录后删除原index0，历史3→2，一次安全保存并冷启动仍2。高风险快照与操作前完整密文一致。

@@ -74,6 +74,10 @@ pub struct Group {
 
     /// Icon for the group
     pub(crate) icon: Option<Icon>,
+    // KDBX stores IconID alongside CustomIconUUID. Keep its optional fallback
+    // independently: dropping it changes other clients' default icon semantics.
+    #[cfg_attr(feature = "serialization", serde(skip))]
+    pub(crate) custom_icon_fallback: Option<usize>,
 
     /// The list of child group identifiers
     pub(crate) groups: IndexSet<GroupId>,
@@ -119,6 +123,7 @@ impl Group {
             notes: None,
             tags: Vec::new(),
             icon: None,
+            custom_icon_fallback: None,
             groups: IndexSet::new(),
             entries: IndexSet::new(),
             times: Times::new(),
@@ -140,6 +145,7 @@ impl Group {
             notes: None,
             tags: Vec::new(),
             icon: None,
+            custom_icon_fallback: None,
             groups: IndexSet::new(),
             entries: IndexSet::new(),
             times: Times::new(),
@@ -486,6 +492,7 @@ impl GroupMut<'_> {
         }
 
         self.icon = None;
+        self.custom_icon_fallback = None;
     }
 
     /// Set a built-in icon for this group by its ID, removing any existing icon.
@@ -496,6 +503,8 @@ impl GroupMut<'_> {
 
     /// Set a custom icon for this group by its ID, removing any existing icon.
     pub fn set_icon_custom(&mut self, custom_icon_id: CustomIconId) -> Result<(), CustomIconNotFoundError> {
+        let fallback = match self.icon { Some(Icon::BuiltIn(i)) => Some(i),
+            Some(Icon::Custom(_)) => self.custom_icon_fallback, None => None };
         self.set_icon_none();
 
         let id = self.id;
@@ -508,6 +517,7 @@ impl GroupMut<'_> {
         custom_icon.groups.insert(id);
 
         self.icon = Some(Icon::Custom(custom_icon_id));
+        self.custom_icon_fallback = fallback;
 
         Ok(())
     }
@@ -515,6 +525,8 @@ impl GroupMut<'_> {
     /// Set a custom icon for this group by providing the raw data, removing any existing icon.
     /// Returns a mutable reference to the newly created custom icon.
     pub fn set_icon_custom_new(&mut self, data: Vec<u8>) -> CustomIconMut<'_> {
+        let fallback = match self.icon { Some(Icon::BuiltIn(i)) => Some(i),
+            Some(Icon::Custom(_)) => self.custom_icon_fallback, None => None };
         self.set_icon_none();
 
         let custom_icon_id = CustomIconId::new();
@@ -534,6 +546,7 @@ impl GroupMut<'_> {
         );
 
         self.icon = Some(Icon::Custom(custom_icon_id));
+        self.custom_icon_fallback = fallback;
 
         CustomIconMut::new(self.database, custom_icon_id)
     }

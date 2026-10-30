@@ -519,6 +519,66 @@ mod tests {
             Err(DatabaseSaveError::Io(error)) if error.kind() == std::io::ErrorKind::InvalidData));
     }
 
+    #[cfg(feature = "save_kdbx4")]
+    #[test]
+    fn custom_icon_fallback_roundtrips_group_entry_and_history_without_inventing_defaults() {
+        use crate::db::Database;
+        for fallback in [None, Some(0), Some(23)] {
+            let mut db = Database::new();
+            let group_id = db.root_mut().add_group().id();
+            let custom_id = {
+                let mut group = db.group_mut(group_id).unwrap();
+                if let Some(i) = fallback { group.set_icon_builtin(i); }
+                group.set_icon_custom_new(vec![1, 2, 3]).id()
+            };
+            let entry_id = {
+                let mut group = db.group_mut(group_id).unwrap();
+                let mut entry = group.add_entry();
+                if let Some(i) = fallback { entry.set_icon_builtin(i); }
+                entry.set_icon_custom(custom_id).unwrap();
+                let previous = (*entry).clone();
+                entry.history.get_or_insert_default().append_entry(previous);
+                entry.id()
+            };
+            let cipher = || crate::config::InnerCipherConfig::Plain.get_cipher(&[]).unwrap();
+            let before = KeePassFile::db_to_xml(&db, &mut *cipher()).unwrap();
+            fn verify(group: &Group, fallback: Option<usize>) {
+                assert_eq!(group.icon_id, fallback);
+                assert!(group.custom_icon_uuid.is_some(), "custom group icon was lost");
+                let entry = group.children.iter().find_map(|child| match child {
+                    group::GroupOrEntry::Entry(entry) => Some(entry), _ => None }).unwrap();
+                assert_eq!(entry.icon_id, fallback);
+                assert!(entry.custom_icon_uuid.is_some(), "custom entry icon was lost");
+                let history = &entry.history.as_ref().unwrap().entries[0];
+                assert_eq!(history.icon_id, fallback);
+                assert!(history.custom_icon_uuid.is_some(), "custom history icon was lost");
+            }
+            let child = before.root.group.children.iter().find_map(|child| match child {
+                group::GroupOrEntry::Group(group) => Some(group), _ => None }).unwrap();
+            verify(child, fallback);
+            let xml = serialize_xml(&before, None).unwrap();
+            let parsed = parse_xml(&xml, &[], &mut *cipher()).unwrap();
+            assert_eq!(parsed.group(group_id).unwrap().custom_icon_fallback, fallback);
+            assert_eq!(parsed.entry(entry_id).unwrap().custom_icon_fallback, fallback);
+            let after = KeePassFile::db_to_xml(&parsed, &mut *cipher()).unwrap();
+            let child = after.root.group.children.iter().find_map(|child| match child {
+                group::GroupOrEntry::Group(group) => Some(group), _ => None }).unwrap();
+            verify(child, fallback);
+            // Explicit built-ins remain built-ins; removing custom icons does
+            // not leave hidden stale fallback values for future icon changes.
+            let mut parsed = parsed;
+            parsed.group_mut(group_id).unwrap().set_icon_builtin(48);
+            parsed.entry_mut(entry_id).unwrap().set_icon_none();
+            assert_eq!(parsed.group(group_id).unwrap().custom_icon_fallback, None);
+            assert_eq!(parsed.entry(entry_id).unwrap().custom_icon_fallback, None);
+            let normalized = KeePassFile::db_to_xml(&parsed, &mut *cipher()).unwrap();
+            let child = normalized.root.group.children.iter().find_map(|child| match child {
+                group::GroupOrEntry::Group(group) => Some(group), _ => None }).unwrap();
+            assert_eq!(child.icon_id, Some(48));
+            assert!(child.custom_icon_uuid.is_none());
+        }
+    }
+
     #[test]
     fn test_deserialize_uuid() {
         let uuid_str = "AAECAwQFBgcICQoLDA0ODw==";

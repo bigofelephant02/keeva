@@ -86,10 +86,12 @@ impl Entry {
         custom_icons: &HashMap<crate::db::CustomIconId, crate::db::CustomIcon>,
         inner_decryptor: &mut dyn Cipher,
     ) -> Result<(), UnprotectError> {
+        target.custom_icon_fallback = None;
         target.icon = if let Some(ci) = self.custom_icon_uuid.and_then(|ci| {
             let icon_id = crate::db::CustomIconId::from_uuid(ci.0);
             custom_icons.contains_key(&icon_id).then_some(icon_id)
         }) {
+            target.custom_icon_fallback = self.icon_id;
             Some(crate::db::Icon::Custom(ci))
         } else {
             self.icon_id.map(crate::db::Icon::BuiltIn)
@@ -160,7 +162,7 @@ impl Entry {
         inner_encryptor: &mut dyn Cipher,
     ) -> Result<Self, CryptographyError> {
         let (icon_id, custom_icon_uuid) = match db.icon {
-            Some(crate::db::Icon::Custom(cid)) => (None, Some(UUID(cid.uuid()))),
+            Some(crate::db::Icon::Custom(cid)) => (db.custom_icon_fallback, Some(UUID(cid.uuid()))),
             Some(crate::db::Icon::BuiltIn(i)) => (Some(i), None),
             _ => (None, None),
         };

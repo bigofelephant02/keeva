@@ -73,6 +73,10 @@ pub struct Entry {
     pub custom_data: HashMap<String, CustomDataItem>,
 
     pub(crate) icon: Option<Icon>,
+    // KDBX stores IconID alongside CustomIconUUID. Keep its optional fallback
+    // independently: dropping it changes other clients' default icon semantics.
+    #[cfg_attr(feature = "serialization", serde(skip))]
+    pub(crate) custom_icon_fallback: Option<usize>,
 
     /// foreground color for this entry
     pub foreground_color: Option<Color>,
@@ -113,6 +117,7 @@ impl Entry {
             times: Times::new(),
             custom_data: HashMap::new(),
             icon: None,
+            custom_icon_fallback: None,
             foreground_color: None,
             background_color: None,
             override_url: None,
@@ -519,6 +524,7 @@ impl EntryMut<'_> {
         }
 
         self.icon = None;
+        self.custom_icon_fallback = None;
     }
 
     /// Set a built-in icon for this entry by its ID, removing any existing icon.
@@ -529,6 +535,8 @@ impl EntryMut<'_> {
 
     /// Set a custom icon for this entry by its ID, removing any existing icon.
     pub fn set_icon_custom(&mut self, custom_icon_id: CustomIconId) -> Result<(), CustomIconNotFoundError> {
+        let fallback = match self.icon { Some(Icon::BuiltIn(i)) => Some(i),
+            Some(Icon::Custom(_)) => self.custom_icon_fallback, None => None };
         self.set_icon_none();
 
         let id = self.id;
@@ -542,6 +550,7 @@ impl EntryMut<'_> {
         custom_icon.entries.insert((id, history_index));
 
         self.icon = Some(Icon::Custom(custom_icon_id));
+        self.custom_icon_fallback = fallback;
 
         Ok(())
     }
@@ -549,6 +558,8 @@ impl EntryMut<'_> {
     /// Set a custom icon for this entry by providing the raw data, removing any existing icon.
     /// Returns a mutable reference to the newly created custom icon.
     pub fn set_icon_custom_new(&mut self, data: Vec<u8>) -> CustomIconMut<'_> {
+        let fallback = match self.icon { Some(Icon::BuiltIn(i)) => Some(i),
+            Some(Icon::Custom(_)) => self.custom_icon_fallback, None => None };
         self.set_icon_none();
 
         let custom_icon_id = CustomIconId::new();
@@ -569,6 +580,7 @@ impl EntryMut<'_> {
         );
 
         self.icon = Some(Icon::Custom(custom_icon_id));
+        self.custom_icon_fallback = fallback;
 
         CustomIconMut::new(self.database, custom_icon_id)
     }
@@ -807,6 +819,8 @@ impl EntryTrack<'_> {
 
     /// Set a custom icon for this entry by providing the raw data, tracking changes. Returns a mutable reference to the newly created custom icon.
     pub fn set_icon_custom_new(&mut self, data: Vec<u8>) -> CustomIconMut<'_> {
+        let fallback = match self.icon { Some(Icon::BuiltIn(i)) => Some(i),
+            Some(Icon::Custom(_)) => self.custom_icon_fallback, None => None };
         self.set_icon_none();
 
         let custom_icon_id = CustomIconId::new();
@@ -827,6 +841,7 @@ impl EntryTrack<'_> {
         );
 
         self.icon = Some(Icon::Custom(custom_icon_id));
+        self.custom_icon_fallback = fallback;
 
         CustomIconMut::new(self.database, custom_icon_id)
     }

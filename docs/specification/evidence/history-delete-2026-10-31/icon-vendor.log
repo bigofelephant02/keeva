@@ -1,0 +1,28 @@
+   Compiling keepass v0.17.0 (/Users/taicheng/dev/source/taicheng/keeplune/vendor/keepass)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.83s
+     Running unittests src/lib.rs (target/vendor-tests/debug/deps/keepass-0e1cc262ad145c21)
+
+running 20 tests
+test compression::keeplune_tests::keeplune_gzip_boundaries_and_corruption ... ok
+test compression::keeplune_tests::keeplune_save_compression_limits_include_gzip_finish_and_raw_copy ... ok
+test compression::keeplune_tests::keeplune_save_sink_bounds_capacity_and_preserves_prefix_on_refusal ... ok
+test db::save::keeplune_tests::keeplune_limited_save_handles_xml_escaping_payload_and_compressed_boundaries ... ok
+test db::types::history::keeplune_tests::keeplune_append_keeps_chronology_without_nested_history ... ok
+test db::types::keeplune_deletion_tests::keeplune_bulk_delete_preserves_survivors_clears_references_and_records_every_tombstone ... ok
+test db::types::keeplune_deletion_tests::keeplune_empty_group_keeps_container_and_shared_history_binary_owners ... ok
+test db::types::keeplune_history_prune_tests::deleting_one_history_preserves_other_versions_and_unknown_resource_pool ... ok
+test db::types::keeplune_history_prune_tests::keeplune_draft_attachment_edits_keep_one_snapshot_and_rebuild_old_references ... ok
+test db::types::keeplune_history_prune_tests::trimming_history_removes_only_newly_orphaned_binaries ... ok
+test db::types::resource_charge::keeplune_tests::keeplune_charge_counts_capacity_protection_history_and_pooled_attachment_once ... ok
+test db::types::resource_charge::keeplune_tests::keeplune_charge_covers_other_metadata_and_retained_container_capacity ... ok
+test format::hmac_block_stream::keeplune_tests::keeplune_streamed_hmac_handles_short_interrupted_zero_and_failed_writes ... ok
+test format::hmac_block_stream::keeplune_tests::keeplune_streamed_hmac_matches_legacy_bytes_and_reader_across_write_chunks ... ok
+test format::xml_db::allocation_charge::keeplune_tests::keeplune_conversion_charge_covers_saved_categories_but_not_borrowed_binary_bytes ... ok
+test format::xml_db::meta::tests::keeplune_preserves_master_key_change_force_once ... ok
+test format::xml_db::tests::keeplune_borrowed_sparse_attachments_preserve_current_history_and_source ... ok
+test format::xml_db::tests::keeplune_legacy_xml_gzip_binaries_share_total_budget ... ok
+test format::xml_db::tests::keeplune_parse_charge_checks_layout_growth_and_overflow ... ok
+test key::keeplune_session_key_tests::keeplune_password_digest_matches_key_elements_and_is_redacted ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 59 filtered out; finished in 0.17s
+
