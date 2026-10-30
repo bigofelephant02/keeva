@@ -3,9 +3,9 @@
   "bundle_identifier": "dev.keeplune.desktop",
   "name": "Keeplune",
   "version": "0.1.0",
-  "build": "18",
-  "main_binary_sha256": "65828b3c0cbb9f8776977e66e17694e7ab37ddab534e915824eab4eda5119692",
-  "app_framework_sha256": "025bb21a16fda56347dae1305c3dcad0d133f2d403faba4100001b48d7eb2ef5",
+  "build": "19",
+  "main_binary_sha256": "200bafdfac0a29d76547162afabf1bd0f80d50365f4d5f0be0bb29257fbca1e1",
+  "app_framework_sha256": "3baad1d458678307773497b041b2b461fccfe9076cfbc5cd6957182ce17756f0",
   "release_signature_verified": true,
   "old_application_was_not_running": true,
   "previous_app_moved_to_trash": true,
@@ -13,12 +13,13 @@
   "launched_for_real_vault_validation": false,
   "v1_release_gate_complete": false,
   "user_requested_current_preview": true,
-  "source_revision_at_install": "aa62f51",
-  "installed_at": "2026-10-30T06:28:07.536139+00:00",
+  "source_revision_at_install": "eca40c0",
+  "installed_at": "2026-10-30T07:56:52.222788+00:00",
   "ui_acceptance": [
     "stable-window-size-evidence.json",
     "vault-settings-ui-evidence.json",
-    "saved-recovery-auto-evidence.json"
+    "saved-recovery-auto-evidence.json",
+    "flutter-settings-window-evidence.json"
   ],
-  "validation_note": "Current-vault name/history settings retained; verified AlreadySaved record automatically retires and unlock continues with one credential submission. 375 Flutter tests/analyze, strict Swift6 four-credential file invariance and Release passed. Actual synthetic Sandbox and cold-restart once-unlock, record retirement and unchanged KDBX bytes passed. V1 release gates remain open."
+  "validation_note": "Flutter settings content replaces SwiftUI while native window/system adapters remain. 387 Flutter tests, analyze, strict preferences smoke and Release passed. Actual synthetic Sandbox save/reopen/cold persistence, main draft preservation and backup handoff verified. VoiceOver-enabled native AX tree repaired by early engine setup; full spoken traversal remains open. No real vault launched."
 }

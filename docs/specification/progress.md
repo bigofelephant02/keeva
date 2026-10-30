@@ -5,6 +5,11 @@
 
 
 
+## 2026-10-30：覆盖正式预览0.1.0(19)
+
+- 来源eca40c0的Release19已覆盖~/Applications/Keeplune.app。安装前确认正式及隔离进程不在，唯一同父暂存候选与最终包身份、严格深度签名通过；旧18及隔离/build源app注销并移入废纸篓，仅清理应用包，库/密钥/数据容器未动。未启动正式应用读取真实密码库。哈希见current-application-installation.json。
+- 包含Flutter应用设置内容迁移和提前初始化辅助功能修复；完整朗读与V1发布仍未通过。旁白已恢复关闭，字幕面板保持测试前开启。固定顶层仍 **28/37完成、9/37未完成**。
+
 ## 2026-10-30：应用设置内容迁移至Flutter（F-03r实现，完整验收仍开放）
 
 - 删除AppDelegate的SwiftUI SettingsView/SettingsModel。独立原生NSWindow承载命名入口settingsMain与Flutter共享PreferencesForm；Swift只处理窗口、现有偏好存储接线、系统强调色/生物识别能力与主窗口动作转交。新引擎不初始化FRB或第二个密码库Host。
