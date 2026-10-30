@@ -175,7 +175,12 @@ private final class NativeSecureInputView: NSView, NSTextFieldDelegate {
             case "blur":
                 self.wantsFocus = false
                 if self.focusOwner.view === self { self.focusOwner.view = nil }
-                if self.field.currentEditor() === self.window?.firstResponder { self.window?.makeFirstResponder(nil) }
+                if let window = self.window, let editor = self.field.currentEditor(), editor === window.firstResponder {
+                    // Flutter owns the next traversal target. Returning to its
+                    // canvas keeps subsequent Tab/Shift-Tab key events flowing;
+                    // nil would leave the NSWindow itself as first responder.
+                    window.makeFirstResponder(window.contentView)
+                }
                 result(nil)
             default: result(FlutterMethodNotImplemented)
             }

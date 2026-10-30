@@ -5,6 +5,14 @@
 
 
 
+## 2026-10-30：认证自动聚焦与原生键盘交接（B-06am）
+
+- 默认/开启两种启动的实际焦点回归先失败（另5项通过）；单设autofocus仍失败，固定SDK焦点实现表明父域已有focusedChild会忽略自动请求。认证区域现在按sourceSelection建立独立FocusScope，包含输入与按钮，并开启密码autofocus，不在每次重建中强行requestFocus。
+- Widget直接检查实际焦点，用已激活键盘client输入/提交，不通过tester.enterText或手动requestFocus绕过问题；验证Tab离开、Shift-Tab返回。7项启动、343项全套与analyze通过，当前Release构建/部署目标/严格签名通过。
+- 实际手动选库及锁定后的AX焦点是安全文本框，无需点击即可输入Return解锁，错误后可键盘重试。另实机复现Tab离开后Shift-Tab失效：旧blur把NSWindow当首响应者；改为只有当前editor确实持有首响应者时交回Flutter contentView，原context/owner撤销保护保留。
+- 最终同版本隔离Release冷启动定位后安全文本框已聚焦且直接Return解锁；锁定→Tab→Shift-Tab返回安全文本框→输入Return解锁通过。拟增加的三轮循环未执行，不冒称通过。合成库密文SHA-256不变；隔离正常退出/注销/移入废纸篓，build包此前已注销，再次注销报告-10814后也移入废纸篓。正式包保留供用户查看，仅读可执行hash确认与验证build相同，没有打开真实库验收。
+- 安装证据current-application-installation.json，焦点证据authentication-focus-evidence.json。Rust/ABI未变，沿用已通过Foundation；Native焦点交接以实际Release另证。完整VoiceOver/视觉/时序以及错误文案（仍有密钥文件表述）继续未验收。固定顶层 **28/37完成、9/37未完成**；只勾选B-06am。
+
 ## 2026-10-30：按用户请求覆盖当前 Applications 应用（G-03a）
 
 - 用户明确要求“下次编译完成，覆盖一下application”。当前Release编译完成后，确认~/Applications/Keeplune.app进程已停止，校验候选身份dev.keeplune.desktop、显示名Keeplune及严格深度签名；先复制到同父目录的独立暂存目录并再次验签，再替换正式包。原包先注销并移入唯一废纸篓位置，注册新正式包；没有强退、读真实库、删库/密钥或修改数据容器。

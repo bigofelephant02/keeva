@@ -82,6 +82,27 @@ void main() {
               .text,
           isEmpty,
         );
+        final editable = tester.widget<EditableText>(
+          find.descendant(
+            of: find.byKey(const Key('password')),
+            matching: find.byType(EditableText),
+          ),
+        );
+        expect(editable.focusNode.hasFocus, isTrue);
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pumpAndSettle();
+        expect(editable.focusNode.hasFocus, isFalse);
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.pumpAndSettle();
+        expect(editable.focusNode.hasFocus, isTrue);
+
+        // Use the active keyboard client, without tapping/requesting focus.
+        tester.testTextInput.enterText('synthetic-keyboard-only');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+        expect(unlocks, 1);
       }
       if (mode == 'failed') {
         expect(find.text('打开密码库'), findsOneWidget);

@@ -138,7 +138,7 @@
 - [x] **B-06aj** macOS窗口转换渲染稳定性：本轮实机复现Impeller SetupRenderPass退出，按Flutter3.47官方部署配置切换Skia；当前Release/签名与10轮锁定解锁、编辑保存→备份恢复→重新认证通过。保留PRD窗口行为，不宣称上游根因或全部GPU/视觉/VoiceOver通过；见renderer-stability.md / renderer-stability-evidence.json。
 - [x] **B-06ak** 锁定页真实库名：手动/Native锁定保留必要显示标签，切换文件/撤销清理，未认证或空库名才回退文件名；修复前3项失败，修复后4项与Flutter337/analyze/当前Release通过。实机验证锁定名称、空密码、隐藏内容和切换文件不沿用旧名称，两份合成库未修改；见locked-vault-name-evidence.json。完整视觉与VoiceOver仍未通过。
 - [x] **B-06al** 按规格§3.2默认尝试最近文件：Native/Flutter及缺项迁移默认开启，已保存关闭选择保留；默认模式先失败后通过，Swift冷进程、Flutter340/analyze/当前Release与新身份实机冷启动/关闭后冷启动通过。仍需主密码且空输入，不自动解锁；见default-startup-evidence.json。
-- [ ] **B-06am** 修复冷启动自动定位后的主密码自动聚焦与Return提交；本轮未点击输入框直接键入/Return未生效，不能以默认文件定位通过代替焦点验收。需核实Native焦点生命周期并在实际Release重复冷启动/手动打开/锁定验证。
+- [x] **B-06am** 认证自动聚焦/Return与原生键盘交接：认证FocusScope、密码autofocus、Native blur交回Flutter内容视图；默认/开启两项先失败，单flag不足。启动7项/Flutter343/analyze/Release通过，实际手动选库/锁定/错误重试及最终冷启动无需点击输入Return、原生Tab/Shift-Tab往返通过，密文未改。已安装正式binary与验证build相同；见authentication-focus-evidence.json，完整VoiceOver/视觉/时序另验收。
 - [ ] **B-06** 按原 PRD 参考完成整套视觉复核：深海军蓝/银白月牙图标、克制的中性色界面、全部真实窗口截图、深浅色/高对比/文本缩放/VoiceOver/键盘操作；清理旧 UI 多余按钮和入口。深色、全屏、高对比主题、150% 文本缩放、语义标签、快捷键、焦点顺序、错误 live region、方向键导航及可见自定义图标已通过；真实辅助功能开关、VoiceOver、完整焦点链、内置图标样式矩阵与全部入口清理仍缺。
 - [x] **B-07a** 首批统一动作分发：搜索、新建条目、保存由 ActionRegistry 统一校验当前可用状态；原生菜单/Toolbar 消息、快捷键和对应 Flutter 按钮接入同一处理。修复原生保存绕过条目草稿及编辑时菜单禁用；251 项 Flutter 测试、Release 构建通过，实际文件菜单保存合成新条目后 KeePassXC 独立重开确认。尚未迁移其余动作或引入 Riverpod，B-07 不勾选。
 - [x] **B-07b** 其余窗口动作收敛：打开、新建密码库、另存为、设置、Flutter 锁定、侧边栏接入同一 ActionRegistry；移除重复原生消息分支，保留原生系统锁定直接撤销 Rust 会话。Widget 覆盖编辑态新建/另存为/侧边栏消息不破坏草稿；静态分析及全套测试通过。未新增实机验收，条目/批量动作与 Riverpod 状态迁移仍缺。
@@ -279,7 +279,7 @@
 - [x] **G-02g** 统一 Rust/C 与 Flutter 的 macOS 部署目标：正式/隔离构建从 Xcode 项目读取 12.0 并传给 Cargo/Flutter，构建后检查静态库和应用 Mach-O 最低版本；701 个库对象及应用通过，实际 26.5 负向对象被拒绝，Release 不再有目标版本链接警告。未做 macOS 12 真机运行，不代表最低系统兼容性或 G-02 通过。
 - [ ] **G-02** 真实 macOS 原生窗口全流程截图/操作记录、KeePassXC 双向 fixture 回归、性能与安全审计、Release Notes 风险披露；构建成功或 Widget 测试不能替代。证据索引/安全性能/发布说明草案/归档清单已建立；人工走查、Sandbox/ENOSPC、VoiceOver、Instruments/在线漏洞扫描、签名公证仍缺。需要人工/系统授权的步骤见 [blocked-acceptance.md](blocked-acceptance.md)。
 - [ ] **G-03** 完成 Release 应用验收后，确认正式应用无未保存用户内容，再交付唯一的 `~/Applications/Keeplune.app`；清理隔离 `.app`，不删除密码库、密钥或应用数据。
-- [x] **G-03a** 按用户明确请求更新当前可查看的正式应用：当前Release身份/签名核验，确认旧进程停止后以暂存候选替换~/Applications/Keeplune.app，旧包注销并移入废纸篓；库、密钥和数据容器未动。当前包含待收尾B-06am焦点修复，仅为当前界面预览，不关闭G-03最终发布关卡。
+- [x] **G-03a** 按用户明确请求更新当前可查看的正式应用：当前Release身份/签名核验，确认旧进程停止后以暂存候选替换~/Applications/Keeplune.app，旧包注销并移入废纸篓；库、密钥和数据容器未动。包含已完成B-06am焦点修复且binary与验证build一致，仍仅为当前界面预览，不关闭G-03最终发布关卡。
 
 ## 当前优先队列（不按阶段字母顺序）
 

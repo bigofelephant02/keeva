@@ -6651,193 +6651,202 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                             constraints: const BoxConstraints(maxWidth: 400),
                             child: Padding(
                               padding: const EdgeInsets.all(24),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Image.asset(
-                                    'branding/keeplune-mark.png',
-                                    width: 88,
-                                    height: 88,
-                                    excludeFromSemantics: true,
-                                  ),
-                                  const SizedBox(height: 20),
-                                  Text(
-                                    name == null
-                                        ? '你的密码，安心收好'
-                                        : recovery == 4
-                                        ? '恢复保留的修改'
-                                        : '解锁密码库',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .headlineSmall,
-                                  ),
-                                  const SizedBox(height: 12),
-                                  if (name == null)
-                                    Column(
-                                      children: [
-                                        const Text('创建密码库，或打开已有的本地密码库。'),
-                                        const SizedBox(height: 20),
-                                        FilledButton.icon(
-                                          onPressed: busy || editing
-                                              ? null
-                                              : newVault,
-                                          icon: const Icon(Icons.add),
-                                          label: const Text('新建密码库'),
-                                        ),
-                                        const SizedBox(height: 12),
-                                        OutlinedButton.icon(
-                                          key:
-                                              defaultTargetPlatform ==
-                                                  TargetPlatform.macOS
-                                              ? const Key('open')
-                                              : null,
-                                          onPressed:
-                                              commands.isEnabled(
-                                                AppCommand.open,
-                                              )
-                                              ? () => commands.invoke(
-                                                  AppCommand.open,
-                                                )
-                                              : null,
-                                          icon: const Icon(
-                                            Icons.folder_open_outlined,
-                                          ),
-                                          label: const Text('打开密码库'),
-                                        ),
-                                        if (defaultTargetPlatform !=
-                                            TargetPlatform.macOS) ...[
-                                          const SizedBox(height: 12),
-                                          TextButton.icon(
-                                            key: const Key('recover-drafts'),
-                                            onPressed: busy || editing
-                                                ? null
-                                                : showRecoveries,
-                                            icon: const Icon(
-                                              Icons.restore_outlined,
-                                            ),
-                                            label: const Text('恢复未保存的修改'),
-                                          ),
-                                        ],
-                                      ],
-                                    )
-                                  else ...[
-                                    Text(
-                                      lockedVaultName ??
-                                          name!.replaceFirst(
-                                            RegExp(
-                                              r'\.kdbx$',
-                                              caseSensitive: false,
-                                            ),
-                                            '',
-                                          ),
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
+                              child: FocusScope(
+                                key: ValueKey(
+                                  name == null
+                                      ? 'welcome-focus'
+                                      : 'authentication-focus-$sourceSelection',
+                                ),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Image.asset(
+                                      'branding/keeplune-mark.png',
+                                      width: 88,
+                                      height: 88,
+                                      excludeFromSemantics: true,
                                     ),
                                     const SizedBox(height: 20),
-                                    if (usePassword)
-                                      Semantics(
-                                        label: '主密码',
-                                        child: protectedTextField(
-                                          TextField(
-                                            autofillHints: null,
-                                            enableIMEPersonalizedLearning:
-                                                false,
-                                            enableSuggestions: false,
-                                            autocorrect: false,
-                                            smartDashesType:
-                                                SmartDashesType.disabled,
-                                            smartQuotesType:
-                                                SmartQuotesType.disabled,
-                                            spellCheckConfiguration:
-                                                const SpellCheckConfiguration.disabled(),
-                                            key: const Key('password'),
-                                            controller: password,
-                                            obscureText: true,
-                                            onSubmitted: (_) {
-                                              if (!busy) unlock();
-                                            },
-                                            decoration: const InputDecoration(
-                                              label: ExcludeSemantics(
-                                                child: Text('主密码'),
-                                              ),
-                                              border: OutlineInputBorder(),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    if (defaultTargetPlatform !=
-                                        TargetPlatform.macOS) ...[
-                                      const SizedBox(height: 8),
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            child: TextButton.icon(
-                                              onPressed: busy
-                                                  ? null
-                                                  : chooseKeyfile,
-                                              icon: const Icon(
-                                                Icons.description_outlined,
-                                              ),
-                                              label: Text(
-                                                keyfile ?? '选择密钥文件',
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                            ),
-                                          ),
-                                          if (keyfile != null)
-                                            IconButton(
-                                              tooltip: '移除密钥文件',
-                                              onPressed: busy
-                                                  ? null
-                                                  : () async {
-                                                      await coreChannel
-                                                          .invokeMethod<void>(
-                                                            'clearKeyfile',
-                                                          );
-                                                      if (mounted)
-                                                        setState(() {
-                                                          keyfile = null;
-                                                          usePassword = true;
-                                                        });
-                                                    },
-                                              icon: const Icon(
-                                                Icons.close,
-                                                semanticLabel: '移除密钥文件',
-                                              ),
-                                            ),
-                                        ],
-                                      ),
-                                      if (keyfile != null)
-                                        CheckboxListTile(
-                                          contentPadding: EdgeInsets.zero,
-                                          title: const Text('同时使用主密码'),
-                                          value: usePassword,
-                                          onChanged: busy
-                                              ? null
-                                              : (value) => setState(() {
-                                                  usePassword = value ?? true;
-                                                  password.clear();
-                                                }),
-                                        ),
-                                    ],
-                                    const SizedBox(height: 16),
-                                    SizedBox(
-                                      width: double.infinity,
-                                      child: FilledButton(
-                                        key: const Key('unlock'),
-                                        onPressed: busy ? null : unlock,
-                                        child: Text(
-                                          busy
-                                              ? '正在验证…'
-                                              : recovery == 4
-                                              ? '验证并恢复'
-                                              : '解锁',
-                                        ),
-                                      ),
+                                    Text(
+                                      name == null
+                                          ? '你的密码，安心收好'
+                                          : recovery == 4
+                                          ? '恢复保留的修改'
+                                          : '解锁密码库',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .headlineSmall,
                                     ),
+                                    const SizedBox(height: 12),
+                                    if (name == null)
+                                      Column(
+                                        children: [
+                                          const Text('创建密码库，或打开已有的本地密码库。'),
+                                          const SizedBox(height: 20),
+                                          FilledButton.icon(
+                                            onPressed: busy || editing
+                                                ? null
+                                                : newVault,
+                                            icon: const Icon(Icons.add),
+                                            label: const Text('新建密码库'),
+                                          ),
+                                          const SizedBox(height: 12),
+                                          OutlinedButton.icon(
+                                            key:
+                                                defaultTargetPlatform ==
+                                                    TargetPlatform.macOS
+                                                ? const Key('open')
+                                                : null,
+                                            onPressed:
+                                                commands.isEnabled(
+                                                  AppCommand.open,
+                                                )
+                                                ? () => commands.invoke(
+                                                    AppCommand.open,
+                                                  )
+                                                : null,
+                                            icon: const Icon(
+                                              Icons.folder_open_outlined,
+                                            ),
+                                            label: const Text('打开密码库'),
+                                          ),
+                                          if (defaultTargetPlatform !=
+                                              TargetPlatform.macOS) ...[
+                                            const SizedBox(height: 12),
+                                            TextButton.icon(
+                                              key: const Key('recover-drafts'),
+                                              onPressed: busy || editing
+                                                  ? null
+                                                  : showRecoveries,
+                                              icon: const Icon(
+                                                Icons.restore_outlined,
+                                              ),
+                                              label: const Text('恢复未保存的修改'),
+                                            ),
+                                          ],
+                                        ],
+                                      )
+                                    else ...[
+                                      Text(
+                                        lockedVaultName ??
+                                            name!.replaceFirst(
+                                              RegExp(
+                                                r'\.kdbx$',
+                                                caseSensitive: false,
+                                              ),
+                                              '',
+                                            ),
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      const SizedBox(height: 20),
+                                      if (usePassword)
+                                        Semantics(
+                                          label: '主密码',
+                                          child: protectedTextField(
+                                            TextField(
+                                              autofillHints: null,
+                                              enableIMEPersonalizedLearning:
+                                                  false,
+                                              enableSuggestions: false,
+                                              autocorrect: false,
+                                              smartDashesType:
+                                                  SmartDashesType.disabled,
+                                              smartQuotesType:
+                                                  SmartQuotesType.disabled,
+                                              spellCheckConfiguration:
+                                                  const SpellCheckConfiguration.disabled(),
+                                              key: const Key('password'),
+                                              autofocus: true,
+                                              controller: password,
+                                              obscureText: true,
+                                              onSubmitted: (_) {
+                                                if (!busy) unlock();
+                                              },
+                                              decoration: const InputDecoration(
+                                                label: ExcludeSemantics(
+                                                  child: Text('主密码'),
+                                                ),
+                                                border: OutlineInputBorder(),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      if (defaultTargetPlatform !=
+                                          TargetPlatform.macOS) ...[
+                                        const SizedBox(height: 8),
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: TextButton.icon(
+                                                onPressed: busy
+                                                    ? null
+                                                    : chooseKeyfile,
+                                                icon: const Icon(
+                                                  Icons.description_outlined,
+                                                ),
+                                                label: Text(
+                                                  keyfile ?? '选择密钥文件',
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                            ),
+                                            if (keyfile != null)
+                                              IconButton(
+                                                tooltip: '移除密钥文件',
+                                                onPressed: busy
+                                                    ? null
+                                                    : () async {
+                                                        await coreChannel
+                                                            .invokeMethod<void>(
+                                                              'clearKeyfile',
+                                                            );
+                                                        if (mounted)
+                                                          setState(() {
+                                                            keyfile = null;
+                                                            usePassword = true;
+                                                          });
+                                                      },
+                                                icon: const Icon(
+                                                  Icons.close,
+                                                  semanticLabel: '移除密钥文件',
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                        if (keyfile != null)
+                                          CheckboxListTile(
+                                            contentPadding: EdgeInsets.zero,
+                                            title: const Text('同时使用主密码'),
+                                            value: usePassword,
+                                            onChanged: busy
+                                                ? null
+                                                : (value) => setState(() {
+                                                    usePassword = value ?? true;
+                                                    password.clear();
+                                                  }),
+                                          ),
+                                      ],
+                                      const SizedBox(height: 16),
+                                      SizedBox(
+                                        width: double.infinity,
+                                        child: FilledButton(
+                                          key: const Key('unlock'),
+                                          onPressed: busy ? null : unlock,
+                                          child: Text(
+                                            busy
+                                                ? '正在验证…'
+                                                : recovery == 4
+                                                ? '验证并恢复'
+                                                : '解锁',
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ],
-                                ],
+                                ),
                               ),
                             ),
                           ),

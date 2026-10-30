@@ -12,5 +12,6 @@
   "launched_for_real_vault_validation": false,
   "v1_release_gate_complete": false,
   "user_requested_current_preview": true,
-  "source_revision_at_install": "3477319 + pending B-06am focus changes"
+  "source_revision_at_install": "3477319 + pending B-06am focus changes",
+  "focus_acceptance": "passed; authentication-focus-evidence.json"
 }
