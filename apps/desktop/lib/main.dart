@@ -39,6 +39,7 @@ import 'group_labels.dart';
 import 'entry_templates.dart';
 import 'bridge/editing_state.dart';
 import 'bridge/entry_queries.dart';
+import 'bridge/entry_detail.dart';
 import 'src/rust/api.dart'
     hide
         BridgeHostState,
@@ -2024,7 +2025,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
 
   Future<void> batchAddTags() async {
     final current = token;
+    final session = BridgeUnlockState.parse(current);
     if (current == null ||
+        session == null ||
         busy ||
         batchIDs.isEmpty ||
         !batchSelecting ||
@@ -2037,20 +2040,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     setState(() => busy = true);
     try {
       for (final id in ids) {
-        final raw = await coreChannel.invokeMethod<String>('detail', {
-          ...current,
-          'id': id,
-        });
+        final detail = await readEntryDetail(session, id);
         if (!mounted ||
             started != operation ||
             pageRequest != searchRequest ||
-            token?['epoch'] != current['epoch'] ||
-            raw == null)
+            token != current)
           return;
-        final detail = jsonDecode(raw) as Map<String, dynamic>;
-        if (detail['epoch'] != current['epoch']) return;
-        final direct =
-            (detail['tags'] as List?)?.cast<String>().toSet() ?? <String>{};
+        final direct = detail.tags.toSet();
         for (final tag in direct) {
           counts.update(tag, (count) => count + 1, ifAbsent: () => 1);
         }
@@ -2635,7 +2631,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
 
   Future<void> selectEntry(Map<String, dynamic> entry) async {
     final current = token, generation = operation;
-    if (current == null) return;
+    final session = BridgeUnlockState.parse(current);
+    if (current == null || session == null) return;
     setState(() {
       clearSelection();
       selected = entry['id'] as String;
@@ -2648,20 +2645,22 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         MediaQuery.sizeOf(context).width,
       );
     });
-    final request = selectionRequest, id = selected;
+    final request = selectionRequest, id = entry['id'] as String;
     try {
-      final raw = await coreChannel.invokeMethod<String>('detail', {
-        ...current,
-        'id': id,
-      });
+      final detail = await readEntryDetail(session, id);
       if (!mounted ||
           generation != operation ||
           request != selectionRequest ||
-          raw == null)
+          token != current)
         return;
-      final detail = jsonDecode(raw) as Map<String, dynamic>;
-      if (detail['epoch'] != current['epoch']) return;
-      final loaded = (detail['fields'] as List).cast<Map<String, dynamic>>();
+      final loaded = <Map<String, dynamic>>[
+        for (final field in detail.fields)
+          {
+            'name': field.name,
+            'protected': field.protected,
+            'empty': field.empty,
+          },
+      ];
       String? publicURL;
       if (loaded.any(
         (field) =>
@@ -2674,7 +2673,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           'id': id,
           'field': 'URL',
         });
-        if (!mounted || generation != operation || request != selectionRequest)
+        if (!mounted ||
+            generation != operation ||
+            request != selectionRequest ||
+            token != current)
           return;
         if (rawURL != null) {
           final value = jsonDecode(rawURL) as Map<String, dynamic>;
@@ -2682,7 +2684,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           publicURL = value['value'] as String?;
         }
       }
-      final icon = (detail['icon'] as Map?)?.cast<String, dynamic>();
+      final typedIcon = detail.icon;
+      final Map<String, dynamic>? icon = typedIcon == null
+          ? null
+          : switch (typedIcon.kind) {
+              BridgeEntryIconKind.builtIn => {
+                'kind': 'built_in',
+                'index': typedIcon.index,
+              },
+              BridgeEntryIconKind.customPng => {
+                'kind': 'custom_png',
+                'base64': typedIcon.base64,
+              },
+            };
       Uint8List? iconBytes;
       final source = icon?['base64'];
       if (icon?['kind'] == 'custom_png' &&
@@ -2698,18 +2712,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       setState(() {
         fields = loaded;
         selectedURL = publicURL;
-        detailRevision = detail['revision'] as int?;
-        final location = detail['location'] as Map?;
-        selectedRecycled = location?['recycled'] == true;
-        selectedEntryGroup = location?['group'] as String?;
-        selectedEntryGroupName = location?['name'] as String?;
+        detailRevision = detail.revision.toInt();
+        final location = detail.location;
+        selectedRecycled = location?.recycled == true;
+        selectedEntryGroup = location?.group;
+        selectedEntryGroupName = location?.name;
         selectedIcon = icon;
         selectedIconBytes = iconBytes;
-        selectedTags = (detail['tags'] as List?)?.cast<String>() ?? [];
-        selectedInheritedTags =
-            (detail['inheritedTags'] as List?)?.cast<String>() ?? [];
+        selectedTags = detail.tags;
+        selectedInheritedTags = detail.inheritedTags;
       });
-      if (id != null) unawaited(recordRecentEntry(id));
+      unawaited(recordRecentEntry(id));
       if (!selectedRecycled && loaded.any((field) => field['name'] == 'otp')) {
         unawaited(loadTotp());
       }

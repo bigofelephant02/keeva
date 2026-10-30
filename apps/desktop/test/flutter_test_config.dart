@@ -143,6 +143,68 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  Future<frb.BridgeEntryDetail> crateApiQueryEntryDetail({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required String entryId,
+  }) async {
+    String? encoded;
+    try {
+      encoded = await coreChannel.invokeMethod<String>('detail', {
+        'host': hostHandle.toInt(),
+        'handle': sessionHandle.toInt(),
+        'epoch': epoch.toInt(),
+        'id': entryId,
+      });
+    } on PlatformException catch (error) {
+      final matches = frb.BridgeReadError.values.where(
+        (value) => value.name == error.code,
+      );
+      throw matches.isEmpty ? frb.BridgeReadError.internal : matches.first;
+    }
+    if (encoded == null) throw frb.BridgeReadError.internal;
+    final raw = jsonDecode(encoded) as Map;
+    if (raw['synthetic_transport_failure'] == true) {
+      throw StateError('synthetic private diagnostic');
+    }
+    final location = raw['location'] as Map?, icon = raw['icon'] as Map?;
+    return frb.BridgeEntryDetail(
+      epoch: BigInt.from(raw['epoch'] as int),
+      revision: BigInt.from((raw['revision'] as int?) ?? 0),
+      id: (raw['id'] as String?) ?? entryId,
+      fields: [
+        for (final field in raw['fields'] as List)
+          frb.BridgeEntryField(
+            name: field['name'] as String,
+            protected: field['protected'] as bool,
+            empty: (field['empty'] as bool?) ?? false,
+          ),
+      ],
+      tags: (raw['tags'] as List? ?? []).cast<String>(),
+      inheritedTags:
+          ((raw['inherited_tags'] ?? raw['inheritedTags']) as List? ?? [])
+              .cast<String>(),
+      location: location == null || location['group'] == null
+          ? null
+          : frb.BridgeEntryLocation(
+              group: location['group'] as String,
+              name: (location['name'] as String?) ?? '',
+              recycled: location['recycled'] == true,
+            ),
+      icon: icon == null
+          ? null
+          : frb.BridgeEntryIcon(
+              kind: icon['kind'] == 'custom_png'
+                  ? frb.BridgeEntryIconKind.customPng
+                  : frb.BridgeEntryIconKind.builtIn,
+              index: icon['index'] as int?,
+              base64: icon['base64'] as String?,
+            ),
+    );
+  }
+
+  @override
   Future<frb.BridgeVaultSettings> crateApiQueryVaultSettings({
     required BigInt hostHandle,
     required BigInt sessionHandle,

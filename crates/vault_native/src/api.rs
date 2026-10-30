@@ -57,6 +57,43 @@ pub struct BridgeVaultSettings {
     pub recycle_bin_group: Option<String>,
 }
 
+/// Selected-entry metadata only. Secret values require their existing separate
+/// capability-bound read and never enter this projection.
+pub struct BridgeEntryField {
+    pub name: String,
+    pub protected: bool,
+    pub empty: bool,
+}
+
+pub struct BridgeEntryLocation {
+    pub group: String,
+    pub name: String,
+    pub recycled: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BridgeEntryIconKind {
+    BuiltIn,
+    CustomPng,
+}
+
+pub struct BridgeEntryIcon {
+    pub kind: BridgeEntryIconKind,
+    pub index: Option<u32>,
+    pub base64: Option<String>,
+}
+
+pub struct BridgeEntryDetail {
+    pub epoch: u64,
+    pub revision: u64,
+    pub id: String,
+    pub fields: Vec<BridgeEntryField>,
+    pub tags: Vec<String>,
+    pub inherited_tags: Vec<String>,
+    pub location: Option<BridgeEntryLocation>,
+    pub icon: Option<BridgeEntryIcon>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BridgeEntryQueryKind {
     All,
@@ -200,6 +237,62 @@ pub fn query_vault_settings(
     })
 }
 
+pub fn query_entry_detail(
+    host_handle: u64,
+    session_handle: u64,
+    epoch: u64,
+    entry_id: String,
+) -> Result<BridgeEntryDetail, BridgeReadError> {
+    if entry_id.is_empty() {
+        return Err(BridgeReadError::InvalidArgument);
+    }
+    let host = super::hosts()
+        .get(host_handle)
+        .map_err(BridgeReadError::from)?;
+    let detail = host
+        .entry_detail(
+            vault_application::SessionToken {
+                handle: session_handle,
+                epoch,
+            },
+            &entry_id,
+        )
+        .map_err(BridgeReadError::from)?;
+    Ok(BridgeEntryDetail {
+        epoch: detail.epoch,
+        revision: detail.revision,
+        id: detail.id,
+        fields: detail
+            .fields
+            .into_iter()
+            .map(|field| BridgeEntryField {
+                name: field.name,
+                protected: field.protected,
+                empty: field.empty,
+            })
+            .collect(),
+        tags: detail.tags,
+        inherited_tags: detail.inherited_tags,
+        location: detail.location.map(|location| BridgeEntryLocation {
+            group: location.group,
+            name: location.name,
+            recycled: location.recycled,
+        }),
+        icon: detail.icon.map(|icon| match icon {
+            vault_domain::EntryIcon::BuiltIn { index } => BridgeEntryIcon {
+                kind: BridgeEntryIconKind::BuiltIn,
+                index: Some(index),
+                base64: None,
+            },
+            vault_domain::EntryIcon::CustomPng { base64 } => BridgeEntryIcon {
+                kind: BridgeEntryIconKind::CustomPng,
+                index: None,
+                base64: Some(base64),
+            },
+        }),
+    })
+}
+
 pub fn query_group_page(
     host_handle: u64,
     session_handle: u64,
@@ -284,6 +377,11 @@ mod tests {
     }
 
     impl VaultDocument for BlockingDocument {
+        fn entry_fields(&self, _: &str) -> Result<Vec<vault_domain::EntryField>, CoreError> {
+            self.entered.wait();
+            self.resume.wait();
+            Ok(synthetic_fields())
+        }
         fn vault_settings(&self) -> Result<vault_domain::VaultSettings, CoreError> {
             self.entered.wait();
             self.resume.wait();
@@ -360,6 +458,37 @@ mod tests {
         }
     }
     impl VaultDocument for RoutingDocument {
+        fn entry_fields(&self, id: &str) -> Result<Vec<vault_domain::EntryField>, CoreError> {
+            if id == "missing" {
+                return Err(CoreError::NotFound);
+            }
+            Ok(synthetic_fields())
+        }
+        fn entry_tags(&self, _: &str) -> Result<Vec<String>, CoreError> {
+            Ok(vec!["direct".into()])
+        }
+        fn entry_inherited_tags(&self, _: &str) -> Result<Vec<String>, CoreError> {
+            Ok(vec!["inherited".into()])
+        }
+        fn entry_location(
+            &self,
+            _: &str,
+        ) -> Result<Option<vault_domain::EntryLocation>, CoreError> {
+            Ok(Some(vault_domain::EntryLocation {
+                group: "parent-id".into(),
+                name: "合成分组".into(),
+                recycled: true,
+            }))
+        }
+        fn entry_icon(&self, id: &str) -> Result<Option<vault_domain::EntryIcon>, CoreError> {
+            Ok(Some(if id == "custom" {
+                vault_domain::EntryIcon::CustomPng {
+                    base64: "c3ludGhldGlj".into(),
+                }
+            } else {
+                vault_domain::EntryIcon::BuiltIn { index: 17 }
+            }))
+        }
         fn vault_settings(&self) -> Result<vault_domain::VaultSettings, CoreError> {
             Ok(synthetic_settings())
         }
@@ -408,6 +537,145 @@ mod tests {
             history_max_size: Some(9_007_199_254_740_993),
             recycle_bin_enabled: Some(false),
             recycle_bin_group: Some("synthetic-bin".into()),
+        }
+    }
+
+    fn synthetic_fields() -> Vec<vault_domain::EntryField> {
+        vec![
+            vault_domain::EntryField {
+                name: "Password".into(),
+                protected: true,
+                empty: false,
+            },
+            vault_domain::EntryField {
+                name: "Synthetic empty".into(),
+                protected: false,
+                empty: true,
+            },
+        ]
+    }
+
+    #[test]
+    fn typed_entry_detail_preserves_metadata_without_reading_values_and_is_host_bound() {
+        use super::{BridgeEntryIconKind, BridgeReadError};
+        let first = super::super::hosts().create().unwrap();
+        let second = super::super::hosts().create().unwrap();
+        let host = super::super::hosts().get(first).unwrap();
+        let token = host
+            .unlock(&RoutingCodec, b"synthetic", "synthetic")
+            .unwrap();
+        for id in ["synthetic-entry", "custom"] {
+            let result =
+                super::query_entry_detail(first, token.handle, token.epoch, id.into()).unwrap();
+            assert_eq!((result.epoch, result.revision), (token.epoch, 0));
+            assert_eq!(result.id, id);
+            assert_eq!(result.fields.len(), 2);
+            assert_eq!(result.fields[0].name, "Password");
+            assert!(result.fields[0].protected && !result.fields[0].empty);
+            assert!(!result.fields[1].protected && result.fields[1].empty);
+            assert_eq!(result.tags, ["direct"]);
+            assert_eq!(result.inherited_tags, ["inherited"]);
+            let location = result.location.unwrap();
+            assert_eq!(
+                (location.group.as_str(), location.name.as_str()),
+                ("parent-id", "合成分组")
+            );
+            assert!(location.recycled);
+            let icon = result.icon.unwrap();
+            if id == "custom" {
+                assert_eq!(icon.kind, BridgeEntryIconKind::CustomPng);
+                assert_eq!(icon.base64.as_deref(), Some("c3ludGhldGlj"));
+                assert_eq!(icon.index, None);
+            } else {
+                assert_eq!(icon.kind, BridgeEntryIconKind::BuiltIn);
+                assert_eq!(icon.index, Some(17));
+                assert!(icon.base64.is_none());
+            }
+        }
+        for (host_id, epoch, id, error) in [
+            (
+                second,
+                token.epoch,
+                "synthetic-entry".into(),
+                BridgeReadError::InvalidHandle,
+            ),
+            (
+                first,
+                token.epoch + 1,
+                "synthetic-entry".into(),
+                BridgeReadError::StaleEpoch,
+            ),
+            (
+                first,
+                token.epoch,
+                String::new(),
+                BridgeReadError::InvalidArgument,
+            ),
+            (
+                first,
+                token.epoch,
+                "x".repeat(257),
+                BridgeReadError::ResourceLimit,
+            ),
+            (
+                first,
+                token.epoch,
+                "missing".into(),
+                BridgeReadError::NotFound,
+            ),
+        ] {
+            assert!(
+                matches!(super::query_entry_detail(host_id, token.handle, epoch, id), Err(actual) if actual == error)
+            );
+        }
+        host.lock(token.handle).unwrap();
+        assert!(matches!(
+            super::query_entry_detail(first, token.handle, token.epoch, "synthetic-entry".into()),
+            Err(BridgeReadError::StaleEpoch)
+        ));
+        super::super::hosts().remove(first).unwrap();
+        super::super::hosts().remove(second).unwrap();
+        assert!(matches!(
+            super::query_entry_detail(first, token.handle, token.epoch, "synthetic-entry".into()),
+            Err(BridgeReadError::InvalidHandle)
+        ));
+    }
+
+    #[test]
+    fn typed_entry_detail_rejects_inflight_results_after_lock_and_shutdown() {
+        for shutdown in [false, true] {
+            let id = super::super::hosts().create().unwrap();
+            let host = super::super::hosts().get(id).unwrap();
+            let entered = Arc::new(Barrier::new(2));
+            let resume = Arc::new(Barrier::new(2));
+            let token = host
+                .unlock(
+                    &BlockingCodec {
+                        entered: entered.clone(),
+                        resume: resume.clone(),
+                    },
+                    b"synthetic",
+                    "synthetic",
+                )
+                .unwrap();
+            let reading = std::thread::spawn(move || {
+                super::query_entry_detail(id, token.handle, token.epoch, "synthetic-entry".into())
+            });
+            entered.wait();
+            if shutdown {
+                host.shutdown();
+            } else {
+                host.lock(token.handle).unwrap();
+            }
+            resume.wait();
+            let expected = if shutdown {
+                super::BridgeReadError::InvalidHandle
+            } else {
+                super::BridgeReadError::StaleEpoch
+            };
+            assert!(matches!(reading.join().unwrap(), Err(error) if error == expected));
+            host.shutdown();
+            super::super::hosts().remove(id).unwrap();
         }
     }
 

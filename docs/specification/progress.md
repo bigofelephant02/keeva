@@ -5,6 +5,12 @@
 
 
 
+## 2026-10-30：类型化详情元信息产品迁移（A-05v）
+
+- 同HostRegistry新增query_entry_detail并真实生成FRB2.13绑定，Inspector/批量标签两处读切换，Swift产品detail路由删除。保留字段保护位/空值、tags/inherited tags、location/icon与revision；不含秘密值。Dart严格绑定请求ID/epoch和窗口操作代次，无旧通道回退。
+- 22项适配器及2项新Rust host/lock/shutdown撤销测试通过；合并工作树430项Flutter/analyze、KDBX112/Native26及Release20通过。真实隔离Sandbox选中合成条目显示元信息、图标、网址与继承标签，锁定/解锁后重读通过。源文件全语义比较由同批设置验证另记，未拿旧Foundation冒充当前通过。
+- 这只迁移元信息读取；秘密值/解锁/修改/保存/恢复等Swift编排仍是A-05未完成项。用户再次指出Swift保存，已明确承认边界尚未收口，后续优先迁业务编排至Rust，不能只改按钮。证据frb-entry-detail-evidence.json，固定顶层 **26/37完成、11/37未完成**。
+
 ## 2026-10-30：稳定版轻量调试配置实际验证
 
 - 新增显式config/cargo-fast-dev.toml，仅减少dev/test调试信息、非工作区依赖debug；固定Rust1.92、断言/overflow/panic/Release/LTO均不变，默认构建不自动启用。

@@ -1361,7 +1361,7 @@ class CoreBridge {
             }
             let token = KlSessionToken(handle: handle, epoch: epoch)
             work(result) { try self.totpJSON(token, id: id, unixSeconds: args["unixSeconds"] as? UInt64 ?? 0) }
-        case "detail", "field", "copyField", "search", "groups", "groupPage", "history", "historyDetail", "historyField", "attachments":
+        case "field", "copyField", "search", "groups", "groupPage", "history", "historyDetail", "historyField", "attachments":
             guard let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64 else {
                 result(FlutterError(code: "closed", message: "请先解锁密码库", details: nil)); return
             }
@@ -1414,10 +1414,7 @@ class CoreBridge {
                             }
                         }
                     }
-                    let id = Array((args["id"] as? String ?? "").utf8)
-                    return try id.withUnsafeBufferPointer { input in
-                        try self.json { kl_entry_detail(self.host, token, input.baseAddress, input.count, $0, $1, $2) }
-                    }
+                    throw NativeCoreFailure(status: UInt32(KL_INVALID_ARGUMENT))
                 }
             }
         case "generatePassword":

@@ -8,7 +8,7 @@ import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `project_host_state`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `from`
 
 Future<int> bridgeAbiVersion() =>
     RustLib.instance.api.crateApiBridgeAbiVersion();
@@ -40,6 +40,18 @@ Future<BridgeVaultSettings> queryVaultSettings({
   epoch: epoch,
 );
 
+Future<BridgeEntryDetail> queryEntryDetail({
+  required BigInt hostHandle,
+  required BigInt sessionHandle,
+  required BigInt epoch,
+  required String entryId,
+}) => RustLib.instance.api.crateApiQueryEntryDetail(
+  hostHandle: hostHandle,
+  sessionHandle: sessionHandle,
+  epoch: epoch,
+  entryId: entryId,
+);
+
 Future<BridgeGroupPage> queryGroupPage({
   required BigInt hostHandle,
   required BigInt sessionHandle,
@@ -51,6 +63,125 @@ Future<BridgeGroupPage> queryGroupPage({
   epoch: epoch,
   offset: offset,
 );
+
+class BridgeEntryDetail {
+  final BigInt epoch;
+  final BigInt revision;
+  final String id;
+  final List<BridgeEntryField> fields;
+  final List<String> tags;
+  final List<String> inheritedTags;
+  final BridgeEntryLocation? location;
+  final BridgeEntryIcon? icon;
+
+  const BridgeEntryDetail({
+    required this.epoch,
+    required this.revision,
+    required this.id,
+    required this.fields,
+    required this.tags,
+    required this.inheritedTags,
+    this.location,
+    this.icon,
+  });
+
+  @override
+  int get hashCode =>
+      epoch.hashCode ^
+      revision.hashCode ^
+      id.hashCode ^
+      fields.hashCode ^
+      tags.hashCode ^
+      inheritedTags.hashCode ^
+      location.hashCode ^
+      icon.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeEntryDetail &&
+          runtimeType == other.runtimeType &&
+          epoch == other.epoch &&
+          revision == other.revision &&
+          id == other.id &&
+          fields == other.fields &&
+          tags == other.tags &&
+          inheritedTags == other.inheritedTags &&
+          location == other.location &&
+          icon == other.icon;
+}
+
+/// Selected-entry metadata only. Secret values require their existing separate
+/// capability-bound read and never enter this projection.
+class BridgeEntryField {
+  final String name;
+  final bool protected;
+  final bool empty;
+
+  const BridgeEntryField({
+    required this.name,
+    required this.protected,
+    required this.empty,
+  });
+
+  @override
+  int get hashCode => name.hashCode ^ protected.hashCode ^ empty.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeEntryField &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          protected == other.protected &&
+          empty == other.empty;
+}
+
+class BridgeEntryIcon {
+  final BridgeEntryIconKind kind;
+  final int? index;
+  final String? base64;
+
+  const BridgeEntryIcon({required this.kind, this.index, this.base64});
+
+  @override
+  int get hashCode => kind.hashCode ^ index.hashCode ^ base64.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeEntryIcon &&
+          runtimeType == other.runtimeType &&
+          kind == other.kind &&
+          index == other.index &&
+          base64 == other.base64;
+}
+
+enum BridgeEntryIconKind { builtIn, customPng }
+
+class BridgeEntryLocation {
+  final String group;
+  final String name;
+  final bool recycled;
+
+  const BridgeEntryLocation({
+    required this.group,
+    required this.name,
+    required this.recycled,
+  });
+
+  @override
+  int get hashCode => group.hashCode ^ name.hashCode ^ recycled.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeEntryLocation &&
+          runtimeType == other.runtimeType &&
+          group == other.group &&
+          name == other.name &&
+          recycled == other.recycled;
+}
 
 class BridgeEntryPage {
   final BigInt epoch;
