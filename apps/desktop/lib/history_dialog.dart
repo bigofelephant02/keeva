@@ -3,6 +3,35 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+class HistoryRestoreSaveResult {
+  const HistoryRestoreSaveResult({
+    required this.saved,
+    required this.staged,
+    this.error,
+  });
+  final bool saved, staged;
+  final String? error;
+}
+
+String historyErrorMessage(Object error, {bool staged = false}) {
+  if (error is! PlatformException)
+    return staged ? '修改已保留，尚未写入密码库，请重试保存' : '无法读取或恢复历史记录，请重试';
+  return switch (error.code) {
+    'core_10' => staged ? '密码库文件已改变，不能覆盖。请关闭后处理当前修改' : '条目已改变，请刷新历史记录后重试',
+    'stale' ||
+    'closed' ||
+    'core_2' ||
+    'core_3' ||
+    'core_4' => '密码库已锁定或切换，请重新解锁',
+    'core_11' => '此历史版本已不存在，请刷新历史记录',
+    'core_9' => '历史内容超出可处理范围',
+    'core_13' || 'file_access' || 'storage' =>
+      staged ? '修改已保留，尚未写入密码库，请检查空间与权限后重试保存' : '无法保留恢复修改，请检查空间与权限后重试',
+    'core_14' || 'core_15' => '保存结果需要检查，请关闭后重新打开密码库并按提示恢复',
+    _ => staged ? '修改已保留，尚未写入密码库，请重试保存' : '无法读取或恢复历史记录，请重试',
+  };
+}
+
 class HistoryDialog extends StatefulWidget {
   const HistoryDialog({
     super.key,
@@ -14,7 +43,7 @@ class HistoryDialog extends StatefulWidget {
   final List<TextEditingController> controllers;
   final Future<Map<String, dynamic>?> Function(String, Map<String, dynamic>)
   request;
-  final Future<bool> Function(int, int) restore;
+  final Future<HistoryRestoreSaveResult> Function(int, int) restore;
   final bool editable;
   @override
   State<HistoryDialog> createState() => _HistoryDialogState();
@@ -24,7 +53,7 @@ class _HistoryDialogState extends State<HistoryDialog> {
   List<Map<String, dynamic>> history = [], fields = [];
   int offset = 0, total = 0, revision = 0, view = 0;
   int? selected;
-  bool loading = true, restoring = false, confirm = false;
+  bool loading = true, restoring = false, confirm = false, staged = false;
   String? error;
   final Set<int> shown = {};
   final Map<int, Timer> timers = {};
@@ -49,22 +78,17 @@ class _HistoryDialogState extends State<HistoryDialog> {
 
   @override
   void dispose() {
-    for (final timer in timers.values) {
-      timer.cancel();
-    }
+    wipe();
     super.dispose();
   }
 
-  String message(Object e) => e is PlatformException && e.code == 'core_10'
-      ? '条目已改变，请刷新历史记录后重试'
-      : e is PlatformException
-      ? e.message ?? '无法读取历史记录，请重试'
-      : '无法读取历史记录，请重试';
+  String message(Object error) => historyErrorMessage(error, staged: staged);
   bool current(int request) =>
       mounted &&
       request == view &&
       (ModalRoute.of(context)?.isCurrent ?? false);
   Future<void> load(int next) async {
+    if (restoring || staged) return;
     final request = ++view;
     wipe();
     setState(() {
@@ -92,6 +116,7 @@ class _HistoryDialogState extends State<HistoryDialog> {
   }
 
   Future<void> choose(int index) async {
+    if (restoring || staged) return;
     final request = ++view;
     wipe();
     setState(() {
@@ -120,7 +145,7 @@ class _HistoryDialogState extends State<HistoryDialog> {
 
   Future<void> reveal(int position) async {
     final request = view, index = selected;
-    if (index == null || restoring) return;
+    if (index == null || restoring || staged) return;
     final attempt = (requests[position] ?? 0) + 1;
     requests[position] = attempt;
     if (shown.remove(position)) {
@@ -185,7 +210,7 @@ class _HistoryDialogState extends State<HistoryDialog> {
                                 subtitle: Text(
                                   '${item['fields']} 个字段 · ${item['attachments']} 个附件',
                                 ),
-                                onTap: restoring
+                                onTap: restoring || staged
                                     ? null
                                     : () => choose(item['index'] as int),
                               ),
@@ -225,7 +250,7 @@ class _HistoryDialogState extends State<HistoryDialog> {
                                           tooltip: shown.contains(i)
                                               ? '隐藏历史字段'
                                               : '查看历史字段',
-                                          onPressed: restoring
+                                          onPressed: restoring || staged
                                               ? null
                                               : () => reveal(i),
                                           icon: Icon(
@@ -277,20 +302,27 @@ class _HistoryDialogState extends State<HistoryDialog> {
             ),
           ),
           if (error != null)
-            Text(
-              error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
             ),
-          if (confirm)
-            const Padding(
+          if (confirm || staged)
+            Padding(
               padding: EdgeInsets.only(top: 12),
-              child: Text('将此版本恢复为当前内容，恢复前的内容会另存为一份历史。应用后仍需保存密码库。'),
+              child: Text(
+                staged
+                    ? '恢复修改已保留，尚未写入原文件。重试保存不会再次恢复或增加历史。'
+                    : '将此版本恢复为当前内容，恢复前的内容会另存为一份历史。确认后将安全保存到密码库。',
+              ),
             ),
           Row(
             children: [
               IconButton(
                 tooltip: '上一页历史',
-                onPressed: offset > 0 && !loading && !restoring
+                onPressed: offset > 0 && !loading && !restoring && !staged
                     ? () => load(offset - 100)
                     : null,
                 icon: const Icon(Icons.chevron_left, semanticLabel: '上一页历史'),
@@ -301,7 +333,10 @@ class _HistoryDialogState extends State<HistoryDialog> {
               IconButton(
                 tooltip: '下一页历史',
                 onPressed:
-                    offset + history.length < total && !loading && !restoring
+                    offset + history.length < total &&
+                        !loading &&
+                        !restoring &&
+                        !staged
                     ? () => load(offset + 100)
                     : null,
                 icon: const Icon(Icons.chevron_right, semanticLabel: '下一页历史'),
@@ -313,7 +348,7 @@ class _HistoryDialogState extends State<HistoryDialog> {
     ),
     actions: [
       TextButton(
-        onPressed: restoring ? null : () => load(offset),
+        onPressed: restoring || staged ? null : () => load(offset),
         child: const Text('刷新历史记录'),
       ),
       TextButton(
@@ -326,19 +361,29 @@ class _HistoryDialogState extends State<HistoryDialog> {
           onPressed: selected == null || loading || restoring
               ? null
               : () async {
-                  if (!confirm) {
+                  if (!confirm && !staged) {
                     setState(() => confirm = true);
                     return;
                   }
-                  final request = view, index = selected!;
+                  final request = ++view, index = selected!;
+                  wipe();
                   setState(() {
                     restoring = true;
                     error = null;
                   });
                   try {
-                    final success = await widget.restore(index, revision);
-                    if (current(request) && success)
+                    final result = await widget.restore(index, revision);
+                    if (!current(request)) return;
+                    if (result.saved) {
                       Navigator.pop(context, true);
+                    } else {
+                      setState(() {
+                        staged = result.staged;
+                        error =
+                            result.error ??
+                            (staged ? '修改已保留，尚未写入密码库，请重试保存' : '尚未确认恢复，请重试');
+                      });
+                    }
                   } catch (e) {
                     if (current(request)) setState(() => error = message(e));
                   } finally {
@@ -347,7 +392,9 @@ class _HistoryDialogState extends State<HistoryDialog> {
                 },
           child: Text(
             restoring
-                ? '正在恢复…'
+                ? '正在保存…'
+                : staged
+                ? '重试保存'
                 : confirm
                 ? '确认恢复'
                 : '恢复此版本…',

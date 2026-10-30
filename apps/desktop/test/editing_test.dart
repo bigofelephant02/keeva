@@ -3360,7 +3360,7 @@ void main() {
     },
   );
   testWidgets(
-    'history restore is explicit and creates a manual-save modification',
+    'history restore is explicit and safely saves before reporting completion',
     (tester) async {
       final core = SyntheticCore();
       await prepare(tester, core);
@@ -3381,8 +3381,8 @@ void main() {
         'revision': 0,
       });
       expect(core.historyTotal, 3);
-      expect(core.dirty, isTrue);
-      expect(core.saves, 0);
+      expect(core.dirty, isFalse);
+      expect(core.saves, 1);
       expect(find.text('条目'), findsNothing);
     },
   );
@@ -3399,7 +3399,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('确认恢复'));
       await tester.pumpAndSettle();
-      expect(find.text('无法保留新内容，请重试'), findsOneWidget);
+      expect(find.text('无法保留恢复修改，请检查空间与权限后重试'), findsOneWidget);
       expect(core.dirty, isFalse);
       expect(core.historyTotal, 2);
       core.failMutation = false;
@@ -3407,7 +3407,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(core.mutations, 2);
       expect(core.historyTotal, 3);
-      expect(core.dirty, isTrue);
+      expect(core.dirty, isFalse);
+      expect(core.saves, 1);
       expect(tester.takeException(), isNull);
     },
   );

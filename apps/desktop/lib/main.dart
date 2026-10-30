@@ -5354,18 +5354,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         selection = selectionRequest;
     if (current == null || id == null || busy || editing || leaving) return;
     editing = true;
+    bool staged = false, conflict = false;
+    BuildContext? historyContext;
     final controllers = List.generate(256, (_) => TextEditingController());
     historyControllers = controllers;
     structureControllers = controllers;
+    bool sameSession() => mounted && started == operation && token == current;
     bool valid() =>
-        mounted &&
-        started == operation &&
-        selected == id &&
-        selectionRequest == selection;
+        sameSession() && selected == id && selectionRequest == selection;
     final route = DialogRoute<bool>(
       context: context,
       barrierDismissible: false,
       builder: (dialog) {
+        historyContext = dialog;
         editorContext = dialog;
         return HistoryDialog(
           controllers: controllers,
@@ -5382,59 +5383,103 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             return data['epoch'] == current['epoch'] ? data : null;
           },
           restore: (index, revision) async {
-            if (!valid()) return false;
-            if (!authorized) {
-              final granted = await coreChannel.invokeMethod<bool>(
-                'authorizeEditing',
-                current,
+            HistoryRestoreSaveResult failed([String? error]) =>
+                HistoryRestoreSaveResult(
+                  saved: false,
+                  staged: staged,
+                  error: error,
+                );
+            if (!valid() || !dialog.mounted) return failed();
+            try {
+              if (!staged) {
+                await refreshEditingState();
+                if (!valid() || !dialog.mounted) return failed();
+                if (dirty) return failed('请先保存或处理尚未写入的修改，再恢复历史版本');
+              }
+              if (!authorized) {
+                final granted = await coreChannel.invokeMethod<bool>(
+                  'authorizeEditing',
+                  current,
+                );
+                if (!valid() || !dialog.mounted) return failed();
+                if (granted != true) return failed('尚未授权保存，未恢复历史版本');
+                await refreshEditingState();
+                if (!valid() || !dialog.mounted || !authorized)
+                  return failed('尚未授权保存，未恢复历史版本');
+              }
+              final result = await const MutationSaveCoordinator().run(
+                staged: staged,
+                method: 'mutate',
+                arguments: {
+                  'mutation': jsonEncode({
+                    'kind': 'restore_history',
+                    'id': id,
+                    'index': index,
+                    'revision': revision,
+                  }),
+                },
+                isCurrent: () => valid() && dialog.mounted,
+                invoke: (method, arguments) =>
+                    coreChannel.invokeMapMethod<String, dynamic>(method, {
+                      ...current,
+                      ...arguments,
+                    }),
+                onStaged: (candidateDirty) {
+                  staged = true;
+                  for (final controller in controllers) {
+                    controller.clear();
+                  }
+                  setState(() => dirty = candidateDirty);
+                },
               );
-              if (!valid() || granted != true) return false;
-              await refreshEditingState();
-              if (!valid() || !authorized) return false;
+              if (!valid() || !dialog.mounted) return failed();
+              if (result == MutationSaveResult.saved) {
+                setState(() => dirty = false);
+                return const HistoryRestoreSaveResult(
+                  saved: true,
+                  staged: true,
+                );
+              }
+              return failed(staged ? '修改已保留，尚未写入密码库，请重试保存' : '尚未确认恢复，请重试');
+            } on PlatformException catch (error) {
+              if (valid() &&
+                  dialog.mounted &&
+                  staged &&
+                  error.code == 'core_10') {
+                conflict = true;
+                Navigator.pop(dialog, false);
+              }
+              return failed(historyErrorMessage(error, staged: staged));
+            } catch (error) {
+              return failed(historyErrorMessage(error, staged: staged));
             }
-            final data = await coreChannel.invokeMapMethod<String, dynamic>(
-              'mutate',
-              {
-                ...current,
-                'mutation': jsonEncode({
-                  'kind': 'restore_history',
-                  'id': id,
-                  'index': index,
-                  'revision': revision,
-                }),
-              },
-            );
-            if (!valid()) return false;
-            setState(() {
-              dirty = data?['dirty'] == true;
-              authorized = data?['authorized'] == true;
-            });
-            return true;
           },
         );
       },
     );
     try {
-      final accepted = await Navigator.of(context).push(route);
+      await Navigator.of(context).push(route);
       await route.completed;
-      if (accepted == true && valid()) {
+      if (staged && valid() && !conflict) {
         await page(0);
-        if (mounted && started == operation) await selectRefreshedEntry(id);
+        if (sameSession()) await selectRefreshedEntry(id);
       }
     } finally {
-      editorContext = null;
-      historyControllers = [];
-      structureControllers = [];
+      if (identical(editorContext, historyContext)) editorContext = null;
+      if (identical(historyControllers, controllers)) historyControllers = [];
+      if (identical(structureControllers, controllers))
+        structureControllers = [];
       for (final controller in controllers) {
         controller.clear();
         controller.dispose();
       }
-      if (mounted) {
+      if (sameSession()) {
         setState(() => editing = false);
-      } else {
+      } else if (!mounted) {
         editing = false;
       }
     }
+    if (sameSession() && conflict) await resolveSaveConflict(started);
   }
 
   String fieldLabel(String key) =>
