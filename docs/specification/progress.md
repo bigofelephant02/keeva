@@ -5,6 +5,15 @@
 
 
 
+## 2026-10-30：应用设置内容迁移至Flutter（F-03r实现，完整验收仍开放）
+
+- 删除AppDelegate的SwiftUI SettingsView/SettingsModel。独立原生NSWindow承载命名入口settingsMain与Flutter共享PreferencesForm；Swift只处理窗口、现有偏好存储接线、系统强调色/生物识别能力与主窗口动作转交。新引擎不初始化FRB或第二个密码库Host。
+- 自动保存有忙碌/失败重试、旧snapshot拒绝及退出flush等待；备份动作经现有主窗口ActionRegistry与当前资格，错误和保存重试分开。Flutter全套387项、设置/偏好30项、analyze、严格Swift6偏好smoke与Release19构建/签名/部署目标通过。一次定向测试命令误写文件名导致加载失败，修正路径后30项通过，未修改产品实现绕过失败。
+- 实际隔离Sandbox验证深色/紧凑/3份自动保存与冷启动保持、主窗口主题同步、未保存合成草稿跨设置窗口保留，取消草稿后合成KDBX密文hash完全不变；浏览备份返回主窗口、手动备份打开保存面板并取消、锁定后动作禁用均通过。
+- 发现懒创建第二引擎错过AppKit辅助功能激活，强制Dart SemanticsHandle不能修复，已删除；改在applicationWillFinishLaunching提前注册引擎并先挂载controller再run，VoiceOver开启时冷启动可见完整设置AX控件，运行中开关亦检查。未使用私有selector/KVC/伪造通知。
+- 用户明确授权临时开启旁白与字幕面板；初始旁白关闭、字幕面板原已开启。测试后系统设置及NSWorkspace确认旁白关闭，字幕面板保持开启未改。CUA无法可靠读取VoiceOver字幕/朗读输出，不能以AX树与普通键盘操作冒充完整VoiceOver验收，F-03r仍不勾选；最小窗口完整视觉等亦待验证。证据flutter-settings-window-evidence.json。
+- 固定顶层 **28/37完成、9/37未完成**；本轮完成设置内容迁移实现，不声称F-03或V1已通过。正式安装记录单独更新。
+
 ## 2026-10-30：覆盖正式预览0.1.0(18)
 
 - 来源aa62f51的Release18已覆盖~/Applications/Keeplune.app，包含当前库设置与已保存恢复记录自动整理。正式进程确认不在，同父唯一暂存候选与最终包身份/严格深度签名均通过；旧17注销移入废纸篓。未启动正式应用读取真实密码库，未更改库/密钥/数据容器。哈希与时间见current-application-installation.json。

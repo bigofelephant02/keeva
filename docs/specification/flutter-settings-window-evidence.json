@@ -1,0 +1,53 @@
+{
+  "date": "2026-10-30",
+  "scope": "F-03r implementation; full spoken VoiceOver acceptance remains open",
+  "build": "19",
+  "flutter_tests": 387,
+  "settings_and_preferences_tests": 30,
+  "analyze": "passed",
+  "release_build_signature_deployment_target": "passed",
+  "synthetic_fixture_sha256_before": "e99f0d32bb7baa4383888d039506959f848bcd835a75c64045bae36982cf3c82",
+  "synthetic_fixture_sha256_after": "e99f0d32bb7baa4383888d039506959f848bcd835a75c64045bae36982cf3c82",
+  "actual_sandbox_checks": [
+    "independent Flutter settings window renders",
+    "Command-comma opens and Command-W closes settings while main remains",
+    "keyboard arrows and Return select appearance/density/backup limit",
+    "dark appearance propagates to main",
+    "unsaved synthetic editor title survives settings open/change/close; draft explicitly discarded",
+    "browse backups returns to existing main-window dialog",
+    "manual backup returns to existing save panel; panel cancelled",
+    "locked backup actions disabled and cannot execute",
+    "normal quit and cold restart retain dark/compact/3 backups"
+  ],
+  "accessibility": {
+    "initial_lazy_secondary_engine": "empty native AX tree even while VoiceOver enabled and after cold launch",
+    "fix": "prepare settings engine in applicationWillFinishLaunching, attach controller before engine.run; no private accessibility API",
+    "result": "settings controls and values exposed with VoiceOver on at cold launch; runtime toggle also preserves accessible content",
+    "spoken_output_verified": false,
+    "limitation": "CUA VoiceOver app/caption surface timed out; Ctrl-Option navigation did not supply reliably observable spoken text; no complete VoiceOver pass claimed",
+    "voiceover_enabled_before": false,
+    "voiceover_enabled_after": false,
+    "caption_panel_before": true,
+    "caption_panel_after": true,
+    "caption_panel_changed": false
+  },
+  "remaining": [
+    "full spoken VoiceOver traversal and announcement verification",
+    "complete minimum-size/high-contrast native visual matrix",
+    "complete V1 gates"
+  ],
+  "fixed_top_level": {
+    "total": 37,
+    "complete": 28,
+    "open": 9
+  },
+  "target_evidence": [
+    "target/flutter-settings-window-all-tests.log",
+    "target/flutter-settings-window-tests.log",
+    "target/flutter-settings-window-analyze.log",
+    "target/flutter-settings-window-release.log",
+    "target/flutter-settings-cold-ax.txt",
+    "target/flutter-settings-cold.jpg",
+    "target/flutter-settings-draft-preserved.jpg"
+  ]
+}

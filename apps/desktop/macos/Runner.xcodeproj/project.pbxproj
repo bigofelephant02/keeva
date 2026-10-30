@@ -43,6 +43,7 @@
 		AD0000000000000000000005 /* LocalWriteBinding.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000005 /* LocalWriteBinding.swift */; };
 		AD000000000000000000000E /* NativeSecureInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC000000000000000000000E /* NativeSecureInput.swift */; };
 		AD000000000000000000000F /* SecureInputLifecycle.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC000000000000000000000F /* SecureInputLifecycle.swift */; };
+		7F0A10C6250F47BAA2880020 /* SettingsWindowHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6141F62EBF0D423F8FB8840D /* SettingsWindowHost.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -102,6 +103,7 @@
 		AC0000000000000000000005 /* LocalWriteBinding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalWriteBinding.swift; path = "../../../native/apple/LocalWriteBinding.swift"; sourceTree = SOURCE_ROOT; };
 		AC000000000000000000000E /* NativeSecureInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NativeSecureInput.swift; path = "Runner/NativeSecureInput.swift"; sourceTree = SOURCE_ROOT; };
 		AC000000000000000000000F /* SecureInputLifecycle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SecureInputLifecycle.swift; path = "../../../native/apple/SecureInputLifecycle.swift"; sourceTree = SOURCE_ROOT; };
+		6141F62EBF0D423F8FB8840D /* SettingsWindowHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SettingsWindowHost.swift; path = "Runner/SettingsWindowHost.swift"; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -173,6 +175,7 @@
 			children = (
 				33CC10F02044A3C60003C045 /* AppDelegate.swift */,
 				33CC11122044BFA00003C045 /* MainFlutterWindow.swift */,
+				6141F62EBF0D423F8FB8840D /* SettingsWindowHost.swift */,
 				A0B706010000000000000002 /* WindowGeometry.swift */,
 				33E51913231747F40026EE4D /* DebugProfile.entitlements */,
 				33E51914231749380026EE4D /* Release.entitlements */,
@@ -340,6 +343,7 @@
 				AD0000000000000000000002 /* ReadSourceBinding.swift in Sources */,
 				AD0000000000000000000001 /* FileAccess.swift in Sources */,
 				AD0000000000000000000000 /* CoreBridge.swift in Sources */,
+				7F0A10C6250F47BAA2880020 /* SettingsWindowHost.swift in Sources */,
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

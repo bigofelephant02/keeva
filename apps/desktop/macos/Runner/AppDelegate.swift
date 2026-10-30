@@ -1,166 +1,21 @@
 import Cocoa
 import FlutterMacOS
-import LocalAuthentication
-import SwiftUI
-
-private final class SettingsModel: ObservableObject {
-  @Published var value: NativeAppPreferences
-  @Published var error: String?
-  weak var vaultWindow: MainFlutterWindow?
-  weak var settingsWindow: NSWindow?
-  init(window: MainFlutterWindow) {
-    vaultWindow = window
-    value = window.currentPreferences
-  }
-  func browseBackups(_ action: String = "backupListRequested") {
-    guard let vaultWindow, vaultWindow.canSearch, vaultWindow.canUseCommands else { return }
-    settingsWindow?.orderOut(nil)
-    vaultWindow.makeKeyAndOrderFront(nil)
-    vaultWindow.requestAction(action)
-  }
-  func change(_ update: (inout NativeAppPreferences) -> Void) {
-    var next = value
-    update(&next)
-    do {
-      guard let vaultWindow else {
-        self.error = "设置窗口已失去连接，请重新打开"
-        return
-      }
-      try vaultWindow.updatePreferences(next)
-      value = next
-      error = nil
-    } catch { self.error = "无法保存设置，请重试" }
-  }
-}
-
-private struct SettingsView: View {
-  private var quickUnlockStatus: String {
-    let context = LAContext()
-    var error: NSError?
-    if context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error) {
-      return "此 Mac 支持生物识别；V1 仍要求主密码，生物识别解锁尚未启用。"
-    }
-    return "此 Mac 未提供可用的生物识别，快速解锁不可用。"
-  }
-  @ObservedObject var model: SettingsModel
-  var body: some View {
-    ScrollView {
-    Form {
-      Section("通用") {
-        Toggle("启动时打开最近的密码库", isOn: Binding(
-          get: { model.value.restoreRecentVault },
-          set: { enabled in model.change { $0.restoreRecentVault = enabled } }
-        ))
-        Toggle("恢复上次浏览位置", isOn: Binding(
-          get: { model.value.restoreNavigation },
-          set: { enabled in model.change { $0.restoreNavigation = enabled } }
-        ))
-        Text("解锁后恢复分组或栏目，不恢复搜索和条目详情。")
-          .font(.footnote).foregroundStyle(.secondary)
-        Text("仍需解锁，不保存主密码。")
-          .font(.footnote).foregroundStyle(.secondary)
-      }
-      Section("外观") {
-        Picker("界面外观", selection: Binding(
-          get: { model.value.appearance.rawValue },
-          set: { raw in model.change { $0.appearance = NativeAppPreferences.Appearance(rawValue: raw) ?? .system } }
-        )) {
-          Text("跟随系统").tag("system")
-          Text("浅色").tag("light")
-          Text("深色").tag("dark")
-        }
-        Picker("列表密度", selection: Binding(
-          get: { model.value.listDensity.rawValue },
-          set: { raw in model.change { $0.listDensity = NativeAppPreferences.ListDensity(rawValue: raw) ?? .standard } }
-        )) {
-          Text("标准").tag("standard")
-          Text("紧凑").tag("compact")
-        }
-      }
-      Section("备份") {
-        Toggle("自动备份", isOn: Binding(
-          get: { model.value.backupEnabled },
-          set: { enabled in model.change { $0.backupEnabled = enabled } }
-        ))
-        if model.value.backupEnabled {
-          Picker("最多保留", selection: Binding(
-            get: { model.value.backupLimit },
-            set: { count in model.change { $0.backupLimit = count } }
-          )) {
-            ForEach(NativeAppPreferences.backupChoices, id: \.self) { value in
-              Text("\(value) 份").tag(value)
-            }
-          }
-        }
-        Text("每日首次保存及高风险操作前创建独立加密备份。")
-          .font(.footnote).foregroundStyle(.secondary)
-        Button("手动备份…") { model.browseBackups("manualBackupRequested") }
-          .disabled(model.vaultWindow?.canSearch != true || model.vaultWindow?.canUseCommands != true)
-        Button("浏览备份…") {
-          model.browseBackups()
-        }
-        .disabled(model.vaultWindow?.canSearch != true || model.vaultWindow?.canUseCommands != true)
-      }
-      Section("快速解锁") {
-        Text(quickUnlockStatus)
-          .font(.footnote)
-          .foregroundStyle(.secondary)
-      }
-      Section("安全") {
-        Picker("空闲后锁定", selection: Binding(
-          get: { model.value.idleMinutes },
-          set: { minutes in model.change { $0.idleMinutes = minutes } }
-        )) {
-          ForEach(NativeAppPreferences.idleChoices, id: \.self) { value in
-            Text("\(value) 分钟").tag(value)
-          }
-        }
-        Picker("复制内容保留时间", selection: Binding(
-          get: { model.value.clipboardSeconds },
-          set: { seconds in model.change { $0.clipboardSeconds = seconds } }
-        )) {
-          ForEach(NativeAppPreferences.clipboardChoices, id: \.self) { value in
-            Text("\(value) 秒").tag(value)
-          }
-        }
-        Text("锁屏或睡眠时立即锁定密码库。")
-          .font(.footnote).foregroundStyle(.secondary)
-        Text("只清理由 Keeplune 复制且未被替换的内容。")
-          .font(.footnote).foregroundStyle(.secondary)
-      }
-      if let error = model.error {
-        Text(error).foregroundStyle(.red).accessibilityLabel(error)
-      }
-    }
-    .padding(16)
-    }
-    .frame(minWidth: 520, minHeight: 520, alignment: .topLeading)
-  }
-}
 
 @main
 class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
   private var vaultWindow: MainFlutterWindow? { NSApp.windows.compactMap { $0 as? MainFlutterWindow }.first }
-  private var settingsWindow: NSWindow?
+  private var settingsHost: SettingsWindowHost?
+  override func applicationWillFinishLaunching(_ notification: Notification) {
+    super.applicationWillFinishLaunching(notification)
+    // Register both Flutter engines before AppKit enables accessibility for the
+    // application. A lazily created engine misses that initial activation.
+    if let vaultWindow { settingsHost = SettingsWindowHost(vaultWindow: vaultWindow) }
+  }
   @objc func showPreferences(_ sender: Any?) {
-    if let settingsWindow {
-      settingsWindow.makeKeyAndOrderFront(sender)
-      NSApp.activate(ignoringOtherApps: true)
-      return
-    }
-    guard let vaultWindow else { return }
-    let model = SettingsModel(window: vaultWindow)
-    let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model)))
-    model.settingsWindow = window
-    window.title = "设置"
-    window.styleMask = [.titled, .closable, .miniaturizable]
-    window.setContentSize(NSSize(width: 560, height: 560))
-    window.minSize = NSSize(width: 480, height: 420)
-    window.center()
-    window.isReleasedWhenClosed = false
-    settingsWindow = window
-    window.makeKeyAndOrderFront(sender)
-    NSApp.activate(ignoringOtherApps: true)
+    if let settingsHost { settingsHost.show(sender); return }
+    guard let vaultWindow, let host = SettingsWindowHost(vaultWindow: vaultWindow) else { NSSound.beep(); return }
+    settingsHost = host
+    host.show(sender)
   }
   @objc private func showHelp(_ sender: Any?) { vaultWindow?.requestAction("helpRequested") }
   @objc private func findVault(_ sender: Any?) {
@@ -235,7 +90,12 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
 
   override func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     guard let window = sender.windows.compactMap({ $0 as? MainFlutterWindow }).first else { return .terminateNow }
-    window.requestTermination { allowed in DispatchQueue.main.async { sender.reply(toApplicationShouldTerminate: allowed) } }
+    window.requestTermination { [weak self] allowed in DispatchQueue.main.async {
+      guard allowed else { sender.reply(toApplicationShouldTerminate: false); return }
+      if let settings = self?.settingsHost {
+        settings.flush { sender.reply(toApplicationShouldTerminate: true) }
+      } else { sender.reply(toApplicationShouldTerminate: true) }
+    } }
     return .terminateLater
   }
   override func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

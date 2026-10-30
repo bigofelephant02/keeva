@@ -25,6 +25,7 @@ import 'history_dialog.dart';
 import 'attachments_dialog.dart';
 import 'credentials_dialog.dart';
 import 'preferences_dialog.dart';
+import 'settings_window.dart';
 import 'vault_settings_dialog.dart';
 import 'bridge/vault_settings.dart';
 import 'help_dialog.dart';
@@ -89,6 +90,12 @@ Future<void> main() async {
       child: const KeepluneApp(),
     ),
   );
+}
+
+@pragma('vm:entry-point')
+void settingsMain() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const SettingsWindowApp());
 }
 
 class KeepluneApp extends StatefulWidget {

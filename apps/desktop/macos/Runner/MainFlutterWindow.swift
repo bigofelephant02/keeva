@@ -19,6 +19,7 @@ class MainFlutterWindow: NSWindow, NSToolbarDelegate, NSToolbarItemValidation {
     (super.accessibilityChildren() ?? []) + (secureInputs?.accessibilityFields(in: self) ?? []) + (searchInputs?.accessibilityFields(in: self) ?? [])
   }
   private var presentationTimer: Timer?
+  var platformPresentationChanged: (() -> Void)?
   deinit { presentationTimer?.invalidate() }
   private let standardContentSize = NSSize(width: 1120, height: 760)
   private let standardMinimumSize = NSSize(width: 700, height: 600)
@@ -48,6 +49,7 @@ class MainFlutterWindow: NSWindow, NSToolbarDelegate, NSToolbarItemValidation {
     let dirty = core?.hasDirtyEdits ?? false
     if isDocumentEdited != dirty { isDocumentEdited = dirty }
     toolbar?.validateVisibleItems()
+    platformPresentationChanged?()
   }
   var canUseCommands: Bool { core?.canUseCommands ?? false }
   var canSearch: Bool { core?.canSearch ?? false }
