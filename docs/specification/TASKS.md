@@ -270,6 +270,7 @@
 - [ ] **F-03** 独立设置窗口补齐通用、备份、快速解锁状态等 PRD 项，保存/重开及辅助功能实测。保存/冷启动重开已有切片证据；对照 §12 已补非敏感导航恢复；仍缺自动备份位置选择、§12当前库设置完整链路，以及辅助功能实测（VoiceOver/焦点链）。备份浏览内已有校验/恢复流程；条件性快速解锁差距归 F-04b。上述是 F-03 原有范围的明确拆解，不增加 37 项总数。
 - [ ] **F-03m** 补齐既有§12当前库设置需求：独立于App Settings的数据库菜单入口、名称、主密码重设、原生HistoryMaxItems/HistoryMaxSize与回收站配置；降历史上限明确确认并走Rust实际安全保存/修剪/恢复流程。Core投影与名称/历史私有候选已由F-03n验证；仍缺Native/FRB连接、界面、高风险备份和回收站配置行为。此为原PRD范围拆解，不增加顶层37项。
 - [x] **F-03n** 当前库设置Core切片：Domain/Application独立元数据投影（epoch/revision绑定）、名称及原始History双上限的确认后私有候选，复用资源预算/加密恢复/旧revision拒绝；7项新增回归及完整Foundation通过，KeePassXC四项候选全语义比对及原密文不变通过。未新增Native/FRB入口或真实写入准入；回收站只投影未改配置，完整F-03m保持未完成。见current-vault-settings-core.md与vault-settings-core-evidence.json。
+- [x] **F-03o** 当前库设置类型化只读桥接：复用同一HostRegistry，显式host/会话/epoch并返回revision；缺省/无限制及64位原始历史上限保真，锁定/关闭撤销在途结果，Dart无旧通道回退且错误脱敏。2项新增Rust生命周期、14项Dart边界、362项Flutter与analyze/严格Clippy通过；未接产品表单或写入口，不关闭F-03m。见vault-settings-frb-contract.md。
 - [x] **F-04** 仅在平台能力与安全门槛满足时接入生物识别；不满足时如实说明条件性功能状态。V1 决策为**不启用**：缺少 Keychain/Secure Enclave 主密钥包装、锁定/降级/撤销与独立安全评审；设置仅显示设备能力与“未启用”说明，不调用 evaluatePolicy、不存生物识别密钥。证据：`biometric-decision.md`、`AppDelegate.swift`。
 - [ ] **F-04b** 解决规格 §3.3 与当前禁用决策的差距：设计并验证可选择开启的安全快速解锁，或由产品需求明确批准调整 V1 范围；不得仅凭“设备支持生物识别”就存储主密码或声称已启用。
 

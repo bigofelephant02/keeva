@@ -5,6 +5,12 @@
 
 
 
+## 2026-10-30：当前库设置类型化只读桥接（F-03o）
+
+- 同一HostRegistry新增显式host/handle/epoch查询，直接返回Core的revision与原始nullable历史双上限、名称和回收站信息；生成匹配Dart/Rust绑定。未增加C ABI或真实库写入入口。Dart用BigInt保留历史上限，校验完整会话与返回epoch/revision；稳定错误及未知传输异常均脱敏，无旧通道回退。
+- 新增2项Rust查询生命周期测试和14项Dart边界/错误测试通过；Flutter全套362项、analyze、Native all-features/all-targets严格Clippy通过。Native all-features全套23项及doc-tests通过；完整Foundation仍在运行，结果另补；不以测试替身当作实际FRB wire或设置GUI验收。
+- F-03m仍缺设置写入、高风险备份、回收站行为与完整产品表单/GUI/辅助功能。正式安装仍是稳定窗口build16。固定顶层 **28/37完成、9/37未完成**；F-03o是原任务内部切片，不增加总数。见vault-settings-frb-contract.md。
+
 ## 2026-10-30：安装稳定窗口预览0.1.0(16)（G-03a更新）
 
 - 当前正式位置~/Applications/Keeplune.app已更新至0.1.0(16)，来源9804bc9，包含B-06as稳定尺寸策略及此前元数据Core切片；后者尚未接入产品设置界面/写入口。安装前确认正式进程不在，无需强退；同父唯一暂存候选与最终包均检查身份/严格深度签名后注册，旧正式包移入废纸篓。

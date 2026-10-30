@@ -30,6 +30,16 @@ Future<BridgeEntryPage> queryEntryPage({
   query: query,
 );
 
+Future<BridgeVaultSettings> queryVaultSettings({
+  required BigInt hostHandle,
+  required BigInt sessionHandle,
+  required BigInt epoch,
+}) => RustLib.instance.api.crateApiQueryVaultSettings(
+  hostHandle: hostHandle,
+  sessionHandle: sessionHandle,
+  epoch: epoch,
+);
+
 Future<BridgeGroupPage> queryGroupPage({
   required BigInt hostHandle,
   required BigInt sessionHandle,
@@ -262,4 +272,49 @@ enum BridgeReadError {
   notFound,
   resourceLimit,
   internal,
+}
+
+/// Authenticated vault metadata only; callers must keep its epoch/revision bound.
+/// Missing or unlimited history parameters are not replaced with defaults.
+class BridgeVaultSettings {
+  final BigInt epoch;
+  final BigInt revision;
+  final String? name;
+  final PlatformInt64? historyMaxItems;
+  final PlatformInt64? historyMaxSize;
+  final bool? recycleBinEnabled;
+  final String? recycleBinGroup;
+
+  const BridgeVaultSettings({
+    required this.epoch,
+    required this.revision,
+    this.name,
+    this.historyMaxItems,
+    this.historyMaxSize,
+    this.recycleBinEnabled,
+    this.recycleBinGroup,
+  });
+
+  @override
+  int get hashCode =>
+      epoch.hashCode ^
+      revision.hashCode ^
+      name.hashCode ^
+      historyMaxItems.hashCode ^
+      historyMaxSize.hashCode ^
+      recycleBinEnabled.hashCode ^
+      recycleBinGroup.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeVaultSettings &&
+          runtimeType == other.runtimeType &&
+          epoch == other.epoch &&
+          revision == other.revision &&
+          name == other.name &&
+          historyMaxItems == other.historyMaxItems &&
+          historyMaxSize == other.historyMaxSize &&
+          recycleBinEnabled == other.recycleBinEnabled &&
+          recycleBinGroup == other.recycleBinGroup;
 }

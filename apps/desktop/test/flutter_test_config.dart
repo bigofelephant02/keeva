@@ -143,6 +143,49 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  Future<frb.BridgeVaultSettings> crateApiQueryVaultSettings({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+  }) async {
+    Map<String, dynamic>? raw;
+    try {
+      raw = await coreChannel.invokeMapMethod<String, dynamic>(
+        'syntheticVaultSettings',
+        {
+          'host': hostHandle.toInt(),
+          'handle': sessionHandle.toInt(),
+          'epoch': epoch.toInt(),
+        },
+      );
+    } on PlatformException catch (error) {
+      final matches = frb.BridgeReadError.values.where(
+        (value) => value.name == error.code,
+      );
+      throw matches.isEmpty ? frb.BridgeReadError.internal : matches.first;
+    }
+    if (raw == null) throw frb.BridgeReadError.internal;
+    if (raw['synthetic_transport_failure'] == 'platform') {
+      throw PlatformException(
+        code: 'transport',
+        message: 'synthetic private diagnostic',
+      );
+    }
+    if (raw['synthetic_transport_failure'] == 'state') {
+      throw StateError('synthetic private diagnostic');
+    }
+    return frb.BridgeVaultSettings(
+      epoch: BigInt.from(raw['epoch'] as int),
+      revision: BigInt.from(raw['revision'] as int),
+      name: raw['name'] as String?,
+      historyMaxItems: raw['history_max_items'] as int?,
+      historyMaxSize: raw['history_max_size'] as int?,
+      recycleBinEnabled: raw['recycle_bin_enabled'] as bool?,
+      recycleBinGroup: raw['recycle_bin_group'] as String?,
+    );
+  }
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError(
     'No synthetic FRB implementation for this query',
   );

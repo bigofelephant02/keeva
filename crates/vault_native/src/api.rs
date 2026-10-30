@@ -45,6 +45,18 @@ pub struct BridgeGroupPage {
     pub groups: Vec<BridgeGroupSummary>,
 }
 
+/// Authenticated vault metadata only; callers must keep its epoch/revision bound.
+/// Missing or unlimited history parameters are not replaced with defaults.
+pub struct BridgeVaultSettings {
+    pub epoch: u64,
+    pub revision: u64,
+    pub name: Option<String>,
+    pub history_max_items: Option<i64>,
+    pub history_max_size: Option<i64>,
+    pub recycle_bin_enabled: Option<bool>,
+    pub recycle_bin_group: Option<String>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BridgeEntryQueryKind {
     All,
@@ -163,6 +175,31 @@ pub fn query_entry_page(
     })
 }
 
+pub fn query_vault_settings(
+    host_handle: u64,
+    session_handle: u64,
+    epoch: u64,
+) -> Result<BridgeVaultSettings, BridgeReadError> {
+    let host = super::hosts()
+        .get(host_handle)
+        .map_err(BridgeReadError::from)?;
+    let snapshot = host
+        .vault_settings(vault_application::SessionToken {
+            handle: session_handle,
+            epoch,
+        })
+        .map_err(BridgeReadError::from)?;
+    Ok(BridgeVaultSettings {
+        epoch: snapshot.epoch,
+        revision: snapshot.revision,
+        name: snapshot.settings.name,
+        history_max_items: snapshot.settings.history_max_items,
+        history_max_size: snapshot.settings.history_max_size,
+        recycle_bin_enabled: snapshot.settings.recycle_bin_enabled,
+        recycle_bin_group: snapshot.settings.recycle_bin_group,
+    })
+}
+
 pub fn query_group_page(
     host_handle: u64,
     session_handle: u64,
@@ -247,6 +284,11 @@ mod tests {
     }
 
     impl VaultDocument for BlockingDocument {
+        fn vault_settings(&self) -> Result<vault_domain::VaultSettings, CoreError> {
+            self.entered.wait();
+            self.resume.wait();
+            Ok(synthetic_settings())
+        }
         fn groups(
             &self,
             _: u64,
@@ -318,6 +360,9 @@ mod tests {
         }
     }
     impl VaultDocument for RoutingDocument {
+        fn vault_settings(&self) -> Result<vault_domain::VaultSettings, CoreError> {
+            Ok(synthetic_settings())
+        }
         fn groups(
             &self,
             offset: u64,
@@ -353,6 +398,90 @@ mod tests {
             limit: u32,
         ) -> Result<(u64, Vec<EntrySummary>), CoreError> {
             Self::result("tag", value, offset, limit)
+        }
+    }
+
+    fn synthetic_settings() -> vault_domain::VaultSettings {
+        vault_domain::VaultSettings {
+            name: Some("Synthetic 库".into()),
+            history_max_items: None,
+            history_max_size: Some(9_007_199_254_740_993),
+            recycle_bin_enabled: Some(false),
+            recycle_bin_group: Some("synthetic-bin".into()),
+        }
+    }
+
+    #[test]
+    fn typed_vault_settings_keep_raw_limits_and_explicit_host_lifecycle() {
+        let first = super::super::hosts().create().unwrap();
+        let second = super::super::hosts().create().unwrap();
+        let host = super::super::hosts().get(first).unwrap();
+        let token = host
+            .unlock(&RoutingCodec, b"synthetic", "synthetic")
+            .unwrap();
+        let result = super::query_vault_settings(first, token.handle, token.epoch).unwrap();
+        assert_eq!((result.epoch, result.revision), (token.epoch, 0));
+        assert_eq!(result.name.as_deref(), Some("Synthetic 库"));
+        assert_eq!(result.history_max_items, None);
+        assert_eq!(result.history_max_size, Some(9_007_199_254_740_993));
+        assert_eq!(result.recycle_bin_enabled, Some(false));
+        assert_eq!(result.recycle_bin_group.as_deref(), Some("synthetic-bin"));
+        assert!(matches!(
+            super::query_vault_settings(second, token.handle, token.epoch),
+            Err(super::BridgeReadError::InvalidHandle)
+        ));
+        assert!(matches!(
+            super::query_vault_settings(first, token.handle, token.epoch + 1),
+            Err(super::BridgeReadError::StaleEpoch)
+        ));
+        host.lock(token.handle).unwrap();
+        assert!(matches!(
+            super::query_vault_settings(first, token.handle, token.epoch),
+            Err(super::BridgeReadError::StaleEpoch)
+        ));
+        super::super::hosts().remove(first).unwrap();
+        super::super::hosts().remove(second).unwrap();
+        assert!(matches!(
+            super::query_vault_settings(first, token.handle, token.epoch),
+            Err(super::BridgeReadError::InvalidHandle)
+        ));
+    }
+
+    #[test]
+    fn typed_vault_settings_revoke_inflight_results_after_lock_and_shutdown() {
+        for shutdown in [false, true] {
+            let id = super::super::hosts().create().unwrap();
+            let host = super::super::hosts().get(id).unwrap();
+            let entered = Arc::new(Barrier::new(2));
+            let resume = Arc::new(Barrier::new(2));
+            let token = host
+                .unlock(
+                    &BlockingCodec {
+                        entered: entered.clone(),
+                        resume: resume.clone(),
+                    },
+                    b"synthetic",
+                    "synthetic",
+                )
+                .unwrap();
+            let worker = std::thread::spawn(move || {
+                super::query_vault_settings(id, token.handle, token.epoch)
+            });
+            entered.wait();
+            if shutdown {
+                host.shutdown();
+            } else {
+                host.lock(token.handle).unwrap();
+            }
+            resume.wait();
+            let expected = if shutdown {
+                super::BridgeReadError::InvalidHandle
+            } else {
+                super::BridgeReadError::StaleEpoch
+            };
+            assert!(matches!(worker.join().unwrap(), Err(error) if error == expected));
+            host.shutdown();
+            super::super::hosts().remove(id).unwrap();
         }
     }
 

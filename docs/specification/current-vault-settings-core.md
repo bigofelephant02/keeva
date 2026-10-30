@@ -22,7 +22,7 @@ KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml' python3 scripts/verify_fo
 
 ## 接续工作（F-03m 仍未完成）
 
-1. 连接同一 HostRegistry 的类型化查询，以及已合格会话的 metadata 变更入口；保留 revision/epoch/operation 撤销。若增加 C ABI，必须同步 header、Swift harness、错误及生命周期合同。
+1. 同一 HostRegistry 的类型化只读查询已由 F-03o 接通（见 vault-settings-frb-contract.md）；仍需已合格会话的 metadata 变更入口；保留 revision/epoch/operation 撤销。若增加 C ABI，必须同步 header、Swift harness、错误及生命周期合同。
 2. 当前库/数据库菜单提供独立于 App Settings 的设置入口，名称、主密码重设、历史双上限、回收站配置均对照规格。历史大小显示不得将既有非整 MiB 值舍入后自动写回；未编辑参数不发送修改。
 3. 历史修剪需要清楚的不可逆提醒、明确确认及实际保存前的高风险快照；确认未完成前不得调用修改。保存失败保留设置草稿，冲突不覆盖原文件。
 4. 为回收站配置设计与验证实际行为。现有 ensure_bin 会把 disabled 重新设为 true，不能在加 setter 后继续默默覆盖用户的禁用选择；永久删除仍要独立确认，不能借开关暗中删除内容。
