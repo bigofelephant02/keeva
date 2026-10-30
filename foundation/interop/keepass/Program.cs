@@ -378,6 +378,28 @@ class Program
         }
     }
 
+    // Actual GUI restore without the harness's preceding synthetic edit.
+    static void CompareDirectHistory(string work, string mode, bool resaved)
+    {
+        var expected = Load(work, "input.kdbx", mode);
+        var actual = Load(work, (resaved ? "independent-" : "") + "restored.kdbx", mode);
+        var entry = expected.RootGroup.Groups.Single(g => g.Name == "Nested 合成").Entries.GetAt(0);
+        var observed = actual.RootGroup.FindEntry(entry.Uuid, true);
+        if (entry.History.UCount != 2 || observed == null || observed.History.UCount != 3)
+            throw new ManagementFailure(106);
+        entry.RestoreFromBackup(0);
+        entry.Touch(true, false);
+        if (observed.LastModificationTime != observed.LastAccessTime ||
+            observed.LastModificationTime < Stamp || observed.LastModificationTime > DateTime.UtcNow.AddMinutes(1))
+            throw new ManagementFailure(107);
+        entry.LastModificationTime = observed.LastModificationTime;
+        entry.LastAccessTime = observed.LastAccessTime;
+        if (!XNode.DeepEquals(Canonical(expected), Canonical(actual))) {
+            Console.Error.WriteLine("History comparison failed: " + Difference(Canonical(expected), Canonical(actual)));
+            throw new ManagementFailure(108);
+        }
+    }
+
     static void CompareRecycle(string work, string mode, int phase, bool resaved)
     {
         if (phase < 1 || phase > 8) throw new ManagementFailure(91);
@@ -803,6 +825,7 @@ class Program
                 string file = args[4] == "1" ? "removed-protected.kdbx" : args[4] == "2" ? "removed-both.kdbx" : "restored-fields.kdbx";
                 SaveNew(Load(work, file, mode), Path.Combine(work, "independent-" + file));
             }
+            else if (args[0] == "compare-history-direct") CompareDirectHistory(work, mode, args.Length > 4 && args[4] == "resaved");
             else if (args[0] == "compare-history") CompareHistory(work, mode, args[4] == "undo", args.Length > 5 && args[5] == "resaved");
             else if (args[0] == "resave-history") {
                 string file = args[4] == "undo" ? "undone.kdbx" : "restored.kdbx";
