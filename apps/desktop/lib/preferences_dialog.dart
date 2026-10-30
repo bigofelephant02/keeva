@@ -83,6 +83,49 @@ class AppPreferences {
   );
 }
 
+/// Display-only location metadata. Bookmarks and write authority stay native.
+class BackupLocationSnapshot {
+  const BackupLocationSnapshot({
+    required this.isDefault,
+    required this.path,
+    required this.available,
+    required this.canChange,
+  });
+  final bool isDefault, available, canChange;
+  final String path;
+  static BackupLocationSnapshot? parse(Object? raw) {
+    if (raw is! Map ||
+        raw.length != 4 ||
+        !raw.keys.toSet().containsAll({
+          'isDefault',
+          'path',
+          'available',
+          'canChange',
+        }) ||
+        raw['isDefault'] is! bool ||
+        raw['available'] is! bool ||
+        raw['canChange'] is! bool ||
+        raw['path'] is! String)
+      return null;
+    final path = raw['path'] as String;
+    final unavailableUnknownExternal =
+        path.isEmpty && raw['isDefault'] == false && raw['available'] == false;
+    if (!unavailableUnknownExternal &&
+        (path.isEmpty ||
+            path.codeUnits.any((value) => value < 32 || value == 127) ||
+            !(path.startsWith('/') ||
+                RegExp(r'^[A-Za-z]:[\/]').hasMatch(path) ||
+                path.startsWith('\\'))))
+      return null;
+    return BackupLocationSnapshot(
+      isDefault: raw['isDefault'] as bool,
+      path: path,
+      available: raw['available'] as bool,
+      canChange: raw['canChange'] as bool,
+    );
+  }
+}
+
 /// Shared Flutter content for the independent settings window and dialog host.
 class PreferencesForm extends StatelessWidget {
   const PreferencesForm({
@@ -94,7 +137,12 @@ class PreferencesForm extends StatelessWidget {
     this.canUseVaultActions = false,
     this.onManualBackup,
     this.onBrowseBackups,
+    this.backupLocation,
+    this.onChooseBackupLocation,
+    this.onUseDefaultBackupLocation,
   });
+  final BackupLocationSnapshot? backupLocation;
+  final VoidCallback? onChooseBackupLocation, onUseDefaultBackupLocation;
   final AppPreferences value;
   final bool enabled, canUseVaultActions;
   final bool? quickUnlockAvailable;
@@ -206,6 +254,54 @@ class PreferencesForm extends StatelessWidget {
       const SizedBox(height: 24),
       const Divider(height: 24),
       Text('备份', style: Theme.of(context).textTheme.titleSmall),
+      if (backupLocation case final location?) ...[
+        const SizedBox(height: 12),
+        Text(location.isDefault ? '备份位置：默认位置' : '备份位置：所选文件夹'),
+        const SizedBox(height: 4),
+        SelectableText(
+          location.path.isEmpty ? '无法读取已选位置' : location.path,
+          key: const Key('backup-location-path'),
+        ),
+        const SizedBox(height: 8),
+        const Text('更改位置不会移动或删除原位置的备份。'),
+        if (!location.available)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                '此备份位置暂时不可用，无法创建备份。请连接对应磁盘或重新选择文件夹。',
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+          ),
+        if (!location.canChange)
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Text('当前位置暂时无法更改，请稍后重试或重新打开设置核对。'),
+          ),
+        Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          children: [
+            TextButton(
+              key: const Key('choose-backup-location'),
+              onPressed: enabled && location.canChange
+                  ? onChooseBackupLocation
+                  : null,
+              child: const Text('更改…'),
+            ),
+            if (!location.isDefault)
+              TextButton(
+                key: const Key('default-backup-location'),
+                onPressed: enabled && location.canChange
+                    ? onUseDefaultBackupLocation
+                    : null,
+                child: const Text('使用默认位置'),
+              ),
+          ],
+        ),
+      ],
       SwitchListTile(
         key: const Key('backup-enabled'),
         contentPadding: EdgeInsets.zero,

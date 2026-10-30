@@ -18,6 +18,12 @@ class SettingsBackend {
     'canUseVaultActions': canUseVaultActions,
     'quickUnlockAvailable': true,
     'accent': 0xff2878d7,
+    'backupLocation': {
+      'isDefault': true,
+      'path': '/synthetic/default/backups',
+      'available': true,
+      'canChange': true,
+    },
   };
   Future<Object?> handle(MethodCall call) async {
     calls.add(call);

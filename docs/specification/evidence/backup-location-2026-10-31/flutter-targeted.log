@@ -1,0 +1,52 @@
+Legacy environment variables detected:
+  FVM_HOME → Consider using FVM_CACHE_PATH
+
+00:00 +0: loading /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/backup_location_settings_test.dart
+00:00 +0: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/settings_window_test.dart: standalone Flutter content has no vault host initialization or explicit save button
+00:00 +1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/settings_window_test.dart: standalone Flutter content has no vault host initialization or explicit save button
+00:00 +2: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/settings_window_test.dart: standalone Flutter content has no vault host initialization or explicit save button
+00:00 +3: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/settings_window_test.dart: standalone Flutter content has no vault host initialization or explicit save button
+00:00 +4: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: navigation restoration is an explicit saved preference
+00:00 +5: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: navigation restoration is an explicit saved preference
+00:00 +6: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: navigation restoration is an explicit saved preference
+00:00 +7: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: navigation restoration is an explicit saved preference
+00:01 +8: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: navigation restoration is an explicit saved preference
+00:01 +9: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: navigation restoration is an explicit saved preference
+00:01 +10: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/settings_window_test.dart: persistence failure retains the proposed setting and sanitized retry
+00:01 +11: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/settings_window_test.dart: persistence failure retains the proposed setting and sanitized retry
+00:01 +12: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: branded unlock stays usable at minimum size with long selected names
+00:01 +13: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: branded unlock stays usable at minimum size with long selected names
+00:01 +14: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: branded unlock stays usable at minimum size with long selected names
+00:01 +15: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: branded unlock stays usable at minimum size with long selected names
+00:01 +16: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/backup_location_settings_test.dart: offline external location remains selected with actionable recovery
+00:01 +17: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/settings_window_test.dart: stale initial response cannot overwrite a pushed state or a saved preference
+00:01 +18: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: preferences save appearance and bounded security choices without secret data
+00:01 +19: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: preferences save appearance and bounded security choices without secret data
+00:01 +20: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: preferences save appearance and bounded security choices without secret data
+00:01 +21: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: preferences save appearance and bounded security choices without secret data
+00:01 +22: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: preferences save appearance and bounded security choices without secret data
+00:01 +23: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: preferences save appearance and bounded security choices without secret data
+00:01 +24: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: preferences save appearance and bounded security choices without secret data
+00:01 +25: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: preferences save appearance and bounded security choices without secret data
+00:01 +26: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: preferences save appearance and bounded security choices without secret data
+00:01 +27: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: preferences save appearance and bounded security choices without secret data
+00:02 +28: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: preferences save appearance and bounded security choices without secret data
+00:02 +29: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: preferences save appearance and bounded security choices without secret data
+00:02 +30: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: preferences save appearance and bounded security choices without secret data
+00:02 +31: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/backup_location_settings_test.dart: missing default-location acknowledgment does not claim a reset
+00:02 +32: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: canceling settings leaves appearance and native preferences unchanged
+00:02 +33: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: canceling settings leaves appearance and native preferences unchanged
+00:02 +34: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: canceling settings leaves appearance and native preferences unchanged
+00:02 +35: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: settings failure keeps choices and permits retry
+00:02 +36: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: saved appearance is loaded by a new application state
+00:02 +37: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: lock dismisses settings and a late save cannot close a later dialog
+00:02 +38: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: native settings and help commands open useful views
+00:02 +39: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: backup list shows daily and high-risk snapshots
+00:02 +40: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: backup verification returns only name and entry count
+00:03 +41: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: uncertain restore clears old projections and permits a fresh open
+00:03 +42: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: a verification completed after locked cannot reopen backup details
+00:03 +43: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: a verification completed after sessionRevoked cannot reopen backup details
+00:03 +44: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: locking the vault retires a pending restore confirmation
+00:04 +45: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: restoring a backup confirms and reopens the restored vault
+00:04 +46: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: restore conflict keeps the current vault and explains recovery
+00:04 +47: All tests passed!

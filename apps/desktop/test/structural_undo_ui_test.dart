@@ -13,6 +13,7 @@ class UndoCore extends SyntheticCore {
   int cursor = 4, executions = 0, queries = 0;
   Completer<Object?>? inverseCompletion;
   String? failRefresh;
+  bool failBackupSave = false;
   bool committedForRefresh = false;
   @override
   Future<Object?> handle(MethodCall call) async {
@@ -50,6 +51,14 @@ class UndoCore extends SyntheticCore {
       };
     }
     if (call.method == 'save') {
+      if (failBackupSave) {
+        saves++;
+        throw PlatformException(
+          code: 'backup',
+          message: 'PRIVATE_BACKUP_DIAGNOSTIC',
+        );
+      }
+
       final result = await super.handle(call);
       if (result != null && !dirty && pending) {
         pending = false;
@@ -114,12 +123,27 @@ void main() {
       expect(core.executions, 1);
       expect(core.saves, 1);
       expect(find.text('撤销尚未保存'), findsOneWidget);
+      expect(find.text('修改已保留，尚未写入密码库。请检查空间与权限后重试保存。'), findsOneWidget);
+      expect(find.textContaining('请检查备份位置、磁盘连接'), findsNothing);
       core.failSave = false;
       await tester.tap(find.text('重试保存'));
       await tester.pumpAndSettle();
       expect(core.executions, 1);
       expect(core.saves, 2);
       expect(core.canRedo, true);
+      core.failBackupSave = true;
+      await undoMenu(tester, redo: true);
+      expect(core.executions, 2);
+      expect(core.saves, 3);
+      expect(find.textContaining('无法创建备份，修改已保留'), findsOneWidget);
+      expect(find.textContaining('请检查备份位置、磁盘连接、空间与权限后重试保存'), findsOneWidget);
+      expect(find.textContaining('PRIVATE_BACKUP_DIAGNOSTIC'), findsNothing);
+      core.failBackupSave = false;
+      await tester.tap(find.text('重试保存'));
+      await tester.pumpAndSettle();
+      expect(core.executions, 2);
+      expect(core.saves, 4);
+      expect(core.dirty, false);
     },
   );
   testWidgets('old menu stamp after switching session is ignored', (

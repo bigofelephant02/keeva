@@ -24,6 +24,19 @@ func withLocalDirectoryScope<T>(_ lease: NativeWriteDirectoryLease, _ action: (K
 }
 // App-owned directory location and permissions only; Rust selects backup policy.
 enum NativeBackupDirectory {
+    private static let selected = NativeBackupLocationSelection()
+    static func defaultLocationURL() -> URL {
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support", isDirectory: true)
+        return support.appendingPathComponent("Keeplune/Backups", isDirectory: true)
+    }
+    static func locationSnapshot() -> NativeBackupLocationSnapshot { selected.snapshot() }
+    static func chooseLocation(_ url: URL) throws { try selected.choose(url) }
+    static func useDefaultLocation() throws { try selected.useDefault() }
+    static func refreshLocationAvailability() { selected.refreshAvailability() }
+    static func withSelectedDirectory<T>(_ action: (NativeWriteDirectoryAccess, WriteDirectoryCapability) throws -> T) throws -> T {
+        try selected.withSelectedDirectory(action)
+    }
     static func root() throws -> URL {
         let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
                                                   appropriateFor: nil, create: true)
@@ -35,6 +48,203 @@ enum NativeBackupDirectory {
                                                 attributes: [.posixPermissions: 0o700])
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: root.path)
         return root
+    }
+}
+
+
+struct NativeBackupLocationSnapshot: Sendable {
+    let isDefault: Bool
+    // Display metadata only. Never used to acquire an external capability.
+    let path: String
+    let available: Bool
+    var transport: [String: Any] { ["isDefault": isDefault, "path": path, "available": available] }
+}
+protocol NativeBackupLocationStore: Sendable {
+    func load() throws -> Data?
+    // Must leave the preceding selection intact when persistence fails.
+    func save(_ value: Data?) throws
+}
+final class NativeBackupUserDefaultsStore: NativeBackupLocationStore, @unchecked Sendable {
+    static let selectionKey = "keeplune.backup.directory.selection.v1"
+    private let defaults: UserDefaults
+    init(_ defaults: UserDefaults = .standard) { self.defaults = defaults }
+    func load() throws -> Data? {
+        guard let object = defaults.object(forKey: Self.selectionKey) else { return nil }
+        guard let data = object as? Data else { throw FileAccessFailure.invalidGrant }
+        return data
+    }
+    func save(_ value: Data?) throws {
+        let preceding = defaults.object(forKey: Self.selectionKey)
+        if let value { defaults.set(value, forKey: Self.selectionKey) }
+        else { defaults.removeObject(forKey: Self.selectionKey) }
+        guard defaults.synchronize() else {
+            if let preceding { defaults.set(preceding, forKey: Self.selectionKey) }
+            else { defaults.removeObject(forKey: Self.selectionKey) }
+            _ = defaults.synchronize()
+            throw FileAccessFailure.unavailable
+        }
+    }
+}
+protocol NativeBackupLocationBackend: Sendable {
+    var defaultDisplayPath: String { get }
+    func bookmark(forSelected url: URL) throws -> Data
+    func openExternal(_ bookmark: Data) throws -> (NativeWriteDirectoryAccess, WriteDirectoryCapability)
+    func openDefault() throws -> (NativeWriteDirectoryAccess, WriteDirectoryCapability)
+}
+struct NativeBackupSystemLocationBackend: NativeBackupLocationBackend {
+    var defaultDisplayPath: String { NativeBackupDirectory.defaultLocationURL().path }
+    func bookmark(forSelected url: URL) throws -> Data { try DirectoryWriteBookmark.forSelectedDirectory(url).storedData() }
+    func openExternal(_ data: Data) throws -> (NativeWriteDirectoryAccess, WriteDirectoryCapability) {
+        let bookmark = try DirectoryWriteBookmark.restore(data)
+        let access = NativeWriteDirectoryAccess(backend: SecurityScopedWriteDirectories(withoutMounting: true))
+        do { return (access, try access.openBookmark(bookmark)) }
+        catch { access.shutdown(); throw error }
+    }
+    func openDefault() throws -> (NativeWriteDirectoryAccess, WriteDirectoryCapability) {
+        try NativeWriteDirectoryAccess.forPrivateContainerDirectory(NativeBackupDirectory.root())
+    }
+}
+
+// One owned platform selection. Locks cover metadata only, never resolution,
+// coordination, persistence or a Rust callback. No descriptor is retained.
+final class NativeBackupLocationSelection: @unchecked Sendable {
+    private enum Selection: Sendable { case appDefault, external(bookmark: Data?, path: String) }
+    private let mutex = NSLock()
+    private let store: any NativeBackupLocationStore
+    private let backend: any NativeBackupLocationBackend
+    private let defaultPath: String
+    private var selection: Selection
+    private var available = false
+    private var generation: UInt64 = 1
+    private var active = 0
+    private var changing = false
+    init(store: any NativeBackupLocationStore = NativeBackupUserDefaultsStore(),
+         backend: any NativeBackupLocationBackend = NativeBackupSystemLocationBackend()) {
+        self.store = store; self.backend = backend; self.defaultPath = backend.defaultDisplayPath
+        do {
+            if let data = try store.load() { self.selection = Self.decode(data) }
+            else { self.selection = .appDefault }
+        } catch { self.selection = .external(bookmark: nil, path: "") }
+    }
+    private static func displayPath(_ value: String) -> String {
+        guard !value.isEmpty, value.hasPrefix("/"),
+              value.unicodeScalars.allSatisfy({ $0.value >= 32 && $0.value != 127 }),
+              value.utf8.count <= 32768 else { return "" }
+        return value
+    }
+    private static func decode(_ data: Data) -> Selection {
+        guard data.count <= NativeWriteDirectoryAccess.maxBookmarkBytes + 65536,
+              let object = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil),
+              let record = object as? [String: Any] else { return .external(bookmark: nil, path: "") }
+        let path = displayPath(record["path"] as? String ?? "")
+        guard record["version"] as? Int == 1, let bookmark = record["bookmark"] as? Data,
+              !path.isEmpty, bookmark.count <= NativeWriteDirectoryAccess.maxBookmarkBytes else {
+            return .external(bookmark: nil, path: path)
+        }
+        return .external(bookmark: bookmark, path: path)
+    }
+    func snapshot() -> NativeBackupLocationSnapshot {
+        mutex.lock(); defer { mutex.unlock() }
+        switch selection {
+        case .appDefault: return NativeBackupLocationSnapshot(isDefault: true, path: defaultPath, available: available)
+        case let .external(_, path): return NativeBackupLocationSnapshot(isDefault: false, path: path, available: available)
+        }
+    }
+    private func beginChange() throws -> UInt64 {
+        mutex.lock(); defer { mutex.unlock() }
+        guard !changing, active == 0 else { throw FileAccessFailure.conflict }
+        let next = generation.addingReportingOverflow(1)
+        guard !next.overflow else { throw FileAccessFailure.resourceLimit }
+        changing = true; return next.partialValue
+    }
+    private func abortChange() { mutex.lock(); changing = false; mutex.unlock() }
+    private func publish(_ value: Selection, next: UInt64) {
+        mutex.lock(); selection = value; generation = next; available = true; changing = false; mutex.unlock()
+    }
+    private func validate(_ pair: (NativeWriteDirectoryAccess, WriteDirectoryCapability)) throws {
+        defer { pair.0.shutdown() }
+        try pair.0.withDirectory(pair.1) { lease in try lease.withDescriptor { _ in () } }
+    }
+    func choose(_ url: URL) throws {
+        let next = try beginChange(); var published = false
+        defer { if !published { abortChange() } }
+        guard url.isFileURL else { throw FileAccessFailure.invalidGrant }
+        let path = Self.displayPath(url.standardizedFileURL.path)
+        guard !path.isEmpty else { throw FileAccessFailure.invalidGrant }
+        let bookmark = try backend.bookmark(forSelected: url)
+        guard bookmark.count <= NativeWriteDirectoryAccess.maxBookmarkBytes else { throw FileAccessFailure.resourceLimit }
+        try validate(backend.openExternal(bookmark))
+        let data = try PropertyListSerialization.data(fromPropertyList: ["version": 1, "bookmark": bookmark, "path": path], format: .binary, options: 0)
+        try store.save(data)
+        publish(.external(bookmark: bookmark, path: path), next: next); published = true
+    }
+    func useDefault() throws {
+        let next = try beginChange(); var published = false
+        defer { if !published { abortChange() } }
+        try validate(backend.openDefault())
+        try store.save(nil)
+        publish(.appDefault, next: next); published = true
+    }
+    private func finishLease(_ started: UInt64, availability: Bool?) {
+        mutex.lock(); active -= 1
+        if generation == started, let availability { available = availability }
+        mutex.unlock()
+    }
+    private static func provesUnavailable(_ error: Error) -> Bool {
+        guard let failure = error as? FileAccessFailure else { return false }
+        switch failure {
+        case .invalidGrant, .staleBookmark, .permissionDenied, .revoked, .notFound, .conflict: return true
+        case .resourceLimit, .unavailable: return false
+        }
+    }
+    private enum AvailabilityProbeSkipped: Error { case busy }
+    func withSelectedDirectory<T>(_ action: (NativeWriteDirectoryAccess, WriteDirectoryCapability) throws -> T) throws -> T {
+        try withSelectedDirectory(onlyWhenIdle: false, action)
+    }
+    private func withSelectedDirectory<T>(onlyWhenIdle: Bool, _ action: (NativeWriteDirectoryAccess, WriteDirectoryCapability) throws -> T) throws -> T {
+        mutex.lock()
+        guard !changing && (!onlyWhenIdle || active == 0) else {
+            mutex.unlock()
+            if onlyWhenIdle { throw AvailabilityProbeSkipped.busy }
+            throw FileAccessFailure.conflict
+        }
+        let next = active.addingReportingOverflow(1)
+        guard !next.overflow else { mutex.unlock(); throw FileAccessFailure.resourceLimit }
+        active = next.partialValue; let started = generation; let selected = selection
+        mutex.unlock()
+        let pair: (NativeWriteDirectoryAccess, WriteDirectoryCapability)
+        do {
+            switch selected {
+            case .appDefault: pair = try backend.openDefault()
+            case let .external(bookmark, _):
+                guard let bookmark else { throw FileAccessFailure.invalidGrant }
+                pair = try backend.openExternal(bookmark)
+            }
+        } catch { finishLease(started, availability: false); throw error }
+        var outcomeAvailable: Bool? = nil
+        defer { pair.0.shutdown(); finishLease(started, availability: outcomeAvailable) }
+        do {
+            let result = try action(pair.0, pair.1)
+            guard pair.0.isCurrent(pair.1) else { throw FileAccessFailure.revoked }
+            outcomeAvailable = true
+            return result
+        } catch {
+            // A Rust business/authentication error is not evidence that the
+            // selected directory went offline. Only platform failures/revocation
+            // change its cached availability; they never change its selection.
+            outcomeAvailable = pair.0.isCurrent(pair.1) && !Self.provesUnavailable(error)
+            throw error
+        }
+    }
+
+    func refreshAvailability() {
+        mutex.lock(); let started = generation; mutex.unlock()
+        do { try withSelectedDirectory(onlyWhenIdle: true) { access, capability in
+            try access.withDirectory(capability) { lease in try lease.withDescriptor { _ in () } }
+        } } catch AvailabilityProbeSkipped.busy { return }
+        catch {
+            mutex.lock(); if generation == started && !changing && active == 0 { available = false }; mutex.unlock()
+        }
     }
 }
 
@@ -69,14 +279,13 @@ private final class NativeSaveScopeProvider: @unchecked Sendable {
                                         return UInt32(KL_OK)
                                     }
                                     do {
-                                        let root = try NativeBackupDirectory.root()
-                                        let (access, capability) = try NativeWriteDirectoryAccess.forPrivateContainerDirectory(root)
-                                        defer { access.shutdown() }
-                                        return try access.withDirectory(capability) { backup in
-                                            try withLocalDirectoryScope(backup) { b in
-                                                // Rust owns action result, backup policy and commit uncertainty.
-                                                _ = action(context, v, r, b)
-                                                return UInt32(KL_OK)
+                                        return try NativeBackupDirectory.withSelectedDirectory { access, capability in
+                                            try access.withDirectory(capability) { backup in
+                                                try withLocalDirectoryScope(backup) { b in
+                                                    // Rust owns action result, backup policy and commit uncertainty.
+                                                    _ = action(context, v, r, b)
+                                                    return UInt32(KL_OK)
+                                                }
                                             }
                                         }
                                     } catch { return UInt32(KL_BACKUP_FAILED) }

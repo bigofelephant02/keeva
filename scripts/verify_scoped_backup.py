@@ -52,7 +52,7 @@ def main():
         print(json.dumps({'synthetic_only': True, 'native_swift_scope_contract': 'passed',
                           'fresh_reader_excludes_scope_exports': True, 'qualified_contains_scope_exports': True,
                           'source_unchanged': True, 'ciphertext_sha256': hashlib.sha256(before).hexdigest(),
-                          'real_app_sandbox_selection': 'not_tested', 'external_settings_ui': 'not_implemented'}))
+                          'real_app_sandbox_selection': 'not_tested', 'external_settings_ui': 'not_tested_by_this_harness'}))
 
 
 if __name__ == '__main__':

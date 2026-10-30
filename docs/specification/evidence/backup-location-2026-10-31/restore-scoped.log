@@ -1,0 +1,21 @@
+restore-case scoped:normal
+restore-case scoped:different-password
+restore-case scoped:wrong-password
+restore-case scoped:corrupt-backup
+restore-case scoped:read-only-vault
+restore-case scoped:locked-vault
+restore-case scoped:externally-modified
+restore-case scoped:inflight-lock
+restore-case scoped:inflight-shutdown
+restore-case scoped:inflight-revoke
+restore-case scoped:outer-revoked
+restore-case scoped:single-retention
+restore-case scoped:single-retention-readonly
+restore-case scoped:zero-retention
+restore-case scoped:saved-draft
+restore-case scoped:saved-draft-readonly-vault
+restore-case scoped:saved-draft-readonly-recovery
+restore-case scoped:unsaved-draft
+restore-case scoped:cold-unsaved-draft
+restore-case scoped:cold-conflicting-draft
+{"synthetic_only": true, "transport": "scoped", "cases": [{"mode": "normal", "restore": "passed", "keepassxc_reopen": "passed", "pre_restore_high_risk": 1, "restored_sha256": "bfe87adf5142a5b8970d76d8385f350be3a663f1077b51926e1d52f0946723c8"}, {"mode": "different-password", "restore": "passed", "keepassxc_reopen": "passed", "pre_restore_high_risk": 1, "restored_sha256": "63cca44d5929e34c4daa62ba8ca6268b2c734ad3d4e374852aecbb6a479ec158"}, {"mode": "wrong-password", "restore": "refused", "current_unchanged": true, "protection_snapshot": false, "selected_input_preserved": false}, {"mode": "corrupt-backup", "restore": "refused", "current_unchanged": true, "protection_snapshot": false, "selected_input_preserved": false}, {"mode": "read-only-vault", "restore": "refused", "current_unchanged": true, "protection_snapshot": true, "selected_input_preserved": false}, {"mode": "locked-vault", "restore": "refused", "current_unchanged": true, "protection_snapshot": false, "selected_input_preserved": false}, {"mode": "externally-modified", "restore": "refused", "current_unchanged": true, "protection_snapshot": false, "selected_input_preserved": false}, {"mode": "inflight-lock", "restore": "refused", "current_unchanged": true, "protection_snapshot": false, "selected_input_preserved": false}, {"mode": "inflight-shutdown", "restore": "refused", "current_unchanged": true, "protection_snapshot": false, "selected_input_preserved": false}, {"mode": "inflight-revoke", "restore": "refused", "current_unchanged": true, "protection_snapshot": false, "selected_input_preserved": false}, {"mode": "outer-revoked", "restore": "uncertain_verified_published", "keepassxc_reopen": "passed", "pre_restore_high_risk": 1, "restored_sha256": "033350a8aef8c3fc48ce6a108f3098f35aa9b7f906498a959ee002ce2f33e41b"}, {"mode": "single-retention", "restore": "passed", "keepassxc_reopen": "passed", "pre_restore_high_risk": 1, "restored_sha256": "2383299e9474fb2bac56a82d450fa926d01303ea14bc76f9653947a65baad35c"}, {"mode": "single-retention-readonly", "restore": "refused", "current_unchanged": true, "protection_snapshot": true, "selected_input_preserved": true}, {"mode": "zero-retention", "restore": "refused", "current_unchanged": true, "protection_snapshot": false, "selected_input_preserved": false}, {"mode": "saved-draft", "restore": "passed", "keepassxc_reopen": "passed", "pre_restore_high_risk": 1, "restored_sha256": "3fa8012468da98d1887561c2fce29c5149d260082d8e3d7bd446d3c35ae12338"}, {"mode": "saved-draft-readonly-vault", "restore": "refused", "current_unchanged": true, "protection_snapshot": true, "selected_input_preserved": false}, {"mode": "saved-draft-readonly-recovery", "restore": "refused", "current_unchanged": true, "protection_snapshot": true, "selected_input_preserved": false}, {"mode": "unsaved-draft", "restore": "refused", "current_unchanged": true, "protection_snapshot": false, "selected_input_preserved": false}, {"mode": "cold-unsaved-draft", "restore": "refused", "current_unchanged": true, "protection_snapshot": false, "selected_input_preserved": false}, {"mode": "cold-conflicting-draft", "restore": "refused", "current_unchanged": true, "protection_snapshot": false, "selected_input_preserved": false}], "case_count": 20, "normal_source_unchanged": true}

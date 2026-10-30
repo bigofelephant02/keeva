@@ -54,7 +54,7 @@ PlatformException saveError(frb.BridgeSaveError error) => switch (error) {
   ),
   frb.BridgeSaveError.backupFailed => PlatformException(
     code: 'backup',
-    message: '无法创建自动备份，未执行保存。请检查空间与权限后重试',
+    message: '无法创建备份，未执行保存。请检查备份位置、磁盘连接、空间与权限后重试保存。',
   ),
   frb.BridgeSaveError.commitUncertain => PlatformException(
     code: 'core_15',

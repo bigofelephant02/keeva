@@ -5,6 +5,13 @@
 
 
 
+## 2026-10-31：F-03w外部自动备份位置切片通过
+
+- 产品内容Flutter、系统选择/书签/目录租约Swift、策略/轮换/校验/恢复Rust；所有产品备份入口使用选中cap，不依外部裸path或PrivateContainer伪授权。取消重新刷新同位置状态，退出先取消picker再flush；外部坏/离线不回退默认。
+- 首harness超时定位同目录嵌套协调自等，修每outer独立purpose、仅accessor栈继承，不撤协调/不共用全局purpose；同目录/跨线程互斥/异常清理等严格Swift测试通过。578Flutter/analyze及其后43项提示定向、四凭据ABI/scoped backup/20 scoped restore通过，失败日志保留。
+- 实际两合成库/专用APFS卷：冷授权、精确daily点、卸载拒写无fallback、重挂只save重试、外部列表/错误密码/恢复精确prepoint、跨库不互改、显式default恢复、auto-off普通离线保存与高风险强制点全部通过；XC计数/当前附件字节及原密文hash核对。浅深色/键盘实际查看；详见backup-location-acceptance.md。
+- 最终候选28已通过，正式仍27，安装另记。F-03仍缺完整设置/当前库与VoiceOver；固定 **28/37完成、9/37未完成**。
+
 ## 2026-10-31：D-05验收通过，正式应用更新Release27
 
 - 19场景126份独立KeePass原始/重存完整比较通过；Release27真实移动、标签增量、分组重命名各forward/Undo/Redo共18份完整比较及XC附件字节通过。原生菜单、快捷键、搜索焦点不落入结构Undo、锁定禁用及冷启动无旧撤销记录均实际观察。

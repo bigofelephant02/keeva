@@ -147,8 +147,6 @@ class CoreBridge {
         }
         if idlePolicy.expired(at: ProcessInfo.processInfo.systemUptime, minutes: preferences.idleMinutes) { systemLock() }
     }
-    private func backupRoot() throws -> URL { try NativeBackupDirectory.root() }
-
     private static func savedLocationState(_ local: NativeLocalWriteBinding, host: UInt64,
                                            handle: UInt64, epoch: UInt64, revision: UInt64) throws -> KlLocalState {
         guard local.acceptsSession(handle: handle, epoch: epoch) else { throw FileAccessFailure.revoked }
@@ -199,25 +197,32 @@ class CoreBridge {
     /// Normal saves and daily backup admission run through typed Rust safe_save.
     private func createHighRiskSnapshot(bytes: Data) throws {
         guard let vault = backupVaultID() else { throw BackupFailure.failed }
-        let root: String
-        do { root = try backupRoot().path }
-        catch { throw BackupFailure.failed }
-        let rootBytes = Array(root.utf8), vaultBytes = Array(vault.utf8)
+        let vaultBytes = Array(vault.utf8)
         let limit = UInt32(preferences.backupLimit)
         let now = UInt64(Date().timeIntervalSince1970)
         var name = [UInt8](repeating: 0, count: 256)
         var length = 0
-        let status = rootBytes.withUnsafeBufferPointer { root in
-            vaultBytes.withUnsafeBufferPointer { identity in
-                bytes.withUnsafeBytes { payload in
-                    kl_backup_create(root.baseAddress, root.count, identity.baseAddress, identity.count,
-                                     limit, now, 1,
-                                     payload.bindMemory(to: UInt8.self).baseAddress, payload.count,
-                                     &name, name.count, &length)
+        do {
+            let status = try NativeBackupDirectory.withSelectedDirectory { access, capability in
+                try access.withDirectory(capability) { lease in
+                    try withLocalDirectoryScope(lease) { scope in
+                        vaultBytes.withUnsafeBufferPointer { identity in
+                            bytes.withUnsafeBytes { payload in
+                                kl_backup_scope_create(scope, identity.baseAddress, identity.count,
+                                    limit, now, 1,
+                                    payload.bindMemory(to: UInt8.self).baseAddress, payload.count,
+                                    &name, name.count, &length)
+                            }
+                        }
+                    }
                 }
             }
+            guard status == KL_OK, length > 0, length <= name.count else { throw BackupFailure.failed }
+        } catch {
+            // A backup-only publication can be uncertain without any original
+            // vault mutation. Preserve the existing protection-failure result.
+            throw BackupFailure.failed
         }
-        guard status == KL_OK, length > 0 else { throw BackupFailure.failed }
     }
 
     private func createHighRiskBackup() throws {
@@ -228,43 +233,53 @@ class CoreBridge {
 
     private func backupVerifyJSON(name: String, password: String) throws -> String {
         guard let vault = backupVaultID() else { throw BackupFailure.failed }
-        let root = try backupRoot().path
-        let rootBytes = Array(root.utf8), vaultBytes = Array(vault.utf8)
+        let vaultBytes = Array(vault.utf8)
         let nameBytes = Array(name.utf8)
         var passwordData = Data(password.utf8)
         defer { passwordData.resetBytes(in: 0..<passwordData.count) }
-        return try self.json(capacity: 2048) { out, capacity, length in
-            rootBytes.withUnsafeBufferPointer { root in
-                vaultBytes.withUnsafeBufferPointer { identity in
-                    nameBytes.withUnsafeBufferPointer { entry in
-                        passwordData.withUnsafeBytes { secret in
-                            kl_backup_verify(root.baseAddress, root.count,
-                                             identity.baseAddress, identity.count,
-                                             UInt32(preferences.backupLimit),
-                                             entry.baseAddress, entry.count,
-                                             secret.bindMemory(to: UInt8.self).baseAddress,
-                                             secret.count, out, capacity, length)
+        let outcome: Result<String, Error> = try NativeBackupDirectory.withSelectedDirectory { access, capability in
+            try access.withDirectory(capability) { lease in
+                try withLocalDirectoryScope(lease) { scope in
+                    Result {
+                        try self.json(capacity: 2048) { out, capacity, length in
+                            vaultBytes.withUnsafeBufferPointer { identity in
+                                nameBytes.withUnsafeBufferPointer { entry in
+                                    passwordData.withUnsafeBytes { secret in
+                                        kl_backup_scope_verify(scope, identity.baseAddress, identity.count,
+                                            UInt32(preferences.backupLimit), entry.baseAddress, entry.count,
+                                            secret.bindMemory(to: UInt8.self).baseAddress,
+                                            secret.count, out, capacity, length)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
         }
+        // Keep Rust business errors out of the directory coordinator's error
+        // conversion; platform grant failures still throw while scopes unwind.
+        return try outcome.get()
     }
 
     private func backupListJSON() throws -> String {
         guard let vault = backupVaultID() else { return "[]" }
-        let root = try backupRoot().path
-        let rootBytes = Array(root.utf8), vaultBytes = Array(vault.utf8)
-        return try self.json(capacity: 64 * 1024) { out, capacity, length in
-            rootBytes.withUnsafeBufferPointer { root in
-                vaultBytes.withUnsafeBufferPointer { identity in
-                    kl_backup_list(root.baseAddress, root.count,
-                                   identity.baseAddress, identity.count,
-                                   UInt32(preferences.backupLimit),
-                                   out, capacity, length)
+        let vaultBytes = Array(vault.utf8)
+        let outcome: Result<String, Error> = try NativeBackupDirectory.withSelectedDirectory { access, capability in
+            try access.withDirectory(capability) { lease in
+                try withLocalDirectoryScope(lease) { scope in
+                    Result {
+                        try self.json(capacity: 64 * 1024) { out, capacity, length in
+                            vaultBytes.withUnsafeBufferPointer { identity in
+                                kl_backup_scope_list(scope, identity.baseAddress, identity.count,
+                                    UInt32(preferences.backupLimit), out, capacity, length)
+                            }
+                        }
+                    }
                 }
             }
         }
+        return try outcome.get()
     }
 
     private var favoritesKey: String? {
@@ -1235,8 +1250,7 @@ class CoreBridge {
                 let message = self.sourceID == nil ? "密码库已关闭，请重新解锁" : "请输入备份密码"
                 result(FlutterError(code: "invalid", message: message, details: nil)); return
             }
-            let root = try? backupRoot().path
-            guard let root, let url = vaultURL else {
+            guard let url = vaultURL else {
                 result(FlutterError(code: "backup", message: "无法访问备份目录", details: nil)); return
             }
             let limit = UInt32(preferences.backupLimit)
@@ -1266,8 +1280,19 @@ class CoreBridge {
                 // Data in the outer handler would erase it before this runs.
                 var secret = Data(password.utf8)
                 defer { secret.resetBytes(in: 0..<secret.count) }
-                try local.restoreBackup(root: root, vaultID: vault, limit: limit,
-                                        name: name, password: secret)
+                var restored = false
+                do {
+                    try NativeBackupDirectory.withSelectedDirectory { backupAccess, backup in
+                        try local.restoreBackup(backupAccess: backupAccess, backup: backup,
+                            vaultID: vault, limit: limit, name: name, password: secret)
+                        restored = true
+                    }
+                } catch {
+                    // Retain the completed-write witness if an outer platform
+                    // capability fails after the three-scope restore succeeds.
+                    if restored { throw NativeCoreFailure(status: UInt32(KL_COMMIT_UNCERTAIN)) }
+                    throw error
+                }
                 return true
             }
         case "recentVaults":

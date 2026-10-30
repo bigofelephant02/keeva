@@ -28,6 +28,12 @@ class SettingsWindowApp extends StatefulWidget {
 class _SettingsWindowAppState extends State<SettingsWindowApp>
     with WidgetsBindingObserver {
   AppPreferences? value;
+  BackupLocationSnapshot? backupLocation;
+  bool changingLocation = false;
+  Future<void>? pendingLocation;
+  String? locationError;
+  int locationRevision = 0;
+  BackupLocationSnapshot? deferredLocation;
   bool saving = false, canUseVaultActions = false;
   bool? quickUnlockAvailable;
   bool highContrast = false;
@@ -48,28 +54,50 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
     settingsWindowChannel.setMethodCallHandler((call) async {
       if (call.method == 'flush') {
         await pendingSave;
+        await pendingLocation;
         return;
       }
-      if (call.method == 'stateChanged' && mounted && accept(call.arguments))
-        snapshotEvents++;
+      if (call.method == 'stateChanged' && mounted) {
+        if (accept(call.arguments)) {
+          snapshotEvents++;
+          if (changingLocation)
+            deferredLocation = BackupLocationSnapshot.parse(
+              (call.arguments as Map)['backupLocation'],
+            );
+        } else {
+          setState(() => locationError = '无法读取备份位置状态，请重新打开设置核对。');
+        }
+      }
     });
     load();
   }
 
-  bool accept(Object? raw, {bool updatePreferences = true}) {
+  bool accept(
+    Object? raw, {
+    bool updatePreferences = true,
+    bool locationAcknowledgment = false,
+  }) {
     if (raw is! Map ||
         raw['canUseVaultActions'] is! bool ||
         raw['quickUnlockAvailable'] is! bool ||
         raw['accent'] is! int)
       return false;
     final preferences = _preferences(raw['preferences']);
-    if (preferences == null) return false;
+    final location = BackupLocationSnapshot.parse(raw['backupLocation']);
+    if (preferences == null || location == null) return false;
     setState(() {
       canUseVaultActions = raw['canUseVaultActions'] as bool;
       quickUnlockAvailable = raw['quickUnlockAvailable'] as bool;
       accent = Color(raw['accent'] as int);
-      if (updatePreferences && !saving && saveError == null)
+      if (updatePreferences &&
+          !saving &&
+          (!changingLocation || locationAcknowledgment) &&
+          saveError == null)
         value = preferences;
+      if (!changingLocation || locationAcknowledgment) {
+        backupLocation = location;
+        locationError = null;
+      }
       loadError = null;
     });
     return true;
@@ -91,6 +119,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
   }
 
   Future<void> save(AppPreferences next) {
+    if (changingLocation) return Future<void>.value();
     if (saving) return pendingSave ?? Future<void>.value();
     final work = persist(next);
     pendingSave = work;
@@ -127,8 +156,94 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
     }
   }
 
+  Future<void> changeBackupLocation({bool useDefault = false}) {
+    if (saving || changingLocation || backupLocation?.canChange != true)
+      return Future<void>.value();
+    final work = performLocationChange(useDefault);
+    pendingLocation = work;
+    unawaited(
+      work.whenComplete(() {
+        if (identical(pendingLocation, work)) pendingLocation = null;
+      }),
+    );
+    return work;
+  }
+
+  Future<void> performLocationChange(bool useDefault) async {
+    final started = ++locationRevision, original = backupLocation!;
+    bool current() => mounted && started == locationRevision;
+    deferredLocation = null;
+    setState(() {
+      changingLocation = true;
+      locationError = null;
+    });
+    try {
+      final raw = await settingsWindowChannel.invokeMapMethod<String, dynamic>(
+        useDefault ? 'useDefaultBackupLocation' : 'chooseBackupLocation',
+      );
+      if (!current()) return;
+      if (raw == null && !useDefault) {
+        await refreshCancelledLocation(original, started);
+        return;
+      }
+      if (!accept(raw, locationAcknowledgment: true)) {
+        setState(() => locationError = '无法确认备份位置更改，请重新选择或重新打开设置核对。');
+      }
+    } catch (_) {
+      if (current()) setState(() => locationError = '无法更改备份位置，请检查文件夹与权限后重试。');
+    } finally {
+      if (current()) setState(() => changingLocation = false);
+    }
+  }
+
+  Future<void> refreshCancelledLocation(
+    BackupLocationSnapshot original,
+    int started,
+  ) async {
+    bool current() => mounted && started == locationRevision;
+    try {
+      final events = snapshotEvents;
+      final raw = await settingsWindowChannel.invokeMapMethod<String, dynamic>(
+        'snapshot',
+      );
+      if (!current()) return;
+      if (raw == null ||
+          raw['canUseVaultActions'] is! bool ||
+          raw['quickUnlockAvailable'] is! bool ||
+          raw['accent'] is! int ||
+          _preferences(raw['preferences']) == null)
+        throw const FormatException('invalid settings snapshot');
+      final response = BackupLocationSnapshot.parse(raw['backupLocation']);
+      if (response == null)
+        throw const FormatException('invalid location snapshot');
+      final latest = events == snapshotEvents ? response : deferredLocation;
+      if (latest == null ||
+          latest.isDefault != original.isDefault ||
+          latest.path != original.path) {
+        throw const FormatException('cancel cannot change location identity');
+      }
+      // Only availability/capabilities for the same location are refreshed.
+      // Neither the path nor preferences are adopted from a cancel response.
+      setState(() {
+        backupLocation = latest;
+        locationError = null;
+      });
+    } catch (_) {
+      if (current())
+        setState(() {
+          backupLocation = BackupLocationSnapshot(
+            isDefault: original.isDefault,
+            path: original.path,
+            available: original.available,
+            canChange: false,
+          );
+          locationError = '已取消选择，但无法刷新备份位置状态。请重新打开设置核对后再更改位置。';
+        });
+    }
+  }
+
   Future<void> vaultAction(String action) async {
-    if (!canUseVaultActions || saving) return;
+    if (!canUseVaultActions || saving || changingLocation) return;
     try {
       final accepted = await settingsWindowChannel.invokeMethod<bool>(
         'vaultAction',
@@ -154,6 +269,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
 
   @override
   void dispose() {
+    locationRevision++;
     settingsWindowChannel.setMethodCallHandler(null);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -199,7 +315,12 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
                       padding: const EdgeInsets.all(24),
                       child: PreferencesForm(
                         value: value!,
-                        enabled: !saving,
+                        enabled: !saving && !changingLocation,
+                        backupLocation: backupLocation,
+                        onChooseBackupLocation: () =>
+                            unawaited(changeBackupLocation()),
+                        onUseDefaultBackupLocation: () =>
+                            unawaited(changeBackupLocation(useDefault: true)),
                         onChanged: save,
                         quickUnlockAvailable: quickUnlockAvailable,
                         canUseVaultActions: canUseVaultActions,
@@ -216,17 +337,26 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
                     ),
                     child: Semantics(
                       liveRegion: true,
-                      child: saveError == null && actionError == null
+                      child:
+                          saveError == null &&
+                              actionError == null &&
+                              locationError == null
                           ? Align(
                               alignment: Alignment.centerLeft,
-                              child: Text(saving ? '正在保存…' : '更改会自动保存'),
+                              child: Text(
+                                changingLocation
+                                    ? '正在更改备份位置…'
+                                    : saving
+                                    ? '正在保存…'
+                                    : '更改会自动保存',
+                              ),
                             )
                           : Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(
-                                  saveError ?? actionError!,
+                                  saveError ?? locationError ?? actionError!,
                                   style: TextStyle(
                                     color: Theme.of(context).colorScheme.error,
                                   ),
@@ -234,13 +364,14 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
                                 Align(
                                   alignment: Alignment.centerRight,
                                   child: TextButton(
-                                    onPressed: saving
+                                    onPressed: saving || changingLocation
                                         ? null
                                         : saveError != null
                                         ? () => save(value!)
-                                        : () => setState(
-                                            () => actionError = null,
-                                          ),
+                                        : () => setState(() {
+                                            actionError = null;
+                                            locationError = null;
+                                          }),
                                     child: Text(
                                       saveError != null ? '重试保存' : '关闭',
                                     ),

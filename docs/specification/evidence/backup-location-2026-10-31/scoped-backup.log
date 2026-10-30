@@ -1,0 +1,1 @@
+{"synthetic_only": true, "native_swift_scope_contract": "passed", "fresh_reader_excludes_scope_exports": true, "qualified_contains_scope_exports": true, "source_unchanged": true, "ciphertext_sha256": "677e744dc50705f1d08bbada9103323b8b2fe12aed979c16abed017271d99541", "real_app_sandbox_selection": "not_tested", "external_settings_ui": "not_tested_by_this_harness"}

@@ -277,7 +277,7 @@
 - [x] **F-03j** 授权目录备份存储与四个 additive C ABI：固定目录 FD、同步 Native fence、无 FD 保留/复制、输出预检、撤销清空与发布不确定性；14 项存储、3 项 ABI、两组严格 Clippy、Swift 6/默认与 qualified 新归档符号隔离、私有目录五场景恢复/KeePassXC 通过，见 scoped-backup-contract.md。未完成外部位置设置、持久授权、scoped restore 和真实 Sandbox，不关闭 F-03。
 - [x] **F-03k** 备份恢复生命周期修复：独占 Core restore ticket、原目录与备份目录 scoped restore、锁定/撤销/外部变化拒绝、份数1保留恢复输入、Native 不确定结果与弹窗撤销。Core96/存储17/两组14场景及17项界面定向验证通过；Flutter全套333项/analyze/当前Release构建及单库GUI恢复、workspace全features严格Clippy通过，已复现独立F-03l草稿故障；全量 Foundation已进入Swift harness，尚未声称整轮通过。见 backup-restore-lifecycle.md / progress.md，不能视为真实 Sandbox 或完整 GUI 验收通过。
 - [x] **F-03l** 修复“编辑→保存→恢复旧版本”后已保存草稿误报未保存：三目录同步恢复ABI、精确AlreadySaved归档、对应Core marker清理；旧缺少草稿授权的接口保留符号并拒绝写入。98项Core、Native严格Clippy、默认reader/qualified六符号隔离、私有/授权目录各20场景通过；当前隔离Release实际保存恢复后重认证无误报，KeePassXC与密文核对通过，加密档案保留。全量Foundation完整通过，真实Sandbox/完整发布关卡另验收。见backup-restore-saved-drafts.md。
-- [ ] **F-03** 独立设置窗口补齐通用、备份、快速解锁状态等 PRD 项，保存/重开及辅助功能实测。保存/冷启动重开已有切片证据；对照 §12 已补非敏感导航恢复；仍缺自动备份位置选择、§12当前库设置完整链路，以及辅助功能实测（VoiceOver/焦点链）。备份浏览内已有校验/恢复流程；条件性快速解锁差距归 F-04b。上述是 F-03 原有范围的明确拆解，不增加 37 项总数。
+- [ ] **F-03** 独立设置窗口补齐通用、备份、快速解锁状态等 PRD 项，保存/重开及辅助功能实测。保存/冷启动重开已有切片证据；对照 §12 已补非敏感导航恢复；自动备份位置已由F-03w补齐；仍缺§12当前库设置完整链路，以及辅助功能实测（VoiceOver/焦点链）。备份浏览内已有校验/恢复流程；条件性快速解锁差距归 F-04b。上述是 F-03 原有范围的明确拆解，不增加 37 项总数。
 - [ ] **F-03m** 补齐既有§12当前库设置需求：独立于App Settings的数据库菜单入口、名称、主密码重设、原生HistoryMaxItems/HistoryMaxSize与回收站配置；降历史上限明确确认并走Rust实际安全保存/修剪/恢复流程。名称/历史、回收配置及主密码一次保存已由F-03n–v提供限定验证；仍缺设置完整验收、主密码GUI完整失败/冲突矩阵及写命令FRB迁移。此为原PRD范围拆解，不增加顶层37项。
 - [x] **F-03n** 当前库设置Core切片：Domain/Application独立元数据投影（epoch/revision绑定）、名称及原始History双上限的确认后私有候选，复用资源预算/加密恢复/旧revision拒绝；7项新增回归及完整Foundation通过，KeePassXC四项候选全语义比对及原密文不变通过。未新增Native/FRB入口或真实写入准入；回收站只投影未改配置，完整F-03m保持未完成。见current-vault-settings-core.md与vault-settings-core-evidence.json。
 - [x] **F-03o** 当前库设置类型化只读桥接：复用同一HostRegistry，显式host/会话/epoch并返回revision；缺省/无限制及64位原始历史上限保真，锁定/关闭撤销在途结果，Dart无旧通道回退且错误脱敏。2项新增Rust生命周期、14项Dart边界、362项Flutter与analyze/严格Clippy通过；未接产品表单或写入口，不关闭F-03m。见vault-settings-frb-contract.md。
@@ -289,6 +289,8 @@
 - [x] **F-03u** 修改凭据表单接受候选后一次安全保存，立即清空密码输入，失败仅重试保存，锁定撤销迟到结果；28项凭据测试及合并430项Flutter通过。Native AES-AES四模式16转换48快照独立验证通过。真实GUI仅打开/取消空表单，未提交新凭据，完整F-03m及FRB写迁移仍开放。见credentials-aes-transition-acceptance.md。
 - [x] **F-03v** 当前库主密码重设按V1收敛：删除密钥/复合模式，只发handle/epoch/revision/password，产品路由拒绝额外参数；保留一次保存/失败只save重试/清秘密与撤销。32项定向、445项全套Flutter及analyze通过，小窗/2x文字覆盖。Release22合成GUI由用户亲自输入/确认/提交，新密码独立重开及旧密码拒绝、KeePass全语义/重存比较、3版历史/附件和1份精确高风险备份通过。Native恶意参数拒绝与完整失败矩阵未实测，不冒充完整F-03验收；内部四凭据能力保留，普通unlock/create跨平台残留另记。
 - [x] **F-04** 仅在平台能力与安全门槛满足时接入生物识别；不满足时如实说明条件性功能状态。V1 决策为**不启用**：缺少 Keychain/Secure Enclave 主密钥包装、锁定/降级/撤销与独立安全评审；设置仅显示设备能力与“未启用”说明，不调用 evaluatePolicy、不存生物识别密钥。证据：`biometric-decision.md`、`AppDelegate.swift`。
+- [x] **F-03w** 自动备份外部位置：Flutter选择/默认恢复/取消与失效状态，Native持久目录授权、同操作租约与同目录协调，全部备份入口复用Rust scoped规则。578项Flutter、严格Swift capability、四凭据ABI/scoped backup/20 restore回归通过；Release28合成APFS卷冷启动、离线拒绝/重试、两库隔离、精确快照/恢复、auto-off强制保护及浅深色/键盘通过。F-03整体与完整VoiceOver仍开放；见backup-location-acceptance.md。
+
 - [ ] **F-04b** 解决规格 §3.3 与当前禁用决策的差距：设计并验证可选择开启的安全快速解锁，或由产品需求明确批准调整 V1 范围；不得仅凭“设备支持生物识别”就存储主密码或声称已启用。
 
 ### G — V1 发布门槛

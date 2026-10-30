@@ -1,0 +1,11 @@
+{
+  "synthetic_only": true,
+  "build": "28",
+  "helper_bundle_identifier": "dev.keeplune.backup.location.acceptance",
+  "source_main_sha256": "249672c5237e27d3959e692a2afb41a130462bcf926b3c41b0cadd49c09b6bf0",
+  "helper_main_sha256": "cf9677718ead24fa4cd237c312d2573898ae9ca2a482444ffc414d294bb297d1",
+  "app_framework_sha256": "6fbd867de2e5965616adfd3554074184451119de0f3da5c5d2e0db5888436a2c",
+  "framework_identical": true,
+  "native_archive_sha256": "77e88453c552dd42704c9795b261e7391bb31af79fc6c55630c50ac12ca4b2a6",
+  "installed": false
+}

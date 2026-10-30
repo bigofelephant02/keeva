@@ -74,10 +74,14 @@ protocol DirectoryWriteScopeBackend: Sendable {
     func stopWrite(_ url: URL)
 }
 struct SecurityScopedWriteDirectories: DirectoryWriteScopeBackend {
+    let withoutMounting: Bool
+    init(withoutMounting: Bool = false) { self.withoutMounting = withoutMounting }
     func resolveWrite(_ bookmark: Data) throws -> (url: URL, stale: Bool) {
         var stale = false
         do {
-            let url = try URL(resolvingBookmarkData: bookmark, options: [.withSecurityScope, .withoutUI], relativeTo: nil, bookmarkDataIsStale: &stale)
+            var options: URL.BookmarkResolutionOptions = [.withSecurityScope, .withoutUI]
+            if withoutMounting { options.insert(.withoutMounting) }
+            let url = try URL(resolvingBookmarkData: bookmark, options: options, relativeTo: nil, bookmarkDataIsStale: &stale)
             guard url.isFileURL else { throw FileAccessFailure.invalidGrant }
             return (url, stale)
         } catch { throw FileAccessFailure.invalidGrant }
@@ -110,6 +114,25 @@ private struct DirectoryIdentity: Equatable {
     init(_ value: stat) { device = value.st_dev; inode = value.st_ino }
 }
 
+// NSFileCoordinator uses purposeIdentifier to recognize synchronous nested
+// accessors belonging to one higher-level operation. Only the accessor stack
+// installs the thread-local token: unrelated work while coordination waits must
+// never inherit it. Each independent top-level operation gets a fresh UUID.
+private enum NativeWriteCoordinationPurpose {
+    private static let key = "dev.keeplune.directory-write.accessor-purpose.v1"
+    static func inherited() -> String? { Thread.current.threadDictionary[key] as? String }
+    static func withAccessor<T>(_ purpose: String, _ action: () throws -> T) rethrows -> T {
+        let dictionary = Thread.current.threadDictionary
+        let preceding = dictionary[key]
+        dictionary[key] = purpose
+        defer {
+            if let preceding { dictionary[key] = preceding }
+            else { dictionary.removeObject(forKey: key) }
+        }
+        return try action()
+    }
+}
+
 // Synchronous borrowed FD lease only. It cannot be reused after its accessor exits.
 // Bulk staging IO uses withDescriptor. A short atomic publication (rename/link)
 // uses publish, serialized against revoke. The synchronous Rust bridge may
@@ -120,14 +143,17 @@ final class NativeWriteDirectoryLease {
     private weak var owner: NativeWriteDirectoryAccess?
     private let capability: WriteDirectoryCapability
     private let operation: UUID
+    // Platform coordination metadata only; never a permission or an FD.
+    let coordinationPurposeIdentifier: String
     private let io = NSRecursiveLock()
     private let state = NSLock()
     private var valid = true
     private var deniedIO = false
     private var descriptor: Int32
 
-    fileprivate init(owner: NativeWriteDirectoryAccess, capability: WriteDirectoryCapability, operation: UUID, descriptor: Int32) {
+    fileprivate init(owner: NativeWriteDirectoryAccess, capability: WriteDirectoryCapability, operation: UUID, descriptor: Int32, purpose: String) {
         self.owner = owner; self.capability = capability; self.operation = operation; self.descriptor = descriptor
+        self.coordinationPurposeIdentifier = purpose
     }
     // A synchronous bridge callback may only latch this flag, including while
     // Core/Native publication locks are held. Registry notification is deferred.
@@ -231,6 +257,11 @@ final class NativeWriteDirectoryAccess: @unchecked Sendable {
         grants[id] = Grant(url: url, generation: generation, identity: identity)
         return WriteDirectoryCapability(id: id, generation: generation)
     }
+    // Metadata only. Never a substitute for opening a fresh scoped lease.
+    func isCurrent(_ capability: WriteDirectoryCapability) -> Bool {
+        mutex.lock(); defer { mutex.unlock() }
+        return !closed && grants[capability.id]?.generation == capability.generation
+    }
     func revoke(_ capability: WriteDirectoryCapability) {
         revocationMutex.lock(); defer { revocationMutex.unlock() }
         mutex.lock()
@@ -276,6 +307,8 @@ final class NativeWriteDirectoryAccess: @unchecked Sendable {
 
     private func withAuthorizedDirectory<T>(_ capability: WriteDirectoryCapability, _ action: (NativeWriteDirectoryLease) throws -> T) throws -> T {
         let operation = UUID(), coordinator = NSFileCoordinator(filePresenter: nil)
+        let purpose = NativeWriteCoordinationPurpose.inherited() ?? UUID().uuidString
+        coordinator.purposeIdentifier = purpose
         mutex.lock()
         guard !closed, let grant = grants[capability.id], grant.generation == capability.generation else {
             mutex.unlock(); throw FileAccessFailure.revoked
@@ -291,23 +324,25 @@ final class NativeWriteDirectoryAccess: @unchecked Sendable {
         var deniedIO = false
         var result: Result<T, FileAccessFailure> = .failure(.unavailable)
         coordinator.coordinate(writingItemAt: grant.url, options: [], error: &coordinationError) { url in
-            do {
-                let descriptor = try Self.openDirectory(url, expected: grant.identity)
-                let lease = NativeWriteDirectoryLease(owner: self, capability: capability, operation: operation, descriptor: descriptor)
-                defer {
-                    deniedIO = lease.observedPermissionDenial
-                    lease.finish()
-                }
-                mutex.lock()
-                let live = !closed && grants[capability.id]?.generation == capability.generation
-                if live { pending[operation]?.lease = lease }
-                mutex.unlock()
-                guard live else { throw FileAccessFailure.revoked }
-                let value = try action(lease)
-                guard try Self.requireDirectory(url) == grant.identity else { throw FileAccessFailure.conflict }
-                result = .success(value)
-            } catch let error as FileAccessFailure { result = .failure(error) }
-            catch { result = .failure(.unavailable) }
+            NativeWriteCoordinationPurpose.withAccessor(purpose) {
+                do {
+                    let descriptor = try Self.openDirectory(url, expected: grant.identity)
+                    let lease = NativeWriteDirectoryLease(owner: self, capability: capability, operation: operation, descriptor: descriptor, purpose: purpose)
+                    defer {
+                        deniedIO = lease.observedPermissionDenial
+                        lease.finish()
+                    }
+                    mutex.lock()
+                    let live = !closed && grants[capability.id]?.generation == capability.generation
+                    if live { pending[operation]?.lease = lease }
+                    mutex.unlock()
+                    guard live else { throw FileAccessFailure.revoked }
+                    let value = try action(lease)
+                    guard try Self.requireDirectory(url) == grant.identity else { throw FileAccessFailure.conflict }
+                    result = .success(value)
+                } catch let error as FileAccessFailure { result = .failure(error) }
+                catch { result = .failure(.unavailable) }
+            }
         }
         // Actual storage IO can fail after the directory was acquired. The
         // bridge only latched denial; now every accessor/publication has exited.

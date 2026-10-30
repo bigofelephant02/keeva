@@ -11,6 +11,8 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
   private let window: NSWindow
   private var quickUnlockAvailable = false
   private var lastSnapshot: [String: Any]?
+  private var changingBackupLocation = false
+  private var backupLocationPanel: NSOpenPanel?
 
   init?(vaultWindow: MainFlutterWindow) {
     self.vaultWindow = vaultWindow
@@ -36,8 +38,13 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
         result(FlutterError(code: "disconnected", message: nil, details: nil)); return
       }
       switch call.method {
-      case "snapshot": result(self.snapshot())
+      case "snapshot":
+        NativeBackupDirectory.refreshLocationAvailability()
+        result(self.snapshot())
       case "savePreferences":
+        guard !self.changingBackupLocation else {
+          result(FlutterError(code: "busy", message: "请先完成文件夹选择", details: nil)); return
+        }
         guard let args = call.arguments as? [String: Any], let value = NativeAppPreferences(transport: args) else {
           result(FlutterError(code: "invalid_preferences", message: nil, details: nil)); return
         }
@@ -47,12 +54,24 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
           self.publishSnapshot()
         } catch { result(FlutterError(code: "preferences_io", message: nil, details: nil)) }
       case "vaultAction":
-        guard main.canSearch, main.canUseCommands, let action = call.arguments as? String,
+        guard !self.changingBackupLocation, main.canSearch, main.canUseCommands, let action = call.arguments as? String,
               ["manualBackup", "browseBackups"].contains(action) else { result(false); return }
         self.window.orderOut(nil)
         main.makeKeyAndOrderFront(nil)
         main.requestAction(action == "manualBackup" ? "manualBackupRequested" : "backupListRequested")
         result(true)
+      case "chooseBackupLocation": self.chooseBackupLocation(main, result: result)
+      case "useDefaultBackupLocation":
+        guard !self.changingBackupLocation, main.canUseCommands else {
+          result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil)); return
+        }
+        do {
+          try NativeBackupDirectory.useDefaultLocation()
+          result(self.snapshot())
+          self.publishSnapshot()
+        } catch {
+          result(FlutterError(code: "backup_location_unavailable", message: "无法使用默认备份位置，请重试。", details: nil))
+        }
       default: result(FlutterMethodNotImplemented)
       }
     }
@@ -67,12 +86,52 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
   }
 
   deinit {
+    backupLocationPanel?.cancel(nil)
     channel.setMethodCallHandler(nil)
     engine.shutDownEngine()
   }
 
   private func refreshCapabilities() {
     quickUnlockAvailable = LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+    NativeBackupDirectory.refreshLocationAvailability()
+  }
+
+  private func chooseBackupLocation(_ main: MainFlutterWindow, result: @escaping FlutterResult) {
+    guard !changingBackupLocation, main.canUseCommands else {
+      result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil)); return
+    }
+    changingBackupLocation = true
+    let panel = NSOpenPanel()
+    backupLocationPanel = panel
+    panel.title = "选择自动备份位置"
+    panel.message = "自动备份将保存在所选文件夹。现有备份会保留在原位置。"
+    panel.prompt = "使用此文件夹"
+    panel.canChooseDirectories = true
+    panel.canChooseFiles = false
+    panel.allowsMultipleSelection = false
+    panel.canCreateDirectories = true
+    let location = NativeBackupDirectory.locationSnapshot()
+    if location.available { panel.directoryURL = URL(fileURLWithPath: location.path, isDirectory: true) }
+    publishSnapshot()
+    panel.beginSheetModal(for: window) { [weak self, weak main] response in
+      guard let self else { result(nil); return }
+      self.backupLocationPanel = nil
+      self.changingBackupLocation = false
+      guard response == .OK, let url = panel.url else {
+        result(nil); self.publishSnapshot(); return
+      }
+      guard let main, main.canUseCommands else {
+        result(FlutterError(code: "busy", message: "请等待当前操作完成后重新选择", details: nil))
+        self.publishSnapshot(); return
+      }
+      do {
+        try NativeBackupDirectory.chooseLocation(url)
+        result(self.snapshot())
+      } catch {
+        result(FlutterError(code: "backup_location_unavailable", message: "无法使用此备份位置，请重新选择文件夹。", details: nil))
+      }
+      self.publishSnapshot()
+    }
   }
 
   private func snapshot() -> [String: Any]? {
@@ -80,9 +139,11 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
     let color = NSColor.controlAccentColor.usingColorSpace(.deviceRGB) ?? .systemBlue
     let accent = (255 << 24) | (Int((color.redComponent * 255).rounded()) << 16)
       | (Int((color.greenComponent * 255).rounded()) << 8) | Int((color.blueComponent * 255).rounded())
+    var location = NativeBackupDirectory.locationSnapshot().transport
+    location["canChange"] = main.canUseCommands && !changingBackupLocation
     return ["preferences": main.currentPreferences.transport,
-      "canUseVaultActions": main.canSearch && main.canUseCommands,
-      "quickUnlockAvailable": quickUnlockAvailable, "accent": accent]
+      "canUseVaultActions": main.canSearch && main.canUseCommands && !changingBackupLocation,
+      "quickUnlockAvailable": quickUnlockAvailable, "accent": accent, "backupLocation": location]
   }
 
   private func publishSnapshot() {
@@ -101,7 +162,14 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
   }
 
   func flush(_ completion: @escaping () -> Void) {
+    // A pending Flutter location request is completed by the sheet callback.
+    // End that sheet before asking Flutter to await it during application quit.
+    backupLocationPanel?.cancel(nil)
     channel.invokeMethod("flush", arguments: nil) { _ in completion() }
+  }
+
+  func windowWillClose(_ notification: Notification) {
+    backupLocationPanel?.cancel(nil)
   }
 
   func windowDidBecomeKey(_ notification: Notification) {

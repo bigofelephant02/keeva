@@ -1,0 +1,13 @@
+{
+  "synthetic_only": true,
+  "build": "28",
+  "source_main_sha256": "52f9221fb74dcb69b5c9b2968493b9b5d529a52c4a402be8ea5471a44037bbbd",
+  "helper_main_sha256": "255c01769dbe792d444d50104cbcf6e63f9dd55dbd3fdce64bf361f392633e4b",
+  "app_framework_sha256": "542b807d7d72f9593343b08f47a11cd71cc9a852bdc898ad3797b36117d560c1",
+  "helper_framework_identical": true,
+  "native_archive_sha256": "77e88453c552dd42704c9795b261e7391bb31af79fc6c55630c50ac12ca4b2a6",
+  "backup_retry_guidance_updated": true,
+  "installed": false,
+  "development_fixture_markers_absent": true,
+  "four_credentials_and_scoped_restore_archive_hash_matched": true
+}

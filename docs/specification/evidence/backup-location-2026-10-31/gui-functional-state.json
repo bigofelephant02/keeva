@@ -1,0 +1,99 @@
+{
+  "synthetic_only": true,
+  "input_sha256": "5d740f6812be18f07a0c9cb6e1ab1a32ca12875f962bfe85df73070c29728000",
+  "source": "independently generated structural interop seed",
+  "no_real_vaults": true,
+  "external_selected_and_cold_reopened": true,
+  "external_available_after_cold_reopen": true,
+  "default_points_before": [],
+  "default_backup_path": "/Users/taicheng/Library/Containers/dev.keeplune.backup.location.acceptance/Data/Library/Application Support/Keeplune/Backups",
+  "a_daily_point": "keeplune-backup-88ab70bcb6c56195-1793397799-a-1.kdbx",
+  "a_daily_point_sha256": "5d740f6812be18f07a0c9cb6e1ab1a32ca12875f962bfe85df73070c29728000",
+  "a_after_move_sha256": "df8179a76eed5377d1bf5c0960707a4078fc04ce00dbac36eb5f2a17fa2b9b45",
+  "a_external_daily_point_exact_before_cipher": true,
+  "default_unchanged_after_a_save": true,
+  "offline_undo_save_refused": true,
+  "offline_original_cipher_unchanged": true,
+  "offline_no_default_fallback": true,
+  "pending_save_retry_visible": true,
+  "reattached_volume_retry_saved": true,
+  "retry_used_global_save_after_pending_dialog_closed": true,
+  "entry_parent_after_retry_matches_single_undo": true,
+  "a_after_retry_sha256": "1079d5cbe3c45cdb7fc4e2253dd24e52f2ae724edc7d3f6369bdcc62ff722c5f",
+  "external_original_daily_point_retained": true,
+  "independent_xc_reopen_after_retry": true,
+  "wrong_backup_password_reported_authentication_error": true,
+  "correct_backup_password_verified": true,
+  "restore_returned_to_authentication": true,
+  "restored_a_cipher_exactly_selected_backup": true,
+  "restored_a_independent_client_reopened": true,
+  "pre_restore_point": "keeplune-backup-88ab70bcb6c56195-1793398498-h-2.kdbx",
+  "pre_restore_point_exact_current_cipher": true,
+  "external_points_after_a_restore": [
+    {
+      "name": "keeplune-backup-88ab70bcb6c56195-1793397799-a-1.kdbx",
+      "sha256": "5d740f6812be18f07a0c9cb6e1ab1a32ca12875f962bfe85df73070c29728000"
+    },
+    {
+      "name": "keeplune-backup-88ab70bcb6c56195-1793398498-h-2.kdbx",
+      "sha256": "1079d5cbe3c45cdb7fc4e2253dd24e52f2ae724edc7d3f6369bdcc62ff722c5f"
+    }
+  ],
+  "default_unchanged_after_a_restore": true,
+  "b_after_move_sha256": "b1d6fd7f18aab4697dd5fe176f7637e31bc2c51d28b3a66cd72adff71e158e76",
+  "b_daily_point": "keeplune-backup-4e915f455b2f31b9-1793399183-a-1.kdbx",
+  "b_daily_point_exact_before_cipher": true,
+  "a_two_points_unchanged_during_b_save": true,
+  "final_candidate_offline_b_original_unchanged": true,
+  "final_candidate_offline_guidance_names_backup_location_and_disk_connection": true,
+  "b_namespace_distinct_from_a": true,
+  "explicit_use_default_acknowledged": true,
+  "same_candidate_saved_after_explicit_default_switch": true,
+  "default_b_point_exact_before_cipher": true,
+  "default_b_point": "keeplune-backup-4e915f455b2f31b9-1793399386-a-1.kdbx",
+  "b_after_default_retry_sha256": "49d6a66309a3efee5383a9b3940f4046671f45d2056885581d69508bdd68cdd8",
+  "b_after_default_retry_independent_single_undo": true,
+  "automatic_backup_explicitly_disabled": true,
+  "ordinary_copy_saved_while_backup_volume_offline": true,
+  "ordinary_offline_copy_no_default_point": true,
+  "b_copy_saved_sha256": "c9a192b25ddeba21b01fb56678204be4889d20a4de95e78ff13fee3f95265203",
+  "base_total_entries": 7,
+  "copy_total_entries": 8,
+  "daily_off_high_risk_undo_refused_offline": true,
+  "daily_off_high_risk_refusal_cipher_unchanged": true,
+  "daily_off_high_risk_undo_succeeded_after_reattach": true,
+  "daily_off_high_risk_external_point": "keeplune-backup-4e915f455b2f31b9-1793399843-h-2.kdbx",
+  "daily_off_high_risk_point_exact_pre_undo_cipher": true,
+  "b_after_highrisk_undo_sha256": "1f82b0eb5ed021c50b24306973fcfe67b85532a91d262d96168837f3f771f633",
+  "b_after_highrisk_undo_total_entries": 7,
+  "xc_current_attachment_exports": 7,
+  "xc_current_attachment_bytes_passed": true,
+  "external_points_final": [
+    {
+      "name": "keeplune-backup-4e915f455b2f31b9-1793399183-a-1.kdbx",
+      "sha256": "5d740f6812be18f07a0c9cb6e1ab1a32ca12875f962bfe85df73070c29728000"
+    },
+    {
+      "name": "keeplune-backup-4e915f455b2f31b9-1793399843-h-2.kdbx",
+      "sha256": "c9a192b25ddeba21b01fb56678204be4889d20a4de95e78ff13fee3f95265203"
+    },
+    {
+      "name": "keeplune-backup-88ab70bcb6c56195-1793397799-a-1.kdbx",
+      "sha256": "5d740f6812be18f07a0c9cb6e1ab1a32ca12875f962bfe85df73070c29728000"
+    },
+    {
+      "name": "keeplune-backup-88ab70bcb6c56195-1793398498-h-2.kdbx",
+      "sha256": "1079d5cbe3c45cdb7fc4e2253dd24e52f2ae724edc7d3f6369bdcc62ff722c5f"
+    }
+  ],
+  "native_menu_quit_with_picker_passed": true,
+  "cancel_keeps_location_and_refreshes_capability": true,
+  "focused_flutter_cmd_q_exited_normally": true,
+  "settings_light_and_dark_visually_reviewed_in_conversation": true,
+  "settings_keyboard_appearance_selection_passed": true,
+  "settings_original_appearance_restored": true,
+  "settings_default_location_and_auto_enabled_restored": true,
+  "helper_normal_exit_after_lock": true,
+  "full_voiceover_acceptance": false,
+  "full_v1_gate": false
+}

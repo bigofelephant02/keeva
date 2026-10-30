@@ -1,0 +1,293 @@
+import Foundation
+import Dispatch
+import Darwin
+
+private enum ProbeError: Error { case failed, business }
+private func check(_ value: @autoclosure () -> Bool) throws { if !value() { throw ProbeError.failed } }
+private func refuses<T>(_ expected: FileAccessFailure, _ action: () throws -> T) throws {
+    do { _ = try action(); throw ProbeError.failed }
+    catch let error as FileAccessFailure { try check(error == expected) }
+}
+// Fixed test phases only: never include a selected path, bookmark or value.
+private func phase(_ name: StaticString) {
+    fputs("BACKUP_LOCATION_PHASE \(name)\n", stderr); fflush(stderr)
+}
+private final class MemoryStore: NativeBackupLocationStore, @unchecked Sendable {
+    private let mutex = NSLock()
+    private var data: Data?
+    private var failing = false
+    func load() throws -> Data? { mutex.lock(); defer { mutex.unlock() }; return data }
+    func save(_ value: Data?) throws {
+        mutex.lock(); defer { mutex.unlock() }
+        guard !failing else { throw FileAccessFailure.unavailable }; data = value
+    }
+    func fail(_ value: Bool) { mutex.lock(); failing = value; mutex.unlock() }
+}
+private final class Backend: NativeBackupLocationBackend, DirectoryWriteScopeBackend, @unchecked Sendable {
+    let defaultURL: URL
+    private let mutex = NSLock()
+    private var defaultOpens = 0, externalOpens = 0, started = 0, stopped = 0
+    private var stale = false, denied = false
+    private var gate: (DispatchSemaphore, DispatchSemaphore)?
+    init(_ url: URL) { defaultURL = url }
+    var defaultDisplayPath: String { defaultURL.path }
+    func bookmark(forSelected url: URL) throws -> Data {
+        Data("keeplune-directory-write-v1\0".utf8) + Data(url.path.utf8)
+    }
+    func openDefault() throws -> (NativeWriteDirectoryAccess, WriteDirectoryCapability) {
+        mutex.lock(); defaultOpens += 1; mutex.unlock()
+        return try NativeWriteDirectoryAccess.forPrivateContainerDirectory(defaultURL)
+    }
+    func openExternal(_ data: Data) throws -> (NativeWriteDirectoryAccess, WriteDirectoryCapability) {
+        mutex.lock(); externalOpens += 1; mutex.unlock()
+        let bookmark = try DirectoryWriteBookmark.restore(data)
+        let access = NativeWriteDirectoryAccess(backend: self)
+        do { return (access, try access.openBookmark(bookmark)) }
+        catch { access.shutdown(); throw error }
+    }
+    func resolveWrite(_ bookmark: Data) throws -> (url: URL, stale: Bool) {
+        mutex.lock(); let captured = gate; gate = nil; let isStale = stale; mutex.unlock()
+        if let captured { captured.0.signal(); guard captured.1.wait(timeout: .now() + 5) == .success else { throw FileAccessFailure.unavailable } }
+        guard let path = String(data: bookmark, encoding: .utf8), path.hasPrefix("/") else { throw FileAccessFailure.invalidGrant }
+        return (URL(fileURLWithPath: path, isDirectory: true), isStale)
+    }
+    func startWrite(_ url: URL) -> Bool {
+        mutex.lock(); defer { mutex.unlock() }; if denied { return false }; started += 1; return true
+    }
+    func stopWrite(_ url: URL) { mutex.lock(); stopped += 1; mutex.unlock() }
+    func set(stale value: Bool) { mutex.lock(); stale = value; mutex.unlock() }
+    func set(denied value: Bool) { mutex.lock(); denied = value; mutex.unlock() }
+    func pause(_ entered: DispatchSemaphore, _ resume: DispatchSemaphore) { mutex.lock(); gate = (entered, resume); mutex.unlock() }
+    var counts: (Int, Int) { mutex.lock(); defer { mutex.unlock() }; return (defaultOpens, externalOpens) }
+    var balanced: Bool { mutex.lock(); defer { mutex.unlock() }; return started == stopped }
+}
+private final class Outcome: @unchecked Sendable {
+    private let mutex = NSLock(); private var succeeded = false
+    func success() { mutex.lock(); succeeded = true; mutex.unlock() }
+    var ok: Bool { mutex.lock(); defer { mutex.unlock() }; return succeeded }
+}
+private final class PurposeOutcome: @unchecked Sendable {
+    private let mutex = NSLock(); private var captured: String?
+    func capture(_ purpose: String) { mutex.lock(); captured = purpose; mutex.unlock() }
+    var value: String? { mutex.lock(); defer { mutex.unlock() }; return captured }
+}
+private func probe(_ manager: NativeBackupLocationSelection) throws {
+    try manager.withSelectedDirectory { access, capability in
+        try access.withDirectory(capability) { lease in try lease.withDescriptor { descriptor in
+            var metadata = stat(); guard fstat(descriptor, &metadata) == 0, metadata.st_mode & S_IFMT == S_IFDIR else { throw ProbeError.failed }
+        } }
+    }
+}
+
+@main
+struct BackupLocationSmoke {
+    static func main() {
+        do { try run(); print("PASS: isolated backup location capabilities") }
+        catch { fputs("Backup location capability validation failed\n", stderr); exit(1) }
+    }
+    static func run() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("keeplune-backup-location-\(UUID())", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        defer { try? FileManager.default.removeItem(at: root) }
+        let defaultURL = root.appendingPathComponent("default", isDirectory: true)
+        let external = root.appendingPathComponent("external", isDirectory: true)
+        let alternate = root.appendingPathComponent("alternate", isDirectory: true)
+        for url in [defaultURL, external, alternate] {
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)
+        }
+        phase("fixtures-ready")
+        let store = MemoryStore(), backend = Backend(defaultURL)
+        let manager = NativeBackupLocationSelection(store: store, backend: backend)
+        let start = backend.counts
+        for _ in 0..<100 { try check(manager.snapshot().isDefault && manager.snapshot().path == defaultURL.path) }
+        try check(backend.counts == start)
+        phase("default-probe-begin")
+        manager.refreshAvailability(); try check(manager.snapshot().available)
+        try probe(manager)
+        phase("default-probe-end")
+        phase("external-selection-begin")
+        try manager.choose(external)
+        phase("external-selection-end")
+        try check(!manager.snapshot().isDefault && manager.snapshot().available && manager.snapshot().path == external.path)
+        let stored = try store.load()
+        for name in ["line\nbreak", "control\u{1F}", "delete\u{7F}"] {
+            try refuses(.invalidGrant) { try manager.choose(root.appendingPathComponent(name, isDirectory: true)) }
+            let unchanged = try store.load(); try check(unchanged == stored && manager.snapshot().path == external.path)
+        }
+        phase("cold-load-begin")
+        let cold = NativeBackupLocationSelection(store: store, backend: backend)
+        let count = backend.counts
+        for _ in 0..<100 { try check(!cold.snapshot().isDefault && cold.snapshot().path == external.path) }
+        try check(backend.counts == count)
+        cold.refreshAvailability(); try check(cold.snapshot().available)
+        try probe(cold)
+        phase("cold-load-end")
+        phase("persistence-failure-begin")
+        store.fail(true)
+        try refuses(.unavailable) { try manager.choose(alternate) }
+        try refuses(.unavailable) { try manager.useDefault() }
+        try check(manager.snapshot().path == external.path && !manager.snapshot().isDefault && manager.snapshot().available)
+        let actualStored = try store.load(); try check(actualStored == stored)
+        store.fail(false)
+        phase("persistence-failure-end")
+        phase("grant-failure-begin")
+        let defaultsBeforeFailures = backend.counts.0
+        backend.set(stale: true)
+        manager.refreshAvailability()
+        try check(!manager.snapshot().available && manager.snapshot().path == external.path && !manager.snapshot().isDefault)
+        try refuses(.staleBookmark) { try probe(manager) }
+        try refuses(.staleBookmark) { try manager.choose(alternate) }
+        let afterStale = try store.load(); try check(afterStale == stored)
+        backend.set(stale: false); backend.set(denied: true)
+        try refuses(.permissionDenied) { try probe(manager) }
+        backend.set(denied: false)
+        let offline = root.appendingPathComponent("offline", isDirectory: true)
+        try FileManager.default.moveItem(at: external, to: offline)
+        manager.refreshAvailability()
+        try check(!manager.snapshot().available && !manager.snapshot().isDefault && manager.snapshot().path == external.path)
+        try refuses(.notFound) { try probe(manager) }
+        try check(backend.counts.0 == defaultsBeforeFailures)
+        try FileManager.default.moveItem(at: offline, to: external)
+        manager.refreshAvailability(); try check(manager.snapshot().available)
+        phase("grant-failure-end")
+        phase("business-and-revocation-begin")
+        // Business errors do not classify a valid directory as offline.
+        do { try manager.withSelectedDirectory { _, _ in throw ProbeError.business } }
+        catch ProbeError.business {} catch { throw ProbeError.failed }
+        try check(manager.snapshot().available)
+        try refuses(.revoked) { try manager.withSelectedDirectory { access, capability in
+            access.revoke(capability)
+        } }
+        try check(!manager.snapshot().available && !manager.snapshot().isDefault && manager.snapshot().path == external.path)
+        manager.refreshAvailability(); try check(manager.snapshot().available)
+        try manager.withSelectedDirectory { _, _ in
+            let beforeProbe = backend.counts
+            manager.refreshAvailability()
+            try check(backend.counts == beforeProbe && manager.snapshot().available)
+            try refuses(.conflict) { try manager.choose(alternate) }
+            try refuses(.conflict) { try manager.useDefault() }
+            try check(manager.snapshot().path == external.path)
+        }
+        phase("business-and-revocation-end")
+        phase("concurrent-resolution-begin")
+        // Resolution/coordination callbacks run without the manager mutex. The
+        // active owner lease also blocks changes before a directory FD exists.
+        let entered = DispatchSemaphore(value: 0), resume = DispatchSemaphore(value: 0), done = DispatchSemaphore(value: 0)
+        let outcome = Outcome(); backend.pause(entered, resume)
+        DispatchQueue.global().async {
+            do { try probe(manager); outcome.success() } catch {}
+            done.signal()
+        }
+        try check(entered.wait(timeout: .now() + 5) == .success)
+        let beforeBusyProbe = backend.counts
+        manager.refreshAvailability()
+        try check(backend.counts == beforeBusyProbe && manager.snapshot().available)
+        try refuses(.conflict) { try manager.useDefault() }
+        try refuses(.conflict) { try manager.choose(alternate) }
+        try check(manager.snapshot().path == external.path)
+        resume.signal(); try check(done.wait(timeout: .now() + 5) == .success && outcome.ok)
+        phase("concurrent-resolution-end")
+        phase("same-directory-setup")
+        // A selected backup can legally be the vault's directory: two distinct
+        // access owners must finish nested coordination without removing fences.
+        let independent = NativeWriteDirectoryAccess(backend: backend)
+        defer { independent.shutdown() }
+        let capability = try independent.openBookmark(DirectoryWriteBookmark.restore(backend.bookmark(forSelected: external)))
+        phase("same-directory-outer-coordinate-begin")
+        try independent.withDirectory(capability) { vault in
+            phase("same-directory-outer-entered")
+            let purpose = vault.coordinationPurposeIdentifier
+            try check(UUID(uuidString: purpose) != nil)
+            try vault.withDescriptor { _ in
+                phase("same-directory-selected-owner-begin")
+                try manager.withSelectedDirectory { access, backup in
+                    phase("same-directory-inner-coordinate-begin")
+                    try access.withDirectory(backup) { lease in
+                        phase("same-directory-inner-entered")
+                        try check(lease.coordinationPurposeIdentifier == purpose)
+                        try lease.withDescriptor { _ in () }
+                    }
+                    phase("same-directory-inner-coordinate-end")
+                }
+                phase("same-directory-selected-owner-end")
+            }
+        }
+        phase("same-directory-outer-coordinate-end")
+        phase("purpose-top-level-isolation-begin")
+        let firstPurpose = try independent.withDirectory(capability) { $0.coordinationPurposeIdentifier }
+        let secondPurpose = try independent.withDirectory(capability) { $0.coordinationPurposeIdentifier }
+        try check(firstPurpose != secondPurpose && UUID(uuidString: secondPurpose) != nil)
+        var throwingPurpose = ""
+        try refuses(.conflict) { try independent.withDirectory(capability) { lease in
+            throwingPurpose = lease.coordinationPurposeIdentifier
+            throw FileAccessFailure.conflict
+        } }
+        let afterThrowing = try independent.withDirectory(capability) { $0.coordinationPurposeIdentifier }
+        try check(afterThrowing != throwingPurpose && afterThrowing != secondPurpose)
+        phase("purpose-top-level-isolation-end")
+        phase("purpose-cross-thread-exclusion-begin")
+        let parallel = NativeWriteDirectoryAccess(backend: backend)
+        defer { parallel.shutdown() }
+        let parallelCapability = try parallel.openBookmark(DirectoryWriteBookmark.restore(backend.bookmark(forSelected: external)))
+        let waiting = DispatchSemaphore(value: 0), completed = DispatchSemaphore(value: 0)
+        let parallelPurpose = PurposeOutcome(); var heldPurpose = ""
+        try independent.withDirectory(capability) { lease in
+            heldPurpose = lease.coordinationPurposeIdentifier
+            DispatchQueue.global().async {
+                waiting.signal()
+                do { try parallel.withDirectory(parallelCapability) { parallelPurpose.capture($0.coordinationPurposeIdentifier) } }
+                catch {}
+                completed.signal()
+            }
+            try check(waiting.wait(timeout: .now() + 5) == .success)
+            try check(completed.wait(timeout: .now() + 0.15) == .timedOut)
+        }
+        try check(completed.wait(timeout: .now() + 5) == .success)
+        try check(parallelPurpose.value != nil && parallelPurpose.value != heldPurpose)
+        phase("purpose-cross-thread-exclusion-end")
+        try check(backend.balanced)
+        phase("return-default-begin")
+        phase("changing-selection-probe-begin")
+        let choosingEntered = DispatchSemaphore(value: 0), choosingResume = DispatchSemaphore(value: 0), choosingDone = DispatchSemaphore(value: 0)
+        let choosingOutcome = Outcome(); backend.pause(choosingEntered, choosingResume)
+        DispatchQueue.global().async {
+            do { try manager.choose(alternate); choosingOutcome.success() } catch {}
+            choosingDone.signal()
+        }
+        try check(choosingEntered.wait(timeout: .now() + 5) == .success)
+        let beforeChangingProbe = backend.counts
+        manager.refreshAvailability()
+        try check(backend.counts == beforeChangingProbe && manager.snapshot().available && manager.snapshot().path == external.path)
+        choosingResume.signal(); try check(choosingDone.wait(timeout: .now() + 5) == .success && choosingOutcome.ok)
+        phase("changing-selection-probe-end")
+        try manager.useDefault(); try check(manager.snapshot().isDefault && manager.snapshot().available)
+        let afterDefault = try store.load(); try check(afterDefault == nil)
+        phase("return-default-end")
+        phase("damaged-record-begin")
+        // A damaged grant cannot silently become the private default. Its
+        // display path is kept even though it is never used as authority.
+        let broken = try PropertyListSerialization.data(fromPropertyList: ["version": 1, "path": external.path, "bookmark": Data("invalid".utf8)], format: .binary, options: 0)
+        try store.save(broken)
+        let damaged = NativeBackupLocationSelection(store: store, backend: backend)
+        try refuses(.invalidGrant) { try probe(damaged) }
+        try check(!damaged.snapshot().isDefault && !damaged.snapshot().available && damaged.snapshot().path == external.path)
+        try store.save(Data("corrupt record".utf8))
+        let unknown = NativeBackupLocationSelection(store: store, backend: backend)
+        try check(!unknown.snapshot().isDefault && !unknown.snapshot().available && unknown.snapshot().path.isEmpty)
+        try refuses(.invalidGrant) { try probe(unknown) }
+        phase("damaged-record-end")
+        phase("user-defaults-persistence-begin")
+        // Persist through a fresh UserDefaults object, in an isolated domain.
+        let suite = "dev.keeplune.synthetic.backup-location.\(UUID())"
+        guard let defaults = UserDefaults(suiteName: suite) else { throw ProbeError.failed }
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let persistent = NativeBackupLocationSelection(store: NativeBackupUserDefaultsStore(defaults), backend: backend)
+        try persistent.choose(external)
+        guard let fresh = UserDefaults(suiteName: suite) else { throw ProbeError.failed }
+        let restored = NativeBackupLocationSelection(store: NativeBackupUserDefaultsStore(fresh), backend: backend)
+        try check(!restored.snapshot().isDefault && restored.snapshot().path == external.path)
+        try probe(restored); try check(restored.snapshot().available && backend.balanced)
+        phase("user-defaults-persistence-end")
+    }
+}

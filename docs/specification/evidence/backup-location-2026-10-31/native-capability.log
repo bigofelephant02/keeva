@@ -1,0 +1,17 @@
+Traceback (most recent call last):
+  File "/Users/taicheng/dev/source/taicheng/keeplune/scripts/verify_backup_location.py", line 55, in <module>
+    main()
+  File "/Users/taicheng/dev/source/taicheng/keeplune/scripts/verify_backup_location.py", line 33, in main
+    result = subprocess.run([str(output)], cwd=ROOT, capture_output=True,
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/taicheng/.local/share/mise/installs/python/3.12.7/lib/python3.12/subprocess.py", line 550, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/taicheng/.local/share/mise/installs/python/3.12.7/lib/python3.12/subprocess.py", line 1209, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/taicheng/.local/share/mise/installs/python/3.12.7/lib/python3.12/subprocess.py", line 2116, in _communicate
+    self._check_timeout(endtime, orig_timeout, stdout, stderr)
+  File "/Users/taicheng/.local/share/mise/installs/python/3.12.7/lib/python3.12/subprocess.py", line 1253, in _check_timeout
+    raise TimeoutExpired(
+subprocess.TimeoutExpired: Command '['/Users/taicheng/dev/source/taicheng/keeplune/target/local-product/backup-location-smoke']' timed out after 60 seconds
