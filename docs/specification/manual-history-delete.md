@@ -17,3 +17,5 @@ Domain增加DeleteHistory；第三方库类型仍仅在适配器内。KDBX适配
 Release25实机备份故障阻断、恢复后单项删除、冷重开2版已执行，但独立全比较发现CustomIconUUID伴随Builtin fallback丢失（0→48）；Canonical不改，失败25不交付，修复后须复做实机及独立比较。详见progress与history-delete-independent-attempt1.log。
 
 Builtin fallback修复已通过275项workspace、21项vendor定向/新增矩阵、两配置Clippy及24种历史互操作回归；Group/Entry/History保留原None/0/23语义。Release26重验尚待执行，正式24不变。
+
+2026-10-31最终：Release26实机单历史删除、备份故障阻断/修复、严格独立比较/重存与XC附件、冷重开2版全部通过；同候选容量独立触发及冷重开0版通过。见history-delete-size-gui-acceptance.md和entry-history-acceptance.md。C-07现关闭，固定顶层27/37完成、10/37未完成；此前段落保留为按时点记录，不是当前失败状态。

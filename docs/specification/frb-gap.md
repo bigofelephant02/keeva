@@ -28,3 +28,5 @@
 - A-05y已迁移7处普通保存，删除CoreBridge save/daily编排，无fallback；Rust统一每日备份、expected revision及原保存事务，Swift只提供ABI2 scope和可选书签更新。真实wire/GUI/独立重开见typed-safe-save-contract.md。高风险修改分类、mutation、另存为和整库恢复仍开放。
 
 - 2026-10-31 A-05z：组织/回收/库元数据/历史恢复/独立附件移除已用五个typed mutation入口，Swift产品mutate与风险分类删除；159项Rust/511项Flutter及Native harness验证，GUI另记。完整条目编辑创建、附件导入、主密码重设/另存/恢复等旧业务入口仍缺，不关闭A-05。见typed-mutations-contract.md。
+
+- 2026-10-31 C-07：手动删除历史也通过typed content DeleteHistory，原始index+revision、Rust强制高风险点/加密候选、安全保存与撤销同原合同；无Swift产品修改分支。Release26实机与独立完整比较通过，C-07关闭；历史读取/字段值等其余旧业务接口和A-05全量迁移仍开放。

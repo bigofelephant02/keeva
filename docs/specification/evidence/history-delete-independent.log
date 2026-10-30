@@ -1,0 +1,6 @@
+compare-delete-history
+PASS: independent synthetic KeePass engine operation
+resave-delete-history
+PASS: independent synthetic KeePass engine operation
+compare-delete-history resaved
+PASS: independent synthetic KeePass engine operation

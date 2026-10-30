@@ -2,9 +2,9 @@
 
 核对日期：2026-10-30。只读复核基于 HEAD `c77c434` 及当时共享工作树中的详情 FRB、回收站产品改动；这些未提交改动不能视为已交付。函数名是定位依据，行号会随并行集成变化。本轮未运行 Cargo、Flutter 或 GUI，也未更改 TASKS/progress。
 
-## 接续时先读：Release24之后的现状
+## 接续时先读：Release26之后的现状
 
-本文件下方保留最初审计的定位证据，不能将已修复的问题重复当作未实施。当前权威清单为TASKS.md，固定 **26/37完成、11项未完成**；正式应用已更新Release24，见current-application-installation.json。
+本文件下方保留最初审计的定位证据，不能将已修复的问题重复当作未实施。当前权威清单为TASKS.md，固定 **27/37完成、10项未完成**；正式应用已更新Release26，见current-application-installation.json。
 
 | 已处理的初始发现 | 当前证据 | 仍未完成的边界 |
 | --- | --- | --- |
@@ -126,3 +126,5 @@ UI-03、UNDO-01在 §15标P1；它们不是“P0表没列就可以忽略”的�
 SPEC仍明确不做Key File/复合凭据，未找到后续批准。macOS解锁/新建已隐藏此入口，但当前库设置的“修改主密码或密钥文件…”及CredentialsDialog仍暴露复合/仅密钥模式，非macOS也残留控件。F-03/B-07后续须收敛产品UI和MethodChannel参数为主密码重设；不得只隐藏控件仍允许产品命令创建key模式。保留Rust/Native内部兼容及四凭据回归，不删除现有库/密钥/恢复数据；既有认证失败不能臆断一定需要密钥。此为原规格遗漏，不新增顶层任务。
 
 2026-10-31补充：Release24已交付typed generic mutations及Rust高风险分类，Swift产品mutate删除；实际metadata改名保存/权威标题/冷重开与独立完整比较通过。其余修改GUI/故障、完整条目/凭据/另存/恢复接口仍缺；下一轮按未完成顶层的实际缺口推进，不能反复迁移已删除的Swift分支。见typed-mutations-contract.md与typed-mutations-metadata-interop.md。
+
+2026-10-31最终补充：C-07现已关闭，新增单历史删除、容量独立触发及XC-created输入真实保存/冷重开和严格完整比较，修复独立引擎发现的CustomUUID/Builtin fallback丢失。25失败不交付，26已安装；具体见entry-history-acceptance.md与history-delete-size-gui-acceptance.md。不要把本文件历史审计中的C-07旧缺项继续当当前待办。下轮优先D-05持久化结构撤销，以及其余9个实际顶层缺口；分母仍37。

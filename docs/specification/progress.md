@@ -5,6 +5,17 @@
 
 
 
+## 2026-10-31：正式应用更新至Release26
+
+- 正式24与隔离26均已正常退出，精确进程核对无运行后，验证26身份/严格签名及与实机receipt一致的主程序/Framework hash，覆盖~/Applications/Keeplune.app。旧24、隔离26及构建26注销移入废纸篓；失败25此前已退役且从未安装，库/密钥/数据容器保留。
+- 交付单历史版本删除、Rust强制保护点以及CustomIconUUID伴随Builtin fallback保真修复，来源7550227，hash见current-application-installation.json。仅合成库实际验证，无真实库读取。GitHub仍private，全部V1/发布门槛尚未完成。C-07已按证据关闭，固定 **27/37完成、10/37未完成**。
+
+## 2026-10-31：C-07条目与历史有限闭环验收通过
+
+- Release26同一冻结来源7550227在两份真正XC创建的合成库执行：手动删除原index0、历史3→2；数量保持-1不限、仅容量改1字节，历史3→0。真实备份目录故障时未删除且原密文不变，恢复后一次确认保存；两次高风险点分别等于操作前完整密文。冷启动分别仍2/0。
+- 两份产物均经独立KeePass完整Canonical、独立重存再比较通过（无normalizer放宽），XC核对历史顺序/数量、count=-1/size=1与各3份当前附件原始字节。CustomIconUUID伴随Builtin fallback保持，25失败证据保留。ENTRY有限实机观察默认遮蔽、显式显示/复制反馈、锁定撤销；未读clipboard物理字节，修改草稿取消/失败保留复用适用既有GUI及未改协调器525回归，不冒称本轮均重做。
+- 独立agent复核与root逐receipt/截图hash/候选身份检查通过；entry-history-acceptance.md明确旧证据复用与本轮范围。C-07关闭，固定顶层 **27/37完成、10/37未完成**。D-05及全部其余未完项不变，全G/VoiceOver/F2/发布门槛仍开放。当前正式仍24，26安装另记。
+
 ## 2026-10-31：CustomIconUUID与Builtin fallback共同保留修复
 
 - vendor为Group/Entry保留可选custom_icon_fallback，parse/serialize同时带回原IconID；历史克隆、icon设置/移除、merge和资源charge同步，不对原先缺省值创造默认值。修复实际XC输入custom分组0→KeePass默认48的有损路径，独立比较器不改。

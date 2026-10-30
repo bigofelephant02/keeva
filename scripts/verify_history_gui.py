@@ -176,9 +176,12 @@ def verify(case):
         snapshots.append({"file": name, "sha256": digest(path), "keepass_full_canonical": True,
                           "xc_history_counts": "passed", "xc_current_attachment_exports": count,
                           "xc_current_attachment_bytes_against_original": "passed"})
+    # Root may add cold-GUI evidence while independent tools run. Merge the
+    # latest receipt instead of replacing it with the pre-verification snapshot.
+    state = json.loads((work / "state.json").read_text())
     state.update({"gui_action_performed": True, "independent_comparison": "passed", "snapshots": snapshots,
                   "input_unchanged": digest(work / "input.kdbx") == state["input_sha256"],
-                  "normalizer_changed": False, "physical_orphan_pool_gc": "Rust tests; Canonical proves surviving reference bytes"})
+                  "normalizer_changed": False, "product_output_canonical_against_actual_xc_input": "passed", "physical_orphan_pool_gc": "Rust tests; Canonical proves surviving reference bytes"})
     (work / "state.json").write_text(json.dumps(state, indent=2) + "\n")
     return state
 

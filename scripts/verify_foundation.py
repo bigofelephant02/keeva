@@ -60,6 +60,8 @@ def main() -> None:
         run("cargo", "test", "-p", "vault_native", "--features", "acceptance-storage-probe", "--locked")
     run("cargo", "test", "--manifest-path", "vendor/keepass/Cargo.toml",
         "--target-dir", "target/vendor-tests", "--lib", "keeplune", "--features", "save_kdbx4", "--locked")
+    run("cargo", "test", "--manifest-path", "vendor/keepass/Cargo.toml",
+        "--target-dir", "target/vendor-tests", "--lib", "custom_icon_fallback", "--features", "save_kdbx4", "--locked")
     run("cargo", "clippy", "--workspace", "--all-targets", "--all-features", "--locked", "--", "-D", "warnings")
     run("cargo", "build", "-p", "vault_native", "--release", "--locked")
     if platform.system() != "Darwin":
