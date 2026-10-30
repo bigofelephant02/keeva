@@ -26,3 +26,5 @@
 - A-05v已将Inspector字段元信息和批量标签计数迁至query_entry_detail；保留字段名/保护位/空值、标签、分组、图标及revision，删除Swift产品detail路由。真实wire/合并工作树验证见frb-entry-detail-evidence.json。当时保存/恢复/备份编排尚未迁移；普通save现由A-05y完成，其余业务仍不可宣称Swift已完全收敛。
 
 - A-05y已迁移7处普通保存，删除CoreBridge save/daily编排，无fallback；Rust统一每日备份、expected revision及原保存事务，Swift只提供ABI2 scope和可选书签更新。真实wire/GUI/独立重开见typed-safe-save-contract.md。高风险修改分类、mutation、另存为和整库恢复仍开放。
+
+- 2026-10-31 A-05z：组织/回收/库元数据/历史恢复/独立附件移除已用五个typed mutation入口，Swift产品mutate与风险分类删除；159项Rust/511项Flutter及Native harness验证，GUI另记。完整条目编辑创建、附件导入、主密码重设/另存/恢复等旧业务入口仍缺，不关闭A-05。见typed-mutations-contract.md。

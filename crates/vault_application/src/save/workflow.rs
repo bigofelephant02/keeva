@@ -333,6 +333,38 @@ impl CoreHost {
             | vault_domain::VaultMutation::RemoveAttachment { revision, .. } => Some(*revision),
             _ => None,
         };
+        self.mutate_recoverable_expected(token, id, mutation, source, store, expected)
+    }
+    #[cfg(feature = "local-write")]
+    #[allow(clippy::too_many_arguments)]
+    pub fn mutate_recoverable_revision(
+        &self,
+        token: SessionToken,
+        id: u64,
+        mutation: vault_domain::VaultMutation<'_>,
+        source: RecoveryId,
+        store: &dyn RecoveryStore,
+        expected_revision: u64,
+    ) -> Result<SavePlan, CoreError> {
+        self.mutate_recoverable_expected(
+            token,
+            id,
+            mutation,
+            source,
+            store,
+            Some(expected_revision),
+        )
+    }
+    #[cfg(feature = "local-write")]
+    fn mutate_recoverable_expected(
+        &self,
+        token: SessionToken,
+        id: u64,
+        mutation: vault_domain::VaultMutation<'_>,
+        source: RecoveryId,
+        store: &dyn RecoveryStore,
+        expected: Option<u64>,
+    ) -> Result<SavePlan, CoreError> {
         self.prepare_using_revision(
             token,
             id,
@@ -560,6 +592,11 @@ impl CoreHost {
         Ok(plan)
     }
     pub fn save_cancel_prepared(&self, ticket: SaveTicket) -> Result<(), CoreError> {
+        self.save_cancel_prepared_status(ticket).map(|_| ())
+    }
+    /// Return this exact accepted candidate's state while releasing its prepared
+    /// reservation; a subsequent command cannot substitute a different revision.
+    pub fn save_cancel_prepared_status(&self, ticket: SaveTicket) -> Result<SaveStatus, CoreError> {
         let mut state = self.state()?;
         attempt(&state, ticket)?;
         let binding = state
@@ -573,7 +610,8 @@ impl CoreHost {
         binding.phase = SavePhase::Dirty;
         binding.attempt = None;
         state.saves.attempts.remove(&ticket.attempt);
-        state.changed()
+        state.changed()?;
+        state.saves.status(ticket.binding)
     }
     pub fn save_begin(&self, ticket: SaveTicket) -> Result<(), CoreError> {
         let mut state = self.state()?;

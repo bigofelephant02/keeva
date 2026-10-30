@@ -247,6 +247,154 @@ class SyntheticRustApi implements RustLibApi {
     );
   }
 
+  // Test-only compatibility with synthetic model counters; product never sends
+  // generic mutation JSON across MethodChannel.
+  Future<frb.BridgeSaveState> _mutate(
+    frb.BridgeSafeSaveRequest request,
+    BigInt revision,
+    Map<String, dynamic> mutation,
+  ) async {
+    if (request.hostHandle != BigInt.from(2) ||
+        request.writer != BigInt.from(17) ||
+        request.sessionHandle != BigInt.one ||
+        request.epoch != BigInt.one ||
+        request.registration != BigInt.from(23))
+      throw frb.BridgeSaveError.invalidArgument;
+    Map<String, dynamic>? raw;
+    try {
+      raw = await coreChannel.invokeMapMethod<String, dynamic>('mutate', {
+        'host': request.hostHandle.toInt(),
+        'handle': request.sessionHandle.toInt(),
+        'epoch': request.epoch.toInt(),
+        'mutation': jsonEncode(
+          mutation['kind'] == 'batch' &&
+                  (mutation['operations'] as List).length == 1
+              ? (mutation['operations'] as List).single
+              : mutation,
+        ),
+      });
+    } on PlatformException catch (error) {
+      throw switch (error.code) {
+        'core_1' => frb.BridgeSaveError.invalidArgument,
+        'core_2' => frb.BridgeSaveError.invalidHandle,
+        'core_3' => frb.BridgeSaveError.locked,
+        'core_4' => frb.BridgeSaveError.staleEpoch,
+        'core_10' => frb.BridgeSaveError.conflict,
+        'core_11' => frb.BridgeSaveError.notFound,
+        'backup' => frb.BridgeSaveError.backupFailed,
+        'storage' || 'core_13' => frb.BridgeSaveError.storageUnavailable,
+        _ => frb.BridgeSaveError.internal,
+      };
+    }
+    return frb.BridgeSaveState(
+      epoch: request.epoch,
+      revision: revision + BigInt.one,
+      savedRevision: BigInt.zero,
+      phase: raw?['dirty'] == true
+          ? frb.BridgeSavePhase.dirty
+          : frb.BridgeSavePhase.uncertain,
+    );
+  }
+
+  @override
+  Future<frb.BridgeSaveState> crateApiMutateEntries({
+    required frb.BridgeSafeSaveRequest request,
+    required BigInt expectedRevision,
+    required List<frb.BridgeEntryMutation> operations,
+    required frb.BridgeSafeSavePolicy policy,
+  }) => _mutate(request, expectedRevision, {
+    'kind': 'batch',
+    'operations': [
+      for (final entry in operations)
+        {
+          'kind': switch (entry.kind) {
+            frb.BridgeEntryMutationKind.copy => 'copy_entry',
+            frb.BridgeEntryMutationKind.move => 'move_entry',
+            frb.BridgeEntryMutationKind.addTags => 'add_tags',
+            frb.BridgeEntryMutationKind.removeTags => 'remove_tags',
+            frb.BridgeEntryMutationKind.trash => 'trash_entry',
+            frb.BridgeEntryMutationKind.restore => 'restore_entry',
+            frb.BridgeEntryMutationKind.delete => 'delete_entry',
+          },
+          'id': entry.id,
+          if (entry.targetGroup != null) 'group': entry.targetGroup,
+          if ([
+            frb.BridgeEntryMutationKind.addTags,
+            frb.BridgeEntryMutationKind.removeTags,
+          ].contains(entry.kind))
+            'tags': entry.tags,
+        },
+    ],
+  });
+
+  @override
+  Future<frb.BridgeSaveState> crateApiMutateGroup({
+    required frb.BridgeSafeSaveRequest request,
+    required BigInt expectedRevision,
+    required frb.BridgeGroupMutation mutation,
+    required frb.BridgeSafeSavePolicy policy,
+  }) => _mutate(request, expectedRevision, {
+    'kind': switch (mutation.kind) {
+      frb.BridgeGroupMutationKind.create => 'create_group',
+      frb.BridgeGroupMutationKind.rename => 'rename_group',
+      frb.BridgeGroupMutationKind.move => 'move_group',
+      frb.BridgeGroupMutationKind.trash => 'trash_group',
+      frb.BridgeGroupMutationKind.restore => 'restore_group',
+      frb.BridgeGroupMutationKind.delete => 'delete_group',
+    },
+    if (mutation.id != null) 'id': mutation.id,
+    if (mutation.parent != null ||
+        mutation.kind == frb.BridgeGroupMutationKind.create)
+      'parent': mutation.parent,
+    if (mutation.name != null) 'name': mutation.name,
+    if (mutation.tags != null) 'tags': mutation.tags,
+  });
+
+  @override
+  Future<frb.BridgeSaveState> crateApiMutateMetadata({
+    required frb.BridgeSafeSaveRequest request,
+    required BigInt expectedRevision,
+    required frb.BridgeVaultMetadataMutation mutation,
+    required frb.BridgeSafeSavePolicy policy,
+  }) => _mutate(request, expectedRevision, {
+    'kind': 'edit_metadata',
+    'revision': expectedRevision.toInt(),
+    if (mutation.name != null) 'name': mutation.name,
+    if (mutation.historyMaxItems != null)
+      'history_max_items': mutation.historyMaxItems,
+    if (mutation.historyMaxSize != null)
+      'history_max_size': mutation.historyMaxSize,
+    if (mutation.recycleBinEnabled != null)
+      'recycle_bin_enabled': mutation.recycleBinEnabled,
+    if (mutation.confirmHistoryPruning) 'confirm_history_pruning': true,
+  });
+
+  @override
+  Future<frb.BridgeSaveState> crateApiMutateEntryContent({
+    required frb.BridgeSafeSaveRequest request,
+    required BigInt expectedRevision,
+    required frb.BridgeEntryContentMutation mutation,
+    required frb.BridgeSafeSavePolicy policy,
+  }) => _mutate(request, expectedRevision, {
+    'kind': switch (mutation.kind) {
+      frb.BridgeEntryContentMutationKind.restoreHistory => 'restore_history',
+      frb.BridgeEntryContentMutationKind.removeAttachment =>
+        'remove_attachment',
+      frb.BridgeEntryContentMutationKind.removeField => 'remove_field',
+    },
+    'id': mutation.id,
+    'revision': expectedRevision.toInt(),
+    if (mutation.index != null) 'index': mutation.index!.toInt(),
+    if (mutation.name != null) 'name': mutation.name,
+  });
+
+  @override
+  Future<frb.BridgeSaveState> crateApiEmptyRecycleBin({
+    required frb.BridgeSafeSaveRequest request,
+    required BigInt expectedRevision,
+    required frb.BridgeSafeSavePolicy policy,
+  }) => _mutate(request, expectedRevision, {'kind': 'empty_recycle_bin'});
+
   @override
   Future<frb.BridgeSaveState> crateApiSafeSave({
     required frb.BridgeSafeSaveRequest request,

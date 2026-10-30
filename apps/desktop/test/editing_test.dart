@@ -2064,34 +2064,31 @@ void main() {
   );
 
   TestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets(
-    'entry move applies through durable mutation and remains unsaved',
-    (tester) async {
-      final core = SyntheticCore();
-      core.groupItems.add({
-        'id': 'destination',
-        'parent': 'root',
-        'name': 'Synthetic destination',
-        'depth': 1,
-        'entries': 0,
-      });
-      await prepare(tester, core);
-      await tester.tap(find.byTooltip('移动条目'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('move-target-destination')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('apply-move')));
-      await tester.pumpAndSettle();
-      expect(core.lastMutation, {
-        'kind': 'move_entry',
-        'id': 'synthetic-id',
-        'group': 'destination',
-      });
-      expect(core.dirty, isTrue);
-      expect(core.saves, 0);
-      expect(find.text('移动条目'), findsNothing);
-    },
-  );
+  testWidgets('entry move confirms one durable save', (tester) async {
+    final core = SyntheticCore();
+    core.groupItems.add({
+      'id': 'destination',
+      'parent': 'root',
+      'name': 'Synthetic destination',
+      'depth': 1,
+      'entries': 0,
+    });
+    await prepare(tester, core);
+    await tester.tap(find.byTooltip('移动条目'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('move-target-destination')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('apply-move')));
+    await tester.pumpAndSettle();
+    expect(core.lastMutation, {
+      'kind': 'move_entry',
+      'id': 'synthetic-id',
+      'group': 'destination',
+    });
+    expect(core.dirty, isFalse);
+    expect(core.saves, 1);
+    expect(find.text('移动条目'), findsNothing);
+  });
   testWidgets('failed move keeps its selected destination and permits retry', (
     tester,
   ) async {
@@ -2103,12 +2100,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('apply-move')));
     await tester.pumpAndSettle();
-    expect(find.text('无法保留新内容，请重试'), findsOneWidget);
+    expect(find.text('无法移动，请重试'), findsOneWidget);
     core.failMutation = false;
     await tester.tap(find.byKey(const Key('apply-move')));
     await tester.pumpAndSettle();
     expect(core.mutations, 2);
-    expect(core.dirty, isTrue);
+    expect(core.dirty, isFalse);
   });
   testWidgets('lock dismisses the movement chooser and rejects a late result', (
     tester,
@@ -2191,7 +2188,7 @@ void main() {
       'group': 'target',
     });
     expect(core.mutations, 1);
-    expect(core.saves, 0);
+    expect(core.saves, 1);
   });
   testWidgets('group movement excludes itself descendants and current parent', (
     tester,
@@ -2261,7 +2258,7 @@ void main() {
       'id': 'moving',
       'parent': 'target',
     });
-    expect(core.saves, 0);
+    expect(core.saves, 1);
   });
   testWidgets(
     'trash and restore require confirmation and each safely save once',
@@ -2337,7 +2334,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('confirm-recycle')));
     await tester.pumpAndSettle();
-    expect(find.text('无法保留新内容，请重试'), findsOneWidget);
+    expect(find.text('无法保留修改，请检查空间与权限后重试'), findsOneWidget);
     core.failMutation = false;
     await tester.tap(find.byKey(const Key('confirm-recycle')));
     await tester.pumpAndSettle();
@@ -2939,7 +2936,7 @@ void main() {
       expect(core.dirty, isFalse);
     },
   );
-  testWidgets('add and confirmed remove are manual-save changes with history', (
+  testWidgets('add and confirmed remove each save once with history', (
     tester,
   ) async {
     final core = SyntheticCore();
@@ -2950,7 +2947,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('added.bin'), findsOneWidget);
     expect(core.authorized, isTrue);
-    expect(core.dirty, isTrue);
+    expect(core.dirty, isFalse);
     await tester.tap(find.byTooltip('删除附件').last);
     await tester.pumpAndSettle();
     expect(core.mutations, 0);
@@ -2959,7 +2956,7 @@ void main() {
     expect(core.lastMutation?['kind'], 'remove_attachment');
     expect(core.attachmentItems.length, 1);
     expect(core.historyTotal, 4);
-    expect(core.saves, 0);
+    expect(core.saves, 2);
   });
   testWidgets(
     'failed attachment removal retains confirmation and permits retry',
@@ -2972,7 +2969,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('确认删除'));
       await tester.pumpAndSettle();
-      expect(find.text('无法保留新内容，请重试'), findsOneWidget);
+      expect(find.text('无法保留修改，请检查空间与权限后重试'), findsOneWidget);
       expect(core.attachmentItems.length, 1);
       core.failMutation = false;
       await tester.tap(find.text('确认删除'));
@@ -5027,7 +5024,7 @@ void main() {
       );
       await tester.tap(find.byKey(const Key('apply-create')));
       await tester.pumpAndSettle();
-      expect(find.text('无法保留新内容，请重试'), findsOneWidget);
+      expect(find.text('无法保留修改，请检查空间与权限后重试'), findsOneWidget);
       expect(
         tester
             .widget<TextField>(find.byKey(const Key('new-name')))
@@ -5056,7 +5053,7 @@ void main() {
     await tester.pump();
     core.mutationCompletion!.complete(null);
     await tester.pumpAndSettle();
-    expect(find.text('尚未确认修改，请重试'), findsOneWidget);
+    expect(find.text('无法确认修改结果，请重新打开密码库核对'), findsOneWidget);
     expect(core.saves, 0);
     expect(
       tester.widget<TextField>(find.byKey(const Key('new-name'))).enabled,
@@ -5489,7 +5486,7 @@ void main() {
       ),
       isTrue,
     );
-    expect(core.saves, 0);
+    expect(core.saves, 1);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

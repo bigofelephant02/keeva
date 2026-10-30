@@ -112,9 +112,8 @@ private func groups(_ host: UInt64, _ token: KlSessionToken) throws -> [[String:
                 let kind = disabledScenario == "entry" ? "delete_entry" : "delete_group"
                 let id = disabledScenario == "entry" ? entryID : groupID
                 let command = try JSONSerialization.data(withJSONObject: ["kind": kind, "id": id])
-                // The platform UI completes the real snapshot. This headless
-                // semantic probe verifies the same shared risk classification.
-                try check(NativeMutationRisk.requiresSnapshot(command))
+                // This legacy C ABI probe verifies disabled-policy preservation.
+                // Typed mutation snapshot admission is verified by Rust tests.
                 try binding.mutate(command)
                 try check(try Data(contentsOf: vault) == disabled)
                 try save(2)

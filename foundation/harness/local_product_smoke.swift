@@ -666,19 +666,6 @@ struct LocalProductSmoke {
     static func main() {
         do {
             try check(kl_abi_version() == 10 && kl_local_abi_version() == 1)
-            for json in [
-                #"{"kind":"edit_metadata","history_max_items":0}"#,
-                #"{"kind":"edit_metadata","history_max_size":-1}"#,
-                #"{"kind":"edit_metadata","history_max_items":100}"#,
-                #"{"kind":"delete_entry"}"#,
-                #"{"kind":"batch","operations":[{"kind":"edit_metadata","history_max_size":0}]}"#
-            ] { try check(NativeMutationRisk.requiresSnapshot(Data(json.utf8))) }
-            for json in [
-                #"{"kind":"edit_metadata","name":"synthetic"}"#,
-                #"{"kind":"edit_metadata","history_max_items":null,"history_max_size":null}"#,
-                #"{"kind":"restore_entry"}"#
-            ] { try check(!NativeMutationRisk.requiresSnapshot(Data(json.utf8))) }
-
             if CommandLine.arguments.count == 4 && CommandLine.arguments[1] == "interop" {
                 let modes = ["password":0,"combo":1,"keyfile":2,"empty-combo":3]
                 guard let mode = modes[CommandLine.arguments[3]] else { throw Failed.invariant(#line) }

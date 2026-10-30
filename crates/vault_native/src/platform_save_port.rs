@@ -1,6 +1,12 @@
 //! Owned synchronous platform capability, not a save command or business policy.
 use super::*;
 use std::sync::atomic::AtomicUsize;
+#[path = "local/typed_mutations.rs"]
+mod typed_mutations;
+pub(crate) use typed_mutations::{
+    empty_recycle_bin_typed, mutate_entries_typed, mutate_entry_content_typed, mutate_group_typed,
+    mutate_metadata_typed,
+};
 
 type ScopeAction =
     unsafe extern "C" fn(*mut c_void, KlLocalScope, KlLocalScope, KlLocalScope) -> u32;
@@ -746,6 +752,9 @@ mod tests {
         };
         use std::{fs::File, os::fd::AsRawFd, sync::atomic::AtomicBool};
         use vault_application::{StagedEdit, VaultCodec, VaultDocument};
+        thread_local! {
+            static AFTER_ACTION: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = const { std::cell::RefCell::new(None) };
+        }
         struct Codec;
         struct Model {
             version: u32,
@@ -850,6 +859,11 @@ mod tests {
                 }
             };
             let code = unsafe { action(context, lease(&p.vault), lease(&p.recovery), backup) };
+            if code == 0 {
+                if let Some(inject) = AFTER_ACTION.with(|hook| hook.borrow_mut().take()) {
+                    inject();
+                }
+            }
             if p.duplicate.load(Ordering::SeqCst) {
                 let _ = unsafe { action(context, lease(&p.vault), lease(&p.recovery), backup) };
             }
@@ -998,6 +1012,290 @@ mod tests {
                 if let Ok(host) = hosts().remove(self.request.host_handle) {
                     host.shutdown();
                 }
+            }
+        }
+
+        fn request(f: &Fixture) -> BridgeSafeSaveRequest {
+            BridgeSafeSaveRequest {
+                host_handle: f.request.host_handle,
+                writer: f.request.writer,
+                session_handle: f.request.session_handle,
+                epoch: f.request.epoch,
+                registration: f.request.registration,
+            }
+        }
+        fn policy() -> BridgeSafeSavePolicy {
+            BridgeSafeSavePolicy {
+                automatic_enabled: false,
+                retention_limit: 5,
+            }
+        }
+        fn entry(
+            kind: crate::api::BridgeEntryMutationKind,
+            id: &str,
+        ) -> crate::api::BridgeEntryMutation {
+            crate::api::BridgeEntryMutation {
+                kind,
+                id: id.into(),
+                target_group: None,
+                tags: vec![],
+            }
+        }
+        #[test]
+        fn destructive_typed_mutation_requires_clean_state_and_preserves_dirty_candidate() {
+            let _gate = crate::ABI_TEST_GATE
+                .lock()
+                .unwrap_or_else(|p| p.into_inner());
+            let f = Fixture::new();
+            let c = context(f.request.host_handle, f.request.writer).unwrap();
+            let before = c.host.save_status(c.binding).unwrap();
+            f.provider.mask.store(0, Ordering::SeqCst);
+            assert!(matches!(
+                crate::api::mutate_entries(
+                    request(&f),
+                    before.revision,
+                    vec![entry(crate::api::BridgeEntryMutationKind::Delete, "one")],
+                    policy()
+                ),
+                Err(BridgeSaveError::Conflict)
+            ));
+            assert_eq!(f.provider.mask.load(Ordering::SeqCst), 0);
+            assert_eq!(c.host.save_status(c.binding).unwrap(), before);
+            assert_eq!(f.original(), b"old encrypted synthetic");
+            assert!(f.backups().is_empty());
+            assert_eq!(f.save(false).unwrap().phase, BridgeSavePhase::Clean);
+        }
+        #[test]
+        fn typed_permanent_delete_forces_snapshot_with_daily_off_before_durable_acceptance() {
+            let _gate = crate::ABI_TEST_GATE
+                .lock()
+                .unwrap_or_else(|p| p.into_inner());
+            let f = Fixture::new();
+            let before = f.save(false).unwrap();
+            let accepted = crate::api::mutate_entries(
+                request(&f),
+                before.revision,
+                vec![entry(crate::api::BridgeEntryMutationKind::Delete, "one")],
+                policy(),
+            )
+            .unwrap();
+            assert_eq!(accepted.phase, BridgeSavePhase::Dirty);
+            assert_eq!(accepted.revision, before.revision + 1);
+            assert_eq!(accepted.saved_revision, before.saved_revision);
+            assert_eq!(f.provider.mask.load(Ordering::SeqCst), 7);
+            let backups = f.backups();
+            assert_eq!(backups.len(), 1);
+            assert_eq!(
+                std::fs::read(&backups[0]).unwrap(),
+                b"new encrypted synthetic"
+            );
+            assert_eq!(f.original(), b"new encrypted synthetic");
+            f.save(false).unwrap();
+            assert_eq!(f.original(), b"second encrypted synthetic");
+        }
+        #[test]
+        fn mandatory_backup_failure_never_accepts_mutation() {
+            let _gate = crate::ABI_TEST_GATE
+                .lock()
+                .unwrap_or_else(|p| p.into_inner());
+            let f = Fixture::new();
+            let clean = f.save(false).unwrap();
+            f.provider.backup_fail.store(true, Ordering::SeqCst);
+            assert!(matches!(
+                crate::api::empty_recycle_bin(request(&f), clean.revision, policy()),
+                Err(BridgeSaveError::BackupFailed)
+            ));
+            let c = context(f.request.host_handle, f.request.writer).unwrap();
+            let after = c.host.save_status(c.binding).unwrap();
+            assert_eq!(after.phase, SavePhase::Clean);
+            assert_eq!(after.revision, clean.revision);
+            assert_eq!(f.original(), b"new encrypted synthetic");
+            assert!(f.backups().is_empty());
+        }
+        #[test]
+        fn ordinary_typed_batch_does_not_acquire_backup_and_advances_once() {
+            let _gate = crate::ABI_TEST_GATE
+                .lock()
+                .unwrap_or_else(|p| p.into_inner());
+            let f = Fixture::new();
+            let c = context(f.request.host_handle, f.request.writer).unwrap();
+            let before = c.host.save_status(c.binding).unwrap();
+            f.provider.backup_fail.store(true, Ordering::SeqCst);
+            let accepted = crate::api::mutate_entries(
+                request(&f),
+                before.revision,
+                vec![
+                    entry(crate::api::BridgeEntryMutationKind::Copy, "one"),
+                    entry(crate::api::BridgeEntryMutationKind::Copy, "two"),
+                ],
+                policy(),
+            )
+            .unwrap();
+            assert_eq!(accepted.revision, before.revision + 1);
+            assert_eq!(accepted.phase, BridgeSavePhase::Dirty);
+            assert_eq!(f.provider.mask.load(Ordering::SeqCst), 3);
+            assert_eq!(f.original(), b"old encrypted synthetic");
+            assert!(f.backups().is_empty());
+        }
+        #[test]
+        fn batch_trash_and_history_limits_force_snapshots_even_with_daily_off() {
+            let _gate = crate::ABI_TEST_GATE
+                .lock()
+                .unwrap_or_else(|p| p.into_inner());
+            for metadata in [false, true] {
+                let f = Fixture::new();
+                let clean = f.save(false).unwrap();
+                let accepted = if metadata {
+                    crate::api::mutate_metadata(
+                        request(&f),
+                        clean.revision,
+                        crate::api::BridgeVaultMetadataMutation {
+                            name: None,
+                            history_max_items: Some(10),
+                            history_max_size: None,
+                            recycle_bin_enabled: None,
+                            confirm_history_pruning: true,
+                        },
+                        policy(),
+                    )
+                } else {
+                    crate::api::mutate_entries(
+                        request(&f),
+                        clean.revision,
+                        vec![
+                            entry(crate::api::BridgeEntryMutationKind::Trash, "one"),
+                            entry(crate::api::BridgeEntryMutationKind::Trash, "two"),
+                        ],
+                        policy(),
+                    )
+                }
+                .unwrap();
+                assert_eq!(accepted.phase, BridgeSavePhase::Dirty);
+                assert_eq!(f.provider.mask.load(Ordering::SeqCst), 7);
+                assert_eq!(f.backups().len(), 1);
+            }
+        }
+        #[test]
+        fn accepted_reply_cannot_be_substituted_by_a_later_mutation() {
+            let _gate = crate::ABI_TEST_GATE
+                .lock()
+                .unwrap_or_else(|p| p.into_inner());
+            let f = Fixture::new();
+            let c = context(f.request.host_handle, f.request.writer).unwrap();
+            let expected = c.host.save_status(c.binding).unwrap().revision;
+            let current = c.clone();
+            let provider = f.provider.clone();
+            AFTER_ACTION.with(|hook| {
+                *hook.borrow_mut() = Some(Box::new(move || {
+                    unsafe {
+                        mutate_command(
+                            &current,
+                            lease(&provider.recovery),
+                            vault_domain::VaultMutation::EmptyRecycleBin,
+                        )
+                    }
+                    .unwrap();
+                }))
+            });
+            let accepted = crate::api::mutate_entries(
+                request(&f),
+                expected,
+                vec![entry(crate::api::BridgeEntryMutationKind::Copy, "one")],
+                policy(),
+            )
+            .unwrap();
+            assert_eq!(accepted.revision, expected + 1);
+            assert_eq!(accepted.phase, BridgeSavePhase::Dirty);
+            assert_eq!(
+                c.host.save_status(c.binding).unwrap().revision,
+                expected + 2
+            );
+            assert_eq!(f.original(), b"old encrypted synthetic");
+        }
+        #[test]
+        fn snapshot_to_mutation_admission_cannot_consume_newer_candidate() {
+            let _gate = crate::ABI_TEST_GATE
+                .lock()
+                .unwrap_or_else(|p| p.into_inner());
+            let f = Fixture::new();
+            let clean = f.save(false).unwrap();
+            let c = context(f.request.host_handle, f.request.writer).unwrap();
+            let current = c.clone();
+            let provider = f.provider.clone();
+            BEFORE_PREPARE.with(|hook| {
+                *hook.borrow_mut() = Some(Box::new(move || {
+                    unsafe {
+                        mutate_command(
+                            &current,
+                            lease(&provider.recovery),
+                            vault_domain::VaultMutation::EmptyRecycleBin,
+                        )
+                    }
+                    .unwrap();
+                }))
+            });
+            assert!(matches!(
+                crate::api::empty_recycle_bin(request(&f), clean.revision, policy()),
+                Err(BridgeSaveError::Conflict)
+            ));
+            let after = c.host.save_status(c.binding).unwrap();
+            assert_eq!(after.phase, SavePhase::Dirty);
+            assert_eq!(after.revision, clean.revision + 1);
+            assert_eq!(f.backups().len(), 1);
+            assert_eq!(f.original(), b"new encrypted synthetic");
+            let (fd, fence) = unsafe { scope(lease(&f.provider.recovery)) }.unwrap();
+            let blob = c.recovery.bind(fd, &fence).unwrap().read().unwrap();
+            assert_eq!(blob.revision(), after.revision);
+            assert_eq!(blob.encrypted(), b"second encrypted synthetic");
+        }
+        #[test]
+        fn stale_epoch_closed_writer_and_wrong_revision_never_accept_typed_mutation() {
+            let _gate = crate::ABI_TEST_GATE
+                .lock()
+                .unwrap_or_else(|p| p.into_inner());
+            for action in ["epoch", "close", "revision", "grant", "lock", "shutdown"] {
+                let f = Fixture::new();
+                let c = context(f.request.host_handle, f.request.writer).unwrap();
+                let before = c.host.save_status(c.binding).unwrap();
+                let mut identity = request(&f);
+                let revision = if action == "revision" {
+                    before.revision + 1
+                } else {
+                    before.revision
+                };
+                match action {
+                    "epoch" => identity.epoch += 1,
+                    "lock" => {
+                        c.host.lock(c.token.handle).unwrap();
+                    }
+                    "shutdown" => c.host.shutdown(),
+                    "close" => {
+                        assert_eq!(kl_local_close(identity.host_handle, identity.writer), 0);
+                    }
+                    "grant" => {
+                        assert_eq!(
+                            kl_local_revoke(
+                                identity.host_handle,
+                                identity.writer,
+                                before.authority
+                            ),
+                            0
+                        );
+                    }
+                    _ => (),
+                }
+                f.provider.mask.store(0, Ordering::SeqCst);
+                assert!(
+                    crate::api::mutate_entries(
+                        identity,
+                        revision,
+                        vec![entry(crate::api::BridgeEntryMutationKind::Copy, "one")],
+                        policy()
+                    )
+                    .is_err()
+                );
+                assert_eq!(f.provider.mask.load(Ordering::SeqCst), 0);
+                assert_eq!(f.original(), b"old encrypted synthetic");
             }
         }
         #[test]

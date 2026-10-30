@@ -8,7 +8,7 @@ import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `project_host_state`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`
 
 /// Normal safe save, including Rust-owned daily backup admission. High-risk
 /// mutations keep their separate mandatory snapshot transaction.
@@ -16,6 +16,64 @@ Future<BridgeSaveState> safeSave({
   required BridgeSafeSaveRequest request,
   required BridgeSafeSavePolicy policy,
 }) => RustLib.instance.api.crateApiSafeSave(request: request, policy: policy);
+
+Future<BridgeSaveState> mutateEntries({
+  required BridgeSafeSaveRequest request,
+  required BigInt expectedRevision,
+  required List<BridgeEntryMutation> operations,
+  required BridgeSafeSavePolicy policy,
+}) => RustLib.instance.api.crateApiMutateEntries(
+  request: request,
+  expectedRevision: expectedRevision,
+  operations: operations,
+  policy: policy,
+);
+
+Future<BridgeSaveState> mutateGroup({
+  required BridgeSafeSaveRequest request,
+  required BigInt expectedRevision,
+  required BridgeGroupMutation mutation,
+  required BridgeSafeSavePolicy policy,
+}) => RustLib.instance.api.crateApiMutateGroup(
+  request: request,
+  expectedRevision: expectedRevision,
+  mutation: mutation,
+  policy: policy,
+);
+
+Future<BridgeSaveState> mutateMetadata({
+  required BridgeSafeSaveRequest request,
+  required BigInt expectedRevision,
+  required BridgeVaultMetadataMutation mutation,
+  required BridgeSafeSavePolicy policy,
+}) => RustLib.instance.api.crateApiMutateMetadata(
+  request: request,
+  expectedRevision: expectedRevision,
+  mutation: mutation,
+  policy: policy,
+);
+
+Future<BridgeSaveState> mutateEntryContent({
+  required BridgeSafeSaveRequest request,
+  required BigInt expectedRevision,
+  required BridgeEntryContentMutation mutation,
+  required BridgeSafeSavePolicy policy,
+}) => RustLib.instance.api.crateApiMutateEntryContent(
+  request: request,
+  expectedRevision: expectedRevision,
+  mutation: mutation,
+  policy: policy,
+);
+
+Future<BridgeSaveState> emptyRecycleBin({
+  required BridgeSafeSaveRequest request,
+  required BigInt expectedRevision,
+  required BridgeSafeSavePolicy policy,
+}) => RustLib.instance.api.crateApiEmptyRecycleBin(
+  request: request,
+  expectedRevision: expectedRevision,
+  policy: policy,
+);
 
 Future<int> bridgeAbiVersion() =>
     RustLib.instance.api.crateApiBridgeAbiVersion();
@@ -70,6 +128,40 @@ Future<BridgeGroupPage> queryGroupPage({
   epoch: epoch,
   offset: offset,
 );
+
+class BridgeEntryContentMutation {
+  final BridgeEntryContentMutationKind kind;
+  final String id;
+  final BigInt? index;
+  final String? name;
+
+  const BridgeEntryContentMutation({
+    required this.kind,
+    required this.id,
+    this.index,
+    this.name,
+  });
+
+  @override
+  int get hashCode =>
+      kind.hashCode ^ id.hashCode ^ index.hashCode ^ name.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeEntryContentMutation &&
+          runtimeType == other.runtimeType &&
+          kind == other.kind &&
+          id == other.id &&
+          index == other.index &&
+          name == other.name;
+}
+
+enum BridgeEntryContentMutationKind {
+  restoreHistory,
+  removeAttachment,
+  removeField,
+}
 
 class BridgeEntryDetail {
   final BigInt epoch;
@@ -190,6 +282,44 @@ class BridgeEntryLocation {
           recycled == other.recycled;
 }
 
+class BridgeEntryMutation {
+  final BridgeEntryMutationKind kind;
+  final String id;
+  final String? targetGroup;
+  final List<String> tags;
+
+  const BridgeEntryMutation({
+    required this.kind,
+    required this.id,
+    this.targetGroup,
+    required this.tags,
+  });
+
+  @override
+  int get hashCode =>
+      kind.hashCode ^ id.hashCode ^ targetGroup.hashCode ^ tags.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeEntryMutation &&
+          runtimeType == other.runtimeType &&
+          kind == other.kind &&
+          id == other.id &&
+          targetGroup == other.targetGroup &&
+          tags == other.tags;
+}
+
+enum BridgeEntryMutationKind {
+  copy,
+  move,
+  addTags,
+  removeTags,
+  trash,
+  restore,
+  delete,
+}
+
 class BridgeEntryPage {
   final BigInt epoch;
   final BigInt revision;
@@ -264,6 +394,43 @@ class BridgeEntrySummary {
           title == other.title &&
           username == other.username;
 }
+
+class BridgeGroupMutation {
+  final BridgeGroupMutationKind kind;
+  final String? id;
+  final String? parent;
+  final String? name;
+  final List<String>? tags;
+
+  const BridgeGroupMutation({
+    required this.kind,
+    this.id,
+    this.parent,
+    this.name,
+    this.tags,
+  });
+
+  @override
+  int get hashCode =>
+      kind.hashCode ^
+      id.hashCode ^
+      parent.hashCode ^
+      name.hashCode ^
+      tags.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeGroupMutation &&
+          runtimeType == other.runtimeType &&
+          kind == other.kind &&
+          id == other.id &&
+          parent == other.parent &&
+          name == other.name &&
+          tags == other.tags;
+}
+
+enum BridgeGroupMutationKind { create, rename, move, trash, restore, delete }
 
 class BridgeGroupPage {
   final BigInt epoch;
@@ -526,6 +693,41 @@ class BridgeSaveState {
           revision == other.revision &&
           savedRevision == other.savedRevision &&
           phase == other.phase;
+}
+
+class BridgeVaultMetadataMutation {
+  final String? name;
+  final PlatformInt64? historyMaxItems;
+  final PlatformInt64? historyMaxSize;
+  final bool? recycleBinEnabled;
+  final bool confirmHistoryPruning;
+
+  const BridgeVaultMetadataMutation({
+    this.name,
+    this.historyMaxItems,
+    this.historyMaxSize,
+    this.recycleBinEnabled,
+    required this.confirmHistoryPruning,
+  });
+
+  @override
+  int get hashCode =>
+      name.hashCode ^
+      historyMaxItems.hashCode ^
+      historyMaxSize.hashCode ^
+      recycleBinEnabled.hashCode ^
+      confirmHistoryPruning.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeVaultMetadataMutation &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          historyMaxItems == other.historyMaxItems &&
+          historyMaxSize == other.historyMaxSize &&
+          recycleBinEnabled == other.recycleBinEnabled &&
+          confirmHistoryPruning == other.confirmHistoryPruning;
 }
 
 /// Authenticated vault metadata only; callers must keep its epoch/revision bound.

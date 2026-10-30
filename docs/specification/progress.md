@@ -5,6 +5,12 @@
 
 
 
+## 2026-10-31：通用修改及高风险策略迁至Rust源码
+
+- 五个typed修改入口取代Swift通用JSON产品路由，Rust决定备份准入和恢复候选；版本在进入Encoding同锁核对，接受回包同锁捕获，不冒领后续候选。删除Swift风险分类，旧内部CABI兼容harness不再冒称证明typed风险。
+- 批量、移动及独立附件添加/删除确认后直接保存，失败只重试save；此前Dirty须先处理。标题保存后从Rust权威名称刷新，书签失败不阻断标题。完整条目/凭据/另存/恢复等旧接口仍缺；safe_save尚未绑定Flutter预期candidate，边界见typed-mutations-contract.md。
+- 159项Rust、两配置严格Clippy、511项Flutter、analyze及真实Swift四凭据harness通过；真实FRB生成。Flutter首轮旧行为断言失败后修正，日志保留。当前正式仍Release23，准备24实机；尚不宣称GUI或独立客户端通过。固定顶层 **26/37完成、11/37未完成**。
+
 ## 2026-10-30：正式应用更新至Release23
 
 - 正式22与隔离23均正常退出、精确进程确认后，严格验证签名/ID/版本及与验收receipt一致的主程序/App.framework hash，覆盖~/Applications/Keeplune.app。旧22、验证包及构建目录重复app注销并移入废纸篓；库/密钥/数据容器不变，自有备份故障注入目录已恢复。

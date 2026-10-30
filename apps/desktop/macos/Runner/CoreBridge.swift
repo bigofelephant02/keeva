@@ -66,7 +66,7 @@ class CoreBridge {
         }
     }
     private struct UnlockPayload { let token: KlSessionToken; let editable: Bool; let local: NativeLocalWriteBinding?; let vaultName: String? }
-    private struct MutationPayload { let state: KlLocalState; let refreshName: Bool; let name: String? }
+    private struct SavedLocationPresentation { let bookmark: Data?; let vaultName: String? }
     private struct WebsitePayload { let url: URL; let revision: UInt64 }
     private var generation: UInt64 = 0
     private var displayVaultName: String?
@@ -331,9 +331,6 @@ class CoreBridge {
         return values
     }
 
-    private static func isHighRiskMutation(_ input: Data) -> Bool {
-        NativeMutationRisk.requiresSnapshot(input)
-    }
 
     private func systemLock() { sessionLock(); channel?.invokeMethod("locked", arguments: nil) }
 
@@ -1572,28 +1569,6 @@ class CoreBridge {
                 try local.createEntry(input, attachments: attachments)
                 return self.editingState(try local.state())
             }
-        case "mutate":
-            guard let local, let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
-                  local.acceptsSession(handle: handle, epoch: epoch),
-                  let json = args["mutation"] as? String else {
-                result(FlutterError(code: "authorization", message: "请先授权编辑此密码库", details: nil)); return
-            }
-            guard json.utf8.count <= 5 * 1024 * 1024 else { result(failure(NativeFieldInputFailure.valueTooLong)); return }
-            let token = KlSessionToken(handle: handle, epoch: epoch)
-            work(result, publish: { payload in
-                guard let mutation = payload as? MutationPayload else { throw FileAccessFailure.unavailable }
-                if mutation.refreshName { self.displayVaultName = mutation.name }
-                return self.editingState(mutation.state)
-            }) {
-                let input = Data(json.utf8)
-                try NativeFieldInputLimits.validateMutation(input)
-                if Self.isHighRiskMutation(input) { try self.createHighRiskBackup() }
-                try local.mutate(input)
-                let object = try? JSONSerialization.jsonObject(with: input) as? [String: Any]
-                let refreshName = object?["kind"] as? String == "edit_metadata" && object?["name"] is String
-                let name = refreshName ? self.unlockPayload(token, editable: true, local: local).vaultName : nil
-                return MutationPayload(state: try local.state(), refreshName: refreshName, name: name)
-            }
         case "saveScopeIdentity":
             guard let local, let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
                   activeSession?.handle == handle, activeSession?.epoch == epoch,
@@ -1618,13 +1593,23 @@ class CoreBridge {
             let workspace = self.workspace, identity = sourceID, url = vaultURL
             let writes = writeAccess, grant = writeCapability, host = self.host
             work(result, publish: { payload in
-                guard self.local === local, let bookmark = payload as? Data else { throw FileAccessFailure.revoked }
+                guard self.local === local, let presentation = payload as? SavedLocationPresentation else {
+                    throw FileAccessFailure.revoked
+                }
                 _ = try Self.savedLocationState(local, host: host, handle: handle, epoch: epoch, revision: revision)
-                self.readBookmark = bookmark
+                self.displayVaultName = presentation.vaultName
+                if let bookmark = presentation.bookmark { self.readBookmark = bookmark }
                 return true
             }) {
-                try Self.refreshSavedBookmark(local, host: host, handle: handle, epoch: epoch, revision: revision,
-                    workspace: workspace, identity: identity, url: url, writes: writes, grant: grant)
+                _ = try Self.savedLocationState(local, host: host, handle: handle, epoch: epoch, revision: revision)
+                let token = KlSessionToken(handle: handle, epoch: epoch)
+                let encoded = try self.json(capacity: 32768) { kl_session_vault_name(host, token, $0, $1, $2) }
+                let name = try JSONDecoder().decode(String?.self, from: Data(encoded.utf8))
+                // Optional bookmark IO must not prevent an authoritative title refresh.
+                let bookmark = try? Self.refreshSavedBookmark(local, host: host, handle: handle, epoch: epoch,
+                    revision: revision, workspace: workspace, identity: identity, url: url, writes: writes, grant: grant)
+                _ = try Self.savedLocationState(local, host: host, handle: handle, epoch: epoch, revision: revision)
+                return SavedLocationPresentation(bookmark: bookmark, vaultName: name)
             }
         case "editingState":
             do { result(try local.map { self.editingState(try $0.state()) } ?? ["dirty":false,"authorized":false]) }

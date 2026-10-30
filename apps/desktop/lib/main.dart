@@ -41,6 +41,7 @@ import 'bridge/editing_state.dart';
 import 'bridge/entry_queries.dart';
 import 'bridge/entry_detail.dart';
 import 'bridge/safe_save.dart';
+import 'bridge/mutations.dart';
 import 'src/rust/api.dart'
     hide
         BridgeHostState,
@@ -1901,6 +1902,105 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     if (command != null) await commands.invoke(command);
   }
 
+  Future<Map<String, dynamic>?> saveConfirmedMutation(
+    Map<String, dynamic> current,
+    String mutation, {
+    required bool Function() isCurrent,
+    String method = 'mutate',
+    Map<String, dynamic>? arguments,
+  }) async {
+    var staged = false;
+    while (isCurrent()) {
+      String? problem;
+      try {
+        final result = await const MutationSaveCoordinator().run(
+          staged: staged,
+          method: method,
+          arguments: arguments ?? {'mutation': mutation},
+          isCurrent: isCurrent,
+          invoke: (method, arguments) =>
+              invokeSessionCommand(current, method, arguments),
+          onStaged: (candidateDirty) {
+            staged = true;
+            setState(() => dirty = candidateDirty);
+          },
+        );
+        if (!isCurrent() || result == MutationSaveResult.revoked) return null;
+        if (result == MutationSaveResult.saved) {
+          setState(() => dirty = false);
+          return {'dirty': false, 'authorized': true};
+        }
+        if (result == MutationSaveResult.editUnconfirmed &&
+            method == 'addAttachment')
+          return null;
+        throw PlatformException(
+          code: 'save_unconfirmed',
+          message: '无法确认保存结果，请重新打开密码库核对',
+        );
+      } on PlatformException catch (error) {
+        if (!isCurrent()) return null;
+        if (error.code == 'core_10') {
+          await resolveSaveConflict(operation);
+          return null;
+        }
+        if ([
+          'core_2',
+          'core_3',
+          'core_4',
+          'core_14',
+          'core_15',
+          'save_unconfirmed',
+        ].contains(error.code)) {
+          rethrow;
+        }
+        if (!staged) {
+          if (method == 'addAttachment')
+            throw PlatformException(
+              code: error.code,
+              message: '无法添加附件，请检查文件与保存权限后重试',
+            );
+          rethrow;
+        }
+        problem = '修改已保留，尚未写入密码库。请检查空间与权限后重试保存。';
+      }
+      if (!isCurrent()) return null;
+      final previousEditor = editorContext;
+      BuildContext? retryContext;
+      final retry = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialog) {
+          retryContext = dialog;
+          editorContext = dialog;
+          return AlertDialog(
+            title: const Text('尚未保存'),
+            content: Text(problem!),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialog, false),
+                child: const Text('保留并关闭'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialog, true),
+                child: const Text('重试保存'),
+              ),
+            ],
+          );
+        },
+      );
+      if (identical(editorContext, retryContext))
+        editorContext = previousEditor;
+      if (!isCurrent() &&
+          previousEditor != null &&
+          previousEditor.mounted &&
+          (ModalRoute.of(previousEditor)?.isCurrent ?? false)) {
+        Navigator.of(previousEditor).pop();
+      }
+      if (!isCurrent() || retry != true) return null;
+    }
+    return null;
+  }
+
   Future<void> batchMutate(
     List<Map<String, dynamic>> operations,
     String message,
@@ -1917,16 +2017,24 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       visible: entries.map((entry) => entry['id'] as String),
     );
     try {
+      await refreshEditingState();
+      if (!isCurrent() || !matchesSelection()) return;
+      if (dirty)
+        throw PlatformException(
+          code: 'unsaved_changes',
+          message: '请先保存或处理尚未写入的修改，再批量修改条目',
+        );
       final accepted = await const BatchMutationCoordinator().run(
         isCurrent: isCurrent,
         matchesSelection: matchesSelection,
         isAuthorized: () => authorized,
         authorize: authorize,
         onStart: () => setState(() => busy = true),
-        mutate: () => coreChannel.invokeMapMethod<String, dynamic>('mutate', {
-          ...current!,
-          'mutation': submission.encoded,
-        }),
+        mutate: () => saveConfirmedMutation(
+          current!,
+          submission.encoded,
+          isCurrent: () => isCurrent() && matchesSelection(),
+        ),
       );
       if (!isCurrent() || !matchesSelection() || !accepted) return;
       setState(() {
@@ -1934,7 +2042,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         batchIDs.clear();
         batchAnchorID = null;
       });
-      await refreshEditingState();
       if (!isCurrent()) return;
       await page(offset);
       if (!mounted || started != operation) return;
@@ -1957,7 +2064,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     final ids = batchIDs.toList();
     await batchMutate([
       for (final id in ids) {'kind': 'copy_entry', 'id': id},
-    ], '已复制 ${ids.length} 个条目，保存后生效');
+    ], '已复制 ${ids.length} 个条目');
   }
 
   Future<void> batchMove() async {
@@ -2013,7 +2120,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     final ids = batchIDs.toList();
     await batchMutate([
       for (final id in ids) {'kind': 'move_entry', 'id': id, 'group': chosen},
-    ], '已移动 ${ids.length} 个条目，保存后生效');
+    ], '已移动 ${ids.length} 个条目');
   }
 
   Future<void> batchAddTags() async {
@@ -2190,8 +2297,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         for (final id in ids) {'kind': kind, 'id': id, 'tags': tags},
       ],
       kind == 'add_tags'
-          ? '已为 ${ids.length} 个条目添加标签，保存后生效'
-          : '已从 ${ids.length} 个条目移除标签，保存后生效',
+          ? '已为 ${ids.length} 个条目添加标签'
+          : '已从 ${ids.length} 个条目移除标签',
     );
   }
 
@@ -3580,12 +3687,34 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     Map<String, dynamic> current,
     String method,
     Map<String, dynamic> arguments,
-  ) => method == 'save'
-      ? saveBoundSession(current)
-      : coreChannel.invokeMapMethod<String, dynamic>(method, {
-          ...current,
-          ...arguments,
-        });
+  ) async {
+    if (method == 'save') return saveBoundSession(current);
+    if (method == 'mutate') {
+      final started = operation;
+      final session = BridgeUnlockState.parse(current);
+      final raw = arguments['mutation'];
+      if (session == null || raw is! String)
+        throw PlatformException(code: 'core_1', message: '修改参数无效，请重新打开后重试');
+      final Object? decoded;
+      try {
+        decoded = jsonDecode(raw);
+      } catch (_) {
+        throw PlatformException(code: 'core_1', message: '修改参数无效，请重新打开后重试');
+      }
+      if (decoded is! Map<String, dynamic>)
+        throw PlatformException(code: 'core_1', message: '修改参数无效，请重新打开后重试');
+      return mutateVault(
+        session,
+        decoded,
+        isCurrent: () =>
+            mounted && started == operation && identical(current, token),
+      );
+    }
+    return coreChannel.invokeMapMethod<String, dynamic>(method, {
+      ...current,
+      ...arguments,
+    });
+  }
 
   Future<Map<String, dynamic>> saveBoundSession(
     Map<String, dynamic> current,
@@ -4562,12 +4691,25 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     final started = operation, current = token;
     final id = group?['id'] as String? ?? selected;
     if (id == null || (group != null && group['parent'] == null)) return;
+    await refreshEditingState();
+    if (!mounted || started != operation) return;
+    if (dirty) {
+      setState(
+        () => failure(
+          PlatformException(
+            code: 'unsaved_changes',
+            message: '请先保存或处理尚未写入的修改，再移动内容',
+          ),
+        ),
+      );
+      return;
+    }
     if (!authorized) {
       await authorize();
       if (!mounted || started != operation || !authorized) return;
     }
     editing = true;
-    bool saving = false;
+    bool saving = false, staged = false, conflict = false;
     String? destination, dialogError;
     bool allowed(Map<String, dynamic> candidate) {
       if (candidate['recycle_bin'] == true || candidate['recycled'] == true)
@@ -4613,7 +4755,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                             trailing: destination == candidate['id']
                                 ? const Icon(Icons.check)
                                 : null,
-                            onTap: saving
+                            onTap: saving || staged
                                 ? null
                                 : () => update(
                                     () =>
@@ -4622,7 +4764,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                           ),
                         if (groups.length < groupTotal)
                           TextButton(
-                            onPressed: saving
+                            onPressed: saving || staged
                                 ? null
                                 : () async {
                                     await loadGroups(more: true);
@@ -4647,7 +4789,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             actions: [
               TextButton(
                 onPressed: saving ? null : () => Navigator.pop(dialog, false),
-                child: const Text('取消'),
+                child: Text(staged ? '保留并关闭' : '取消'),
               ),
               FilledButton(
                 key: const Key('apply-move'),
@@ -4659,39 +4801,78 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                           dialogError = null;
                         });
                         try {
-                          final value = await coreChannel
-                              .invokeMapMethod<String, dynamic>('mutate', {
-                                ...current!,
-                                'mutation': jsonEncode({
-                                  'kind': group == null
-                                      ? 'move_entry'
-                                      : 'move_group',
-                                  'id': id,
-                                  group == null ? 'group' : 'parent':
-                                      destination,
-                                }),
-                              });
+                          final result = await const MutationSaveCoordinator()
+                              .run(
+                                staged: staged,
+                                method: 'mutate',
+                                arguments: {
+                                  'mutation': jsonEncode({
+                                    'kind': group == null
+                                        ? 'move_entry'
+                                        : 'move_group',
+                                    'id': id,
+                                    group == null ? 'group' : 'parent':
+                                        destination,
+                                  }),
+                                },
+                                isCurrent: () =>
+                                    mounted &&
+                                    started == operation &&
+                                    dialog.mounted,
+                                invoke: (method, arguments) =>
+                                    invokeSessionCommand(
+                                      current!,
+                                      method,
+                                      arguments,
+                                    ),
+                                onStaged: (candidateDirty) {
+                                  staged = true;
+                                  setState(() => dirty = candidateDirty);
+                                },
+                              );
                           if (!mounted ||
                               started != operation ||
                               !dialog.mounted)
                             return;
-                          setState(() {
-                            dirty = value?['dirty'] == true;
-                            authorized = value?['authorized'] == true;
-                          });
-                          Navigator.pop(dialog, true);
+                          if (result == MutationSaveResult.saved) {
+                            setState(() => dirty = false);
+                            Navigator.pop(dialog, true);
+                          } else {
+                            update(() {
+                              saving = false;
+                              dialogError = staged
+                                  ? '移动已保留，尚未写入密码库，请重试保存'
+                                  : '无法确认移动结果，请重新打开密码库核对';
+                            });
+                          }
                         } on PlatformException catch (e) {
+                          if (mounted &&
+                              started == operation &&
+                              dialog.mounted &&
+                              e.code == 'core_10') {
+                            conflict = true;
+                            Navigator.pop(dialog, false);
+                            return;
+                          }
                           if (mounted && started == operation && dialog.mounted)
                             update(() {
                               saving = false;
                               dialogError =
                                   e.code == 'core_1' || e.code == 'core_11'
                                   ? '目标分组不可用，请选择其他分组'
-                                  : (e.message ?? '无法移动，请重试');
+                                  : staged
+                                  ? '移动已保留，尚未写入密码库，请重试保存'
+                                  : '无法移动，请重试';
                             });
                         }
                       },
-                child: Text(saving ? '正在移动…' : '移动'),
+                child: Text(
+                  saving
+                      ? '正在保存…'
+                      : staged
+                      ? '重试保存'
+                      : '移动',
+                ),
               ),
             ],
           ),
@@ -4701,6 +4882,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     try {
       final accepted = await Navigator.of(context).push(route);
       await route.completed;
+      if (conflict && mounted && started == operation)
+        await resolveSaveConflict(started);
       if (accepted == true && mounted && started == operation) {
         setState(clearSelection);
         await loadGroups();
@@ -5298,6 +5481,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               });
               return valid() && exported == true;
             }
+            if (dirty) {
+              throw PlatformException(
+                code: 'unsaved_changes',
+                message: '请先保存或处理尚未写入的修改，再修改附件',
+              );
+            }
             if (!authorized) {
               final granted = await coreChannel.invokeMethod<bool>(
                 'authorizeEditing',
@@ -5307,21 +5496,23 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               await refreshEditingState();
               if (!valid() || !authorized) return false;
             }
-            final result = await coreChannel.invokeMapMethod<String, dynamic>(
-              method == 'addAttachment' ? method : 'mutate',
-              {
-                ...current,
-                if (method == 'addAttachment') ...{
-                  'id': id,
-                  ...args,
-                } else
-                  'mutation': jsonEncode({
-                    'kind': 'remove_attachment',
-                    'id': id,
-                    ...args,
-                  }),
-              },
-            );
+            final result = method == 'addAttachment'
+                ? await saveConfirmedMutation(
+                    current,
+                    '',
+                    method: method,
+                    arguments: {'id': id, ...args},
+                    isCurrent: valid,
+                  )
+                : await saveConfirmedMutation(
+                    current,
+                    jsonEncode({
+                      'kind': 'remove_attachment',
+                      'id': id,
+                      ...args,
+                    }),
+                    isCurrent: valid,
+                  );
             if (!valid() || result == null) return false;
             setState(() {
               dirty = result['dirty'] == true;

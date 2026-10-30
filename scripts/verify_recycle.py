@@ -141,7 +141,7 @@ def main():
             'snapshot_count': sum(len(case['snapshots']) for case in cases), 'cases': cases,
             'scope': 'Formal Native policy disable, explicit active permanent deletion, >80-layer recycle ancestor refusal; independent engine current/history bytes, previous-parent references, tombstones and header values',
             'limits': ['Synthetic scoped backend; actual GUI and App Sandbox separate',
-                       'Shared high-risk classification checked; actual platform snapshot creation requires GUI acceptance',
+                       'Legacy C ABI harness does not validate typed mutation risk policy; see Rust vault_native typed mutation tests; actual platform snapshot creation requires GUI acceptance',
                        'No claim that selected profiles/credentials cover the complete F2 matrix']}))
         return
     cases=[]

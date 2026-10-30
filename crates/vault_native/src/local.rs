@@ -8,7 +8,10 @@ mod creation;
 mod credentials;
 #[path = "platform_save_port.rs"]
 mod platform_save_port;
-pub(super) use platform_save_port::safe_save_typed;
+pub(super) use platform_save_port::{
+    empty_recycle_bin_typed, mutate_entries_typed, mutate_entry_content_typed, mutate_group_typed,
+    mutate_metadata_typed, safe_save_typed,
+};
 mod save_as;
 
 use serde::Deserialize;
@@ -770,29 +773,42 @@ unsafe fn mutate_command(
     recovery: KlLocalScope,
     mutation: vault_domain::VaultMutation<'_>,
 ) -> Result<(), Status> {
+    unsafe { mutate_scoped(c, recovery, mutation, None) }.map(|_| ())
+}
+unsafe fn mutate_scoped(
+    c: &Context,
+    recovery: KlLocalScope,
+    mutation: vault_domain::VaultMutation<'_>,
+    expected_revision: Option<u64>,
+) -> Result<SaveStatus, Status> {
     let (fd, fence) = unsafe { scope(recovery)? };
     let store = c.recovery.bind(fd, &fence).map_err(storage)?;
     let tracked = Tracked {
         inner: &store,
         error: AtomicU32::new(0),
     };
-    let plan = c
-        .host
-        .mutate_recoverable(c.token, c.binding, mutation, c.id, &tracked)
-        .map_err(|error| {
-            let io = tracked.error.load(Ordering::Relaxed);
-            if io == 0 {
-                fence.error(error.into())
-            } else if io == 9 {
-                Status::ResourceLimit
-            } else if io == 10 {
-                Status::Conflict
-            } else {
-                fence.error(Status::RecoveryRequired)
-            }
-        })?;
+    let plan = match expected_revision {
+        Some(revision) => c
+            .host
+            .mutate_recoverable_revision(c.token, c.binding, mutation, c.id, &tracked, revision),
+        None => c
+            .host
+            .mutate_recoverable(c.token, c.binding, mutation, c.id, &tracked),
+    }
+    .map_err(|error| {
+        let io = tracked.error.load(Ordering::Relaxed);
+        if io == 0 {
+            fence.error(error.into())
+        } else if io == 9 {
+            Status::ResourceLimit
+        } else if io == 10 {
+            Status::Conflict
+        } else {
+            fence.error(Status::RecoveryRequired)
+        }
+    })?;
     c.host
-        .save_cancel_prepared(plan.ticket)
+        .save_cancel_prepared_status(plan.ticket)
         .map_err(Status::from)
 }
 

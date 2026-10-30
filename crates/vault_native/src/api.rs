@@ -211,45 +211,9 @@ pub fn safe_save(
 ) -> Result<BridgeSaveState, BridgeSaveError> {
     #[cfg(all(unix, feature = "local-product"))]
     {
-        let mut output = None;
-        let code = super::guard(|| {
-            let state = super::local::safe_save_typed(&request, &policy)?;
-            use vault_application::save::SavePhase;
-            let phase = match state.phase {
-                SavePhase::Clean => BridgeSavePhase::Clean,
-                SavePhase::Dirty => BridgeSavePhase::Dirty,
-                SavePhase::Encoding => BridgeSavePhase::Encoding,
-                SavePhase::Prepared => BridgeSavePhase::Prepared,
-                SavePhase::Saving => BridgeSavePhase::Saving,
-                SavePhase::Conflict => BridgeSavePhase::Conflict,
-                SavePhase::RecoveryRequired => BridgeSavePhase::RecoveryRequired,
-                SavePhase::Uncertain => BridgeSavePhase::Uncertain,
-                SavePhase::ReopenRequired => BridgeSavePhase::ReopenRequired,
-            };
-            output = Some(BridgeSaveState {
-                epoch: request.epoch,
-                revision: state.revision,
-                saved_revision: state.saved_revision,
-                phase,
-            });
-            Ok(())
-        });
-        match code {
-            0 => output.ok_or(BridgeSaveError::Internal),
-            1 => Err(BridgeSaveError::InvalidArgument),
-            2 => Err(BridgeSaveError::InvalidHandle),
-            3 => Err(BridgeSaveError::Locked),
-            4 => Err(BridgeSaveError::StaleEpoch),
-            7 => Err(BridgeSaveError::UnsupportedFormat),
-            9 => Err(BridgeSaveError::ResourceLimit),
-            10 => Err(BridgeSaveError::Conflict),
-            11 => Err(BridgeSaveError::NotFound),
-            13 => Err(BridgeSaveError::StorageUnavailable),
-            14 => Err(BridgeSaveError::RecoveryRequired),
-            15 => Err(BridgeSaveError::CommitUncertain),
-            16 => Err(BridgeSaveError::BackupFailed),
-            _ => Err(BridgeSaveError::Internal),
-        }
+        run_save_state(request.epoch, || {
+            super::local::safe_save_typed(&request, &policy)
+        })
     }
     #[cfg(not(all(unix, feature = "local-product")))]
     {
@@ -258,6 +222,201 @@ pub fn safe_save(
     }
 }
 
+#[cfg(all(unix, feature = "local-product"))]
+fn run_save_state(
+    epoch: u64,
+    action: impl FnOnce() -> Result<vault_application::save::SaveStatus, super::Status>,
+) -> Result<BridgeSaveState, BridgeSaveError> {
+    let mut output = None;
+    let code = super::guard(|| {
+        let state = action()?;
+        use vault_application::save::SavePhase;
+        let phase = match state.phase {
+            SavePhase::Clean => BridgeSavePhase::Clean,
+            SavePhase::Dirty => BridgeSavePhase::Dirty,
+            SavePhase::Encoding => BridgeSavePhase::Encoding,
+            SavePhase::Prepared => BridgeSavePhase::Prepared,
+            SavePhase::Saving => BridgeSavePhase::Saving,
+            SavePhase::Conflict => BridgeSavePhase::Conflict,
+            SavePhase::RecoveryRequired => BridgeSavePhase::RecoveryRequired,
+            SavePhase::Uncertain => BridgeSavePhase::Uncertain,
+            SavePhase::ReopenRequired => BridgeSavePhase::ReopenRequired,
+        };
+        output = Some(BridgeSaveState {
+            epoch,
+            revision: state.revision,
+            saved_revision: state.saved_revision,
+            phase,
+        });
+        Ok(())
+    });
+    match code {
+        0 => output.ok_or(BridgeSaveError::Internal),
+        1 => Err(BridgeSaveError::InvalidArgument),
+        2 => Err(BridgeSaveError::InvalidHandle),
+        3 => Err(BridgeSaveError::Locked),
+        4 => Err(BridgeSaveError::StaleEpoch),
+        7 => Err(BridgeSaveError::UnsupportedFormat),
+        9 => Err(BridgeSaveError::ResourceLimit),
+        10 => Err(BridgeSaveError::Conflict),
+        11 => Err(BridgeSaveError::NotFound),
+        13 => Err(BridgeSaveError::StorageUnavailable),
+        14 => Err(BridgeSaveError::RecoveryRequired),
+        15 => Err(BridgeSaveError::CommitUncertain),
+        16 => Err(BridgeSaveError::BackupFailed),
+        _ => Err(BridgeSaveError::Internal),
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BridgeEntryMutationKind {
+    Copy,
+    Move,
+    AddTags,
+    RemoveTags,
+    Trash,
+    Restore,
+    Delete,
+}
+pub struct BridgeEntryMutation {
+    pub kind: BridgeEntryMutationKind,
+    pub id: String,
+    pub target_group: Option<String>,
+    pub tags: Vec<String>,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BridgeGroupMutationKind {
+    Create,
+    Rename,
+    Move,
+    Trash,
+    Restore,
+    Delete,
+}
+pub struct BridgeGroupMutation {
+    pub kind: BridgeGroupMutationKind,
+    pub id: Option<String>,
+    pub parent: Option<String>,
+    pub name: Option<String>,
+    pub tags: Option<Vec<String>>,
+}
+pub struct BridgeVaultMetadataMutation {
+    pub name: Option<String>,
+    pub history_max_items: Option<i64>,
+    pub history_max_size: Option<i64>,
+    pub recycle_bin_enabled: Option<bool>,
+    pub confirm_history_pruning: bool,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BridgeEntryContentMutationKind {
+    RestoreHistory,
+    RemoveAttachment,
+    RemoveField,
+}
+pub struct BridgeEntryContentMutation {
+    pub kind: BridgeEntryContentMutationKind,
+    pub id: String,
+    pub index: Option<u64>,
+    pub name: Option<String>,
+}
+pub fn mutate_entries(
+    request: BridgeSafeSaveRequest,
+    expected_revision: u64,
+    operations: Vec<BridgeEntryMutation>,
+    policy: BridgeSafeSavePolicy,
+) -> Result<BridgeSaveState, BridgeSaveError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        run_save_state(request.epoch, || {
+            super::local::mutate_entries_typed(&request, expected_revision, &operations, &policy)
+        })
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (request, expected_revision, operations, policy);
+        Err(BridgeSaveError::UnsupportedFormat)
+    }
+}
+
+pub fn mutate_group(
+    request: BridgeSafeSaveRequest,
+    expected_revision: u64,
+    mutation: BridgeGroupMutation,
+    policy: BridgeSafeSavePolicy,
+) -> Result<BridgeSaveState, BridgeSaveError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        run_save_state(request.epoch, || {
+            super::local::mutate_group_typed(&request, expected_revision, &mutation, &policy)
+        })
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (request, expected_revision, mutation, policy);
+        Err(BridgeSaveError::UnsupportedFormat)
+    }
+}
+
+pub fn mutate_metadata(
+    request: BridgeSafeSaveRequest,
+    expected_revision: u64,
+    mutation: BridgeVaultMetadataMutation,
+    policy: BridgeSafeSavePolicy,
+) -> Result<BridgeSaveState, BridgeSaveError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        run_save_state(request.epoch, || {
+            super::local::mutate_metadata_typed(&request, expected_revision, &mutation, &policy)
+        })
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (request, expected_revision, mutation, policy);
+        Err(BridgeSaveError::UnsupportedFormat)
+    }
+}
+
+pub fn mutate_entry_content(
+    request: BridgeSafeSaveRequest,
+    expected_revision: u64,
+    mutation: BridgeEntryContentMutation,
+    policy: BridgeSafeSavePolicy,
+) -> Result<BridgeSaveState, BridgeSaveError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        run_save_state(request.epoch, || {
+            super::local::mutate_entry_content_typed(
+                &request,
+                expected_revision,
+                &mutation,
+                &policy,
+            )
+        })
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (request, expected_revision, mutation, policy);
+        Err(BridgeSaveError::UnsupportedFormat)
+    }
+}
+
+pub fn empty_recycle_bin(
+    request: BridgeSafeSaveRequest,
+    expected_revision: u64,
+    policy: BridgeSafeSavePolicy,
+) -> Result<BridgeSaveState, BridgeSaveError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        run_save_state(request.epoch, || {
+            super::local::empty_recycle_bin_typed(&request, expected_revision, &policy)
+        })
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (request, expected_revision, policy);
+        Err(BridgeSaveError::UnsupportedFormat)
+    }
+}
 pub fn bridge_abi_version() -> u32 {
     2
 }

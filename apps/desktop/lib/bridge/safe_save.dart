@@ -69,7 +69,7 @@ PlatformException saveError(frb.BridgeSaveError error) => switch (error) {
 /// Rust performs the save and backup transaction. Native only lends the exact
 /// existing scope identity and refreshes optional location metadata afterwards.
 /// There is no legacy save fallback or automatic retry, including uncertain IO.
-Future<frb.BridgeSaveState> safeSaveVault(
+Future<SafeWriteScope> prepareSafeWriteScope(
   BridgeUnlockState session, {
   required bool Function() isCurrent,
 }) async {
@@ -118,21 +118,35 @@ Future<frb.BridgeSaveState> safeSaveVault(
       message: '保存授权已改变，请重新授权或重新打开密码库',
     );
   }
+  return SafeWriteScope(
+    request: frb.BridgeSafeSaveRequest(
+      hostHandle: BigInt.from(session.host),
+      writer: BigInt.from(scope['writer'] as int),
+      sessionHandle: BigInt.from(session.handle),
+      epoch: BigInt.from(session.epoch),
+      registration: BigInt.from(scope['registration'] as int),
+    ),
+    policy: frb.BridgeSafeSavePolicy(
+      automaticEnabled: scope['backupEnabled'] as bool,
+      retentionLimit: scope['backupLimit'] as int,
+    ),
+  );
+}
+
+class SafeWriteScope {
+  const SafeWriteScope({required this.request, required this.policy});
+  final frb.BridgeSafeSaveRequest request;
+  final frb.BridgeSafeSavePolicy policy;
+}
+
+Future<frb.BridgeSaveState> safeSaveVault(
+  BridgeUnlockState session, {
+  required bool Function() isCurrent,
+}) async {
+  final scope = await prepareSafeWriteScope(session, isCurrent: isCurrent);
   final frb.BridgeSaveState saved;
   try {
-    saved = await frb.safeSave(
-      request: frb.BridgeSafeSaveRequest(
-        hostHandle: BigInt.from(session.host),
-        writer: BigInt.from(scope['writer'] as int),
-        sessionHandle: BigInt.from(session.handle),
-        epoch: BigInt.from(session.epoch),
-        registration: BigInt.from(scope['registration'] as int),
-      ),
-      policy: frb.BridgeSafeSavePolicy(
-        automaticEnabled: scope['backupEnabled'] as bool,
-        retentionLimit: scope['backupLimit'] as int,
-      ),
-    );
+    saved = await frb.safeSave(request: scope.request, policy: scope.policy);
   } on frb.BridgeSaveError catch (error) {
     throw saveError(error);
   } catch (_) {
