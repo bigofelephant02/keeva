@@ -67,7 +67,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -1381471218;
+  int get rustContentHash => 1879816897;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -84,6 +84,14 @@ abstract class RustLibApi extends BaseApi {
   Future<BridgeSaveState> crateApiEmptyRecycleBin({
     required BridgeSafeSaveRequest request,
     required BigInt expectedRevision,
+    required BridgeSafeSavePolicy policy,
+  });
+
+  Future<BridgeSaveState> crateApiExecuteStructuralHistory({
+    required BridgeSafeSaveRequest request,
+    required BigInt expectedRevision,
+    required BigInt cursor,
+    required BridgeStructuralHistoryDirection direction,
     required BridgeSafeSavePolicy policy,
   });
 
@@ -139,6 +147,10 @@ abstract class RustLibApi extends BaseApi {
     required BigInt offset,
   });
 
+  Future<BridgeStructuralHistory> crateApiQueryStructuralHistory({
+    required BridgeSafeSaveRequest request,
+  });
+
   Future<BridgeVaultSettings> crateApiQueryVaultSettings({
     required BigInt hostHandle,
     required BigInt sessionHandle,
@@ -148,6 +160,7 @@ abstract class RustLibApi extends BaseApi {
   Future<BridgeSaveState> crateApiSafeSave({
     required BridgeSafeSaveRequest request,
     required BridgeSafeSavePolicy policy,
+    required BigInt expectedRevision,
   });
 }
 
@@ -223,6 +236,53 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<BridgeSaveState> crateApiExecuteStructuralHistory({
+    required BridgeSafeSaveRequest request,
+    required BigInt expectedRevision,
+    required BigInt cursor,
+    required BridgeStructuralHistoryDirection direction,
+    required BridgeSafeSavePolicy policy,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_box_autoadd_bridge_safe_save_request(request, serializer);
+          sse_encode_u_64(expectedRevision, serializer);
+          sse_encode_u_64(cursor, serializer);
+          sse_encode_bridge_structural_history_direction(direction, serializer);
+          sse_encode_box_autoadd_bridge_safe_save_policy(policy, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 3,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bridge_save_state,
+          decodeErrorData: sse_decode_bridge_save_error,
+        ),
+        constMeta: kCrateApiExecuteStructuralHistoryConstMeta,
+        argValues: [request, expectedRevision, cursor, direction, policy],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiExecuteStructuralHistoryConstMeta =>
+      const TaskConstMeta(
+        debugName: "execute_structural_history",
+        argNames: [
+          "request",
+          "expectedRevision",
+          "cursor",
+          "direction",
+          "policy",
+        ],
+      );
+
+  @override
   Future<BridgeHostState> crateApiHostStateTyped({required BigInt hostHandle}) {
     return handler.executeNormal(
       NormalTask(
@@ -232,7 +292,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 3,
+            funcId: 4,
             port: port_,
           );
         },
@@ -270,7 +330,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 4,
+            funcId: 5,
             port: port_,
           );
         },
@@ -311,7 +371,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 5,
+            funcId: 6,
             port: port_,
           );
         },
@@ -349,7 +409,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 6,
+            funcId: 7,
             port: port_,
           );
         },
@@ -390,7 +450,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 7,
+            funcId: 8,
             port: port_,
           );
         },
@@ -428,7 +488,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 8,
+            funcId: 9,
             port: port_,
           );
         },
@@ -468,7 +528,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 9,
+            funcId: 10,
             port: port_,
           );
         },
@@ -506,7 +566,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 10,
+            funcId: 11,
             port: port_,
           );
         },
@@ -527,6 +587,39 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<BridgeStructuralHistory> crateApiQueryStructuralHistory({
+    required BridgeSafeSaveRequest request,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_box_autoadd_bridge_safe_save_request(request, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 12,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bridge_structural_history,
+          decodeErrorData: sse_decode_bridge_save_error,
+        ),
+        constMeta: kCrateApiQueryStructuralHistoryConstMeta,
+        argValues: [request],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiQueryStructuralHistoryConstMeta =>
+      const TaskConstMeta(
+        debugName: "query_structural_history",
+        argNames: ["request"],
+      );
+
+  @override
   Future<BridgeVaultSettings> crateApiQueryVaultSettings({
     required BigInt hostHandle,
     required BigInt sessionHandle,
@@ -542,7 +635,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 11,
+            funcId: 13,
             port: port_,
           );
         },
@@ -566,6 +659,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Future<BridgeSaveState> crateApiSafeSave({
     required BridgeSafeSaveRequest request,
     required BridgeSafeSavePolicy policy,
+    required BigInt expectedRevision,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -573,10 +667,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_box_autoadd_bridge_safe_save_request(request, serializer);
           sse_encode_box_autoadd_bridge_safe_save_policy(policy, serializer);
+          sse_encode_u_64(expectedRevision, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 12,
+            funcId: 14,
             port: port_,
           );
         },
@@ -585,7 +680,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_bridge_save_error,
         ),
         constMeta: kCrateApiSafeSaveConstMeta,
-        argValues: [request, policy],
+        argValues: [request, policy, expectedRevision],
         apiImpl: this,
       ),
     );
@@ -593,7 +688,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   TaskConstMeta get kCrateApiSafeSaveConstMeta => const TaskConstMeta(
     debugName: "safe_save",
-    argNames: ["request", "policy"],
+    argNames: ["request", "policy", "expectedRevision"],
   );
 
   @protected
@@ -663,6 +758,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_bridge_safe_save_request(raw);
+  }
+
+  @protected
+  BridgeStructuralActionKind
+  dco_decode_box_autoadd_bridge_structural_action_kind(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_bridge_structural_action_kind(raw);
   }
 
   @protected
@@ -984,6 +1086,55 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BridgeStructuralActionKind dco_decode_bridge_structural_action_kind(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return BridgeStructuralActionKind.values[raw as int];
+  }
+
+  @protected
+  BridgeStructuralHistory dco_decode_bridge_structural_history(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 12)
+      throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
+    return BridgeStructuralHistory(
+      epoch: dco_decode_u_64(arr[0]),
+      revision: dco_decode_u_64(arr[1]),
+      savedRevision: dco_decode_u_64(arr[2]),
+      cursor: dco_decode_u_64(arr[3]),
+      canUndo: dco_decode_bool(arr[4]),
+      canRedo: dco_decode_bool(arr[5]),
+      pending: dco_decode_bool(arr[6]),
+      undoKind: dco_decode_opt_box_autoadd_bridge_structural_action_kind(
+        arr[7],
+      ),
+      redoKind: dco_decode_opt_box_autoadd_bridge_structural_action_kind(
+        arr[8],
+      ),
+      undoCount: dco_decode_u_32(arr[9]),
+      redoCount: dco_decode_u_32(arr[10]),
+      blocked: dco_decode_bridge_structural_history_blocked(arr[11]),
+    );
+  }
+
+  @protected
+  BridgeStructuralHistoryBlocked dco_decode_bridge_structural_history_blocked(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return BridgeStructuralHistoryBlocked.values[raw as int];
+  }
+
+  @protected
+  BridgeStructuralHistoryDirection
+  dco_decode_bridge_structural_history_direction(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return BridgeStructuralHistoryDirection.values[raw as int];
+  }
+
+  @protected
   BridgeVaultMetadataMutation dco_decode_bridge_vault_metadata_mutation(
     dynamic raw,
   ) {
@@ -1099,6 +1250,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     return raw == null
         ? null
         : dco_decode_box_autoadd_bridge_entry_location(raw);
+  }
+
+  @protected
+  BridgeStructuralActionKind?
+  dco_decode_opt_box_autoadd_bridge_structural_action_kind(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null
+        ? null
+        : dco_decode_box_autoadd_bridge_structural_action_kind(raw);
   }
 
   @protected
@@ -1223,6 +1383,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_bridge_safe_save_request(deserializer));
+  }
+
+  @protected
+  BridgeStructuralActionKind
+  sse_decode_box_autoadd_bridge_structural_action_kind(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_bridge_structural_action_kind(deserializer));
   }
 
   @protected
@@ -1596,6 +1765,71 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BridgeStructuralActionKind sse_decode_bridge_structural_action_kind(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return BridgeStructuralActionKind.values[inner];
+  }
+
+  @protected
+  BridgeStructuralHistory sse_decode_bridge_structural_history(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_epoch = sse_decode_u_64(deserializer);
+    var var_revision = sse_decode_u_64(deserializer);
+    var var_savedRevision = sse_decode_u_64(deserializer);
+    var var_cursor = sse_decode_u_64(deserializer);
+    var var_canUndo = sse_decode_bool(deserializer);
+    var var_canRedo = sse_decode_bool(deserializer);
+    var var_pending = sse_decode_bool(deserializer);
+    var var_undoKind = sse_decode_opt_box_autoadd_bridge_structural_action_kind(
+      deserializer,
+    );
+    var var_redoKind = sse_decode_opt_box_autoadd_bridge_structural_action_kind(
+      deserializer,
+    );
+    var var_undoCount = sse_decode_u_32(deserializer);
+    var var_redoCount = sse_decode_u_32(deserializer);
+    var var_blocked = sse_decode_bridge_structural_history_blocked(
+      deserializer,
+    );
+    return BridgeStructuralHistory(
+      epoch: var_epoch,
+      revision: var_revision,
+      savedRevision: var_savedRevision,
+      cursor: var_cursor,
+      canUndo: var_canUndo,
+      canRedo: var_canRedo,
+      pending: var_pending,
+      undoKind: var_undoKind,
+      redoKind: var_redoKind,
+      undoCount: var_undoCount,
+      redoCount: var_redoCount,
+      blocked: var_blocked,
+    );
+  }
+
+  @protected
+  BridgeStructuralHistoryBlocked sse_decode_bridge_structural_history_blocked(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return BridgeStructuralHistoryBlocked.values[inner];
+  }
+
+  @protected
+  BridgeStructuralHistoryDirection
+  sse_decode_bridge_structural_history_direction(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return BridgeStructuralHistoryDirection.values[inner];
+  }
+
+  @protected
   BridgeVaultMetadataMutation sse_decode_bridge_vault_metadata_mutation(
     SseDeserializer deserializer,
   ) {
@@ -1787,6 +2021,22 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BridgeStructuralActionKind?
+  sse_decode_opt_box_autoadd_bridge_structural_action_kind(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_bridge_structural_action_kind(
+        deserializer,
+      ));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -1932,6 +2182,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_bridge_safe_save_request(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_bridge_structural_action_kind(
+    BridgeStructuralActionKind self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_bridge_structural_action_kind(self, serializer);
   }
 
   @protected
@@ -2244,6 +2503,59 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_bridge_structural_action_kind(
+    BridgeStructuralActionKind self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_bridge_structural_history(
+    BridgeStructuralHistory self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_64(self.epoch, serializer);
+    sse_encode_u_64(self.revision, serializer);
+    sse_encode_u_64(self.savedRevision, serializer);
+    sse_encode_u_64(self.cursor, serializer);
+    sse_encode_bool(self.canUndo, serializer);
+    sse_encode_bool(self.canRedo, serializer);
+    sse_encode_bool(self.pending, serializer);
+    sse_encode_opt_box_autoadd_bridge_structural_action_kind(
+      self.undoKind,
+      serializer,
+    );
+    sse_encode_opt_box_autoadd_bridge_structural_action_kind(
+      self.redoKind,
+      serializer,
+    );
+    sse_encode_u_32(self.undoCount, serializer);
+    sse_encode_u_32(self.redoCount, serializer);
+    sse_encode_bridge_structural_history_blocked(self.blocked, serializer);
+  }
+
+  @protected
+  void sse_encode_bridge_structural_history_blocked(
+    BridgeStructuralHistoryBlocked self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_bridge_structural_history_direction(
+    BridgeStructuralHistoryDirection self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
   void sse_encode_bridge_vault_metadata_mutation(
     BridgeVaultMetadataMutation self,
     SseSerializer serializer,
@@ -2405,6 +2717,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_bridge_entry_location(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_bridge_structural_action_kind(
+    BridgeStructuralActionKind? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_bridge_structural_action_kind(self, serializer);
     }
   }
 

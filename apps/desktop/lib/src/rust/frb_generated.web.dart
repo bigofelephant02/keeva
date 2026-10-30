@@ -59,6 +59,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeStructuralActionKind
+  dco_decode_box_autoadd_bridge_structural_action_kind(dynamic raw);
+
+  @protected
   BridgeVaultMetadataMutation
   dco_decode_box_autoadd_bridge_vault_metadata_mutation(dynamic raw);
 
@@ -151,6 +155,23 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeSaveState dco_decode_bridge_save_state(dynamic raw);
 
   @protected
+  BridgeStructuralActionKind dco_decode_bridge_structural_action_kind(
+    dynamic raw,
+  );
+
+  @protected
+  BridgeStructuralHistory dco_decode_bridge_structural_history(dynamic raw);
+
+  @protected
+  BridgeStructuralHistoryBlocked dco_decode_bridge_structural_history_blocked(
+    dynamic raw,
+  );
+
+  @protected
+  BridgeStructuralHistoryDirection
+  dco_decode_bridge_structural_history_direction(dynamic raw);
+
+  @protected
   BridgeVaultMetadataMutation dco_decode_bridge_vault_metadata_mutation(
     dynamic raw,
   );
@@ -198,6 +219,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeEntryLocation? dco_decode_opt_box_autoadd_bridge_entry_location(
     dynamic raw,
   );
+
+  @protected
+  BridgeStructuralActionKind?
+  dco_decode_opt_box_autoadd_bridge_structural_action_kind(dynamic raw);
 
   @protected
   PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw);
@@ -265,6 +290,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeSafeSaveRequest sse_decode_box_autoadd_bridge_safe_save_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeStructuralActionKind
+  sse_decode_box_autoadd_bridge_structural_action_kind(
     SseDeserializer deserializer,
   );
 
@@ -389,6 +420,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeSaveState sse_decode_bridge_save_state(SseDeserializer deserializer);
 
   @protected
+  BridgeStructuralActionKind sse_decode_bridge_structural_action_kind(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeStructuralHistory sse_decode_bridge_structural_history(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeStructuralHistoryBlocked sse_decode_bridge_structural_history_blocked(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeStructuralHistoryDirection
+  sse_decode_bridge_structural_history_direction(SseDeserializer deserializer);
+
+  @protected
   BridgeVaultMetadataMutation sse_decode_bridge_vault_metadata_mutation(
     SseDeserializer deserializer,
   );
@@ -448,6 +498,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeEntryLocation? sse_decode_opt_box_autoadd_bridge_entry_location(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeStructuralActionKind?
+  sse_decode_opt_box_autoadd_bridge_structural_action_kind(
     SseDeserializer deserializer,
   );
 
@@ -523,6 +579,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_bridge_safe_save_request(
     BridgeSafeSaveRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_bridge_structural_action_kind(
+    BridgeStructuralActionKind self,
     SseSerializer serializer,
   );
 
@@ -695,6 +757,30 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_bridge_structural_action_kind(
+    BridgeStructuralActionKind self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_structural_history(
+    BridgeStructuralHistory self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_structural_history_blocked(
+    BridgeStructuralHistoryBlocked self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_structural_history_direction(
+    BridgeStructuralHistoryDirection self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bridge_vault_metadata_mutation(
     BridgeVaultMetadataMutation self,
     SseSerializer serializer,
@@ -766,6 +852,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_bridge_entry_location(
     BridgeEntryLocation? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_bridge_structural_action_kind(
+    BridgeStructuralActionKind? self,
     SseSerializer serializer,
   );
 

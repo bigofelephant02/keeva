@@ -486,21 +486,21 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                       ),
                       IconButton(
                         key: const Key('workspace-undo'),
-                        tooltip: '撤销',
+                        tooltip: '撤销草稿修改',
                         onPressed:
                             widget.canUndo && !widget.saving && !widget.staged
                             ? widget.onUndo
                             : null,
-                        icon: const Icon(Icons.undo, semanticLabel: '撤销'),
+                        icon: const Icon(Icons.undo, semanticLabel: '撤销草稿修改'),
                       ),
                       IconButton(
                         key: const Key('workspace-redo'),
-                        tooltip: '重做',
+                        tooltip: '重做草稿修改',
                         onPressed:
                             widget.canRedo && !widget.saving && !widget.staged
                             ? widget.onRedo
                             : null,
-                        icon: const Icon(Icons.redo, semanticLabel: '重做'),
+                        icon: const Icon(Icons.redo, semanticLabel: '重做草稿修改'),
                       ),
                       TextButton(
                         key: const Key('workspace-cancel'),

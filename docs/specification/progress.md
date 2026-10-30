@@ -5,6 +5,12 @@
 
 
 
+## 2026-10-31：D-05b typed路由与保存确认切片通过
+
+- Native选择并执行Rust逆向，Flutter单pending revision只重试save，Swift仅转发菜单；输入不能撤销时禁止回落密码库操作。补已保存但刷新失败反馈与3项故障回归，Flutter557/analyze通过。
+- 补已Clean真实提交后transport失败的幂等确认，不写盘/不备份/不重复游标，真正Uncertain仍须reconcile；Native60/Core116、严格默认/all-features检查、四凭据原生ABI通过，Release27重建/签名通过。首不合格候选记录保留。
+- Storage首次workspace83中1项恢复读取Conflict；同原二进制exact及完整83复测通过，尚无确定根因，不吞掉Conflict或降低见证校验。实机与独立工具集成另记；固定 **27/37完成、10/37未完成**。
+
 ## 2026-10-31：D-05a Rust逆向事务切片通过
 
 - Rust核心/适配器及vendor以有界receipt提供结构逆向命令，不保存整库或秘密载荷；每次逆向作为新事务，落盘确认才推进记录。组合计数边界拒绝测试及Core116/KDBX127/vendor24通过，严格默认/all-features Clippy和fmt通过。

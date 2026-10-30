@@ -225,6 +225,7 @@
 - [x] **D-04** 多选与批量移动、标签、回收站操作作为一次可靠事务；失败不允许只保存部分结果。批量回收站/移动/标签均通过同一克隆 publish；批量选择当前页。真实 GUI/Sandbox 归 G-02。
 - [ ] **D-05** 完成撤销/重做与回收站永久删除边界，验证历史与附件引用保持正确。工作区撤销/重做覆盖文本、字段增删、分组、标签和模板切换（C-06a/C-06d）；`verify_recycle.py` 24 个合成场景/192 份快照覆盖回收站、恢复、永久删除、空回收站，KeePassXC 对结构/保护位/附件逐快照核对通过。真实 GUI 与 Sandbox 归 G-02。证据：`scripts/verify_recycle.py`、`editing_test.dart`、`progress.md`。 2026-10-30复核重开：当前只实现输入草稿撤销；规格§11要求的持久化结构操作逆向安全写入事务尚未实现，不能用草稿undo替代。回收站永久删除边界既有证据保留；见next-acceptance-queue.md。
 - [x] **D-05a** Rust有界结构逆向记录与新安全事务：精确位置/标签差值/创建对象见证，无整库回滚；确认落盘才推进，锁定/授权与不支持的修改清理，组合steps/atoms/affected及字节预算在接受前拒绝。Core116、KDBX127、vendor23+fallback1及严格默认/all-features检查通过；完整桥接、实机及顶层D-05尚在后续集成验收。
+- [x] **D-05b** 类型化Native/Flutter结构撤销与薄Swift菜单路由源码：输入/草稿优先，不落入密码库Undo；固定revision失败只重试保存，已Clean回执失败可验证后幂等确认，读取刷新失败明确已保存。Native60、Core116、Flutter557/analyze、默认/all-features Clippy及四凭据ABI验证通过；Release27已重建并签名，但本切片不声称原生菜单或完整D-05实机通过。
 - [x] **D-07a** 原生修饰键点击：CoreBridge 在真实 `leftMouseDown` 捕获 Command/Shift，Flutter 条目点击读取该次快照；隔离 Release 合成库实测 `⌘` 加选、减选及 `Shift` 范围选择均生效，批量态秘密遮蔽。异步点击增加 operation/页请求/激活序号过期检查；211 项 Flutter 测试与静态分析通过。
 - [x] **D-07b** 原生全选焦点路由：Edit 菜单在已解锁 Flutter 列表焦点下启用“全选”，Flutter 将同一命令按焦点分流到当前可见条目或文本控件；隔离 Release 实测 `⌘A` 勾选两条可见条目，搜索框聚焦时仅选中 `synthetic` 文本。212 项 Flutter 测试通过。
 - [x] **D-07c** 右键选择规则：右键已选条目保留批量选择并显示批量菜单；右键未选条目退出批量态、切为该条目的单选详情并显示单条菜单。Widget 与隔离 Release 合成库实测两条路径；213 项 Flutter 测试及静态分析通过。隔离应用已退出、注销并移入废纸篓。

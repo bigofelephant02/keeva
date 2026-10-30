@@ -10,6 +10,12 @@ import 'protected_clipboard.dart';
 
 // Concealed Mac input must use a real NSSecureTextField. In the pinned engine,
 // the generic editable semantics proxy exposes the unmasked native value.
+/// Concealed native fields intentionally have no text undo. Never let a
+/// surrounding workspace or vault command consume their Cmd+Z instead.
+bool nativeSecureInputHasFocus(BuildContext? context) =>
+    context?.findAncestorStateOfType<_SecureInputState>()?._focus.hasFocus ??
+    false;
+
 Widget protectedTextField(
   TextField field, {
   Widget? visibilityControl,

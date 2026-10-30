@@ -53,7 +53,40 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
   @objc private func copySelection(_ sender: Any?) { routeEditing("copy", native: NSSelectorFromString("copy:"), sender: sender) }
   @objc private func cutSelection(_ sender: Any?) { routeEditing("cut", native: NSSelectorFromString("cut:"), sender: sender) }
   @objc private func selectAllText(_ sender: Any?) { routeEditing("selectAll", native: NSSelectorFromString("selectAll:"), sender: sender) }
+  private func nativeHistoryEnabled(_ editor: NSTextView, redo: Bool) -> Bool {
+    editor.allowsUndo && (redo ? editor.undoManager?.canRedo == true : editor.undoManager?.canUndo == true)
+  }
+  private func routeHistory(redo: Bool, sender: Any?) {
+    let selector = NSSelectorFromString(redo ? "redo:" : "undo:")
+    if let window = editingWindow as? MainFlutterWindow {
+      // A disabled secure editor must never fall through to a vault command.
+      if window.secureInputEditor != nil { return }
+      if let editor = window.searchInputEditor ?? (window.firstResponder as? NSTextView) {
+        if nativeHistoryEnabled(editor, redo: redo) { NSApp.sendAction(selector, to: editor, from: sender) }
+        return
+      }
+      window.requestHistoryCommand(redo: redo)
+    } else { NSApp.sendAction(selector, to: nil, from: sender) }
+  }
+  @objc private func undoEditing(_ sender: Any?) { routeHistory(redo: false, sender: sender) }
+  @objc private func redoEditing(_ sender: Any?) { routeHistory(redo: true, sender: sender) }
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+    if menuItem.action == #selector(undoEditing(_:)) || menuItem.action == #selector(redoEditing(_:)) {
+      let redo = menuItem.action == #selector(redoEditing(_:))
+      menuItem.title = redo ? "重做" : "撤销"
+      if let window = editingWindow as? MainFlutterWindow {
+        if window.secureInputEditor != nil { return false }
+        if let editor = window.searchInputEditor ?? (window.firstResponder as? NSTextView) {
+          return nativeHistoryEnabled(editor, redo: redo)
+        }
+        menuItem.title = window.historyMenuTitle(redo: redo)
+        return window.historyMenuEnabled(redo: redo)
+      }
+      let selector = NSSelectorFromString(redo ? "redo:" : "undo:")
+      guard let target = NSApp.target(forAction: selector) else { return false }
+      let original = NSMenuItem(title: menuItem.title, action: selector, keyEquivalent: menuItem.keyEquivalent)
+      return (target as? NSMenuItemValidation)?.validateMenuItem(original) ?? true
+    }
     if menuItem.action == #selector(closeVault(_:)) {
       return editingWindow?.styleMask.contains(.closable) == true
     }

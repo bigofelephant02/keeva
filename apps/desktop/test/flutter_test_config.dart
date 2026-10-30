@@ -400,6 +400,7 @@ class SyntheticRustApi implements RustLibApi {
   Future<frb.BridgeSaveState> crateApiSafeSave({
     required frb.BridgeSafeSaveRequest request,
     required frb.BridgeSafeSavePolicy policy,
+    required BigInt expectedRevision,
   }) async {
     if (request.hostHandle != BigInt.from(2) ||
         request.writer != BigInt.from(17) ||
@@ -431,7 +432,7 @@ class SyntheticRustApi implements RustLibApi {
         _ => frb.BridgeSaveError.internal,
       };
     }
-    final revision = BigInt.from((raw?['revision'] as int?) ?? 0);
+    final revision = expectedRevision;
     return frb.BridgeSaveState(
       epoch: request.epoch,
       revision: revision,
@@ -440,6 +441,72 @@ class SyntheticRustApi implements RustLibApi {
           ? frb.BridgeSavePhase.clean
           : frb.BridgeSavePhase.dirty,
     );
+  }
+
+  @override
+  Future<frb.BridgeStructuralHistory> crateApiQueryStructuralHistory({
+    required frb.BridgeSafeSaveRequest request,
+  }) async {
+    final raw = await coreChannel.invokeMapMethod<String, dynamic>(
+      'syntheticStructuralHistory',
+      {'handle': request.sessionHandle.toInt(), 'epoch': request.epoch.toInt()},
+    );
+    if (raw == null) throw frb.BridgeSaveError.internal;
+    return frb.BridgeStructuralHistory(
+      epoch: BigInt.from(raw['epoch'] as int),
+      revision: BigInt.from(raw['revision'] as int),
+      savedRevision: BigInt.from(raw['savedRevision'] as int),
+      cursor: BigInt.from(raw['cursor'] as int),
+      canUndo: raw['canUndo'] == true,
+      canRedo: raw['canRedo'] == true,
+      pending: raw['pending'] == true,
+      undoKind: raw['canUndo'] == true
+          ? frb.BridgeStructuralActionKind.entryMove
+          : null,
+      redoKind: raw['canRedo'] == true
+          ? frb.BridgeStructuralActionKind.entryMove
+          : null,
+      undoCount: raw['canUndo'] == true ? 1 : 0,
+      redoCount: raw['canRedo'] == true ? 1 : 0,
+      blocked: raw['uncertain'] == true
+          ? frb.BridgeStructuralHistoryBlocked.commitUncertain
+          : raw['pending'] == true
+          ? frb.BridgeStructuralHistoryBlocked.unsavedChanges
+          : frb.BridgeStructuralHistoryBlocked.none,
+    );
+  }
+
+  @override
+  Future<frb.BridgeSaveState> crateApiExecuteStructuralHistory({
+    required frb.BridgeSafeSaveRequest request,
+    required BigInt expectedRevision,
+    required BigInt cursor,
+    required frb.BridgeStructuralHistoryDirection direction,
+    required frb.BridgeSafeSavePolicy policy,
+  }) async {
+    try {
+      final raw = await coreChannel.invokeMapMethod<String, dynamic>(
+        'syntheticExecuteStructuralHistory',
+        {
+          'handle': request.sessionHandle.toInt(),
+          'epoch': request.epoch.toInt(),
+          'revision': expectedRevision.toInt(),
+          'cursor': cursor.toInt(),
+          'direction': direction.name,
+        },
+      );
+      if (raw == null) throw frb.BridgeSaveError.internal;
+      return frb.BridgeSaveState(
+        epoch: request.epoch,
+        revision: BigInt.from(raw['revision'] as int),
+        savedRevision: BigInt.from(raw['savedRevision'] as int),
+        phase: frb.BridgeSavePhase.dirty,
+      );
+    } on PlatformException catch (error) {
+      throw error.code == 'core_10'
+          ? frb.BridgeSaveError.conflict
+          : frb.BridgeSaveError.internal;
+    }
   }
 
   @override

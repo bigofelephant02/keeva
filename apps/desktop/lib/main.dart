@@ -42,8 +42,11 @@ import 'bridge/entry_queries.dart';
 import 'bridge/entry_detail.dart';
 import 'bridge/safe_save.dart';
 import 'bridge/mutations.dart';
+import 'bridge/structural_undo.dart';
+import 'application/structural_undo_save.dart';
 import 'src/rust/api.dart'
     hide
+        executeStructuralHistory,
         BridgeHostState,
         BridgeHostSession,
         BridgeEntryPage,
@@ -431,8 +434,335 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     _ => null,
   };
 
+  BridgeStructuralHistory? structuralHistory;
+  Map<String, dynamic>? structuralHistorySession;
+  StructuralUndoSaveCoordinator? pendingStructuralUndo;
+  int structuralQuery = 0;
+  TextEditingController? focusedUndoTextController;
+
+  BuildContext? undoFocus;
+  bool focusSnapshotPending = false;
+  bool textUndoFocus = false,
+      secureUndoFocus = false,
+      textCanUndo = false,
+      textCanRedo = false;
+  bool undoEnabled(bool redo) {
+    if (focusSnapshotPending) return false;
+    if (secureUndoFocus) return false;
+    if (workspaceOpen && (workspaceSaving || workspaceStaged)) return false;
+    if (textUndoFocus) return redo ? textCanRedo : textCanUndo;
+    if (workspaceOpen) {
+      final history = ref.read(draftHistoryProvider);
+      return !workspaceSaving &&
+          !workspaceStaged &&
+          (redo ? history.canRedo : history.canUndo);
+    }
+    final state = structuralHistory;
+    return token?['editable'] == true &&
+        !busy &&
+        !editing &&
+        !leaving &&
+        !dirty &&
+        pendingStructuralUndo == null &&
+        identical(structuralHistorySession, token) &&
+        state != null &&
+        !state.pending &&
+        state.blocked == BridgeStructuralHistoryBlocked.none &&
+        (redo ? state.canRedo : state.canUndo);
+  }
+
+  String undoTitle(bool redo) {
+    final prefix = redo ? '重做' : '撤销';
+    if (textUndoFocus || workspaceOpen || secureUndoFocus) return prefix;
+    if (!identical(structuralHistorySession, token)) return prefix;
+    final kind = redo
+        ? structuralHistory?.redoKind
+        : structuralHistory?.undoKind;
+    final name = structuralActionTitle(kind);
+    return name.isEmpty ? prefix : '$prefix$name';
+  }
+
+  void undoFocusChanged() {
+    releaseUndoTextFocus();
+    undoTextChanged();
+  }
+
+  void releaseUndoTextFocus() {
+    focusedUndoTextController?.removeListener(undoTextChanged);
+    focusedUndoTextController = null;
+    focusSnapshotPending = true;
+    undoFocus = null;
+    textUndoFocus = false;
+    secureUndoFocus = false;
+    textCanUndo = false;
+    textCanRedo = false;
+  }
+
+  void undoTextChanged() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final context = FocusManager.instance.primaryFocus?.context;
+      try {
+        if (context == null || !context.mounted) {
+          releaseUndoTextFocus();
+          focusSnapshotPending = false;
+        } else {
+          final editable = context
+              .findAncestorStateOfType<EditableTextState>()
+              ?.widget;
+          final widget = context.widget;
+          final controller = widget is EditableText
+              ? widget.controller
+              : editable?.controller;
+          if (!identical(controller, focusedUndoTextController)) {
+            focusedUndoTextController?.removeListener(undoTextChanged);
+            focusedUndoTextController = controller;
+            controller?.addListener(undoTextChanged);
+          }
+          undoFocus = context;
+          textUndoFocus = controller != null;
+          secureUndoFocus = nativeSecureInputHasFocus(context);
+          textCanUndo =
+              textUndoFocus &&
+              Actions.handler(
+                    context,
+                    const UndoTextIntent(SelectionChangedCause.keyboard),
+                  ) !=
+                  null;
+          textCanRedo =
+              textUndoFocus &&
+              Actions.handler(
+                    context,
+                    const RedoTextIntent(SelectionChangedCause.keyboard),
+                  ) !=
+                  null;
+          focusSnapshotPending = false;
+        }
+      } on FlutterError {
+        // Focus can briefly refer to a route removed in this frame. Do not
+        // traverse its deactivated element or fall through to vault history.
+        releaseUndoTextFocus();
+      }
+      setState(() => reportedInterfaceState = null);
+    });
+  }
+
+  Future<void> refreshStructuralHistory() async {
+    final current = token, started = operation, request = ++structuralQuery;
+    final session = BridgeUnlockState.parse(current);
+    if (session == null || !session.editable) {
+      if (mounted) setState(() => structuralHistory = null);
+      return;
+    }
+    bool valid() =>
+        mounted &&
+        started == operation &&
+        identical(current, token) &&
+        request == structuralQuery;
+    try {
+      final state = await readStructuralHistory(session, isCurrent: valid);
+      if (valid())
+        setState(() {
+          structuralHistory = state;
+          structuralHistorySession = current;
+        });
+    } catch (_) {
+      if (valid()) setState(() => structuralHistory = null);
+    }
+  }
+
+  Future<void> dispatchUndoRedo(bool redo) async {
+    if (!undoEnabled(redo)) return;
+    if (textUndoFocus) {
+      if (redo) {
+        Actions.maybeInvoke(
+          undoFocus!,
+          const RedoTextIntent(SelectionChangedCause.keyboard),
+        );
+      } else {
+        Actions.maybeInvoke(
+          undoFocus!,
+          const UndoTextIntent(SelectionChangedCause.keyboard),
+        );
+      }
+      return;
+    }
+    if (workspaceOpen) {
+      if (redo) {
+        await commands.invoke(AppCommand.redoDraft);
+      } else {
+        await commands.invoke(AppCommand.undoDraft);
+      }
+      return;
+    }
+    final current = token,
+        state = structuralHistory,
+        started = operation,
+        retainedSelection = selected;
+    final session = BridgeUnlockState.parse(current);
+    if (current == null || session == null || state == null) return;
+    bool valid() =>
+        mounted && started == operation && identical(current, token);
+    final coordinator = StructuralUndoSaveCoordinator();
+    pendingStructuralUndo = coordinator;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    var committed = false;
+    try {
+      while (valid()) {
+        try {
+          final saved = await coordinator.run(
+            isCurrent: valid,
+            execute: () async {
+              if (!authorized) {
+                final granted = await coreChannel.invokeMethod<bool>(
+                  'authorizeEditing',
+                  current,
+                );
+                if (!valid() || granted != true)
+                  throw PlatformException(code: 'undo_cancelled');
+                await refreshEditingState();
+                if (!valid() || !authorized)
+                  throw PlatformException(code: 'undo_cancelled');
+              }
+              final revision = await executeStructuralHistory(
+                session,
+                state,
+                redo
+                    ? BridgeStructuralHistoryDirection.redo
+                    : BridgeStructuralHistoryDirection.undo,
+                isCurrent: valid,
+              );
+              if (valid()) setState(() => dirty = true);
+              return revision;
+            },
+            save: (revision) async {
+              await safeSaveVault(
+                session,
+                expectedRevision: revision,
+                isCurrent: valid,
+              );
+            },
+          );
+          if (!valid() || !saved) return;
+          committed = true;
+          pendingStructuralUndo = null;
+          setState(() => dirty = false);
+          final refreshGeneration = presentationFailureGeneration;
+          bool refreshSucceeded() {
+            if (!valid()) return false;
+            if (presentationFailureGeneration != refreshGeneration) {
+              setState(() => error = '修改已保存，但无法刷新视图，请重新打开密码库');
+              return false;
+            }
+            return true;
+          }
+
+          await loadGroups();
+          if (!refreshSucceeded()) return;
+          if (selectedGroup != null &&
+              groups.length == groupTotal &&
+              !groups.any((group) => group['id'] == selectedGroup)) {
+            setState(() => selectedGroup = null);
+          }
+          await page(0);
+          if (!refreshSucceeded()) return;
+          if (entries.any((entry) => entry['id'] == retainedSelection)) {
+            await selectRefreshedEntry(retainedSelection);
+            if (!refreshSucceeded()) return;
+          }
+          await refreshStructuralHistory();
+          return;
+        } on PlatformException catch (failure) {
+          if (!valid()) return;
+          if (committed) {
+            setState(() => error = '修改已保存，但无法刷新视图，请重新打开密码库');
+            return;
+          }
+          if (coordinator.pendingRevision == null) {
+            pendingStructuralUndo = null;
+            if (failure.code != 'undo_cancelled')
+              setState(() => this.failure(failure));
+            await refreshStructuralHistory();
+            return;
+          }
+          if (failure.code == 'core_10') {
+            await resolveSaveConflict(started);
+            return;
+          }
+          if ([
+            'core_2',
+            'core_3',
+            'core_4',
+            'core_14',
+            'core_15',
+            'save_unconfirmed',
+          ].contains(failure.code)) {
+            setState(() => this.failure(failure));
+            return;
+          }
+          final previous = editorContext;
+          final retry = await showDialog<bool>(
+            context: context,
+            barrierDismissible: false,
+            builder: (dialog) {
+              editorContext = dialog;
+              return AlertDialog(
+                title: Text(redo ? '重做尚未保存' : '撤销尚未保存'),
+                content: const Text('修改已保留，尚未写入密码库。请检查空间与权限后重试保存。'),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialog, false),
+                    child: const Text('保留并关闭'),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(dialog, true),
+                    child: const Text('重试保存'),
+                  ),
+                ],
+              );
+            },
+          );
+          if (valid()) editorContext = previous;
+          if (!valid() || retry != true) return;
+        }
+      }
+    } finally {
+      if (valid()) {
+        if (coordinator.pendingRevision == null) pendingStructuralUndo = null;
+        setState(() => busy = false);
+      }
+    }
+  }
+
   late final ActionRegistry commands =
       ActionRegistry({
+          AppCommand.undoDraft: CommandBinding(
+            enabled: () =>
+                workspaceOpen &&
+                !workspaceSaving &&
+                !workspaceStaged &&
+                ref.read(draftHistoryProvider).canUndo,
+            execute: undoWorkspace,
+          ),
+          AppCommand.redoDraft: CommandBinding(
+            enabled: () =>
+                workspaceOpen &&
+                !workspaceSaving &&
+                !workspaceStaged &&
+                ref.read(draftHistoryProvider).canRedo,
+            execute: redoWorkspace,
+          ),
+          AppCommand.undo: CommandBinding(
+            enabled: () => undoEnabled(false),
+            execute: () => dispatchUndoRedo(false),
+          ),
+          AppCommand.redo: CommandBinding(
+            enabled: () => undoEnabled(true),
+            execute: () => dispatchUndoRedo(true),
+          ),
           AppCommand.editEntry: CommandBinding(
             enabled: () => canEditEntry && !selectedRecycled,
             execute: openEntryWorkspace,
@@ -634,6 +964,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   @override
   void initState() {
     super.initState();
+    FocusManager.instance.addListener(undoFocusChanged);
     WidgetsBinding.instance.addObserver(this);
     protectedClipboard.invalidate();
     unawaited(protectedClipboard.refresh());
@@ -718,7 +1049,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         await showHelp();
         return null;
       }
+      if (call.method == 'undoRequested' || call.method == 'redoRequested') {
+        final stamp = call.arguments;
+        if (stamp is! Map ||
+            stamp['selection'] != sourceSelection ||
+            stamp['handle'] != token?['handle'] ||
+            stamp['epoch'] != token?['epoch'])
+          return null;
+        if (!textUndoFocus && !secureUndoFocus && token == null) return null;
+      }
       final nativeCommand = switch (call.method) {
+        'undoRequested' => AppCommand.undo,
+        'redoRequested' => AppCommand.redo,
         'findRequested' => AppCommand.find,
         'newEntryRequested' => AppCommand.newEntry,
         'saveRequested' => AppCommand.save,
@@ -754,6 +1096,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
 
   @override
   void dispose() {
+    FocusManager.instance.removeListener(undoFocusChanged);
+    focusedUndoTextController?.removeListener(undoTextChanged);
     timer?.cancel();
     searchTimer?.cancel();
     totpTimer?.cancel();
@@ -823,6 +1167,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   void clearView() {
+    releaseUndoTextFocus();
+    structuralHistory = null;
+    structuralHistorySession = null;
+    pendingStructuralUndo = null;
+    structuralQuery++;
     retireWorkspace();
     protectedClipboard.invalidate();
     unawaited(protectedClipboard.refresh());
@@ -902,7 +1251,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
+  int presentationFailureGeneration = 0;
   void failure(PlatformException e) {
+    presentationFailureGeneration++;
     error = e.message ?? '无法完成操作，请重试';
   }
 
@@ -2590,6 +2941,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     if (current == null || session == null) return;
     if (generation != operation) return;
     unawaited(rememberNavigationLocation(current));
+    unawaited(refreshStructuralHistory());
     if (favoritesOnly || recentOnly) {
       setState(() {
         loadingFilteredEntries = true;
@@ -3025,6 +3377,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   void dismissEditor() {
+    releaseUndoTextFocus();
     dismissBackupDialogs();
     retireWorkspace();
     for (final controller in structureControllers) {
@@ -3038,6 +3391,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
 
   void retireWorkspace() {
     if (!workspaceOpen && workspaceFields.isEmpty) return;
+    releaseUndoTextFocus();
     draftLifecycleController.close();
     final retired = workspaceFields;
     for (final field in retired) {
@@ -3688,7 +4042,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     String method,
     Map<String, dynamic> arguments,
   ) async {
-    if (method == 'save') return saveBoundSession(current);
+    if (method == 'save')
+      return saveBoundSession(
+        current,
+        expectedRevision: arguments['expectedRevision'] as int?,
+      );
     if (method == 'mutate') {
       final started = operation;
       final session = BridgeUnlockState.parse(current);
@@ -3717,8 +4075,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   Future<Map<String, dynamic>> saveBoundSession(
-    Map<String, dynamic> current,
-  ) async {
+    Map<String, dynamic> current, {
+    int? expectedRevision,
+  }) async {
     final started = operation;
     final session = BridgeUnlockState.parse(current);
     if (session == null)
@@ -3727,7 +4086,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       session,
       isCurrent: () =>
           mounted && started == operation && identical(current, token),
+      expectedRevision:
+          expectedRevision ?? pendingStructuralUndo?.pendingRevision,
     );
+    pendingStructuralUndo = null;
+    unawaited(refreshStructuralHistory());
     return {
       'dirty': false,
       'authorized': true,
@@ -5366,7 +5729,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                   arguments: proposal,
                   isCurrent: () => valid() && dialog.mounted,
                   invoke: (method, arguments) => method == 'save'
-                      ? saveBoundSession(current)
+                      ? saveBoundSession(
+                          current,
+                          expectedRevision:
+                              arguments['expectedRevision'] as int?,
+                        )
                       : coreChannel.invokeMapMethod<String, dynamic>(method, {
                           'handle': current['handle'],
                           'epoch': current['epoch'],
@@ -6135,13 +6502,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     final navigation = ref.watch(windowNavigationProvider);
     ref.watch(windowSessionProvider);
     ref.watch(draftFormProvider);
-    final draftHistory = ref.watch(draftHistoryProvider);
+    ref.watch(draftHistoryProvider);
     ref.watch(draftLifecycleProvider);
     ref.watch(draftAttachmentsProvider);
     final draftSaveAvailable =
         workspaceOpen && commands.isEnabled(AppCommand.save);
     final interfaceState =
-        '$sourceSelection/${busy || editing || leaving}/$draftSaveAvailable/${token == null}';
+        '$sourceSelection/${token?['handle']}/${token?['epoch']}/${busy || editing || leaving}/$draftSaveAvailable/${token == null}/${undoEnabled(false)}/${undoEnabled(true)}/${undoTitle(false)}/${undoTitle(true)}/${textUndoFocus || secureUndoFocus}';
     if (interfaceState != reportedInterfaceState) {
       reportedInterfaceState = interfaceState;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -6152,6 +6519,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 'selection': sourceSelection,
                 'blocked': busy || editing || leaving,
                 'draftSaveAvailable': draftSaveAvailable,
+                'handle': token?['handle'],
+                'epoch': token?['epoch'],
+                'undoAvailable': undoEnabled(false),
+                'redoAvailable': undoEnabled(true),
+                'undoTitle': undoTitle(false),
+                'redoTitle': undoTitle(true),
+                'undoContext': textUndoFocus || secureUndoFocus
+                    ? 'input'
+                    : workspaceOpen
+                    ? 'draft'
+                    : token == null
+                    ? 'blocked'
+                    : 'vault',
               })
               .catchError((Object _) {}),
         );
@@ -6161,6 +6541,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     final compactWindow = MediaQuery.sizeOf(context).width < 820;
     return CallbackShortcuts(
       bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyZ, meta: true): () =>
+            unawaited(commands.invoke(AppCommand.undo)),
+        const SingleActivator(
+          LogicalKeyboardKey.keyZ,
+          meta: true,
+          shift: true,
+        ): () =>
+            unawaited(commands.invoke(AppCommand.redo)),
         const SingleActivator(LogicalKeyboardKey.arrowDown): () {
           moveSelectionBy(1);
         },
@@ -6454,10 +6842,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                     groupName: workspaceGroupLabel,
                                     onChooseGroup: () =>
                                         unawaited(chooseWorkspaceGroup()),
-                                    canUndo: draftHistory.canUndo,
-                                    canRedo: draftHistory.canRedo,
-                                    onUndo: undoWorkspace,
-                                    onRedo: redoWorkspace,
+                                    canUndo: commands.isEnabled(
+                                      AppCommand.undoDraft,
+                                    ),
+                                    canRedo: commands.isEnabled(
+                                      AppCommand.redoDraft,
+                                    ),
+                                    onUndo: () => unawaited(
+                                      commands.invoke(AppCommand.undoDraft),
+                                    ),
+                                    onRedo: () => unawaited(
+                                      commands.invoke(AppCommand.redoDraft),
+                                    ),
                                     onDraftChanged: recordWorkspaceChange,
                                     onAddTotp: addWorkspaceTotp,
                                     onMoveField: moveWorkspaceField,

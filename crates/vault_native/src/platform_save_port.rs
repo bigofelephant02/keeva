@@ -1,8 +1,13 @@
 //! Owned synchronous platform capability, not a save command or business policy.
 use super::*;
 use std::sync::atomic::AtomicUsize;
+#[path = "local/structural_history.rs"]
+mod structural_history;
 #[path = "local/typed_mutations.rs"]
 mod typed_mutations;
+pub(crate) use structural_history::{
+    execute_structural_history_typed, query_structural_history_typed,
+};
 pub(crate) use typed_mutations::{
     empty_recycle_bin_typed, mutate_entries_typed, mutate_entry_content_typed, mutate_group_typed,
     mutate_metadata_typed,
@@ -353,18 +358,35 @@ fn backup_vault_id(id: RecoveryId) -> String {
 pub(crate) fn safe_save_typed(
     request: &crate::api::BridgeSafeSaveRequest,
     policy: &crate::api::BridgeSafeSavePolicy,
+    expected_revision: u64,
 ) -> Result<SaveStatus, Status> {
-    let mask = requested_scopes(policy)?;
+    let requested_mask = requested_scopes(policy)?;
     let r = exact_registration(request)?;
     let c = validate(&r)?;
+    let initial = c.host.save_status(c.binding).map_err(Status::from)?;
+    if initial.revision != expected_revision {
+        return Err(Status::Conflict);
+    }
+    let initially_clean =
+        initial.phase == SavePhase::Clean && initial.saved_revision == expected_revision;
+    // A retry after a verified commit needs only original/recovery capabilities;
+    // unavailable automatic-backup storage must not turn confirmation into a write.
+    let mask = if initially_clean { 3 } else { requested_mask };
+    let mut confirmed = None;
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_err(|_| Status::Internal)?
         .as_secs();
-    invoke(&r, mask, true, |vault, recovery, backup| {
+    invoke(&r, mask, !initially_clean, |vault, recovery, backup| {
         // Refuse an externally replaced original before writing any backup.
         let (fd, mut fence) = unsafe { scope(vault)? };
         let state = c.host.save_status(c.binding).map_err(Status::from)?;
+        if state.revision != expected_revision
+            || (initially_clean
+                && (state.phase != SavePhase::Clean || state.saved_revision != expected_revision))
+        {
+            return Err(Status::Conflict);
+        }
         fence.preliminary = Some((
             c.host.clone(),
             c.token,
@@ -381,6 +403,21 @@ pub(crate) fn safe_save_typed(
         c.host
             .save_check_base(c.binding, &original)
             .map_err(Status::from)?;
+        if state.phase == SavePhase::Clean && state.saved_revision == expected_revision {
+            fence.check().map_err(|_| Status::StaleEpoch)?;
+            confirmed = Some(
+                c.host
+                    .save_confirm_clean(
+                        c.token,
+                        c.binding,
+                        r.authority,
+                        expected_revision,
+                        &original,
+                    )
+                    .map_err(Status::from)?,
+            );
+            return Ok(());
+        }
         if policy.automatic_enabled {
             let (bfd, mut bfence) = unsafe { scope(backup) }.map_err(|_| Status::BackupFailed)?;
             bfence.preliminary = Some((
@@ -414,9 +451,21 @@ pub(crate) fn safe_save_typed(
         }
         // Recheck base and prepare the existing recovery/ticket transaction;
         // a backup failure never reaches this original-file save.
-        save_scoped(&c, vault, recovery, Some(state.revision))
+        save_scoped(&c, vault, recovery, Some(expected_revision))
     })?;
-    validate(&r).map_err(|_| Status::CommitUncertain)?;
+    // A transport error after save_complete(Clean) never rolls back that
+    // verified commit or its history transition. Same-revision retry confirms
+    // it without replay; actual SavePhase::Uncertain is never treated as Clean.
+    validate(&r).map_err(|_| {
+        if initially_clean {
+            Status::StaleEpoch
+        } else {
+            Status::CommitUncertain
+        }
+    })?;
+    if let Some(state) = confirmed {
+        return Ok(state);
+    }
     c.host
         .save_status(c.binding)
         .map_err(|_| Status::CommitUncertain)
@@ -525,6 +574,10 @@ pub extern "C" fn kl_local_save_port_unregister(
 ) -> u32 {
     guard(|| remove_exact(host, writer, token, registration))
 }
+
+#[cfg(test)]
+#[path = "local/structural_history_export_tests.rs"]
+mod structural_history_export_tests;
 
 #[cfg(test)]
 mod tests {
@@ -859,10 +912,10 @@ mod tests {
                 }
             };
             let code = unsafe { action(context, lease(&p.vault), lease(&p.recovery), backup) };
-            if code == 0 {
-                if let Some(inject) = AFTER_ACTION.with(|hook| hook.borrow_mut().take()) {
-                    inject();
-                }
+            if code == 0
+                && let Some(inject) = AFTER_ACTION.with(|hook| hook.borrow_mut().take())
+            {
+                inject();
             }
             if p.duplicate.load(Ordering::SeqCst) {
                 let _ = unsafe { action(context, lease(&p.vault), lease(&p.recovery), backup) };
@@ -993,6 +1046,16 @@ mod tests {
                         automatic_enabled,
                         retention_limit: 5,
                     },
+                    host(self.request.host_handle)
+                        .ok()
+                        .and_then(|h| {
+                            h.session_revision(SessionToken {
+                                handle: self.request.session_handle,
+                                epoch: self.request.epoch,
+                            })
+                            .ok()
+                        })
+                        .unwrap_or(0),
                 )
             }
             fn original(&self) -> Vec<u8> {

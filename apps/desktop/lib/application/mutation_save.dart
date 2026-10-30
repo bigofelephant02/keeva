@@ -18,14 +18,20 @@ class MutationSaveCoordinator {
     required void Function(bool dirty) onStaged,
   }) async {
     if (!isCurrent()) return MutationSaveResult.revoked;
+    int? acceptedRevision;
     if (!staged) {
       final result = await invoke(method, arguments);
       if (!isCurrent()) return MutationSaveResult.revoked;
       if (result == null) return MutationSaveResult.editUnconfirmed;
+      acceptedRevision = result['revision'] is int
+          ? result['revision'] as int
+          : null;
       onStaged(result['dirty'] == true);
     }
     if (!isCurrent()) return MutationSaveResult.revoked;
-    final saved = await invoke('save', const {});
+    final saved = await invoke('save', {
+      if (acceptedRevision != null) 'expectedRevision': acceptedRevision,
+    });
     if (!isCurrent()) return MutationSaveResult.revoked;
     return saved?['dirty'] == false
         ? MutationSaveResult.saved

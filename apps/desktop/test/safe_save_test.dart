@@ -8,17 +8,30 @@ import 'package:keeplune/src/rust/frb_generated.dart';
 import 'flutter_test_config.dart';
 
 class SaveApi extends SyntheticRustApi {
-  int calls = 0;
+  int calls = 0, revisionReads = 0;
+  BigInt? expected;
   frb.BridgeSaveError? failure;
   Future<frb.BridgeSaveState> Function()? complete;
   frb.BridgeSafeSavePolicy? policy;
   frb.BridgeSafeSaveRequest? request;
   @override
+  Future<frb.BridgeVaultSettings> crateApiQueryVaultSettings({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+  }) async {
+    revisionReads++;
+    return frb.BridgeVaultSettings(epoch: epoch, revision: BigInt.from(4));
+  }
+
+  @override
   Future<frb.BridgeSaveState> crateApiSafeSave({
     required frb.BridgeSafeSaveRequest request,
     required frb.BridgeSafeSavePolicy policy,
+    required BigInt expectedRevision,
   }) async {
     calls++;
+    expected = expectedRevision;
     this.request = request;
     this.policy = policy;
     if (failure != null) throw failure!;
@@ -219,4 +232,27 @@ void main() {
     );
     expect(refreshed, 0);
   });
+  test('captured revision never queries a newer candidate', () async {
+    await safeSaveVault(session, expectedRevision: 4, isCurrent: () => current);
+    expect(api.expected, BigInt.from(4));
+    expect(api.revisionReads, 0);
+  });
+  test(
+    'captured revision cannot acknowledge another committed candidate',
+    () async {
+      await expectLater(
+        safeSaveVault(session, expectedRevision: 3, isCurrent: () => current),
+        throwsA(
+          isA<PlatformException>().having(
+            (e) => e.code,
+            'code',
+            'save_unconfirmed',
+          ),
+        ),
+      );
+      expect(api.expected, BigInt.from(3));
+      expect(api.revisionReads, 0);
+      expect(refreshed, 0);
+    },
+  );
 }

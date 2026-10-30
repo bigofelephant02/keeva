@@ -46,6 +46,12 @@ class CoreBridge {
     private var closePending = false
     private var interfaceBlocked = false
     private var draftSaveAvailable = false
+    // Window presentation only. Rust owns the history, its cursor and commands.
+    private var historyUndoAvailable = false
+    private var historyRedoAvailable = false
+    private var historyUndoTitle = "撤销"
+    private var historyRedoTitle = "重做"
+    private var historyMenuContext = "blocked"
     private var creationKeyfile: (access: NativeFileAccess, capability: FileCapability, name: String, url: URL)?
     private var creatingRequest: NativeNewVaultRequest?
     private struct NewLocation { let url: URL; let access: NativeWriteDirectoryAccess; let capability: WriteDirectoryCapability; let bookmark: DirectoryWriteBookmark }
@@ -393,6 +399,7 @@ class CoreBridge {
         channel?.invokeMethod("clipboardContextChanged", arguments: nil)
         interfaceBlocked = false
         draftSaveAvailable = false
+        clearHistoryPresentation()
         detachedRecoveryName = nil; recoveryListing = [:]
         editableToken = nil; activeSession = nil
         displayVaultName = nil
@@ -425,6 +432,7 @@ class CoreBridge {
         channel?.invokeMethod("clipboardContextChanged", arguments: nil)
         interfaceBlocked = false
         draftSaveAvailable = false
+        clearHistoryPresentation()
         detachedRecoveryName = nil; recoveryListing = [:]
         editableToken = nil; activeSession = nil
         displayVaultName = nil
@@ -566,6 +574,22 @@ class CoreBridge {
     }
     func requestEditingCommand(_ name: String) {
         channel?.invokeMethod("editingCommand", arguments: ["action": name, "context": clipboardContext])
+    }
+    private func clearHistoryPresentation() {
+        historyUndoAvailable = false; historyRedoAvailable = false
+        historyUndoTitle = "撤销"; historyRedoTitle = "重做"
+        historyMenuContext = "blocked"
+    }
+    func historyMenuEnabled(redo: Bool) -> Bool {
+        historyMenuContext != "blocked" && (redo ? historyRedoAvailable : historyUndoAvailable)
+    }
+    func historyMenuTitle(redo: Bool) -> String { redo ? historyRedoTitle : historyUndoTitle }
+    func requestHistoryCommand(redo: Bool) {
+        guard historyMenuEnabled(redo: redo) else { return }
+        var stamp: [String: Any] = ["selection": NSNull(), "handle": NSNull(), "epoch": NSNull()]
+        if let selectionID { stamp["selection"] = selectionID }
+        if let activeSession { stamp["handle"] = activeSession.handle; stamp["epoch"] = activeSession.epoch }
+        channel?.invokeMethod(redo ? "redoRequested" : "undoRequested", arguments: stamp)
     }
     func requestAction(_ name: String) { channel?.invokeMethod(name, arguments: nil) }
     func lockNow() { systemLock() }
@@ -1076,6 +1100,25 @@ class CoreBridge {
             guard args["selection"] as? String == selectionID, let blocked = args["blocked"] as? Bool else { result(false); return }
             interfaceBlocked = blocked
             draftSaveAvailable = args["draftSaveAvailable"] as? Bool ?? false
+            clearHistoryPresentation()
+            if args["handle"] as? UInt64 == activeSession?.handle,
+               args["epoch"] as? UInt64 == activeSession?.epoch,
+               let context = args["undoContext"] as? String,
+               ["input", "draft", "vault"].contains(context),
+               context == "input" || activeSession != nil {
+                historyMenuContext = context
+                historyUndoAvailable = args["undoAvailable"] as? Bool ?? false
+                historyRedoAvailable = args["redoAvailable"] as? Bool ?? false
+                // Localized action names only; never accept unbounded content.
+                if let title = args["undoTitle"] as? String, !title.isEmpty,
+                   title.utf8.count <= 96, !title.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) {
+                    historyUndoTitle = title
+                }
+                if let title = args["redoTitle"] as? String, !title.isEmpty,
+                   title.utf8.count <= 96, !title.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) {
+                    historyRedoTitle = title
+                }
+            }
             result(true)
         case "pointerModifiers":
             result(["meta": lastEntryPointerModifiers.contains(.command),

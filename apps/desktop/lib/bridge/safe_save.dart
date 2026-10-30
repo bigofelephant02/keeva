@@ -142,11 +142,35 @@ class SafeWriteScope {
 Future<frb.BridgeSaveState> safeSaveVault(
   BridgeUnlockState session, {
   required bool Function() isCurrent,
+  int? expectedRevision,
 }) async {
   final scope = await prepareSafeWriteScope(session, isCurrent: isCurrent);
+  if (expectedRevision == null) {
+    try {
+      final current = await frb.queryVaultSettings(
+        hostHandle: BigInt.from(session.host),
+        sessionHandle: BigInt.from(session.handle),
+        epoch: BigInt.from(session.epoch),
+      );
+      if (current.epoch != BigInt.from(session.epoch) ||
+          current.revision < BigInt.zero ||
+          current.revision > BigInt.from(_maxTransportInteger))
+        throw _unconfirmed();
+      expectedRevision = current.revision.toInt();
+    } catch (_) {
+      throw _unconfirmed();
+    }
+  }
+  if (expectedRevision < 0 || expectedRevision > _maxTransportInteger)
+    throw _unconfirmed();
+  if (!isCurrent()) throw _revoked();
   final frb.BridgeSaveState saved;
   try {
-    saved = await frb.safeSave(request: scope.request, policy: scope.policy);
+    saved = await frb.safeSave(
+      request: scope.request,
+      policy: scope.policy,
+      expectedRevision: BigInt.from(expectedRevision),
+    );
   } on frb.BridgeSaveError catch (error) {
     throw saveError(error);
   } catch (_) {
@@ -154,7 +178,7 @@ Future<frb.BridgeSaveState> safeSaveVault(
   }
   final maximum = BigInt.from(_maxTransportInteger);
   if (saved.epoch != BigInt.from(session.epoch) ||
-      saved.revision < BigInt.zero ||
+      saved.revision != BigInt.from(expectedRevision) ||
       saved.revision > maximum ||
       saved.savedRevision < BigInt.zero ||
       saved.savedRevision > maximum ||

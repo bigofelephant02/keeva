@@ -8,14 +8,37 @@ import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `project_host_state`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`
 
 /// Normal safe save, including Rust-owned daily backup admission. High-risk
 /// mutations keep their separate mandatory snapshot transaction.
 Future<BridgeSaveState> safeSave({
   required BridgeSafeSaveRequest request,
   required BridgeSafeSavePolicy policy,
-}) => RustLib.instance.api.crateApiSafeSave(request: request, policy: policy);
+  required BigInt expectedRevision,
+}) => RustLib.instance.api.crateApiSafeSave(
+  request: request,
+  policy: policy,
+  expectedRevision: expectedRevision,
+);
+
+Future<BridgeStructuralHistory> queryStructuralHistory({
+  required BridgeSafeSaveRequest request,
+}) => RustLib.instance.api.crateApiQueryStructuralHistory(request: request);
+
+Future<BridgeSaveState> executeStructuralHistory({
+  required BridgeSafeSaveRequest request,
+  required BigInt expectedRevision,
+  required BigInt cursor,
+  required BridgeStructuralHistoryDirection direction,
+  required BridgeSafeSavePolicy policy,
+}) => RustLib.instance.api.crateApiExecuteStructuralHistory(
+  request: request,
+  expectedRevision: expectedRevision,
+  cursor: cursor,
+  direction: direction,
+  policy: policy,
+);
 
 Future<BridgeSaveState> mutateEntries({
   required BridgeSafeSaveRequest request,
@@ -695,6 +718,87 @@ class BridgeSaveState {
           savedRevision == other.savedRevision &&
           phase == other.phase;
 }
+
+enum BridgeStructuralActionKind {
+  entryMove,
+  entryTags,
+  entryTrash,
+  entryRestore,
+  entryCopy,
+  groupCreate,
+  groupRename,
+  groupMove,
+  groupTrash,
+  groupRestore,
+  batch,
+}
+
+class BridgeStructuralHistory {
+  final BigInt epoch;
+  final BigInt revision;
+  final BigInt savedRevision;
+  final BigInt cursor;
+  final bool canUndo;
+  final bool canRedo;
+  final bool pending;
+  final BridgeStructuralActionKind? undoKind;
+  final BridgeStructuralActionKind? redoKind;
+  final int undoCount;
+  final int redoCount;
+  final BridgeStructuralHistoryBlocked blocked;
+
+  const BridgeStructuralHistory({
+    required this.epoch,
+    required this.revision,
+    required this.savedRevision,
+    required this.cursor,
+    required this.canUndo,
+    required this.canRedo,
+    required this.pending,
+    this.undoKind,
+    this.redoKind,
+    required this.undoCount,
+    required this.redoCount,
+    required this.blocked,
+  });
+
+  @override
+  int get hashCode =>
+      epoch.hashCode ^
+      revision.hashCode ^
+      savedRevision.hashCode ^
+      cursor.hashCode ^
+      canUndo.hashCode ^
+      canRedo.hashCode ^
+      pending.hashCode ^
+      undoKind.hashCode ^
+      redoKind.hashCode ^
+      undoCount.hashCode ^
+      redoCount.hashCode ^
+      blocked.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeStructuralHistory &&
+          runtimeType == other.runtimeType &&
+          epoch == other.epoch &&
+          revision == other.revision &&
+          savedRevision == other.savedRevision &&
+          cursor == other.cursor &&
+          canUndo == other.canUndo &&
+          canRedo == other.canRedo &&
+          pending == other.pending &&
+          undoKind == other.undoKind &&
+          redoKind == other.redoKind &&
+          undoCount == other.undoCount &&
+          redoCount == other.redoCount &&
+          blocked == other.blocked;
+}
+
+enum BridgeStructuralHistoryBlocked { none, unsavedChanges, commitUncertain }
+
+enum BridgeStructuralHistoryDirection { undo, redo }
 
 class BridgeVaultMetadataMutation {
   final String? name;

@@ -124,8 +124,8 @@ class SyntheticCore {
         if (navigationCompletion != null) return navigationCompletion!.future;
         return navigationLocation;
       case 'rememberNavigation':
-        expect(args['handle'], 1);
-        expect(args['epoch'], 1);
+        expectSync(args['handle'], 1);
+        expectSync(args['epoch'], 1);
         navigationWrites.add(Map.from(args['location'] as Map));
         return null;
 
@@ -146,8 +146,8 @@ class SyntheticCore {
         });
       case 'prepareRecoveryCopy':
         recoveryPreparations++;
-        expect(args['selection'], expectedSource);
-        expect(args['ticket'], 'synthetic-observation-ticket');
+        expectSync(args['selection'], expectedSource);
+        expectSync(args['ticket'], 'synthetic-observation-ticket');
         if (recoveryPreparationCompletion != null)
           return recoveryPreparationCompletion!.future;
         if (failRecoveryAuthentication)
@@ -171,12 +171,12 @@ class SyntheticCore {
           saveAsChecks++;
           return {'backedUp': true};
         }
-        expect(args['selection'], expectedSource);
-        expect(args.containsKey('password'), isFalse);
+        expectSync(args['selection'], expectedSource);
+        expectSync(args.containsKey('password'), isFalse);
         if (call.method == 'saveAs') {
           saveAsCalls++;
-          expect(args['handle'], 1);
-          expect(args['epoch'], 1);
+          expectSync(args['handle'], 1);
+          expectSync(args['epoch'], 1);
           if (saveAsCompletion != null) return saveAsCompletion!.future;
           if (cancelSaveAsPanel) return null;
           if (savedCopyHandoffFailed) {
@@ -202,7 +202,7 @@ class SyntheticCore {
             );
         } else if (call.method == 'saveRecoveryCopy') {
           recoveryCopies++;
-          expect(args.containsKey('handle'), isFalse);
+          expectSync(args.containsKey('handle'), isFalse);
           if (cancelSaveAsPanel) return null;
         } else if (call.method == 'openSavedCopy') {
           savedCopyOpens++;
@@ -275,11 +275,11 @@ class SyntheticCore {
         });
       case 'exportAttachment':
         attachmentExports++;
-        expect(args.containsKey('data'), isFalse);
+        expectSync(args.containsKey('data'), isFalse);
         return true;
       case 'addAttachment':
         attachmentAdds++;
-        expect(args.containsKey('data'), isFalse);
+        expectSync(args.containsKey('data'), isFalse);
         if (attachmentCompletion != null) return attachmentCompletion!.future;
         if (cancelAttachment) return null;
         attachmentItems.add({'name': 'added.bin', 'bytes': 4});
@@ -318,7 +318,7 @@ class SyntheticCore {
       case 'unlock':
         unlocks++;
         unlockArguments = args;
-        expect(args['selection'] == expectedSource, isTrue);
+        expectSync(args['selection'] == expectedSource, isTrue);
         return {
           'host': 2,
           'handle': 1,
@@ -328,7 +328,7 @@ class SyntheticCore {
           'vaultName': unlockVaultName,
         };
       case 'lockedRecovery':
-        expect(args['selection'], expectedSource);
+        expectSync(args['selection'], expectedSource);
         return recoveryDisposition;
       case 'selectCreationKeyfile':
         return 'synthetic.keyx';
@@ -452,7 +452,7 @@ class SyntheticCore {
         if (mutation['kind'] == 'create_entry') {
           if (call.method == 'createEntry') {
             final tokens = (args['attachmentTokens'] as List).cast<String>();
-            expect(tokens.every(stagedAttachmentTokens.contains), isTrue);
+            expectSync(tokens.every(stagedAttachmentTokens.contains), isTrue);
             createdAttachmentTokenBatches.add(List.of(tokens));
             stagedAttachmentTokens.removeWhere(tokens.contains);
           }
@@ -625,7 +625,7 @@ class SyntheticCore {
         return favorites.toList();
       case 'totp':
         totpReads++;
-        expect((args['id'] as String).isNotEmpty, isTrue);
+        expectSync((args['id'] as String).isNotEmpty, isTrue);
         return jsonEncode({
           'epoch': 1,
           'revision': 0,
@@ -654,13 +654,13 @@ class SyntheticCore {
         if (editCompletion != null) return editCompletion!.future;
         final tokens =
             (args['attachmentTokens'] as List?)?.cast<String>() ?? [];
-        expect(tokens.every(stagedAttachmentTokens.contains), isTrue);
+        expectSync(tokens.every(stagedAttachmentTokens.contains), isTrue);
         appliedAttachmentTokens.addAll(tokens);
         stagedAttachmentTokens.removeWhere(tokens.contains);
         dirty = true;
         return {'dirty': true, 'authorized': true};
       case 'reload':
-        expect(discards, 1);
+        expectSync(discards, 1);
         reloads++;
         expectedSource = 'reloaded-source';
         await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -672,8 +672,18 @@ class SyntheticCore {
               (_) {},
             );
         return {'name': 'synthetic.kdbx', 'selection': expectedSource};
+      case 'syntheticStructuralHistory':
+        return {
+          'epoch': 1,
+          'revision': historyRevision,
+          'savedRevision': historyRevision,
+          'cursor': 1,
+          'canUndo': false,
+          'canRedo': false,
+          'pending': false,
+        };
       case 'saveScopeIdentity':
-        expect(args, {'handle': 1, 'epoch': 1});
+        expectSync(args, {'handle': 1, 'epoch': 1});
         return {
           'host': 2,
           'writer': 17,
@@ -684,11 +694,11 @@ class SyntheticCore {
           'backupLimit': 12,
         };
       case 'refreshSavedLocation':
-        expect(args['handle'], 1);
-        expect(args['epoch'], 1);
+        expectSync(args['handle'], 1);
+        expectSync(args['epoch'], 1);
         return true;
       case 'save':
-        expect(args['handle'] == 1 && args['epoch'] == 1, isTrue);
+        expectSync(args['handle'] == 1 && args['epoch'] == 1, isTrue);
         saves++;
         if (saveCompletion != null) await saveCompletion!.future;
         if (conflictSave)
@@ -703,8 +713,8 @@ class SyntheticCore {
         };
       case 'cleanupSavedRecovery':
         savedCleanupCalls++;
-        expect(args.keys.toSet(), {'selection'});
-        expect(args['selection'], expectedSource);
+        expectSync(args.keys.toSet(), {'selection'});
+        expectSync(args['selection'], expectedSource);
         if (savedCleanupCompletion != null)
           await savedCleanupCompletion!.future;
         if (failSavedCleanup) throw PlatformException(code: 'core_10');
@@ -728,7 +738,7 @@ class SyntheticCore {
                 ),
                 (_) {},
               );
-        expect(args['ticket'] == 'synthetic-observation-ticket', isTrue);
+        expectSync(args['ticket'] == 'synthetic-observation-ticket', isTrue);
         dirty = false;
         discards++;
         return true;
@@ -5979,8 +5989,8 @@ void main() {
     expect(find.bySemanticsLabel('锁定'), findsWidgets);
     await tester.tap(find.byKey(const Key('edit-entry-workspace')));
     await tester.pumpAndSettle();
-    expect(find.bySemanticsLabel('撤销'), findsWidgets);
-    expect(find.bySemanticsLabel('重做'), findsWidgets);
+    expect(find.bySemanticsLabel('撤销草稿修改'), findsWidgets);
+    expect(find.bySemanticsLabel('重做草稿修改'), findsWidgets);
     expect(find.bySemanticsLabel('保存'), findsWidgets);
     await tester.pumpWidget(const SizedBox.shrink());
     handle.dispose();
