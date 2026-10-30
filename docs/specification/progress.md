@@ -5,6 +5,11 @@
 
 
 
+## 2026-10-31：单条结构操作撤销菜单分类修复
+
+- 实机发现单条移动经Batch包装后显示“撤销批量操作”；adapter仅在恰好一条命令时保留具体kind，真正多操作保持Batch。128项KDBX及严格Clippy通过；最终Release27实际显示“撤销移动条目”且菜单Undo成功。
+- 修复前同27候选的移动/标签/分组3类forward/Undo/Redo共18份完整独立比较均通过；只变receipt显示分类，比较语义未改。四凭据ABI与最终归档hash一致。顶层D-05整理验收中，固定27/37完成、10/37未完成。
+
 ## 2026-10-31：D-05b typed路由与保存确认切片通过
 
 - Native选择并执行Rust逆向，Flutter单pending revision只重试save，Swift仅转发菜单；输入不能撤销时禁止回落密码库操作。补已保存但刷新失败反馈与3项故障回归，Flutter557/analyze通过。

@@ -86,7 +86,14 @@ fn action_kind(mutation: M<'_>) -> Option<StructuralActionKind> {
         M::MoveGroup { .. } => K::GroupMove,
         M::TrashGroup { .. } => K::GroupTrash,
         M::RestoreGroup { .. } => K::GroupRestore,
-        M::Batch { operations } if operations.iter().all(|m| action_kind(*m).is_some()) => K::Batch,
+        // The typed entry endpoint wraps even one command in Batch. Preserve
+        // its actual action so menus describe a single move/tag/copy precisely.
+        M::Batch { operations } if operations.len() == 1 => return action_kind(operations[0]),
+        M::Batch { operations }
+            if operations.len() > 1 && operations.iter().all(|m| action_kind(*m).is_some()) =>
+        {
+            K::Batch
+        }
         _ => return None,
     })
 }
@@ -1085,6 +1092,63 @@ mod tests {
         assert!(order(&restored, &left) == order(&doc, &left));
         let (again, _) = inverse(&restored, &redo);
         assert!(order(&again, &right) == order(&moved, &right));
+    }
+
+    #[test]
+    fn structural_single_entry_batch_keeps_concrete_action_through_saved_undo_redo() {
+        let doc = fixture();
+        let id = entry(&doc, "one");
+        let right = group(&doc, "right");
+        let additions = vec!["single-added".to_owned()];
+        let removals = vec!["shared".to_owned()];
+        let cases = [
+            (
+                M::MoveEntry {
+                    id: &id,
+                    group: &right,
+                },
+                StructuralActionKind::EntryMove,
+            ),
+            (
+                M::AddTags {
+                    id: &id,
+                    tags: &additions,
+                },
+                StructuralActionKind::EntryTags,
+            ),
+            (
+                M::RemoveTags {
+                    id: &id,
+                    tags: &removals,
+                },
+                StructuralActionKind::EntryTags,
+            ),
+            (M::TrashEntry { id: &id }, StructuralActionKind::EntryTrash),
+            (M::CopyEntry { id: &id }, StructuralActionKind::EntryCopy),
+        ];
+        for (operation, kind) in cases {
+            let (saved, undo) = forward(
+                &doc,
+                M::Batch {
+                    operations: &[operation],
+                },
+            );
+            assert!(undo.kind == kind && undo.affected == 1);
+            let (undone, redo) = inverse(&saved, &undo);
+            assert!(redo.kind == kind && redo.affected == 1);
+            let (_, next) = inverse(&undone, &redo);
+            assert!(next.kind == kind && next.affected == 1);
+        }
+        let (trashed, _) = forward(&doc, M::TrashEntry { id: &id });
+        let (restored, undo) = forward(
+            &trashed,
+            M::Batch {
+                operations: &[M::RestoreEntry { id: &id }],
+            },
+        );
+        assert!(undo.kind == StructuralActionKind::EntryRestore && undo.affected == 1);
+        let (_, redo) = inverse(&restored, &undo);
+        assert!(redo.kind == StructuralActionKind::EntryRestore && redo.affected == 1);
     }
 
     #[test]
