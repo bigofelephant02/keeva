@@ -3,9 +3,9 @@
   "bundle_identifier": "dev.keeplune.desktop",
   "name": "Keeplune",
   "version": "0.1.0",
-  "build": "16",
-  "main_binary_sha256": "8034304377f88e317ced3134e67fe3f67373082c2ecb1baf348dfe7610d14027",
-  "app_framework_sha256": "24f04825d2bc7166da82e592e9e87e056339bf13cfe6c7a4df12f4cc85b08827",
+  "build": "17",
+  "main_binary_sha256": "c3f53f405047ac15d8ebbf20e8f32f5329af4e4efccff2ab6805d0baf6a3596f",
+  "app_framework_sha256": "01d271be0880c91b878b120c85f2d767c6242d9e83b8528c6f338a830d49ba0e",
   "release_signature_verified": true,
   "old_application_was_not_running": true,
   "previous_app_moved_to_trash": true,
@@ -13,11 +13,11 @@
   "launched_for_real_vault_validation": false,
   "v1_release_gate_complete": false,
   "user_requested_current_preview": true,
-  "source_revision_at_install": "9804bc9",
-  "installed_at": "2026-10-30T04:56:40.488090+00:00",
+  "source_revision_at_install": "f963073",
+  "installed_at": "2026-10-30T06:12:23.397426+00:00",
   "ui_acceptance": [
     "stable-window-size-evidence.json",
-    "inspector-action-alignment-evidence.json"
+    "vault-settings-ui-evidence.json"
   ],
-  "validation_note": "Authentication, unlock and lock now share stable geometry; legacy resize/frame-acknowledgement protocol removed. 348 Flutter tests, geometry smoke and Release passed; actual synthetic default/zoom/narrow/cold-restore sizes verified."
+  "validation_note": "Flutter current-vault name/history settings; 374 Flutter tests, analyze and Release passed; actual synthetic save, high-risk ciphertext snapshot, full semantic/attachment KeePassXC checks and immediate native title update passed. Saved recovery cleanup prompt remains pending."
 }
