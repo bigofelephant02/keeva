@@ -5,6 +5,13 @@
 
 
 
+## 2026-10-30：用户确认Flutter / Rust / Swift职责边界
+
+- 用户明确确认：Flutter承担全部内容界面/表单/导航/交互；Rust承担密码库业务状态、校验、修改、保存与恢复规则，经类型化接口提供；Swift仅保留必须依赖macOS的窗口与系统能力。AGENTS、SPEC §13.3/13.4、HANDOFF和architecture-boundaries.md已同步，后续Agent须遵循。
+- 明确Native Window First不要求SwiftUI内容页面；现有AppDelegate SwiftUI设置与CoreBridge业务编排是迁移债务，不能继续扩展成第二套业务状态/流程。既有NativeMutationRisk策略也须随写入迁移回Rust，权限/事务/备份/epoch与generation撤销不能丢失。不能只换Flutter画面或把Swift整段搬进Dart就称迁移完成。
+- 在原A-05/B-07/F-03范围内追踪，新增内部F-03r明确应用设置内容迁移；B-04历史证据仍只证明原生独立窗口与密度行为。固定顶层仍 **28/37完成、9/37未完成**，此文档决策不增加完成数。
+- 本次只提交上述边界文档。工作树中的当前库设置表单、标题同步等实现仍在验证收尾，恢复记录自动清理尚未实现；正式安装仍是build16，build17仅供隔离验证。不能把这些进行中的变更当作已经交付。
+
 ## 2026-10-30：当前库设置Native暂存与风险门控（F-03p）
 
 - 已合格context的kl_local_mutate增加edit_metadata，带必填revision和原始nullable i64双上限；调用现有Core元数据候选、资源预算和加密恢复链路，没有添加新的写入资格或保存捷径。header记录参数、默认确认值、错误与epoch/generation生命周期。

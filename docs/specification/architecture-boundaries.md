@@ -1,0 +1,30 @@
+# Flutter / Rust / Swift 职责边界
+
+决策日期：2026-10-30。用户明确确认；与 Keelune_V1_SPEC.md §13 和 AGENTS.md 同步。此文规定目标和验收，不宣称现有代码已完成迁移。
+
+| 所属层 | 应承担 | 不应承担 |
+| --- | --- | --- |
+| Flutter + Riverpod + ActionRegistry | 全部内容页面、应用设置/当前库设置、表单、导航、输入草稿、确认/取消/重试交互、业务状态的最小展示投影 | KDBX 业务状态源、保存/恢复是否安全的最终判断、第二套业务状态机 |
+| Rust Application/Domain 与适配器 | 密码库状态、能力与校验、修改、历史修剪、保存/备份/恢复规则、冲突与撤销；以类型化 FRB 暴露请求/结果/稳定错误 | Flutter/Swift 类型或平台 UI；直接把第三方 KDBX 类型泄露到 Domain/Application |
+| Swift macOS 适配器 | NSWindow/交通灯/原生菜单与 Toolbar、系统文件面板、security-scoped bookmark/授权与文件协调、安全输入、剪贴板、系统事件及经批准的系统安全能力 | SwiftUI 内容页面、密码库业务规则、备份/恢复业务策略、按业务 JSON kind 重建命令流程、解密模型缓存或另一份业务状态源 |
+
+界面需要的草稿、焦点、导航和加载状态属于 Flutter；会话是否有效、修改是否接受、能否安全保存及何时撤销属于 Rust。Swift 可保存平台句柄、授权、窗口生命周期及必要的同步撤销信息，这些不能演变成独立密码库业务模型。
+
+原生窗口与系统能力仍保留。使用 NSWindow 承载 Flutter 内容符合此决策；调用 NSSecureTextField/系统文件面板属于平台能力，不等于另写一套 Swift 表单。系统菜单仅派发统一动作和展示当前可用性，不独立实现该动作的业务流程。应用偏好的存储可使用平台存储适配器，设置内容与用户交互由 Flutter 实现。
+
+## 当前迁移债务
+
+- AppDelegate.swift 中的 SwiftUI SettingsView/SettingsModel：把内容、编辑状态和交互移到 Flutter；保留必要的独立原生窗口承载、系统菜单入口和平台存储/能力适配。
+- CoreBridge.swift 中的 unlock/edit/save/recovery/backup 等业务命令编排及字符串 JSON 分支：业务决策逐步移回同一 Rust HostRegistry/Application，以类型化 FRB 调用；Swift 保留文件能力和窄系统调用。
+- NativeMutationRisk 等按业务命令判断高风险的策略：属于 Rust 业务规则，现有 Swift 版本是迁移期债务，不能再把新业务策略堆进该分类器。
+- Flutter 侧已有类型化 HostState、列表、分组及设置读取；其他查询/写入仍有 MethodChannel 路径。界面改成 Flutter 不等于 FRB 迁移已完成。
+
+上述债务分别归入既有 A-05、B-07、F-03；应用设置内容迁移在 F-03r 明确跟踪。B-04 既有证据只证明独立窗口/密度等限定行为，不能用于声称 SwiftUI 内容已迁至 Flutter。固定顶层计数仍为 37 项，迁移没有完成前保持对应顶层项目未勾选。
+
+## 每次迁移的验收
+
+1. 以一个完整用户流程为单位，先核对产品需求和原权限/事务/撤销合同，不能为了删 Swift 而缩减需求或降低安全约束。
+2. Flutter 负责展示与交互，Rust 返回权威能力/状态/结果；所有窗口和引擎继续引用同一 Rust 状态源。
+3. 新路径验证通过后删除对应旧实现和回退；不能以两套页面、两套模型或异常时退回旧业务实现作为长期完成状态。
+4. 覆盖取消、失败重试、冲突、lock/shutdown 在途撤销，以及适用的真实原生授权、独立客户端和界面验收。构建/单测不能替代实际系统行为。
+5. 按可验证切片提交并记录证据；剩余旧路径明确列出。没有纯粹的 Swift 行数削减目标，也不通过把同一编排整块搬进 Dart 来冒充 Rust 业务迁移。

@@ -273,9 +273,17 @@ FileCoordinator where appropriate, Keychain/biometric, clipboard, OS RNG.
 ### 13.3 数据边界
 
 - Rust 负责 KDBX 解锁、解析、修改、加密、保存、历史与备份一致性。
-- Flutter 负责适应式布局、输入状态、草稿生命周期、交互反馈；Riverpod 用于显式状态管理。
+- Flutter 负责全部内容界面、表单、导航和交互流程，包括应用设置与当前库设置；负责适应式布局、输入状态、草稿生命周期、交互反馈，Riverpod 用于显式 UI 状态管理。
 - 平台层负责 OS 级窗口/菜单/文件协调、安全存储、剪贴板与权限，不将操作系统细节泄露到业务 Core。
 - 本地设置不得包含明文主密码、TOTP 密钥、条目密码；Crash 报告和 debug log 严禁记录敏感字段值、完整 URI 凭据或生物识别材料。
+
+### 13.4 已确认的 Flutter / Rust / Swift 职责边界（2026-10-30）
+
+用户确认：Flutter 承担全部内容 UI 与交互；Rust 通过类型化接口承担密码库业务状态、校验、修改、保存及恢复规则；Swift 只承担必须依赖 macOS 的窗口和系统能力。原生 NSWindow、交通灯、Toolbar/Menu、安全输入与文件面板仍保留，内容页面不因“原生体验”而另建 SwiftUI 实现。
+
+现有 SwiftUI 应用设置页与 Swift CoreBridge 中的业务编排是待迁移实现，不能当作目标架构继续扩展。迁移以可验证流程为单位，把展示/用户交互移至 Flutter、业务决策移至 Rust，随后删除对应旧入口、状态副本和异常回退；既有 Rust HostRegistry 仍是唯一业务状态源。迁移时保留原生权限、事务、备份和 epoch/generation 撤销合同，不用第二套实现规避安全门槛。
+
+具体职责、迁移债务与验收规则见 [architecture-boundaries.md](architecture-boundaries.md)。该约束归入既有 A-05/B-07/F-03，不增加顶层 37 项计数，当前未完成的迁移不得标为已实现。
 
 ## 14. 状态机与关键不变量
 

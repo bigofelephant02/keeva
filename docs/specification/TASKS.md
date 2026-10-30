@@ -162,7 +162,7 @@
 - [x] **B-07n** 批量事务协调抽离：请求在授权前冻结，application 层统一检查选中 ID 唯一性、可见性和授权往返；修改返回及窗口续执行检查会话/页面与选择，拒绝迟到结果污染新会话或新选择。验证见 progress；其他命令/对话框编排与整体复核仍缺，B-07 不勾选。
 - [x] **B-07o** 分组编辑表单组件抽离并拒绝空暂存响应：名称/标签/状态/错误布局独立，桥接未确认修改时保留输入且不写盘；新增先失败后通过回归，完整验证见 progress。分组暂存/写盘已与条目共用 application 协调器，窗口只保留对应冲突交互与展示；隔离 Release 实际编辑/撤销/重做/原生菜单保存、新建/重命名/分组标签及 XC 独立核对通过（b07-runtime-evidence.json）；其他对话框/命令编排及整体复核仍缺，B-07 不勾选。
 - [x] **B-07p** 活动窗口⌘W：modal/key/main目标选择与目标关闭资格；设置关闭保留主窗口/草稿，Native主窗口关闭先走工作区确认再走持久化修改决策。三项先失败后通过，Flutter343/analyze/当前Release与实机设置关闭、继续编辑、明确放弃退出均通过，合成密文未改；见active-window-close-evidence.json。完整在途保存/modal组合与VoiceOver另验收。
-- [ ] **B-07** 用 Riverpod 管理会话/导航/草稿状态和 ActionRegistry，替换 `main.dart` 集中编排；分别验证菜单、Toolbar、快捷键触发同一动作。
+- [ ] **B-07** 用 Riverpod 管理会话/导航/草稿状态和 ActionRegistry，替换 `main.dart` 集中编排；分别验证菜单、Toolbar、快捷键触发同一动作。 按2026-10-30确认的architecture-boundaries.md收敛Flutter交互与Rust业务边界，不把Swift编排整块搬入Dart当作迁移完成。
 
 ### C — 单条目闭环
 
@@ -272,6 +272,7 @@
 - [x] **F-03n** 当前库设置Core切片：Domain/Application独立元数据投影（epoch/revision绑定）、名称及原始History双上限的确认后私有候选，复用资源预算/加密恢复/旧revision拒绝；7项新增回归及完整Foundation通过，KeePassXC四项候选全语义比对及原密文不变通过。未新增Native/FRB入口或真实写入准入；回收站只投影未改配置，完整F-03m保持未完成。见current-vault-settings-core.md与vault-settings-core-evidence.json。
 - [x] **F-03o** 当前库设置类型化只读桥接：复用同一HostRegistry，显式host/会话/epoch并返回revision；缺省/无限制及64位原始历史上限保真，锁定/关闭撤销在途结果，Dart无旧通道回退且错误脱敏。2项新增Rust生命周期、14项Dart边界、362项Flutter与analyze/严格Clippy通过；未接产品表单或写入口，不关闭F-03m。见vault-settings-frb-contract.md。
 - [x] **F-03p** 当前库设置Native暂存链路：既有合格context接受edit_metadata及revision，确认后历史双上限经原加密恢复链路提交；原生共享风险分类要求历史请求先创建高风险快照。Rust精确i64/非法输入、strict Clippy、Swift6四种凭据恢复→名称/历史修改→安全保存→普通重开检查通过；旧revision/未确认拒绝，产品表单/回收站配置/GUI仍缺。见vault-settings-native-write-contract.md。
+- [ ] **F-03r** 按用户确认的架构边界，将AppDelegate.swift的SwiftUI应用设置内容/表单/交互迁至Flutter，保留独立NSWindow与必要系统/存储适配；删除对应SettingsView/SettingsModel旧路径，验证保存/重开、主题、键盘/VoiceOver与跨窗口状态。既有B-04只证明原生窗口/密度切片，不代表此迁移已完成；归入F-03原范围，不增加37项总数。见architecture-boundaries.md。
 - [x] **F-04** 仅在平台能力与安全门槛满足时接入生物识别；不满足时如实说明条件性功能状态。V1 决策为**不启用**：缺少 Keychain/Secure Enclave 主密钥包装、锁定/降级/撤销与独立安全评审；设置仅显示设备能力与“未启用”说明，不调用 evaluatePolicy、不存生物识别密钥。证据：`biometric-decision.md`、`AppDelegate.swift`。
 - [ ] **F-04b** 解决规格 §3.3 与当前禁用决策的差距：设计并验证可选择开启的安全快速解锁，或由产品需求明确批准调整 V1 范围；不得仅凭“设备支持生物识别”就存储主密码或声称已启用。
 
