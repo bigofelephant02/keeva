@@ -137,6 +137,8 @@
 - [x] **B-06ai** 修复原生搜索 AX 名称：macOS 用 NSSearchField 复用输入上下文/同步协议，保留其他平台 TextField；实际 AX 名称“搜索条目”、⌘F 即时聚焦/选择替换、筛选/清除/全选删除/Down 选中/锁定撤销与重新认证后空查询通过。324 项 Flutter、analyze、Swift 生命周期 smoke、最终 Release 通过；真实 VoiceOver 仍未验收。见 native-search-acceptance.md / native-search-evidence.json。
 - [x] **B-06aj** macOS窗口转换渲染稳定性：本轮实机复现Impeller SetupRenderPass退出，按Flutter3.47官方部署配置切换Skia；当前Release/签名与10轮锁定解锁、编辑保存→备份恢复→重新认证通过。保留PRD窗口行为，不宣称上游根因或全部GPU/视觉/VoiceOver通过；见renderer-stability.md / renderer-stability-evidence.json。
 - [x] **B-06ak** 锁定页真实库名：手动/Native锁定保留必要显示标签，切换文件/撤销清理，未认证或空库名才回退文件名；修复前3项失败，修复后4项与Flutter337/analyze/当前Release通过。实机验证锁定名称、空密码、隐藏内容和切换文件不沿用旧名称，两份合成库未修改；见locked-vault-name-evidence.json。完整视觉与VoiceOver仍未通过。
+- [x] **B-06al** 按规格§3.2默认尝试最近文件：Native/Flutter及缺项迁移默认开启，已保存关闭选择保留；默认模式先失败后通过，Swift冷进程、Flutter340/analyze/当前Release与新身份实机冷启动/关闭后冷启动通过。仍需主密码且空输入，不自动解锁；见default-startup-evidence.json。
+- [ ] **B-06am** 修复冷启动自动定位后的主密码自动聚焦与Return提交；本轮未点击输入框直接键入/Return未生效，不能以默认文件定位通过代替焦点验收。需核实Native焦点生命周期并在实际Release重复冷启动/手动打开/锁定验证。
 - [ ] **B-06** 按原 PRD 参考完成整套视觉复核：深海军蓝/银白月牙图标、克制的中性色界面、全部真实窗口截图、深浅色/高对比/文本缩放/VoiceOver/键盘操作；清理旧 UI 多余按钮和入口。深色、全屏、高对比主题、150% 文本缩放、语义标签、快捷键、焦点顺序、错误 live region、方向键导航及可见自定义图标已通过；真实辅助功能开关、VoiceOver、完整焦点链、内置图标样式矩阵与全部入口清理仍缺。
 - [x] **B-07a** 首批统一动作分发：搜索、新建条目、保存由 ActionRegistry 统一校验当前可用状态；原生菜单/Toolbar 消息、快捷键和对应 Flutter 按钮接入同一处理。修复原生保存绕过条目草稿及编辑时菜单禁用；251 项 Flutter 测试、Release 构建通过，实际文件菜单保存合成新条目后 KeePassXC 独立重开确认。尚未迁移其余动作或引入 Riverpod，B-07 不勾选。
 - [x] **B-07b** 其余窗口动作收敛：打开、新建密码库、另存为、设置、Flutter 锁定、侧边栏接入同一 ActionRegistry；移除重复原生消息分支，保留原生系统锁定直接撤销 Rust 会话。Widget 覆盖编辑态新建/另存为/侧边栏消息不破坏草稿；静态分析及全套测试通过。未新增实机验收，条目/批量动作与 Riverpod 状态迁移仍缺。
@@ -153,6 +155,7 @@
 - [x] **B-07m** 草稿提交请求抽离：独立 DraftSubmission 接收不可变字段/标签/分组/附件及比较基线，集中选择创建、仅移动或联合编辑请求，主窗口移除重复构造与校验。既有联合修改、失败重试、撤销与迟到输入回归见 progress；异步验证/暂存/写盘顺序亦已迁入 DraftSaveCoordinator，三等待点撤销与 staged 重试验证通过；窗口仍保留结果展示/冲突交互及其他业务命令，B-07 不勾选。
 - [x] **B-07n** 批量事务协调抽离：请求在授权前冻结，application 层统一检查选中 ID 唯一性、可见性和授权往返；修改返回及窗口续执行检查会话/页面与选择，拒绝迟到结果污染新会话或新选择。验证见 progress；其他命令/对话框编排与整体复核仍缺，B-07 不勾选。
 - [x] **B-07o** 分组编辑表单组件抽离并拒绝空暂存响应：名称/标签/状态/错误布局独立，桥接未确认修改时保留输入且不写盘；新增先失败后通过回归，完整验证见 progress。分组暂存/写盘已与条目共用 application 协调器，窗口只保留对应冲突交互与展示；隔离 Release 实际编辑/撤销/重做/原生菜单保存、新建/重命名/分组标签及 XC 独立核对通过（b07-runtime-evidence.json）；其他对话框/命令编排及整体复核仍缺，B-07 不勾选。
+- [ ] **B-07p** 修复设置窗口⌘W关闭目标：实机设置在前台时关闭了后面的主窗口，AppDelegate.closeVault直接指向vaultWindow。应遵循活动窗口且保留主库待保存保护；需验证设置关闭后主窗口/会话存活、主窗口关闭仍走草稿决策。
 - [ ] **B-07** 用 Riverpod 管理会话/导航/草稿状态和 ActionRegistry，替换 `main.dart` 集中编排；分别验证菜单、Toolbar、快捷键触发同一动作。
 
 ### C — 单条目闭环

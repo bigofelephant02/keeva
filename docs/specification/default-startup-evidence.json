@@ -1,0 +1,33 @@
+{
+  "synthetic_only": true,
+  "specification": "3.2",
+  "native_and_flutter_default": true,
+  "missing_legacy_setting_defaults_to": true,
+  "explicit_false_preserved": true,
+  "native_swift6_preferences_and_cold_child": "passed",
+  "startup_widget_before": {
+    "passed": 6,
+    "failed": 1
+  },
+  "startup_and_settings_tests_after": 25,
+  "flutter_full_tests": 340,
+  "analyze": "passed",
+  "release_build_signatures_deployment": "passed",
+  "actual_gui": {
+    "fresh_identity_without_recents_welcome": true,
+    "selected_fixture_then_process_stopped": true,
+    "cold_default_restore_to_same_file_authentication": true,
+    "password_empty_and_no_entries": true,
+    "native_setting_initially_checked": true,
+    "explicitly_disabled_then_process_stopped": true,
+    "cold_explicit_false_welcome": true,
+    "fixture_ciphertext_unchanged": true
+  },
+  "pending_separate_acceptance": [
+    "Cold automatic restoration password autofocus/Return did not submit in this UI run.",
+    "Settings Cmd-W targeted the main vault window; AppDelegate.closeVault confirms hardwired target.",
+    "Actual App Sandbox/provider and complete VoiceOver/visual gates remain unaccepted."
+  ],
+  "official_application_untouched": true,
+  "owned_apps_cleaned": true
+}

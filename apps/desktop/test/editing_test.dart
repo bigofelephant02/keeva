@@ -114,6 +114,9 @@ class SyntheticCore {
   Future<Object?> handle(MethodCall call) async {
     final args = (call.arguments as Map?) ?? {};
     switch (call.method) {
+      case 'preferences':
+        // Most editor tests explicitly start with automatic recent opening disabled.
+        return {'restoreRecentVault': false};
       case 'navigationLocation':
         if (navigationCompletion != null) return navigationCompletion!.future;
         return navigationLocation;

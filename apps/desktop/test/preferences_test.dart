@@ -169,6 +169,14 @@ Future<void> native(String name, [Object? value]) =>
           (_) {},
         );
 void main() {
+  test('recent file location defaults on and preserves explicit opt-out', () {
+    expect(const AppPreferences().restoreRecentVault, isTrue);
+    expect(AppPreferences.fromMap({}).restoreRecentVault, isTrue);
+    expect(
+      AppPreferences.fromMap({'restoreRecentVault': false}).restoreRecentVault,
+      isFalse,
+    );
+  });
   test('malformed preferences fall back to bounded defaults', () {
     final value = AppPreferences.fromMap({
       'appearance': true,
@@ -181,7 +189,7 @@ void main() {
       'listDensity': 'standard',
       'idleMinutes': 5,
       'clipboardSeconds': 30,
-      'restoreRecentVault': false,
+      'restoreRecentVault': true,
       'restoreNavigation': false,
       'backupEnabled': true,
       'backupLimit': 12,

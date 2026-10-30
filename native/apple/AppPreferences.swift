@@ -8,7 +8,7 @@ struct NativeAppPreferences: Codable, Equatable, Sendable {
     var listDensity: ListDensity = .standard
     var idleMinutes: Int = 5
     var clipboardSeconds: Int = 30
-    var restoreRecentVault: Bool = false
+    var restoreRecentVault: Bool = true
     var restoreNavigation: Bool = false
     var backupEnabled: Bool = true
     var backupLimit: Int = 12
@@ -53,7 +53,7 @@ struct NativeAppPreferences: Codable, Equatable, Sendable {
         idleMinutes = try values.decode(Int.self, forKey: .idleMinutes)
         clipboardSeconds = try values.decode(Int.self, forKey: .clipboardSeconds)
         restoreNavigation = try values.decodeIfPresent(Bool.self, forKey: .restoreNavigation) ?? false
-        restoreRecentVault = try values.decodeIfPresent(Bool.self, forKey: .restoreRecentVault) ?? false
+        restoreRecentVault = try values.decodeIfPresent(Bool.self, forKey: .restoreRecentVault) ?? true
         backupEnabled = try values.decodeIfPresent(Bool.self, forKey: .backupEnabled) ?? true
         backupLimit = try values.decodeIfPresent(Int.self, forKey: .backupLimit) ?? 12
     }

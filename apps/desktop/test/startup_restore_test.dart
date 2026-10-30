@@ -7,7 +7,15 @@ import 'package:keeplune/main.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  for (final mode in ['enabled', 'disabled', 'empty', 'failed', 'manual']) {
+  for (final mode in [
+    'default',
+    'enabled',
+    'disabled',
+    'empty',
+    'failed',
+    'unavailable',
+    'manual',
+  ]) {
     testWidgets('startup recent restoration: $mode', (tester) async {
       var opened = 0, unlocks = 0;
       final delayedPreferences = Completer<Object?>();
@@ -16,6 +24,9 @@ void main() {
             switch (call.method) {
               case 'preferences':
                 if (mode == 'manual') return delayedPreferences.future;
+                if (mode == 'default') return {};
+                if (mode == 'unavailable')
+                  throw PlatformException(code: 'preferences');
                 return {'restoreRecentVault': mode != 'disabled'};
               case 'recentVaults':
                 return mode == 'empty'
@@ -61,9 +72,16 @@ void main() {
         expect(find.text('manual.kdbx'), findsOneWidget);
       }
       expect(unlocks, 0);
-      expect(opened, mode == 'enabled' || mode == 'failed' ? 1 : 0);
-      if (mode == 'enabled') {
+      expect(opened, ['default', 'enabled', 'failed'].contains(mode) ? 1 : 0);
+      if (mode == 'enabled' || mode == 'default') {
         expect(find.text('解锁密码库'), findsOneWidget);
+        expect(
+          tester
+              .widget<TextField>(find.byKey(const Key('password')))
+              .controller!
+              .text,
+          isEmpty,
+        );
       }
       if (mode == 'failed') {
         expect(find.text('打开密码库'), findsOneWidget);

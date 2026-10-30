@@ -6,7 +6,7 @@ class AppPreferences {
   final int idleMinutes, clipboardSeconds, backupLimit;
   final bool backupEnabled, restoreRecentVault, restoreNavigation;
   const AppPreferences({
-    this.restoreRecentVault = false,
+    this.restoreRecentVault = true,
     this.restoreNavigation = false,
     this.appearance = 'system',
     this.listDensity = 'standard',
@@ -34,7 +34,9 @@ class AppPreferences {
             clipboardChoices.contains(map?['clipboardSeconds'])
         ? map!['clipboardSeconds'] as int
         : 30,
-    restoreRecentVault: map?['restoreRecentVault'] == true,
+    restoreRecentVault: map?['restoreRecentVault'] is bool
+        ? map!['restoreRecentVault'] as bool
+        : true,
     restoreNavigation: map?['restoreNavigation'] == true,
     backupEnabled: map?['backupEnabled'] is bool
         ? map!['backupEnabled'] as bool
