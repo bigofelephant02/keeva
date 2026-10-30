@@ -13,3 +13,5 @@ Domain增加DeleteHistory；第三方库类型仍仅在适配器内。KDBX适配
 既有24种KDF/cipher/凭据组合的历史恢复及反向恢复共48份快照，独立KeePass完整比较/重存复核与XC历史/附件字节回归通过（内部原生harness，非GUI）。
 
 实际删除、容量独立触发清理、XC创建历史来源与独立客户端验证待补。C-07保持开放，固定顶层26/37完成、11/37未完成。常规Foundation、完整P0与发布关卡不据本文件宣称通过。
+
+Release25实机备份故障阻断、恢复后单项删除、冷重开2版已执行，但独立全比较发现CustomIconUUID伴随Builtin fallback丢失（0→48）；Canonical不改，失败25不交付，修复后须复做实机及独立比较。详见progress与history-delete-independent-attempt1.log。

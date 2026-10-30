@@ -1,0 +1,9 @@
+{
+  "synthetic_only": true,
+  "cancel_fixture": "/Users/taicheng/dev/source/taicheng/keeplune/target/ui-acceptance/typed-mutations/Synthetic Typed Mutations.kdbx",
+  "before_sha256": "c88e3649955897ec8dac72df39948a1e6fdffae181af62d3d94344c51e0673d3",
+  "build": "25",
+  "after_sha256": "c88e3649955897ec8dac72df39948a1e6fdffae181af62d3d94344c51e0673d3",
+  "actual_confirmation_cancel_leaves_ciphertext_unchanged": true,
+  "actual_current_protected_fields_masked": true
+}

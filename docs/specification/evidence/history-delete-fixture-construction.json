@@ -1,0 +1,40 @@
+{
+  "synthetic_only": true,
+  "case": "delete",
+  "source": "target/ui-acceptance/typed-mutations/input.kdbx",
+  "source_sha256": "dbfd48af0d43c069a55091e77bfb5b49d90daf14877992709e678760645802a9",
+  "source_chain": "Independent KeePass complete PlainXml -> KeePassXC import creates KDBX",
+  "construction_commands": [
+    "EngineProbe export-history-source WORK aes-aes password [size]",
+    "keepassxc-cli import -p -t 100 TEMP_XML INPUT_CANDIDATE",
+    "EngineProbe compare-history-import WORK aes-aes password"
+  ],
+  "xc_construction_adjustment": "PlainXml construction sets KeePass-only MasterKeyChangeForceOnce=false; original seed flag true and original ciphertext unchanged. XC construction drops reserved _LAST_MODIFIED and materializes absent standard empty fields; source existing current/history field values/protection and attachment bytes remain exact; XC may change attachment in-memory protection allocation flags, recorded explicitly. Product comparison is against actual XC baseline, never normalized",
+  "xml_transfer_boundary": "Compare full Canonical of independently loaded PlainXml expectation; ciphertext-only header/KDF data is outside XML transfer",
+  "xc_version": "2.7.12",
+  "engine_program_sha256": "0a9862253a09c00cc7c2226f4628b3cd2ccacafd8d21e55f5fd6fc759db64f98",
+  "engine_assembly_sha256": "2647b77b37d6ea90cea3e7897f37903e676b02e29db5923e37473cc92f7dac75",
+  "gui_action_performed": false,
+  "gui_working_file": "Synthetic History Delete.kdbx",
+  "xml_recorded": false,
+  "input_sha256": "bf4fdf728f382ce9a5690231034f609221c45b29d67522205e30fcf7c5a6f06c",
+  "working_sha256_before": "bf4fdf728f382ce9a5690231034f609221c45b29d67522205e30fcf7c5a6f06c",
+  "xc_import_aes_rounds": [
+    10714286
+  ],
+  "xc_construction_current_history_fields_protection_attachment_bytes": "passed",
+  "xc_construction_full_seed_canonical": "not claimed; construction schema differences in independent.log",
+  "product_output_canonical_against_actual_xc_input": "pending; no normalizer changes",
+  "initial_history_counts": [
+    0,
+    3
+  ],
+  "prepared_at_utc": "2026-10-30T17:00:52.568469+00:00",
+  "gui_expected_action": "Delete oldest domain history index 0",
+  "original_seed_master_key_change_force_once": true,
+  "construction_master_key_change_force_once": false,
+  "actual_xc_input_is_product_baseline": true,
+  "actual_kdbx_version_hex": "0x40001",
+  "constructor_validation_passed": true,
+  "constructor_full_seed_canonical_claimed": false
+}

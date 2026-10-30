@@ -286,6 +286,117 @@ class Program
         }
     }
 
+    static PwEntry HistoryDeleteTarget(PwDatabase db)
+    {
+        var entry = db.RootGroup.Groups.Single(g => g.Name == "Nested 合成").Entries.GetAt(0);
+        if (entry.History.UCount != 3) throw new ManagementFailure(153);
+        return entry;
+    }
+
+    static void ExportHistorySource(string work, bool sizeOnly)
+    {
+        var db = Load(work, "source.kdbx", "gui-password");
+        HistoryDeleteTarget(db);
+        // XC 2.7.12 does not import this KeePass-only flag. Construct an
+        // explicitly compatible fixture; never normalize product output.
+        db.MasterKeyChangeForceOnce = false;
+        if (sizeOnly) { db.HistoryMaxItems = -1; db.HistoryMaxSize = -1; }
+        using (var output = new FileStream(Path.Combine(work, "source.xml"), FileMode.CreateNew, FileAccess.Write))
+            new KdbxFile(db).Save(output, null, KdbxFormat.PlainXml, null);
+    }
+
+    static void CompareEntryPayload(PwEntry expected, PwEntry actual)
+    {
+        if (!expected.Uuid.Equals(actual.Uuid) || expected.Strings.UCount > actual.Strings.UCount ||
+            expected.Binaries.UCount != actual.Binaries.UCount || expected.History.UCount != actual.History.UCount)
+            throw new ManagementFailure(160);
+        foreach (var field in expected.Strings) {
+            var observed = actual.Strings.Get(field.Key);
+            if (observed == null || observed.IsProtected != field.Value.IsProtected ||
+                observed.ReadString() != field.Value.ReadString()) throw new ManagementFailure(161);
+        }
+        foreach (var field in actual.Strings) {
+            if (expected.Strings.Get(field.Key) != null) continue;
+            // Fixture construction only: XC materializes absent standard empty
+            // fields. Product outputs still use the unchanged full Canonical.
+            if (!PwDefs.GetStandardFields().Contains(field.Key) || field.Value.ReadString() != "")
+                throw new ManagementFailure(165);
+        }
+        foreach (var binary in expected.Binaries) {
+            var observed = actual.Binaries.Get(binary.Key);
+            if (observed == null) throw new ManagementFailure(162);
+            if (!observed.ReadData().SequenceEqual(binary.Value.ReadData())) throw new ManagementFailure(166);
+            if (observed.IsProtected != binary.Value.IsProtected)
+                Console.WriteLine("CONSTRUCTION_BINARY_MEMORY_PROTECTION_DIFFERENCE: bytes unchanged");
+        }
+        for (uint i = 0; i < expected.History.UCount; ++i)
+            CompareEntryPayload(expected.History.GetAt(i), actual.History.GetAt(i));
+    }
+
+    static void CompareHistoryImport(string work)
+    {
+        var expected = NewDb(work, "gui-password");
+        using (var input = File.OpenRead(Path.Combine(work, "source.xml")))
+            new KdbxFile(expected).Load(input, KdbxFormat.PlainXml, null);
+        var actual = Load(work, "input.kdbx", "gui-password");
+        HistoryDeleteTarget(expected); HistoryDeleteTarget(actual);
+        if (expected.RootGroup.GetEntries(true).UCount != actual.RootGroup.GetEntries(true).UCount)
+            throw new ManagementFailure(163);
+        foreach (var entry in expected.RootGroup.GetEntries(true)) {
+            var observed = actual.RootGroup.FindEntry(entry.Uuid, true);
+            if (observed == null) throw new ManagementFailure(164);
+            CompareEntryPayload(entry, observed);
+        }
+        var ec = Canonical(expected); var ac = Canonical(actual);
+        if (!XNode.DeepEquals(ec.Element("Root"), ac.Element("Root")))
+            Console.WriteLine("CONSTRUCTION_ROOT_DIFFERENCE: " + Difference(ec.Element("Root"), ac.Element("Root")));
+        if (!XNode.DeepEquals(ec.Element("Meta"), ac.Element("Meta")))
+            Console.WriteLine("CONSTRUCTION_META_DIFFERENCE: " + Difference(ec.Element("Meta"), ac.Element("Meta")));
+        Console.WriteLine("PASS: construction preserves all current/history field values, protection flags and attachment bytes; actual XC input is product baseline");
+    }
+
+    static void CompareDeleteHistory(string work, bool resaved)
+    {
+        var expected = Load(work, "input.kdbx", "gui-password");
+        var actual = Load(work, (resaved ? "independent-" : "") + "deleted.kdbx", "gui-password");
+        var entry = HistoryDeleteTarget(expected);
+        var observed = actual.RootGroup.FindEntry(entry.Uuid, true);
+        if (observed == null || observed.History.UCount != 2) throw new ManagementFailure(154);
+        entry.History.RemoveAt(0);
+        if (!XNode.DeepEquals(Canonical(expected), Canonical(actual))) {
+            int groupIndex = 0;
+            foreach (var group in expected.RootGroup.GetGroups(true)) {
+                var found = actual.RootGroup.FindGroup(group.Uuid, true);
+                if (found != null) Console.Error.WriteLine("GROUP_ICON_DIAGNOSTIC index=" + groupIndex +
+                    " expected=" + (int)group.IconId + " actual=" + (int)found.IconId +
+                    " custom_uuid_equal=" + group.CustomIconUuid.Equals(found.CustomIconUuid));
+                ++groupIndex;
+            }
+            Console.Error.WriteLine("History delete comparison failed: " + Difference(Canonical(expected), Canonical(actual)));
+            throw new ManagementFailure(155);
+        }
+    }
+
+    static void CompareSizeOnlyHistory(string work, bool resaved)
+    {
+        var expected = Load(work, "input.kdbx", "gui-password");
+        var actual = Load(work, (resaved ? "independent-" : "") + "pruned.kdbx", "gui-password");
+        if (expected.HistoryMaxItems != -1 || expected.HistoryMaxSize != -1 ||
+            actual.HistoryMaxItems != -1 || actual.HistoryMaxSize != 1) throw new ManagementFailure(156);
+        var entry = HistoryDeleteTarget(expected);
+        var observed = actual.RootGroup.FindEntry(entry.Uuid, true);
+        if (observed == null || observed.History.UCount != 0 ||
+            actual.SettingsChanged < expected.SettingsChanged ||
+            actual.SettingsChanged > DateTime.UtcNow.AddMinutes(1)) throw new ManagementFailure(157);
+        expected.HistoryMaxSize = 1;
+        expected.SettingsChanged = actual.SettingsChanged;
+        foreach (var current in expected.RootGroup.GetEntries(true)) current.History.Clear();
+        if (!XNode.DeepEquals(Canonical(expected), Canonical(actual))) {
+            Console.Error.WriteLine("History size-only comparison failed: " + Difference(Canonical(expected), Canonical(actual)));
+            throw new ManagementFailure(158);
+        }
+    }
+
     static void CompareDirectPasswordReset(string work, bool resaved)
     {
         var expected = Load(work, "restored.kdbx", "password");
@@ -880,6 +991,14 @@ class Program
             else if (args[0] == "compare-typed-metadata") CompareTypedMetadata(work, args.Length > 4 && args[4] == "resaved");
             else if (args[0] == "resave-typed-metadata")
                 SaveNew(Load(work, "renamed.kdbx", "gui-password"), Path.Combine(work, "independent-renamed.kdbx"));
+            else if (args[0] == "export-history-source") ExportHistorySource(work, args.Length > 4 && args[4] == "size");
+            else if (args[0] == "compare-history-import") CompareHistoryImport(work);
+            else if (args[0] == "compare-delete-history") CompareDeleteHistory(work, args.Length > 4 && args[4] == "resaved");
+            else if (args[0] == "resave-delete-history")
+                SaveNew(Load(work, "deleted.kdbx", "gui-password"), Path.Combine(work, "independent-deleted.kdbx"));
+            else if (args[0] == "compare-size-only-history") CompareSizeOnlyHistory(work, args.Length > 4 && args[4] == "resaved");
+            else if (args[0] == "resave-size-only-history")
+                SaveNew(Load(work, "pruned.kdbx", "gui-password"), Path.Combine(work, "independent-pruned.kdbx"));
             else if (args[0] == "compare-password-reset-direct") CompareDirectPasswordReset(work, args.Length > 4 && args[4] == "resaved");
             else if (args[0] == "resave-password-reset-direct") SaveNew(Load(work, "rekeyed.kdbx", "gui-password"), Path.Combine(work, "independent-rekeyed.kdbx"));
             else if (args[0] == "compare-credentials") CompareCredentials(work, mode, args[4], int.Parse(args[5]), args.Length > 6 && args[6] == "resaved");
