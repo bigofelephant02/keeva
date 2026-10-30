@@ -7,6 +7,7 @@
 - 当前 Foundation 不仅编译 Rust。它还顺序运行默认/多组 feature 测试、Clippy、开发符号排除、生产归档、Swift 编译和文件权限/恢复/存储 probe。
 - 本轮旧脚本日志 `target/recycle-policy-foundation.log` 的多个已完成 Cargo 阶段分别是 19.93、22.04、26.27、26.76、29.59、37.06 秒；这些是 Cargo 自报构建阶段时间，不是整个 Foundation 的耗时。一次 `cargo test` 的编译结束后仍会启动/运行测试程序和 doc-tests，不能把整条命令的墙钟耗时都叫“Rust 编译”。
 - 根 Agent 在本轮观察到部分测试进程启动后有较长的低 CPU 时段。现有日志没有足够证据把这归因于 macOS 安全扫描或某个系统服务；不通过关闭安全保护来试图加速。
+- 后续对一次停滞的 `rustdoc` 进程（PID 34481）做 1 秒/1 毫秒采样：主线程等待 rustc 工作线程；该线程停在 `rustc_metadata::load_dylib → dyld::Loader::mapSegments → fcntl`，同期观察到低 CPU 已持续数分钟。可以说这一次是在过程宏动态库加载相关系统调用等待，而非 LLVM 满负载计算；不能继续断言具体系统服务或磁盘就是原因。原始本机采样保存在 `target/rustdoc-startup-sample.txt`，不提交到仓库。
 - `df -h .` 实测 Data 卷容量 926 GiB，已用约 867 GiB、可用约 13 GiB，显示 99%。根 Agent 另测本机 16 GiB RAM / 8 CPU；`target/debug` 约 22 GiB。空间不足是实际需要处理的环境问题，但不能据此断言它解释了所有等待。
 - 仓库没有关闭 Cargo 的默认开发增量编译。Release 保留 `lto="thin"`；没有通过修改正式优化参数或降低验证要求来制造更快的表象。
 - 默认 Native、`target/local-product`、fixture bridge、vendor tests 的隔离有依赖/开发符号排除意义，不合并这些目录，不删除活跃 Cargo 缓存，不擅自清空废纸篓或应用数据。
@@ -42,7 +43,30 @@
 
 ## 编译器优化路线核对
 
-- 本项目固定Rust 1.92.0。稳定版可先测`dev/test`的`debug="line-tables-only"`及依赖减少调试信息；保留故障栈行号，减少调试器变量信息。尚未改本项目profile或声称有实测加速；需比较首次构建及改动后增量构建，Release保留原设置。见[Cargo官方优化指南](https://doc.rust-lang.org/nightly/cargo/guide/build-performance.html)。
+- 本项目固定Rust 1.92.0。稳定版可先测`dev/test`的`debug="line-tables-only"`及依赖减少调试信息；保留故障栈行号，减少调试器变量信息。已准备下述显式选择的配置，未默认启用，已由固定Rust1.92实际构建与测试确认；同条件对比benchmark尚缺；需比较首次构建及改动后增量构建，Release保留原设置。见[Cargo官方优化指南](https://doc.rust-lang.org/nightly/cargo/guide/build-performance.html)。
 - 并行前端`-Zthreads`与普通Cargo jobs不同；当前官方指南仍列为nightly实验，不能直接塞入固定stable配置。内存也须纳入衡量。见[稳定化推进](https://github.com/rust-lang/compiler-team/issues/1005)。
 - Cranelift针对更快开发代码生成，官方列出macOS panic unwinding限制；本项目桥接使用unwind，不能未经兼容验证替换。见[官方backend说明](https://github.com/rust-lang/rust/blob/main/compiler/rustc_codegen_cranelift/Readme.md)。
 - Rust1.90的默认LLD改进针对x86_64 Linux，不是这台Apple Silicon macOS的现成配置。见[发布说明](https://blog.rust-lang.org/2025/09/18/Rust-1.90.0/)。
+
+
+## 可选择的 stable 开发配置（本机 Cargo 构建已验证）
+
+`config/cargo-fast-dev.toml` 不属于自动加载的 `.cargo/config.toml`，正常命令不改变行为。显式选择后只调整：
+
+- 工作区 `dev/test` 的 `debug="line-tables-only"`：保留回溯的文件/行号，省去变量与类型调试信息。
+- `dev/test` 的 `package."*"` 设置 `debug=false`：Cargo 官方明确通配符只覆盖非工作区依赖，工作区 crate 仍保留上面的行号信息。这里的依赖也包括 vendor/path 等非工作区依赖，不只 crates.io 包。
+
+没有修改固定 Rust 1.92.0、优化级别、断言、溢出检查、panic、LTO、Release 或任何 target 路径。原有开发/产品产物隔离不合并。调试器需要依赖变量/类型信息时，省略这个配置，使用原开发设置。
+
+在仓库根目录显式叠加镜像与开发配置：
+
+```sh
+cargo test --config config/cargo-china.toml --config config/cargo-fast-dev.toml \
+  --locked -p vault_kdbx --features local-write --lib metadata
+```
+
+不用镜像时省略第一个 `--config`。不能为“验证配置”再次并行占用现有 Cargo 队列；由根 Agent 在空档使用固定 Rust 1.92，先确认 Cargo 接受配置，再核对实际 `rustc` 命令中的调试信息及测试结果。2026-10-30已在清理后的固定target进行实际构建与测试：Cargo接受该配置，KDBX112项、Native26项全部通过，Cargo报告冷构建25.84秒；没有单独抓取rustc argv或完成同条件warm/代码修改对比，不能把这当作加速比例。日志及范围见evidence/parallel-2026-10-30/fast-dev-validation.json。
+
+第一次切换配置会使相关构建指纹改变并重编；那一次不能当作 warm 增量基线。后续应在相同源码/feature/工具链/配置下测一次无改动 warm 构建，再对同一小改动测增量耗时。恢复原 debug 配置也可能再次构建。此实验不设置新 target-dir、不清缓存、不下载 nightly；空间余量本来不足，应先由根 Agent评估能否承担这轮重编。没有实测前不报告加速倍数。
+
+依据：[Cargo 调试信息等级与覆盖规则](https://doc.rust-lang.org/cargo/reference/profiles.html#overrides)、[配置文件中的 profile 覆盖](https://doc.rust-lang.org/cargo/reference/config.html#profile)。`line-tables-only` 自Rust 1.71可用；但官方当前文档的兼容性说明不能替代固定1.92在本项目中的实际验证。

@@ -1,0 +1,13 @@
+{
+  "toolchain": "1.92.0",
+  "profile_override": "config/cargo-fast-dev.toml (explicit opt-in)",
+  "cargo_parse_and_actual_build": "passed",
+  "rust_test_command": "cargo test --config config/cargo-china.toml --config config/cargo-fast-dev.toml --locked -j 4 -p vault_kdbx -p vault_native --all-features --lib",
+  "cargo_reported_cold_build_seconds": 25.84,
+  "kdbx_tests": 112,
+  "native_tests": 26,
+  "test_threads": 1,
+  "release_profile_unchanged": true,
+  "default_configuration_unchanged": true,
+  "benchmark_limit": "One cold run after requested cache cleanup. No same-source/config baseline or changed-code warm comparison, so no speedup ratio claimed. Actual rustc argv not separately captured."
+}

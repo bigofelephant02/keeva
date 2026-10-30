@@ -5,6 +5,12 @@
 
 
 
+## 2026-10-30：稳定版轻量调试配置实际验证
+
+- 新增显式config/cargo-fast-dev.toml，仅减少dev/test调试信息、非工作区依赖debug；固定Rust1.92、断言/overflow/panic/Release/LTO均不变，默认构建不自动启用。
+- 已用于本轮KDBX/Native all-features库测试，固定target、Cargo -j4且RUST_TEST_THREADS=1：清理后冷构建报告25.84秒，KDBX112/Native26全部通过，fmt通过（首次发现生成器import排序与固定rustfmt差异，格式化后复核通过）。没有对比baseline或warm小修改测量，不报告加速倍数，源码新功能通过验收单独记录。
+- 验证范围见evidence/parallel-2026-10-30/fast-dev-validation.json。固定顶层仍 **26/37完成、11/37未完成**；开发工具改善不增加产品完成项。
+
 ## 2026-10-30：并行复核更正两项原有完成判断
 
 - 全部19个P0及28个既有完成勾选重新对照当前源码。确认C-07历史restore只接受候选并返回成功，未完成自动落盘，且无单版本历史手动删除；D-05只有草稿undo/redo，缺SPEC§11持久化结构操作的逆向安全事务。旧有限证据不能支持这两个顶层承诺，现重开C-07、D-05。
