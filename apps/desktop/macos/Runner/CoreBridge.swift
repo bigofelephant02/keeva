@@ -86,12 +86,7 @@ class CoreBridge {
     private var lastEntryPointerModifiers: NSEvent.ModifierFlags = []
     private func clearClipboard() { clipboard.clear() }
 
-    private let prepareWindow: (Bool) -> [String: Any]?
-    private let presentWindow: (String, Bool, Double, Double) -> Bool
-
-    init(messenger: FlutterBinaryMessenger, prepareWindow: @escaping (Bool) -> [String: Any]? = { _ in nil }, presentWindow: @escaping (String, Bool, Double, Double) -> Bool = { _, _, _, _ in false }, revokeInputs: @escaping () -> Void = {}) {
-        self.prepareWindow = prepareWindow
-        self.presentWindow = presentWindow
+    init(messenger: FlutterBinaryMessenger, revokeInputs: @escaping () -> Void = {}) {
         self.revokeInputs = revokeInputs
         var created: UInt64 = 0
         _ = kl_host_create(&created)
@@ -331,7 +326,7 @@ class CoreBridge {
         return ["delete_entry", "delete_group", "empty_recycle_bin"].contains(kind)
     }
 
-    private func systemLock() { sessionLock(); channel?.invokeMethod("locked", arguments: nil); _ = prepareWindow(true) }
+    private func systemLock() { sessionLock(); channel?.invokeMethod("locked", arguments: nil) }
 
     private func failure(_ error: Error) -> FlutterError {
         if error is BackupFailure {
@@ -1071,17 +1066,6 @@ class CoreBridge {
             let green = Int((color.greenComponent * 255).rounded())
             let blue = Int((color.blueComponent * 255).rounded())
             result((255 << 24) | (red << 16) | (green << 8) | blue)
-        case "prepareWindow":
-            guard args["selection"] as? String == selectionID,
-                  let compact = args["compact"] as? Bool,
-                  compact || activeSession != nil else { result(nil); return }
-            result(prepareWindow(compact))
-        case "presentWindow":
-            guard args["selection"] as? String == selectionID,
-                  let id = args["id"] as? String, let compact = args["compact"] as? Bool,
-                  let width = args["width"] as? Double, let height = args["height"] as? Double,
-                  compact || activeSession != nil else { result(false); return }
-            result(presentWindow(id, compact, width, height))
         case "interfaceState":
             guard args["selection"] as? String == selectionID, let blocked = args["blocked"] as? Bool else { result(false); return }
             interfaceBlocked = blocked

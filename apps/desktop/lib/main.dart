@@ -301,9 +301,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       ref.read(windowNavigationProvider.notifier);
   bool creatingVault = false;
   String? reportedInterfaceState;
-  Map<String, dynamic>? windowPresentation;
-  String? queuedWindowPresentation;
-  int windowPresentationRequest = 0;
   BuildContext? editorContext;
   final Set<Route<dynamic>> backupDialogs = {};
   List<EntryDraftField> workspaceFields = [];
@@ -663,7 +660,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       if (call.method == 'sourceChanging' && mounted) {
         if (call.arguments is String)
           sourceSelection = call.arguments as String;
-        unawaited(prepareWindow(compact: true));
         if (!creatingVault) dismissEditor();
         setState(() {
           clearView();
@@ -672,7 +668,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         return null;
       }
       if (call.method == 'sessionRevoked' && mounted && token != null) {
-        unawaited(prepareWindow(compact: true));
         dismissEditor();
         setState(() {
           clearView();
@@ -875,7 +870,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             }.contains(failure)) {
           retireToAuthentication();
         } else {
-          unawaited(prepareWindow(compact: true));
           dismissEditor();
           setState(() {
             sessionController.advance();
@@ -1658,7 +1652,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       if (raw == null || (jsonDecode(raw) as Map)['epoch'] != result['epoch']) {
         throw PlatformException(code: 'stale', message: '操作已失效，请重新打开');
       }
-      await prepareWindow(compact: false);
       if (!mounted || started != operation) return;
       setState(() {
         sessionController.publish(
@@ -1675,7 +1668,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       await page(0, started: started);
     } on PlatformException catch (e) {
       if (mounted && started == operation) {
-        unawaited(prepareWindow(compact: true));
         setState(() {
           sessionController.clearSession();
           failure(e);
@@ -2835,77 +2827,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
-  Future<void> prepareWindow({required bool compact}) async {
-    if (defaultTargetPlatform != TargetPlatform.macOS) return;
-    final request = ++windowPresentationRequest, selection = sourceSelection;
-    try {
-      final prepared = await coreChannel.invokeMapMethod<String, dynamic>(
-        'prepareWindow',
-        {'selection': selection, 'compact': compact},
-      );
-      if (!mounted ||
-          request != windowPresentationRequest ||
-          selection != sourceSelection)
-        return;
-      setState(() {
-        windowPresentation = prepared;
-        queuedWindowPresentation = null;
-      });
-    } on PlatformException {
-      // Presentation must never delay revoking the session.
-    }
-  }
-
-  void reportPreparedWindowFrame(BuildContext context) {
-    final prepared = windowPresentation;
-    if (prepared == null || prepared['compact'] != (token == null)) return;
-    final size = MediaQuery.sizeOf(context);
-    final id = prepared['id'];
-    if (id is! String || queuedWindowPresentation == id) return;
-    queuedWindowPresentation = id;
-    final compact = token == null, selection = sourceSelection;
-    // The first matching build may still follow the embedder's resize frame.
-    // Keep the native privacy cover through a subsequent rendered Flutter frame.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted ||
-            !identical(windowPresentation, prepared) ||
-            compact != (token == null) ||
-            selection != sourceSelection)
-          return;
-        unawaited(
-          coreChannel
-              .invokeMethod<bool>('presentWindow', {
-                'selection': selection,
-                'id': id,
-                'compact': compact,
-                'width': size.width,
-                'height': size.height,
-              })
-              .then((shown) {
-                if (mounted &&
-                    shown == true &&
-                    identical(windowPresentation, prepared)) {
-                  windowPresentation = null;
-                  queuedWindowPresentation = null;
-                } else if (mounted && identical(windowPresentation, prepared)) {
-                  setState(() => queuedWindowPresentation = null);
-                }
-              })
-              .catchError((Object _) => null),
-        );
-      });
-      WidgetsBinding.instance.scheduleFrame();
-    });
-  }
-
   void retireToAuthentication() {
     final currentName = name, selection = sourceSelection;
     final currentDisplayName = vaultName?.isNotEmpty == true
         ? vaultName
         : lockedVaultName;
     final keepKeyfile = keyfile, keepUsePassword = usePassword;
-    unawaited(prepareWindow(compact: true));
     dismissEditor();
     sessionController.advance();
     setState(() {
@@ -5574,7 +5501,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         );
   @override
   Widget build(BuildContext context) {
-    reportPreparedWindowFrame(context);
     final navigation = ref.watch(windowNavigationProvider);
     ref.watch(windowSessionProvider);
     ref.watch(draftFormProvider);
@@ -5595,7 +5521,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 'selection': sourceSelection,
                 'blocked': busy || editing || leaving,
                 'draftSaveAvailable': draftSaveAvailable,
-                'compact': token == null,
               })
               .catchError((Object _) {}),
         );

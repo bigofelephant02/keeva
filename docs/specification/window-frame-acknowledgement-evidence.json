@@ -27,5 +27,6 @@
     "CUA screenshots have observation delay (first unlock observation exceeded one second); they do not prove frame-by-frame smoothness.",
     "Two Flutter frame callbacks plus native viewport gating do not constitute GPU presentation telemetry.",
     "Full visual, VoiceOver, multiscreen, fullscreen and V1 release acceptance remain open."
-  ]
+  ],
+  "current_status": "Historical implementation retired by stable-window-size-evidence.json; no state-driven resize or frame acknowledgement remains."
 }

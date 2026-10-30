@@ -27,5 +27,6 @@
     "Full visual, VoiceOver, multi-display, fullscreen and release acceptance remain open."
   ],
   "tested_main_binary_sha256": "173906a5f33db9c66a1b233483a1cbc2c95bbad003d6068da5e83c6db14ffe02",
-  "superseded_timing_evidence": "User reported residual transition problems; use window-frame-acknowledgement-evidence.json for subsequent fixes. Prior final-state observations do not establish smoothness."
+  "superseded_timing_evidence": "User reported residual transition problems; use window-frame-acknowledgement-evidence.json for subsequent fixes. Prior final-state observations do not establish smoothness.",
+  "current_status": "Historical implementation retired by stable-window-size-evidence.json; no state-driven resize or frame acknowledgement remains."
 }

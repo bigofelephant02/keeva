@@ -15,24 +15,12 @@ class WebsiteCore extends SyntheticCore {
   Completer<Object?>? pendingLaunch;
   bool rejectAddress = false;
   bool protectURL = true;
-  int windowRequest = 0, rejectedFrames = 0;
-  bool rejectFirstFrame = false;
-  final presentedFrames = <Map>[];
+  final geometryCalls = <String>[];
   @override
   Future<Object?> handle(MethodCall call) async {
-    if (call.method == 'prepareWindow') {
-      final args = call.arguments as Map;
-      return {
-        'id': 'synthetic-window-${++windowRequest}',
-        'compact': args['compact'],
-      };
-    }
-    if (call.method == 'presentWindow') {
-      final args = call.arguments as Map;
-      presentedFrames.add(args);
-      if (rejectFirstFrame && args['compact'] == false && rejectedFrames++ == 0)
-        return false;
-      return true;
+    if (call.method == 'prepareWindow' || call.method == 'presentWindow') {
+      geometryCalls.add(call.method);
+      return null;
     }
     if (call.method == 'detail') {
       return jsonEncode({
@@ -72,9 +60,7 @@ void main() {
       (tester) async {
         final host = InputHost()..install();
         addTearDown(host.uninstall);
-        final core = WebsiteCore()
-          ..readOnly = readOnly
-          ..rejectFirstFrame = !readOnly;
+        final core = WebsiteCore()..readOnly = readOnly;
         tester.view.physicalSize = const Size(1120, 760);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.resetPhysicalSize);
@@ -96,22 +82,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Synthetic title'));
         await tester.pumpAndSettle();
-        expect(
-          core.presentedFrames.any(
-            (frame) =>
-                frame['compact'] == false &&
-                frame['width'] == 1120 &&
-                frame['height'] == 760,
-          ),
-          isTrue,
-        );
-        if (!readOnly)
-          expect(
-            core.presentedFrames
-                .where((frame) => frame['compact'] == false)
-                .length,
-            greaterThanOrEqualTo(2),
-          );
+        expect(core.geometryCalls, isEmpty);
         final favorite = find.descendant(
           of: find.byKey(const Key('favorite-entry')),
           matching: find.byType(Icon),
@@ -132,6 +103,28 @@ void main() {
           tester.getCenter(more).dy,
           closeTo(tester.getCenter(favorite).dy, 0.5),
         );
+        await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .handlePlatformMessage(
+              coreChannel.name,
+              const StandardMethodCodec().encodeMethodCall(
+                const MethodCall('locked'),
+              ),
+              (_) {},
+            );
+        await tester.pumpAndSettle();
+        expect(core.geometryCalls, isEmpty);
+        expect(find.byKey(const Key('unlock')), findsOneWidget);
+        expect(
+          tester.getCenter(find.byKey(const Key('unlock'))).dx,
+          closeTo(560, 1),
+        );
+        tester.view.physicalSize = const Size(900, 760);
+        await tester.pumpAndSettle();
+        expect(
+          tester.getCenter(find.byKey(const Key('unlock'))).dx,
+          closeTo(450, 1),
+        );
+        expect(core.geometryCalls, isEmpty);
         await tester.pumpWidget(const SizedBox.shrink());
       },
       variant: TargetPlatformVariant.only(TargetPlatform.macOS),

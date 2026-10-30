@@ -13,7 +13,7 @@
 
 1. 名称：Keelune；已认可的是最初深海军蓝 + 银白月牙 + 钥匙孔 + 蓝色波浪/星光的高质感图标。不要重新生成极简青绿 Logo；附带参考 PNG 是低分辨率**参考**而非正式 App Icon。
 2. macOS 首发；Linux、Android 后续，整体架构通用；macOS 全 UI 以 Apple HIG 为主。**系统原生标题栏、交通灯、菜单和窗口行为优先**。
-3. 主窗口三栏；窗口仅显示人类可读库名，不显示 `.kdbx`、Logo 或“已解锁”；不要在 Toolbar 和列表重复搜索框。
+3. 2026-10-30用户反馈后采用稳定窗口尺寸：启动恢复主窗口大小，欢迎/解锁/锁定只换内容，不随状态自动resize；认证表单居中限宽，手动调整的窗口大小保留。主窗口三栏；窗口仅显示人类可读库名，不显示 `.kdbx`、Logo 或“已解锁”；不要在 Toolbar 和列表重复搜索框。
 4. 技术栈：Flutter + Riverpod + flutter_rust_bridge + Rust，KDBX 第三方库 `sseemayer/keepass-rs`。不重新做技术栈优选，不自行重写完整 KDBX 引擎。
 5. V1 单个本地 KDBX，主密码解锁。编辑草稿明确保存后自动安全写 KDBX；没有第二次“保存密码库”步骤。
 6. 保留 KDBX 原生 `HistoryMaxItems`（新库默认 10）和 `HistoryMaxSize`（新库默认 6 MiB）；读取既有库时不覆盖原参数。

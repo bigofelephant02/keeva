@@ -20,63 +20,20 @@ class MainFlutterWindow: NSWindow, NSToolbarDelegate, NSToolbarItemValidation {
   }
   private var presentationTimer: Timer?
   deinit { presentationTimer?.invalidate() }
-  private let compactContentSize = NSSize(width: 520, height: 620)
-  private let compactMinimumSize = NSSize(width: 440, height: 520)
   private let standardContentSize = NSSize(width: 1120, height: 760)
   private let standardMinimumSize = NSSize(width: 700, height: 600)
-  private var compactLayout: Bool?
-  private var presentationCover: NSView?
-  private var presentationGate = WindowPresentationGate()
-  private func preparePresentation(compact: Bool) -> [String: Any]? {
-    let previousID = presentationGate.id
-    guard let id = presentationGate.begin(compact: compact, currentCompact: compactLayout) else { return nil }
-    if id != previousID || presentationCover == nil {
-      presentationCover?.removeFromSuperview()
-      guard let content = contentViewController?.view else { return nil }
-      // Never freeze or retain a snapshot of unlocked vault contents.
-      let cover = NSView(frame: content.bounds)
-      cover.wantsLayer = true
-      cover.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
-      cover.autoresizingMask = [.width, .height]
-      content.addSubview(cover, positioned: .above, relativeTo: nil)
-      presentationCover = cover
-      applyWindowLayout(compact: compact)
-      content.layoutSubtreeIfNeeded()
+  private func initializeMainWindowFrame() {
+    // Authentication and vault contents share the same window geometry. Only
+    // startup restoration and explicit user/OS window actions change its frame.
+    contentMinSize = standardMinimumSize
+    let restored = setFrameUsingName("KeepluneMainWindow")
+    if !restored || contentLayoutRect.width < standardMinimumSize.width ||
+        contentLayoutRect.height < standardMinimumSize.height {
+      setContentSize(standardContentSize)
+      if !restored { center() }
     }
-    guard let size = contentViewController?.view.bounds.size else { return nil }
-    return ["id": id, "compact": compact, "width": size.width, "height": size.height]
-  }
-  private func presentPreparedFrame(id: String, compact: Bool, width: Double, height: Double) -> Bool {
-    guard compact == compactLayout,
-          let size = contentViewController?.view.bounds.size,
-          presentationGate.accept(id: id, compact: compact,
-            rendered: CGSize(width: width, height: height), current: size) else { return false }
-    presentationCover?.removeFromSuperview()
-    presentationCover = nil
-    return true
-  }
-
-  func applyWindowLayout(compact: Bool, initial: Bool = false) {
-    guard compactLayout != compact || initial else { return }
-    compactLayout = compact
-    if compact {
-      // Keep the compact frame out of the main-window autosave so locking a
-      // vault does not destroy the user's preferred three-column geometry.
-      setFrameAutosaveName("")
-      contentMinSize = compactMinimumSize
-      toolbar?.isVisible = false
-      setContentSize(compactContentSize)
-      if initial { center() }
-    } else {
-      contentMinSize = standardMinimumSize
-      toolbar?.isVisible = true
-      let restored = setFrameUsingName("KeepluneMainWindow")
-      if !restored || contentLayoutRect.width < 820 || contentLayoutRect.height < 600 {
-        setContentSize(standardContentSize)
-      }
-      setFrameAutosaveName("KeepluneMainWindow")
-    }
-    if !styleMask.contains(.fullScreen), let visibleFrame = screen?.visibleFrame ?? NSScreen.main?.visibleFrame {
+    setFrameAutosaveName("KeepluneMainWindow")
+    if let visibleFrame = screen?.visibleFrame ?? NSScreen.main?.visibleFrame {
       let fitted = fittedWindowFrame(frame, in: visibleFrame)
       if fitted != frame { setFrame(fitted, display: true) }
     }
@@ -180,12 +137,19 @@ class MainFlutterWindow: NSWindow, NSToolbarDelegate, NSToolbarItemValidation {
   override func awakeFromNib() {
     isRestorable = false
     disableSnapshotRestoration()
+    let nativeToolbar = NSToolbar(identifier: "dev.keeplune.main")
+    nativeToolbar.delegate = self
+    nativeToolbar.displayMode = .iconOnly
+    nativeToolbar.allowsUserCustomization = false
+    toolbarStyle = .unified
+    toolbar = nativeToolbar
+    initializeMainWindowFrame()
     let flutterViewController = FlutterViewController()
     backgroundColor = .windowBackgroundColor
     flutterViewController.backgroundColor = .windowBackgroundColor
     let windowFrame = self.frame
     self.contentViewController = flutterViewController
-    self.setFrame(windowFrame, display: true)
+    self.setFrame(windowFrame, display: false)
 
     RegisterGeneratedPlugins(registry: flutterViewController)
     let messenger = flutterViewController.engine.binaryMessenger
@@ -195,20 +159,9 @@ class MainFlutterWindow: NSWindow, NSToolbarDelegate, NSToolbarItemValidation {
     let searches = NativeSecureInputFactory(messenger: messenger, searching: true) { [weak self] in self?.core?.inputPrivacyContext }
     searchInputs = searches
     flutterViewController.registrar(forPlugin: "KeepluneSearchInput").register(searches, withId: "dev.keeplune/search-input")
-    core = CoreBridge(messenger: messenger, prepareWindow: { [weak self] compact in
-      self?.preparePresentation(compact: compact)
-    }, presentWindow: { [weak self] id, compact, width, height in
-      self?.presentPreparedFrame(id: id, compact: compact, width: width, height: height) ?? false
-    }, revokeInputs: { [weak inputs, weak searches] in
+    core = CoreBridge(messenger: messenger, revokeInputs: { [weak inputs, weak searches] in
       inputs?.revokeAll(); searches?.revokeAll()
     })
-    let nativeToolbar = NSToolbar(identifier: "dev.keeplune.main")
-    nativeToolbar.delegate = self
-    nativeToolbar.displayMode = .iconOnly
-    nativeToolbar.allowsUserCustomization = false
-    toolbarStyle = .unified
-    toolbar = nativeToolbar
-    applyWindowLayout(compact: true, initial: true)
     let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.updateDocumentPresentation() }
     RunLoop.main.add(timer, forMode: .common); presentationTimer = timer
     updateDocumentPresentation()
