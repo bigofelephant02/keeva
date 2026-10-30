@@ -3,23 +3,17 @@
   "bundle_identifier": "dev.keeplune.desktop",
   "name": "Keeplune",
   "version": "0.1.0",
-  "build": "19",
-  "main_binary_sha256": "200bafdfac0a29d76547162afabf1bd0f80d50365f4d5f0be0bb29257fbca1e1",
-  "app_framework_sha256": "3baad1d458678307773497b041b2b461fccfe9076cfbc5cd6957182ce17756f0",
+  "build": "20",
+  "main_binary_sha256": "5d0b1e5c858bf66b9e62007b352439806a0a38ec3d05196947dc3daa404246f2",
+  "app_framework_sha256": "ba9f94532fee898eaea6b7bb282f3ff60941c4ac8df277d640b557572c1cf3fc",
   "release_signature_verified": true,
   "old_application_was_not_running": true,
   "previous_app_moved_to_trash": true,
+  "validation_and_build_app_copies_retired": true,
   "vaults_keys_and_data_containers_untouched": true,
   "launched_for_real_vault_validation": false,
   "v1_release_gate_complete": false,
-  "user_requested_current_preview": true,
-  "source_revision_at_install": "eca40c0",
-  "installed_at": "2026-10-30T07:56:52.222788+00:00",
-  "ui_acceptance": [
-    "stable-window-size-evidence.json",
-    "vault-settings-ui-evidence.json",
-    "saved-recovery-auto-evidence.json",
-    "flutter-settings-window-evidence.json"
-  ],
-  "validation_note": "Flutter settings content replaces SwiftUI while native window/system adapters remain. 387 Flutter tests, analyze, strict preferences smoke and Release passed. Actual synthetic Sandbox save/reopen/cold persistence, main draft preservation and backup handoff verified. VoiceOver-enabled native AX tree repaired by early engine setup; full spoken traversal remains open. No real vault launched."
+  "source_revision_at_install": "3b5b3b2b62aee40b0458c9a0b6566fdb59cfcc5c",
+  "installed_at": "2026-10-30T10:20:47.088255+00:00",
+  "validation_note": "Release20: 430 Flutter tests and analyze; KDBX112/Native26; strict Native harness; synthetic Sandbox settings, high-risk backup failure/retry and typed detail. No GUI new-credential submission or permanent deletion submission. Full Foundation interrupted earlier and not claimed passed."
 }
