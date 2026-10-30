@@ -3,9 +3,9 @@
   "bundle_identifier": "dev.keeplune.desktop",
   "name": "Keeplune",
   "version": "0.1.0",
-  "build": "23",
-  "main_binary_sha256": "c83d7610072258b31e7bac90467b1b8f47ca9dd127795ee11a72b37caa6ea7d6",
-  "app_framework_sha256": "e4667631850165b443ecd87961994ca9d12475d03d5c2b94696c688c0044798d",
+  "build": "24",
+  "main_binary_sha256": "02c1a24bc29ec16d9ab0bbd919f37121f5a8b152e589175fc2e0d60461125ee1",
+  "app_framework_sha256": "455e6f3e78b1e06ca965bd8139ad25d305477cea1f6d92b18f99c1a097a473e3",
   "release_signature_verified": true,
   "old_application_was_not_running": true,
   "previous_app_moved_to_trash": true,
@@ -13,9 +13,10 @@
   "vaults_keys_and_data_containers_untouched": true,
   "launched_for_real_vault_validation": false,
   "v1_release_gate_complete": false,
-  "source_revision_at_install": "f184dcaa6881b6d07ccfe13668c391a5cd08531c",
-  "installed_at": "2026-10-30T15:25:32.768075+00:00",
+  "source_revision_at_install": "ef2a258773c32d4fdbc4d9febe3c5679d8ad781f",
+  "installed_at": "2026-10-30T16:24:13.976296+00:00",
   "typed_safe_save_included": true,
+  "typed_generic_mutations_included": true,
   "scope_port_abi": 2,
-  "validation_note": "Release23: typed Rust normal save and daily backup; legacy CoreBridge save removed. 149 Rust tests, 471 Flutter tests, strict Clippy default/all-features, native Swift/harness and actual synthetic Sandbox off/on failure/retry/exact snapshot/independent full comparisons/cold restart passed. Remaining mutation/high-risk/save-as/recovery migration and complete V1 gates open."
+  "validation_note": "Release24: typed Rust generic mutations and mandatory high-risk snapshot policy; Swift product mutate/risk classifier removed. 159 Rust and 511 Flutter tests, strict Clippy/analyze/native Swift harness, actual synthetic metadata save/title/cold restart and independent full comparison/resave/current attachment bytes passed. Other mutation GUI/fault cases and complete V1 release gates remain open."
 }

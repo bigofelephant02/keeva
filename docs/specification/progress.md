@@ -5,6 +5,11 @@
 
 
 
+## 2026-10-31：正式应用更新至Release24
+
+- 正式23及隔离24均已正常退出，精确进程核对无运行后，验证Release24身份/严格签名/receipt主程序及Framework一致性，覆盖~/Applications/Keeplune.app。旧23、隔离24、构建目录24副本注销并移入废纸篓；库/密钥/数据容器保留。
+- 已交付typed generic mutation及Rust高风险保护，来源ef2a258，安装hash见current-application-installation.json；实际合成metadata保存/标题/冷重开与独立完整比较通过。未打开真实库；批量等其余GUI/故障及全部V1门槛仍开放，固定 **26/37完成、11/37未完成**。
+
 ## 2026-10-31：typed元数据修改真实Sandbox与独立比较
 
 - Release24隔离合成库仅改库名，一次确认并授权目录后保存返回列表，原生标题显示Rust权威名称。正常退出、冷启动自动选中相同文件，新凭据既有登录后库名保持；未变更任何凭据。
