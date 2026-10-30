@@ -3,9 +3,9 @@
   "bundle_identifier": "dev.keeplune.desktop",
   "name": "Keeplune",
   "version": "0.1.0",
-  "build": "20",
-  "main_binary_sha256": "5d0b1e5c858bf66b9e62007b352439806a0a38ec3d05196947dc3daa404246f2",
-  "app_framework_sha256": "ba9f94532fee898eaea6b7bb282f3ff60941c4ac8df277d640b557572c1cf3fc",
+  "build": "21",
+  "main_binary_sha256": "d336fcaa1a1a25bbb56c3ce09376940a5ba2adfd05e26f6da89a12e148ca442e",
+  "app_framework_sha256": "a5ea8e2096abbf69768d152a8227cf0ed0fd0a09a592db5a5fa1db133f5e36ab",
   "release_signature_verified": true,
   "old_application_was_not_running": true,
   "previous_app_moved_to_trash": true,
@@ -13,7 +13,7 @@
   "vaults_keys_and_data_containers_untouched": true,
   "launched_for_real_vault_validation": false,
   "v1_release_gate_complete": false,
-  "source_revision_at_install": "3b5b3b2b62aee40b0458c9a0b6566fdb59cfcc5c",
-  "installed_at": "2026-10-30T10:20:47.088255+00:00",
-  "validation_note": "Release20: 430 Flutter tests and analyze; KDBX112/Native26; strict Native harness; synthetic Sandbox settings, high-risk backup failure/retry and typed detail. No GUI new-credential submission or permanent deletion submission. Full Foundation interrupted earlier and not claimed passed."
+  "source_revision_at_install": "070c2922e2c9f773823c35341982338f67fe2ec5",
+  "installed_at": "2026-10-30T11:08:04.135062+00:00",
+  "validation_note": "Release21: 442 Flutter tests and analyze, Native27/Storage83 and strict Clippy/fmt; actual private/scoped daily backup admission; actual synthetic Sandbox history restore and cold restart, independent KeePass full comparison/resave and KeePassXC attachments. Full Foundation/release gates remain open."
 }
