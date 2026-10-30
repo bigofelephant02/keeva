@@ -16,7 +16,9 @@ class SyntheticCore {
   Completer<Object?>? navigationCompletion;
   final List<Map> navigationWrites = [];
 
-  bool savedRecoveryInspection = false;
+  bool failSavedCleanup = false;
+  int savedCleanupCalls = 0;
+  Completer<Object?>? savedCleanupCompletion;
   bool dirty = false, authorized = false, failEdit = false, failSave = false;
   bool cancelAuthorization = false;
   int recoveryDisposition = 0, recoveryPreparations = 0, recoveryCopies = 0;
@@ -675,8 +677,16 @@ class SyntheticCore {
           throw PlatformException(code: 'storage', message: '保存失败，请重试');
         dirty = false;
         return {'dirty': false, 'authorized': true};
+      case 'cleanupSavedRecovery':
+        savedCleanupCalls++;
+        expect(args.keys.toSet(), {'selection'});
+        expect(args['selection'], expectedSource);
+        if (savedCleanupCompletion != null)
+          await savedCleanupCompletion!.future;
+        if (failSavedCleanup) throw PlatformException(code: 'core_10');
+        recoveryDisposition = 0;
+        return true;
       case 'prepareDiscard':
-        savedRecoveryInspection = args['savedOnly'] == true;
         if (denyDiscardInspection)
           throw PlatformException(code: 'file_access', message: '无法读取原文件');
         return 'synthetic-observation-ticket';
@@ -1421,7 +1431,11 @@ void main() {
       expect(core.saveAsChecks + core.discards, 0);
     },
   );
-  Future<void> lockedRecovery(WidgetTester tester, SyntheticCore core) async {
+  Future<void> lockedRecovery(
+    WidgetTester tester,
+    SyntheticCore core, {
+    bool expectPrompt = true,
+  }) async {
     tester.view.physicalSize = const Size(1120, 760);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -1441,49 +1455,99 @@ void main() {
     );
     await tester.tap(find.byKey(const Key('unlock')));
     await tester.pumpAndSettle();
-    expect(
-      find.text(core.recoveryDisposition == 2 ? '上次修改已保存' : '发现未保存的修改'),
-      findsOneWidget,
-    );
+    if (expectPrompt) expect(find.text('发现未保存的修改'), findsOneWidget);
   }
 
-  testWidgets('saved recovery confirmation cancels without cleanup or unlock', (
-    tester,
-  ) async {
-    final core = SyntheticCore()..recoveryDisposition = 2;
-    await lockedRecovery(tester, core);
-    expect(core.savedRecoveryInspection, isTrue);
-    expect(find.text('放弃修改'), findsNothing);
-    expect(find.text('恢复修改'), findsNothing);
-    expect(find.text('保留修改另存'), findsNothing);
-    await tester.tap(find.text('取消'));
-    await tester.pumpAndSettle();
-    expect(core.discards + core.unlocks + core.reloads + core.saves, 0);
-  });
   testWidgets(
-    'saved recovery cleanup reloads to locked authentication without saving',
+    'saved recovery is cleaned automatically and the original unlock continues',
     (tester) async {
       final core = SyntheticCore()..recoveryDisposition = 2;
-      await lockedRecovery(tester, core);
-      await tester.tap(find.text('清理恢复记录'));
-      await tester.pumpAndSettle();
-      expect(core.discards, 1);
-      expect(core.reloads, 1);
-      expect(core.unlocks + core.saves + core.authorizations, 0);
-      expect(find.text('恢复记录已清理，请解锁密码库。'), findsOneWidget);
+      await lockedRecovery(tester, core, expectPrompt: false);
+      expect(core.savedCleanupCalls, 1);
+      expect(core.unlocks, 1);
+      expect(core.unlockArguments?['password'], 'synthetic-latest');
+      expect(
+        core.discards + core.reloads + core.saves + core.authorizations,
+        0,
+      );
+      expect(find.text('上次修改已保存'), findsNothing);
+      expect(find.text('清理恢复记录'), findsNothing);
+      expect(find.text('发现未保存的修改'), findsNothing);
     },
   );
   testWidgets(
-    'changed saved recovery refuses cleanup and preserves authentication screen',
+    'saved cleanup failure keeps authentication and retries without discarding',
     (tester) async {
       final core = SyntheticCore()
         ..recoveryDisposition = 2
-        ..failDiscard = true;
-      await lockedRecovery(tester, core);
-      await tester.tap(find.text('清理恢复记录'));
-      await tester.pumpAndSettle();
+        ..failSavedCleanup = true;
+      await lockedRecovery(tester, core, expectPrompt: false);
+      expect(core.savedCleanupCalls, 1);
       expect(core.discards + core.reloads + core.unlocks + core.saves, 0);
-      expect(find.text('确认已失效，较新的修改仍保留'), findsOneWidget);
+      expect(find.text('暂时无法确认上次修改是否已保存，请重新打开密码库后重试。'), findsOneWidget);
+      final input = tester
+          .widget<TextField>(find.byKey(const Key('password')))
+          .controller!;
+      expect(input.text, 'synthetic-latest');
+      core.failSavedCleanup = false;
+      await tester.tap(find.byKey(const Key('unlock')));
+      await tester.pumpAndSettle();
+      expect(core.savedCleanupCalls, 2);
+      expect(core.unlocks, 1);
+      expect(core.unlockArguments?['password'], 'synthetic-latest');
+    },
+  );
+  testWidgets('pending saved cleanup cannot duplicate or unlock after lock', (
+    tester,
+  ) async {
+    final core = SyntheticCore()
+      ..recoveryDisposition = 2
+      ..savedCleanupCompletion = Completer<Object?>();
+    await lockedRecovery(tester, core, expectPrompt: false);
+    await tester.tap(find.byKey(const Key('unlock')));
+    await tester.pump();
+    expect(core.savedCleanupCalls, 1);
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+          coreChannel.name,
+          const StandardMethodCodec().encodeMethodCall(
+            const MethodCall('locked'),
+          ),
+          (_) {},
+        );
+    await tester.pumpAndSettle();
+    core.savedCleanupCompletion!.complete(null);
+    await tester.pumpAndSettle();
+    expect(core.unlocks, 0);
+    expect(find.byKey(const Key('password')), findsOneWidget);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('password')))
+          .controller!
+          .text,
+      isEmpty,
+    );
+  });
+  testWidgets(
+    'saved cleanup cannot submit credentials into a replacement selection',
+    (tester) async {
+      final core = SyntheticCore()
+        ..recoveryDisposition = 2
+        ..savedCleanupCompletion = Completer<Object?>();
+      await lockedRecovery(tester, core, expectPrompt: false);
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(
+            coreChannel.name,
+            const StandardMethodCodec().encodeMethodCall(
+              const MethodCall('sourceChanging', 'new-selection'),
+            ),
+            (_) {},
+          );
+      await tester.pump();
+      core.savedCleanupCompletion!.complete(null);
+      await tester.pumpAndSettle();
+      expect(core.unlocks, 0);
+      expect(tester.takeException(), isNull);
     },
   );
   testWidgets(

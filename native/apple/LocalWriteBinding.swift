@@ -190,7 +190,9 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
         return NativeRecoveryRetirementObservation(sourceID: sourceID, fingerprint: info.fingerprint)
     }
 
-    // Explicit confirmation only, after the caller has locked/revoked sessions.
+    // AlreadySaved only, with exact file/record witnesses; caller must have locked
+    // or revoked sessions. Safe for automatic retirement of redundant records;
+    // unsaved/conflicting records still require the separate user decision.
     static func retireSavedRecovery(_ observation: NativeRecoveryRetirementObservation, expectedHash: Data,
                                     name: String, reads: NativeFileAccess, read: FileCapability,
                                     writes: NativeWriteDirectoryAccess, vault: WriteDirectoryCapability,

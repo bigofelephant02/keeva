@@ -42,8 +42,7 @@ class CoreBridge {
     private var activityMonitor: Any?
     private var editableToken: KlSessionToken?
     private var local: NativeLocalWriteBinding?
-    private struct PreparedDiscard { let observation: NativeRecoveryRetirementObservation; let savedHash: Data? }
-    private var discardChoice: (ticket: String, prepared: PreparedDiscard)?
+    private var discardChoice: (ticket: String, observation: NativeRecoveryRetirementObservation)?
     private var closePending = false
     private var interfaceBlocked = false
     private var draftSaveAvailable = false
@@ -759,7 +758,7 @@ class CoreBridge {
                 password?.resetBytes(in: 0..<passwordSize); key?.resetBytes(in: 0..<keySize)
             }
             if let chosenKey { key = try chosenKey.access.read(chosenKey.capability).bytes }
-            return try NativeRecoverySaveAsRequest.prepare(host: self.host, source: source, observation: choice.prepared.observation,
+            return try NativeRecoverySaveAsRequest.prepare(host: self.host, source: source, observation: choice.observation,
                 password: password, keyfile: key, recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
         }
     }
@@ -1636,25 +1635,44 @@ class CoreBridge {
         case "editingState":
             do { result(try local.map { self.editingState(try $0.state()) } ?? ["dirty":false,"authorized":false]) }
             catch { result(failure(error)) }
+        case "cleanupSavedRecovery":
+            guard args["selection"] as? String == selectionID, activeSession == nil, local == nil,
+                  let workspace, let sourceID, let reads = access, let read = readCapability,
+                  let url = vaultURL, let source = binding else {
+                result(FlutterError(code: "stale", message: "请重新打开密码库后重试", details: nil)); return
+            }
+            // Rust's AlreadySaved witness and the existing file/fence checks
+            // decide eligibility. This endpoint neither receives credentials nor
+            // revokes the authentication field or selected keyfile capability.
+            work(result) {
+                guard let stored = try workspace.location(sourceID: sourceID)?.location.writeDirectoryBookmark else {
+                    throw FileAccessFailure.invalidGrant
+                }
+                let bookmark = try DirectoryWriteBookmark.restore(stored)
+                let selected = try bookmark.currentReadSelection(filename: url.lastPathComponent)
+                guard selected.url.standardizedFileURL == url.standardizedFileURL else { throw FileAccessFailure.conflict }
+                let writes = NativeWriteDirectoryAccess(); defer { writes.shutdown() }
+                let vault = try writes.openBookmark(bookmark)
+                let observed = try reads.read(read)
+                let observation = try NativeLocalWriteBinding.savedRecoveryObservation(sourceID: sourceID, observed: observed.bytes,
+                    access: workspace.recoveryAccess, capability: workspace.recovery)
+                try NativeLocalWriteBinding.retireSavedRecovery(observation, expectedHash: observed.observation.sha256,
+                    name: url.lastPathComponent, reads: reads, read: read, writes: writes, vault: vault,
+                    recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
+                try source.refresh()
+                return true
+            }
         case "prepareDiscard":
             guard args["selection"] as? String == selectionID else { result(FlutterError(code: "stale", message: "密码库已切换，请重新检查修改", details: nil)); return }
             guard let workspace, let sourceID else { result(FlutterError(code: "closed", message: "请重新打开密码库", details: nil)); return }
-            let savedOnly = args["savedOnly"] as? Bool == true, reads = access, read = readCapability
             work(result, publish: { payload in
-                guard let prepared = payload as? PreparedDiscard else { throw FileAccessFailure.unavailable }
+                guard let observation = payload as? NativeRecoveryRetirementObservation else { throw FileAccessFailure.unavailable }
                 let ticket = UUID().uuidString
-                self.discardChoice = (ticket, prepared)
+                self.discardChoice = (ticket, observation)
                 return ticket
             }) {
-                if savedOnly {
-                    guard let reads, let read else { throw FileAccessFailure.invalidGrant }
-                    let observed = try reads.read(read)
-                    let observation = try NativeLocalWriteBinding.savedRecoveryObservation(sourceID: sourceID, observed: observed.bytes,
-                        access: workspace.recoveryAccess, capability: workspace.recovery)
-                    return PreparedDiscard(observation: observation, savedHash: observed.observation.sha256)
-                }
-                return PreparedDiscard(observation: try NativeLocalWriteBinding.observeRecoveryForRetirement(sourceID: sourceID,
-                    access: workspace.recoveryAccess, capability: workspace.recovery), savedHash: nil)
+                try NativeLocalWriteBinding.observeRecoveryForRetirement(sourceID: sourceID,
+                    access: workspace.recoveryAccess, capability: workspace.recovery)
             }
         case "discard":
             guard let choice = discardChoice, choice.ticket == args["ticket"] as? String, let workspace else {
@@ -1666,22 +1684,8 @@ class CoreBridge {
             channel?.invokeMethod("clipboardContextChanged", arguments: nil)
             activeSession = nil; clearClipboard(); _ = kl_host_lock_all(host); local = nil; discardChoice = nil
             channel?.invokeMethod("sessionRevoked", arguments: nil)
-            let reads = access, read = readCapability, url = vaultURL, identity = sourceID
             work(result) {
-                if let expected = choice.prepared.savedHash {
-                    guard let reads, let read, let url, let identity,
-                          let stored = try workspace.location(sourceID: identity)?.location.writeDirectoryBookmark else { throw FileAccessFailure.invalidGrant }
-                    let bookmark = try DirectoryWriteBookmark.restore(stored)
-                    let selected = try bookmark.currentReadSelection(filename: url.lastPathComponent)
-                    guard selected.url.standardizedFileURL == url.standardizedFileURL else { throw FileAccessFailure.conflict }
-                    let writes = NativeWriteDirectoryAccess(); defer { writes.shutdown() }
-                    let vault = try writes.openBookmark(bookmark)
-                    try NativeLocalWriteBinding.retireSavedRecovery(choice.prepared.observation, expectedHash: expected,
-                        name: url.lastPathComponent, reads: reads, read: read, writes: writes, vault: vault,
-                        recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
-                } else {
-                    try NativeLocalWriteBinding.retireRecovery(choice.prepared.observation, access: workspace.recoveryAccess, capability: workspace.recovery)
-                }
+                try NativeLocalWriteBinding.retireRecovery(choice.observation, access: workspace.recoveryAccess, capability: workspace.recovery)
                 return true
             }
         case "lock": sessionLock(); result(nil)

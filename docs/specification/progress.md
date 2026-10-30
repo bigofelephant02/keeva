@@ -5,6 +5,13 @@
 
 
 
+## 2026-10-30：已保存恢复记录自动整理（B-06at）
+
+- 按用户反馈删除“上次修改已保存/清理恢复记录”的手动维护弹窗，AlreadySaved进入一次解锁；Flutter发起平台文件检查/归档，Native复用Rust判定及原文件/指纹/权限fence，刷新source后继续。没有凭据进入cleanup方法，没有sessionRevoked/reload造成输入/密钥授权丢失。原未保存/冲突选择保留，旧savedOnly/PreparedDiscard哈希分支已删除。
+- 操作代次及selection双重校验，防止迟到清理结果把旧密码带入新库；失败保留输入且不解锁。4项新回归替代3项旧手动流程测试，Flutter全套375项/analyze通过，13项saved定向通过。严格Swift6四凭据链路新增AlreadySaved不改KDBX字节、未保存/错误hash拒绝；完整既有Native合同也通过。
+- Release18构建、签名及部署目标检查通过。实际隔离Sandbox原有活动记录1条，一次输入/Return直接进入主窗口，记录1→0、加密退休档案保留，密码库字节/hash不变；正常退出/冷启动再一次解锁成功，无重复提示，hash仍不变。截图target/saved-recovery-auto-unlocked.jpg；见saved-recovery-auto-cleanup.md与saved-recovery-auto-evidence.json。
+- 本轮无Rust/C ABI改动，未重跑或冒充完整Foundation对新UI的证明；Release覆盖平台接线。实际GUI权限失效/记录竞争、VoiceOver仍缺。最终helper已正常退出，正式18安装与包清理另记。固定顶层 **28/37完成、9/37未完成**；仅关闭B-06at，V1目标保持开放。
+
 ## 2026-10-30：正式位置覆盖预览0.1.0(17)
 
 - 已确认正式应用未运行，将来源f963073的Release17经同父唯一暂存候选、身份与严格深度签名检查后覆盖~/Applications/Keeplune.app，注册正式位置；旧16包注销并移入废纸篓。未启动正式应用读取真实用户库，未触碰密码库/密钥/数据容器。二进制哈希见current-application-installation.json。

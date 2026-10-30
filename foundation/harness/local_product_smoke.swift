@@ -16,6 +16,12 @@ private final class Scope: DirectoryWriteScopeBackend, @unchecked Sendable {
     func stopWrite(_ url: URL) { mutex.lock(); stops += 1; mutex.unlock() }
     var balanced: Bool { mutex.lock(); defer { mutex.unlock() }; return starts == stops }
 }
+private struct ReadScope: BookmarkScopeBackend {
+    let url: URL
+    func resolve(_ bookmark: Data) throws -> (url: URL, stale: Bool) { (url, false) }
+    func start(_ url: URL) -> Bool { true }
+    func stop(_ url: URL) {}
+}
 private func bookmark() throws -> DirectoryWriteBookmark { try .restore(Data("keeplune-directory-write-v1\0local-synthetic".utf8)) }
 private func directory() throws -> URL {
     let root = FileManager.default.temporaryDirectory.appendingPathComponent("keeplune-local-api-synthetic-" + UUID().uuidString)
@@ -117,6 +123,10 @@ private func roundtrip(_ original: Data, _ mode: Int) throws {
     try binding!.edit(entry: id, fields: fields("synthetic-first"))
     try check(binding!.state().phase == 1 && binding!.state().revision == 1)
     try check(Data(contentsOf: file) == original && probe(rAccess, r, identity, original) == 1)
+    do {
+        _ = try NativeLocalWriteBinding.savedRecoveryObservation(sourceID: identity, observed: original, access: rAccess, capability: r)
+        throw Failed.invariant(#line)
+    } catch let failure as NativeCoreFailure { try check(failure.status == KL_CONFLICT) }
     try check(kl_host_lock_all(firstHost) == KL_OK)
     binding = nil
     try check(kl_host_destroy(firstHost) == KL_OK)
@@ -170,6 +180,20 @@ private func roundtrip(_ original: Data, _ mode: Int) throws {
     let history = try JSONSerialization.jsonObject(with: Data(metadataBytes.prefix(metadataCount))) as? [String: Any]
     try check((history?["total"] as? Int) == 0)
 
+    try check(kl_host_lock_all(reopened) == KL_OK && kl_host_lock_all(reader) == KL_OK)
+    let reads = NativeFileAccess(backend: ReadScope(url: file)); defer { reads.shutdown() }
+    let readGrant = try reads.openBookmark(Data("synthetic-read".utf8))
+    let observed = try reads.read(readGrant)
+    let savedObservation = try NativeLocalWriteBinding.savedRecoveryObservation(sourceID: identity, observed: observed.bytes, access: rAccess, capability: r)
+    do {
+        try NativeLocalWriteBinding.retireSavedRecovery(savedObservation, expectedHash: Data(repeating: 0, count: 32), name: name,
+            reads: reads, read: readGrant, writes: vAccess, vault: v, recoveryAccess: rAccess, recovery: r)
+        throw Failed.invariant(#line)
+    } catch let failure as NativeCoreFailure { try check(failure.status == KL_CONFLICT) }
+    try check(probe(rAccess, r, identity, saved) == 2)
+    try NativeLocalWriteBinding.retireSavedRecovery(savedObservation, expectedHash: observed.observation.sha256, name: name,
+        reads: reads, read: readGrant, writes: vAccess, vault: v, recoveryAccess: rAccess, recovery: r)
+    try check(probe(rAccess, r, identity, saved) == 0 && Data(contentsOf: file) == saved)
     try check(vScope.balanced)
 }
 private func retirementAndFreshEdits(_ original: Data, _ mode: Int) throws {

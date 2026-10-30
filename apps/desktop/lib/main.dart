@@ -1526,12 +1526,40 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   Future<void> unlockWithRecovery({String? suppliedSecret}) async {
     final opened = operation;
     bool restore = false, preserveCopy = false;
-    final savedRecovery = recovery == 2;
+    final cleanupSelection = sourceSelection;
+    if (recovery == 2) {
+      setState(() {
+        busy = true;
+        error = null;
+      });
+      try {
+        final cleaned = await coreChannel.invokeMethod<bool>(
+          'cleanupSavedRecovery',
+          {'selection': cleanupSelection},
+        );
+        if (!mounted ||
+            opened != operation ||
+            sourceSelection != cleanupSelection)
+          return;
+        if (cleaned != true)
+          throw PlatformException(code: 'recovery_unconfirmed');
+        setState(() => recovery = 0);
+      } on PlatformException {
+        if (mounted &&
+            opened == operation &&
+            sourceSelection == cleanupSelection) {
+          setState(() {
+            busy = false;
+            error = '暂时无法确认上次修改是否已保存，请重新打开密码库后重试。';
+          });
+        }
+        return;
+      }
+    }
     String? copyTicket;
-    if (recovery == 1 || savedRecovery || recovery == 3 || recovery == 4) {
+    if (recovery == 1 || recovery == 3 || recovery == 4) {
       final ticket = await coreChannel.invokeMethod<String>('prepareDiscard', {
         'selection': sourceSelection,
-        if (savedRecovery) 'savedOnly': true,
       });
       if (!mounted || opened != operation) return;
       final choice = await showDialog<String>(
@@ -1539,11 +1567,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         builder: (context) {
           editorContext = context;
           return AlertDialog(
-            title: Text(savedRecovery ? '上次修改已保存' : '发现未保存的修改'),
+            title: const Text('发现未保存的修改'),
             content: Text(
-              savedRecovery
-                  ? '密码库已包含上次保存的修改。可以清理恢复记录，再解锁当前密码库。密码库内容不会被重写。'
-                  : recovery == 4
+              recovery == 4
                   ? '这份修改可以恢复到新密码库。请使用最后一次设置的主密码和密钥文件验证。原文件不会被打开或替换。'
                   : recovery == 3
                   ? '原文件已改变。可以使用最后一次设置的主密码和密钥文件验证保留的修改，再另存为新密码库；也可以放弃修改并打开当前文件。'
@@ -1557,13 +1583,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               if (recovery != 4)
                 TextButton(
                   onPressed: () => Navigator.pop(context, 'discard'),
-                  child: Text(savedRecovery ? '清理恢复记录' : '放弃修改'),
+                  child: const Text('放弃修改'),
                 ),
-              if (!savedRecovery)
-                TextButton(
-                  onPressed: () => Navigator.pop(context, 'copy'),
-                  child: const Text('保留修改另存'),
-                ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, 'copy'),
+                child: const Text('保留修改另存'),
+              ),
               if (recovery == 1)
                 FilledButton(
                   onPressed: () => Navigator.pop(context, 'restore'),
@@ -1596,13 +1621,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             recovery = reopened['recovery'] as int? ?? 0;
             sourceNotice = reopened['readOnlyNotice'] as String?;
           });
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                savedRecovery ? '恢复记录已清理，请解锁密码库。' : '已放弃修改，请解锁当前文件。',
-              ),
-            ),
-          );
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text('已放弃修改，请解锁当前文件。')));
         } on PlatformException catch (e) {
           if (mounted && opened == operation) setState(() => failure(e));
         }
