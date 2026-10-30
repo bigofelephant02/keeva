@@ -318,7 +318,7 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
                           VaultSettingsExit.credentials,
                         )
                       : null,
-                  child: const Text('修改主密码或密钥文件…'),
+                  child: const Text('修改主密码…'),
                 ),
               ),
               const Divider(),

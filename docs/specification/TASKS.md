@@ -206,7 +206,7 @@
 - [x] **C-07d** 历史恢复实机：隔离 Release 在历史对话框选择版本、确认恢复、保存；实机详情切换到恢复版本字段，保存后无未保存标记；同时修复历史恢复/附件刷新后仅传 id 导致详情回退“条目”的问题（统一 `selectRefreshedEntry`）。证据：`target/c07-history-saved.png`、`main.dart`、`editing_test.dart`。
 - [x] **C-07e** 历史撤销实机：隔离 Release 在历史恢复并保存后再次恢复上一版本，KeePassXC 导出确认当前条目的全部字段值与原始库一致（Notes/Password/自定义/标题等），历史版本数按预期增长；截图与恢复前一致，差异由导出值核对。证据：`target/c07-history-undone.png`、KeePassXC 字段对比。
 - [x] **C-07f** 历史恢复一次保存实现：确认后只接受一次恢复并安全保存，保存成功才关闭；失败冻结历史选择且只重试save，取消授权/已有dirty/冲突与锁定迟到结果明确处理。新增12项及旧8项定向测试、全442项Flutter通过。Release21真实Sandbox确认后保存并冷启动重开，KeePass完整字段/历史/附件比较、独立重存复核及KeePassXC重开/3份当前附件字节通过。历史手动删除仍缺，C-07保持开放。见history-restore-save-gui-evidence.json。
-- [ ] **C-07** 完成 ENTRY-01/02、HIST-01/02 的端到端实机验收；保存成功才更新详情，失败不丢草稿。ENTRY 成功/失败、历史浏览/恢复/撤销均有实机证据；真实 GUI 点击由隔离自动化触发，非人工操作。 2026-10-30复核重开：历史恢复只mutate并提前报告成功，尚缺一次安全保存及单版本历史手动删除，旧GUI证据只覆盖暂存/浏览，不能证明HIST-02落盘；见next-acceptance-queue.md。
+- [ ] **C-07** 完成 ENTRY-01/02、HIST-01/02 的端到端实机验收；保存成功才更新详情，失败不丢草稿。ENTRY 成功/失败、历史浏览/恢复/撤销均有实机证据；真实 GUI 点击由隔离自动化触发，非人工操作。 2026-10-30复核重开：历史恢复只mutate并提前报告成功，一次保存已由C-07f及Release21真实落盘/冷重开补齐；仍缺单版本手动删除和完整HIST矩阵，旧截图不能代替新证据；见next-acceptance-queue.md。
 
 ### D — 内容组织
 
@@ -273,7 +273,7 @@
 - [x] **F-03k** 备份恢复生命周期修复：独占 Core restore ticket、原目录与备份目录 scoped restore、锁定/撤销/外部变化拒绝、份数1保留恢复输入、Native 不确定结果与弹窗撤销。Core96/存储17/两组14场景及17项界面定向验证通过；Flutter全套333项/analyze/当前Release构建及单库GUI恢复、workspace全features严格Clippy通过，已复现独立F-03l草稿故障；全量 Foundation已进入Swift harness，尚未声称整轮通过。见 backup-restore-lifecycle.md / progress.md，不能视为真实 Sandbox 或完整 GUI 验收通过。
 - [x] **F-03l** 修复“编辑→保存→恢复旧版本”后已保存草稿误报未保存：三目录同步恢复ABI、精确AlreadySaved归档、对应Core marker清理；旧缺少草稿授权的接口保留符号并拒绝写入。98项Core、Native严格Clippy、默认reader/qualified六符号隔离、私有/授权目录各20场景通过；当前隔离Release实际保存恢复后重认证无误报，KeePassXC与密文核对通过，加密档案保留。全量Foundation完整通过，真实Sandbox/完整发布关卡另验收。见backup-restore-saved-drafts.md。
 - [ ] **F-03** 独立设置窗口补齐通用、备份、快速解锁状态等 PRD 项，保存/重开及辅助功能实测。保存/冷启动重开已有切片证据；对照 §12 已补非敏感导航恢复；仍缺自动备份位置选择、§12当前库设置完整链路，以及辅助功能实测（VoiceOver/焦点链）。备份浏览内已有校验/恢复流程；条件性快速解锁差距归 F-04b。上述是 F-03 原有范围的明确拆解，不增加 37 项总数。
-- [ ] **F-03m** 补齐既有§12当前库设置需求：独立于App Settings的数据库菜单入口、名称、主密码重设、原生HistoryMaxItems/HistoryMaxSize与回收站配置；降历史上限明确确认并走Rust实际安全保存/修剪/恢复流程。Core/类型化读取/Native暂存及Flutter名称/历史保存已由F-03n–q验证；仍缺回收站配置、主密码修改一次保存、设置完整验收及写命令FRB迁移。此为原PRD范围拆解，不增加顶层37项。
+- [ ] **F-03m** 补齐既有§12当前库设置需求：独立于App Settings的数据库菜单入口、名称、主密码重设、原生HistoryMaxItems/HistoryMaxSize与回收站配置；降历史上限明确确认并走Rust实际安全保存/修剪/恢复流程。名称/历史、回收配置及主密码一次保存已由F-03n–v提供限定验证；仍缺设置完整验收、GUI新主密码实际提交及写命令FRB迁移。此为原PRD范围拆解，不增加顶层37项。
 - [x] **F-03n** 当前库设置Core切片：Domain/Application独立元数据投影（epoch/revision绑定）、名称及原始History双上限的确认后私有候选，复用资源预算/加密恢复/旧revision拒绝；7项新增回归及完整Foundation通过，KeePassXC四项候选全语义比对及原密文不变通过。未新增Native/FRB入口或真实写入准入；回收站只投影未改配置，完整F-03m保持未完成。见current-vault-settings-core.md与vault-settings-core-evidence.json。
 - [x] **F-03o** 当前库设置类型化只读桥接：复用同一HostRegistry，显式host/会话/epoch并返回revision；缺省/无限制及64位原始历史上限保真，锁定/关闭撤销在途结果，Dart无旧通道回退且错误脱敏。2项新增Rust生命周期、14项Dart边界、362项Flutter与analyze/严格Clippy通过；未接产品表单或写入口，不关闭F-03m。见vault-settings-frb-contract.md。
 - [x] **F-03p** 当前库设置Native暂存链路：既有合格context接受edit_metadata及revision，确认后历史双上限经原加密恢复链路提交；原生共享风险分类要求历史请求先创建高风险快照。Rust精确i64/非法输入、strict Clippy、Swift6四种凭据恢复→名称/历史修改→安全保存→普通重开检查通过；旧revision/未确认拒绝，产品表单/回收站配置/GUI仍缺。见vault-settings-native-write-contract.md。
@@ -282,6 +282,7 @@
 - [x] **F-03s** 原生回收站策略Core：可选启用标记只改元数据/时间戳、不删除或新建内容；disabled拒绝trash且不静默启用，既有回收内容可恢复。99项local-write测试、KeePassXC开关与名称/历史共6项全语义/附件比对通过，完整Foundation按用户清理要求中断，未完成，后续另验收。尚未暴露产品开关/新写入口，禁用后的明确永久删除流程及GUI/Sandbox仍归F-03m，不改变37项总数。见recycle-policy-core-evidence.json。
 - [x] **F-03t** 回收站配置与删除/恢复一次安全保存；禁用时明确永久删除确认、失败重试不重复修改，深层容器保护。12场景/24快照独立客户端通过；Release20合成Sandbox验证开关、取消删除、高风险备份在每日备份关闭时仍创建及失败阻断。GUI未提交永久删除，完整F-03m保持开放。见recycle-policy-interop.md及recycle-product-gui-evidence.json。
 - [x] **F-03u** 修改凭据表单接受候选后一次安全保存，立即清空密码输入，失败仅重试保存，锁定撤销迟到结果；28项凭据测试及合并430项Flutter通过。Native AES-AES四模式16转换48快照独立验证通过。真实GUI仅打开/取消空表单，未提交新凭据，完整F-03m及FRB写迁移仍开放。见credentials-aes-transition-acceptance.md。
+- [x] **F-03v** 当前库主密码重设按V1收敛：删除密钥/复合模式，只发handle/epoch/revision/password，产品路由拒绝额外参数；保留一次保存/失败只save重试/清秘密与撤销。32项定向、445项全套Flutter及analyze通过，小窗/2x文字覆盖。Native路由恶意参数拒绝及GUI新主密码提交未实测，不冒充完整F-03验收；内部四凭据能力保留，普通unlock/create跨平台残留另记。
 - [x] **F-04** 仅在平台能力与安全门槛满足时接入生物识别；不满足时如实说明条件性功能状态。V1 决策为**不启用**：缺少 Keychain/Secure Enclave 主密钥包装、锁定/降级/撤销与独立安全评审；设置仅显示设备能力与“未启用”说明，不调用 evaluatePolicy、不存生物识别密钥。证据：`biometric-decision.md`、`AppDelegate.swift`。
 - [ ] **F-04b** 解决规格 §3.3 与当前禁用决策的差距：设计并验证可选择开启的安全快速解锁，或由产品需求明确批准调整 V1 范围；不得仅凭“设备支持生物识别”就存储主密码或声称已启用。
 

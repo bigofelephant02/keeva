@@ -1445,32 +1445,27 @@ class CoreBridge {
                 result(FlutterError(code: "invalid", message: "不支持的生成模式", details: nil))
             }
         case "changeCredentials":
+            // Product wire scope is master-password-only in V1. The internal
+            // Native credential API retains its independent four-mode contract.
+            let allowedKeys: Set<String> = ["handle", "epoch", "revision", "password"]
+            guard Set(args.keys).isSubset(of: allowedKeys) else {
+                result(FlutterError(code: "unsupported_credentials", message: "当前版本仅支持使用主密码，不支持密钥文件或复合凭据", details: nil)); return
+            }
+            guard let newPassword = args["password"] as? String, !newPassword.isEmpty else {
+                result(FlutterError(code: "master_password_required", message: "请输入有效的新主密码", details: nil)); return
+            }
             guard let local, let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
                   local.acceptsSession(handle: handle, epoch: epoch), attachmentSessionIsCurrent(handle, epoch),
                   let revision = args["revision"] as? UInt64 else {
-                result(FlutterError(code: "stale", message: "密码库已改变，请重新打开凭据设置", details: nil)); return
+                result(FlutterError(code: "stale", message: "密码库已改变，请重新打开主密码设置", details: nil)); return
             }
-            let chosenKey = args["useKeyfile"] as? Bool == true ? creationKeyfile : nil
-            guard args["useKeyfile"] as? Bool != true || chosenKey != nil else {
-                result(FlutterError(code: "keyfile", message: "请选择新的密钥文件", details: nil)); return
-            }
-            if let chosenKey, let vaultURL, !NativeCredentialKeyfilePolicy.isSafeLocation(keyfile: chosenKey.url, vault: vaultURL) {
-                result(failure(CredentialKeyfileFailure.managedFile)); return
-            }
-            let sourceReads = access, sourceGrant = readCapability
             work(result) {
-                var password = (args["password"] as? String).map { Data($0.utf8) }, key: Data?
-                defer { if password != nil { password!.resetBytes(in: 0..<password!.count) }; if key != nil { key!.resetBytes(in: 0..<key!.count) } }
-                if let chosenKey {
-                    let read = try chosenKey.access.read(chosenKey.capability)
-                    guard read.bytes.count <= 1024 * 1024 else { throw FileAccessFailure.resourceLimit }
-                    guard let sourceReads, let sourceGrant else { throw FileAccessFailure.revoked }
-                    let vaultObservation = try sourceReads.read(sourceGrant).observation
-                    guard NativeCredentialKeyfilePolicy.isDifferentFile(keyfile: read.observation, vault: vaultObservation) else { throw CredentialKeyfileFailure.managedFile }
-                    key = read.bytes
-                }
+                var password = Data(newPassword.utf8)
+                defer { password.resetBytes(in: 0..<password.count) }
+                // kl_local_change_credentials enforces the existing
+                // vault_kdbx::MAX_PASSWORD_BYTES limit, without a second policy.
                 try self.createHighRiskBackup()
-                try local.changeCredentials(password: password, keyfile: key, revision: revision)
+                try local.changeCredentials(password: password, keyfile: nil, revision: revision)
                 return self.editingState(try local.state())
             }
         case "stageAttachment": stageAttachment(result)

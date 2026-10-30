@@ -5108,7 +5108,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           setState(() => this.error = credentialsErrorMessage(error));
         return;
       } catch (_) {
-        if (valid()) setState(() => error = '无法授权保存，凭据未更改，请重试');
+        if (valid()) setState(() => error = '无法授权保存，主密码未更改，请重试');
         return;
       } finally {
         if (valid()) setState(() => busy = false);
@@ -5123,8 +5123,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     BuildContext? credentialContext;
     structureControllers = controllers;
     try {
-      await coreChannel.invokeMethod<void>('clearCreationKeyfile');
-      if (!valid()) return;
       final state = await coreChannel.invokeMapMethod<String, dynamic>(
         'editingState',
       );
@@ -5147,25 +5145,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           return CredentialsDialog(
             password: secret,
             confirmation: confirmation,
-            selectKeyfile: () async {
-              if (!valid()) return null;
-              final name = await coreChannel.invokeMethod<String>(
-                'selectCreationKeyfile',
-              );
-              return valid() ? name : null;
-            },
-            clearKeyfile: () async {
-              if (valid())
-                await coreChannel.invokeMethod<void>('clearCreationKeyfile');
-            },
-            apply: (password, useKeyfile) async {
+            apply: (password) async {
               if (!valid() || !dialog.mounted) {
                 return CredentialsSaveResult(saved: false, staged: staged);
               }
               final proposal = <String, dynamic>{
                 'revision': revision,
-                if (password != null) 'password': password,
-                'useKeyfile': useKeyfile,
+                if (!staged) 'password': password,
               };
               try {
                 final result = await const MutationSaveCoordinator().run(
@@ -5175,7 +5161,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                   isCurrent: () => valid() && dialog.mounted,
                   invoke: (method, arguments) =>
                       coreChannel.invokeMapMethod<String, dynamic>(method, {
-                        ...current,
+                        'handle': current['handle'],
+                        'epoch': current['epoch'],
                         ...arguments,
                       }),
                   onStaged: (candidateDirty) {
@@ -5196,7 +5183,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 return CredentialsSaveResult(
                   saved: false,
                   staged: staged,
-                  error: staged ? '新凭据已保留，尚未写入密码库，请重试保存' : '尚未确认修改，请重试',
+                  error: staged ? '新主密码已保留，尚未写入密码库，请重试保存' : '尚未确认修改，请重试',
                 );
               } on PlatformException catch (error) {
                 if (valid() &&
@@ -5215,7 +5202,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 return CredentialsSaveResult(
                   saved: false,
                   staged: staged,
-                  error: staged ? '新凭据已保留，尚未写入密码库，请重试保存' : '无法修改解锁凭据，请重试',
+                  error: staged ? '新主密码已保留，尚未写入密码库，请重试保存' : '无法修改主密码，请重试',
                 );
               } finally {
                 proposal.remove('password');
@@ -5229,7 +5216,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     } on PlatformException catch (error) {
       if (valid()) setState(() => this.error = credentialsErrorMessage(error));
     } catch (_) {
-      if (valid()) setState(() => error = '无法打开凭据设置，请重试');
+      if (valid()) setState(() => error = '无法打开主密码设置，请重试');
     } finally {
       if (identical(editorContext, credentialContext)) editorContext = null;
       if (identical(structureControllers, controllers))
@@ -5238,15 +5225,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       confirmation.clear();
       secret.dispose();
       confirmation.dispose();
-      // Native transitions revoke old grants. An old dialog must not clear a
-      // newer session's pending key-file selection.
-      if (valid()) {
-        try {
-          await coreChannel.invokeMethod<void>('clearCreationKeyfile');
-        } catch (_) {
-          /* Lifecycle independently revokes pending selections. */
-        }
-      }
       if (valid())
         setState(() => editing = false);
       else if (!mounted)

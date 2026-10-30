@@ -729,7 +729,7 @@ Future<void> openCredentials(WidgetTester tester) async {
   await tester.pumpAndSettle();
   await tester.tap(find.text('当前密码库设置…'));
   await tester.pumpAndSettle();
-  await tester.tap(find.text('修改主密码或密钥文件…'));
+  await tester.tap(find.text('修改主密码…'));
   await tester.pumpAndSettle();
 }
 
@@ -3125,44 +3125,46 @@ void main() {
       core.credentialArguments?['password'] == 'synthetic new master',
       isTrue,
     );
-    expect(core.credentialArguments?['useKeyfile'], isFalse);
+    expect(core.credentialArguments!.containsKey('useKeyfile'), isFalse);
     expect(core.dirty, isFalse);
     expect(core.saves, 1);
     expect(find.byKey(const Key('new-master-password')), findsNothing);
     expect(input.text.isEmpty, isTrue);
   });
   testWidgets(
-    'keyfile-only credentials omit the password instead of sending an empty component',
+    'master password reset exposes no keyfile or credential-mode controls',
     (tester) async {
       final core = SyntheticCore();
       await prepare(tester, core);
       await openCredentials(tester);
-      await tester.tap(find.text('使用新的主密码'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('选择密钥文件…'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('apply-credentials')));
-      await tester.pumpAndSettle();
-      expect(core.credentialChanges, 1);
-      expect(core.credentialArguments!.containsKey('password'), isFalse);
-      expect(core.credentialArguments?['useKeyfile'], isTrue);
+      expect(find.text('修改主密码'), findsOneWidget);
+      expect(find.text('使用新的主密码'), findsNothing);
+      expect(find.text('选择密钥文件…'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(CheckboxListTile),
+        ),
+        findsNothing,
+      );
+      expect(find.byKey(const Key('new-master-password')), findsOneWidget);
+      expect(find.byKey(const Key('confirm-master-password')), findsOneWidget);
+      expect(core.credentialChanges, 0);
     },
   );
   testWidgets(
-    'empty-password and keyfile combination remains distinct and fits the minimum window',
+    'empty master password is rejected and reset form fits minimum window',
     (tester) async {
       final core = SyntheticCore();
       await prepare(tester, core);
       tester.view.physicalSize = const Size(900, 640);
       await tester.pumpAndSettle();
       await openCredentials(tester);
-      await tester.tap(find.text('选择密钥文件…'));
-      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('apply-credentials')));
       await tester.pumpAndSettle();
-      expect(core.credentialArguments!.containsKey('password'), isTrue);
-      expect(core.credentialArguments?['password'] == '', isTrue);
-      expect(core.credentialArguments?['useKeyfile'], isTrue);
+      expect(find.text('请输入新的主密码'), findsOneWidget);
+      expect(core.credentialChanges, 0);
+      expect(core.saves, 0);
       expect(tester.takeException(), isNull);
     },
   );
@@ -3182,7 +3184,7 @@ void main() {
     );
     await tester.tap(find.byKey(const Key('apply-credentials')));
     await tester.pumpAndSettle();
-    expect(find.text('无法安全保留新凭据，请检查空间与权限后重试'), findsOneWidget);
+    expect(find.text('无法安全保留新主密码，请检查空间与权限后重试'), findsOneWidget);
     expect(core.dirty, isFalse);
     expect(
       tester
@@ -3331,7 +3333,7 @@ void main() {
       final core = SyntheticCore()..missingCredentialRevision = true;
       await prepare(tester, core);
       await openCredentials(tester);
-      expect(find.text('请重新授权编辑后再修改解锁凭据'), findsOneWidget);
+      expect(find.text('请重新授权编辑后再修改主密码'), findsOneWidget);
       expect(core.credentialChanges, 0);
       expect(find.byKey(const Key('new-master-password')), findsNothing);
       expect(tester.takeException(), isNull);

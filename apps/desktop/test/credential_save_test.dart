@@ -11,17 +11,19 @@ import 'editing_test.dart' show SyntheticCore, prepare, openCredentials;
 class CredentialCore extends SyntheticCore {
   String? credentialError, saveError;
   bool unconfirmedSave = false;
-  int keyfileClears = 0;
-  Completer<Object?>? keyfileCompletion;
+  int keyfileCalls = 0;
+  final List<Map<String, dynamic>> saveArguments = [];
   @override
   Future<Object?> handle(MethodCall call) async {
-    if (call.method == 'clearCreationKeyfile') {
-      keyfileClears++;
-      return null;
+    if (call.method == 'clearCreationKeyfile' ||
+        call.method == 'selectCreationKeyfile') {
+      keyfileCalls++;
+      throw StateError(
+        'master-password reset must not touch keyfile selection',
+      );
     }
-    if (call.method == 'selectCreationKeyfile' && keyfileCompletion != null) {
-      return keyfileCompletion!.future;
-    }
+    if (call.method == 'save')
+      saveArguments.add(Map<String, dynamic>.from(call.arguments as Map));
     if (call.method == 'changeCredentials' && credentialError != null) {
       credentialChanges++;
       throw PlatformException(
@@ -156,7 +158,12 @@ void main() {
     },
   );
 
-  for (final code in ['backup', 'unexpected']) {
+  for (final code in [
+    'backup',
+    'unexpected',
+    'unsupported_credentials',
+    'master_password_required',
+  ]) {
     testWidgets(
       '$code mutation failure preserves input and sanitizes private diagnostics',
       (tester) async {
@@ -174,6 +181,12 @@ void main() {
         expect(find.textContaining('PRIVATE_DIAGNOSTIC'), findsNothing);
         if (code == 'backup')
           expect(find.textContaining('无法创建安全备份'), findsOneWidget);
+        if (code == 'unsupported_credentials') {
+          expect(find.text('当前版本仅支持使用主密码，不支持密钥文件或复合凭据'), findsOneWidget);
+        }
+        if (code == 'master_password_required') {
+          expect(find.text('请输入有效的新主密码'), findsOneWidget);
+        }
         core.credentialError = null;
         await submit(tester);
         expect(core.credentialChanges, 2);
@@ -193,19 +206,19 @@ void main() {
       await fillCredentials(tester);
       await submit(tester);
       expect(find.textContaining('PRIVATE_DIAGNOSTIC'), findsNothing);
-      expect(find.text('新凭据已保留，尚未写入密码库，请重试保存'), findsOneWidget);
+      expect(find.text('新主密码已保留，尚未写入密码库，请重试保存'), findsOneWidget);
       await tester.tap(find.widgetWithText(TextButton, '关闭'));
       await tester.pumpAndSettle();
       expect(core.dirty, isTrue);
       expect(core.credentialChanges, 1);
       expect(core.saves, 1);
-      expect(core.keyfileClears, greaterThanOrEqualTo(2));
+      expect(core.keyfileCalls, 0);
       await finish(tester);
     },
   );
 
   testWidgets(
-    'cancel clears proposed secrets and pending keyfile without saving',
+    'cancel clears proposed secrets without touching keyfile state or saving',
     (tester) async {
       final core = CredentialCore();
       await prepare(tester, core);
@@ -216,7 +229,7 @@ void main() {
       expect(inputs.every((controller) => controller.text.isEmpty), isTrue);
       expect(core.credentialChanges, 0);
       expect(core.saves, 0);
-      expect(core.keyfileClears, greaterThanOrEqualTo(2));
+      expect(core.keyfileCalls, 0);
       await finish(tester);
     },
   );
@@ -313,21 +326,65 @@ void main() {
   );
 
   testWidgets(
-    'nonempty password plus keyfile is saved in one confirmed action',
+    'master password form stays scrollable with errors and save at 700x600 and double-size text',
+    (tester) async {
+      final core = CredentialCore()
+        ..credentialError = 'unsupported_credentials';
+      await prepare(tester, core);
+      await openCredentials(tester);
+      tester.view.physicalSize = const Size(700, 600);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+      for (final key in ['new-master-password', 'confirm-master-password']) {
+        await tester.ensureVisible(find.byKey(Key(key)));
+        await tester.enterText(
+          find.byKey(Key(key)),
+          'synthetic large text only',
+        );
+      }
+      await submit(tester);
+      final feedback = find.text('当前版本仅支持使用主密码，不支持密钥文件或复合凭据');
+      await tester.ensureVisible(feedback);
+      await tester.pumpAndSettle();
+      expect(feedback.hitTestable(), findsOneWidget);
+      expect(
+        find.byKey(const Key('apply-credentials')).hitTestable(),
+        findsOneWidget,
+      );
+      expect(find.text('选择密钥文件…'), findsNothing);
+      expect(tester.takeException(), isNull);
+      core.credentialError = null;
+      await submit(tester);
+      expect(core.credentialChanges, 2);
+      expect(core.saves, 1);
+      expect(find.byType(CredentialsDialog), findsNothing);
+      expect(tester.takeException(), isNull);
+      await finish(tester);
+    },
+  );
+
+  testWidgets(
+    'master password reset sends only necessary session, revision and required password fields',
     (tester) async {
       final core = CredentialCore();
       await prepare(tester, core);
       await openCredentials(tester);
       await fillCredentials(tester);
-      await tester.tap(find.text('选择密钥文件…'));
-      await tester.pumpAndSettle();
       await submit(tester);
+      expect(core.credentialArguments!.keys.toSet(), {
+        'handle',
+        'epoch',
+        'revision',
+        'password',
+      });
       expect(
         core.credentialArguments!['password'] is String &&
             (core.credentialArguments!['password'] as String).isNotEmpty,
         isTrue,
       );
-      expect(core.credentialArguments!['useKeyfile'], isTrue);
+      expect(core.saveArguments.single.keys.toSet(), {'handle', 'epoch'});
+      expect(core.keyfileCalls, 0);
       expect(core.credentialChanges, 1);
       expect(core.saves, 1);
       expect(core.dirty, isFalse);
@@ -336,22 +393,23 @@ void main() {
   );
 
   testWidgets(
-    'pending keyfile selection is revoked on lock and does not repopulate a closed dialog',
+    'reset exposes no alternate mode and never selects or clears a creation keyfile',
     (tester) async {
-      final core = CredentialCore()..keyfileCompletion = Completer<Object?>();
+      final core = CredentialCore();
       await prepare(tester, core);
       await openCredentials(tester);
-      final inputs = await fillCredentials(tester);
-      await tester.tap(find.text('选择密钥文件…'));
-      await tester.pump();
-      await nativeEvent(tester, const MethodCall('locked'));
-      expect(inputs.every((controller) => controller.text.isEmpty), isTrue);
-      core.keyfileCompletion!.complete('synthetic-late.keyx');
+      expect(find.text('选择密钥文件…'), findsNothing);
+      expect(find.text('使用新的主密码'), findsNothing);
+      expect(find.byType(CheckboxListTile), findsNothing);
+      await tester.tap(find.widgetWithText(TextButton, '取消'));
       await tester.pumpAndSettle();
-      expect(find.text('synthetic-late.keyx'), findsNothing);
-      expect(core.credentialChanges, 0);
-      expect(core.saves, 0);
-      expect(tester.takeException(), isNull);
+      expect(core.keyfileCalls, 0);
+      await openCredentials(tester);
+      await fillCredentials(tester);
+      await submit(tester);
+      expect(core.keyfileCalls, 0);
+      expect(core.credentialChanges, 1);
+      expect(core.saves, 1);
       await finish(tester);
     },
   );
