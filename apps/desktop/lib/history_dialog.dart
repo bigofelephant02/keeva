@@ -13,9 +13,17 @@ class HistoryRestoreSaveResult {
   final String? error;
 }
 
-String historyErrorMessage(Object error, {bool staged = false}) {
+String historyErrorMessage(
+  Object error, {
+  bool staged = false,
+  bool deleting = false,
+}) {
   if (error is! PlatformException)
-    return staged ? '修改已保留，尚未写入密码库，请重试保存' : '无法读取或恢复历史记录，请重试';
+    return staged
+        ? '修改已保留，尚未写入密码库，请重试保存'
+        : deleting
+        ? '无法读取或删除历史记录，请重试'
+        : '无法读取或恢复历史记录，请重试';
   return switch (error.code) {
     'core_10' => staged ? '密码库文件已改变，不能覆盖。请关闭后处理当前修改' : '条目已改变，请刷新历史记录后重试',
     'stale' ||
@@ -26,9 +34,24 @@ String historyErrorMessage(Object error, {bool staged = false}) {
     'core_11' => '此历史版本已不存在，请刷新历史记录',
     'core_9' => '历史内容超出可处理范围',
     'core_13' || 'file_access' || 'storage' =>
-      staged ? '修改已保留，尚未写入密码库，请检查空间与权限后重试保存' : '无法保留恢复修改，请检查空间与权限后重试',
+      staged
+          ? '修改已保留，尚未写入密码库，请检查空间与权限后重试保存'
+          : deleting
+          ? '无法保留删除修改，请检查空间与权限后重试'
+          : '无法保留恢复修改，请检查空间与权限后重试',
+    'backup' || 'core_16' =>
+      staged
+          ? '修改已保留，尚未写入密码库。无法创建备份，请检查备份位置的空间与权限后重试保存'
+          : deleting
+          ? '未删除历史版本。无法创建安全备份，请检查备份位置的空间与权限后重试'
+          : '未恢复历史版本。无法创建安全备份，请检查备份位置的空间与权限后重试',
     'core_14' || 'core_15' => '保存结果需要检查，请关闭后重新打开密码库并按提示恢复',
-    _ => staged ? '修改已保留，尚未写入密码库，请重试保存' : '无法读取或恢复历史记录，请重试',
+    _ =>
+      staged
+          ? '修改已保留，尚未写入密码库，请重试保存'
+          : deleting
+          ? '无法读取或删除历史记录，请重试'
+          : '无法读取或恢复历史记录，请重试',
   };
 }
 
@@ -38,12 +61,14 @@ class HistoryDialog extends StatefulWidget {
     required this.controllers,
     required this.request,
     required this.restore,
+    this.remove,
     required this.editable,
   });
   final List<TextEditingController> controllers;
   final Future<Map<String, dynamic>?> Function(String, Map<String, dynamic>)
   request;
   final Future<HistoryRestoreSaveResult> Function(int, int) restore;
+  final Future<HistoryRestoreSaveResult> Function(int, int)? remove;
   final bool editable;
   @override
   State<HistoryDialog> createState() => _HistoryDialogState();
@@ -53,7 +78,11 @@ class _HistoryDialogState extends State<HistoryDialog> {
   List<Map<String, dynamic>> history = [], fields = [];
   int offset = 0, total = 0, revision = 0, view = 0;
   int? selected;
-  bool loading = true, restoring = false, confirm = false, staged = false;
+  bool loading = true,
+      restoring = false,
+      confirm = false,
+      staged = false,
+      deleting = false;
   String? error;
   final Set<int> shown = {};
   final Map<int, Timer> timers = {};
@@ -82,7 +111,8 @@ class _HistoryDialogState extends State<HistoryDialog> {
     super.dispose();
   }
 
-  String message(Object error) => historyErrorMessage(error, staged: staged);
+  String message(Object error) =>
+      historyErrorMessage(error, staged: staged, deleting: deleting);
   bool current(int request) =>
       mounted &&
       request == view &&
@@ -180,6 +210,45 @@ class _HistoryDialogState extends State<HistoryDialog> {
     if (value == null) return '日期未记录';
     String two(int n) => n.toString().padLeft(2, '0');
     return '${value.year}-${two(value.month)}-${two(value.day)} ${two(value.hour)}:${two(value.minute)}';
+  }
+
+  Future<void> apply(bool remove) async {
+    if (selected == null ||
+        loading ||
+        restoring ||
+        (staged && deleting != remove))
+      return;
+    if ((!confirm || deleting != remove) && !staged) {
+      setState(() {
+        confirm = true;
+        deleting = remove;
+      });
+      return;
+    }
+    final request = ++view, index = selected!;
+    wipe();
+    setState(() {
+      restoring = true;
+      error = null;
+    });
+    try {
+      final action = remove ? widget.remove! : widget.restore;
+      final result = await action(index, revision);
+      if (!current(request)) return;
+      if (result.saved) {
+        Navigator.pop(context, true);
+      } else {
+        setState(() {
+          staged = result.staged;
+          error =
+              result.error ?? (staged ? '修改已保留，尚未写入密码库，请重试保存' : '尚未确认修改，请重试');
+        });
+      }
+    } catch (e) {
+      if (current(request)) setState(() => error = message(e));
+    } finally {
+      if (current(request)) setState(() => restoring = false);
+    }
   }
 
   @override
@@ -314,7 +383,11 @@ class _HistoryDialogState extends State<HistoryDialog> {
               padding: EdgeInsets.only(top: 12),
               child: Text(
                 staged
-                    ? '恢复修改已保留，尚未写入原文件。重试保存不会再次恢复或增加历史。'
+                    ? deleting
+                          ? '删除修改已保留，尚未写入原文件。重试保存不会再次删除历史。'
+                          : '恢复修改已保留，尚未写入原文件。重试保存不会再次恢复或增加历史。'
+                    : deleting
+                    ? '永久删除选中的历史版本，不影响当前条目或其他历史版本。确认后将安全保存到密码库。'
                     : '将此版本恢复为当前内容，恢复前的内容会另存为一份历史。确认后将安全保存到密码库。',
               ),
             ),
@@ -355,47 +428,39 @@ class _HistoryDialogState extends State<HistoryDialog> {
         onPressed: restoring ? null : () => Navigator.pop(context, false),
         child: const Text('关闭'),
       ),
+      if (widget.editable && widget.remove != null)
+        TextButton(
+          key: const Key('delete-history'),
+          style: TextButton.styleFrom(
+            foregroundColor: Theme.of(context).colorScheme.error,
+          ),
+          onPressed:
+              selected == null || loading || restoring || (staged && !deleting)
+              ? null
+              : () => apply(true),
+          child: Text(
+            restoring && deleting
+                ? '正在保存…'
+                : staged && deleting
+                ? '重试保存'
+                : confirm && deleting
+                ? '确认删除'
+                : '删除此版本…',
+          ),
+        ),
       if (widget.editable)
         FilledButton(
           key: const Key('restore-history'),
-          onPressed: selected == null || loading || restoring
+          onPressed:
+              selected == null || loading || restoring || (staged && deleting)
               ? null
-              : () async {
-                  if (!confirm && !staged) {
-                    setState(() => confirm = true);
-                    return;
-                  }
-                  final request = ++view, index = selected!;
-                  wipe();
-                  setState(() {
-                    restoring = true;
-                    error = null;
-                  });
-                  try {
-                    final result = await widget.restore(index, revision);
-                    if (!current(request)) return;
-                    if (result.saved) {
-                      Navigator.pop(context, true);
-                    } else {
-                      setState(() {
-                        staged = result.staged;
-                        error =
-                            result.error ??
-                            (staged ? '修改已保留，尚未写入密码库，请重试保存' : '尚未确认恢复，请重试');
-                      });
-                    }
-                  } catch (e) {
-                    if (current(request)) setState(() => error = message(e));
-                  } finally {
-                    if (current(request)) setState(() => restoring = false);
-                  }
-                },
+              : () => apply(false),
           child: Text(
-            restoring
+            restoring && !deleting
                 ? '正在保存…'
-                : staged
+                : staged && !deleting
                 ? '重试保存'
-                : confirm
+                : confirm && !deleting
                 ? '确认恢复'
                 : '恢复此版本…',
           ),

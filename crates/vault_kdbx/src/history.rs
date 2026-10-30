@@ -412,6 +412,128 @@ mod tests {
         );
     }
     #[test]
+    fn manual_history_delete_roundtrips_only_selected_index_without_pruning_or_current_snapshot() {
+        let (doc, id) = fixture(false);
+        let doc = rename(&rename(&doc, &id), &id);
+        let mut document = doc;
+        // An opened file may exceed its configured history limit. Manual delete
+        // must not silently prune the remaining history to that limit.
+        document.database.meta.history_max_items = Some(0);
+        document.database.meta.history_max_size = Some(1);
+        let target = document.selected_entry(&id).unwrap().id();
+        document
+            .database
+            .entry_mut(target)
+            .unwrap()
+            .custom_data
+            .insert(
+                "unknown.plugin".into(),
+                keepass::db::CustomDataItem {
+                    value: Some(keepass::db::CustomDataValue::String("preserve".into())),
+                    ..Default::default()
+                },
+            );
+        // Real opened-file baseline: XML custom-data values carry no String vs
+        // Binary discriminator. The vendor parser recognizes base64 strings
+        // (including this deliberately ambiguous value) on the FIRST read.
+        // Compare deletion against that parsed encrypted baseline, not a model
+        // assembled after parsing that has never passed through serialization.
+        let baseline = document.encode_session().unwrap();
+        let document = open(&baseline);
+        let before = document.selected_entry(&id).unwrap();
+        assert_eq!(before.history.as_ref().unwrap().get_entries().len(), 3);
+        let staged = structure::stage(
+            &document,
+            VaultMutation::DeleteHistory {
+                id: &id,
+                index: 1,
+                revision: 9,
+            },
+        )
+        .unwrap();
+        let reopened = open(&staged.encrypted);
+        let after = reopened.selected_entry(&id).unwrap();
+        assert_eq!(after.history.as_ref().unwrap().get_entries().len(), 2);
+        assert!(after.fields == before.fields, "current fields changed");
+        assert!(after.times == before.times, "current times changed");
+        assert!(after.tags == before.tags, "current tags changed");
+        assert!(
+            after.custom_data == before.custom_data,
+            "current custom data changed"
+        );
+        assert_eq!(after.parent().id(), before.parent().id());
+        assert_eq!(
+            after.historical_attachment_count(),
+            before.historical_attachment_count()
+        );
+        for (new, old) in [(0, 0), (1, 2)] {
+            let kept = after.historical(new).unwrap();
+            let original = before.historical(old).unwrap();
+            assert!(
+                kept.fields == original.fields,
+                "retained history fields changed"
+            );
+            assert!(
+                kept.times == original.times,
+                "retained history times changed"
+            );
+            assert!(kept.tags == original.tags, "retained history tags changed");
+            assert!(
+                kept.custom_data == original.custom_data,
+                "retained history custom data changed"
+            );
+            assert_eq!(
+                kept.historical_attachment_count(),
+                original.historical_attachment_count()
+            );
+        }
+        assert_eq!(reopened.database.meta.history_max_items, Some(0));
+        assert_eq!(reopened.database.meta.history_max_size, Some(1));
+        assert_eq!(
+            reopened.database.num_attachments(),
+            document.database.num_attachments()
+        );
+        assert_eq!(before.history.as_ref().unwrap().get_entries().len(), 3);
+    }
+    #[test]
+    fn manual_history_delete_out_of_range_does_not_change_source_or_candidate() {
+        let (doc, id) = fixture(false);
+        let before = doc.selected_entry(&id).unwrap();
+        for index in [1, u64::MAX] {
+            assert!(matches!(
+                structure::stage(
+                    &doc,
+                    VaultMutation::DeleteHistory {
+                        id: &id,
+                        index,
+                        revision: 0
+                    }
+                ),
+                Err(CoreError::NotFound)
+            ));
+        }
+        let after = doc.selected_entry(&id).unwrap();
+        assert!(after.fields == before.fields, "current fields changed");
+        assert!(after.times == before.times, "current times changed");
+        assert_eq!(after.history.as_ref().unwrap().get_entries().len(), 1);
+        let removed = open(
+            &structure::stage(
+                &doc,
+                VaultMutation::DeleteHistory {
+                    id: &id,
+                    index: 0,
+                    revision: 0,
+                },
+            )
+            .unwrap()
+            .encrypted,
+        );
+        let current = removed.selected_entry(&id).unwrap();
+        assert!(current.history.as_ref().unwrap().get_entries().is_empty());
+        assert!(current.fields == before.fields, "current fields changed");
+        assert!(current.times == before.times, "current times changed");
+    }
+    #[test]
     fn restored_long_fields_remain_complete_even_when_view_requires_a_larger_reader() {
         let (doc, id) = fixture(true);
         let staged = structure::stage(

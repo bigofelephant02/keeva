@@ -159,6 +159,7 @@ class BridgeEntryContentMutation {
 
 enum BridgeEntryContentMutationKind {
   restoreHistory,
+  deleteHistory,
   removeAttachment,
   removeField,
 }

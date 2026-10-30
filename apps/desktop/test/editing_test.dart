@@ -406,6 +406,10 @@ class SyntheticCore {
           historyRevision++;
           historyTotal++;
         }
+        if (mutation['kind'] == 'delete_history') {
+          historyTotal--;
+          historyRevision++;
+        }
         if (mutation['kind'] == 'restore_history') {
           historyTotal++;
           historyRevision++;

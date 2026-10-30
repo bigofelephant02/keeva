@@ -5548,6 +5548,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     if (current == null || id == null || busy || editing || leaving) return;
     editing = true;
     bool staged = false, conflict = false;
+    (bool, int, int)? stagedHistory;
     BuildContext? historyContext;
     final controllers = List.generate(256, (_) => TextEditingController());
     historyControllers = controllers;
@@ -5561,6 +5562,90 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       builder: (dialog) {
         historyContext = dialog;
         editorContext = dialog;
+        Future<HistoryRestoreSaveResult> applyHistory(
+          int index,
+          int revision, {
+          bool deleting = false,
+        }) async {
+          HistoryRestoreSaveResult failed([String? error]) =>
+              HistoryRestoreSaveResult(
+                saved: false,
+                staged: staged,
+                error: error,
+              );
+          if (!valid() || !dialog.mounted) return failed();
+          if (staged && stagedHistory != (deleting, index, revision))
+            return failed('请先保存已保留的历史修改');
+          try {
+            if (!staged) {
+              await refreshEditingState();
+              if (!valid() || !dialog.mounted) return failed();
+              if (dirty)
+                return failed(
+                  deleting
+                      ? '请先保存或处理尚未写入的修改，再删除历史版本'
+                      : '请先保存或处理尚未写入的修改，再恢复历史版本',
+                );
+            }
+            if (!authorized) {
+              final granted = await coreChannel.invokeMethod<bool>(
+                'authorizeEditing',
+                current,
+              );
+              if (!valid() || !dialog.mounted) return failed();
+              if (granted != true)
+                return failed(deleting ? '尚未授权保存，未删除历史版本' : '尚未授权保存，未恢复历史版本');
+              await refreshEditingState();
+              if (!valid() || !dialog.mounted || !authorized)
+                return failed(deleting ? '尚未授权保存，未删除历史版本' : '尚未授权保存，未恢复历史版本');
+            }
+            final result = await const MutationSaveCoordinator().run(
+              staged: staged,
+              method: 'mutate',
+              arguments: {
+                'mutation': jsonEncode({
+                  'kind': deleting ? 'delete_history' : 'restore_history',
+                  'id': id,
+                  'index': index,
+                  'revision': revision,
+                }),
+              },
+              isCurrent: () => valid() && dialog.mounted,
+              invoke: (method, arguments) =>
+                  invokeSessionCommand(current, method, arguments),
+              onStaged: (candidateDirty) {
+                staged = true;
+                stagedHistory = (deleting, index, revision);
+                for (final controller in controllers) {
+                  controller.clear();
+                }
+                setState(() => dirty = candidateDirty);
+              },
+            );
+            if (!valid() || !dialog.mounted) return failed();
+            if (result == MutationSaveResult.saved) {
+              setState(() => dirty = false);
+              return const HistoryRestoreSaveResult(saved: true, staged: true);
+            }
+            return failed(staged ? '修改已保留，尚未写入密码库，请重试保存' : '尚未确认修改，请重试');
+          } on PlatformException catch (error) {
+            if (valid() &&
+                dialog.mounted &&
+                staged &&
+                error.code == 'core_10') {
+              conflict = true;
+              Navigator.pop(dialog, false);
+            }
+            return failed(
+              historyErrorMessage(error, staged: staged, deleting: deleting),
+            );
+          } catch (error) {
+            return failed(
+              historyErrorMessage(error, staged: staged, deleting: deleting),
+            );
+          }
+        }
+
         return HistoryDialog(
           controllers: controllers,
           editable: current['editable'] == true,
@@ -5575,75 +5660,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             final data = jsonDecode(raw) as Map<String, dynamic>;
             return data['epoch'] == current['epoch'] ? data : null;
           },
-          restore: (index, revision) async {
-            HistoryRestoreSaveResult failed([String? error]) =>
-                HistoryRestoreSaveResult(
-                  saved: false,
-                  staged: staged,
-                  error: error,
-                );
-            if (!valid() || !dialog.mounted) return failed();
-            try {
-              if (!staged) {
-                await refreshEditingState();
-                if (!valid() || !dialog.mounted) return failed();
-                if (dirty) return failed('请先保存或处理尚未写入的修改，再恢复历史版本');
-              }
-              if (!authorized) {
-                final granted = await coreChannel.invokeMethod<bool>(
-                  'authorizeEditing',
-                  current,
-                );
-                if (!valid() || !dialog.mounted) return failed();
-                if (granted != true) return failed('尚未授权保存，未恢复历史版本');
-                await refreshEditingState();
-                if (!valid() || !dialog.mounted || !authorized)
-                  return failed('尚未授权保存，未恢复历史版本');
-              }
-              final result = await const MutationSaveCoordinator().run(
-                staged: staged,
-                method: 'mutate',
-                arguments: {
-                  'mutation': jsonEncode({
-                    'kind': 'restore_history',
-                    'id': id,
-                    'index': index,
-                    'revision': revision,
-                  }),
-                },
-                isCurrent: () => valid() && dialog.mounted,
-                invoke: (method, arguments) =>
-                    invokeSessionCommand(current, method, arguments),
-                onStaged: (candidateDirty) {
-                  staged = true;
-                  for (final controller in controllers) {
-                    controller.clear();
-                  }
-                  setState(() => dirty = candidateDirty);
-                },
-              );
-              if (!valid() || !dialog.mounted) return failed();
-              if (result == MutationSaveResult.saved) {
-                setState(() => dirty = false);
-                return const HistoryRestoreSaveResult(
-                  saved: true,
-                  staged: true,
-                );
-              }
-              return failed(staged ? '修改已保留，尚未写入密码库，请重试保存' : '尚未确认恢复，请重试');
-            } on PlatformException catch (error) {
-              if (valid() &&
-                  dialog.mounted &&
-                  staged &&
-                  error.code == 'core_10') {
-                conflict = true;
-                Navigator.pop(dialog, false);
-              }
-              return failed(historyErrorMessage(error, staged: staged));
-            } catch (error) {
-              return failed(historyErrorMessage(error, staged: staged));
-            }
-          },
+          restore: (index, revision) => applyHistory(index, revision),
+          remove: (index, revision) =>
+              applyHistory(index, revision, deleting: true),
         );
       },
     );

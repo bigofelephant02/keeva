@@ -262,6 +262,13 @@ pub enum VaultMutation<'a> {
         index: u64,
         revision: u64,
     },
+    /// Permanently remove one original KDBX history index without snapshotting
+    /// the current entry. Admission is bound to this exact model revision.
+    DeleteHistory {
+        id: &'a str,
+        index: u64,
+        revision: u64,
+    },
     TrashEntry {
         id: &'a str,
     },

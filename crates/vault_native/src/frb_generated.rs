@@ -556,8 +556,9 @@ impl SseDecode for crate::api::BridgeEntryContentMutationKind {
         let mut inner = <i32>::sse_decode(deserializer);
         return match inner {
             0 => crate::api::BridgeEntryContentMutationKind::RestoreHistory,
-            1 => crate::api::BridgeEntryContentMutationKind::RemoveAttachment,
-            2 => crate::api::BridgeEntryContentMutationKind::RemoveField,
+            1 => crate::api::BridgeEntryContentMutationKind::DeleteHistory,
+            2 => crate::api::BridgeEntryContentMutationKind::RemoveAttachment,
+            3 => crate::api::BridgeEntryContentMutationKind::RemoveField,
             _ => unreachable!(
                 "Invalid variant for BridgeEntryContentMutationKind: {}",
                 inner
@@ -1270,8 +1271,9 @@ impl flutter_rust_bridge::IntoDart for crate::api::BridgeEntryContentMutationKin
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self {
             Self::RestoreHistory => 0.into_dart(),
-            Self::RemoveAttachment => 1.into_dart(),
-            Self::RemoveField => 2.into_dart(),
+            Self::DeleteHistory => 1.into_dart(),
+            Self::RemoveAttachment => 2.into_dart(),
+            Self::RemoveField => 3.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -1889,8 +1891,9 @@ impl SseEncode for crate::api::BridgeEntryContentMutationKind {
         <i32>::sse_encode(
             match self {
                 crate::api::BridgeEntryContentMutationKind::RestoreHistory => 0,
-                crate::api::BridgeEntryContentMutationKind::RemoveAttachment => 1,
-                crate::api::BridgeEntryContentMutationKind::RemoveField => 2,
+                crate::api::BridgeEntryContentMutationKind::DeleteHistory => 1,
+                crate::api::BridgeEntryContentMutationKind::RemoveAttachment => 2,
+                crate::api::BridgeEntryContentMutationKind::RemoveField => 3,
                 _ => {
                     unimplemented!("");
                 }

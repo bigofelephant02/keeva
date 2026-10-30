@@ -239,6 +239,12 @@ pub(super) fn stage(
                 .field_edit_allocation_charge(0, 0)
                 .ok_or(CoreError::ResourceLimit)?
         }
+        VaultMutation::DeleteHistory { id, index, .. } => {
+            // Validate original index before clone/IO. Deletion must not append
+            // current history or enforce unrelated history limits.
+            history::selected(document, id, *index)?;
+            history::prune_scratch_charge(&document.database, document.selected_entry(id)?.id())?
+        }
         VaultMutation::RestoreHistory { id, index, .. } => document
             .selected_entry(id)?
             .history_restore_allocation_charge(
@@ -260,7 +266,9 @@ pub(super) fn stage(
         | VaultMutation::RemoveAttachment { id, name, .. } => {
             (document.database.root().id(), id.len() + name.len())
         }
-        VaultMutation::RestoreHistory { id, .. } => (document.database.root().id(), id.len()),
+        VaultMutation::RestoreHistory { id, .. } | VaultMutation::DeleteHistory { id, .. } => {
+            (document.database.root().id(), id.len())
+        }
         VaultMutation::TrashEntry { id }
         | VaultMutation::RestoreEntry { id }
         | VaultMutation::DeleteEntry { id } => {
@@ -504,6 +512,15 @@ pub(super) fn stage(
         command
         @ (VaultMutation::AddAttachment { .. } | VaultMutation::RemoveAttachment { .. }) => {
             attachments::apply(&mut staged.database, command)?
+        }
+        VaultMutation::DeleteHistory { id, index, .. } => {
+            let id = document.selected_entry(id)?.id();
+            if !staged
+                .database
+                .remove_entry_history(id, usize::try_from(index).map_err(|_| CoreError::NotFound)?)
+            {
+                return Err(CoreError::NotFound);
+            }
         }
         VaultMutation::RestoreHistory { id, index, .. } => {
             let id = document.selected_entry(id)?.id();

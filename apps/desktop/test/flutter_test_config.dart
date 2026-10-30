@@ -281,7 +281,7 @@ class SyntheticRustApi implements RustLibApi {
         'core_4' => frb.BridgeSaveError.staleEpoch,
         'core_10' => frb.BridgeSaveError.conflict,
         'core_11' => frb.BridgeSaveError.notFound,
-        'backup' => frb.BridgeSaveError.backupFailed,
+        'backup' || 'core_16' => frb.BridgeSaveError.backupFailed,
         'storage' || 'core_13' => frb.BridgeSaveError.storageUnavailable,
         _ => frb.BridgeSaveError.internal,
       };
@@ -378,6 +378,7 @@ class SyntheticRustApi implements RustLibApi {
   }) => _mutate(request, expectedRevision, {
     'kind': switch (mutation.kind) {
       frb.BridgeEntryContentMutationKind.restoreHistory => 'restore_history',
+      frb.BridgeEntryContentMutationKind.deleteHistory => 'delete_history',
       frb.BridgeEntryContentMutationKind.removeAttachment =>
         'remove_attachment',
       frb.BridgeEntryContentMutationKind.removeField => 'remove_field',
@@ -426,7 +427,7 @@ class SyntheticRustApi implements RustLibApi {
         'storage' || 'core_13' => frb.BridgeSaveError.storageUnavailable,
         'core_14' => frb.BridgeSaveError.recoveryRequired,
         'core_15' => frb.BridgeSaveError.commitUncertain,
-        'backup' => frb.BridgeSaveError.backupFailed,
+        'backup' || 'core_16' => frb.BridgeSaveError.backupFailed,
         _ => frb.BridgeSaveError.internal,
       };
     }

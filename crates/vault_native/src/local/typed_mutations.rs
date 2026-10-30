@@ -309,14 +309,23 @@ pub(crate) fn mutate_entry_content_typed(
     text(&input.id, 256)?;
     use BridgeEntryContentMutationKind as Kind;
     let mutation = match input.kind {
-        Kind::RestoreHistory => {
+        Kind::RestoreHistory | Kind::DeleteHistory => {
             if input.name.is_some() {
                 return Err(Status::InvalidArgument);
             }
-            VaultMutation::RestoreHistory {
-                id: &input.id,
-                index: input.index.ok_or(Status::InvalidArgument)?,
-                revision: expected_revision,
+            let index = input.index.ok_or(Status::InvalidArgument)?;
+            if input.kind == Kind::DeleteHistory {
+                VaultMutation::DeleteHistory {
+                    id: &input.id,
+                    index,
+                    revision: expected_revision,
+                }
+            } else {
+                VaultMutation::RestoreHistory {
+                    id: &input.id,
+                    index,
+                    revision: expected_revision,
+                }
             }
         }
         kind => {
@@ -340,7 +349,13 @@ pub(crate) fn mutate_entry_content_typed(
             }
         }
     };
-    perform(request, expected_revision, policy, mutation, false)
+    perform(
+        request,
+        expected_revision,
+        policy,
+        mutation,
+        input.kind == Kind::DeleteHistory,
+    )
 }
 pub(crate) fn empty_recycle_bin_typed(
     request: &BridgeSafeSaveRequest,

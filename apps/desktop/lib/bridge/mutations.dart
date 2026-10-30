@@ -186,6 +186,7 @@ Future<Map<String, dynamic>> mutateVault(
       );
     } else if ([
       'restore_history',
+      'delete_history',
       'remove_attachment',
       'remove_field',
     ].contains(kind)) {
@@ -193,23 +194,30 @@ Future<Map<String, dynamic>> mutateVault(
         'kind',
         'id',
         'revision',
-        if (kind == 'restore_history') 'index' else 'name',
+        if (['restore_history', 'delete_history'].contains(kind))
+          'index'
+        else
+          'name',
       });
       if (supplied == null) throw _invalid();
       final index = _integer(input, 'index');
-      if (kind == 'restore_history' && (index == null || index < 0))
+      if (['restore_history', 'delete_history'].contains(kind) &&
+          (index == null || index < 0))
         throw _invalid();
       final mutation = frb.BridgeEntryContentMutation(
         kind: switch (kind) {
           'restore_history' =>
             frb.BridgeEntryContentMutationKind.restoreHistory,
+          'delete_history' => frb.BridgeEntryContentMutationKind.deleteHistory,
           'remove_attachment' =>
             frb.BridgeEntryContentMutationKind.removeAttachment,
           _ => frb.BridgeEntryContentMutationKind.removeField,
         },
         id: _text(input, 'id'),
         index: index == null ? null : BigInt.from(index),
-        name: kind == 'restore_history' ? null : _text(input, 'name'),
+        name: ['restore_history', 'delete_history'].contains(kind)
+            ? null
+            : _text(input, 'name'),
       );
       state = await frb.mutateEntryContent(
         request: scope.request,

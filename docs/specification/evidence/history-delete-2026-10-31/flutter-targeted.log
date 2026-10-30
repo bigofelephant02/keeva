@@ -1,0 +1,61 @@
+Legacy environment variables detected:
+  FVM_HOME → Consider using FVM_CACHE_PATH
+
+00:00 +0: loading /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_delete_save_test.dart
+00:00 +0: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_delete_save_test.dart: backup status distinguishes rejected delete from staged persistence failure
+00:00 +1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:00 +2: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:00 +3: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:00 +4: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:00 +5: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:00 +6: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:00 +7: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:00 +8: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:00 +9: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:00 +10: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:00 +11: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:00 +12: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:00 +13: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:00 +14: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:00 +15: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:00 +16: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:00 +17: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:00 +18: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:00 +19: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:00 +20: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:00 +21: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:00 +22: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:00 +23: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:00 +24: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:00 +25: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:00 +26: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:00 +27: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:00 +28: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:00 +29: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:00 +30: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:00 +31: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:00 +32: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:01 +33: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:01 +34: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_delete_save_test.dart: selected original index is deleted and saved once without changing current entry
+00:01 +35: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: save failure freezes the selected version and retries only save without adding history
+00:02 +36: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_delete_save_test.dart: deletion immediately wipes revealed values while persistence is pending
+00:02 +37: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: an unconfirmed save result never reports a completed restore or repeats mutation
+00:02 +38: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_delete_save_test.dart: failed disk save freezes history and retries only save
+00:02 +39: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: failed restore preserves the version, sanitizes diagnostics and permits a new mutation attempt
+00:02 +40: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_delete_save_test.dart: closing a failed deletion keeps its candidate without claiming persisted
+00:02 +41: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: accepted restore disables paging until persistence is resolved
+00:03 +42: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_delete_save_test.dart: existing dirty state blocks deletion before mutation or snapshot
+00:03 +43: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: a late historical secret cannot repopulate the dialog after restore starts
+00:03 +44: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_delete_save_test.dart: mandatory backup failure is sanitized and leaves all history intact
+00:03 +45: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: lock during restore rejects a late accepted mutation and prevents save
+00:03 +46: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: lock during restore rejects a late accepted mutation and prevents save
+00:03 +47: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_delete_save_test.dart: lock revokes a pending deletion before any disk save
+00:03 +48: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_delete_save_test.dart: lock revokes a pending deletion before any disk save
+00:03 +49: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: disposal clears revealed historical contents before a pending restore completes
+00:04 +50: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_delete_save_test.dart: lock discards late disk save acknowledgement
+00:04 +51: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: save conflict retains one accepted restoration and enters explicit conflict handling
+00:04 +52: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: save conflict retains one accepted restoration and enters explicit conflict handling
+00:04 +53: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_delete_save_test.dart: delete confirmation remains usable at 700x600 and double text
+00:04 +54: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: cancelling authorization preserves confirmation without mutation or save
+00:04 +55: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: unrelated unsaved changes are not implicitly saved by restoring history
+00:04 +56: All tests passed!

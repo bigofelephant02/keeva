@@ -310,6 +310,7 @@ pub struct BridgeVaultMetadataMutation {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BridgeEntryContentMutationKind {
     RestoreHistory,
+    DeleteHistory,
     RemoveAttachment,
     RemoveField,
 }

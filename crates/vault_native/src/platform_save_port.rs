@@ -1213,6 +1213,104 @@ mod tests {
             assert_eq!(f.original(), b"old encrypted synthetic");
         }
         #[test]
+        fn deleting_history_requires_mandatory_snapshot_even_with_daily_off() {
+            let _gate = crate::ABI_TEST_GATE
+                .lock()
+                .unwrap_or_else(|p| p.into_inner());
+            for backup_fails in [false, true] {
+                let f = Fixture::new();
+                let clean = f.save(false).unwrap();
+                let c = context(f.request.host_handle, f.request.writer).unwrap();
+                f.provider.backup_fail.store(backup_fails, Ordering::SeqCst);
+                let result = crate::api::mutate_entry_content(
+                    request(&f),
+                    clean.revision,
+                    crate::api::BridgeEntryContentMutation {
+                        kind: crate::api::BridgeEntryContentMutationKind::DeleteHistory,
+                        id: "one".into(),
+                        index: Some(0),
+                        name: None,
+                    },
+                    policy(),
+                );
+                assert_eq!(f.provider.mask.load(Ordering::SeqCst), 7);
+                if backup_fails {
+                    assert!(matches!(result, Err(BridgeSaveError::BackupFailed)));
+                    assert_eq!(
+                        c.host.save_status(c.binding).unwrap().revision,
+                        clean.revision
+                    );
+                    assert_eq!(
+                        c.host.save_status(c.binding).unwrap().phase,
+                        SavePhase::Clean
+                    );
+                    assert!(f.backups().is_empty());
+                } else {
+                    assert_eq!(result.unwrap().phase, BridgeSavePhase::Dirty);
+                    assert_eq!(f.backups().len(), 1);
+                    assert_eq!(
+                        std::fs::read(&f.backups()[0]).unwrap(),
+                        b"new encrypted synthetic"
+                    );
+                }
+                assert_eq!(f.original(), b"new encrypted synthetic");
+            }
+        }
+        #[test]
+        fn outdated_history_index_revision_preserves_original_and_exact_new_candidate() {
+            let _gate = crate::ABI_TEST_GATE
+                .lock()
+                .unwrap_or_else(|p| p.into_inner());
+            let f = Fixture::new();
+            let clean = f.save(false).unwrap();
+            let c = context(f.request.host_handle, f.request.writer).unwrap();
+            unsafe {
+                mutate_command(
+                    &c,
+                    lease(&f.provider.recovery),
+                    vault_domain::VaultMutation::EmptyRecycleBin,
+                )
+            }
+            .unwrap();
+            let (fd, fence) = unsafe { scope(lease(&f.provider.recovery)) }.unwrap();
+            let before = c
+                .recovery
+                .bind(fd, &fence)
+                .unwrap()
+                .read()
+                .unwrap()
+                .fingerprint();
+            let state = c.host.save_status(c.binding).unwrap();
+            f.provider.mask.store(0, Ordering::SeqCst);
+            assert!(matches!(
+                crate::api::mutate_entry_content(
+                    request(&f),
+                    clean.revision,
+                    crate::api::BridgeEntryContentMutation {
+                        kind: crate::api::BridgeEntryContentMutationKind::DeleteHistory,
+                        id: "one".into(),
+                        index: Some(0),
+                        name: None
+                    },
+                    policy()
+                ),
+                Err(BridgeSaveError::Conflict)
+            ));
+            assert_eq!(f.provider.mask.load(Ordering::SeqCst), 0);
+            assert_eq!(c.host.save_status(c.binding).unwrap(), state);
+            assert_eq!(
+                c.recovery
+                    .bind(fd, &fence)
+                    .unwrap()
+                    .read()
+                    .unwrap()
+                    .fingerprint(),
+                before
+            );
+            assert_eq!(f.original(), b"new encrypted synthetic");
+            assert!(f.backups().is_empty());
+        }
+        #[test]
         fn snapshot_to_mutation_admission_cannot_consume_newer_candidate() {
             let _gate = crate::ABI_TEST_GATE
                 .lock()

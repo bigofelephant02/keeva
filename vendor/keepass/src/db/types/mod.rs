@@ -408,6 +408,37 @@ mod keeplune_history_prune_tests {
         assert!(db.attachment(orphan).is_none());
         assert!(db.attachment(binary).is_some());
     }
+    #[test]
+    fn deleting_one_history_preserves_other_versions_and_unknown_resource_pool() {
+        let mut db = Database::new();
+        let id = db.root_mut().add_entry().id();
+        let orphan = db.entry_mut(id).unwrap().add_attachment("orphan", Value::unprotected(vec![1])).id();
+        let shared = db.entry_mut(id).unwrap().add_attachment("shared", Value::unprotected(vec![2])).id();
+        let removed = db.entries[&id].clone();
+        db.entries.get_mut(&id).unwrap().attachments.remove("orphan");
+        let kept = db.entries[&id].clone();
+        let history = db.entries.get_mut(&id).unwrap().history.get_or_insert_default();
+        history.append_entry(kept.clone()); history.append_entry(removed); history.append_entry(kept);
+        let other = db.root_mut().add_entry().id();
+        db.entries.get_mut(&other).unwrap().attachments.insert("shared".into(), shared);
+        let unknown = db.entry_mut(other).unwrap().add_attachment("unknown", Value::unprotected(vec![3])).id();
+        db.entries.get_mut(&other).unwrap().attachments.remove("unknown");
+        for attachment in db.attachments.values_mut() { attachment.entries.clear(); }
+        let fields = db.entries[&id].fields.clone(); let times = db.entries[&id].times.clone();
+        assert!(!db.remove_entry_history(id, usize::MAX));
+        assert!(!db.remove_entry_history(id, 3));
+        assert_eq!(db.entries[&id].history.as_ref().unwrap().get_entries().len(), 3);
+        assert!(db.remove_entry_history(id, 1));
+        assert_eq!(db.entries[&id].history.as_ref().unwrap().get_entries().len(), 2);
+        assert!(db.entries[&id].fields == fields, "current fields changed"); assert!(db.entries[&id].times == times, "current times changed");
+        assert!(db.attachment(orphan).is_none());
+        assert!(db.attachment(unknown).is_some());
+        assert!(db.attachments[&shared].entries.contains(&(id, None)));
+        assert!(db.attachments[&shared].entries.contains(&(id, Some(0))));
+        assert!(db.attachments[&shared].entries.contains(&(id, Some(1))));
+        assert!(db.attachments[&shared].entries.contains(&(other, None)));
+    }
+
 }
 
 impl Database {
@@ -711,13 +742,24 @@ impl Database {
     /// Rebuild derived references and remove only binaries orphaned by this trim.
     #[cfg(feature = "save_kdbx4")]
     pub fn prune_entry_history_oldest(&mut self, id: EntryId, count: usize) -> bool {
+        self.remove_entry_history_range(id, 0..count)
+    }
+    /// Remove exactly one history version. Adds no current snapshot, does not
+    /// prune other history, and preserves unknown/unreferenced resource pools.
+    #[cfg(feature = "save_kdbx4")]
+    pub fn remove_entry_history(&mut self, id: EntryId, index: usize) -> bool {
+        let Some(end) = index.checked_add(1) else { return false };
+        self.remove_entry_history_range(id, index..end)
+    }
+    #[cfg(feature = "save_kdbx4")]
+    fn remove_entry_history_range(&mut self, id: EntryId, range: std::ops::Range<usize>) -> bool {
         let Some(entry) = self.entries.get_mut(&id) else { return false };
-        let Some(history) = entry.history.as_mut() else { return count == 0 };
-        if count > history.entries.len() { return false; }
-        if count == 0 { return true; }
-        let affected: std::collections::HashSet<AttachmentId> = history.entries[..count]
+        let Some(history) = entry.history.as_mut() else { return range.is_empty() && range.start == 0 };
+        if range.start > range.end || range.end > history.entries.len() { return false; }
+        if range.is_empty() { return true; }
+        let affected: std::collections::HashSet<AttachmentId> = history.entries[range.clone()]
             .iter().flat_map(|entry| entry.attachments.values().copied()).collect();
-        history.entries.drain(..count);
+        history.entries.drain(range);
         self.rebuild_entry_resource_references(id);
         for binary in &affected {
             if let Some(value) = self.attachments.get_mut(binary) { value.entries.clear(); }

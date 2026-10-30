@@ -214,7 +214,12 @@ void main() {
       expect(value.recycleBinEnabled, false);
     },
   );
-  for (final kind in ['restore_history', 'remove_attachment', 'remove_field']) {
+  for (final kind in [
+    'restore_history',
+    'delete_history',
+    'remove_attachment',
+    'remove_field',
+  ]) {
     test(
       '$kind uses observed revision without replacing it with fresh state',
       () async {
@@ -222,11 +227,23 @@ void main() {
           'kind': kind,
           'id': 'entry',
           'revision': 3,
-          if (kind == 'restore_history') 'index': 2 else 'name': 'field',
+          if (['restore_history', 'delete_history'].contains(kind))
+            'index': 2
+          else
+            'name': 'field',
         });
         expect(api.reads, 0);
         expect(api.expected, BigInt.from(3));
         expect(api.endpoint, 'content');
+        if (kind == 'delete_history') {
+          final deletion = api.payload as frb.BridgeEntryContentMutation;
+          expect(
+            deletion.kind,
+            frb.BridgeEntryContentMutationKind.deleteHistory,
+          );
+          expect(deletion.index, BigInt.from(2));
+          expect(deletion.name, isNull);
+        }
       },
     );
   }

@@ -5,6 +5,12 @@
 
 
 
+## 2026-10-31：单历史版本删除源码闭环
+
+- 按SPEC§5增加手动删除，Flutter明确二次确认后typed DeleteHistory+安全保存；失败冻结原始索引与动作，只重试save。Rust同锁revision准入且始终高风险快照，失败不接受候选；只删除指定历史，不变当前字段/时间，不新增current快照或裁剪其它历史。vendor只回收新孤儿资源，保留共享/其它历史/未知未引用池。
+- 275项workspace Rust、20项vendor定向、525项Flutter、默认/all-features Clippy及analyze通过；既有24种历史恢复/反向恢复48份快照的独立比较/重存/XC附件回归通过。首轮测试fixture未先序列化产生类型预期差异，已改真实加密重开基线严格比较；失败断言值不入日志。两次vendor调用不适用于非workspace包，改既有manifest/target入口通过，失败命令保留。
+- 当前正式仍24，准备25实机。历史删除、容量独立触发及XC创建输入来源证据尚缺，不能据源码关C-07；固定 **26/37完成、11/37未完成**。详情manual-history-delete.md。
+
 ## 2026-10-31：正式应用更新至Release24
 
 - 正式23及隔离24均已正常退出，精确进程核对无运行后，验证Release24身份/严格签名/receipt主程序及Framework一致性，覆盖~/Applications/Keeplune.app。旧23、隔离24、构建目录24副本注销并移入废纸篓；库/密钥/数据容器保留。
