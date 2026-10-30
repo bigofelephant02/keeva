@@ -4,7 +4,8 @@
   "name": "Keeplune",
   "version": "0.1.0",
   "build": "15",
-  "main_binary_sha256": "79c70f9c263d38fd908489ce8f8565265cb2987103b02fd6907deafd75b79337",
+  "main_binary_sha256": "596c703641f8e2a68ed4b270cecb05823a8d565fb9cb9924a47c92d56c9b937b",
+  "app_framework_sha256": "7657943932196140f11f7a2b810ec21026d45f30805f48b24a8292a33ccb3495",
   "release_signature_verified": true,
   "old_application_was_not_running": true,
   "previous_app_moved_to_trash": true,
@@ -12,6 +13,11 @@
   "launched_for_real_vault_validation": false,
   "v1_release_gate_complete": false,
   "user_requested_current_preview": true,
-  "source_revision_at_install": "3477319 + pending B-06am focus changes",
-  "focus_acceptance": "passed; authentication-focus-evidence.json"
+  "source_revision_at_install": "ee204b4",
+  "installed_at": "2026-10-30T02:54:59.831046+00:00",
+  "ui_acceptance": [
+    "window-presentation-evidence.json",
+    "entry-inspector-visibility-evidence.json"
+  ],
+  "validation_note": "Native window and inspector GUI verified in isolated synthetic application; final URL reveal-toggle adjustment verified by six widget tests and Release build."
 }
