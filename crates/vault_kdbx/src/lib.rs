@@ -28,6 +28,7 @@ mod resident;
 pub use creation::NewKdbxVault;
 mod attachments;
 mod history;
+mod metadata;
 mod recycle;
 mod search_groups;
 mod structure;
@@ -349,6 +350,9 @@ impl KdbxDocument {
     }
 }
 impl VaultDocument for KdbxDocument {
+    fn vault_settings(&self) -> Result<vault_domain::VaultSettings, CoreError> {
+        metadata::settings(self)
+    }
     fn vault_name(&self) -> Option<&str> {
         self.database.meta.database_name.as_deref()
     }

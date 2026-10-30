@@ -205,9 +205,40 @@ pub struct EntryEdit<'a> {
     pub add_attachments: &'a [NewAttachment<'a>],
 }
 
+/// Authenticated database metadata. No platform or third-party codec types.
+/// Missing history settings are preserved, not replaced with new-vault defaults.
+#[derive(Clone, PartialEq, Eq, Serialize)]
+pub struct VaultSettings {
+    pub name: Option<String>,
+    pub history_max_items: Option<i64>,
+    pub history_max_size: Option<i64>,
+    pub recycle_bin_enabled: Option<bool>,
+    pub recycle_bin_group: Option<String>,
+}
+
+#[derive(Clone, Serialize)]
+pub struct VaultSettingsSnapshot {
+    pub epoch: u64,
+    pub revision: u64,
+    pub settings: VaultSettings,
+}
+
+/// None means leave unchanged; -1 explicitly requests an unlimited history limit.
+#[derive(Clone, Copy, Default)]
+pub struct VaultMetadataEdit<'a> {
+    pub name: Option<&'a str>,
+    pub history_max_items: Option<i64>,
+    pub history_max_size: Option<i64>,
+    pub confirm_history_pruning: bool,
+}
+
 /// User-requested recoverable changes. Borrowed inputs, never log commands.
 #[derive(Clone, Copy)]
 pub enum VaultMutation<'a> {
+    EditMetadata {
+        edit: VaultMetadataEdit<'a>,
+        revision: u64,
+    },
     RemoveField {
         id: &'a str,
         name: &'a str,

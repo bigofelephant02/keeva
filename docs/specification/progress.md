@@ -5,6 +5,15 @@
 
 
 
+## 2026-10-30：当前密码库元数据Core切片（F-03n）
+
+- 按§12补Domain的VaultSettings与epoch/revision投影，保留None和原始历史上限/回收站信息；新库10项/6 MiB默认值不回填旧库。Application/CoreHost通过现有query_document进行会话/模型复核，未依赖任何平台或第三方类型。
+- 新增EditMetadata与预期revision，仅在既有合格模型上创建名称/历史双上限私有候选，复用预算、加密恢复、持久化接受及publication撤销。名称长度/控制字符、无效负上限、未确认历史变更均拒绝；确认后在候选中按现有规则修剪各条目最旧历史，名称单独修改不修剪。未向Native MutationInput、C ABI或FRB增加入口，也没有扩大真实库覆盖写入资格。
+- 7项新增Core回归覆盖缺省/既有参数、名称/条数/字节/无限制、只读拒写、恢复端口拒绝后原历史/修订保留、旧修订拒绝、锁定/关闭撤销在途结果。完整Foundation最终exit0，包含各Rust特性、strict Clippy、Swift/C ABI及恢复矩阵。首次由新代码collapsible_if拦下，已修正并保留失败日志；没有混入无关警告清理。
+- 新增marker限定、固定合成凭据、只create_new输出的内部example及scripts/verify_vault_metadata.py。KeePassXC创建→Rust候选→KeePassXC重开四项（名称/条数/字节/无限制）语义比对通过，原密文逐次不变；比较器沿用已有挥发保留键/Generator/HeaderHash等明确排除，不宣称全部未知格式放行。初次size用例由预期空History残留缩进导致比较失败，修正预期XML空容器文本后通过，未扩大忽略字段范围。
+- F-03m仍缺Native/FRB、产品表单、历史修剪高风险备份与回收站配置；现有ensure_bin会重开disabled状态，已记录待修，不能直接接开关。Core in-process恢复端口测试不等于文件系统/Sandbox或完整GUI验收。见current-vault-settings-core.md与vault-settings-core-evidence.json。
+- 固定顶层 **28/37完成、9/37未完成**；只关闭F-03n子任务，不把当前库设置整体或F-03标记完成。
+
 ## 2026-10-30：安装窗口确认与图标对齐预览，记录后续缺口
 
 - 用户已授权可自行正常关闭正式应用；通过应用正常⌘Q退出并确认正式进程停止，未强退或代选丢弃。以同父唯一暂存候选核验Release身份/严格签名，再替换~/Applications/Keeplune.app并注册。来源1c3f502，含B-06aq/ar；Native/AOT哈希见current-application-installation.json。旧正式包及本轮全部验证/build包仅针对应用包注销、移入废纸篓，未动库/密钥/容器。没有为测试打开真实用户库，正式应用退出只用于已授权更新。

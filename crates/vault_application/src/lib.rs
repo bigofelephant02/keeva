@@ -48,6 +48,9 @@ pub struct StagedEdit {
 }
 
 pub trait VaultDocument: Send {
+    fn vault_settings(&self) -> Result<vault_domain::VaultSettings, CoreError> {
+        Err(CoreError::UnsupportedFormat)
+    }
     /// Human-readable name from authenticated vault metadata. Never a path.
     fn vault_name(&self) -> Option<&str> {
         None
@@ -888,6 +891,18 @@ impl CoreHost {
                 revision,
                 total,
                 groups,
+            })
+        })
+    }
+    pub fn vault_settings(
+        &self,
+        token: SessionToken,
+    ) -> Result<vault_domain::VaultSettingsSnapshot, CoreError> {
+        self.query_document(token, |model, revision| {
+            Ok(vault_domain::VaultSettingsSnapshot {
+                epoch: token.epoch,
+                revision,
+                settings: model.vault_settings()?,
             })
         })
     }

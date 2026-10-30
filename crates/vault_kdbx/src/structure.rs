@@ -248,6 +248,11 @@ pub(super) fn stage(
         _ => 0,
     };
     let (target, input_bytes) = match &mutation {
+        VaultMutation::EditMetadata { edit, .. } => {
+            metadata::validate(edit)?;
+            (document.database.root().id(), edit.name.map_or(0, str::len))
+        }
+
         VaultMutation::RemoveField { id, name, .. } => {
             (document.database.root().id(), id.len() + name.len())
         }
@@ -403,10 +408,17 @@ pub(super) fn stage(
     } else {
         (0, 0)
     };
-    let history_scratch = history_target
-        .map(|id| history::prune_scratch_charge(&document.database, id))
-        .transpose()?
-        .unwrap_or(0);
+    let history_scratch = match &mutation {
+        VaultMutation::EditMetadata { edit, .. }
+            if edit.history_max_items.is_some() || edit.history_max_size.is_some() =>
+        {
+            metadata::prune_charge(document)?
+        }
+        _ => history_target
+            .map(|id| history::prune_scratch_charge(&document.database, id))
+            .transpose()?
+            .unwrap_or(0),
+    };
     if entries + groups >= 100_000
         && matches!(
             &mutation,
@@ -476,6 +488,7 @@ pub(super) fn stage(
         _resident: lease,
     };
     match mutation {
+        VaultMutation::EditMetadata { edit, .. } => metadata::apply(&mut staged.database, edit)?,
         VaultMutation::RemoveField { id, name, .. } => {
             let id = document.selected_entry(id)?.id();
             let mut entry = staged.database.entry_mut(id).ok_or(CoreError::NotFound)?;

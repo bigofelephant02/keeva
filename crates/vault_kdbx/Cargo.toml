@@ -62,3 +62,7 @@ required-features = ["dev-fixtures", "copy-upgrade"]
 [[example]]
 name = "edit_history_synthetic_fixture"
 required-features = ["dev-fixtures", "local-write"]
+
+[[example]]
+name = "edit_metadata_synthetic_fixture"
+required-features = ["dev-fixtures", "local-write"]

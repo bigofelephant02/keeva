@@ -1,0 +1,56 @@
+{
+  "synthetic_only": true,
+  "client": "KeePassXC",
+  "cases": [
+    {
+      "case": "name",
+      "independent_reopen": true,
+      "full_semantic_comparison": true,
+      "source_unchanged": true,
+      "source_sha256": "d6bbe58c6a4fd0341e8962961e3dfcd6bcb62f4e015f2fcbf4507e5b2730dc68"
+    },
+    {
+      "case": "count",
+      "independent_reopen": true,
+      "full_semantic_comparison": true,
+      "source_unchanged": true,
+      "source_sha256": "d6bbe58c6a4fd0341e8962961e3dfcd6bcb62f4e015f2fcbf4507e5b2730dc68"
+    },
+    {
+      "case": "size",
+      "independent_reopen": true,
+      "full_semantic_comparison": true,
+      "source_unchanged": true,
+      "source_sha256": "d6bbe58c6a4fd0341e8962961e3dfcd6bcb62f4e015f2fcbf4507e5b2730dc68"
+    },
+    {
+      "case": "unlimited",
+      "independent_reopen": true,
+      "full_semantic_comparison": true,
+      "source_unchanged": true,
+      "source_sha256": "d6bbe58c6a4fd0341e8962961e3dfcd6bcb62f4e015f2fcbf4507e5b2730dc68"
+    }
+  ],
+  "scope": "Rust settings projection and private name/history-limit candidate only",
+  "core_regressions": [
+    "Missing limits remain absent on name-only edits",
+    "Existing limits and recycle metadata remain unchanged unless requested",
+    "History edits require explicit confirmation",
+    "Limits prune oldest history across all live/recycled entries in the candidate",
+    "Recovery-port rejection preserves model/history/revision",
+    "Stale revision rejects before publication",
+    "Lock/shutdown revoke in-flight recovery publication",
+    "Read-only codecs expose settings without acquiring edit authority"
+  ],
+  "foundation": "passed; complete scripts/verify_foundation.py exit 0",
+  "limitations": [
+    "No new Native/FRB transport or product settings screen in this slice.",
+    "Recycle configuration is projected but not changed by VaultMetadataEdit.",
+    "No new user write admission or Native backup/fault-recovery gate is granted.",
+    "KeePassXC semantic comparison retains the existing normalizer exclusions for reserved _LAST_MODIFIED, generator/header noise and binary pool identities.",
+    "Recovery lifecycle unit tests use synthetic in-process ports; they do not prove filesystem durability or Sandbox."
+  ],
+  "new_core_regression_tests": 7,
+  "initial_validation_issue": "new collapsible_if Clippy warning fixed; initial failure log retained",
+  "abi": "C header/ABI and Native/FRB command surface unchanged"
+}
