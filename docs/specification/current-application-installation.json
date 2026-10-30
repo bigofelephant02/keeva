@@ -3,9 +3,9 @@
   "bundle_identifier": "dev.keeplune.desktop",
   "name": "Keeplune",
   "version": "0.1.0",
-  "build": "17",
-  "main_binary_sha256": "c3f53f405047ac15d8ebbf20e8f32f5329af4e4efccff2ab6805d0baf6a3596f",
-  "app_framework_sha256": "01d271be0880c91b878b120c85f2d767c6242d9e83b8528c6f338a830d49ba0e",
+  "build": "18",
+  "main_binary_sha256": "65828b3c0cbb9f8776977e66e17694e7ab37ddab534e915824eab4eda5119692",
+  "app_framework_sha256": "025bb21a16fda56347dae1305c3dcad0d133f2d403faba4100001b48d7eb2ef5",
   "release_signature_verified": true,
   "old_application_was_not_running": true,
   "previous_app_moved_to_trash": true,
@@ -13,11 +13,12 @@
   "launched_for_real_vault_validation": false,
   "v1_release_gate_complete": false,
   "user_requested_current_preview": true,
-  "source_revision_at_install": "f963073",
-  "installed_at": "2026-10-30T06:12:23.397426+00:00",
+  "source_revision_at_install": "aa62f51",
+  "installed_at": "2026-10-30T06:28:07.536139+00:00",
   "ui_acceptance": [
     "stable-window-size-evidence.json",
-    "vault-settings-ui-evidence.json"
+    "vault-settings-ui-evidence.json",
+    "saved-recovery-auto-evidence.json"
   ],
-  "validation_note": "Flutter current-vault name/history settings; 374 Flutter tests, analyze and Release passed; actual synthetic save, high-risk ciphertext snapshot, full semantic/attachment KeePassXC checks and immediate native title update passed. Saved recovery cleanup prompt remains pending."
+  "validation_note": "Current-vault name/history settings retained; verified AlreadySaved record automatically retires and unlock continues with one credential submission. 375 Flutter tests/analyze, strict Swift6 four-credential file invariance and Release passed. Actual synthetic Sandbox and cold-restart once-unlock, record retirement and unchanged KDBX bytes passed. V1 release gates remain open."
 }

@@ -5,6 +5,12 @@
 
 
 
+## 2026-10-30：覆盖正式预览0.1.0(18)
+
+- 来源aa62f51的Release18已覆盖~/Applications/Keeplune.app，包含当前库设置与已保存恢复记录自动整理。正式进程确认不在，同父唯一暂存候选与最终包身份/严格深度签名均通过；旧17注销移入废纸篓。未启动正式应用读取真实密码库，未更改库/密钥/数据容器。哈希与时间见current-application-installation.json。
+- 隔离18已正常退出，最终helper和build源app均确认不运行、注销并移入废纸篓。仅退休应用包，合成证据及隔离容器保留，避免Spotlight/启动台累积验证副本。
+- 自动清理/冷启动实机及375项Flutter等证据见saved-recovery-auto-evidence.json。固定顶层 **28/37完成、9/37未完成**；设置内容迁移、回收站配置、完整VoiceOver/F2/发布关卡等仍保持原清单未完成状态。
+
 ## 2026-10-30：已保存恢复记录自动整理（B-06at）
 
 - 按用户反馈删除“上次修改已保存/清理恢复记录”的手动维护弹窗，AlreadySaved进入一次解锁；Flutter发起平台文件检查/归档，Native复用Rust判定及原文件/指纹/权限fence，刷新source后继续。没有凭据进入cleanup方法，没有sessionRevoked/reload造成输入/密钥授权丢失。原未保存/冲突选择保留，旧savedOnly/PreparedDiscard哈希分支已删除。
