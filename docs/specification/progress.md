@@ -5,6 +5,12 @@
 
 
 
+## 2026-10-30：回收策略产品保存与强制高风险保护点（F-03t）
+
+- 当前库设置增加回收站开关，禁用后不删除已有内容。单条/分组/批量回收及恢复确认后一次安全保存，失败只重试保存；永久删除必须明确确认。Rust保护根组、回收容器和84层祖先，12场景24快照独立客户端完整比较通过。
+- 修复每日备份关闭时高风险保护点被一并跳过的问题。Release20隔离Sandbox实际关闭每日备份、修改回收设置；永久删除只验确认后取消且密文不变。无历史版本的合成库提高历史上限，注入备份目录失败阻断写入并显示可操作错误，解除故障后重试只生成一个保护快照，快照精确等于修改前密文，独立完整语义/附件比较通过。没有在GUI执行永久删除或提交新凭据。
+- 合并工作树430项Flutter/analyze、KDBX112/Native26、严格Native harness与Release20构建通过；不声称中断的Foundation通过。证据recycle-policy-interop.md、recycle-product-gui-evidence.json。Swift保存业务编排仍待迁移，固定顶层 **26/37完成、11/37未完成**。
+
 ## 2026-10-30：类型化详情元信息产品迁移（A-05v）
 
 - 同HostRegistry新增query_entry_detail并真实生成FRB2.13绑定，Inspector/批量标签两处读切换，Swift产品detail路由删除。保留字段保护位/空值、tags/inherited tags、location/icon与revision；不含秘密值。Dart严格绑定请求ID/epoch和窗口操作代次，无旧通道回退。

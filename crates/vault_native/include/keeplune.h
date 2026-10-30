@@ -605,6 +605,13 @@ uint32_t kl_attachment_export(uint64_t host, KlSessionToken token,
 /* Additive JSON kind edit_metadata: required revision; optional name,
  * history_max_items/history_max_size (signed i64, -1 unlimited, null/absent unchanged),
  * confirm_history_pruning (default false). Any history-limit request requires true.
+ * recycle_bin_enabled (boolean; null/absent unchanged) edits only the native policy
+ * and timestamps; never creates/deletes a group or deletes existing recycle content.
+ * Trash while explicitly disabled is INVALID_ARGUMENT, never implicit enable/delete.
+ * Explicit delete_entry/delete_group may permanently remove active content only
+ * while recycle_bin_enabled is false; otherwise they require recycled content.
+ * Caller must separately confirm irreversible deletion and complete its high-risk
+ * backup before mutation. Root, recycle-container and its ancestors cannot be deleted.
  * Existing qualified context only; same recovery durability, error mapping and
  * epoch/generation revocation contract. Old revision => CONFLICT. No batch support.
  * Caller must obtain explicit pruning confirmation and high-risk snapshot before

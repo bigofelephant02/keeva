@@ -41,6 +41,7 @@ class VaultSettingsDialog extends StatefulWidget {
 
 class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
   late _LimitMode itemsMode, sizeMode;
+  bool? recycleEnabled;
   int sizeUnit = 1;
   bool working = false, staged = false, confirmed = false, discarding = false;
   String? error;
@@ -54,6 +55,7 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
     super.initState();
     itemsMode = mode(widget.snapshot.historyMaxItems);
     sizeMode = mode(widget.snapshot.historyMaxSize);
+    recycleEnabled = widget.snapshot.recycleBinEnabled;
     final bytes = widget.snapshot.historyMaxSize;
     if (bytes != null &&
         bytes > BigInt.zero &&
@@ -91,6 +93,7 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
   bool get changed =>
       widget.name.text != (widget.snapshot.name ?? '') ||
       historyChanged ||
+      recycleEnabled != widget.snapshot.recycleBinEnabled ||
       (itemsMode == _LimitMode.limited &&
           BigInt.tryParse(widget.items.text.trim()) == null) ||
       (sizeMode == _LimitMode.limited &&
@@ -144,6 +147,8 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
         if (size != widget.snapshot.historyMaxSize)
           'history_max_size': size!.toInt(),
         if (historyChanged) 'confirm_history_pruning': true,
+        if (recycleEnabled != widget.snapshot.recycleBinEnabled)
+          'recycle_bin_enabled': recycleEnabled,
       };
     }
     setState(() {
@@ -348,12 +353,27 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
                 ),
               const SizedBox(height: 16),
               const Divider(),
+              DropdownButtonFormField<bool>(
+                key: const Key('vault-recycle-policy'),
+                initialValue: recycleEnabled,
+                decoration: const InputDecoration(labelText: '回收站'),
+                hint: const Text('库内未设置（按默认启用）'),
+                items: const [
+                  DropdownMenuItem(value: true, child: Text('启用')),
+                  DropdownMenuItem(value: false, child: Text('停用')),
+                ],
+                onChanged: !editable
+                    ? null
+                    : (value) {
+                        setState(() => recycleEnabled = value);
+                        changedInput();
+                      },
+              ),
+              const SizedBox(height: 8),
               Text(
-                '回收站：${switch (widget.snapshot.recycleBinEnabled) {
-                  true => '已启用',
-                  false => '已停用',
-                  null => '库内未设置',
-                }}',
+                recycleEnabled == false
+                    ? '停用后删除内容需要永久删除确认，且会先创建安全备份。已有回收站内容会保留，仍可恢复。'
+                    : '删除的条目和分组会移入回收站。更改此设置不会删除已有内容。',
               ),
               if (error != null)
                 Padding(

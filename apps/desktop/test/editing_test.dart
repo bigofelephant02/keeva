@@ -75,6 +75,7 @@ class SyntheticCore {
   int fieldEdits = 0;
   Completer<Object?>? generationCompletion;
   bool entryRecycled = false, entryDeleted = false;
+  bool? recycleBinEnabled = true;
   String? entryGroupId;
   bool existingCustomField = false, secondCustomField = false;
   bool emptyCustomField = false;
@@ -366,7 +367,7 @@ class SyntheticCore {
           'name': unlockVaultName,
           'history_max_items': 10,
           'history_max_size': 6291456,
-          'recycle_bin_enabled': true,
+          'recycle_bin_enabled': recycleBinEnabled,
           'recycle_bin_group': 'synthetic-bin',
         };
       case 'writeStatus':
@@ -2244,7 +2245,7 @@ void main() {
     expect(core.saves, 0);
   });
   testWidgets(
-    'trash requires confirmation and restore returns an active entry without automatic save',
+    'trash and restore require confirmation and each safely save once',
     (tester) async {
       final core = SyntheticCore();
       await prepare(tester, core);
@@ -2276,7 +2277,7 @@ void main() {
         'id': 'synthetic-id',
       });
       expect(find.text('Synthetic title'), findsOneWidget);
-      expect(core.saves, 0);
+      expect(core.saves, 2);
     },
   );
   testWidgets(
@@ -2305,7 +2306,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(core.lastMutation, {'kind': 'delete_entry', 'id': 'synthetic-id'});
       expect(core.entryDeleted, isTrue);
-      expect(core.saves, 0);
+      expect(core.saves, 1);
     },
   );
   testWidgets('failed recycle action retains confirmation and allows retry', (
@@ -5427,6 +5428,10 @@ void main() {
     expect(find.text('已选 2'), findsOneWidget);
     await tester.tap(find.byKey(const Key('batch-recycle')));
     await tester.pumpAndSettle();
+    expect(core.mutations, 0);
+    await tester.tap(find.byKey(const Key('confirm-recycle')));
+    await tester.pumpAndSettle();
+    expect(core.saves, 1);
     expect(core.lastMutation?['kind'], 'batch');
     expect(core.batchOperations.length, 2);
     expect(

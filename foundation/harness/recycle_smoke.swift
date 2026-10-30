@@ -43,10 +43,13 @@ private func groups(_ host: UInt64, _ token: KlSessionToken) throws -> [[String:
         catch { FileHandle.standardError.write(Data("RECYCLE_PLATFORM_FAILURE\n".utf8)); exit(1) }
     }
     static func run() throws {
+        try check(CommandLine.arguments.count == 3 || CommandLine.arguments.count == 4)
         let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         try check(try String(contentsOf: root.appendingPathComponent(".keeplune-interop-fixture"), encoding: .utf8) == "synthetic-only-v1\n")
         let mode = CommandLine.arguments[2]
         try check(["password", "combo", "keyfile", "empty-combo"].contains(mode))
+        let disabledScenario = CommandLine.arguments.count == 4 ? CommandLine.arguments[3] : nil
+        if let disabledScenario { try check(["entry", "group", "ancestor"].contains(disabledScenario)) }
         let p: Data? = mode == "keyfile" ? nil : Data((mode == "empty-combo" ? "" : "fixture-only").utf8)
         let k: Data? = mode == "password" ? nil : Data(repeating: 7, count: 32)
         let original = try Data(contentsOf: root.appendingPathComponent("input.kdbx"))
@@ -78,8 +81,48 @@ private func groups(_ host: UInt64, _ token: KlSessionToken) throws -> [[String:
         func save(_ phase: Int) throws {
             try binding.save()
             let encrypted = try Data(contentsOf: vault)
-            try encrypted.write(to: root.appendingPathComponent("recycle-\(phase).kdbx"), options: .withoutOverwriting)
+            let prefix = disabledScenario == nil ? "recycle" : "disabled"
+            try encrypted.write(to: root.appendingPathComponent("\(prefix)-\(phase).kdbx"), options: .withoutOverwriting)
             try check(try Data(contentsOf: root.appendingPathComponent("input.kdbx")) == original)
+        }
+        if let disabledScenario {
+            let policyCommand: [String: Any] = [
+                "kind": "edit_metadata", "revision": try binding.state().revision,
+                "recycle_bin_enabled": false,
+            ]
+            let policy = try JSONSerialization.data(withJSONObject: policyCommand)
+            try binding.mutate(policy)
+            try check(try Data(contentsOf: vault) == original)
+            try save(1)
+            try check(binding.state().revision == 1 && binding.state().phase == 0)
+            let disabled = try Data(contentsOf: vault)
+            if disabledScenario == "ancestor" {
+                let tree = try groups(host, token)
+                guard let ancestor = tree.first(where: { $0["name"] as? String == "Synthetic recycle ancestor" })?["id"] as? String,
+                      let recycle = tree.first(where: { $0["recycle_bin"] as? Bool == true })?["id"] as? String,
+                      let rootID = tree.first(where: { $0["depth"] as? Int == 0 })?["id"] as? String else { throw Failed.invariant(#line) }
+                for (kind, id) in [("trash_group", ancestor), ("delete_group", ancestor), ("delete_group", recycle), ("delete_group", rootID), ("trash_entry", entryID)] {
+                    do { try mutate(kind, id); throw Failed.invariant(#line) }
+                    catch let failure as NativeCoreFailure { try check(failure.status == KL_INVALID_ARGUMENT) }
+                    try check(binding.state().revision == 1 && binding.state().phase == 0)
+                    try check(try Data(contentsOf: vault) == disabled)
+                }
+                try disabled.write(to: root.appendingPathComponent("disabled-2.kdbx"), options: .withoutOverwriting)
+            } else {
+                let kind = disabledScenario == "entry" ? "delete_entry" : "delete_group"
+                let id = disabledScenario == "entry" ? entryID : groupID
+                let command = try JSONSerialization.data(withJSONObject: ["kind": kind, "id": id])
+                // The platform UI completes the real snapshot. This headless
+                // semantic probe verifies the same shared risk classification.
+                try check(NativeMutationRisk.requiresSnapshot(command))
+                try binding.mutate(command)
+                try check(try Data(contentsOf: vault) == disabled)
+                try save(2)
+                try check(binding.state().revision == 2 && binding.state().phase == 0)
+            }
+            try check(try Data(contentsOf: root.appendingPathComponent("input.kdbx")) == original)
+            print("PASS: disabled-policy metadata and explicit deletion/refusal snapshots")
+            return
         }
         do { try mutate("delete_entry", entryID); throw Failed.invariant(#line) } catch is NativeCoreFailure {}
         try mutate("trash_entry", entryID); try save(1)

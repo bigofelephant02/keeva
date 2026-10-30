@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "/Users/taicheng/dev/source/taicheng/keeplune/scripts/verify_recycle.py", line 176, in <module>
+    if __name__=='__main__':main()
+                            ^^^^^^
+  File "/Users/taicheng/dev/source/taicheng/keeplune/scripts/verify_recycle.py", line 139, in main
+    cases = disabled_policy_cases(binary, selected_profiles, selected_modes)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/taicheng/dev/source/taicheng/keeplune/scripts/verify_recycle.py", line 85, in disabled_policy_cases
+    checked([str(SDK), str(DLL), 'compare-disabled-policy', str(work), profile, mode, scenario, str(phase)], stage='KeePass exact disabled-policy comparison')
+TypeError: checked() got an unexpected keyword argument 'stage'

@@ -1,0 +1,5 @@
+Legacy environment variables detected:
+  FVM_HOME → Consider using FVM_CACHE_PATH
+
+Analyzing main.dart, vault_settings_dialog.dart...
+No issues found!

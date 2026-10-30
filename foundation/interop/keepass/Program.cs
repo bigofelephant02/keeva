@@ -427,6 +427,82 @@ class Program
         }
     }
 
+    static void PopulateDisabledPolicy(PwDatabase db, string scenario)
+    {
+        if (!new[] { "entry", "group", "ancestor" }.Contains(scenario)) throw new ArgumentException();
+        var nested = db.RootGroup.Groups.Single(g => g.Name == "Nested 合成");
+        var bin = db.RootGroup.FindGroup(db.RecycleBinUuid, true);
+        // Keep a former-parent reference in both current and historical data;
+        // deleting the active subtree must clear these references, not its owner.
+        var survivor = bin.Entries.GetAt(0);
+        survivor.PreviousParentGroup = nested.Uuid;
+        survivor.Binaries.Set("survivor-history.bin", new ProtectedBinary(false, new byte[] { 27, 0, 253, 81 }));
+        survivor.CreateBackup();
+        survivor.Binaries.Remove("survivor-history.bin");
+        nested.AddGroup(new PwGroup(true, true, "Synthetic delete child", PwIcon.Folder), true);
+        if (scenario == "ancestor")
+        {
+            var parent = db.RootGroup;
+            for (int index = 0; index < 84; ++index)
+            {
+                var child = new PwGroup(true, true, index == 0 ? "Synthetic recycle ancestor" : "Synthetic recycle depth", PwIcon.Folder);
+                parent.AddGroup(child, true); parent = child;
+            }
+            bin.ParentGroup.Groups.Remove(bin);
+            parent.AddGroup(bin, true);
+            bin.PreviousParentGroup = db.RootGroup.Uuid;
+        }
+    }
+
+    static void CompareDisabledPolicy(string work, string mode, string scenario, int phase, bool resaved)
+    {
+        if (!new[] { "entry", "group", "ancestor" }.Contains(scenario) || phase < 1 || phase > 2) throw new ManagementFailure(131);
+        var expected = Load(work, "input.kdbx", mode);
+        var actual = Load(work, (resaved ? "independent-disabled-" : "disabled-") + phase + ".kdbx", mode);
+        var nested = expected.RootGroup.Groups.Single(g => g.Name == "Nested 合成");
+        var first = nested.Entries.GetAt(0);
+        if (actual.RecycleBinEnabled || !actual.RecycleBinUuid.Equals(expected.RecycleBinUuid) ||
+            actual.RecycleBinChanged < expected.RecycleBinChanged || actual.RecycleBinChanged > DateTime.UtcNow.AddMinutes(1) ||
+            actual.SettingsChanged < expected.SettingsChanged || actual.SettingsChanged > DateTime.UtcNow.AddMinutes(1)) throw new ManagementFailure(132);
+        expected.RecycleBinEnabled = false;
+        expected.RecycleBinChanged = actual.RecycleBinChanged;
+        expected.SettingsChanged = actual.SettingsChanged;
+        if (phase == 2)
+        {
+            var disabled = Load(work, "disabled-1.kdbx", mode);
+            if (actual.RecycleBinChanged != disabled.RecycleBinChanged || actual.SettingsChanged != disabled.SettingsChanged) throw new ManagementFailure(133);
+            Action<PwUuid> tombstone = uuid => {
+                var observed = actual.DeletedObjects.SingleOrDefault(o => o.Uuid.Equals(uuid));
+                if (observed == null || observed.DeletionTime > DateTime.UtcNow.AddMinutes(1) || observed.DeletionTime < Stamp) throw new ManagementFailure(134);
+                expected.DeletedObjects.Add(new PwDeletedObject(uuid, observed.DeletionTime));
+            };
+            if (scenario == "entry")
+            {
+                nested.Entries.Remove(first); tombstone(first.Uuid);
+            }
+            else if (scenario == "group")
+            {
+                var removed = nested.GetGroups(true).Select(group => group.Uuid).Concat(new[] { nested.Uuid }).ToList();
+                foreach (var entry in nested.GetEntries(true)) tombstone(entry.Uuid);
+                foreach (var uuid in removed) tombstone(uuid);
+                nested.ParentGroup.Groups.Remove(nested);
+                foreach (var entry in expected.RootGroup.GetEntries(true))
+                {
+                    if (removed.Any(uuid => uuid.Equals(entry.PreviousParentGroup))) entry.PreviousParentGroup = PwUuid.Zero;
+                    foreach (var old in entry.History)
+                        if (removed.Any(uuid => uuid.Equals(old.PreviousParentGroup))) old.PreviousParentGroup = PwUuid.Zero;
+                }
+            }
+            // Ancestor deletion was refused: every field, attachment, historical
+            // byte and metadata value must remain identical to the disabled state.
+        }
+        if (!XNode.DeepEquals(Canonical(expected), Canonical(actual)))
+        {
+            Console.Error.WriteLine("Disabled recycle comparison failed: " + Difference(Canonical(expected), Canonical(actual)));
+            throw new ManagementFailure(135);
+        }
+    }
+
     static void InspectNew(string work, string mode)
     {
         var db = Load(work, "input.kdbx", mode);
@@ -683,7 +759,7 @@ class Program
             if (File.ReadAllText(Path.Combine(work, ".keeplune-interop-fixture")) != "synthetic-only-v1\n") throw new ArgumentException();
             string mode = args.Length > 3 ? args[3] : "password";
             if (!new[] { "password", "combo", "keyfile", "empty-combo" }.Contains(mode)) throw new ArgumentException();
-            if (args[0] == "create" || args[0] == "create-fields" || args[0] == "create-standard-fields" || args[0] == "create-four-zero")
+            if (args[0] == "create" || args[0] == "create-fields" || args[0] == "create-standard-fields" || args[0] == "create-four-zero" || args[0] == "create-disabled-policy")
             {
                 if (mode != "password")
                 {
@@ -692,6 +768,7 @@ class Program
                 var db = NewDb(work, mode);
                 Configure(db, args[2]);
                 Populate(db);
+                if (args[0] == "create-disabled-policy") PopulateDisabledPolicy(db, args[4]);
                 if (args[0] == "create-fields" || args[0] == "create-standard-fields")
                 {
                     db.MemoryProtection.ProtectUserName = true;
@@ -731,6 +808,8 @@ class Program
                 string file = args[4] == "undo" ? "undone.kdbx" : "restored.kdbx";
                 SaveNew(Load(work, file, mode), Path.Combine(work, "independent-" + file));
             }
+            else if (args[0] == "compare-disabled-policy") CompareDisabledPolicy(work, mode, args[4], int.Parse(args[5]), args.Length > 6 && args[6] == "resaved");
+            else if (args[0] == "resave-disabled-policy") SaveNew(Load(work, "disabled-" + int.Parse(args[5]) + ".kdbx", mode), Path.Combine(work, "independent-disabled-" + int.Parse(args[5]) + ".kdbx"));
             else if (args[0] == "compare-recycle") CompareRecycle(work, mode, int.Parse(args[4]), args.Length > 5 && args[5] == "resaved");
             else if (args[0] == "resave-recycle") SaveNew(Load(work, "recycle-" + int.Parse(args[4]) + ".kdbx", mode), Path.Combine(work, "independent-recycle-" + int.Parse(args[4]) + ".kdbx"));
             else if (args[0] == "inspect-new") InspectNew(work, mode);

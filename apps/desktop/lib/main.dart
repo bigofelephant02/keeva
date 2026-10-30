@@ -1948,15 +1948,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
 
   Future<void> batchRecycle(String kind) async {
     if (batchIDs.isEmpty) return;
-    final ids = batchIDs.toList();
-    await batchMutate(
-      [
-        for (final id in ids) {'kind': kind, 'id': id},
-      ],
-      kind == 'trash_entry'
-          ? '已将 ${ids.length} 个条目移入回收站，保存后生效'
-          : '已恢复 ${ids.length} 个条目，保存后生效',
-    );
+    await changeRecycle(kind, batch: List<String>.unmodifiable(batchIDs));
   }
 
   Future<void> batchCopy() async {
@@ -4699,145 +4691,252 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
-  Future<void> changeRecycle(String kind, {Map<String, dynamic>? group}) async {
+  Future<void> changeRecycle(
+    String kind, {
+    Map<String, dynamic>? group,
+    List<String>? batch,
+  }) async {
     if (busy || editing || leaving || token?['editable'] != true) return;
     final started = operation, current = token;
+    final session = BridgeUnlockState.parse(current);
+    if (session == null) return;
     final id = group?['id'] as String? ?? selected;
-    if (kind != 'empty_recycle_bin' && id == null) return;
-    if (!authorized) {
-      await authorize();
-      if (!mounted || started != operation || !authorized) return;
-    }
-    final permanent = kind.startsWith('delete_') || kind == 'empty_recycle_bin';
-    final restoring = kind.startsWith('restore_');
-    final label = kind == 'empty_recycle_bin'
-        ? '清空回收站'
-        : permanent
-        ? '永久删除'
-        : restoring
-        ? '恢复'
-        : '移入回收站';
-    editing = true;
-    bool saving = false;
-    String? dialogError;
-    final route = DialogRoute<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialog) {
-        editorContext = dialog;
-        return StatefulBuilder(
-          builder: (dialog, update) => AlertDialog(
-            title: Text(
-              '$label${group == null
-                  ? '条目'
-                  : kind == 'empty_recycle_bin'
-                  ? ''
-                  : '分组'}？',
-            ),
-            content: SizedBox(
-              width: 400,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    kind == 'empty_recycle_bin'
-                        ? '将永久删除回收站中的全部分组和条目。此操作不能通过回收站撤销。'
-                        : permanent
-                        ? '将删除${group == null ? '此条目及其历史和附件' : '此分组及其全部子分组、条目、历史和附件'}。此操作不能通过回收站撤销。'
-                        : restoring
-                        ? '恢复到原分组；原分组不可用时，恢复到密码库根分组。'
-                        : '可在回收站中恢复${group == null ? '此条目' : '此分组及其内容'}。',
-                  ),
-                  const SizedBox(height: 12),
-                  const Text('修改后仍需保存密码库。'),
-                  if (dialogError != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 12),
-                      child: Text(
-                        dialogError!,
-                        style: TextStyle(
-                          color: Theme.of(dialog).colorScheme.error,
+    if (batch == null && kind != 'empty_recycle_bin' && id == null) return;
+    bool staged = false, conflict = false;
+    bool valid() => mounted && started == operation && token == current;
+    bool matchesSelection() =>
+        staged ||
+        (batch == null
+            ? group != null || kind == 'empty_recycle_bin' || selected == id
+            : BatchMutation([
+                for (final id in batch) {'id': id},
+              ]).matches(
+                selecting: batchSelecting,
+                selected: batchIDs,
+                visible: entries.map((entry) => entry['id'] as String),
+              ));
+    setState(() => editing = true);
+    try {
+      await refreshEditingState();
+      if (!valid() || !matchesSelection()) return;
+      if (dirty) {
+        throw PlatformException(
+          code: 'unsaved_changes',
+          message: '请先保存已保留的修改，再执行此操作。',
+        );
+      }
+      bool disabled = false;
+      if (kind.startsWith('trash_')) {
+        final settings = await readVaultSettings(session);
+        if (!valid() || !settings.matches(session) || !matchesSelection())
+          return;
+        disabled = settings.recycleBinEnabled == false;
+        if (disabled)
+          kind = kind == 'trash_group' ? 'delete_group' : 'delete_entry';
+      }
+      if (!authorized) {
+        final granted = await coreChannel.invokeMethod<bool>(
+          'authorizeEditing',
+          current,
+        );
+        if (!valid() || granted != true || !matchesSelection()) return;
+        await refreshEditingState();
+        if (!valid() || !authorized || !matchesSelection()) return;
+      }
+      final permanent =
+          kind.startsWith('delete_') || kind == 'empty_recycle_bin';
+      final restoring = kind.startsWith('restore_');
+      final label = kind == 'empty_recycle_bin'
+          ? '清空回收站'
+          : permanent
+          ? '永久删除'
+          : restoring
+          ? '恢复'
+          : '移入回收站';
+      final target = batch != null
+          ? ' ${batch.length} 个条目'
+          : kind == 'empty_recycle_bin'
+          ? ''
+          : group == null
+          ? '条目'
+          : '分组';
+      final mutation = batch == null
+          ? {'kind': kind, if (kind != 'empty_recycle_bin') 'id': id}
+          : {
+              'kind': 'batch',
+              'operations': [
+                for (final id in batch) {'kind': kind, 'id': id},
+              ],
+            };
+      bool saving = false;
+      String? dialogError;
+      final route = DialogRoute<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialog) {
+          editorContext = dialog;
+          return StatefulBuilder(
+            builder: (dialog, update) => AlertDialog(
+              title: Text('$label$target？'),
+              content: SizedBox(
+                width: 400,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (disabled) ...[
+                      const Text('此密码库已停用回收站，删除内容将无法从回收站恢复。'),
+                      const SizedBox(height: 12),
+                    ],
+                    Text(
+                      kind == 'empty_recycle_bin'
+                          ? '将永久删除回收站中的全部分组和条目。此操作不能通过回收站撤销。'
+                          : permanent
+                          ? '将删除${batch != null
+                                ? '这 ${batch.length} 个条目及其历史和附件'
+                                : group == null
+                                ? '此条目及其历史和附件'
+                                : '此分组及其全部子分组、条目、历史和附件'}。此操作不能通过回收站撤销。'
+                          : restoring
+                          ? '恢复到原分组；原分组不可用时，恢复到密码库根分组。'
+                          : '可在回收站中恢复${batch != null
+                                ? '这些条目'
+                                : group == null
+                                ? '此条目'
+                                : '此分组及其内容'}。',
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      staged
+                          ? '修改已保留，尚未写入密码库。重试保存不会再次执行删除或恢复。'
+                          : permanent
+                          ? '操作前会创建安全备份，确认后安全保存。备份失败时不会删除内容。'
+                          : '确认后安全保存到密码库。',
+                    ),
+                    if (dialogError != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            dialogError!,
+                            style: TextStyle(
+                              color: Theme.of(dialog).colorScheme.error,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: saving ? null : () => Navigator.pop(dialog, false),
-                child: const Text('取消'),
-              ),
-              FilledButton(
-                key: const Key('confirm-recycle'),
-                style: permanent
-                    ? FilledButton.styleFrom(
-                        backgroundColor: Theme.of(dialog).colorScheme.error,
-                      )
-                    : null,
-                onPressed: saving
-                    ? null
-                    : () async {
-                        update(() {
-                          saving = true;
-                          dialogError = null;
-                        });
-                        try {
-                          final value = await coreChannel
-                              .invokeMapMethod<String, dynamic>('mutate', {
-                                ...current!,
-                                'mutation': jsonEncode({
-                                  'kind': kind,
-                                  if (kind != 'empty_recycle_bin') 'id': id,
-                                }),
-                              });
-                          if (!mounted ||
-                              started != operation ||
-                              !dialog.mounted)
-                            return;
-                          setState(() {
-                            dirty = value?['dirty'] == true;
-                            authorized = value?['authorized'] == true;
+              actions: [
+                TextButton(
+                  onPressed: saving ? null : () => Navigator.pop(dialog, false),
+                  child: Text(staged ? '保留修改并关闭' : '取消'),
+                ),
+                FilledButton(
+                  key: const Key('confirm-recycle'),
+                  style: permanent
+                      ? FilledButton.styleFrom(
+                          backgroundColor: Theme.of(dialog).colorScheme.error,
+                        )
+                      : null,
+                  onPressed: saving
+                      ? null
+                      : () async {
+                          if (!valid() || !matchesSelection()) return;
+                          update(() {
+                            saving = true;
+                            dialogError = null;
                           });
-                          Navigator.pop(dialog, true);
-                        } on PlatformException catch (e) {
-                          if (mounted && started == operation && dialog.mounted)
-                            update(() {
-                              saving = false;
-                              dialogError =
-                                  e.code == 'core_1' || e.code == 'core_11'
-                                  ? '内容已改变或无法执行此操作，请取消后重新选择。'
-                                  : (e.message ?? '无法完成操作，请重试');
-                            });
-                        }
-                      },
-                child: Text(saving ? '正在处理…' : label),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-    try {
-      final accepted = await Navigator.of(context).push(route);
+                          try {
+                            final result = await const MutationSaveCoordinator()
+                                .run(
+                                  staged: staged,
+                                  method: 'mutate',
+                                  arguments: {'mutation': jsonEncode(mutation)},
+                                  isCurrent: () =>
+                                      valid() &&
+                                      dialog.mounted &&
+                                      matchesSelection(),
+                                  invoke: (method, arguments) => coreChannel
+                                      .invokeMapMethod<String, dynamic>(
+                                        method,
+                                        {...current!, ...arguments},
+                                      ),
+                                  onStaged: (candidateDirty) {
+                                    staged = true;
+                                    setState(() => dirty = candidateDirty);
+                                  },
+                                );
+                            if (!valid() || !dialog.mounted) return;
+                            if (result == MutationSaveResult.saved) {
+                              setState(() => dirty = false);
+                              Navigator.pop(dialog, true);
+                            } else {
+                              update(() {
+                                saving = false;
+                                dialogError = staged
+                                    ? '修改已保留，尚未写入密码库，请重试保存'
+                                    : '尚未确认修改，请重试';
+                              });
+                            }
+                          } on PlatformException catch (e) {
+                            if (!valid() || !dialog.mounted) return;
+                            if (staged && e.code == 'core_10') {
+                              conflict = true;
+                              Navigator.pop(dialog, false);
+                            } else {
+                              update(() {
+                                saving = false;
+                                dialogError = staged
+                                    ? e.message ?? '修改已保留，尚未写入密码库，请重试保存'
+                                    : e.code == 'core_1' || e.code == 'core_11'
+                                    ? '内容或回收站配置已改变，请取消后重新选择。'
+                                    : e.message ?? '无法完成操作，请重试';
+                              });
+                            }
+                          }
+                        },
+                  child: Text(
+                    saving
+                        ? '正在保存…'
+                        : staged
+                        ? '重试保存'
+                        : label,
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+      await Navigator.of(context).push(route);
       await route.completed;
-      if (accepted == true && mounted && started == operation) {
+      if (valid() && staged) {
         setState(() {
           clearSelection();
           selectedGroup = null;
+          if (batch != null) {
+            batchSelecting = false;
+            batchIDs.clear();
+            batchAnchorID = null;
+          }
         });
         await loadGroups();
-        await page(0);
+        if (valid()) await page(0);
       }
+    } on PlatformException catch (e) {
+      if (valid()) setState(() => failure(e));
     } finally {
-      editorContext = null;
-      if (mounted) {
+      if (valid()) {
+        editorContext = null;
         setState(() => editing = false);
-      } else {
+      } else if (!mounted) {
         editing = false;
       }
     }
+    if (valid() && conflict) await resolveSaveConflict(started);
   }
 
   Future<void> showVaultSettings() async {

@@ -469,6 +469,7 @@ enum MutationInput {
         name: Option<String>,
         history_max_items: Option<i64>,
         history_max_size: Option<i64>,
+        recycle_bin_enabled: Option<bool>,
         #[serde(default)]
         confirm_history_pruning: bool,
         revision: u64,
@@ -664,6 +665,7 @@ pub unsafe extern "C" fn kl_local_mutate(
                 name,
                 history_max_items,
                 history_max_size,
+                recycle_bin_enabled,
                 confirm_history_pruning,
                 revision,
             } => vault_domain::VaultMutation::EditMetadata {
@@ -671,7 +673,7 @@ pub unsafe extern "C" fn kl_local_mutate(
                     name: name.as_deref(),
                     history_max_items: *history_max_items,
                     history_max_size: *history_max_size,
-                    recycle_bin_enabled: None,
+                    recycle_bin_enabled: *recycle_bin_enabled,
                     confirm_history_pruning: *confirm_history_pruning,
                 },
                 revision: *revision,
@@ -1755,6 +1757,7 @@ mod tests {
             revision,
             history_max_items,
             history_max_size,
+            recycle_bin_enabled,
             confirm_history_pruning,
             name,
         } = serde_json::from_str(input).unwrap()
@@ -1766,11 +1769,27 @@ mod tests {
         assert_eq!(history_max_size, Some(9_007_199_254_740_993));
         assert!(confirm_history_pruning);
         assert!(name.is_none());
+        assert!(recycle_bin_enabled.is_none());
+        for enabled in [true, false] {
+            let input = format!(
+                r#"{{"kind":"edit_metadata","revision":7,"recycle_bin_enabled":{enabled}}}"#
+            );
+            let MutationInput::EditMetadata {
+                recycle_bin_enabled,
+                ..
+            } = serde_json::from_str(&input).unwrap()
+            else {
+                panic!("metadata expected")
+            };
+            assert_eq!(recycle_bin_enabled, Some(enabled));
+        }
         for invalid in [
             r#"{"kind":"edit_metadata","name":"synthetic"}"#,
             r#"{"kind":"edit_metadata","revision":0,"history_max_size":1.5}"#,
             r#"{"kind":"edit_metadata","revision":0,"history_max_size":9223372036854775808}"#,
             r#"{"kind":"edit_metadata","revision":0,"future":true}"#,
+            r#"{"kind":"edit_metadata","revision":0,"recycle_bin_enabled":1}"#,
+            r#"{"kind":"edit_metadata","revision":0,"recycle_bin_enabled":"false"}"#,
         ] {
             assert!(serde_json::from_str::<MutationInput>(invalid).is_err());
         }

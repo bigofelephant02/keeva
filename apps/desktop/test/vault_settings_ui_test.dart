@@ -57,6 +57,95 @@ Future<void> finish(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets(
+    'pending model changes block another recycle operation before confirmation',
+    (tester) async {
+      final core = SettingsCore();
+      await prepare(tester, core);
+      core.dirty = true;
+      await tester.tap(find.byTooltip('移入回收站'));
+      await tester.pumpAndSettle();
+      expect(find.text('请先保存已保留的修改，再执行此操作。'), findsOneWidget);
+      expect(find.byKey(const Key('confirm-recycle')), findsNothing);
+      expect(core.settingsReads, 0);
+      expect(core.mutations, 0);
+      expect(core.saves, 0);
+      await finish(tester);
+    },
+  );
+
+  testWidgets(
+    'disabled recycle group deletion names the subtree and safely saves once',
+    (tester) async {
+      final core = SettingsCore();
+      core.settings['recycle_bin_enabled'] = false;
+      core.groupItems.add({
+        'id': 'target',
+        'parent': 'root',
+        'name': 'Synthetic subtree',
+        'depth': 1,
+        'entries': 1,
+      });
+      await prepare(tester, core);
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('group-target')),
+          matching: find.byTooltip('分组操作'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await click(tester, find.text('移入回收站'));
+      expect(find.text('永久删除分组？'), findsOneWidget);
+      expect(find.textContaining('此分组及其全部子分组'), findsOneWidget);
+      await click(tester, find.byKey(const Key('confirm-recycle')));
+      expect(core.lastMutation, {'kind': 'delete_group', 'id': 'target'});
+      expect(core.mutations, 1);
+      expect(core.saves, 1);
+      await finish(tester);
+    },
+  );
+
+  testWidgets(
+    'disabled recycle batch confirmation submits one atomic delete and save',
+    (tester) async {
+      final core = SettingsCore();
+      core.settings['recycle_bin_enabled'] = false;
+      core.created.addAll([
+        {'id': 'batch-one', 'title': 'Batch one', 'username': 'u1'},
+        {'id': 'batch-two', 'title': 'Batch two', 'username': 'u2'},
+      ]);
+      await prepare(tester, core);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.tap(find.byKey(const Key('entry-0')));
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pumpAndSettle();
+      await click(tester, find.byKey(const Key('batch-recycle')));
+      expect(find.text('永久删除 2 个条目？'), findsOneWidget);
+      expect(core.mutations, 0);
+      await click(
+        tester,
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.widgetWithText(TextButton, '取消'),
+        ),
+      );
+      expect(core.mutations, 0);
+      await click(tester, find.byKey(const Key('batch-recycle')));
+      await click(tester, find.byKey(const Key('confirm-recycle')));
+      expect(core.lastMutation?['kind'], 'batch');
+      expect(core.batchOperations.length, 2);
+      expect(
+        core.batchOperations.every(
+          (operation) => operation['kind'] == 'delete_entry',
+        ),
+        isTrue,
+      );
+      expect(core.mutations, 1);
+      expect(core.saves, 1);
+      await finish(tester);
+    },
+  );
+
   testWidgets('native settings use a distinct action and name saves once', (
     tester,
   ) async {
@@ -78,6 +167,118 @@ void main() {
       'name': 'Synthetic renamed',
     });
     expect(find.byType(VaultSettingsDialog), findsNothing);
+    await finish(tester);
+  });
+
+  testWidgets('recycle policy saves once without changing history parameters', (
+    tester,
+  ) async {
+    final core = SettingsCore();
+    await prepare(tester, core);
+    await nativeSettings(tester);
+    await click(tester, find.byKey(const Key('vault-recycle-policy')));
+    await click(tester, find.text('停用').last);
+    expect(find.textContaining('已有回收站内容会保留'), findsOneWidget);
+    await click(tester, find.widgetWithText(FilledButton, '保存'));
+    expect(core.lastMutation, {
+      'kind': 'edit_metadata',
+      'revision': 0,
+      'recycle_bin_enabled': false,
+    });
+    expect(core.mutations, 1);
+    expect(core.saves, 1);
+    await finish(tester);
+  });
+
+  testWidgets('unset recycle policy remains absent on unrelated save', (
+    tester,
+  ) async {
+    final core = SettingsCore();
+    core.settings['recycle_bin_enabled'] = null;
+    await prepare(tester, core);
+    await nativeSettings(tester);
+    expect(find.text('库内未设置（按默认启用）'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const Key('vault-settings-name')),
+      'Synthetic policy preserved',
+    );
+    await click(tester, find.widgetWithText(FilledButton, '保存'));
+    expect(core.lastMutation!.containsKey('recycle_bin_enabled'), isFalse);
+    await finish(tester);
+  });
+
+  testWidgets(
+    'disabled recycle deletion explicitly confirms and retries only save',
+    (tester) async {
+      final core = SettingsCore()..failSave = true;
+      core.settings['recycle_bin_enabled'] = false;
+      await prepare(tester, core);
+      await tester.tap(find.byTooltip('移入回收站'));
+      await tester.pumpAndSettle();
+      expect(find.text('永久删除条目？'), findsOneWidget);
+      expect(find.textContaining('此密码库已停用回收站'), findsOneWidget);
+      await click(tester, find.text('取消'));
+      expect(core.mutations, 0);
+      await tester.tap(find.byTooltip('移入回收站'));
+      await tester.pumpAndSettle();
+      await click(tester, find.byKey(const Key('confirm-recycle')));
+      expect(core.lastMutation, {'kind': 'delete_entry', 'id': 'synthetic-id'});
+      expect(core.mutations, 1);
+      expect(core.saves, 1);
+      expect(find.text('保留修改并关闭'), findsOneWidget);
+      expect(find.text('重试保存'), findsOneWidget);
+      core.failSave = false;
+      await click(tester, find.byKey(const Key('confirm-recycle')));
+      expect(core.mutations, 1);
+      expect(core.saves, 2);
+      expect(core.dirty, isFalse);
+      await finish(tester);
+    },
+  );
+
+  testWidgets(
+    'recycle policy query fails closed and never assumes permanent delete',
+    (tester) async {
+      final core = SettingsCore();
+      core.settingsRead = Completer<Object?>();
+      await prepare(tester, core);
+      await tester.tap(find.byTooltip('移入回收站'));
+      await tester.pump();
+      core.settingsRead!.completeError(
+        PlatformException(code: 'storage', message: 'synthetic private error'),
+      );
+      await tester.pumpAndSettle();
+      expect(core.mutations, 0);
+      expect(core.saves, 0);
+      expect(find.byKey(const Key('confirm-recycle')), findsNothing);
+      expect(find.textContaining('synthetic private'), findsNothing);
+      await finish(tester);
+    },
+  );
+
+  testWidgets('lock retires a policy query before confirmation is shown', (
+    tester,
+  ) async {
+    final core = SettingsCore()..settingsRead = Completer<Object?>();
+    core.settings['recycle_bin_enabled'] = false;
+    await prepare(tester, core);
+    await tester.tap(find.byTooltip('移入回收站'));
+    await tester.pump();
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+          coreChannel.name,
+          const StandardMethodCodec().encodeMethodCall(
+            const MethodCall('locked'),
+          ),
+          (_) {},
+        );
+    await tester.pumpAndSettle();
+    core.settingsRead!.complete(core.settings);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('confirm-recycle')), findsNothing);
+    expect(core.mutations, 0);
+    expect(core.saves, 0);
+    expect(tester.takeException(), isNull);
     await finish(tester);
   });
 

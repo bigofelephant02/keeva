@@ -153,8 +153,12 @@ private func roundtrip(_ original: Data, _ mode: Int) throws {
     do { try restored.mutate(stale); throw Failed.invariant(#line) }
     catch let failure as NativeCoreFailure { try check(failure.status == KL_CONFLICT) }
     try check(restored.state().revision == 2 && Data(contentsOf: file) == original)
-    let metadata = Data(#"{"kind":"edit_metadata","revision":2,"name":"Synthetic settings 🌙","history_max_items":0,"history_max_size":-1,"confirm_history_pruning":true}"#.utf8)
+    let metadata = Data(#"{"kind":"edit_metadata","revision":2,"name":"Synthetic settings 🌙","history_max_items":0,"history_max_size":-1,"confirm_history_pruning":true,"recycle_bin_enabled":false}"#.utf8)
     try restored.mutate(metadata)
+    try check(restored.state().revision == 3 && Data(contentsOf: file) == original)
+    let trash = try JSONSerialization.data(withJSONObject: ["kind": "trash_entry", "id": id])
+    do { try restored.mutate(trash); throw Failed.invariant(#line) }
+    catch let failure as NativeCoreFailure { try check(failure.status == KL_INVALID_ARGUMENT) }
     try check(restored.state().revision == 3 && Data(contentsOf: file) == original)
     try restored.save()
     try check(restored.state().phase == 0 && restored.state().saved_revision == 3)

@@ -161,9 +161,13 @@ class CoreBridge {
     /// UTC day; high-risk operations force one protection point. Failure aborts
     /// the caller instead of silently skipping a requested backup.
     private func createBackup(bytes: Data, highRisk: Bool) throws {
-        guard preferences.backupEnabled else { return }
+        // The daily-backup preference must not bypass an explicitly requested
+        // high-risk protection point. Rust still enforces snapshot retention.
+        guard highRisk || preferences.backupEnabled else { return }
         guard let vault = backupVaultID() else { throw BackupFailure.failed }
-        let root = try backupRoot().path
+        let root: String
+        do { root = try backupRoot().path }
+        catch { throw BackupFailure.failed }
         let rootBytes = Array(root.utf8), vaultBytes = Array(vault.utf8)
         let limit = UInt32(preferences.backupLimit)
         let now = UInt64(Date().timeIntervalSince1970)
@@ -322,7 +326,7 @@ class CoreBridge {
 
     private func failure(_ error: Error) -> FlutterError {
         if error is BackupFailure {
-            return FlutterError(code: "backup", message: "无法创建自动备份，操作已取消。请检查磁盘空间后重试", details: nil)
+            return FlutterError(code: "backup", message: "无法创建安全备份，操作已取消。请检查备份位置的权限和磁盘空间后重试", details: nil)
         }
         if let error = error as? NativeFieldInputFailure {
             let message: String

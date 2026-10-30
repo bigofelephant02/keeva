@@ -9,7 +9,10 @@ pub(super) fn bin(database: &Database) -> Option<GroupId> {
         .filter(|id| *id != database.root().id() && database.group(*id).is_some())
 }
 fn under(database: &Database, mut id: GroupId, ancestor: GroupId) -> bool {
-    for _ in 0..=64 {
+    // Match the authenticated document's existing node envelope. Real KDBX
+    // trees may be deeper than 64; stop at the root instead of misclassifying
+    // deeper recycled descendants (or a recycle container's ancestors).
+    for _ in 0..100_000 {
         if id == ancestor {
             return true;
         }
@@ -83,7 +86,9 @@ pub(super) fn apply(
                         .unwrap_or(database.root().id())
                 }
                 M::DeleteEntry { .. } => {
-                    if !recycled || !database.delete_entry_permanently(id) {
+                    if (!recycled && database.meta.recyclebin_enabled != Some(false))
+                        || !database.delete_entry_permanently(id)
+                    {
                         return Err(CoreError::InvalidArgument);
                     }
                     return Ok(());
@@ -121,7 +126,12 @@ pub(super) fn apply(
                         .unwrap_or(database.root().id())
                 }
                 M::DeleteGroup { .. } => {
-                    if !recycled || !database.delete_group_permanently(id) {
+                    if bin(database).is_some_and(|b| under(database, b, id)) {
+                        return Err(CoreError::InvalidArgument);
+                    }
+                    if (!recycled && database.meta.recyclebin_enabled != Some(false))
+                        || !database.delete_group_permanently(id)
+                    {
                         return Err(CoreError::InvalidArgument);
                     }
                     return Ok(());
@@ -207,6 +217,99 @@ mod tests {
     }
     fn changed(document: &KdbxDocument, command: M<'_>) -> KdbxDocument {
         open(&structure::stage(document, command).unwrap().encrypted)
+    }
+    fn reopened_database(database: &Database) -> KdbxDocument {
+        let mut bytes = Vec::new();
+        database
+            .save(
+                &mut bytes,
+                DatabaseKey::new().with_password("synthetic recycle only"),
+            )
+            .unwrap();
+        open(&bytes)
+    }
+    fn chain(database: &mut Database, mut parent: GroupId, count: usize) -> (GroupId, GroupId) {
+        let mut first = None;
+        for _ in 0..count {
+            let mut owner = database.group_mut(parent).unwrap();
+            let mut child = owner.add_group();
+            child.name = "Synthetic deep recycle policy".into();
+            parent = child.id();
+            first.get_or_insert(parent);
+        }
+        (first.unwrap(), parent)
+    }
+    #[test]
+    fn deeply_nested_recycled_content_remains_recycled_and_restorable() {
+        let (original, _, _, entry) = fixture();
+        let mut document = changed(&original, M::TrashEntry { id: &entry });
+        let recycle = bin(&document.database).unwrap();
+        let (_, deep) = chain(&mut document.database, recycle, 84);
+        document
+            .database
+            .entry_mut(EntryId::from_uuid(entry.parse().unwrap()))
+            .unwrap()
+            .move_to(deep)
+            .unwrap();
+        let document = reopened_database(&document.database);
+        assert!(document.entry_location(&entry).unwrap().unwrap().recycled);
+        assert_eq!(document.search("", 0, 100).unwrap().0, 0);
+        assert!(structure::stage(&document, M::TrashEntry { id: &entry }).is_err());
+        let restored = changed(&document, M::RestoreEntry { id: &entry });
+        assert!(!restored.entry_location(&entry).unwrap().unwrap().recycled);
+        assert_eq!(
+            restored
+                .selected_entry(&entry)
+                .unwrap()
+                .attachments_named()
+                .count(),
+            1
+        );
+    }
+    #[test]
+    fn disabled_policy_protects_deep_recycle_ancestors_and_active_deep_restore_path() {
+        let (mut document, _, _, entry) = fixture();
+        let root = document.database.root().id();
+        let (first, deep) = chain(&mut document.database, root, 84);
+        document
+            .database
+            .entry_mut(EntryId::from_uuid(entry.parse().unwrap()))
+            .unwrap()
+            .move_to(deep)
+            .unwrap();
+        let document = reopened_database(&document.database);
+        assert!(!document.entry_location(&entry).unwrap().unwrap().recycled);
+        let mut trashed = changed(&document, M::TrashEntry { id: &entry });
+        assert!(trashed.entry_location(&entry).unwrap().unwrap().recycled);
+        let restored = changed(&trashed, M::RestoreEntry { id: &entry });
+        assert_eq!(
+            restored.entry_location(&entry).unwrap().unwrap().group,
+            deep.uuid().to_string()
+        );
+        assert!(!restored.entry_location(&entry).unwrap().unwrap().recycled);
+        // Place the existing recycle container below the same >80-level path.
+        let recycle = bin(&trashed.database).unwrap();
+        trashed
+            .database
+            .group_mut(recycle)
+            .unwrap()
+            .track_changes()
+            .move_to(deep)
+            .unwrap();
+        trashed.database.meta.recyclebin_enabled = Some(false);
+        let trashed = reopened_database(&trashed.database);
+        assert!(trashed.entry_location(&entry).unwrap().unwrap().recycled);
+        assert!(matches!(
+            structure::stage(
+                &trashed,
+                M::DeleteGroup {
+                    id: &first.uuid().to_string()
+                }
+            ),
+            Err(CoreError::InvalidArgument)
+        ));
+        assert_eq!(bin(&trashed.database), Some(recycle));
+        assert!(trashed.database.deleted_objects.is_empty());
     }
     #[test]
     fn trash_restore_retains_secret_history_attachment_and_hides_from_active_search() {
@@ -322,6 +425,46 @@ mod tests {
         assert_eq!(bin(&original.database), None);
         assert_eq!(original.database.num_attachments(), 1);
         assert!(original.database.deleted_objects.is_empty());
+    }
+    #[test]
+    fn explicit_permanent_delete_can_remove_active_content_only_when_recycle_disabled() {
+        let (mut original, parent, _, id) = fixture();
+        assert!(structure::stage(&original, M::DeleteEntry { id: &id }).is_err());
+        assert!(structure::stage(&original, M::DeleteGroup { id: &parent }).is_err());
+        original.database.meta.recyclebin_enabled = Some(false);
+        let deleted = changed(&original, M::DeleteEntry { id: &id });
+        assert!(deleted.selected_entry(&id).is_err());
+        assert_eq!(deleted.database.deleted_objects.len(), 1);
+        assert_eq!(deleted.database.num_attachments(), 0);
+        assert_eq!(deleted.database.meta.recyclebin_enabled, Some(false));
+        let deleted = changed(&original, M::DeleteGroup { id: &parent });
+        assert!(deleted.selected_entry(&id).is_err());
+        assert_eq!(deleted.database.iter_all_groups().count(), 1);
+        assert_eq!(deleted.database.deleted_objects.len(), 3);
+        assert_eq!(deleted.database.num_attachments(), 0);
+        assert!(original.selected_entry(&id).is_ok());
+    }
+    #[test]
+    fn disabled_policy_does_not_allow_deleting_an_ancestor_of_the_recycle_container() {
+        let (original, parent, _, entry) = fixture();
+        let mut document = changed(&original, M::TrashEntry { id: &entry });
+        let recycle = bin(&document.database).unwrap();
+        let parent_id = GroupId::from_uuid(parent.parse().unwrap());
+        document
+            .database
+            .group_mut(recycle)
+            .unwrap()
+            .track_changes()
+            .move_to(parent_id)
+            .unwrap();
+        document.database.meta.recyclebin_enabled = Some(false);
+        assert!(matches!(
+            structure::stage(&document, M::DeleteGroup { id: &parent }),
+            Err(CoreError::InvalidArgument)
+        ));
+        assert_eq!(bin(&document.database), Some(recycle));
+        assert!(document.selected_entry(&entry).is_ok());
+        assert!(document.database.deleted_objects.is_empty());
     }
     #[test]
     fn empty_bin_deletes_subtree_only_and_rejects_new_content_in_recycle() {

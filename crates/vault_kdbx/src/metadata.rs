@@ -309,7 +309,6 @@ mod tests {
         for mutation in [
             VaultMutation::TrashEntry { id: &id },
             VaultMutation::TrashGroup { id: &root },
-            VaultMutation::DeleteEntry { id: &id },
         ] {
             assert!(matches!(
                 original.stage_mutation(mutation),

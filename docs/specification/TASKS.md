@@ -277,6 +277,7 @@
 - [x] **F-03q** Flutter当前库设置限定切片：独立File菜单/统一Action入口、类型化真实读取、名称和历史双上限一次安全保存，原值/无限制/精确单位、确认/取消/授权取消/失败仅重试save/锁定撤销；保留现有凭据入口，回收站只展示。374项Flutter、analyze、Release及实际Sandbox合成库保存、高风险快照、KeePassXC全语义/附件比对和标题更新通过；完整设置/凭据一次保存/VoiceOver仍缺。见current-vault-settings-ui.md与vault-settings-ui-evidence.json。
 - [ ] **F-03r** 按用户确认的架构边界，将AppDelegate.swift的SwiftUI应用设置内容/表单/交互迁至Flutter，保留独立NSWindow与必要系统/存储适配；删除对应SettingsView/SettingsModel旧路径，验证保存/重开、主题、键盘/VoiceOver与跨窗口状态。既有B-04只证明原生窗口/密度切片，不代表此迁移已完成；归入F-03原范围，不增加37项总数。实现已迁移并删除SwiftUI内容，387项Flutter/Release与实际保存、冷启动、草稿保留、备份转交通过；提前初始化解决空AX树，最小原生520×440浅/深色、键盘滚入和冷启动尺寸补验通过；完整朗读及实际高对比/系统大文本验收仍缺，故保持未勾选。见architecture-boundaries.md、flutter-settings-window-evidence.json。
 - [x] **F-03s** 原生回收站策略Core：可选启用标记只改元数据/时间戳、不删除或新建内容；disabled拒绝trash且不静默启用，既有回收内容可恢复。99项local-write测试、KeePassXC开关与名称/历史共6项全语义/附件比对通过，完整Foundation按用户清理要求中断，未完成，后续另验收。尚未暴露产品开关/新写入口，禁用后的明确永久删除流程及GUI/Sandbox仍归F-03m，不改变37项总数。见recycle-policy-core-evidence.json。
+- [x] **F-03t** 回收站配置与删除/恢复一次安全保存；禁用时明确永久删除确认、失败重试不重复修改，深层容器保护。12场景/24快照独立客户端通过；Release20合成Sandbox验证开关、取消删除、高风险备份在每日备份关闭时仍创建及失败阻断。GUI未提交永久删除，完整F-03m保持开放。见recycle-policy-interop.md及recycle-product-gui-evidence.json。
 - [x] **F-04** 仅在平台能力与安全门槛满足时接入生物识别；不满足时如实说明条件性功能状态。V1 决策为**不启用**：缺少 Keychain/Secure Enclave 主密钥包装、锁定/降级/撤销与独立安全评审；设置仅显示设备能力与“未启用”说明，不调用 evaluatePolicy、不存生物识别密钥。证据：`biometric-decision.md`、`AppDelegate.swift`。
 - [ ] **F-04b** 解决规格 §3.3 与当前禁用决策的差距：设计并验证可选择开启的安全快速解锁，或由产品需求明确批准调整 V1 范围；不得仅凭“设备支持生物识别”就存储主密码或声称已启用。
 
