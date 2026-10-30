@@ -401,6 +401,8 @@ impl CoreHost {
                 phase: SavePhase::Dirty,
                 recovery: Some((id, blob.candidate())),
                 attempt: None,
+                #[cfg(feature = "local-write")]
+                history: Default::default(),
             },
         );
         state.changed()?;

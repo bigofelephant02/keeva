@@ -31,6 +31,8 @@ mod history;
 mod metadata;
 mod recycle;
 mod search_groups;
+#[cfg(feature = "local-write")]
+mod structural_undo;
 mod structure;
 mod work_budget;
 
@@ -453,6 +455,27 @@ impl VaultDocument for KdbxDocument {
         mutation: vault_domain::VaultMutation<'_>,
     ) -> Result<vault_application::StagedEdit, CoreError> {
         structure::stage(self, mutation)
+    }
+    #[cfg(feature = "local-write")]
+    fn stage_mutation_recorded(
+        &self,
+        mutation: vault_domain::VaultMutation<'_>,
+    ) -> Result<vault_application::StagedStructuralEdit, CoreError> {
+        structural_undo::stage_recorded(self, mutation)
+    }
+    #[cfg(feature = "local-write")]
+    fn stage_structural_inverse(
+        &self,
+        receipt: &vault_domain::structural_undo::StructuralReceipt,
+    ) -> Result<vault_application::StagedStructuralEdit, CoreError> {
+        structural_undo::stage_inverse(self, receipt)
+    }
+    #[cfg(feature = "local-write")]
+    fn structural_inverse_requires_snapshot(
+        &self,
+        receipt: &vault_domain::structural_undo::StructuralReceipt,
+    ) -> Result<bool, CoreError> {
+        structural_undo::requires_snapshot(self, receipt)
     }
     fn entry_location(&self, id: &str) -> Result<Option<vault_domain::EntryLocation>, CoreError> {
         let entry = self.selected_entry(id)?;

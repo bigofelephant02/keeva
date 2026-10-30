@@ -94,6 +94,8 @@ impl CoreHost {
                 phase,
                 recovery: None,
                 attempt: None,
+                #[cfg(feature = "local-write")]
+                history: Default::default(),
             },
         );
         state.changed()?;
@@ -205,6 +207,42 @@ impl CoreHost {
         state.changed()
     }
 
+    /// Idempotent acknowledgement of an already read-back verified commit.
+    /// No write/backup/attempt/history transition. True Uncertain/Dirty states
+    /// require their existing recovery/save lifecycle and cannot use this path.
+    #[cfg(feature = "local-write")]
+    pub fn save_confirm_clean(
+        &self,
+        token: SessionToken,
+        id: u64,
+        authority: u64,
+        expected_revision: u64,
+        observed: &EncryptedSnapshot,
+    ) -> Result<SaveStatus, CoreError> {
+        if observed.bytes.len() > MAX_SNAPSHOT_BYTES {
+            return Err(CoreError::ResourceLimit);
+        }
+        let actual = EncryptedIdentity::of(&observed.bytes);
+        let state = self.state()?;
+        let b = binding(&state, id, token)?;
+        if b.authority != authority {
+            return Err(CoreError::StaleEpoch);
+        }
+        if b.phase != SavePhase::Clean
+            || b.revision != expected_revision
+            || b.saved_revision != expected_revision
+            || b.base != actual
+            || b.attempt.is_some()
+        {
+            return Err(CoreError::Conflict);
+        }
+        let status = state.saves.status(id)?;
+        if b.history.state(status).pending {
+            return Err(CoreError::Conflict);
+        }
+        Ok(status)
+    }
+
     pub fn save_check_base(&self, id: u64, observed: &EncryptedSnapshot) -> Result<(), CoreError> {
         if observed.bytes.len() > MAX_SNAPSHOT_BYTES {
             return Err(CoreError::ResourceLimit);
@@ -290,6 +328,8 @@ impl CoreHost {
             return Err(CoreError::Conflict);
         }
         binding.authority = allocate_handle()?;
+        #[cfg(feature = "local-write")]
+        binding.history.clear();
         binding.source_epoch = source_epoch;
         binding.live = true;
         binding.version = observed.version;

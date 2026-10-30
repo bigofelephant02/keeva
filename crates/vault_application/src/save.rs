@@ -91,6 +91,8 @@ struct Binding {
     phase: SavePhase,
     recovery: Option<(RecoveryId, EncryptedIdentity)>,
     attempt: Option<u64>,
+    #[cfg(feature = "local-write")]
+    history: structural_history::HistoryLedger,
 }
 #[derive(Clone, Copy)]
 struct Attempt {
@@ -138,6 +140,8 @@ impl Ledger {
             .filter(|binding| binding.token.handle == handle)
         {
             binding.live = false;
+            #[cfg(feature = "local-write")]
+            binding.history.clear();
             if let Some(id) = binding.attempt {
                 if self
                     .attempts
@@ -351,3 +355,10 @@ pub use recovery::{
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(feature = "local-write")]
+mod structural_history;
+#[cfg(feature = "local-write")]
+use structural_history::{HistoryAdmission, HistoryCandidate};
+#[cfg(feature = "local-write")]
+pub use structural_history::{StructuralDirection, StructuralHistoryState};

@@ -130,6 +130,18 @@ pub(super) fn stage(
     document: &KdbxDocument,
     mutation: vault_domain::VaultMutation<'_>,
 ) -> Result<vault_application::StagedEdit, CoreError> {
+    let staged = stage_model(document, mutation)?;
+    let encrypted = session_codec::encode(&staged)?;
+    Ok(vault_application::StagedEdit {
+        document: Box::new(staged),
+        encrypted,
+    })
+}
+#[cfg(feature = "local-write")]
+pub(super) fn stage_model(
+    document: &KdbxDocument,
+    mutation: vault_domain::VaultMutation<'_>,
+) -> Result<KdbxDocument, CoreError> {
     use vault_domain::VaultMutation;
     if document.session_key.is_none() {
         return Err(CoreError::UnsupportedFormat);
@@ -684,32 +696,12 @@ pub(super) fn stage(
                         if recycle::is_recycled(&staged.database, parent) {
                             return Err(CoreError::InvalidArgument);
                         }
-                        let mut group = staged
-                            .database
-                            .group_mut(parent)
-                            .ok_or(CoreError::NotFound)?;
-                        let mut copy = group.add_entry();
-                        copy.fields = source.fields.clone();
-                        copy.autotype = source.autotype.clone();
-                        copy.tags = source.tags.clone();
-                        copy.custom_data = source.custom_data.clone();
-                        copy.foreground_color = source.foreground_color.clone();
-                        copy.background_color = source.background_color.clone();
-                        copy.override_url = source.override_url.clone();
-                        copy.quality_check = source.quality_check;
-                        copy.times.expiry = source.times.expiry;
-                        copy.times.expires = source.times.expires;
-                        match source.icon() {
-                            Some(keepass::db::Icon::BuiltIn(index)) => {
-                                copy.set_icon_builtin(*index)
-                            }
-                            Some(keepass::db::Icon::Custom(id)) => copy
-                                .set_icon_custom(*id)
-                                .map_err(|_| CoreError::InvalidDatabase)?,
-                            None => {}
-                        }
-                        for (name, attachment) in source.attachments_named() {
-                            copy.add_attachment(name, attachment.data.clone());
+                        if !staged.database.copy_current_entry_with_id(
+                            source.id(),
+                            parent,
+                            keepass::db::EntryId::new(),
+                        ) {
+                            return Err(CoreError::Conflict);
                         }
                     }
                     VaultMutation::MoveGroup { id, parent } => {
@@ -821,11 +813,7 @@ pub(super) fn stage(
         return Err(CoreError::Internal);
     }
     staged._resident.shrink(actual)?;
-    let encrypted = session_codec::encode(&staged)?;
-    Ok(vault_application::StagedEdit {
-        document: Box::new(staged),
-        encrypted,
-    })
+    Ok(staged)
 }
 #[cfg(feature = "local-write")]
 fn check_tags(tags: &[String]) -> Result<(), CoreError> {

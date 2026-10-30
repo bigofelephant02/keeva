@@ -1459,7 +1459,10 @@ fn normal_save_scope_publication_is_revoked_by_every_binding_lifecycle() {
             }
             "binding" => {
                 host.save_revoke(id).unwrap();
+                #[cfg(feature = "local-write")]
                 host.save_abandon(id).unwrap();
+                #[cfg(not(feature = "local-write"))]
+                host.save_detach(id).unwrap();
             }
             _ => unreachable!(),
         }

@@ -1,6 +1,7 @@
 //! Transport-independent errors and deliberately limited UI projections.
 #![forbid(unsafe_code)]
 
+pub mod structural_undo;
 pub mod totp;
 
 /// Maximum UTF-8 bytes in an interactive field-value response. Stored fields

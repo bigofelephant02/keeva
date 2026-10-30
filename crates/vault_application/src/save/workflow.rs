@@ -1,13 +1,24 @@
 use super::*;
 pub(super) struct EncodedCandidate {
-    encrypted: Vec<u8>,
+    pub(super) encrypted: Vec<u8>,
+    pub(super) replacement: Option<Box<dyn crate::VaultDocument>>,
+    #[cfg(feature = "local-write")]
+    pub(super) history: HistoryCandidate,
+}
+struct PreparedCandidate {
+    plan: SavePlan,
+    identity: EncryptedIdentity,
     replacement: Option<Box<dyn crate::VaultDocument>>,
+    #[cfg(feature = "local-write")]
+    history: HistoryCandidate,
 }
 impl EncodedCandidate {
     pub(super) fn plain(encrypted: Vec<u8>) -> Self {
         Self {
             encrypted,
             replacement: None,
+            #[cfg(feature = "local-write")]
+            history: HistoryCandidate::Preserve,
         }
     }
 }
@@ -61,6 +72,8 @@ impl CoreHost {
             .get_mut(&id)
             .ok_or(CoreError::InvalidHandle)?;
         binding.revision = revision;
+        #[cfg(feature = "local-write")]
+        binding.history.clear();
         binding.phase = SavePhase::Dirty;
         state.changed()
     }
@@ -145,6 +158,7 @@ impl CoreHost {
             Ok(EncodedCandidate {
                 encrypted: staged.encrypted,
                 replacement: Some(staged.document),
+                history: HistoryCandidate::Barrier,
             })
         })
     }
@@ -208,6 +222,7 @@ impl CoreHost {
                 Ok(EncodedCandidate {
                     encrypted: staged.encrypted,
                     replacement: Some(staged.document),
+                    history: HistoryCandidate::Barrier,
                 })
             },
         )
@@ -244,6 +259,7 @@ impl CoreHost {
                 Ok(EncodedCandidate {
                     encrypted: staged.encrypted,
                     replacement: Some(staged.document),
+                    history: HistoryCandidate::Barrier,
                 })
             },
         )
@@ -283,6 +299,7 @@ impl CoreHost {
                 Ok(EncodedCandidate {
                     encrypted: staged.encrypted,
                     replacement: Some(staged.document),
+                    history: HistoryCandidate::Barrier,
                 })
             },
         )
@@ -311,6 +328,7 @@ impl CoreHost {
                 Ok(EncodedCandidate {
                     encrypted: staged.encrypted,
                     replacement: Some(staged.document),
+                    history: HistoryCandidate::Barrier,
                 })
             },
         )
@@ -373,10 +391,16 @@ impl CoreHost {
             Some(RecoveryTarget { id: source, store }),
             expected,
             |model| {
-                let staged = model.stage_mutation(mutation)?;
+                let reservation = if HistoryCandidate::recordable(&mutation) {
+                    Some(structural_history::OwnedReceipt::reserve()?)
+                } else {
+                    None
+                };
+                let staged = model.stage_mutation_recorded(mutation)?;
                 Ok(EncodedCandidate {
-                    encrypted: staged.encrypted,
-                    replacement: Some(staged.document),
+                    encrypted: staged.edit.encrypted,
+                    replacement: Some(staged.edit.document),
+                    history: HistoryCandidate::forward(staged.receipt, reservation)?,
                 })
             },
         )
@@ -400,6 +424,63 @@ impl CoreHost {
         expected_revision: Option<u64>,
         encode: impl FnOnce(&dyn crate::VaultDocument) -> Result<EncodedCandidate, CoreError>,
     ) -> Result<SavePlan, CoreError> {
+        #[cfg(feature = "local-write")]
+        {
+            self.prepare_using_revision_history(
+                token,
+                id,
+                editing,
+                recovery,
+                expected_revision,
+                None,
+                encode,
+            )
+        }
+        #[cfg(not(feature = "local-write"))]
+        {
+            self.prepare_using_revision_inner(
+                token,
+                id,
+                editing,
+                recovery,
+                expected_revision,
+                encode,
+            )
+        }
+    }
+    #[cfg(feature = "local-write")]
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn prepare_using_revision_history(
+        &self,
+        token: SessionToken,
+        id: u64,
+        editing: bool,
+        recovery: Option<RecoveryTarget<'_>>,
+        expected_revision: Option<u64>,
+        history_admission: Option<HistoryAdmission>,
+        encode: impl FnOnce(&dyn crate::VaultDocument) -> Result<EncodedCandidate, CoreError>,
+    ) -> Result<SavePlan, CoreError> {
+        self.prepare_using_revision_inner(
+            token,
+            id,
+            editing,
+            recovery,
+            expected_revision,
+            history_admission,
+            encode,
+        )
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn prepare_using_revision_inner(
+        &self,
+        token: SessionToken,
+        id: u64,
+        editing: bool,
+        recovery: Option<RecoveryTarget<'_>>,
+        expected_revision: Option<u64>,
+        #[cfg(feature = "local-write")] history_admission: Option<HistoryAdmission>,
+        encode: impl FnOnce(&dyn crate::VaultDocument) -> Result<EncodedCandidate, CoreError>,
+    ) -> Result<SavePlan, CoreError> {
         let document = self.document(token)?;
         let (ticket, expected, reservation, original_phase, next_revision) = {
             let mut state = self.state()?;
@@ -407,6 +488,20 @@ impl CoreHost {
             let current = binding(&state, id, token)?;
             if expected_revision.is_some_and(|revision| revision != current.revision) {
                 return Err(CoreError::Conflict);
+            }
+            #[cfg(feature = "local-write")]
+            {
+                if editing && current.history.inverse_pending() {
+                    return Err(CoreError::Conflict);
+                }
+                if let Some(admission) = history_admission {
+                    if current.phase != SavePhase::Clean
+                        || current.revision != current.saved_revision
+                    {
+                        return Err(CoreError::Conflict);
+                    }
+                    current.history.admit(admission)?;
+                }
             }
             if current.phase != SavePhase::Dirty && !(editing && current.phase == SavePhase::Clean)
             {
@@ -492,7 +587,15 @@ impl CoreHost {
                 let EncodedCandidate {
                     encrypted: bytes,
                     replacement,
+                    #[cfg(feature = "local-write")]
+                    history,
                 } = candidate;
+                #[cfg(feature = "local-write")]
+                {
+                    let state = self.state()?;
+                    attempt(&state, ticket)?;
+                    binding(&state, id, token)?.history.can_accept(&history)?;
+                }
                 // Owning wrapper fixes destruction order on every error path.
                 let mut plan = SavePlan {
                     ticket,
@@ -537,13 +640,25 @@ impl CoreHost {
                             _ => CoreError::Internal,
                         })?;
                 }
-                Ok((plan, identity, replacement))
+                Ok(PreparedCandidate {
+                    plan,
+                    identity,
+                    replacement,
+                    #[cfg(feature = "local-write")]
+                    history,
+                })
             });
         drop(permit);
         let mut state = self.state()?;
         let record = attempt(&state, ticket)?;
-        let (mut plan, identity, replacement) = match encoded {
-            Ok(value) if value.1 != record.base => value,
+        let PreparedCandidate {
+            mut plan,
+            identity,
+            replacement,
+            #[cfg(feature = "local-write")]
+            history,
+        } = match encoded {
+            Ok(value) if value.identity != record.base => value,
             outcome => {
                 state.saves.attempts.remove(&ticket.attempt);
                 let binding = state
@@ -583,6 +698,14 @@ impl CoreHost {
             .ok_or(CoreError::StaleEpoch)?;
         record.ticket = plan.ticket;
         record.candidate = Some(identity);
+        #[cfg(feature = "local-write")]
+        state
+            .saves
+            .bindings
+            .get_mut(&id)
+            .ok_or(CoreError::InvalidHandle)?
+            .history
+            .accept(history, identity, plan.ticket.revision);
         state
             .saves
             .bindings
@@ -698,6 +821,8 @@ impl CoreHost {
                         binding.base = observed;
                         binding.version = version;
                         binding.saved_revision = ticket.revision;
+                        #[cfg(feature = "local-write")]
+                        binding.history.commit(observed, ticket.revision)?;
                         binding.attempt = None;
                         binding.source_epoch = source_epoch;
                         let session = state
@@ -813,6 +938,8 @@ impl CoreHost {
         };
         binding.source_epoch = updated_source;
         if model_live && resolution == SaveResolution::CandidatePresent {
+            #[cfg(feature = "local-write")]
+            binding.history.commit(identity, record.ticket.revision)?;
             binding.saved_revision = record.ticket.revision;
             let session = state
                 .sessions

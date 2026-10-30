@@ -47,7 +47,38 @@ pub struct StagedEdit {
     pub encrypted: Vec<u8>,
 }
 
+#[cfg(feature = "local-write")]
+pub struct StagedStructuralEdit {
+    pub edit: StagedEdit,
+    pub receipt: Option<vault_domain::structural_undo::StructuralReceipt>,
+}
+
 pub trait VaultDocument: Send {
+    #[cfg(feature = "local-write")]
+    fn stage_mutation_recorded(
+        &self,
+        mutation: vault_domain::VaultMutation<'_>,
+    ) -> Result<StagedStructuralEdit, CoreError> {
+        Ok(StagedStructuralEdit {
+            edit: self.stage_mutation(mutation)?,
+            receipt: None,
+        })
+    }
+    #[cfg(feature = "local-write")]
+    fn structural_inverse_requires_snapshot(
+        &self,
+        receipt: &vault_domain::structural_undo::StructuralReceipt,
+    ) -> Result<bool, CoreError> {
+        Ok(receipt.requires_snapshot())
+    }
+    #[cfg(feature = "local-write")]
+    fn stage_structural_inverse(
+        &self,
+        _receipt: &vault_domain::structural_undo::StructuralReceipt,
+    ) -> Result<StagedStructuralEdit, CoreError> {
+        Err(CoreError::UnsupportedFormat)
+    }
+
     fn vault_settings(&self) -> Result<vault_domain::VaultSettings, CoreError> {
         Err(CoreError::UnsupportedFormat)
     }

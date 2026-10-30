@@ -5,6 +5,17 @@
 
 
 
+## 2026-10-31：D-05a Rust逆向事务切片通过
+
+- Rust核心/适配器及vendor以有界receipt提供结构逆向命令，不保存整库或秘密载荷；每次逆向作为新事务，落盘确认才推进记录。组合计数边界拒绝测试及Core116/KDBX127/vendor24通过，严格默认/all-features Clippy和fmt通过。
+- Native/Flutter桥接、独立矩阵与实机属于随后集成验收；顶层D-05仍开放，固定 **27/37完成、10/37未完成**。
+
+## 2026-10-31：D-05逆向事务源码与独立矩阵（未关闭）
+
+- Flutter/Rust/薄Swift菜单已接入持久化结构撤销；19场景126份独立KeePass完整比较及重存通过，Canonical未放宽。Rust296、Flutter554/analyze与vendor23+fallback1已有通过日志。
+- 测试修复批量复制恢复位置、UUID别名重复准入；复查发现复合receipt计数可超过Domain上限，正在补接受前拒绝；严格检查另发现默认feature测试调用不可见save_abandon，待修。
+- Release实际原生菜单/焦点/逆向保存与正式更新尚缺，不能关D-05。详细范围见structural-undo-acceptance.md。固定 **27/37完成、10/37未完成**。
+
 ## 2026-10-31：正式应用更新至Release26
 
 - 正式24与隔离26均已正常退出，精确进程核对无运行后，验证26身份/严格签名及与实机receipt一致的主程序/Framework hash，覆盖~/Applications/Keeplune.app。旧24、隔离26及构建26注销移入废纸篓；失败25此前已退役且从未安装，库/密钥/数据容器保留。

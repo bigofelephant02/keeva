@@ -8,6 +8,8 @@ pub(crate) mod history;
 pub(crate) mod icon;
 pub(crate) mod meta;
 mod resource_charge;
+#[cfg(feature = "save_kdbx4")]
+mod structural;
 pub(crate) mod times;
 pub(crate) mod value;
 
