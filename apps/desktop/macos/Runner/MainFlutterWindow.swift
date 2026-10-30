@@ -25,6 +25,37 @@ class MainFlutterWindow: NSWindow, NSToolbarDelegate, NSToolbarItemValidation {
   private let standardContentSize = NSSize(width: 1120, height: 760)
   private let standardMinimumSize = NSSize(width: 700, height: 600)
   private var compactLayout: Bool?
+  private var presentationCover: NSView?
+  private var presentationGate = WindowPresentationGate()
+  private func preparePresentation(compact: Bool) -> [String: Any]? {
+    let previousID = presentationGate.id
+    guard let id = presentationGate.begin(compact: compact, currentCompact: compactLayout) else { return nil }
+    if id != previousID || presentationCover == nil {
+      presentationCover?.removeFromSuperview()
+      guard let content = contentViewController?.view else { return nil }
+      // Never freeze or retain a snapshot of unlocked vault contents.
+      let cover = NSView(frame: content.bounds)
+      cover.wantsLayer = true
+      cover.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
+      cover.autoresizingMask = [.width, .height]
+      content.addSubview(cover, positioned: .above, relativeTo: nil)
+      presentationCover = cover
+      applyWindowLayout(compact: compact)
+      content.layoutSubtreeIfNeeded()
+    }
+    guard let size = contentViewController?.view.bounds.size else { return nil }
+    return ["id": id, "compact": compact, "width": size.width, "height": size.height]
+  }
+  private func presentPreparedFrame(id: String, compact: Bool, width: Double, height: Double) -> Bool {
+    guard compact == compactLayout,
+          let size = contentViewController?.view.bounds.size,
+          presentationGate.accept(id: id, compact: compact,
+            rendered: CGSize(width: width, height: height), current: size) else { return false }
+    presentationCover?.removeFromSuperview()
+    presentationCover = nil
+    return true
+  }
+
   func applyWindowLayout(compact: Bool, initial: Bool = false) {
     guard compactLayout != compact || initial else { return }
     compactLayout = compact
@@ -165,7 +196,9 @@ class MainFlutterWindow: NSWindow, NSToolbarDelegate, NSToolbarItemValidation {
     searchInputs = searches
     flutterViewController.registrar(forPlugin: "KeepluneSearchInput").register(searches, withId: "dev.keeplune/search-input")
     core = CoreBridge(messenger: messenger, prepareWindow: { [weak self] compact in
-      self?.applyWindowLayout(compact: compact)
+      self?.preparePresentation(compact: compact)
+    }, presentWindow: { [weak self] id, compact, width, height in
+      self?.presentPreparedFrame(id: id, compact: compact, width: width, height: height) ?? false
     }, revokeInputs: { [weak inputs, weak searches] in
       inputs?.revokeAll(); searches?.revokeAll()
     })

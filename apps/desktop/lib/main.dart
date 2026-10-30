@@ -301,6 +301,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       ref.read(windowNavigationProvider.notifier);
   bool creatingVault = false;
   String? reportedInterfaceState;
+  Map<String, dynamic>? windowPresentation;
+  String? queuedWindowPresentation;
+  int windowPresentationRequest = 0;
   BuildContext? editorContext;
   final Set<Route<dynamic>> backupDialogs = {};
   List<EntryDraftField> workspaceFields = [];
@@ -660,6 +663,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       if (call.method == 'sourceChanging' && mounted) {
         if (call.arguments is String)
           sourceSelection = call.arguments as String;
+        unawaited(prepareWindow(compact: true));
         if (!creatingVault) dismissEditor();
         setState(() {
           clearView();
@@ -668,6 +672,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         return null;
       }
       if (call.method == 'sessionRevoked' && mounted && token != null) {
+        unawaited(prepareWindow(compact: true));
         dismissEditor();
         setState(() {
           clearView();
@@ -724,25 +729,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         return await mayLeave();
       }
       if (call.method == 'locked' && mounted) {
-        // Revoke Dart state synchronously; do not let host-state polling race
-        // the native lock while waiting for a window presentation reply.
-        unawaited(prepareWindow(compact: true));
-        final currentName = name, selection = sourceSelection;
-        final currentDisplayName = vaultName?.isNotEmpty == true
-            ? vaultName
-            : lockedVaultName;
-        final keepKeyfile = keyfile, keepUsePassword = usePassword;
-        dismissEditor();
-        setState(() {
-          sessionController.advance();
-          clearView();
-          name = currentName;
-          lockedVaultName = currentDisplayName;
-          sourceSelection = selection;
-          keyfile = keepKeyfile;
-          usePassword = keepUsePassword;
-          busy = false;
-        });
+        retireToAuthentication();
         unawaited(refreshLockedRecovery());
       }
     });
@@ -877,32 +864,26 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         handle: token?['handle'] as int,
         epoch: token?['epoch'] as int,
       );
-      if (!valid) {
-        dismissEditor();
-        setState(() {
-          sessionController.advance();
-          clearView();
-          name = null;
-          error = '密码库已锁定，请重新打开。';
-        });
-      }
+      if (!valid) retireToAuthentication();
     } catch (failure) {
       if (mounted && started == operation) {
-        dismissEditor();
-        setState(() {
-          sessionController.advance();
-          clearView();
-          name = null;
-          error =
-              failure is BridgeReadError &&
-                  const {
-                    BridgeReadError.invalidHandle,
-                    BridgeReadError.locked,
-                    BridgeReadError.staleEpoch,
-                  }.contains(failure)
-              ? '密码库已锁定，请重新打开。'
-              : '连接已中断，请重新打开密码库。';
-        });
+        if (failure is BridgeReadError &&
+            const {
+              BridgeReadError.invalidHandle,
+              BridgeReadError.locked,
+              BridgeReadError.staleEpoch,
+            }.contains(failure)) {
+          retireToAuthentication();
+        } else {
+          unawaited(prepareWindow(compact: true));
+          dismissEditor();
+          setState(() {
+            sessionController.advance();
+            clearView();
+            name = null;
+            error = '连接已中断，请重新打开密码库。';
+          });
+        }
       }
     } finally {
       syncing = false;
@@ -1693,11 +1674,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       await restoreNavigationLocation(started);
       await page(0, started: started);
     } on PlatformException catch (e) {
-      if (mounted && started == operation)
+      if (mounted && started == operation) {
+        unawaited(prepareWindow(compact: true));
         setState(() {
           sessionController.clearSession();
           failure(e);
         });
+      }
     } finally {
       if (mounted && started == operation)
         setState(() {
@@ -2854,17 +2837,69 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
 
   Future<void> prepareWindow({required bool compact}) async {
     if (defaultTargetPlatform != TargetPlatform.macOS) return;
+    final request = ++windowPresentationRequest, selection = sourceSelection;
     try {
-      await coreChannel.invokeMethod<bool>('prepareWindow', {
-        'selection': sourceSelection,
-        'compact': compact,
+      final prepared = await coreChannel.invokeMapMethod<String, dynamic>(
+        'prepareWindow',
+        {'selection': selection, 'compact': compact},
+      );
+      if (!mounted ||
+          request != windowPresentationRequest ||
+          selection != sourceSelection)
+        return;
+      setState(() {
+        windowPresentation = prepared;
+        queuedWindowPresentation = null;
       });
     } on PlatformException {
-      // A window presentation failure must not prevent revoking the session.
+      // Presentation must never delay revoking the session.
     }
   }
 
-  Future<void> lock() async {
+  void reportPreparedWindowFrame(BuildContext context) {
+    final prepared = windowPresentation;
+    if (prepared == null || prepared['compact'] != (token == null)) return;
+    final size = MediaQuery.sizeOf(context);
+    final id = prepared['id'];
+    if (id is! String || queuedWindowPresentation == id) return;
+    queuedWindowPresentation = id;
+    final compact = token == null, selection = sourceSelection;
+    // The first matching build may still follow the embedder's resize frame.
+    // Keep the native privacy cover through a subsequent rendered Flutter frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted ||
+            !identical(windowPresentation, prepared) ||
+            compact != (token == null) ||
+            selection != sourceSelection)
+          return;
+        unawaited(
+          coreChannel
+              .invokeMethod<bool>('presentWindow', {
+                'selection': selection,
+                'id': id,
+                'compact': compact,
+                'width': size.width,
+                'height': size.height,
+              })
+              .then((shown) {
+                if (mounted &&
+                    shown == true &&
+                    identical(windowPresentation, prepared)) {
+                  windowPresentation = null;
+                  queuedWindowPresentation = null;
+                } else if (mounted && identical(windowPresentation, prepared)) {
+                  setState(() => queuedWindowPresentation = null);
+                }
+              })
+              .catchError((Object _) => null),
+        );
+      });
+      WidgetsBinding.instance.scheduleFrame();
+    });
+  }
+
+  void retireToAuthentication() {
     final currentName = name, selection = sourceSelection;
     final currentDisplayName = vaultName?.isNotEmpty == true
         ? vaultName
@@ -2883,11 +2918,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       busy = false;
       error = null;
     });
+  }
+
+  Future<void> lock() async {
+    retireToAuthentication();
+    final started = operation;
     try {
       await coreChannel.invokeMethod<void>('lock');
       await refreshLockedRecovery();
     } on PlatformException catch (e) {
-      if (mounted) setState(() => failure(e));
+      if (mounted && started == operation) setState(() => failure(e));
     }
   }
 
@@ -5532,6 +5572,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         );
   @override
   Widget build(BuildContext context) {
+    reportPreparedWindowFrame(context);
     final navigation = ref.watch(windowNavigationProvider);
     ref.watch(windowSessionProvider);
     ref.watch(draftFormProvider);

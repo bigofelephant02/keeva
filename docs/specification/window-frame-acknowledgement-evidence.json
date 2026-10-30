@@ -1,0 +1,31 @@
+{
+  "synthetic_only": true,
+  "supersedes": "window-presentation-evidence.json preliminary timing assumptions",
+  "contract": {
+    "prepare": "native neutral cover; resize under cover; issue transition identity",
+    "present": "subsequent Flutter frame with matching logical viewport and matching transition identity",
+    "lock": "Dart state retires synchronously; host poll and native event share idempotent authentication retirement",
+    "secrets_snapshot_retained": false
+  },
+  "regressions": {
+    "host_poll_before_native_event": "failed before fix, passed after; authentication identity and retry preserved",
+    "native_gate": "old identity, wrong compact state, old viewport and resized viewport rejected; correct acknowledgement accepted once",
+    "flutter_retry": "rejected first frame acknowledgement retried in macOS fixture tests"
+  },
+  "validation": {
+    "flutter_full_suite": 348,
+    "analyze": "passed",
+    "swift6_strict_geometry_and_presentation_gate": "passed",
+    "release_signature_and_deployment": "passed",
+    "final_actual_unlock_lock_cycles": 3,
+    "rapid_unlock_then_lock_included": true,
+    "authentication_identity_and_secure_focus_preserved": true,
+    "fixture_ciphertext_unchanged": true,
+    "owned_validation_apps_retired": true
+  },
+  "limits": [
+    "CUA screenshots have observation delay (first unlock observation exceeded one second); they do not prove frame-by-frame smoothness.",
+    "Two Flutter frame callbacks plus native viewport gating do not constitute GPU presentation telemetry.",
+    "Full visual, VoiceOver, multiscreen, fullscreen and V1 release acceptance remain open."
+  ]
+}

@@ -5,6 +5,14 @@
 
 
 
+## 2026-10-30：目标帧确认与锁定页面竞争（B-06aq）
+
+- 用户明确反馈B-06ao切换体验仍不对。固定SDK的Flutter resize同步会先渲染旧页面的新尺寸，提前调用resize并不能证明视觉原子性。现在Native调整期间放置纯系统底色遮罩，不截取/保留主窗口秘密内容；Flutter目标状态经过后续frame后报告transition ID和实际逻辑viewport，Native gate核对当前ID/目标布局/实际尺寸才撤罩。错误尺寸回执允许后续帧重试；重复和过期回执不能撤掉新遮罩。
+- 中间版本实机再次复现锁定回欢迎页：Native resize等待Flutter时，hostState先看见锁定，旧synchronize分支清掉name。新增回归先失败，统一retireToAuthentication后通过；手动锁定、Native事件、已知锁定HostState共用同步撤销与库名保留。真实连接故障仍明确回到重新打开错误路径，不掩盖为普通锁定。Native先通知锁定，再准备几何；在途结果继续受operation保护。
+- Swift6 warnings-as-errors的既有window_geometry_smoke现同时验证回执身份、布局、旧尺寸、过程中改尺寸及单次接受，进入已有Foundation hook。Flutter348项/analyze/Release/严格签名/部署目标通过；最终合成Release三轮含快速连按保持认证库名与原生安全输入焦点，无错误欢迎页；ciphertext哈希不变，全部隔离包正常退出后注销并移入废纸篓。
+- CUA连续截图的首张解锁观察已有一秒以上延迟，不能用它声称逐帧无跳变；两个Flutter frame回调也不等于GPU呈现遥测。完整视觉/VoiceOver/多屏/全屏仍未验收。见window-frame-acknowledgement-evidence.json，旧window-presentation-evidence.json标记为初步状态观察。用户提出全部Flutter属于待确认架构方向，尚未改变已批准Native Window First基线。
+- 固定顶层 **28/37完成、9/37未完成**；只关闭B-06aq子任务，B-06继续开放。
+
 ## 2026-10-30：安装本轮UI修复的正式预览（G-03a更新）
 
 - 用户确认已关闭应用，并允许后续自行正常关闭；安装时仍明确检查~/Applications/Keeplune.app进程已停止。Release身份/严格深度签名验证后复制到同父唯一暂存目录，再次验证、将旧包注销移入废纸篓、重命名新正式包并重新注册。

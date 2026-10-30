@@ -3163,6 +3163,39 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+  testWidgets(
+    'host lock observed before native event retains authentication identity and allows retry',
+    (tester) async {
+      final core = SyntheticCore()
+        ..unlockVaultName = 'Synthetic readable vault';
+      await prepare(tester, core);
+      core.snapshotUnlocked = false;
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('unlock')), findsOneWidget);
+      expect(find.text('Synthetic readable vault'), findsOneWidget);
+      expect(find.text('密码库已锁定，请重新打开。'), findsNothing);
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(
+            coreChannel.name,
+            const StandardMethodCodec().encodeMethodCall(
+              const MethodCall('locked'),
+            ),
+            (_) {},
+          );
+      await tester.pumpAndSettle();
+      expect(find.text('Synthetic readable vault'), findsOneWidget);
+      core.snapshotUnlocked = true;
+      await tester.enterText(
+        find.byKey(const Key('password')),
+        'synthetic-only',
+      );
+      await tester.tap(find.byKey(const Key('unlock')));
+      await tester.pumpAndSettle();
+      expect(core.unlocks, 2);
+      expect(find.text('Synthetic title'), findsOneWidget);
+    },
+  );
   for (final failure in [
     'synthetic_host_locked',
     'synthetic_transport_failure',
@@ -3183,14 +3216,12 @@ void main() {
         expect(core.snapshotReads, reads + 1);
         expect(input.text, isEmpty);
         expect(find.byKey(const Key('workspace-save')), findsNothing);
-        expect(
-          find.text(
-            failure == 'synthetic_host_locked'
-                ? '密码库已锁定，请重新打开。'
-                : '连接已中断，请重新打开密码库。',
-          ),
-          findsOneWidget,
-        );
+        if (failure == 'synthetic_host_locked') {
+          expect(find.byKey(const Key('unlock')), findsOneWidget);
+          expect(find.text('密码库已锁定，请重新打开。'), findsNothing);
+        } else {
+          expect(find.text('连接已中断，请重新打开密码库。'), findsOneWidget);
+        }
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());
       },

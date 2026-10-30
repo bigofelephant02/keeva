@@ -14,6 +14,24 @@ import CoreGraphics
     let below = fittedWindowFrame(CGRect(x: -2000, y: -1000, width: 700, height: 600), in: external)
     precondition(below.origin == external.origin)
     precondition(external.contains(below))
-    print("PASS: expanded/restored frames fit usable display bounds")
+    var gate = WindowPresentationGate()
+    precondition(gate.begin(compact: true, currentCompact: true) == nil)
+    let unlock = gate.begin(compact: false, currentCompact: true)!
+    precondition(gate.begin(compact: false, currentCompact: false) == unlock)
+    let standard = CGSize(width: 1120, height: 760)
+    let compact = CGSize(width: 520, height: 620)
+    precondition(!gate.accept(id: unlock, compact: false, rendered: compact, current: standard))
+    precondition(gate.id == unlock)
+    let lock = gate.begin(compact: true, currentCompact: false)!
+    precondition(lock != unlock)
+    precondition(!gate.accept(id: unlock, compact: false, rendered: standard, current: standard))
+    precondition(!gate.accept(id: lock, compact: false, rendered: compact, current: compact))
+    precondition(!gate.accept(id: lock, compact: true, rendered: compact, current: CGSize(width: 600, height: 620)))
+    precondition(gate.id == lock)
+    precondition(gate.accept(id: lock, compact: true, rendered: compact, current: compact))
+    precondition(gate.id == nil)
+    precondition(!gate.accept(id: lock, compact: true, rendered: compact, current: compact))
+    precondition(gate.begin(compact: true, currentCompact: true) == nil)
+    print("PASS: display bounds and transition acknowledgement generation/viewport fencing")
   }
 }
