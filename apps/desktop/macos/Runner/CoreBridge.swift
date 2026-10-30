@@ -68,6 +68,7 @@ class CoreBridge {
     }
     private struct UnlockPayload { let token: KlSessionToken; let editable: Bool; let local: NativeLocalWriteBinding?; let vaultName: String? }
     private struct SavedPayload { let state: KlLocalState; let bookmark: Data? }
+    private struct MutationPayload { let state: KlLocalState; let refreshName: Bool; let name: String? }
     private struct WebsitePayload { let url: URL; let revision: UInt64 }
     private var generation: UInt64 = 0
     private var displayVaultName: String?
@@ -464,7 +465,7 @@ class CoreBridge {
         return String(decoding: bytes.prefix(length), as: UTF8.self)
     }
     private func unlockPayload(_ token: KlSessionToken, editable: Bool, local: NativeLocalWriteBinding?) -> UnlockPayload {
-        let encoded = try? json(capacity: 8192) { kl_session_vault_name(host, token, $0, $1, $2) }
+        let encoded = try? json(capacity: 32768) { kl_session_vault_name(host, token, $0, $1, $2) }
         let name = encoded.flatMap { try? JSONDecoder().decode(String?.self, from: Data($0.utf8)) } ?? nil
         return UnlockPayload(token: token, editable: editable, local: local, vaultName: name)
     }
@@ -1570,12 +1571,20 @@ class CoreBridge {
                 result(FlutterError(code: "authorization", message: "请先授权编辑此密码库", details: nil)); return
             }
             guard json.utf8.count <= 5 * 1024 * 1024 else { result(failure(NativeFieldInputFailure.valueTooLong)); return }
-            work(result) {
+            let token = KlSessionToken(handle: handle, epoch: epoch)
+            work(result, publish: { payload in
+                guard let mutation = payload as? MutationPayload else { throw FileAccessFailure.unavailable }
+                if mutation.refreshName { self.displayVaultName = mutation.name }
+                return self.editingState(mutation.state)
+            }) {
                 let input = Data(json.utf8)
                 try NativeFieldInputLimits.validateMutation(input)
                 if Self.isHighRiskMutation(input) { try self.createHighRiskBackup() }
                 try local.mutate(input)
-                return self.editingState(try local.state())
+                let object = try? JSONSerialization.jsonObject(with: input) as? [String: Any]
+                let refreshName = object?["kind"] as? String == "edit_metadata" && object?["name"] is String
+                let name = refreshName ? self.unlockPayload(token, editable: true, local: local).vaultName : nil
+                return MutationPayload(state: try local.state(), refreshName: refreshName, name: name)
             }
         case "save":
             guard let local, let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,

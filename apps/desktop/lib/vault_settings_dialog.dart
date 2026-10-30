@@ -1,0 +1,425 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+
+import 'bridge/vault_settings.dart';
+
+class VaultSettingsSaveResult {
+  const VaultSettingsSaveResult({
+    required this.saved,
+    required this.staged,
+    this.error,
+  });
+  final bool saved, staged;
+  final String? error;
+}
+
+enum VaultSettingsExit { close, credentials }
+
+enum _LimitMode { unchanged, limited, unlimited }
+
+/// Form state only. Rust validates and owns the metadata and saved revision.
+class VaultSettingsDialog extends StatefulWidget {
+  const VaultSettingsDialog({
+    super.key,
+    required this.snapshot,
+    required this.name,
+    required this.items,
+    required this.size,
+    required this.readOnly,
+    required this.unsaved,
+    required this.apply,
+  });
+  final VaultSettingsSnapshot snapshot;
+  final TextEditingController name, items, size;
+  final bool readOnly, unsaved;
+  final Future<VaultSettingsSaveResult> Function(Map<String, dynamic>) apply;
+
+  @override
+  State<VaultSettingsDialog> createState() => _VaultSettingsDialogState();
+}
+
+class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
+  late _LimitMode itemsMode, sizeMode;
+  int sizeUnit = 1;
+  bool working = false, staged = false, confirmed = false, discarding = false;
+  String? error;
+  Map<String, dynamic>? pending;
+  bool get current => mounted && (ModalRoute.of(context)?.isCurrent ?? false);
+  bool get editable =>
+      !widget.readOnly && !widget.unsaved && !working && !staged;
+
+  @override
+  void initState() {
+    super.initState();
+    itemsMode = mode(widget.snapshot.historyMaxItems);
+    sizeMode = mode(widget.snapshot.historyMaxSize);
+    final bytes = widget.snapshot.historyMaxSize;
+    if (bytes != null &&
+        bytes > BigInt.zero &&
+        bytes % BigInt.from(1048576) == BigInt.zero) {
+      sizeUnit = 1048576;
+      widget.size.text = (bytes ~/ BigInt.from(sizeUnit)).toString();
+    }
+  }
+
+  _LimitMode mode(BigInt? value) => value == null
+      ? _LimitMode.unchanged
+      : value == -BigInt.one
+      ? _LimitMode.unlimited
+      : _LimitMode.limited;
+
+  BigInt? limit(
+    _LimitMode mode,
+    TextEditingController controller,
+    int unit,
+    BigInt? original,
+  ) => switch (mode) {
+    _LimitMode.unchanged => original,
+    _LimitMode.unlimited => -BigInt.one,
+    _LimitMode.limited =>
+      BigInt.tryParse(controller.text.trim()) == null
+          ? null
+          : BigInt.parse(controller.text.trim()) * BigInt.from(unit),
+  };
+
+  bool get historyChanged =>
+      limit(itemsMode, widget.items, 1, widget.snapshot.historyMaxItems) !=
+          widget.snapshot.historyMaxItems ||
+      limit(sizeMode, widget.size, sizeUnit, widget.snapshot.historyMaxSize) !=
+          widget.snapshot.historyMaxSize;
+  bool get changed =>
+      widget.name.text != (widget.snapshot.name ?? '') ||
+      historyChanged ||
+      (itemsMode == _LimitMode.limited &&
+          BigInt.tryParse(widget.items.text.trim()) == null) ||
+      (sizeMode == _LimitMode.limited &&
+          BigInt.tryParse(widget.size.text.trim()) == null);
+
+  void changedInput() => setState(() {
+    confirmed = false;
+    discarding = false;
+    error = null;
+  });
+
+  Future<void> save() async {
+    if (working || widget.readOnly || widget.unsaved) return;
+    if (!staged) {
+      final name = widget.name.text;
+      final items = limit(
+        itemsMode,
+        widget.items,
+        1,
+        widget.snapshot.historyMaxItems,
+      );
+      final size = limit(
+        sizeMode,
+        widget.size,
+        sizeUnit,
+        widget.snapshot.historyMaxSize,
+      );
+      final maximum = BigInt.from(0x7fffffffffffffff);
+      if ((name != (widget.snapshot.name ?? '') &&
+              (name.trim().isEmpty ||
+                  utf8.encode(name).length > 4096 ||
+                  RegExp(r'[\x00-\x1f\x7f]').hasMatch(name))) ||
+          (itemsMode == _LimitMode.limited &&
+              (items == null || items < BigInt.zero || items > maximum)) ||
+          (sizeMode == _LimitMode.limited &&
+              (size == null || size < BigInt.zero || size > maximum))) {
+        setState(() => error = '请输入有效的库名称和非负整数上限；上限过大时请使用“不限”');
+        return;
+      }
+      if (historyChanged && !confirmed) {
+        setState(() => error = '请先确认历史版本可能被永久删除');
+        return;
+      }
+      if (!changed) return;
+      pending = {
+        'kind': 'edit_metadata',
+        'revision': widget.snapshot.revision,
+        if (name != (widget.snapshot.name ?? '')) 'name': name,
+        if (items != widget.snapshot.historyMaxItems)
+          'history_max_items': items!.toInt(),
+        if (size != widget.snapshot.historyMaxSize)
+          'history_max_size': size!.toInt(),
+        if (historyChanged) 'confirm_history_pruning': true,
+      };
+    }
+    setState(() {
+      working = true;
+      error = null;
+      discarding = false;
+    });
+    final result = await widget.apply(pending!);
+    if (!current) return;
+    if (result.saved) {
+      Navigator.pop(context, VaultSettingsExit.close);
+    } else {
+      setState(() {
+        working = false;
+        staged = result.staged;
+        error = result.error ?? '尚未保存，请重试';
+      });
+    }
+  }
+
+  Widget historyLimit({
+    required String label,
+    required String keyName,
+    required _LimitMode value,
+    required TextEditingController controller,
+    required ValueChanged<_LimitMode> onMode,
+    bool bytes = false,
+  }) => Padding(
+    padding: const EdgeInsets.only(top: 16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(label, style: Theme.of(context).textTheme.labelLarge),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            DropdownButton<_LimitMode>(
+              key: Key('$keyName-mode'),
+              value: value,
+              items: [
+                const DropdownMenuItem(
+                  value: _LimitMode.unchanged,
+                  child: Text('保留库内值'),
+                ),
+                const DropdownMenuItem(
+                  value: _LimitMode.limited,
+                  child: Text('限制为'),
+                ),
+                const DropdownMenuItem(
+                  value: _LimitMode.unlimited,
+                  child: Text('不限'),
+                ),
+              ],
+              onChanged: editable
+                  ? (mode) {
+                      onMode(mode!);
+                      changedInput();
+                    }
+                  : null,
+            ),
+            if (value == _LimitMode.limited) ...[
+              SizedBox(
+                width: 150,
+                child: Semantics(
+                  label: bytes ? '每个条目的历史累计大小' : '每个条目的历史版本上限',
+                  child: TextField(
+                    key: Key(keyName),
+                    controller: controller,
+                    enabled: editable,
+                    keyboardType: TextInputType.number,
+                    onChanged: (_) => changedInput(),
+                    decoration: InputDecoration(
+                      label: ExcludeSemantics(
+                        child: Text(bytes ? '历史大小' : '版本数量'),
+                      ),
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+              ),
+              if (bytes)
+                DropdownButton<int>(
+                  key: const Key('history-size-unit'),
+                  value: sizeUnit,
+                  items: const [
+                    DropdownMenuItem(value: 1, child: Text('字节')),
+                    DropdownMenuItem(value: 1024, child: Text('KiB')),
+                    DropdownMenuItem(value: 1048576, child: Text('MiB')),
+                  ],
+                  onChanged: editable
+                      ? (unit) {
+                          final raw = BigInt.tryParse(controller.text.trim());
+                          final bytes = raw == null
+                              ? null
+                              : raw * BigInt.from(sizeUnit);
+                          if (bytes == null ||
+                              bytes % BigInt.from(unit!) != BigInt.zero) {
+                            setState(() => error = '当前数值不能精确换算为该单位，请使用字节');
+                            return;
+                          }
+                          setState(() {
+                            sizeUnit = unit;
+                            controller.text = (bytes ~/ BigInt.from(unit))
+                                .toString();
+                            error = null;
+                          });
+                        }
+                      : null,
+                )
+              else
+                const Text('个 / 条目'),
+            ],
+          ],
+        ),
+      ],
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: !working && (!changed || staged),
+    onPopInvokedWithResult: (popped, _) {
+      if (!popped && !working) setState(() => discarding = true);
+    },
+    child: AlertDialog(
+      title: const Text('当前密码库设置'),
+      content: SizedBox(
+        width: 520,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (widget.readOnly)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 16),
+                  child: Text('当前密码库为只读，可查看设置。'),
+                ),
+              if (widget.unsaved)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 16),
+                  child: Text('请先保存密码库中的修改，再调整设置。'),
+                ),
+              Semantics(
+                label: '密码库名称',
+                child: TextField(
+                  key: const Key('vault-settings-name'),
+                  controller: widget.name,
+                  enabled: editable,
+                  onChanged: (_) => changedInput(),
+                  decoration: const InputDecoration(
+                    label: ExcludeSemantics(child: Text('密码库名称')),
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: editable && !changed
+                      ? () => Navigator.pop(
+                          context,
+                          VaultSettingsExit.credentials,
+                        )
+                      : null,
+                  child: const Text('修改主密码或密钥文件…'),
+                ),
+              ),
+              const Divider(),
+              Text('条目历史', style: Theme.of(context).textTheme.titleSmall),
+              const SizedBox(height: 4),
+              const Text('两个上限同时生效；超出任一上限时会清除最旧的历史版本。'),
+              historyLimit(
+                label: '每个条目的历史版本上限',
+                keyName: 'history-items',
+                value: itemsMode,
+                controller: widget.items,
+                onMode: (value) => itemsMode = value,
+              ),
+              historyLimit(
+                label: '每个条目的历史累计大小',
+                keyName: 'history-size',
+                value: sizeMode,
+                controller: widget.size,
+                onMode: (value) => sizeMode = value,
+                bytes: true,
+              ),
+              if (historyChanged && !widget.readOnly)
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  title: const Text('我了解更改上限可能永久删除历史版本'),
+                  subtitle: const Text('保存前会创建安全备份；历史修剪无法在此撤销。'),
+                  value: confirmed,
+                  onChanged: editable
+                      ? (value) => setState(() => confirmed = value == true)
+                      : null,
+                ),
+              const SizedBox(height: 16),
+              const Divider(),
+              Text(
+                '回收站：${switch (widget.snapshot.recycleBinEnabled) {
+                  true => '已启用',
+                  false => '已停用',
+                  null => '库内未设置',
+                }}',
+              ),
+              if (error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 16),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      error!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ),
+                ),
+              if (discarding)
+                const Padding(
+                  padding: EdgeInsets.only(top: 16),
+                  child: Text('放弃尚未保存的设置更改？'),
+                ),
+            ],
+          ),
+        ),
+      ),
+      actions: discarding
+          ? [
+              TextButton(
+                onPressed: () => setState(() => discarding = false),
+                child: const Text('继续编辑'),
+              ),
+              TextButton(
+                onPressed: () =>
+                    Navigator.of(context).pop(VaultSettingsExit.close),
+                child: const Text('放弃更改'),
+              ),
+            ]
+          : [
+              TextButton(
+                onPressed: working
+                    ? null
+                    : () {
+                        if (changed && !staged) {
+                          setState(() => discarding = true);
+                        } else {
+                          Navigator.pop(context, VaultSettingsExit.close);
+                        }
+                      },
+                child: Text(
+                  staged
+                      ? '保留修改并关闭'
+                      : changed
+                      ? '取消'
+                      : '关闭',
+                ),
+              ),
+              if (!widget.readOnly && !widget.unsaved)
+                FilledButton(
+                  onPressed: !working && (changed || staged) ? save : null,
+                  child: Text(
+                    working
+                        ? '正在保存…'
+                        : staged
+                        ? '重试保存'
+                        : '保存',
+                  ),
+                ),
+            ],
+    ),
+  );
+}

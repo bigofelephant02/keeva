@@ -172,6 +172,7 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
   @objc private func openRecentVault(_ sender: Any?) { vaultWindow?.requestAction("openRecentRequested") }
   @objc private func openVault(_ sender: Any?) { vaultWindow?.requestAction("openRequested") }
   @objc private func browseVaultBackups(_ sender: Any?) { vaultWindow?.requestAction("backupListRequested") }
+  @objc private func showVaultSettings(_ sender: Any?) { vaultWindow?.requestAction("vaultSettingsRequested") }
   @objc private func manualBackup(_ sender: Any?) { vaultWindow?.requestAction("manualBackupRequested") }
   @objc private func saveAsVault(_ sender: Any?) { vaultWindow?.requestAction("saveAsRequested") }
   @objc private func saveVault(_ sender: Any?) { vaultWindow?.requestAction("saveRequested") }
@@ -223,6 +224,7 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
     }
     guard vaultWindow?.canUseCommands == true else { return false }
     if menuItem.action == #selector(findVault(_:)) { return vaultWindow?.canSearch == true }
+    if menuItem.action == #selector(showVaultSettings(_:)) { return vaultWindow?.canSearch == true }
     if menuItem.action == #selector(newEntry(_:)) { return vaultWindow?.canCreateEntry == true }
     if menuItem.action == #selector(manualBackup(_:)) || menuItem.action == #selector(browseVaultBackups(_:)) {
       return vaultWindow?.canSearch == true && vaultWindow?.canUseCommands == true

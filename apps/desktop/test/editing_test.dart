@@ -357,6 +357,16 @@ class SyntheticCore {
         authorized = true;
         dirty = false;
         return {'name': 'created.kdbx', 'selection': expectedSource};
+      case 'syntheticVaultSettings':
+        return {
+          'epoch': 1,
+          'revision': historyRevision,
+          'name': unlockVaultName,
+          'history_max_items': 10,
+          'history_max_size': 6291456,
+          'recycle_bin_enabled': true,
+          'recycle_bin_group': 'synthetic-bin',
+        };
       case 'writeStatus':
         return jsonEncode({'epoch': 1});
       case 'editingState':
@@ -706,7 +716,9 @@ class SyntheticCore {
 Future<void> openCredentials(WidgetTester tester) async {
   await tester.tap(find.byTooltip('密码库操作'));
   await tester.pumpAndSettle();
-  await tester.tap(find.text('修改解锁凭据…'));
+  await tester.tap(find.text('当前密码库设置…'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('修改主密码或密钥文件…'));
   await tester.pumpAndSettle();
 }
 

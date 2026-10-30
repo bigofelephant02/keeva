@@ -13,6 +13,7 @@ enum AppCommand {
   manualBackup,
   backupList,
   settings,
+  vaultSettings,
   lock,
   toggleSidebar,
   editEntry,

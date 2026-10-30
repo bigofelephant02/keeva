@@ -5,6 +5,15 @@
 
 
 
+## 2026-10-30：Flutter当前库设置表单与实际保存（F-03q）
+
+- File→当前密码库设置经ActionRegistry打开独立于App Settings的Flutter表单，读取真实会话绑定FRB投影。名称、HistoryMaxItems、HistoryMaxSize保留原值/缺省/不限，字节与KiB/MiB仅精确换算；历史变更需确认不可逆修剪。已有dirty模型先要求保存；只读库仅查看。保存失败保留已接受候选并冻结表单，重试只save；锁定撤销读取/保存并清空控制器。现有凭据界面入口收进库设置，仍是旧暂存流程，尚未改为一次保存；回收站只显示状态，未放配置开关。
+- Flutter全套374项通过（新增12项设置交互，含原值大整数、明确确认、撤销确认、取消授权、保存失败不重复mutation、锁定在途清理、已有dirty只查看，以及700×600/深色/2倍文本），analyze通过；后续仅增加Semantics包装后12项再通过。Release17两次成功，最终包签名/部署目标通过。完整Foundation session11337已exit0；开始时工作区测试早于Native元数据增量，后续feature/Clippy/Swift已包含增量，不能视为新UI或所有源码同一冻结快照；本轮UI由Flutter/Release/实际运行覆盖。
+- 实际隔离Sandbox应用先检查旧4.0合成库只读设置，再打开KeePassXC生成的4.1合成库，改名称与HistoryMaxItems=0，未确认时拒绝；目录授权后一次保存完成。KeePassXC重开证实历史3→0、当前2条和附件保留，HistoryMaxSize不变；实际高风险快照密文哈希等于修剪前完整KDBX。比较沿用既有normalizer明确排除项，没有忽略未知自定义值。
+- 实机发现保存名称后原生标题缓存仍旧，修正为从Rust已接受模型读取、经generation有效发布后更新；最终Release实际再做名称单独保存，标题即时变为预期，既有历史0及字节上限保持。最终源与目标全语义比较、独立附件导出及最初4.0fixture密文未改通过。截图target/vault-settings-ui-saved.jpg，证据vault-settings-ui-evidence.json。
+- 新建的helper采用唯一ID/路径；为复验曾正常退出后替换同路径同ID构建，前一包注销移入废纸篓。最终helper已正常退出，包清理/正式安装在交付记录另记。正式应用尚未更新。Cua期间焦点/应用状态变化曾导致输入未提交，激活窗口并按新AX状态后完成；不把这些中间尝试当作保存成功证据。
+- VoiceOver、实际最小窗口/深色、高风险备份失败/取消授权的端到端故障、回收站配置、凭据一次保存及SwiftUI App Settings迁移仍缺。已保存恢复记录提示仍需单独修复。本项仅关闭F-03q，固定顶层 **28/37完成、9/37未完成**，F-03保持开放。
+
 ## 2026-10-30：用户确认Flutter / Rust / Swift职责边界
 
 - 用户明确确认：Flutter承担全部内容界面/表单/导航/交互；Rust承担密码库业务状态、校验、修改、保存与恢复规则，经类型化接口提供；Swift仅保留必须依赖macOS的窗口与系统能力。AGENTS、SPEC §13.3/13.4、HANDOFF和architecture-boundaries.md已同步，后续Agent须遵循。

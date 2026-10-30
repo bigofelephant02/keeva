@@ -25,6 +25,8 @@ import 'history_dialog.dart';
 import 'attachments_dialog.dart';
 import 'credentials_dialog.dart';
 import 'preferences_dialog.dart';
+import 'vault_settings_dialog.dart';
+import 'bridge/vault_settings.dart';
 import 'help_dialog.dart';
 import 'recovery_picker.dart';
 import 'recent_vault_picker.dart';
@@ -519,6 +521,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                     (!busy && !editing && !leaving)),
             execute: showPreferences,
           ),
+          AppCommand.vaultSettings: CommandBinding(
+            enabled: () =>
+                mounted && token != null && !busy && !editing && !leaving,
+            execute: showVaultSettings,
+          ),
           AppCommand.lock: CommandBinding(
             enabled: () => mounted,
             execute: lock,
@@ -710,6 +717,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         'newRequested' => AppCommand.newVault,
         'saveAsRequested' => AppCommand.saveAs,
         'settingsRequested' => AppCommand.settings,
+        'vaultSettingsRequested' => AppCommand.vaultSettings,
         'toggleSidebarRequested' => AppCommand.toggleSidebar,
         _ => null,
       };
@@ -4792,6 +4800,152 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
+  Future<void> showVaultSettings() async {
+    final current = token, started = operation;
+    final session = BridgeUnlockState.parse(current);
+    if (session == null || busy || editing || leaving) return;
+    bool valid() => mounted && operation == started && token == current;
+    setState(() => editing = true);
+    bool staged = false, conflict = false;
+    VaultSettingsExit? exit;
+    TextEditingController? nameController, itemsController, sizeController;
+    try {
+      await refreshEditingState();
+      if (!valid()) return;
+      final snapshot = await readVaultSettings(session);
+      if (!valid() || !snapshot.matches(BridgeUnlockState.parse(token)!))
+        return;
+      nameController = TextEditingController(text: snapshot.name ?? '');
+      itemsController = TextEditingController(
+        text: snapshot.historyMaxItems?.toString() ?? '',
+      );
+      sizeController = TextEditingController(
+        text: snapshot.historyMaxSize?.toString() ?? '',
+      );
+      structureControllers = [nameController, itemsController, sizeController];
+      final route = DialogRoute<VaultSettingsExit>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialog) {
+          editorContext = dialog;
+          return VaultSettingsDialog(
+            snapshot: snapshot,
+            name: nameController!,
+            items: itemsController!,
+            size: sizeController!,
+            readOnly: !session.editable,
+            unsaved: dirty,
+            apply: (mutation) async {
+              if (!valid() || !dialog.mounted)
+                return VaultSettingsSaveResult(saved: false, staged: staged);
+              try {
+                if (!authorized) {
+                  final granted = await coreChannel.invokeMethod<bool>(
+                    'authorizeEditing',
+                    current,
+                  );
+                  if (!valid() || !dialog.mounted)
+                    return VaultSettingsSaveResult(
+                      saved: false,
+                      staged: staged,
+                    );
+                  if (granted != true)
+                    return VaultSettingsSaveResult(
+                      saved: false,
+                      staged: staged,
+                      error: '尚未授权保存，设置更改已保留',
+                    );
+                  await refreshEditingState();
+                }
+                if (!valid() || !dialog.mounted)
+                  return VaultSettingsSaveResult(saved: false, staged: staged);
+                final result = await const MutationSaveCoordinator().run(
+                  staged: staged,
+                  method: 'mutate',
+                  arguments: {'mutation': jsonEncode(mutation)},
+                  isCurrent: () => valid() && dialog.mounted,
+                  invoke: (method, arguments) =>
+                      coreChannel.invokeMapMethod<String, dynamic>(method, {
+                        ...current!,
+                        ...arguments,
+                      }),
+                  onStaged: (candidateDirty) {
+                    staged = true;
+                    setState(() {
+                      dirty = candidateDirty;
+                      if (mutation['name'] is String)
+                        vaultName = mutation['name'] as String;
+                    });
+                  },
+                );
+                if (!valid() || !dialog.mounted)
+                  return VaultSettingsSaveResult(saved: false, staged: staged);
+                if (result == MutationSaveResult.saved) {
+                  setState(() => dirty = false);
+                  return const VaultSettingsSaveResult(
+                    saved: true,
+                    staged: true,
+                  );
+                }
+                return VaultSettingsSaveResult(
+                  saved: false,
+                  staged: staged,
+                  error: staged ? '修改已保留，尚未写入密码库，请重试保存' : '尚未确认修改，请重试',
+                );
+              } on PlatformException catch (e) {
+                if (valid() &&
+                    dialog.mounted &&
+                    staged &&
+                    e.code == 'core_10') {
+                  conflict = true;
+                  Navigator.pop(dialog);
+                }
+                return VaultSettingsSaveResult(
+                  saved: false,
+                  staged: staged,
+                  error: e.message ?? '无法保存设置，请重试',
+                );
+              } catch (_) {
+                return VaultSettingsSaveResult(
+                  saved: false,
+                  staged: staged,
+                  error: '无法保存设置，请重新打开密码库后重试',
+                );
+              }
+            },
+          );
+        },
+      );
+      exit = await Navigator.of(context).push(route);
+      await route.completed;
+      if (valid() && staged) {
+        await loadGroups();
+        if (valid()) await page(offset);
+      }
+    } on PlatformException catch (e) {
+      if (valid()) setState(() => failure(e));
+    } finally {
+      editorContext = null;
+      structureControllers = [];
+      for (final controller in [
+        nameController,
+        itemsController,
+        sizeController,
+      ]) {
+        controller?.clear();
+        controller?.dispose();
+      }
+      if (mounted) {
+        setState(() => editing = false);
+      } else {
+        editing = false;
+      }
+    }
+    if (valid() && conflict) await resolveSaveConflict(started);
+    if (valid() && exit == VaultSettingsExit.credentials)
+      await changeCredentials();
+  }
+
   Future<void> changeCredentials() async {
     final current = token, started = operation;
     if (current == null ||
@@ -5608,8 +5762,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                               unawaited(authorize());
                             case 'save-as':
                               unawaited(commands.invoke(AppCommand.saveAs));
-                            case 'credentials':
-                              unawaited(changeCredentials());
+                            case 'vault-settings':
+                              unawaited(
+                                commands.invoke(AppCommand.vaultSettings),
+                              );
                             case 'lock':
                               unawaited(commands.invoke(AppCommand.lock));
                           }
@@ -5647,9 +5803,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                               child: const Text('另存为…'),
                             ),
                             PopupMenuItem(
-                              value: 'credentials',
+                              value: 'vault-settings',
                               enabled: !busy && !editing && !leaving,
-                              child: const Text('修改解锁凭据…'),
+                              child: const Text('当前密码库设置…'),
                             ),
                           ],
                           if (name != null || unlocked || busy)
@@ -5694,8 +5850,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                           onSelected: (value) {
                             if (value == 'save-as')
                               unawaited(commands.invoke(AppCommand.saveAs));
-                            if (value == 'credentials')
-                              unawaited(changeCredentials());
+                            if (value == 'vault-settings')
+                              unawaited(
+                                commands.invoke(AppCommand.vaultSettings),
+                              );
                           },
                           itemBuilder: (_) => [
                             const PopupMenuItem(
@@ -5703,8 +5861,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                               child: Text('另存为…'),
                             ),
                             const PopupMenuItem(
-                              value: 'credentials',
-                              child: Text('修改解锁凭据…'),
+                              value: 'vault-settings',
+                              child: Text('当前密码库设置…'),
                             ),
                           ],
                         ),
