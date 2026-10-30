@@ -229,6 +229,8 @@ pub struct VaultMetadataEdit<'a> {
     pub name: Option<&'a str>,
     pub history_max_items: Option<i64>,
     pub history_max_size: Option<i64>,
+    /// Changes only the native policy flag; never deletes or creates a group.
+    pub recycle_bin_enabled: Option<bool>,
     pub confirm_history_pruning: bool,
 }
 

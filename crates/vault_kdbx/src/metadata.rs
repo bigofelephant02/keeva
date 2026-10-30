@@ -24,7 +24,11 @@ pub(super) fn settings(document: &KdbxDocument) -> Result<VaultSettings, CoreErr
 
 #[cfg(feature = "local-write")]
 pub(super) fn validate(edit: &VaultMetadataEdit<'_>) -> Result<(), CoreError> {
-    if edit.name.is_none() && edit.history_max_items.is_none() && edit.history_max_size.is_none() {
+    if edit.name.is_none()
+        && edit.history_max_items.is_none()
+        && edit.history_max_size.is_none()
+        && edit.recycle_bin_enabled.is_none()
+    {
         return Err(CoreError::InvalidArgument);
     }
     if edit.name.is_some_and(|name| {
@@ -86,6 +90,13 @@ pub(super) fn apply(database: &mut Database, edit: VaultMetadataEdit<'_>) -> Res
         let value = isize::try_from(value).map_err(|_| CoreError::InvalidArgument)?;
         changed |= database.meta.history_max_size != Some(value);
         database.meta.history_max_size = Some(value);
+    }
+    if let Some(enabled) = edit.recycle_bin_enabled
+        && database.meta.recyclebin_enabled != Some(enabled)
+    {
+        database.meta.recyclebin_enabled = Some(enabled);
+        database.meta.recyclebin_changed = Some(now);
+        changed = true;
     }
     if changed {
         database.meta.settings_changed = Some(now);
@@ -191,6 +202,137 @@ mod tests {
                 assert_eq!(reopened.history_page(&id, 0, 100).unwrap().0, 3);
             }
         }
+    }
+    #[test]
+    fn recycle_policy_roundtrip_preserves_group_contents_history_and_attachments() {
+        let original = open(&fixture(false));
+        let enabled = open(
+            &stage(
+                &original,
+                VaultMetadataEdit {
+                    recycle_bin_enabled: Some(true),
+                    ..Default::default()
+                },
+            )
+            .encrypted,
+        );
+        // Enabling is a metadata edit, not an implicit group creation.
+        assert_eq!(
+            enabled.database.iter_all_groups().count(),
+            original.database.iter_all_groups().count()
+        );
+        assert_eq!(enabled.vault_settings().unwrap().recycle_bin_group, None);
+        let id = original.order[0].uuid().to_string();
+        let trashed = open(
+            &enabled
+                .stage_mutation(VaultMutation::TrashEntry { id: &id })
+                .unwrap()
+                .encrypted,
+        );
+        let before = trashed.vault_settings().unwrap();
+        let disabled = open(
+            &stage(
+                &trashed,
+                VaultMetadataEdit {
+                    recycle_bin_enabled: Some(false),
+                    ..Default::default()
+                },
+            )
+            .encrypted,
+        );
+        let after = disabled.vault_settings().unwrap();
+        assert_eq!(after.recycle_bin_enabled, Some(false));
+        assert_eq!(after.recycle_bin_group, before.recycle_bin_group);
+        assert_eq!(after.history_max_items, before.history_max_items);
+        assert_eq!(after.history_max_size, before.history_max_size);
+        assert_eq!(after.name, before.name);
+        assert_eq!(
+            disabled.database.iter_all_groups().count(),
+            trashed.database.iter_all_groups().count()
+        );
+        assert_eq!(
+            disabled.database.deleted_objects.len(),
+            trashed.database.deleted_objects.len()
+        );
+        assert!(disabled.entry_location(&id).unwrap().unwrap().recycled);
+        assert!(disabled.database.meta.recyclebin_changed.is_some());
+        for id in &original.order {
+            let id = id.uuid().to_string();
+            assert!(
+                disabled.selected_entry(&id).unwrap().fields
+                    == trashed.selected_entry(&id).unwrap().fields
+            );
+            assert_eq!(disabled.history_page(&id, 0, 100).unwrap().0, 3);
+            assert_eq!(
+                disabled.attachment_bytes(&id, "current.bin").unwrap(),
+                trashed.attachment_bytes(&id, "current.bin").unwrap()
+            );
+        }
+        // Existing recycled data remains restorable even when new trash is disabled.
+        let restored = open(
+            &disabled
+                .stage_mutation(VaultMutation::RestoreEntry { id: &id })
+                .unwrap()
+                .encrypted,
+        );
+        assert!(!restored.entry_location(&id).unwrap().unwrap().recycled);
+        assert_eq!(
+            restored.vault_settings().unwrap().recycle_bin_enabled,
+            Some(false)
+        );
+        assert_eq!(
+            original.vault_settings().unwrap().recycle_bin_enabled,
+            Some(false)
+        );
+        let reenabled = open(
+            &stage(
+                &disabled,
+                VaultMetadataEdit {
+                    recycle_bin_enabled: Some(true),
+                    ..Default::default()
+                },
+            )
+            .encrypted,
+        );
+        assert_eq!(
+            reenabled.vault_settings().unwrap().recycle_bin_group,
+            before.recycle_bin_group
+        );
+        assert!(reenabled.entry_location(&id).unwrap().unwrap().recycled);
+    }
+
+    #[test]
+    fn disabled_recycle_policy_rejects_trash_without_creating_bin_or_partial_batch() {
+        let original = open(&fixture(false));
+        let id = original.order[0].uuid().to_string();
+        let root = original.database.root().id().uuid().to_string();
+        for mutation in [
+            VaultMutation::TrashEntry { id: &id },
+            VaultMutation::TrashGroup { id: &root },
+            VaultMutation::DeleteEntry { id: &id },
+        ] {
+            assert!(matches!(
+                original.stage_mutation(mutation),
+                Err(CoreError::InvalidArgument)
+            ));
+        }
+        let operations = [
+            VaultMutation::AddTags {
+                id: &id,
+                tags: &["synthetic rejected".to_owned()],
+            },
+            VaultMutation::TrashEntry { id: &id },
+        ];
+        assert!(matches!(
+            original.stage_mutation(VaultMutation::Batch {
+                operations: &operations
+            }),
+            Err(CoreError::InvalidArgument)
+        ));
+        assert!(original.selected_entry(&id).unwrap().tags.is_empty());
+        assert_eq!(original.database.iter_all_groups().count(), 1);
+        assert_eq!(original.vault_settings().unwrap().recycle_bin_group, None);
+        assert!(original.selected_entry(&id).is_ok());
     }
     #[test]
     fn count_limit_prunes_every_entry_only_in_private_confirmed_candidate() {
@@ -342,6 +484,7 @@ mod tests {
         let mutation = VaultMutation::EditMetadata {
             edit: VaultMetadataEdit {
                 name: Some("Synthetic changed"),
+                recycle_bin_enabled: Some(true),
                 ..Default::default()
             },
             revision: 0,
@@ -353,6 +496,7 @@ mod tests {
                 VaultMutation::EditMetadata {
                     edit: VaultMetadataEdit {
                         name: Some("Synthetic pruned"),
+                        recycle_bin_enabled: Some(true),
                         history_max_items: Some(0),
                         confirm_history_pruning: true,
                         ..Default::default()
@@ -369,6 +513,13 @@ mod tests {
             Some("Synthetic original")
         );
         assert_eq!(host.save_status(binding).unwrap().phase, SavePhase::Clean);
+        assert_eq!(
+            host.vault_settings(token)
+                .unwrap()
+                .settings
+                .recycle_bin_enabled,
+            Some(false)
+        );
         for entry in host.page(token, 0, 100).unwrap().entries {
             assert_eq!(
                 host.history_page(token, &entry.id, 0, 100).unwrap().total,
@@ -392,6 +543,13 @@ mod tests {
             )
             .unwrap();
         assert_eq!(host.vault_settings(token).unwrap().revision, 1);
+        assert_eq!(
+            host.vault_settings(token)
+                .unwrap()
+                .settings
+                .recycle_bin_enabled,
+            Some(true)
+        );
         assert_eq!(
             open(candidate.encrypted()).vault_name(),
             Some("Synthetic changed")
@@ -447,6 +605,7 @@ mod tests {
                     VaultMutation::EditMetadata {
                         edit: VaultMetadataEdit {
                             name: Some("Synthetic never published"),
+                            recycle_bin_enabled: Some(true),
                             ..Default::default()
                         },
                         revision: 0,

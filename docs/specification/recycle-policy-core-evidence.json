@@ -1,0 +1,85 @@
+{
+  "scope": "F-03m recycle policy Core implementation; product configuration flow remains open",
+  "synthetic_only": true,
+  "rust_local_write_tests": 99,
+  "fmt_check": "passed",
+  "independent_client": {
+    "synthetic_only": true,
+    "client": "KeePassXC",
+    "cases": [
+      {
+        "case": "name",
+        "independent_reopen": true,
+        "full_semantic_comparison": true,
+        "source_unchanged": true,
+        "source_sha256": "2cb5da980f16b0cd4d19200f34320142d2e0ba25f27b8e69101293409efc768f"
+      },
+      {
+        "case": "count",
+        "independent_reopen": true,
+        "full_semantic_comparison": true,
+        "source_unchanged": true,
+        "source_sha256": "2cb5da980f16b0cd4d19200f34320142d2e0ba25f27b8e69101293409efc768f"
+      },
+      {
+        "case": "size",
+        "independent_reopen": true,
+        "full_semantic_comparison": true,
+        "source_unchanged": true,
+        "source_sha256": "2cb5da980f16b0cd4d19200f34320142d2e0ba25f27b8e69101293409efc768f"
+      },
+      {
+        "case": "unlimited",
+        "independent_reopen": true,
+        "full_semantic_comparison": true,
+        "source_unchanged": true,
+        "source_sha256": "2cb5da980f16b0cd4d19200f34320142d2e0ba25f27b8e69101293409efc768f"
+      },
+      {
+        "case": "recycle-enable",
+        "independent_reopen": true,
+        "full_semantic_comparison": true,
+        "source_unchanged": true,
+        "source_sha256": "2cb5da980f16b0cd4d19200f34320142d2e0ba25f27b8e69101293409efc768f"
+      },
+      {
+        "case": "recycle-disable",
+        "independent_reopen": true,
+        "full_semantic_comparison": true,
+        "source_unchanged": true,
+        "source_sha256": "1e37cad03f870c43c212627ff0756cd02146967d2f06c0626657be35ccb5bc4e"
+      }
+    ]
+  },
+  "contracts": [
+    "None leaves native flag unchanged",
+    "enable/disable changes only native flag and timestamps",
+    "no group creation/deletion/content movement from settings toggle",
+    "existing bin UUID, entries, history, attachments and tombstones preserved",
+    "disabled trash rejects single entry/group and an entire batch; never silently reenables or permanently deletes",
+    "restore from existing disabled bin remains supported",
+    "failed recovery persistence and stale revision do not publish metadata",
+    "lock/shutdown revoke in-flight metadata publication"
+  ],
+  "first_test_attempt": "compile error in new test tag input (&str instead of String); corrected; complete 99-test local-write suite passed",
+  "foundation": {
+    "status": "running",
+    "exec_session": 28399,
+    "controller_pid": 29208,
+    "log": "target/recycle-policy-foundation.log",
+    "note": "Current source core is frozen; final result must be checked from authoritative process/session before claiming full pass. Initial fmt preceded final test edits; explicit current fmt check subsequently passed."
+  },
+  "native_abi": "unchanged; old Native metadata transport explicitly supplies None for new internal field",
+  "product_remaining": [
+    "typed write/platform capability integration",
+    "Flutter current-vault recycle configuration",
+    "clear disabled-policy deletion UX with explicit irreversible confirmation and mandatory backup for permanent deletion",
+    "actual GUI/Sandbox/independent-client complete flow"
+  ],
+  "installed_app_build": "19 (unchanged; this slice has no new app Release build)",
+  "fixed_top_level": {
+    "total": 37,
+    "complete": 28,
+    "open": 9
+  }
+}

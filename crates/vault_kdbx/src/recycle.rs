@@ -25,6 +25,11 @@ pub(super) fn is_recycled(database: &Database, id: GroupId) -> bool {
 }
 #[cfg(feature = "local-write")]
 fn ensure_bin(database: &mut Database) -> Result<GroupId, CoreError> {
+    // A trash request is never consent to override an existing disabled policy,
+    // nor consent to permanently delete the selected content.
+    if database.meta.recyclebin_enabled == Some(false) {
+        return Err(CoreError::InvalidArgument);
+    }
     if database.meta.recyclebin_uuid == Some(database.root().id().uuid()) {
         return Err(CoreError::UnsupportedFormat);
     }
@@ -298,6 +303,27 @@ mod tests {
         assert!(trashed.selected_entry(&id).is_ok());
     }
     #[test]
+    fn disabled_policy_rejects_group_trash_without_mutating_content() {
+        let (mut original, parent, child, entry) = fixture();
+        original.database.meta.recyclebin_enabled = Some(false);
+        let groups = original.database.iter_all_groups().count();
+        for id in [&parent, &child] {
+            assert!(matches!(
+                structure::stage(&original, M::TrashGroup { id }),
+                Err(CoreError::InvalidArgument)
+            ));
+        }
+        assert_eq!(original.database.iter_all_groups().count(), groups);
+        assert_eq!(
+            original.entry_location(&entry).unwrap().unwrap().group,
+            parent
+        );
+        assert_eq!(original.database.meta.recyclebin_enabled, Some(false));
+        assert_eq!(bin(&original.database), None);
+        assert_eq!(original.database.num_attachments(), 1);
+        assert!(original.database.deleted_objects.is_empty());
+    }
+    #[test]
     fn empty_bin_deletes_subtree_only_and_rejects_new_content_in_recycle() {
         let (original, parent, _, id) = fixture();
         let trashed = changed(&original, M::TrashGroup { id: &parent });
@@ -321,7 +347,7 @@ mod tests {
         assert!(structure::stage(&empty, M::EmptyRecycleBin).is_err());
     }
     #[test]
-    fn restore_to_trashed_parent_falls_back_without_retrash_and_reuses_disabled_bin() {
+    fn restore_to_trashed_parent_falls_back_and_disabled_bin_is_not_reenabled() {
         let (original, parent, _, id) = fixture();
         let mut trashed = changed(&original, M::TrashEntry { id: &id });
         let recycle = bin(&trashed.database);
@@ -334,8 +360,11 @@ mod tests {
         );
         trashed.database.meta.recyclebin_enabled = Some(false);
         let restored = changed(&trashed, M::RestoreEntry { id: &id });
-        let again = changed(&restored, M::TrashEntry { id: &id });
-        assert_eq!(bin(&again.database), recycle);
-        assert_eq!(again.database.meta.recyclebin_enabled, Some(true));
+        assert!(matches!(
+            structure::stage(&restored, M::TrashEntry { id: &id }),
+            Err(CoreError::InvalidArgument)
+        ));
+        assert_eq!(bin(&restored.database), recycle);
+        assert_eq!(restored.database.meta.recyclebin_enabled, Some(false));
     }
 }

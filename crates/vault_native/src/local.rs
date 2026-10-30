@@ -671,6 +671,7 @@ pub unsafe extern "C" fn kl_local_mutate(
                     name: name.as_deref(),
                     history_max_items: *history_max_items,
                     history_max_size: *history_max_size,
+                    recycle_bin_enabled: None,
                     confirm_history_pruning: *confirm_history_pruning,
                 },
                 revision: *revision,

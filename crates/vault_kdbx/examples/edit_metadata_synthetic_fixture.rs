@@ -50,6 +50,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             confirm_history_pruning: true,
             ..Default::default()
         },
+        "recycle-enable" => VaultMetadataEdit {
+            recycle_bin_enabled: Some(true),
+            ..Default::default()
+        },
+        "recycle-disable" => VaultMetadataEdit {
+            recycle_bin_enabled: Some(false),
+            ..Default::default()
+        },
         _ => return Err("invalid synthetic mode".into()),
     };
     let candidate = model.stage_mutation(VaultMutation::EditMetadata { edit, revision: 0 })?;

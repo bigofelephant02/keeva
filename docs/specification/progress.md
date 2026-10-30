@@ -5,6 +5,14 @@
 
 
 
+## 2026-10-30：回收站原生策略Core修正（F-03s）
+
+- 对照§10/§12发现ensure_bin会将既有disabled静默改回true。现已拒绝这种trash请求，不会自动改成永久删除；单条/分组及批量失败保留原模型，既有回收内容在关闭后仍可恢复。
+- Domain VaultMetadataEdit加入可选recycle_bin_enabled；Rust适配器只改原生标记及RecycleBinChanged/SettingsChanged，不新建/删除分组、不移动内容、不修剪历史。None不修改原值。现有Native输入明确传None，没有新增C ABI/用户写入口或Swift业务策略。
+- 99项local-write Core测试通过，新增开关往返保留内容/历史/附件/原UUID、disabled单条/分组拒绝与批量无部分结果；既有恢复持久化失败、旧revision及lock/shutdown在途测试扩展覆盖策略字段。首次新测试tag类型写错导致编译失败，修正后全99项通过。fmt/差异检查及Python编译通过。
+- KeePassXC独立导入→Rust候选→XC导出全语义和附件比较6/6：原名称/历史4项及回收站开启/关闭2项；保留既有回收组UUID、源密文完全不改。完整Foundation session28399正在运行，未将其记为通过；后续需核验最终退出与日志。证据recycle-policy-core-evidence.json。
+- 产品开关/禁用删除说明与明确永久删除流程、类型化写命令、完整GUI/Sandbox仍缺，不据此关闭F-03m。没有新的应用Release，正式19保持不变。固定顶层 **28/37完成、9/37未完成**；本轮只关闭F-03范围的内部Core切片。
+
 ## 2026-10-30：覆盖正式预览0.1.0(19)
 
 - 来源eca40c0的Release19已覆盖~/Applications/Keeplune.app。安装前确认正式及隔离进程不在，唯一同父暂存候选与最终包身份、严格深度签名通过；旧18及隔离/build源app注销并移入废纸篓，仅清理应用包，库/密钥/数据容器未动。未启动正式应用读取真实密码库。哈希见current-application-installation.json。

@@ -6,6 +6,7 @@ Diagnostics never print field contents or full projections. This adapter probe i
 not a Native/user overwrite admission or a replacement for the complete F2 gate.
 """
 import argparse
+import base64
 import copy
 import hashlib
 import json
@@ -37,6 +38,14 @@ def main():
         put(root.find('Meta'), 'HistoryMaxItems', '7')
         put(root.find('Meta'), 'HistoryMaxSize', '1048576')
         put(root.find('Meta'), 'RecycleBinEnabled', 'False')
+        # Preserve an existing native recycle UUID and nested group structure;
+        # flipping the policy must not remove or recreate that group.
+        recycle_id = base64.b64encode(bytes([71]) * 16).decode()
+        put(root.find('Meta'), 'RecycleBinUUID', recycle_id)
+        recycle = ET.SubElement(root.find('Root/Group'), 'Group')
+        put(recycle, 'UUID', recycle_id)
+        put(recycle, 'Name', 'Synthetic existing recycle')
+        recycle.append(copy.deepcopy(root.find('Root/Group/Times')))
         xml = work / 'synthetic.xml'
         xml.write_bytes(ET.tostring(root, encoding='utf-8', xml_declaration=True))
         for attempt in range(8):
@@ -50,12 +59,17 @@ def main():
                 break
         else:
             raise RuntimeError('synthetic calibration exceeded Core admission')
-        for mode in ['name', 'count', 'size', 'unlimited']:
+        for mode in ['name', 'count', 'size', 'unlimited', 'recycle-enable', 'recycle-disable']:
             case = work / mode
             case.mkdir()
             (case / '.keeplune-interop-fixture').write_bytes(b'synthetic-only-v1\n')
             database = case / 'input.kdbx'
             database.write_bytes(source)
+            if mode == 'recycle-disable':
+                checked([str(ROOT / 'target/release/examples/edit_metadata_synthetic_fixture'), str(case), 'recycle-enable'],
+                        stage='prepare independently readable enabled policy')
+                (case / 'rust.kdbx').replace(database)
+            case_source = database.read_bytes()
             before_xml = checked([args.cli, 'export', str(database)], secret=PASSWORD).stdout
             before = ET.fromstring(before_xml)
             histories = before.findall('Root//Group/Entry/History')
@@ -85,19 +99,25 @@ def main():
                 for history in expected.findall('Root//Group/Entry/History'):
                     history[:] = []
                     history.text = None  # Empty containers have no XML indentation payload.
-            else:
+            elif mode == 'unlimited':
                 put(expected.find('Meta'), 'HistoryMaxItems', '-1')
                 put(expected.find('Meta'), 'HistoryMaxSize', '-1')
+            else:
+                put(expected.find('Meta'), 'RecycleBinEnabled', 'True' if mode == 'recycle-enable' else 'False')
+                stamp = after.findtext('Meta/RecycleBinChanged')
+                if not stamp:
+                    raise RuntimeError('recycle policy timestamp missing')
+                put(expected.find('Meta'), 'RecycleBinChanged', stamp)
             stamp = after.findtext('Meta/SettingsChanged')
             if not stamp:
                 raise RuntimeError('settings timestamp missing')
             put(expected.find('Meta'), 'SettingsChanged', stamp)
             if normalize(ET.tostring(expected), before_pool) != normalize(after_xml, after_pool):
                 raise RuntimeError('unexpected semantic paths in ' + mode + ': ' + ', '.join(changed_paths(normalize(ET.tostring(expected), before_pool), normalize(after_xml, after_pool))))
-            if database.read_bytes() != source:
+            if database.read_bytes() != case_source:
                 raise RuntimeError('synthetic source changed')
             results.append({'case': mode, 'independent_reopen': True, 'full_semantic_comparison': True,
-                            'source_unchanged': True, 'source_sha256': hashlib.sha256(source).hexdigest()})
+                            'source_unchanged': True, 'source_sha256': hashlib.sha256(case_source).hexdigest()})
     print(json.dumps({'synthetic_only': True, 'client': 'KeePassXC', 'cases': results}))
 
 
