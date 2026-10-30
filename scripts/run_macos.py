@@ -31,7 +31,8 @@ def main():
     run(['cargo', 'build', *cargo, '--locked', '-p', 'vault_native', '--features', 'local-product', '--release', '--target-dir', 'target/local-product'])
     verify_macos_deployment(ROOT / 'target/local-product/release/libvault_native.a')
     run(['fvm', 'flutter', '--no-version-check', 'pub', 'get'], APP)
-    run(['fvm', 'flutter', '--no-version-check', 'build', 'macos', '--release'], APP)
+    # Dependency resolution just succeeded above; do not ask build to repeat it.
+    run(['fvm', 'flutter', '--no-version-check', 'build', 'macos', '--release', '--no-pub'], APP)
     bundle = APP / 'build/macos/Build/Products/Release/Keeplune.app'
     verify_macos_deployment(bundle / 'Contents/MacOS/Keeplune')
     seal(bundle)

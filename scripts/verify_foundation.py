@@ -6,23 +6,29 @@ import platform
 import subprocess
 import tempfile
 import shlex
+from contextlib import nullcontext
+from verification_timing import VerificationTimeline, command_identity
 
 ROOT = Path(__file__).resolve().parents[1]
+TIMELINE = None
 
 
 def run(*args: str, timeout: float | None = None) -> None:
+    label, category = command_identity(args)
     if args[0] == "cargo" and args[1] != "fmt":
         # Optional per-process overrides; no machine proxy/mirror settings in the repo.
         extra = shlex.split(os.environ.get("KEEPLUNE_CARGO_ARGS", ""))
         args = (*args[:2], *extra, *args[2:])
-    print("+", " ".join(args), flush=True)
+    # Do not print injected Cargo config values or temporary fixture paths.
+    print("+", label, flush=True)
     environment = os.environ.copy()
     if args[0] == "cargo" and args[1] == "test":
         # Independent cases share deliberately tight process-wide budgets.
         # Keep those cases deterministic; explicit concurrency inside each case
         # still runs normally. An intentional stress run may override this env.
         environment.setdefault("RUST_TEST_THREADS", "1")
-    subprocess.run(args, cwd=ROOT, check=True, timeout=timeout, env=environment)
+    with TIMELINE.stage(label, category) if TIMELINE else nullcontext():
+        subprocess.run(args, cwd=ROOT, check=True, timeout=timeout, env=environment)
 
 
 def main() -> None:
@@ -30,9 +36,10 @@ def main() -> None:
         raise SystemExit("Unset CARGO_TARGET_DIR: harness expects this checkout's target/.")
     run("python3", "scripts/verify_vendor.py")
     extra = shlex.split(os.environ.get("KEEPLUNE_CARGO_ARGS", ""))
-    graph = subprocess.check_output(["cargo", "tree", *extra, "--locked", "-p", "vault_native", "--edges", "normal"], cwd=ROOT, text=True)
-    if "vault_storage" in graph:
-        raise SystemExit("Development local writer must not enter the production Native dependency graph")
+    with TIMELINE.stage("production dependency graph", "rust_graph") if TIMELINE else nullcontext():
+        graph = subprocess.check_output(["cargo", "tree", *extra, "--locked", "-p", "vault_native", "--edges", "normal"], cwd=ROOT, text=True)
+        if "vault_storage" in graph:
+            raise SystemExit("Development local writer must not enter the production Native dependency graph")
     print("PASS: Native production graph excludes development local writer", flush=True)
     run("cargo", "fmt", "--all", "--", "--check")
     run("cargo", "test", "--workspace", "--locked")
@@ -66,10 +73,11 @@ def main() -> None:
     run("cargo", "clippy", "--locked", "--manifest-path", bridge_manifest, "--target-dir", bridge_target,
         "--all-targets", "--", "-D", "warnings")
     run("cargo", "build", "--locked", "--manifest-path", bridge_manifest, "--target-dir", bridge_target)
-    symbols = subprocess.check_output(["nm", "-gU", str(ROOT / "target/release/libvault_native.a")],
-                                      stderr=subprocess.DEVNULL, text=True)
-    if any(symbol in symbols for symbol in ["_kltf_", "EditableKdbxCodec", "_kl_local_bind", "_kl_local_save", "_kl_backup_scope_", "_kl_copy_prepare", "_kl_copy_create"]):
-        raise SystemExit("Development transaction symbols must not enter the product Native archive")
+    with TIMELINE.stage("production archive symbols", "archive_check") if TIMELINE else nullcontext():
+        symbols = subprocess.check_output(["nm", "-gU", str(ROOT / "target/release/libvault_native.a")],
+                                          stderr=subprocess.DEVNULL, text=True)
+        if any(symbol in symbols for symbol in ["_kltf_", "EditableKdbxCodec", "_kl_local_bind", "_kl_local_save", "_kl_backup_scope_", "_kl_copy_prepare", "_kl_copy_create"]):
+            raise SystemExit("Development transaction symbols must not enter the product Native archive")
     print("PASS: Native product archive excludes development transaction bridge", flush=True)
     run("python3", "scripts/verify_local_product.py")
     run("python3", "scripts/verify_scoped_backup.py")
@@ -78,19 +86,21 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="keeplune-foundation-") as tmp:
         work = Path(tmp)
         fixture = work / "synthetic.kdbx"
-        run("cargo", "run", "--locked", "-p", "vault_kdbx", "--features", "dev-fixtures",
-            "--example", "make_fixture", "--", str(fixture))
+        # One build check for this exact feature set; reuse its executable for
+        # five synthetic fixtures instead of invoking Cargo five times.
+        run("cargo", "build", "--locked", "-p", "vault_kdbx", "--features", "dev-fixtures",
+            "--example", "make_fixture")
+        fixture_tool = str(ROOT / "target/debug/examples/make_fixture")
+        run(fixture_tool, str(fixture))
         storage_next = work / "storage-next.kdbx"
-        run("cargo", "run", "--locked", "-p", "vault_kdbx", "--features", "dev-fixtures",
-            "--example", "make_fixture", "--", str(storage_next))
+        run(fixture_tool, str(storage_next))
         run("cargo", "run", "--locked", "-p", "vault_storage", "--features", "dev-fixtures,authorized-storage",
             "--example", "storage_fault_harness", "--", str(fixture), str(storage_next))
         combo = work / "combo.kdbx"
         keyfile_only = work / "keyfile-only.kdbx"
         empty_combo = work / "empty-combo.kdbx"
         for path, mode in [(combo, "combo"), (keyfile_only, "keyfile-only"), (empty_combo, "empty-combo")]:
-            run("cargo", "run", "--locked", "-p", "vault_kdbx", "--features", "dev-fixtures",
-                "--example", "make_fixture", "--", str(path), mode)
+            run(fixture_tool, str(path), mode)
         run("swiftc", "-swift-version", "6", "-warnings-as-errors", "-parse-as-library",
             str(ROOT / "apps/desktop/macos/Runner/WindowGeometry.swift"),
             str(ROOT / "foundation/harness/window_geometry_smoke.swift"),
@@ -160,5 +170,12 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    TIMELINE = VerificationTimeline(ROOT / "target/verification-timings")
+    try:
+        main()
+    except BaseException as error:
+        TIMELINE.finish("interrupted" if isinstance(error, KeyboardInterrupt) else "failed")
+        raise
+    else:
+        TIMELINE.finish("passed")
 
