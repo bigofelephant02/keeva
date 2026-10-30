@@ -5,6 +5,12 @@
 
 
 
+## 2026-10-30：按用户请求覆盖当前 Applications 应用（G-03a）
+
+- 用户明确要求“下次编译完成，覆盖一下application”。当前Release编译完成后，确认~/Applications/Keeplune.app进程已停止，校验候选身份dev.keeplune.desktop、显示名Keeplune及严格深度签名；先复制到同父目录的独立暂存目录并再次验签，再替换正式包。原包先注销并移入唯一废纸篓位置，注册新正式包；没有强退、读真实库、删库/密钥或修改数据容器。
+- 当前正式包0.1.0(15)，含已提交UI/恢复修复及正在收尾的B-06am焦点改动；main binary SHA-256见current-application-installation.json。未为验收启动真实用户会话。用户现在可直接打开当前界面，不能继续沿用“正式应用未随切片更新”的旧接续规则。
+- 此次是用户请求的当前Release预览更新；完整V1视觉、VoiceOver、安全及发布关卡仍未通过，不将安装成功当作G-03完成。固定顶层 **28/37完成、9/37未完成**；只勾选G-03a。
+
 ## 2026-10-30：活动窗口关闭与草稿确认（B-07p）
 
 - 原File菜单⌘W固定调用vaultWindow.performClose，实机设置在前台时关闭了背后的主窗口。改为复用modal/key/main窗口选择，并按目标是否可关闭进行菜单资格校验，设置关闭不再受主窗口业务忙碌资格错误限制。仍使用AppKit performClose，不直接绕过窗口关闭流程。
