@@ -13,6 +13,7 @@ class WebsiteCore extends SyntheticCore {
   Map? launchArguments;
   Completer<Object?>? pendingLaunch;
   bool rejectAddress = false;
+  bool protectURL = true;
   @override
   Future<Object?> handle(MethodCall call) async {
     if (call.method == 'detail') {
@@ -20,11 +21,17 @@ class WebsiteCore extends SyntheticCore {
         'epoch': 1,
         'fields': [
           {'name': 'Title', 'protected': false},
-          {'name': 'URL', 'protected': true},
+          {'name': 'URL', 'protected': protectURL},
         ],
       });
     }
-    if (call.method == 'field') fieldReads++;
+    if (call.method == 'field') {
+      fieldReads++;
+      return jsonEncode({
+        'epoch': 1,
+        'value': 'https://synthetic.example/login',
+      });
+    }
     if (call.method == 'openURL') {
       launches++;
       launchArguments = call.arguments as Map;
@@ -41,6 +48,45 @@ class WebsiteCore extends SyntheticCore {
 }
 
 void main() {
+  testWidgets(
+    'ordinary URL is visible without reveal and survives reveal timeout',
+    (tester) async {
+      final core = WebsiteCore()..protectURL = false;
+      await prepare(tester, core);
+      expect(find.text('https://synthetic.example/login'), findsOneWidget);
+      expect(core.fieldReads, 1);
+      expect(
+        find.byWidgetPredicate(
+          (widget) => widget is Icon && widget.semanticLabel == '查看网址',
+        ),
+        findsNothing,
+      );
+      await tester.pump(const Duration(seconds: 31));
+      expect(find.text('https://synthetic.example/login'), findsOneWidget);
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(
+            coreChannel.name,
+            const StandardMethodCodec().encodeMethodCall(
+              const MethodCall('locked'),
+            ),
+            (_) {},
+          );
+      await tester.pumpAndSettle();
+      expect(find.text('https://synthetic.example/login'), findsNothing);
+    },
+  );
+
+  testWidgets('read-only entry retains a discoverable disabled edit action', (
+    tester,
+  ) async {
+    final core = WebsiteCore()..readOnly = true;
+    await prepare(tester, core);
+    final edit = find.byKey(const Key('edit-entry-workspace'));
+    expect(edit, findsOneWidget);
+    expect(tester.widget<TextButton>(edit).onPressed, isNull);
+    expect(find.byTooltip('当前密码库为只读，无法编辑条目'), findsOneWidget);
+  });
+
   testWidgets('website action sends identity only and reads no value into UI', (
     tester,
   ) async {

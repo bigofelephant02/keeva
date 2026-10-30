@@ -5,6 +5,14 @@
 
 
 
+## 2026-10-30：网址直显与编辑入口（B-06ap）
+
+- Inspector对未受保护的标准URL直接读取显示为SelectableText，读取结果受operation/selectionRequest/epoch约束，换条目和锁定时清除，不套用30秒秘密揭示计时器，也不显示无效的“查看/隐藏网址”按钮。导入库明确Protected的URL继续圆点显示，未经用户操作不自动读取；打开/复制沿用独立动作。
+- 编辑入口此前被editable=false整个隐藏；现在详情右上角仍显示编辑按钮，只读时禁用并通过Tooltip说明sourceNotice或只读原因。Core写入资格、文件夹授权及不支持格式的只读约束均保留，未将只读库直接转为可写。
+- 新增普通URL直显/超过30秒仍显示/锁定清除，以及只读编辑入口禁用回归；原恢复元数据不可用测试改为检查禁用而非隐藏，仍验证不能自动升级为可写。Flutter345项全套通过，最后移除其他平台无效URL眼睛按钮后6项网址专项/analyze/Release通过。
+- 实机原合成库点击编辑并仅授权其合成目录，可打开宽工作区；独立KeePassXC写入URL后的合成副本保持只读，其网址无需点击直接显示、编辑为灰色，锁定后网址消失、认证库名/焦点保留。未打开网址或保存库，两个fixture密文哈希与各自基线一致；验证应用全部正常退出、注销并移入废纸篓。
+- 见entry-inspector-visibility-evidence.json。固定顶层 **28/37完成、9/37未完成**；只关闭B-06ap，完整视觉/VoiceOver仍开放。
+
 ## 2026-10-30：启动底色与原生窗口切换（B-06ao）
 
 - 用户报告启动黑屏、KeePass标题图标、解锁/锁定先显示旧尺寸。NSWindow和FlutterViewController在挂载前显式使用系统windowBackgroundColor；标题不再绑定文件representedURL，库路径仍留在CoreBridge。单纯隐藏documentIconButton不足，实机切换时AppKit重新创建过，已改成移除其生成条件。

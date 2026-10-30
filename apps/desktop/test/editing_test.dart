@@ -2908,13 +2908,23 @@ void main() {
       await prepare(tester, core);
       expect(find.byKey(const Key('read-only-notice')), findsOneWidget);
       expect(find.byTooltip('查看'), findsWidgets);
-      expect(find.byKey(const Key('edit-entry-workspace')), findsNothing);
+      expect(
+        tester
+            .widget<TextButton>(find.byKey(const Key('edit-entry-workspace')))
+            .onPressed,
+        isNull,
+      );
       expect(find.byKey(const Key('new-group')), findsNothing);
       expect(core.authorizations, 0);
       core.metadataUnavailable = false;
       // Availability changing alone cannot promote the existing read-only token.
       await tester.pump(const Duration(seconds: 2));
-      expect(find.byKey(const Key('edit-entry-workspace')), findsNothing);
+      expect(
+        tester
+            .widget<TextButton>(find.byKey(const Key('edit-entry-workspace')))
+            .onPressed,
+        isNull,
+      );
       await tester.tap(find.text('重新打开'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('read-only-notice')), findsNothing);
@@ -2941,7 +2951,12 @@ void main() {
       await tester.tap(find.text('重新打开'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('read-only-notice')), findsOneWidget);
-      expect(find.byKey(const Key('edit-entry-workspace')), findsNothing);
+      expect(
+        tester
+            .widget<TextButton>(find.byKey(const Key('edit-entry-workspace')))
+            .onPressed,
+        isNull,
+      );
       await tester.tap(find.byKey(const Key('lock')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('read-only-notice')), findsNothing);

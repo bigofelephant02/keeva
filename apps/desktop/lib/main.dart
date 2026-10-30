@@ -251,7 +251,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   String? selectedEntryGroup,
       selectedEntryGroupName,
       selectedTitle,
-      selectedUsername;
+      selectedUsername,
+      selectedURL;
   Map<String, dynamic>? selectedIcon;
   Uint8List? selectedIconBytes;
 
@@ -799,6 +800,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     selected = null;
     selectedTitle = null;
     selectedUsername = null;
+    selectedURL = null;
     selectedIcon = null;
     if (selectedIconBytes case final bytes?) {
       unawaited(MemoryImage(bytes).evict());
@@ -2650,6 +2652,26 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       final detail = jsonDecode(raw) as Map<String, dynamic>;
       if (detail['epoch'] != current['epoch']) return;
       final loaded = (detail['fields'] as List).cast<Map<String, dynamic>>();
+      String? publicURL;
+      if (loaded.any(
+        (field) =>
+            field['name'] == 'URL' &&
+            field['protected'] != true &&
+            field['empty'] != true,
+      )) {
+        final rawURL = await coreChannel.invokeMethod<String>('field', {
+          ...current,
+          'id': id,
+          'field': 'URL',
+        });
+        if (!mounted || generation != operation || request != selectionRequest)
+          return;
+        if (rawURL != null) {
+          final value = jsonDecode(rawURL) as Map<String, dynamic>;
+          if (value['epoch'] != current['epoch']) return;
+          publicURL = value['value'] as String?;
+        }
+      }
       final icon = (detail['icon'] as Map?)?.cast<String, dynamic>();
       Uint8List? iconBytes;
       final source = icon?['base64'];
@@ -2665,6 +2687,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       }
       setState(() {
         fields = loaded;
+        selectedURL = publicURL;
         detailRevision = detail['revision'] as int?;
         final location = detail['location'] as Map?;
         selectedRecycled = location?['recycled'] == true;
@@ -5201,12 +5224,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                         ),
                       ),
                       if (defaultTargetPlatform == TargetPlatform.macOS) ...[
-                        if (token?['editable'] == true && !selectedRecycled)
-                          TextButton.icon(
-                            key: const Key('edit-entry-workspace'),
-                            onPressed: commandHandler(AppCommand.editEntry),
-                            icon: const Icon(Icons.edit_outlined),
-                            label: const Text('编辑'),
+                        if (!selectedRecycled)
+                          Tooltip(
+                            message: token?['editable'] == true
+                                ? '编辑条目'
+                                : (sourceNotice ?? '当前密码库为只读，无法编辑条目'),
+                            child: TextButton.icon(
+                              key: const Key('edit-entry-workspace'),
+                              onPressed: commandHandler(AppCommand.editEntry),
+                              icon: const Icon(Icons.edit_outlined),
+                              label: const Text('编辑'),
+                            ),
                           ),
                         PopupMenuButton<String>(
                           tooltip: '更多条目操作',
@@ -5300,13 +5328,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                               semanticLabel: '移动条目',
                             ),
                           ),
-                        if (token?['editable'] == true)
-                          TextButton.icon(
+                        Tooltip(
+                          message: token?['editable'] == true
+                              ? '编辑条目'
+                              : (sourceNotice ?? '当前密码库为只读，无法编辑条目'),
+                          child: TextButton.icon(
                             key: const Key('edit-entry-workspace'),
                             onPressed: commandHandler(AppCommand.editEntry),
                             icon: const Icon(Icons.edit_note_outlined),
                             label: const Text('编辑条目'),
                           ),
+                        ),
                       ],
                     ],
                   ),
@@ -5439,9 +5471,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                 semanticLabel: '打开网址',
                               ),
                             ),
-                          if (defaultTargetPlatform != TargetPlatform.macOS ||
-                              field['name'] != 'UserName' ||
-                              field['protected'] == true)
+                          if (field['protected'] == true ||
+                              (field['name'] != 'URL' &&
+                                  (defaultTargetPlatform !=
+                                          TargetPlatform.macOS ||
+                                      field['name'] != 'UserName')))
                             IconButton(
                               tooltip: revealed.containsKey(field['name'])
                                   ? '隐藏'
@@ -5475,6 +5509,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                           field['protected'] != true &&
                           selectedUsername != null)
                         SelectableText(selectedUsername!)
+                      else if (field['name'] == 'URL' &&
+                          field['protected'] != true &&
+                          selectedURL != null)
+                        SelectableText(selectedURL!)
                       else if (revealed.containsKey(field['name']))
                         Text(revealed[field['name']]!)
                       else

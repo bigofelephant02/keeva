@@ -1,0 +1,33 @@
+{
+  "synthetic_only": true,
+  "ordinary_url": {
+    "auto_display": true,
+    "selectable": true,
+    "no_reveal_toggle": true,
+    "stable_after_30_seconds": true,
+    "cleared_on_lock": true
+  },
+  "explicitly_protected_url": {
+    "not_auto_read": true,
+    "existing_open_action_reads_no_value_into_ui": true
+  },
+  "editing": {
+    "writable_fixture_opens_wide_workspace": true,
+    "read_only_action_visible_and_disabled": true,
+    "read_only_reason_tooltip": true,
+    "no_write_admission_bypass": true
+  },
+  "validation": {
+    "flutter_full_suite": 345,
+    "final_url_suite": 6,
+    "analyze": "passed",
+    "release_build_signature_deployment": "passed",
+    "native_url_read_only_and_lock": "passed",
+    "both_fixture_ciphertexts_unchanged": true,
+    "owned_helpers_retired": true
+  },
+  "limits": [
+    "The KeePassXC-modified synthetic database remained read-only; this work does not qualify additional KDBX profiles for writing.",
+    "Full VoiceOver and complete V1 visual acceptance remain open."
+  ]
+}
