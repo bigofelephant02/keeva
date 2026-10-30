@@ -33,7 +33,7 @@
   },
   "remaining": [
     "full spoken VoiceOver traversal and announcement verification",
-    "complete minimum-size/high-contrast native visual matrix",
+    "actual high-contrast and enlarged-system-text visual matrix",
     "complete V1 gates"
   ],
   "fixed_top_level": {
@@ -49,5 +49,50 @@
     "target/flutter-settings-cold-ax.txt",
     "target/flutter-settings-cold.jpg",
     "target/flutter-settings-draft-preserved.jpg"
-  ]
+  ],
+  "native_minimum_visual_followup": {
+    "tested_build": "19 (eca40c0), isolated bundle; no vault opened",
+    "content_minimum": "520x440",
+    "observed_window_image": "520x472 including native titlebar",
+    "checks": [
+      "light and dark top/bottom at minimum size",
+      "scroll reaches all controls and quick-unlock status",
+      "fixed footer has no overlap with content",
+      "Tab follows appearance/density/idle/clipboard/automatic backup/backup limit and scrolls focused control into view",
+      "Command-W closes settings only; reopen preserves size",
+      "normal quit/cold restart retains minimum dimensions and dark appearance"
+    ],
+    "screenshots": [
+      {
+        "path": "target/settings-minimum-light-top.jpg",
+        "sha256": "7830ed3c40d09eb45d6142d6c859c9f87d815d83024add3b97fce399d1964e68"
+      },
+      {
+        "path": "target/settings-minimum-light-bottom.jpg",
+        "sha256": "434973a1842201f04ebb3a4fbbcf76512f505a81decbe947681e7100072aff2b"
+      },
+      {
+        "path": "target/settings-minimum-dark-top.jpg",
+        "sha256": "7d3688f320f9cd7931f51235fc0f00ad3ddb804d744ff49a472607f0ec67ec68"
+      },
+      {
+        "path": "target/settings-minimum-dark-bottom.jpg",
+        "sha256": "1031abcf86b75eb0bad7d7f2ebbe8eaa6fc7f64cef11cb76578c8257ba34629c"
+      },
+      {
+        "path": "target/settings-minimum-keyboard-focus.jpg",
+        "sha256": "bc85d5606dabf92469af0aee43de6ef2db12febf36d7fb9bd8cf0b81e196034f"
+      },
+      {
+        "path": "target/settings-minimum-cold.jpg",
+        "sha256": "2966d016314d5124dbf147dbc9a1818e2c81c02a64d5889d52e17bca2c057656"
+      }
+    ],
+    "cleanup": "normal quit confirmed by exact executable absence; bundle unregistered and moved to Trash; no data containers removed",
+    "not_tested": [
+      "actual high contrast",
+      "actual 2x OS text setting",
+      "complete spoken VoiceOver navigation"
+    ]
+  }
 }
