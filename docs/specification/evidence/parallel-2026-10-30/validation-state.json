@@ -1,0 +1,14 @@
+{
+  "recorded_at": "2026-10-30T08:56:10.839209+00:00",
+  "flutter_all": 417,
+  "flutter_analyze": "passed",
+  "typed_detail_tests": 22,
+  "foundation": "user-requested build cleanup: verified internal process group normally interrupted, exec session28399 exit130; incomplete, not passed",
+  "rust_product_changes": "new typed details and recycle permanent-delete/deep-tree changes still need final Rust/Native/independent-client/Release verification",
+  "installed_app_build": "19 unchanged",
+  "fixed_top_level": {
+    "total": 37,
+    "complete": 28,
+    "open": 9
+  }
+}

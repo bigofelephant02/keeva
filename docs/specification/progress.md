@@ -5,6 +5,14 @@
 
 
 
+## 2026-10-30：按用户要求清理target构建积累
+
+- 用户明确要求删除target构建产物，并同意先停验证、保留代码/库/密钥/必要证据、后续复用固定构建目录。旧Foundation经精确PID/argv/process-group核对后正常SIGINT，session28399终态exit130；未记通过，也未重启。全部agent无活动验证子进程。
+- 已移除10个停用Rust/Swift缓存目录、369个旧隔离Flutter build/.dart_tool/ephemeral目录、46个独立编译二进制及3份旧应用归档；保留源码、验证log/json/截图、库/密钥与ENOSPC测试镜像。实际清理两主要阶段分别记录可用空间变化27.8/85.2GiB，不把磁盘全局变化全部归因于本脚本。当前Data卷可用约246GiB/占用72%，早前为13GiB/99%。详细结果见evidence/parallel-2026-10-30/*cleanup.json。
+- 遗留target/enospc-vol明确来自target/enospc-test.dmg，正常卸载、无force，镜像保留。旧验证app无运行实例且未留注册包；~/Applications/Keeplune.app保持正式19，库/密钥/数据容器未动。未使用或提交agent准备的复杂清理工具草稿，该草稿已撤回。AGENTS加入固定目录复用与用完清隔离缓存约定，普通增量不每次全clean。
+- 清理前最终Flutter全套417项/analyze、typed详情22项、回收设置20项与回收相关7项通过；必要日志及验证状态已保存到evidence/parallel-2026-10-30与evidence/recycle-product-*.log。新回收产品/Rust深层保护/Native/独立engine扩展与详情FRB产品迁移仍未完成最终Rust/GUI/Release验收，源码修改保留未误报交付。
+- 本轮不自动重建刚清理的产物；正式应用仍19。固定顶层 **28/37完成、9/37未完成**，缓存清理不增加产品验收完成数。
+
 ## 2026-10-30：并行实施与验证效率整改
 
 - 用户明确授权多agent；分配回收站产品闭环、类型化详情FRB迁移、构建效率三路，root统一Cargo/生成/Release资源队列、集成验证与交付。各路文件所有权隔离，最终不以agent自报代替root验证。

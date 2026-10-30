@@ -63,11 +63,12 @@
   ],
   "first_test_attempt": "compile error in new test tag input (&str instead of String); corrected; complete 99-test local-write suite passed",
   "foundation": {
-    "status": "running",
+    "status": "interrupted_for_user_requested_build_cleanup",
     "exec_session": 28399,
     "controller_pid": 29208,
-    "log": "target/recycle-policy-foundation.log",
-    "note": "Current source core is frozen; final result must be checked from authoritative process/session before claiming full pass. Initial fmt preceded final test edits; explicit current fmt check subsequently passed."
+    "log": "docs/specification/evidence/parallel-2026-10-30/recycle-policy-foundation.log",
+    "note": "Verified internal process group received normal SIGINT at user request; session28399 exited130. This is incomplete, not passed. Product source/typed binding changes require final Rust/Native/independent/Release validation after cold cache recreation.",
+    "exit_code": 130
   },
   "native_abi": "unchanged; old Native metadata transport explicitly supplies None for new internal field",
   "product_remaining": [
