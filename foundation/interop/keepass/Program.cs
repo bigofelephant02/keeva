@@ -15,7 +15,7 @@ using KeePassLib.Cryptography.KeyDerivation;
 using KeePassLib.Utility;
 
 // Synthetic development tooling only. Never print decrypted values or XML.
-class Program
+partial class Program
 {
     sealed class ManagementFailure : Exception { public readonly int Code; public ManagementFailure(int code) { Code = code; } }
     static readonly DateTime Stamp = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc);
@@ -950,6 +950,7 @@ class Program
                 Console.WriteLine("PASS: independent KeePass 2.61.1 engine synthetic in-memory KDBX 4.1 save/load");
                 return 0;
             }
+            if (args[0].StartsWith("structural-", StringComparison.Ordinal)) return StructuralMain(args);
             string work = args[1];
             if (File.ReadAllText(Path.Combine(work, ".keeplune-interop-fixture")) != "synthetic-only-v1\n") throw new ArgumentException();
             string mode = args.Length > 3 ? args[3] : "password";

@@ -1,0 +1,1 @@
+{"synthetic_only": true, "operation": "verify", "prepared_cases": ["entry_move", "entry_tags_add", "group_rename"], "verified_cases": ["entry_move", "entry_tags_add"], "gui_verified": false}

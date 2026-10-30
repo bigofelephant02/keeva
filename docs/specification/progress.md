@@ -5,6 +5,13 @@
 
 
 
+## 2026-10-31：D-05验收通过，正式应用更新Release27
+
+- 19场景126份独立KeePass原始/重存完整比较通过；Release27真实移动、标签增量、分组重命名各forward/Undo/Redo共18份完整比较及XC附件字节通过。原生菜单、快捷键、搜索焦点不落入结构Undo、锁定禁用及冷启动无旧撤销记录均实际观察。
+- Core116、KDBX128、Native60、Domain5/Host3及Storage同原artifact83、vendor24分批通过；Flutter557/analyze、最终默认/all-features严格Clippy、四凭据ABI及最终归档hash通过。首次Storage偶发Conflict与其它失败记录保留，不宣称首次workspace全过；未放宽比较器。
+- 最终来源15d2be9已覆盖~/Applications/Keeplune.app，严格签名/hash一致；旧正式26、两次隔离候选及构建副本均正常退出、注销、移入废纸篓，未动库/密钥/数据容器。独立GUI三场景在菜单名称修复前候选执行；只变receipt分类后已重建并实际复查最终名称/Undo，适用证据边界详见structural-undo-acceptance.md。
+- D-05关闭。固定 **28/37完成、9/37未完成**：A-04、A-05、B-06、B-07、F-03、F-04b、G-01、G-02、G-03。V1及全部发布门槛尚未完成。
+
 ## 2026-10-31：单条结构操作撤销菜单分类修复
 
 - 实机发现单条移动经Batch包装后显示“撤销批量操作”；adapter仅在恰好一条命令时保留具体kind，真正多操作保持Batch。128项KDBX及严格Clippy通过；最终Release27实际显示“撤销移动条目”且菜单Undo成功。

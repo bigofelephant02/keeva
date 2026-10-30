@@ -1,0 +1,145 @@
+   Compiling vault_kdbx v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_kdbx)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.83s
+     Running unittests src/lib.rs (target/debug/deps/vault_kdbx-11ff9c45d9abaa5a)
+
+running 124 tests
+test attachments::tests::add_remove_and_history_restore_preserve_binary_bytes_protection_and_previous_model ... ok
+test attachments::tests::attachment_over_sixteen_mib_uses_document_budget_and_roundtrips ... ok
+test attachments::tests::creation_rejects_invalid_attachment_batch_without_partial_entry ... ok
+test attachments::tests::creation_stages_fields_tags_and_protected_attachments_together_without_history ... ok
+test attachments::tests::empty_binary_is_valid_but_duplicate_unsafe_names_and_oversize_are_refused_without_changes ... ok
+test attachments::tests::entry_draft_combines_fields_tags_attachment_replace_and_one_history ... ok
+test attachments::tests::invalid_added_attachment_rejects_whole_entry_draft_and_attachment_only_edit_works ... ok
+test attachments::tests::prospective_binary_and_history_reservation_refuses_before_any_model_copy ... ok
+test attachments::tests::staged_field_edit_removes_named_attachment_in_one_candidate ... ok
+test conversion_budget::tests::real_core_conversion_refusal_preserves_dirty_and_retries_after_release ... ok
+test conversion_budget::tests::shutdown_does_not_return_in_flight_conversion_reservation ... ok
+test copy_upgrade::tests::ordinary_reader_cannot_gain_copy_authority_and_four_one_cannot_reupgrade ... ok
+test creation::tests::production_creation_is_empty_four_one_with_real_argon2id_and_credential_modes ... ok
+test credentials::tests::all_sixteen_credential_transitions_preserve_fields_and_allow_continued_new_key_edits ... ok
+test credentials::tests::failed_durable_credential_change_keeps_old_encoding_key_and_revision ... ok
+test credentials::tests::invalid_credentials_and_prepaid_clone_refusal_leave_original_usable ... ok
+test credentials::tests::locking_during_new_key_recovery_io_is_nonblocking_and_prevents_late_acceptance ... ok
+test history::tests::attachment_edit_with_disabled_history_discards_only_orphaned_binary ... ok
+test history::tests::edited_history_obeys_existing_count_size_and_disabled_values ... ok
+test history::tests::history_metadata_is_separate_from_values_and_limits_are_not_silent_truncation ... ok
+test history::tests::in_place_title_edit_also_obeys_history_policy ... ok
+test history::tests::manual_history_delete_out_of_range_does_not_change_source_or_candidate ... ok
+test history::tests::manual_history_delete_roundtrips_only_selected_index_without_pruning_or_current_snapshot ... ok
+test history::tests::restore_is_complete_preserves_location_and_appends_current_snapshot ... ok
+test history::tests::restore_quota_is_reserved_before_copy_and_refusal_keeps_original ... ok
+test history::tests::restored_long_fields_remain_complete_even_when_view_requires_a_larger_reader ... ok
+test keyfile::tests::keyfile_input_and_xml_text_budgets_are_enforced ... ok
+test keyfile::tests::raw_hex_and_xml_versions_normalize_to_the_same_key ... ok
+test keyfile::tests::xml_corruption_duplicates_future_versions_and_external_entities_are_rejected ... ok
+test metadata::tests::byte_limit_and_unlimited_limits_have_distinct_confirmed_effects ... ok
+test metadata::tests::count_limit_prunes_every_entry_only_in_private_confirmed_candidate ... ok
+test metadata::tests::disabled_recycle_policy_rejects_trash_without_creating_bin_or_partial_batch ... ok
+test metadata::tests::empty_invalid_and_unconfirmed_edits_are_rejected ... ok
+test metadata::tests::failed_durable_stage_and_stale_revision_do_not_publish_metadata ... ok
+test metadata::tests::lock_and_shutdown_revoke_in_flight_metadata_recovery_publication ... ok
+test metadata::tests::name_only_preserves_existing_and_missing_limits_and_entry_content ... ok
+test metadata::tests::read_only_models_project_settings_without_acquiring_edit_authority ... ok
+test metadata::tests::recycle_policy_roundtrip_preserves_group_contents_history_and_attachments ... ok
+test parse_budget::tests::core_parse_refuses_before_model_work_and_returns_charge_on_late_model_refusal ... ok
+test parse_budget::tests::lock_all_and_shutdown_revoke_results_without_returning_active_parse_fee ... ok
+test payload::tests::attachment_count_and_total_bytes_are_bounded ... ok
+test payload::tests::dtd_processing_instructions_and_invalid_xml_are_rejected ... ok
+test payload::tests::inner_header_truncation_fixed_width_duplicates_and_flags_are_checked ... ok
+test payload::tests::parse_charges_include_binary_growth_without_confusing_entry_references ... ok
+test payload::tests::valid_xml_empty_elements_cdata_and_escaped_text_pass ... ok
+test payload::tests::xml_depth_nodes_and_text_are_bounded_before_model_deserialization ... ok
+test preflight::tests::dictionaries_reject_malformed_scalars_duplicates_and_ignored_semantics ... ok
+test preflight::tests::dictionary_count_and_key_bytes_are_bounded ... ok
+test preflight::tests::kdf_budgets_reject_extremes_and_combined_work_without_running_kdf ... ok
+test preflight::tests::outer_header_truncation_duplicates_and_sizes_are_bounded ... ok
+test recycle::tests::deeply_nested_recycled_content_remains_recycled_and_restorable ... ok
+test recycle::tests::deleting_original_parent_clears_previous_refs_and_restoration_falls_back_to_root ... ok
+test recycle::tests::disabled_policy_does_not_allow_deleting_an_ancestor_of_the_recycle_container ... ok
+test recycle::tests::disabled_policy_protects_deep_recycle_ancestors_and_active_deep_restore_path ... ok
+test recycle::tests::disabled_policy_rejects_group_trash_without_mutating_content ... ok
+test recycle::tests::empty_bin_deletes_subtree_only_and_rejects_new_content_in_recycle ... ok
+test recycle::tests::explicit_permanent_delete_can_remove_active_content_only_when_recycle_disabled ... ok
+test recycle::tests::group_trash_marks_descendants_restore_preserves_tree_and_rejects_root_container ... ok
+test recycle::tests::permanent_entry_deletion_removes_history_binary_owner_and_records_tombstone ... ok
+test recycle::tests::restore_to_trashed_parent_falls_back_and_disabled_bin_is_not_reenabled ... ok
+test recycle::tests::trash_restore_retains_secret_history_attachment_and_hides_from_active_search ... ok
+test resident::tests::editor_reserves_before_mutation_and_returns_excess_after_actual_growth ... ok
+test resident::tests::locking_core_does_not_release_a_real_model_still_used_by_query ... ok
+test resident::tests::model_leases_refuse_overflow_and_keep_failed_growth_unchanged ... ok
+test resident::tests::real_models_share_budget_and_rejected_admission_leaves_no_charge ... ok
+test search_groups::tests::group_path_search_covers_descendants_and_all_pages_but_never_recycle_or_secrets ... ok
+test session_codec::tests::core_session_key_repeated_saves_all_credential_modes_and_lock_revocation ... ok
+test session_codec::tests::edit_and_group_move_are_staged_as_one_history_snapshot ... ok
+test session_codec::tests::newly_added_standard_fields_follow_database_protection_unless_explicitly_overridden ... ok
+test session_codec::tests::ordinary_reader_stays_read_only_and_four_zero_requires_explicit_upgrade ... ok
+test session_codec::tests::revoked_staged_model_never_replaces_original_and_controls_do_not_wait_for_encoder ... ok
+test session_codec::tests::staged_model_clone_reserves_original_pool_before_any_copy_or_edit ... ok
+test session_codec::tests::staged_replacement_and_standard_custom_removals_share_one_history_snapshot ... ok
+test session_codec::tests::staged_standard_fields_have_one_history_and_encrypted_candidate_survives_lock ... ok
+test session_codec::tests::staging_failure_preserves_clean_and_dirty_content_revision_and_attempt ... ok
+test structural_undo::tests::structural_batch_restore_inverse_requests_snapshot_even_for_disabled_nested_bin ... ok
+test structural_undo::tests::structural_copy_multistep_tag_undo_tombstone_redo_has_stable_identity_and_resource_owners ... FAILED
+test structural_undo::tests::structural_create_rename_undo_redo_and_changed_group_or_tombstone_are_fenced ... ok
+test structural_undo::tests::structural_entry_batch_move_undo_redo_preserves_slots_payloads_and_unselected_siblings ... ok
+test structural_undo::tests::structural_group_move_and_rename_inverse_preserve_descendants_and_metadata ... ok
+test structural_undo::tests::structural_oversize_receipt_preflight_and_nonreversible_barrier_are_explicit ... ok
+test structural_undo::tests::structural_remove_tag_inverse_restores_existing_duplicate_tags_at_original_slots ... ok
+test structural_undo::tests::structural_tag_delta_has_new_history_and_respects_existing_limits_without_rollback ... ok
+test structural_undo::tests::structural_trash_restore_entry_and_group_retain_new_bin_and_respect_disabled_policy ... ok
+test structural_undo::tests::structural_witness_conflict_cycle_and_composite_failure_do_not_change_original ... ok
+test structure::tests::batch_copy_creates_new_id_with_current_content_and_no_old_history ... ok
+test structure::tests::batch_remove_tags_preserves_unselected_tags_and_original ... ok
+test structure::tests::creation_is_private_protected_by_policy_and_has_no_fake_history ... ok
+test structure::tests::group_creation_rename_and_direct_page_survive_authenticated_reopen ... ok
+test structure::tests::group_projection_keeps_deep_parent_links_without_truncation ... ok
+test structure::tests::interactive_field_limits_refuse_without_truncating_stored_values ... ok
+test structure::tests::invalid_inputs_do_not_change_original_and_no_key_means_no_mutation ... ok
+test structure::tests::moves_preserve_identity_fields_history_and_original_until_authenticated_reopen ... ok
+test structure::tests::removing_custom_field_preserves_history_protection_and_original_model ... ok
+test structure::tests::root_cycles_missing_and_unchanged_moves_fail_without_mutating_source ... ok
+test structure::tests::standard_template_fields_can_all_be_removed_and_empty_entries_created ... ok
+test structure::tests::structure_clone_prepays_growth_and_refuses_original_budget_exhaustion ... ok
+test synthetic_edit::tests::core_edit_preserves_protection_history_order_attachments_and_credentials ... ok
+test synthetic_edit::tests::encoded_candidate_must_pass_reader_bounds_after_many_history_snapshots ... ok
+test synthetic_edit::tests::encrypted_writer_caps_amortized_capacity_at_output_boundary ... ok
+test synthetic_edit::tests::xml_growth_refuses_plan_without_losing_dirty_revision ... ok
+test tests::authenticated_compression_bomb_and_oversized_field_return_resource_limit ... ok
+test tests::bounded_argon2_variants_still_authenticate_real_synthetic_databases ... ok
+test tests::bounded_decompression_checks_before_callback_for_both_compression_modes ... ok
+test tests::excessive_kdf_is_rejected_at_unlock_before_header_authentication ... ok
+test tests::inherited_tags_follow_ancestors_without_modifying_entry_tags ... ok
+test tests::kdbx40_reaches_authentication_and_newer_minor_versions_are_refused ... ok
+test tests::keyfile_only_and_combined_credentials_authenticate_and_missing_components_fail ... ok
+test tests::normal_document_keeps_format_incomplete_and_never_exposes_write_permission ... ok
+test tests::real_unlock_projection_and_lock_do_not_export_secret_fields ... ok
+test tests::selected_entry_icon_is_bounded_and_session_scoped ... ok
+test tests::selected_fields_are_explicit_and_global_search_is_not_page_local ... ok
+test tests::truncation_and_authenticated_payload_tampering_are_rejected ... ok
+test work_budget::tests::core_save_work_refusal_keeps_edit_and_retries_without_returning_plan_quota ... ok
+test work_budget::tests::core_work_refuses_before_kdf_and_returns_charge_on_auth_failure_or_handoff ... ok
+test work_budget::tests::lock_all_and_shutdown_keep_pre_kdf_reservation_until_work_exits ... ok
+test work_budget::tests::work_fees_cover_current_maxima_and_refuse_overflow ... ok
+test write_keys::tests::duplicate_decoded_keys_are_refused_in_each_dictionary ... ok
+test write_keys::tests::key_scope_is_local_to_container_entry_and_history ... ok
+test write_references::tests::duplicate_ids_missing_targets_and_current_history_attachment_refs_refused ... ok
+test write_references::tests::history_identity_and_shared_attachment_with_forward_group_reference_are_valid ... ok
+test write_references::tests::read_identity_does_not_apply_write_link_policy_to_unknown_extensions ... ok
+test write_references::tests::read_identity_handles_history_before_owner_uuid_and_rejects_model_assertions ... ok
+test write_safety::tests::known_schema_keeps_opaque_custom_values_but_refuses_unmodeled_structure ... ok
+
+failures:
+
+---- structural_undo::tests::structural_copy_multistep_tag_undo_tombstone_redo_has_stable_identity_and_resource_owners stdout ----
+
+thread 'structural_undo::tests::structural_copy_multistep_tag_undo_tombstone_redo_has_stable_identity_and_resource_owners' (8481532) panicked at crates/vault_kdbx/src/structural_undo.rs:1244:9:
+assertion failed: copied.database.entry(copy).unwrap().history.is_none()
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    structural_undo::tests::structural_copy_multistep_tag_undo_tombstone_redo_has_stable_identity_and_resource_owners
+
+test result: FAILED. 123 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.06s
+
+error: test failed, to rerun pass `-p vault_kdbx --lib`

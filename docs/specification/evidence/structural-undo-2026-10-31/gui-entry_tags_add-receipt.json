@@ -1,0 +1,65 @@
+{
+  "synthetic_only": true,
+  "engine": {
+    "assembly_sha256": "dad26dc9a142a195aa0a0fd5bbf55d206f28ee1dd861274364ef6383523bc772",
+    "sources": {
+      "foundation/interop/keepass/Program.cs": "516f60f15fee11915b60094e972c6cb1fd11014ff16c43b15e6b121cd777a631",
+      "foundation/interop/keepass/StructuralUndo.cs": "8e986da49a58586d246efb32dc352f6ec28ce4f65e95f8527546fa3591ae9f90",
+      "foundation/interop/keepass/Headless.cs": "ce0e6be8b64778dcfdfafe05dca848b110225ccc478c92cab1ec83826ea89379",
+      "foundation/interop/keepass/EngineProbe.csproj": "6c0676a8448c5d638b06a969d9a44b251c0595d45a17526b19edb80ea4eef921"
+    }
+  },
+  "normalizer_changed": false,
+  "case": "entry_tags_add",
+  "before_sha256": "5d740f6812be18f07a0c9cb6e1ab1a32ca12875f962bfe85df73070c29728000",
+  "snapshots": [
+    {
+      "file": "entry_tags_add/forward.kdbx",
+      "sha256": "5c5f4fcf93489b9b9bc397dbc53ffd497af20db09b6cdbe15347235686b4e8f7",
+      "keepass_full_canonical": "passed",
+      "independent_resave_comparison": "passed",
+      "xc_current_attachment_exports": 7,
+      "xc_attachment_bytes": "passed"
+    },
+    {
+      "file": "entry_tags_add/independent-forward.kdbx",
+      "sha256": "f8c914917054647fc9304832fe64197e92724c9d9b4db755f99a868c5ad439db",
+      "keepass_full_canonical": "passed",
+      "independent_resave_comparison": "passed",
+      "xc_current_attachment_exports": 7,
+      "xc_attachment_bytes": "passed"
+    },
+    {
+      "file": "entry_tags_add/undo.kdbx",
+      "sha256": "7ae354bfcceccd9351d7835ef20d7fc41fb93cf8f44bd3f11d55bebc577dec9f",
+      "keepass_full_canonical": "passed",
+      "independent_resave_comparison": "passed",
+      "xc_current_attachment_exports": 7,
+      "xc_attachment_bytes": "passed"
+    },
+    {
+      "file": "entry_tags_add/independent-undo.kdbx",
+      "sha256": "65a3b5a8ead533dc805932a091f5e683d9cab2004720d032c666b35111876d80",
+      "keepass_full_canonical": "passed",
+      "independent_resave_comparison": "passed",
+      "xc_current_attachment_exports": 7,
+      "xc_attachment_bytes": "passed"
+    },
+    {
+      "file": "entry_tags_add/redo.kdbx",
+      "sha256": "d2129fda75b2e18a8c67908d52c15367f0079d92d51f9f458354623a8a8ba196",
+      "keepass_full_canonical": "passed",
+      "independent_resave_comparison": "passed",
+      "xc_current_attachment_exports": 7,
+      "xc_attachment_bytes": "passed"
+    },
+    {
+      "file": "entry_tags_add/independent-redo.kdbx",
+      "sha256": "01f1fee72b3d9bb2c387bf0d180ff429b6dff993fb9977faa6b83225b63a7bb5",
+      "keepass_full_canonical": "passed",
+      "independent_resave_comparison": "passed",
+      "xc_current_attachment_exports": 7,
+      "xc_attachment_bytes": "passed"
+    }
+  ]
+}

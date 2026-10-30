@@ -1,0 +1,28 @@
+    Checking vault_domain v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_domain)
+    Checking vault_application v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_application)
+    Checking vault_kdbx v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_kdbx)
+    Checking vault_storage v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_storage)
+    Checking vault_host v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_host)
+    Checking vault_native v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_native)
+error: this `if` statement can be collapsed
+   --> crates/vault_native/src/platform_save_port.rs:883:13
+    |
+883 | /             if code == 0 {
+884 | |                 if let Some(inject) = AFTER_ACTION.with(|hook| hook.borrow_mut().take()) {
+885 | |                     inject();
+886 | |                 }
+887 | |             }
+    | |_____________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.92.0/index.html#collapsible_if
+    = note: `-D clippy::collapsible-if` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::collapsible_if)]`
+help: collapse nested if block
+    |
+883 ~             if code == 0
+884 ~                 && let Some(inject) = AFTER_ACTION.with(|hook| hook.borrow_mut().take()) {
+885 |                     inject();
+886 ~                 }
+    |
+
+error: could not compile `vault_native` (lib test) due to 1 previous error

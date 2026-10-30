@@ -1,0 +1,30 @@
+{
+  "synthetic_only": true,
+  "profile": "aes-aes",
+  "credentials": "password",
+  "source": "target/structural-undo-interop",
+  "seed_sha256": {
+    "input.kdbx": "5d740f6812be18f07a0c9cb6e1ab1a32ca12875f962bfe85df73070c29728000",
+    "targets.json": "95a2edf47d1e75241d26c724477c9104d4293c58d174f11e941f2710165bc8a6"
+  },
+  "mapping_sha256": {
+    "entry_move": "4dbca5d32cf1629f0b639b5d4301de2151407d9ab0df20343c5f90698f855b1d",
+    "entry_tags_add": "d076078767d25dcd66178f7d3d11e6702a97b2f20747aa8a5b1db4ad1d2e3852",
+    "group_rename": "2abaf590b0e38ff0e3db0c1679ffe75ead599e493bb50023b3ee64691ff6fbbb"
+  },
+  "gui_verified": true,
+  "gui_cases": {
+    "entry_move": "Move entry_primary to group_destination, save once; Undo/save then Redo/save",
+    "entry_tags_add": "Add shared and undo-added to entry_primary preserving all original tags; Undo/save then Redo/save",
+    "group_rename": "Rename group_subject to SYNTHETIC_UNDO_RENAMED_GROUP and set tags to only undo-group; Undo/save then Redo/save"
+  },
+  "limits": [
+    "Each case begins independently from before.kdbx; no created UUIDs or workspace-field-save substitute",
+    "GUI execution and ciphertext capture are performed separately, not claimed by prepare"
+  ],
+  "verified_cases": [
+    "entry_move",
+    "entry_tags_add",
+    "group_rename"
+  ]
+}

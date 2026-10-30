@@ -1,0 +1,24 @@
+Legacy environment variables detected:
+  FVM_HOME → Consider using FVM_CACHE_PATH
+
+00:00 +0: loading /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_ui_test.dart
+00:00 +0: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_save_test.dart: failed save retries the identical receipt without repeating inverse
+00:00 +1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_save_test.dart: revocation before inverse does not execute or save
+00:00 +2: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_save_test.dart: lock while inverse is pending cannot save its late receipt
+00:00 +3: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_save_test.dart: lock while save is pending cannot acknowledge success
+00:00 +4: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_ui_test.dart: native menu undo and redo each execute then persist once
+00:01 +5: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_ui_test.dart: failure retries the same inverse receipt without executing again
+00:01 +6: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_ui_test.dart: old menu stamp after switching session is ignored
+00:01 +7: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_ui_test.dart: external conflict before inverse does not save or retry
+00:01 +8: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_ui_test.dart: input text undo does not execute a vault inverse
+00:02 +9: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_ui_test.dart: lock while inverse pending cannot save late state
+00:02 +10: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_ui_test.dart: same source with old epoch menu stamp is ignored
+00:02 +11: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_ui_test.dart: pending Core availability disables undo without fallthrough
+00:02 +12: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_ui_test.dart: keyboard and native menu route to the same persisted command
+00:02 +13: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_ui_test.dart: explicit draft toolbar keeps its target even while input has focus
+00:03 +14: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_ui_test.dart: plain search text undo never falls through to persisted history
+00:03 +15: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_ui_test.dart: unavailable text undo is consumed without invoking a vault inverse
+00:03 +16: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_ui_test.dart: committed undo with failed groups refresh remains saved without retry
+00:03 +17: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_ui_test.dart: committed undo with failed page refresh remains saved without retry
+00:03 +18: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_ui_test.dart: committed undo with failed detail refresh remains saved without retry
+00:03 +19: All tests passed!

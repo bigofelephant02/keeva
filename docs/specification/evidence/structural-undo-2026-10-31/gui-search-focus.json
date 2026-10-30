@@ -1,0 +1,8 @@
+{
+  "synthetic_only": true,
+  "native_search_focus": true,
+  "native_search_undo_disabled_by_existing_policy": true,
+  "cmd_z_did_not_fall_through_to_structural_undo": true,
+  "cipher_unchanged": true,
+  "sha256": "35508eeb16b6bfe5154a7fd19b667acc8a208c89305375d4cd1f2e389b9f6283"
+}

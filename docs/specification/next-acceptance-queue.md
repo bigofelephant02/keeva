@@ -4,17 +4,19 @@
 
 ## 接续时先读：Release26之后的现状
 
-本文件下方保留最初审计的定位证据，不能将已修复的问题重复当作未实施。当前权威清单为TASKS.md，固定 **27/37完成、10项未完成**；正式应用已更新Release26，见current-application-installation.json。
+本文件下方保留最初审计的定位证据，不能将已修复的问题重复当作未实施。当前权威清单为TASKS.md，固定 **28/37完成、9项未完成**；正式应用已更新Release26，见current-application-installation.json。
 
 | 已处理的初始发现 | 当前证据 | 仍未完成的边界 |
 | --- | --- | --- |
-| 历史恢复只暂存即返回成功 | 790b25b/070c292：一次mutation+save；442项Flutter；真实Sandbox及冷重开、KeePass完整比较/独立重存、XC附件字节通过 | 手动历史删除、完整GUI失败/冲突与HIST矩阵；C-07仍开放 |
+| 历史恢复只暂存即返回成功 | 已修复一次mutation+save；Release26补手动历史删除、容量独立触发及图标fallback保真，真实故障/重试/冷重开和独立完整比较通过；见entry-history-acceptance.md | C-07已关闭；完整P0、Sandbox及发布范围仍归G |
 | 每日备份关闭跳过高风险点 | 824fe22：高风险始终备份；实际失败阻断/解除故障重试及精确密文快照 | 自定义备份目录、完整恢复/故障矩阵 |
 | Swift每日due再create分支 | 212057e：Rust每日ensure、并发索引锁及坏point拒绝；Native27/Storage83和两条Swift入口通过 | 高风险分类、保存/另存为/恢复业务编排及typed写入口仍迁移中 |
 | 凭据修改只暂存、回收配置未接产品 | 3b5b3b2/824fe22：一次保存、失败仅save重试；Native独立比较与限定GUI通过 | Release22仅主密码表单及用户亲自提交已验；完整设置/故障矩阵仍缺 |
 | 详情元信息仍旧通道、SwiftUI设置内容 | e866a10与既有F-03r：详情typed且删除Swift detail；设置内容是Flutter | 字段值/历史/附件等typed合同与完整辅助功能仍缺 |
 
 Release23已将普通保存完整迁至Rust并通过真实off/on/失败重试/冷重开与独立比较；Release22仅主密码重设及用户亲自提交的实机验证已通过。后续优先高风险修改分类/命令、另存为/恢复等剩余Rust业务迁移；不要重跑已证明的相同合成矩阵来代替剩余功能。下面最初审计中的“尚缺”若与本表冲突，以本表及TASKS/progress的新证据为准。
+
+D-05已完成Rust有界逆向事务、typed Flutter/薄原生菜单及Release27实机验收，19场景126份独立快照及实机18份完整比较通过；正式应用已更新。详见structural-undo-acceptance.md。下方最初审计的“只有草稿撤销”不再描述当前实现。下一步从剩余9个顶层缺口重新核对，优先A-05/B-07的剩余业务编排迁移与B-06/F-03辅助功能，不重复执行已过的结构矩阵。
 
 ## 计数必须先纠正
 
