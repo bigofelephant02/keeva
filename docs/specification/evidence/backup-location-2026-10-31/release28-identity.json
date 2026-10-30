@@ -7,7 +7,9 @@
   "helper_framework_identical": true,
   "native_archive_sha256": "77e88453c552dd42704c9795b261e7391bb31af79fc6c55630c50ac12ca4b2a6",
   "backup_retry_guidance_updated": true,
-  "installed": false,
+  "installed": true,
   "development_fixture_markers_absent": true,
-  "four_credentials_and_scoped_restore_archive_hash_matched": true
+  "four_credentials_and_scoped_restore_archive_hash_matched": true,
+  "source_revision": "d4f0e4d04987cb175ef63b6b13c3abb196cdf0ee",
+  "formal_app": "/Users/taicheng/Applications/Keeplune.app"
 }

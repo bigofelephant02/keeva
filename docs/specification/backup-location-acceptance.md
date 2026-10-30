@@ -38,7 +38,7 @@ Apple依据：[安全范围书签](https://developer.apple.com/documentation/fou
 - 重新选择外部卷并关闭自动备份，离线时普通复制可保存且无默认点；高风险撤销复制因缺保护点被拒，原密文不变。重挂卷后强制点恰等于撤销前含副本的密文，撤销成功；XC确认条目数回到基线并核对全部当前附件字节。库A点仍未改。
 - 库A恢复流程在提示改进前候选执行；最终重建只改变Dart备份错误指引，Swift/Rust源及Native归档未变。最终候选重做库B隔离/离线/显式默认重试/auto-off强制保护与视觉观察。两候选身份均保留，完整最终P0仍归G。
 
-哈希与操作结果见gui-functional-state.json，Native与Framework身份见release28-identity.json。测试偏好恢复默认位置/自动备份开启/跟随系统；helper锁定正常退出，专用卷正常卸载，所有合成密文与镜像保留在内部target。正式应用安装另记。
+哈希与操作结果见gui-functional-state.json，Native与Framework身份见release28-identity.json。测试偏好恢复默认位置/自动备份开启/跟随系统；helper锁定正常退出，专用卷正常卸载，所有合成密文与镜像保留在内部target。正式应用已覆盖为Release28（源码d4f0e4d），签名/hash一致；旧正式27、隔离28和构建.app均正常退出、注销并移入废纸篓。安装receipt见current-application-installation.json。
 
 ## 尚未证明
 
