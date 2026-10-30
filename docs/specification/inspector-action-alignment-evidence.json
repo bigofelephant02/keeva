@@ -1,0 +1,24 @@
+{
+  "synthetic_only": true,
+  "reproduced": {
+    "platform": "macOS widget variant with native input fixture",
+    "cases": [
+      "writable",
+      "read_only"
+    ],
+    "before": "both failed; edit icon center 4 logical pixels above favorite"
+  },
+  "fix": "WrapCrossAlignment.center",
+  "validation": {
+    "all_three_icon_centers_within_logical_px": 0.5,
+    "targeted_tests": 8,
+    "full_flutter_tests": 348,
+    "analyze": "passed",
+    "release": "passed",
+    "actual_synthetic_inspector_screenshot": "centers aligned",
+    "write_admission_unchanged": true
+  },
+  "limits": [
+    "This covers the inspector action row, not all V1 visual acceptance."
+  ]
+}

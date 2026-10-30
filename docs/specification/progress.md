@@ -5,6 +5,12 @@
 
 
 
+## 2026-10-30：Inspector操作图标垂直居中（B-06ar）
+
+- 用户截图中收藏/编辑/更多不对齐可稳定复现：macOS紧凑TextButton与IconButton高度不同，Wrap默认按顶部排列，编辑图标中心高4 logical px。最初普通平台测试未复现，改为macOS variant并通过内部原生输入fixture真实解锁后，两项可写/只读用例均先失败。
+- 操作Wrap明确crossAxisAlignment.center，更多动作加稳定Key；测试比较三个图标实际渲染中心（0.5 logical px容差），可写/只读均通过。测试同场验证目标帧回执及首个回执拒绝后的重试，辅助验证B-06aq。8项专项、全套348/analyze/Release及隔离实机截图对齐通过；没有改变只读资格、字段保护或数据库内容。
+- 见inspector-action-alignment-evidence.json。固定顶层 **28/37完成、9/37未完成**；只关闭B-06ar，完整逐屏视觉与VoiceOver仍待验收。
+
 ## 2026-10-30：目标帧确认与锁定页面竞争（B-06aq）
 
 - 用户明确反馈B-06ao切换体验仍不对。固定SDK的Flutter resize同步会先渲染旧页面的新尺寸，提前调用resize并不能证明视觉原子性。现在Native调整期间放置纯系统底色遮罩，不截取/保留主窗口秘密内容；Flutter目标状态经过后续frame后报告transition ID和实际逻辑viewport，Native gate核对当前ID/目标布局/实际尺寸才撤罩。错误尺寸回执允许后续帧重试；重复和过期回执不能撤掉新遮罩。

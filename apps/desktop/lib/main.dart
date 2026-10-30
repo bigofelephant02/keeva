@@ -5249,6 +5249,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                   alignment: Alignment.centerRight,
                   child: Wrap(
                     alignment: WrapAlignment.end,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       IconButton(
                         key: const Key('favorite-entry'),
@@ -5277,6 +5278,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                             ),
                           ),
                         PopupMenuButton<String>(
+                          key: const Key('entry-more-actions'),
                           tooltip: '更多条目操作',
                           enabled: !busy && !editing,
                           icon: const Icon(
