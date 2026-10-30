@@ -14,7 +14,7 @@
 
 ## 当前迁移债务
 
-- AppDelegate.swift 中的 SwiftUI SettingsView/SettingsModel：把内容、编辑状态和交互移到 Flutter；保留必要的独立原生窗口承载、系统菜单入口和平台存储/能力适配。
+- 应用设置内容已迁至 Flutter SettingsWindowApp；AppDelegate/SettingsWindowHost仅承载独立原生窗口、系统菜单与平台能力。F-03仍有完整辅助功能/设置能力验收缺口，不能把内容迁移等同完整设置验收。
 - CoreBridge.swift 中的 unlock/edit/save/recovery/backup 等业务命令编排及字符串 JSON 分支：业务决策逐步移回同一 Rust HostRegistry/Application，以类型化 FRB 调用；Swift 保留文件能力和窄系统调用。
 - NativeMutationRisk 等按业务命令判断高风险的策略：属于 Rust 业务规则，现有 Swift 版本是迁移期债务，不能再把新业务策略堆进该分类器。
 - Flutter 侧已有类型化 HostState、列表、分组及设置读取；其他查询/写入仍有 MethodChannel 路径。界面改成 Flutter 不等于 FRB 迁移已完成。

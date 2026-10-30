@@ -5,6 +5,11 @@
 
 
 
+## 2026-10-30：交接队列与实际Release21状态对齐
+
+- 为初始只读审计增加当前结果表，明确历史一次保存、高风险auto-off保护、Rust每日准入、凭据/回收产品及typed详情已完成的限定切片，避免后续Agent反复实施已修问题。原审计证据保留并注明时点。
+- 核对AppDelegate/SettingsWindowHost及Runner已无SwiftUI/SettingsView/SettingsModel内容，修正architecture-boundaries中的过时债务描述；完整设置/辅助功能依然开放。未改变产品代码或验收计数，固定 **26/37完成、11/37未完成**。
+
 ## 2026-10-30：正式应用更新至Release21
 
 - 正式20与隔离21均已正常退出，精确进程确认后复制/校验Release21签名、ID和版本，覆盖~/Applications/Keeplune.app。旧20、隔离包和构建目录重复app注销并移入废纸篓；所有合成库/密钥/真实数据容器保持。
