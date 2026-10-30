@@ -22,10 +22,12 @@ class Program
 
     static PwDatabase NewDb(string work = null, string mode = "password")
     {
+        bool guiPassword = mode == "gui-password";
+        if (guiPassword) mode = "password";
         bool changed = mode.StartsWith("changed-");
         if (changed) mode = mode.Substring(8);
         var key = new CompositeKey();
-        if (mode != "keyfile") key.AddUserKey(new KcpPassword(mode == "empty-combo" ? "" : changed ? "changed-synthetic-only" : "fixture-only"));
+        if (mode != "keyfile") key.AddUserKey(new KcpPassword(mode == "empty-combo" ? "" : guiPassword ? "fixture-next-only" : changed ? "changed-synthetic-only" : "fixture-only"));
         if (mode != "password") key.AddUserKey(new KcpKeyFile(Path.Combine(work, changed ? "changed.keyx" : "synthetic.keyx")));
         var db = new PwDatabase();
         db.New(new IOConnectionInfo(), key);
@@ -234,6 +236,19 @@ class Program
         if (!XNode.DeepEquals(Canonical(expected), Canonical(actual))) {
             Console.Error.WriteLine("SaveAs comparison failed: " + Difference(Canonical(expected), Canonical(actual)));
             throw new ManagementFailure(132);
+        }
+    }
+
+    static void CompareDirectPasswordReset(string work, bool resaved)
+    {
+        var expected = Load(work, "restored.kdbx", "password");
+        var actual = Load(work, (resaved ? "independent-" : "") + "rekeyed.kdbx", "gui-password");
+        if (actual.MasterKeyChanged < Stamp || actual.MasterKeyChanged > DateTime.UtcNow.AddMinutes(1))
+            throw new ManagementFailure(133);
+        expected.MasterKeyChanged = actual.MasterKeyChanged;
+        if (!XNode.DeepEquals(Canonical(expected), Canonical(actual))) {
+            Console.Error.WriteLine("Credentials comparison failed: " + Difference(Canonical(expected), Canonical(actual)));
+            throw new ManagementFailure(134);
         }
     }
 
@@ -810,6 +825,8 @@ class Program
             }
             else if (args[0] == "compare-save-as") CompareSaveAs(work, mode, args[4], args.Length > 5 && args[5] == "resaved");
             else if (args[0] == "resave-save-as") { string file = args[4] == "detached" ? "detached-copy.kdbx" : args[4] == "recovery" ? "recovered-copy.kdbx" : args[4] == "continued" ? "continued.kdbx" : args[4] == "conflict" ? "conflict-kept.kdbx" : "saved-copy.kdbx"; SaveNew(Load(work, file, mode), Path.Combine(work, "independent-" + file)); }
+            else if (args[0] == "compare-password-reset-direct") CompareDirectPasswordReset(work, args.Length > 4 && args[4] == "resaved");
+            else if (args[0] == "resave-password-reset-direct") SaveNew(Load(work, "rekeyed.kdbx", "gui-password"), Path.Combine(work, "independent-rekeyed.kdbx"));
             else if (args[0] == "compare-credentials") CompareCredentials(work, mode, args[4], int.Parse(args[5]), args.Length > 6 && args[6] == "resaved");
             else if (args[0] == "resave-credentials") {
                 string file = args[5] == "1" ? "changed.kdbx" : args[5] == "2" ? "edited.kdbx" : "reverted.kdbx";

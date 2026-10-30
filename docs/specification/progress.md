@@ -5,6 +5,12 @@
 
 
 
+## 2026-10-30：主密码重设真实GUI与独立客户端补验
+
+- Release22隔离包在合成库显示仅两个主密码输入及明确旧备份凭据说明；用户亲自填写、确认并提交新合成主密码。等待期间发生正常空闲锁定，重新打开表单后完成；agent未输入/提交新凭据。
+- 新密码由KeePassXC独立打开，旧密码拒绝；独立KeePass完整Canonical字段/历史/二进制/元数据比较，仅允许原生MasterKeyChanged时钟变化，再独立重存复核通过。历史仍3版，3份当前附件逐字节一致。恰1份高风险快照等于修改前完整密文。实际GUI新密码重新解锁成功，重开空表单并取消后文件不变。
+- 证据master-password-gui-evidence.json、evidence/master-password-only-form.png及master-password-independent.log。仅AES-AES纯密码正常路径，Native非法参数拒绝及GUI失败/冲突矩阵未证明，F-03保持开放。固定顶层 **26/37完成、11/37未完成**。
+
 ## 2026-10-30：当前库仅主密码重设范围收敛（F-03v）
 
 - 按SPEC明确排除Key File/复合的V1范围，删除当前库修改凭据的模式开关/密钥选择，入口与反馈收敛为修改主密码。Dart仅发最小请求；Native产品路由拒绝额外参数和缺失/非字符串/空密码，内部Native四凭据能力与回归不删。保留确认一次保存、失败仅save重试和锁定清理；普通unlock/create跨平台残留不在本切片清完。
