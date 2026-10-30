@@ -5,6 +5,14 @@
 
 
 
+## 2026-10-30：活动窗口关闭与草稿确认（B-07p）
+
+- 原File菜单⌘W固定调用vaultWindow.performClose，实机设置在前台时关闭了背后的主窗口。改为复用modal/key/main窗口选择，并按目标是否可关闭进行菜单资格校验，设置关闭不再受主窗口业务忙碌资格错误限制。仍使用AppKit performClose，不直接绕过窗口关闭流程。
+- 复验发现主窗口编辑工作区关闭原先仅被editing guard静默拒绝。Native requestClose现在先走现有closeEntryWorkspace确认，再走mayLeave的Rust已暂存修改决策；继续编辑、操作代次变化或仍在保存均拒绝关闭。未修改工作区可以正常关闭，不自动保存或无提示丢弃。
+- 三项新增回归修复前全部失败、修复后通过，覆盖继续编辑保留输入/拒绝关闭、明确放弃允许关闭、未修改不弹丢弃；Flutter全套343、analyze及当前Release构建/部署目标/签名通过。原生活动窗口路由由实际Release验证，不以Widget替代。
+- 实机：欢迎页上方设置⌘W只关设置；已解锁合成库输入草稿→设置→⌘W回到原草稿，主窗口⌘W弹确认，继续编辑后截图核对同一输入，再次⌘W明确放弃后应用正常退出。合成库密文SHA-256不变，所有本轮隔离/build应用已确认停止、注销并移入废纸篓；正式应用及真实库未触碰。见active-window-close-evidence.json。
+- 仅AppDelegate路由与Flutter关闭协调变化，Rust/ABI未改动，沿用已通过Foundation；完整在途保存/各类modal组合与VoiceOver仍属发布验证。固定顶层 **28/37完成、9/37未完成**，只勾选B-07p；B-06am自动聚焦仍未完成。
+
 ## 2026-10-30：默认定位最近密码库（B-06al）
 
 - 规格§3.2要求默认尝试上次文件，原Native与Flutter均默认false。改为新安装及缺项旧配置默认true；已保存false继续尊重，restoreNavigation仍默认false。没有持久化凭据、跳过认证或新增入口。

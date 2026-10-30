@@ -775,7 +775,70 @@ Future<void> stageGroup(WidgetTester tester, SyntheticCore core) async {
   core.saves = 0;
 }
 
+Future<Object?> requestWindowCloseFromNative() {
+  final reply = Completer<Object?>();
+  unawaited(
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+          coreChannel.name,
+          const StandardMethodCodec().encodeMethodCall(
+            const MethodCall('requestClose'),
+          ),
+          (bytes) => reply.complete(
+            bytes == null
+                ? null
+                : const StandardMethodCodec().decodeEnvelope(bytes),
+          ),
+        ),
+  );
+  return reply.future;
+}
+
 void main() {
+  for (final discard in [false, true]) {
+    testWidgets(
+      'native window close resolves an unsaved workspace explicitly: discard=$discard',
+      (tester) async {
+        final core = SyntheticCore();
+        await prepare(tester, core);
+        await startEdit(tester);
+        final input = tester
+            .widget<TextField>(find.byKey(const Key('workspace-Title')))
+            .controller!;
+        final close = requestWindowCloseFromNative();
+        await tester.pumpAndSettle();
+        expect(find.text('放弃未保存的草稿？'), findsOneWidget);
+        await tester.tap(find.text(discard ? '放弃草稿' : '继续编辑'));
+        await tester.pumpAndSettle();
+        expect(await close, discard);
+        expect(core.saves, 0);
+        expect(core.discards, 0);
+        if (!discard) {
+          expect(input.text, 'synthetic-change');
+          expect(find.byKey(const Key('workspace-save')), findsOneWidget);
+        } else {
+          expect(find.byKey(const Key('workspace-save')), findsNothing);
+        }
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
+  testWidgets(
+    'native window close leaves an unchanged workspace without a discard prompt',
+    (tester) async {
+      final core = SyntheticCore();
+      await prepare(tester, core);
+      await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+      await tester.pumpAndSettle();
+      final close = requestWindowCloseFromNative();
+      await tester.pumpAndSettle();
+      expect(await close, isTrue);
+      expect(find.text('放弃未保存的草稿？'), findsNothing);
+      expect(core.saves, 0);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   for (final systemEvent in [false, true]) {
     testWidgets(
       'lock presentation retains readable database name: system=$systemEvent',

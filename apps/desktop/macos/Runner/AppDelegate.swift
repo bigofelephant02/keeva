@@ -176,7 +176,7 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
   @objc private func saveAsVault(_ sender: Any?) { vaultWindow?.requestAction("saveAsRequested") }
   @objc private func saveVault(_ sender: Any?) { vaultWindow?.requestAction("saveRequested") }
   @objc private func lockVault(_ sender: Any?) { vaultWindow?.lockVault() }
-  @objc private func closeVault(_ sender: Any?) { vaultWindow?.performClose(sender) }
+  @objc private func closeVault(_ sender: Any?) { editingWindow?.performClose(sender) }
   private func editingSelector(_ action: Selector?) -> Selector? {
     if action == #selector(copySelection(_:)) { return NSSelectorFromString("copy:") }
     if action == #selector(cutSelection(_:)) { return NSSelectorFromString("cut:") }
@@ -198,6 +198,9 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
   @objc private func cutSelection(_ sender: Any?) { routeEditing("cut", native: NSSelectorFromString("cut:"), sender: sender) }
   @objc private func selectAllText(_ sender: Any?) { routeEditing("selectAll", native: NSSelectorFromString("selectAll:"), sender: sender) }
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+    if menuItem.action == #selector(closeVault(_:)) {
+      return editingWindow?.styleMask.contains(.closable) == true
+    }
     if menuItem.action == #selector(showPreferences(_:)) { return vaultWindow != nil }
     if let selector = editingSelector(menuItem.action) {
       if let window = editingWindow as? MainFlutterWindow {

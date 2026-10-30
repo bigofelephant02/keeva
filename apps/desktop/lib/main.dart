@@ -716,7 +716,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         await commands.invoke(nativeCommand);
         return null;
       }
-      if (call.method == 'requestClose') return await mayLeave();
+      if (call.method == 'requestClose') {
+        final started = operation;
+        if (workspaceOpen) await closeEntryWorkspace();
+        if (!mounted || started != operation || workspaceOpen) return false;
+        return await mayLeave();
+      }
       if (call.method == 'locked' && mounted) {
         final currentName = name, selection = sourceSelection;
         final currentDisplayName = vaultName?.isNotEmpty == true
