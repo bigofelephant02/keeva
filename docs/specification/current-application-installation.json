@@ -3,22 +3,21 @@
   "bundle_identifier": "dev.keeplune.desktop",
   "name": "Keeplune",
   "version": "0.1.0",
-  "build": "15",
-  "main_binary_sha256": "fbeb350f9b9e0c2a5fcab0c43290363090e9132381807a5e2512ecaf37996909",
-  "app_framework_sha256": "9dff51017e8e94473b66b74a3cc81b7ffccb130662609fa8c0a040ee77dbfdf5",
+  "build": "16",
+  "main_binary_sha256": "8034304377f88e317ced3134e67fe3f67373082c2ecb1baf348dfe7610d14027",
+  "app_framework_sha256": "24f04825d2bc7166da82e592e9e87e056339bf13cfe6c7a4df12f4cc85b08827",
   "release_signature_verified": true,
   "old_application_was_not_running": true,
-  "old_application_normally_quit_under_user_authorization": true,
   "previous_app_moved_to_trash": true,
   "vaults_keys_and_data_containers_untouched": true,
   "launched_for_real_vault_validation": false,
   "v1_release_gate_complete": false,
   "user_requested_current_preview": true,
-  "source_revision_at_install": "1c3f502",
-  "installed_at": "2026-10-30T03:37:19.441662+00:00",
+  "source_revision_at_install": "9804bc9",
+  "installed_at": "2026-10-30T04:56:40.488090+00:00",
   "ui_acceptance": [
-    "window-frame-acknowledgement-evidence.json",
+    "stable-window-size-evidence.json",
     "inspector-action-alignment-evidence.json"
   ],
-  "validation_note": "348 Flutter tests, strict Swift window gate, analyze/Release passed; synthetic native GUI tested. Frame-by-frame smoothness and full V1 visual acceptance remain unverified."
+  "validation_note": "Authentication, unlock and lock now share stable geometry; legacy resize/frame-acknowledgement protocol removed. 348 Flutter tests, geometry smoke and Release passed; actual synthetic default/zoom/narrow/cold-restore sizes verified."
 }

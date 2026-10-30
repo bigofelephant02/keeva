@@ -287,7 +287,7 @@
 - [x] **G-02g** 统一 Rust/C 与 Flutter 的 macOS 部署目标：正式/隔离构建从 Xcode 项目读取 12.0 并传给 Cargo/Flutter，构建后检查静态库和应用 Mach-O 最低版本；701 个库对象及应用通过，实际 26.5 负向对象被拒绝，Release 不再有目标版本链接警告。未做 macOS 12 真机运行，不代表最低系统兼容性或 G-02 通过。
 - [ ] **G-02** 真实 macOS 原生窗口全流程截图/操作记录、KeePassXC 双向 fixture 回归、性能与安全审计、Release Notes 风险披露；构建成功或 Widget 测试不能替代。证据索引/安全性能/发布说明草案/归档清单已建立；人工走查、Sandbox/ENOSPC、VoiceOver、Instruments/在线漏洞扫描、签名公证仍缺。需要人工/系统授权的步骤见 [blocked-acceptance.md](blocked-acceptance.md)。
 - [ ] **G-03** 完成 Release 应用验收后，确认正式应用无未保存用户内容，再交付唯一的 `~/Applications/Keeplune.app`；清理隔离 `.app`，不删除密码库、密钥或应用数据。
-- [x] **G-03a** 按用户明确请求更新当前可查看的正式应用：2026-10-30已再次安装含B-06aq/ar的Release（1c3f502），按用户授权正常退出运行的旧正式应用，确认进程停止后核对身份/签名并以同父暂存替换~/Applications/Keeplune.app；旧包/隔离包/build包均注销移入废纸篓。库、密钥和容器未动，未用真实库验收；仍为当前预览，不关闭G-03，见current-application-installation.json。
+- [x] **G-03a** 按用户明确请求更新当前可查看的正式应用：2026-10-30已安装稳定窗口策略B-06as的Release 0.1.0(16)，来源9804bc9。确认正式进程已停止，核对身份/严格签名并以同父暂存替换~/Applications/Keeplune.app；旧包/隔离包/build包均注销移入废纸篓。库、密钥和容器未动，未用真实库验收；仍为当前预览，不关闭G-03，见current-application-installation.json。
 
 ## 当前优先队列（不按阶段字母顺序）
 
