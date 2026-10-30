@@ -120,6 +120,12 @@ private func roundtrip(_ original: Data, _ mode: Int) throws {
     try check(!binding!.acceptsSession(handle: token.handle, epoch: token.epoch + 1))
     try check(!binding!.acceptsSession(handle: readToken.handle, epoch: readToken.epoch))
     try check(binding!.state().phase == 0 && probe(rAccess, r, identity, original) == 0)
+    let preparedPort = try binding!.prepareSaveScopePort()
+    try preparedPort.unregister()
+    do { try preparedPort.unregister(); throw Failed.invariant(#line) }
+    catch let failure as NativeCoreFailure { try check(failure.status == KL_INVALID_HANDLE) }
+    let closeWithdrawnPort = try binding!.prepareSaveScopePort()
+
     try binding!.edit(entry: id, fields: fields("synthetic-first"))
     try check(binding!.state().phase == 1 && binding!.state().revision == 1)
     try check(Data(contentsOf: file) == original && probe(rAccess, r, identity, original) == 1)
@@ -129,6 +135,8 @@ private func roundtrip(_ original: Data, _ mode: Int) throws {
     } catch let failure as NativeCoreFailure { try check(failure.status == KL_CONFLICT) }
     try check(kl_host_lock_all(firstHost) == KL_OK)
     binding = nil
+    do { try closeWithdrawnPort.unregister(); throw Failed.invariant(#line) }
+    catch let failure as NativeCoreFailure { try check(failure.status == KL_INVALID_HANDLE) }
     try check(kl_host_destroy(firstHost) == KL_OK)
     firstHost = 0
     rAccess.shutdown(); workspace = nil
@@ -336,6 +344,138 @@ private final class BadPublication {
     init(_ lease: NativeWriteDirectoryLease, double: Bool) { self.lease = lease; self.double = double }
 }
 private func badOwner(_ pointer: UnsafeMutableRawPointer?) -> BadPublication { Unmanaged<BadPublication>.fromOpaque(pointer!).takeUnretainedValue() }
+// Harness-only ownership witness; never included in the application.
+private final class PortWitness: @unchecked Sendable {
+    private let lock = NSLock()
+    private var retained = 0, released = 0, invoked = 0
+    func retainOwner() { lock.lock(); retained += 1; lock.unlock() }
+    func releaseOwner() { lock.lock(); released += 1; lock.unlock() }
+    func invokedScopes() { lock.lock(); invoked += 1; lock.unlock() }
+    var counts: (Int, Int, Int) { lock.lock(); defer { lock.unlock() }; return (retained, released, invoked) }
+}
+private final class HarnessSaveProvider: @unchecked Sendable {
+    let vAccess: NativeWriteDirectoryAccess, rAccess: NativeWriteDirectoryAccess
+    let vault: WriteDirectoryCapability, recovery: WriteDirectoryCapability
+    let witness: PortWitness
+    let duplicate: Bool
+    init(_ vAccess: NativeWriteDirectoryAccess, _ vault: WriteDirectoryCapability,
+         _ rAccess: NativeWriteDirectoryAccess, _ recovery: WriteDirectoryCapability,
+         _ witness: PortWitness, duplicate: Bool = false) {
+        self.vAccess = vAccess; self.vault = vault; self.rAccess = rAccess
+        self.recovery = recovery; self.witness = witness; self.duplicate = duplicate
+    }
+    func descriptor() -> KlSaveScopePort {
+        KlSaveScopePort(abi_version: 1, reserved: 0, context: Unmanaged.passUnretained(self).toOpaque(),
+            retain: { raw in
+                let owner = Unmanaged<HarnessSaveProvider>.fromOpaque(raw!)
+                owner.takeUnretainedValue().witness.retainOwner(); _ = owner.retain()
+            }, release: { raw in
+                let owner = Unmanaged<HarnessSaveProvider>.fromOpaque(raw!)
+                owner.takeUnretainedValue().witness.releaseOwner(); owner.release()
+            }, with_scopes: { raw, action, context in
+                guard let action else { return UInt32(KL_INVALID_ARGUMENT) }
+                let owner = Unmanaged<HarnessSaveProvider>.fromOpaque(raw!).takeUnretainedValue()
+                owner.witness.invokedScopes()
+                do {
+                    try owner.vAccess.withDirectory(owner.vault) { v in
+                        try owner.rAccess.withDirectory(owner.recovery) { r in
+                            try withLocalDirectoryScope(v) { vs in try withLocalDirectoryScope(r) { rs in
+                                _ = action(context, vs, rs)
+                                if owner.duplicate { _ = action(context, vs, rs) }
+                            } }
+                        }
+                    }
+                    return UInt32(KL_OK)
+                } catch { return UInt32(KL_STALE_EPOCH) }
+            })
+    }
+}
+private func saveScopePorts(_ original: Data) throws {
+    for mode in 0...6 {
+        let root = try directory(), recoveryRoot = try directory()
+        defer { try? FileManager.default.removeItem(at: root); try? FileManager.default.removeItem(at: recoveryRoot) }
+        let file = root.appendingPathComponent("vault.kdbx")
+        try original.write(to: file)
+        let vBackend = Scope(root), rBackend = Scope(recoveryRoot)
+        let vAccess = NativeWriteDirectoryAccess(backend: vBackend), rAccess = NativeWriteDirectoryAccess(backend: rBackend)
+        defer { vAccess.shutdown(); rAccess.shutdown() }
+        let v = try vAccess.openBookmark(bookmark()), r = try rAccess.openBookmark(bookmark())
+        let host = try host(); defer { _ = kl_host_destroy(host) }
+        let source = try source(host, original), token = try unlock(host, source, 0)
+        var writer: UInt64 = 0, authority: UInt64 = 0
+        let name = Array("vault.kdbx".utf8), identity = Data(repeating: 91, count: 32)
+        let bound = try vAccess.withDirectory(v) { vl in try rAccess.withDirectory(r) { rl in
+            try withLocalDirectoryScope(vl) { vs in try withLocalDirectoryScope(rl) { rs in
+                name.withUnsafeBufferPointer { n in identity.withUnsafeBytes { id in
+                    kl_local_bind(host, token, vs, rs, n.baseAddress, n.count,
+                                  id.bindMemory(to: UInt8.self).baseAddress, &writer, &authority)
+                } }
+            } }
+        } }
+        try check(bound == KL_OK); defer { _ = kl_local_close(host, writer) }
+        let witness = PortWitness()
+        var provider: HarnessSaveProvider? = HarnessSaveProvider(vAccess, v, rAccess, r, witness, duplicate: mode == 4)
+        weak var weakProvider = provider
+        let descriptor = provider!.descriptor()
+        var registration: UInt64 = 99
+        let wrong = KlSessionToken(handle: token.handle, epoch: token.epoch + 1)
+        try check(kl_local_save_port_register(host, writer, wrong, descriptor, &registration) == KL_STALE_EPOCH)
+        try check(registration == 0 && witness.counts.0 == 0)
+        if mode == 5 { rBackend.allow(false) }
+        let registered = kl_local_save_port_register(host, writer, token, descriptor, &registration)
+        if mode == 4 || mode == 5 {
+            try check(registered == (mode == 4 ? KL_INVALID_ARGUMENT : KL_STALE_EPOCH) && registration == 0)
+            try check(witness.counts.0 == 1 && witness.counts.1 == 1 && witness.counts.2 == 1)
+        } else {
+            try check(registered == KL_OK && registration != 0)
+            try check(witness.counts.0 == 1 && witness.counts.1 == 0 && witness.counts.2 == 1)
+            var duplicateID: UInt64 = 99
+            try check(kl_local_save_port_register(host, writer, token, descriptor, &duplicateID) == KL_CONFLICT)
+            try check(duplicateID == 0 && witness.counts.0 == 2 && witness.counts.1 == 1 && witness.counts.2 == 1)
+            try check(kl_local_save_port_unregister(host, writer, wrong, registration) == KL_STALE_EPOCH)
+            try check(kl_local_save_port_unregister(host, writer, token, registration + 1) == KL_STALE_EPOCH)
+            try check(witness.counts.1 == 1)
+            provider = nil
+            try check(weakProvider != nil)
+            switch mode {
+            case 0:
+                try check(kl_local_save_port_unregister(host, writer, token, registration) == KL_OK)
+                // An old registration must not remove a replacement provider.
+                let nextWitness = PortWitness()
+                let next = HarnessSaveProvider(vAccess, v, rAccess, r, nextWitness)
+                var nextID: UInt64 = 0
+                try check(kl_local_save_port_register(host, writer, token, next.descriptor(), &nextID) == KL_OK)
+                try check(nextID != registration)
+                try check(kl_local_save_port_unregister(host, writer, token, registration) == KL_STALE_EPOCH)
+                try check(nextWitness.counts.1 == 0)
+                try check(kl_local_save_port_unregister(host, writer, token, nextID) == KL_OK)
+                try check(nextWitness.counts.0 == 1 && nextWitness.counts.1 == 1)
+            case 1:
+                try check(kl_host_lock_all(host) == KL_OK)
+                try check(kl_local_save_port_unregister(host, writer, token, registration) == KL_OK)
+            case 2:
+                vAccess.revoke(v)
+                // Raw binding has no Swift revocation observer: exercise exact Rust authority revoke.
+                try check(kl_local_revoke(host, writer, authority) == KL_OK)
+                try check(kl_local_save_port_unregister(host, writer, token, registration) == KL_INVALID_HANDLE)
+            case 3:
+                try check(kl_local_close(host, writer) == KL_OK)
+                try check(kl_local_save_port_unregister(host, writer, token, registration) == KL_INVALID_HANDLE)
+            default:
+                try check(kl_host_destroy(host) == KL_OK)
+                try check(kl_local_save_port_unregister(host, writer, token, registration) == KL_INVALID_HANDLE)
+            }
+            try check(witness.counts.0 == 2 && witness.counts.1 == 2 && weakProvider == nil)
+        }
+        provider = nil
+        try check(weakProvider == nil && vBackend.balanced && rBackend.balanced)
+        weakProvider = nil
+        try check(Data(contentsOf: file) == original)
+        let recoveryNames = try FileManager.default.contentsOfDirectory(atPath: recoveryRoot.path)
+        try check(recoveryNames.isEmpty)
+    }
+}
+
 private func callbackRefusal(_ original: Data) throws {
     for double in [false,true] {
         let root = try directory(), recoveryRoot = try directory()
@@ -537,6 +677,7 @@ struct LocalProductSmoke {
             try permissionAndConflict(inputs[0])
             try postSaveRevocation(inputs[0])
             try postRetirementRevocation(inputs[0])
+            try saveScopePorts(inputs[0])
             try callbackRefusal(inputs[0])
             try concurrentCancellation(inputs[0])
             print("PASS: formal local ABI1, four credential disk-recovery/save cycles, readonly refusal, Native permissions/regrant, scoped callbacks and ordinary bounded reopen")

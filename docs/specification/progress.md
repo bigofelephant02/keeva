@@ -5,6 +5,12 @@
 
 
 
+## 2026-10-30：保存平台能力端口基础（A-05x）
+
+- Rust owned provider/cookie绑定精确writer/token/authority，生命周期与Context关闭/撤销一致；Swift只借同步目录能力，共用原Rust save_scoped事务体。注册预检没有写盘或解密投影，默认产品save不使用新端口。审核修复分配失败retain泄漏、关闭竞争及panic丢失提交不确定结果。
+- 最终Native34项/严格Clippy通过；严格Swift合成7种writer注册/撤销/关闭/所有权及四凭据真实Binding恢复保存通过。见platform-save-scope-port.md与evidence/platform-save-port-*。这不是typed产品保存已完成，也不是GUI验收；后续必须接Rust备份scope后才能切换。
+- 固定顶层 **26/37完成、11/37未完成**，A-05仍开放。
+
 ## 2026-10-30：交接队列与实际Release21状态对齐
 
 - 为初始只读审计增加当前结果表，明确历史一次保存、高风险auto-off保护、Rust每日准入、凭据/回收产品及typed详情已完成的限定切片，避免后续Agent反复实施已修问题。原审计证据保留并注明时点。

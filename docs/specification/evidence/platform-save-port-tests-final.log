@@ -1,0 +1,41 @@
+   Compiling vault_native v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_native)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.22s
+     Running unittests src/lib.rs (target/debug/deps/vault_native-99409298c3bb6b3c)
+
+running 34 tests
+test acceptance_probe::tests::invalid_nested_other_file_and_cross_thread_registration_are_rejected_or_isolated ... ok
+test acceptance_probe::tests::real_authorized_transactions_emit_all_eight_stages_once ... ok
+test api::tests::typed_entry_detail_preserves_metadata_without_reading_values_and_is_host_bound ... ok
+test api::tests::typed_entry_detail_rejects_inflight_results_after_lock_and_shutdown ... ok
+test api::tests::typed_entry_page_rejects_result_completed_after_lock_and_shutdown ... ok
+test api::tests::typed_groups_preserve_paging_and_complete_projection ... ok
+test api::tests::typed_groups_revoke_inflight_results_after_lock_and_shutdown ... ok
+test api::tests::typed_query_routes_values_and_preserves_page_contract ... ok
+test api::tests::typed_snapshot_resolves_explicit_host_and_rejects_removed_handle ... ok
+test api::tests::typed_vault_settings_keep_raw_limits_and_explicit_host_lifecycle ... ok
+test api::tests::typed_vault_settings_revoke_inflight_results_after_lock_and_shutdown ... ok
+test local::attachments::tests::borrowed_descriptors_validate_bounds_utf8_and_empty_binary_without_copying ... ok
+test local::backup::tests::scoped_backup_contract_preflights_output_isolates_names_and_clears_revoked_results ... ok
+test local::backup::tests::scoped_backup_does_not_downgrade_published_uncertainty_to_revocation ... ok
+test local::backup::tests::scoped_backup_requires_complete_callbacks_before_touching_the_descriptor ... ok
+test local::copy::tests::copy_outputs_are_cleared_and_invalid_contexts_never_acquire_scopes ... ok
+test local::creation::tests::request_outputs_ownership_close_and_host_shutdown_are_enforced ... ok
+test local::platform_save_port::tests::exact_identity_cannot_withdraw_a_replacement_grant ... ok
+test local::platform_save_port::tests::no_action_and_body_errors_cannot_become_success ... ok
+test local::platform_save_port::tests::owned_provider_survives_withdrawal_until_last_inflight_reference ... ok
+test local::platform_save_port::tests::platform_failure_after_commit_is_not_retryable ... ok
+test local::platform_save_port::tests::preflight_does_not_claim_a_commit ... ok
+test local::platform_save_port::tests::withdrawn_publication_never_calls_platform_or_action ... ok
+test local::platform_save_port::tests::wrong_thread_and_repeated_action_never_execute_user_operation ... ok
+test local::save_as::tests::failed_requests_clear_outputs_and_cannot_use_foreign_or_closed_handles ... ok
+test local::tests::field_decoder_bounds_count_and_rejects_unknown_properties ... ok
+test local::tests::local_abi_zeroes_individual_outputs_and_refuses_invalid_scopes_credentials ... ok
+test local::tests::metadata_json_requires_revision_and_preserves_signed_limits ... ok
+test password::tests::generator_refuses_bad_outputs_and_handles_without_emitting_secret_bytes ... ok
+test tests::abi_panic_hook_redacts_payload_and_preserves_embedding_hook_outside ... ok
+test tests::backup_abi_creates_a_daily_snapshot_and_reports_due ... ok
+test tests::backup_private_create_preflights_output_before_creating_a_directory ... ok
+test tests::null_outputs_invalid_handles_and_double_destroy_are_safe ... ok
+test tests::totp_validation_returns_metadata_without_the_secret_or_a_session ... ok
+
+test result: ok. 34 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s

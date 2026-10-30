@@ -6,6 +6,8 @@ mod backup;
 mod copy;
 mod creation;
 mod credentials;
+#[path = "platform_save_port.rs"]
+mod platform_save_port;
 mod save_as;
 
 use serde::Deserialize;
@@ -70,6 +72,7 @@ pub(super) fn drain() {
     #[cfg(feature = "copy-product")]
     copy::drain();
     CONTEXTS.lock().unwrap_or_else(|p| p.into_inner()).clear();
+    platform_save_port::drain(None);
 }
 pub(super) fn remove_host(host: u64) {
     creation::remove_host(host);
@@ -80,6 +83,7 @@ pub(super) fn remove_host(host: u64) {
         .lock()
         .unwrap_or_else(|p| p.into_inner())
         .retain(|_, c| c.host_handle != host);
+    platform_save_port::drain(Some(host));
 }
 fn context(host: u64, id: u64) -> Result<Arc<Context>, Status> {
     CONTEXTS
@@ -1029,48 +1033,53 @@ pub unsafe extern "C" fn kl_local_save(
 ) -> u32 {
     guard(|| {
         let c = context(host_handle, handle)?;
-        let (fd, mut fence) = unsafe { scope(vault)? };
-        let (rfd, rfence) = unsafe { scope(recovery)? };
-        let provider = c.file.bind(fd, &fence).map_err(storage)?;
-        let observed = provider.read_snapshot(&c.name).map_err(storage)?;
-        c.host
-            .save_check_base(c.binding, &observed)
-            .map_err(Status::from)?;
-        let blob = c
-            .recovery
-            .bind(rfd, &rfence)
-            .map_err(storage)?
-            .read()
-            .map_err(storage)?;
-        let plan = c
-            .host
-            .save_prepare_recovery(c.token, c.binding, &blob)
-            .map_err(Status::from)?;
-        c.host.save_begin(plan.ticket).map_err(Status::from)?;
-        drop(provider);
-        fence.core = Some((c.host.clone(), plan.ticket));
-        let outcome = (|| {
-            let p = c.file.bind(fd, &fence)?;
-            p.commit(&c.name, plan.encrypted(), Some(plan.expected))?;
-            p.read_snapshot(&c.name)
-        })();
-        let result = match outcome {
-            Ok(snapshot) => CommitOutcome::Committed(snapshot),
-            Err(error) => CommitOutcome::Failed(error),
-        };
-        let phase = c
-            .host
-            .save_complete(plan.ticket, result)
-            .map_err(|_| Status::CommitUncertain)?
-            .phase;
-        match phase {
-            SavePhase::Clean => Ok(()),
-            SavePhase::Uncertain => Err(Status::CommitUncertain),
-            SavePhase::Conflict => Err(Status::Conflict),
-            _ => Err(fence.error(Status::RecoveryRequired)),
-        }
+        save_scoped(&c, vault, recovery)
     })
 }
+// Shared transaction body. Scope ownership remains entirely with the synchronous caller.
+fn save_scoped(c: &Context, vault: KlLocalScope, recovery: KlLocalScope) -> Result<(), Status> {
+    let (fd, mut fence) = unsafe { scope(vault)? };
+    let (rfd, rfence) = unsafe { scope(recovery)? };
+    let provider = c.file.bind(fd, &fence).map_err(storage)?;
+    let observed = provider.read_snapshot(&c.name).map_err(storage)?;
+    c.host
+        .save_check_base(c.binding, &observed)
+        .map_err(Status::from)?;
+    let blob = c
+        .recovery
+        .bind(rfd, &rfence)
+        .map_err(storage)?
+        .read()
+        .map_err(storage)?;
+    let plan = c
+        .host
+        .save_prepare_recovery(c.token, c.binding, &blob)
+        .map_err(Status::from)?;
+    c.host.save_begin(plan.ticket).map_err(Status::from)?;
+    drop(provider);
+    fence.core = Some((c.host.clone(), plan.ticket));
+    let outcome = (|| {
+        let p = c.file.bind(fd, &fence)?;
+        p.commit(&c.name, plan.encrypted(), Some(plan.expected))?;
+        p.read_snapshot(&c.name)
+    })();
+    let result = match outcome {
+        Ok(snapshot) => CommitOutcome::Committed(snapshot),
+        Err(error) => CommitOutcome::Failed(error),
+    };
+    let phase = c
+        .host
+        .save_complete(plan.ticket, result)
+        .map_err(|_| Status::CommitUncertain)?
+        .phase;
+    match phase {
+        SavePhase::Clean => Ok(()),
+        SavePhase::Uncertain => Err(Status::CommitUncertain),
+        SavePhase::Conflict => Err(Status::Conflict),
+        _ => Err(fence.error(Status::RecoveryRequired)),
+    }
+}
+
 struct RestoreOperation {
     host: Arc<CoreHost>,
     ticket: BackupRestoreTicket,
@@ -1257,7 +1266,9 @@ pub extern "C" fn kl_local_revoke(host: u64, handle: u64, authority: u64) -> u32
         let c = context(host, handle)?;
         c.host
             .save_revoke_authority(c.binding, authority)
-            .map_err(Status::from)
+            .map_err(Status::from)?;
+        platform_save_port::remove_authority(handle, authority);
+        Ok(())
     })
 }
 #[unsafe(no_mangle)]
@@ -1268,6 +1279,7 @@ pub extern "C" fn kl_local_close(host: u64, handle: u64) -> u32 {
             .lock()
             .map_err(|_| Status::Internal)?
             .remove(&handle);
+        platform_save_port::remove_writer(handle);
         c.host.save_revoke(c.binding).map_err(Status::from)?;
         c.host.save_abandon(c.binding).map_err(Status::from)
     })
@@ -1557,9 +1569,15 @@ pub unsafe extern "C" fn kl_local_reauthorize(
             .map_err(storage)?
             .read_snapshot(&c.name)
             .map_err(storage)?;
+        let previous_authority = c
+            .host
+            .save_status(c.binding)
+            .map_err(Status::from)?
+            .authority;
         c.host
             .save_reauthorize(c.binding, c.token, &observed)
             .map_err(Status::from)?;
+        platform_save_port::remove_authority(handle, previous_authority);
         let cookie = c
             .host
             .save_status(c.binding)

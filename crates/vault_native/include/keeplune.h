@@ -321,6 +321,43 @@ typedef struct {
     void (*io_denied)(void *context);
 } KlLocalCallbacks;
 typedef struct { int32_t descriptor; uint32_t reserved; KlLocalCallbacks callbacks; } KlLocalScope;
+/* Owned platform capability only; does not save or select backup/recovery policy.
+ * writer is the context returned by kl_local_bind, not a Core binding ID.
+ * ABI=1, reserved=0; all pointers/callbacks nonnull. Rust retains context once
+ * on successful ownership acquisition; release runs once after unregistration
+ * and all in-flight calls finish. Failed registration balances any retain.
+ * retain/release/provider must be thread-safe. with_scopes invokes action exactly
+ * once synchronously on the calling thread; it must await its return, never keep
+ * action/action_context, and never invoke either after returning. Both borrowed
+ * scopes and their callback contexts remain live until action returns. No FD is
+ * duplicated or retained by Rust. Callbacks must not reenter port registration,
+ * unregistration or writer lifecycle operations (including publish callbacks).
+ * Registration preflights directory identity without reading the vault or saving.
+ * Unregister uses exact host/writer/token/registration, remains valid after lock,
+ * and cannot remove a newer grant. Missing registration returns InvalidHandle;
+ * mismatched identity returns StaleEpoch. Close/shutdown withdraw providers;
+ * in-flight owners may outlive withdrawal but cannot publish with withdrawn
+ * leases. Reauthorization requires a new registration. Future typed requests
+ * must carry this exact registration ID, never look up only the writer.
+ * Actual transactions preserve CommitUncertain after a successful action if
+ * platform coordination subsequently fails; capability-only preflight never
+ * claims a commit. Port registration is not typed safe_save product migration.
+ */
+typedef uint32_t (*KlSaveScopeAction)(void *action_context,
+    KlLocalScope vault, KlLocalScope recovery);
+typedef struct {
+    uint32_t abi_version;
+    uint32_t reserved;
+    void *context;
+    void (*retain)(void *context);
+    void (*release)(void *context);
+    uint32_t (*with_scopes)(void *context, KlSaveScopeAction action, void *action_context);
+} KlSaveScopePort;
+uint32_t kl_local_save_port_register(uint64_t host, uint64_t writer,
+    KlSessionToken token, KlSaveScopePort port, uint64_t *out_registration);
+uint32_t kl_local_save_port_unregister(uint64_t host, uint64_t writer,
+    KlSessionToken token, uint64_t registration);
+
 /* Additive scoped automatic-backup operations, local-product only. Same live
  * borrowed scope/callback/namespace-fence and no-retention contract as local IO.
  * FD is not authority. Native supplies the user-selected write grant throughout

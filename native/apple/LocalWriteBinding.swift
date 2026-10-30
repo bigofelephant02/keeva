@@ -43,6 +43,59 @@ func withLocalDirectoryScope<T>(_ lease: NativeWriteDirectoryLease, _ action: (K
     }, io_denied: { raw in localOwner(raw).lease.notePermissionDenied() })
     return try lease.withDescriptor { try action(KlLocalScope(descriptor: $0, reserved: 0, callbacks: callbacks)) }
 }
+// Owns only platform capabilities: never a Binding, CoreBridge or business state.
+private final class NativeSaveScopeProvider: @unchecked Sendable {
+    let vaultAccess: NativeWriteDirectoryAccess
+    let vault: WriteDirectoryCapability
+    let recoveryAccess: NativeWriteDirectoryAccess
+    let recovery: WriteDirectoryCapability
+    init(_ vaultAccess: NativeWriteDirectoryAccess, _ vault: WriteDirectoryCapability,
+         _ recoveryAccess: NativeWriteDirectoryAccess, _ recovery: WriteDirectoryCapability) {
+        self.vaultAccess = vaultAccess; self.vault = vault
+        self.recoveryAccess = recoveryAccess; self.recovery = recovery
+    }
+    func descriptor() -> KlSaveScopePort {
+        KlSaveScopePort(abi_version: 1, reserved: 0,
+            context: Unmanaged.passUnretained(self).toOpaque(),
+            retain: { raw in _ = Unmanaged<NativeSaveScopeProvider>.fromOpaque(raw!).retain() },
+            release: { raw in Unmanaged<NativeSaveScopeProvider>.fromOpaque(raw!).release() },
+            with_scopes: { raw, action, context in
+                guard let action else { return UInt32(KL_INVALID_ARGUMENT) }
+                let provider = Unmanaged<NativeSaveScopeProvider>.fromOpaque(raw!).takeUnretainedValue()
+                do {
+                    try provider.vaultAccess.withDirectory(provider.vault) { vault in
+                        try provider.recoveryAccess.withDirectory(provider.recovery) { recovery in
+                            try withLocalDirectoryScope(vault) { v in
+                                try withLocalDirectoryScope(recovery) { r in
+                                    // Rust owns the action result and commit uncertainty.
+                                    _ = action(context, v, r)
+                                }
+                            }
+                        }
+                    }
+                    return UInt32(KL_OK)
+                } catch { return UInt32(KL_STALE_EPOCH) }
+            })
+    }
+}
+
+// An exact transport cookie, independent of the Binding lifetime. Rust withdraws
+// it on close/revocation; a late deinit cannot withdraw a newer registration.
+final class NativeSaveScopeRegistration: @unchecked Sendable {
+    private let host: UInt64
+    private let writer: UInt64
+    private let token: KlSessionToken
+    private let identity: UInt64
+    fileprivate init(host: UInt64, writer: UInt64, token: KlSessionToken, identity: UInt64) {
+        self.host = host; self.writer = writer; self.token = token; self.identity = identity
+    }
+    func unregister() throws {
+        let status = kl_local_save_port_unregister(host, writer, token, identity)
+        guard status == KL_OK else { throw NativeCoreFailure(status: status) }
+    }
+    deinit { _ = kl_local_save_port_unregister(host, writer, token, identity) }
+}
+
 private final class LocalHandle: @unchecked Sendable {
     let host: UInt64
     let context: UInt64
@@ -447,6 +500,19 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
             if attempted && (code == KL_OK || code == KL_COMMIT_UNCERTAIN) { throw NativeCoreFailure(status: UInt32(KL_COMMIT_UNCERTAIN)) }
             throw error
         }
+    }
+
+    // Explicit preparation only. The current save path continues to require its
+    // existing backup admission; registration does not initiate a transaction.
+    func prepareSaveScopePort() throws -> NativeSaveScopeRegistration {
+        let provider = NativeSaveScopeProvider(vaultAccess, vault, recoveryAccess, recovery)
+        var identity: UInt64 = 0
+        let status = kl_local_save_port_register(owner.host, owner.context, owner.token,
+                                                provider.descriptor(), &identity)
+        withExtendedLifetime(provider) {}
+        guard status == KL_OK else { throw NativeCoreFailure(status: status) }
+        return NativeSaveScopeRegistration(host: owner.host, writer: owner.context,
+                                           token: owner.token, identity: identity)
     }
 
     func save() throws {
