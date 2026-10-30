@@ -3,9 +3,9 @@
   "bundle_identifier": "dev.keeplune.desktop",
   "name": "Keeplune",
   "version": "0.1.0",
-  "build": "21",
-  "main_binary_sha256": "d336fcaa1a1a25bbb56c3ce09376940a5ba2adfd05e26f6da89a12e148ca442e",
-  "app_framework_sha256": "a5ea8e2096abbf69768d152a8227cf0ed0fd0a09a592db5a5fa1db133f5e36ab",
+  "build": "22",
+  "main_binary_sha256": "e8648e6d53afc051da798d4801584e436c9503dc01e52bd6c735d8ff0ff8a127",
+  "app_framework_sha256": "1807a3822b2e575ceef9ed48951cdcd2cae851ad371d10248bb2ba7485dc36fc",
   "release_signature_verified": true,
   "old_application_was_not_running": true,
   "previous_app_moved_to_trash": true,
@@ -13,7 +13,9 @@
   "vaults_keys_and_data_containers_untouched": true,
   "launched_for_real_vault_validation": false,
   "v1_release_gate_complete": false,
-  "source_revision_at_install": "070c2922e2c9f773823c35341982338f67fe2ec5",
-  "installed_at": "2026-10-30T11:08:04.135062+00:00",
-  "validation_note": "Release21: 442 Flutter tests and analyze, Native27/Storage83 and strict Clippy/fmt; actual private/scoped daily backup admission; actual synthetic Sandbox history restore and cold restart, independent KeePass full comparison/resave and KeePassXC attachments. Full Foundation/release gates remain open."
+  "source_revision_at_build": "74e5e73",
+  "source_revision_at_install": "8c430583a7b82f651512f78f392ad53a47812da9",
+  "installed_at": "2026-10-30T14:06:58.495278+00:00",
+  "typed_safe_save_included": false,
+  "validation_note": "Release22: master-password-only reset, 445 Flutter tests/analyze; actual human-submitted synthetic GUI password reset, new password reopen/old refusal, independent full semantics/history/attachments and exact pre-change high-risk snapshot. Owned scope-port ABI1 foundation tested but production typed save is a subsequent unbuilt change."
 }
