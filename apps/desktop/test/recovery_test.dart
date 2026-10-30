@@ -116,7 +116,10 @@ void main() {
       expect(core.recoveryCopies, 0);
       expect(core.authorizations, 0);
       expect(core.unlocks, 0);
-      expect(find.text('密码或密钥文件不正确'), findsOneWidget);
+      expect(
+        find.text('无法用该主密码解锁。请确认主密码和密码库文件；当前版本不支持密钥文件或复合凭据。'),
+        findsOneWidget,
+      );
       expect(find.text('验证并恢复'), findsOneWidget);
       expect(
         tester

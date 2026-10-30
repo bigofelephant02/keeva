@@ -148,7 +148,10 @@ class SyntheticCore {
         if (recoveryPreparationCompletion != null)
           return recoveryPreparationCompletion!.future;
         if (failRecoveryAuthentication)
-          throw PlatformException(code: 'core_5', message: '密码或密钥文件不正确');
+          throw PlatformException(
+            code: 'core_5',
+            message: '无法用该主密码解锁。请确认主密码和密码库文件；当前版本不支持密钥文件或复合凭据。',
+          );
         return true;
       case 'manualBackup':
         manualBackups++;
@@ -1519,7 +1522,10 @@ void main() {
             core.discards,
         0,
       );
-      expect(find.text('密码或密钥文件不正确'), findsOneWidget);
+      expect(
+        find.text('无法用该主密码解锁。请确认主密码和密码库文件；当前版本不支持密钥文件或复合凭据。'),
+        findsOneWidget,
+      );
       expect(
         tester
             .widget<TextField>(find.byKey(const Key('password')))
