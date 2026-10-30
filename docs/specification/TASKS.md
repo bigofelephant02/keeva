@@ -88,6 +88,7 @@
 - [x] **A-05t** 删除旧 FRB JSON HostState、任意 host 入口及冗余 All 分页包装，同时删除 Dart 旧解析器与 HostRegistry.first；FRB 协议升至 2，Native C ABI 保持 10。Foundation、298 项 Flutter、Release 与合成库启动/列表实测通过，完整 A-05 仍开放。
 - [x] **A-05u** 分组树分页迁移到显式 host/session/epoch 的类型化 FRB，完整保留层级/标签/回收状态；去除 Flutter groups JSON 读取，错误不回退，窗口请求代次同时约束成功与失败。Rust 路由/在途撤销、Foundation、302 项 Flutter、Release 及根/子分组实测通过；详情/字段与写入迁移仍缺。
 - [x] **A-05v** 条目详情元信息迁移同HostRegistry类型化FRB：Inspector与批量标签读改用显式host/session/epoch，保留字段保护位/标签继承/位置/图标，删除Swift产品detail路由，不读取秘密值或保留旧fallback。22项适配器、2项Rust host/撤销新测试、合并430项Flutter/analyze、Release20真实合成库详情及重新解锁通过。字段值和写命令/保存/恢复编排仍缺，A-05不勾选。见frb-entry-detail-evidence.json。
+- [x] **A-05w** Rust每日备份准入：Swift删除due后决定create的业务分支，Rust统一复用/创建、进程内索引串行、坏保护点拒绝和时钟回退保留/安全拒绝；Native27/Storage83、Clippy/fmt及严格Swift真实合成目录验证通过。非typed保存完整迁移，Swift其他业务编排仍缺。见rust-backup-admission.md。
 - [ ] **A-05** 完成规格指定的类型化 FRB 合同：把 HostState 及至少一个会话绑定的真实业务命令改为强类型请求/结果/错误，验证 lock/shutdown 后在途结果撤销；业务状态仍由同一个 Rust HostRegistry 持有。HostState 与全部/搜索/分组/标签等统一列表查询已有类型化 FRB 请求/响应与稳定错误，四查询的 Rust 在途 lock/shutdown 撤销已验证；HostState 异常回退已移除；旧 JSON API 及尚未迁移的 MethodChannel 查询/写入命令仍待清理。差距见 [frb-gap.md](frb-gap.md)。
 
 ### B — macOS 原生窗口与 Flutter Shell

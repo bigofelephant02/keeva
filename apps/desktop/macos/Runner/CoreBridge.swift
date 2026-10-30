@@ -158,7 +158,7 @@ class CoreBridge {
     }
 
     /// Snapshot the current encrypted bytes. Daily saves are checked against the
-    /// UTC day; high-risk operations force one protection point. Failure aborts
+    /// UTC day in Rust; high-risk operations force one protection point. Failure aborts
     /// the caller instead of silently skipping a requested backup.
     private func createBackup(bytes: Data, highRisk: Bool) throws {
         // The daily-backup preference must not bypass an explicitly requested
@@ -171,17 +171,9 @@ class CoreBridge {
         let rootBytes = Array(root.utf8), vaultBytes = Array(vault.utf8)
         let limit = UInt32(preferences.backupLimit)
         let now = UInt64(Date().timeIntervalSince1970)
-        if !highRisk {
-            var due: UInt32 = 0
-            let dueStatus = rootBytes.withUnsafeBufferPointer { root in
-                vaultBytes.withUnsafeBufferPointer { identity in
-                    kl_backup_due(root.baseAddress, root.count, identity.baseAddress, identity.count,
-                                  limit, now, &due)
-                }
-            }
-            guard dueStatus == KL_OK else { throw BackupFailure.failed }
-            guard due == 1 else { return }
-        }
+        // Rust handles daily admission and snapshot creation together. The
+        // platform supplies only the directory, clock, settings and ciphertext;
+        // it must not split the operation into query-then-create decisions.
         var name = [UInt8](repeating: 0, count: 256)
         var length = 0
         let status = rootBytes.withUnsafeBufferPointer { root in

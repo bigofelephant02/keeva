@@ -317,8 +317,8 @@ pub unsafe extern "C" fn kl_backup_verify(
     })
 }
 
-/// Create one encrypted automatic/high-risk backup and return its bounded
-/// filename. The caller supplies bytes already read from the current vault.
+/// Ensure the current UTC day's backup, or create a fresh high-risk point, and
+/// return its bounded filename. Rust decides whether daily creation is due.
 ///
 /// # Safety
 /// Same bounded path/vault contract; payload <=32 MiB, output <=256 bytes.
@@ -339,6 +339,13 @@ pub unsafe extern "C" fn kl_backup_create(
     out_len: *mut usize,
 ) -> u32 {
     guard(|| unsafe {
+        if out_len.is_null() {
+            return Err(Status::InvalidArgument);
+        }
+        out_len.write(0);
+        if buffer.is_null() || capacity < 256 {
+            return Err(Status::BufferTooSmall);
+        }
         if high_risk > 1 || limit == 0 || limit > 100 {
             return Err(Status::InvalidArgument);
         }
@@ -354,7 +361,7 @@ pub unsafe extern "C" fn kl_backup_create(
         )
         .map_err(backup_status)?;
         let descriptor = workspace
-            .create_snapshot(
+            .ensure_snapshot(
                 now,
                 if high_risk == 1 {
                     vault_application::backup::BackupKind::HighRisk
@@ -1232,6 +1239,55 @@ mod tests {
 
     #[cfg(all(unix, feature = "local-product"))]
     #[test]
+    fn backup_private_create_preflights_output_before_creating_a_directory() {
+        let parent = tempfile::tempdir().unwrap();
+        let root = parent.path().join("must-not-be-created");
+        let root_bytes = root.to_str().unwrap().as_bytes();
+        let vault = b"0123456789abcdef";
+        let payload = b"synthetic encrypted backup";
+        let mut short = [0u8; 1];
+        let mut length = 999usize;
+        let result = unsafe {
+            kl_backup_create(
+                root_bytes.as_ptr(),
+                root_bytes.len(),
+                vault.as_ptr(),
+                vault.len(),
+                3,
+                1,
+                0,
+                payload.as_ptr(),
+                payload.len(),
+                short.as_mut_ptr(),
+                short.len(),
+                &mut length,
+            )
+        };
+        assert_eq!(result, Status::BufferTooSmall as u32);
+        assert_eq!(length, 0);
+        assert!(!root.exists());
+        let result = unsafe {
+            kl_backup_create(
+                root_bytes.as_ptr(),
+                root_bytes.len(),
+                vault.as_ptr(),
+                vault.len(),
+                3,
+                1,
+                0,
+                payload.as_ptr(),
+                payload.len(),
+                short.as_mut_ptr(),
+                short.len(),
+                std::ptr::null_mut(),
+            )
+        };
+        assert_eq!(result, Status::InvalidArgument as u32);
+        assert!(!root.exists());
+    }
+
+    #[cfg(all(unix, feature = "local-product"))]
+    #[test]
     fn backup_abi_creates_a_daily_snapshot_and_reports_due() {
         use std::os::unix::fs::PermissionsExt;
         let root = std::env::temp_dir().join(format!("keeplune-backup-abi-{}", std::process::id()));
@@ -1279,6 +1335,35 @@ mod tests {
         assert!(name.starts_with("keeplune-backup-0123456789abcdef-"));
         assert!(name.contains("-h-"));
         assert_eq!(std::fs::read(root.join(name)).unwrap(), payload);
+        let index_before = std::fs::read(root.join("index-0123456789abcdef.json")).unwrap();
+        let mut repeated = [0u8; 256];
+        let mut repeated_length = 999usize;
+        let later_payload = b"different current ciphertext";
+        assert_eq!(
+            unsafe {
+                kl_backup_create(
+                    root_bytes.as_ptr(),
+                    root_bytes.len(),
+                    vault.as_ptr(),
+                    vault.len(),
+                    12,
+                    now + 1,
+                    0,
+                    later_payload.as_ptr(),
+                    later_payload.len(),
+                    repeated.as_mut_ptr(),
+                    repeated.len(),
+                    &mut repeated_length,
+                )
+            },
+            0
+        );
+        assert_eq!(&repeated[..repeated_length], name.as_bytes());
+        assert_eq!(std::fs::read(root.join(name)).unwrap(), payload);
+        assert_eq!(
+            std::fs::read(root.join("index-0123456789abcdef.json")).unwrap(),
+            index_before
+        );
         let mut list = [0u8; 4096];
         let mut list_len = 0usize;
         let status = unsafe {

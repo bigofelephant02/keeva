@@ -1,6 +1,8 @@
 //! Encrypted automatic-backup files in a private or explicitly authorized directory.
-//! Native owns when to call this store; this module owns only bounded file IO.
+//! Rust owns daily ensure/create policy and bounded file IO. Native supplies
+//! authorized scopes, the clock and the already-encrypted source bytes.
 use std::{
+    collections::BTreeMap,
     fs::{self, File, OpenOptions},
     io::{self, Read, Write},
     os::{
@@ -8,8 +10,11 @@ use std::{
         unix::fs::{OpenOptionsExt, PermissionsExt},
     },
     path::Path,
+    sync::{Arc, Mutex, OnceLock, Weak},
 };
-use vault_application::backup::{BackupDescriptor, BackupIndex, BackupKind, MAX_INDEX_BYTES};
+use vault_application::backup::{
+    BackupDescriptor, BackupIndex, BackupKind, BackupPoint, MAX_INDEX_BYTES, rotation_keep,
+};
 
 use crate::fd_directory::{
     NamespaceFence, NamespaceMutation, backup_remove, backup_rename, directory_identity,
@@ -18,6 +23,36 @@ use rustix::fs::{self as fd_fs, AtFlags, FileType, Mode, OFlags};
 
 const MAX_BACKUP_BYTES: usize = 32 * 1024 * 1024;
 const LEGACY_INDEX_NAME: &str = "index.json";
+const MAX_WORKSPACE_LOCKS: usize = 256;
+
+type WorkspaceKey = (u64, u64, String);
+#[derive(Default)]
+struct WorkspaceLocks(BTreeMap<WorkspaceKey, Weak<Mutex<()>>>);
+impl WorkspaceLocks {
+    fn acquire(&mut self, key: WorkspaceKey) -> Result<Arc<Mutex<()>>, BackupError> {
+        self.0.retain(|_, lock| lock.strong_count() != 0);
+        if let Some(lock) = self.0.get(&key).and_then(Weak::upgrade) {
+            return Ok(lock);
+        }
+        if self.0.len() >= MAX_WORKSPACE_LOCKS {
+            return Err(BackupError::ResourceLimit);
+        }
+        let lock = Arc::new(Mutex::new(()));
+        self.0.insert(key, Arc::downgrade(&lock));
+        Ok(lock)
+    }
+}
+static WORKSPACE_LOCKS: OnceLock<Mutex<WorkspaceLocks>> = OnceLock::new();
+
+fn operation_lock(root: &BackupRoot<'_>, vault_id: &str) -> Result<Arc<Mutex<()>>, BackupError> {
+    let (device, inode) =
+        directory_identity(root.descriptor(), false).map_err(|_| BackupError::Invalid)?;
+    WORKSPACE_LOCKS
+        .get_or_init(|| Mutex::new(WorkspaceLocks::default()))
+        .lock()
+        .map_err(|_| BackupError::Io)?
+        .acquire((device, inode, vault_id.to_owned()))
+}
 
 #[derive(Debug)]
 pub enum BackupError {
@@ -44,6 +79,9 @@ pub struct BackupWorkspace<'a> {
     root: BackupRoot<'a>,
     vault_id: String,
     limit: usize,
+    // Same process, same directory inode and vault: protect index RMW across
+    // both Native entry points. This is not an interprocess file lock/authority.
+    operation_lock: Arc<Mutex<()>>,
 }
 
 impl BackupWorkspace<'static> {
@@ -66,10 +104,13 @@ impl BackupWorkspace<'static> {
         {
             return Err(BackupError::Invalid);
         }
+        let root = BackupRoot::Private(directory);
+        let operation_lock = operation_lock(&root, index.vault_id())?;
         let workspace = Self {
-            root: BackupRoot::Private(directory),
+            root,
             vault_id: index.vault_id().to_owned(),
             limit,
+            operation_lock,
         };
         workspace.initialize()?;
         Ok(workspace)
@@ -90,19 +131,23 @@ impl<'a> BackupWorkspace<'a> {
             BackupError::Io
         })?;
         let identity = directory_identity(descriptor, false).map_err(|_| BackupError::Invalid)?;
+        let root = BackupRoot::Authorized {
+            descriptor,
+            identity,
+            fence,
+        };
+        let operation_lock = operation_lock(&root, index.vault_id())?;
         let workspace = Self {
-            root: BackupRoot::Authorized {
-                descriptor,
-                identity,
-                fence,
-            },
+            root,
             vault_id: index.vault_id().to_owned(),
             limit,
+            operation_lock,
         };
         workspace.initialize()?;
         Ok(workspace)
     }
     fn initialize(&self) -> Result<(), BackupError> {
+        let _guard = self.operation_lock.lock().map_err(|_| BackupError::Io)?;
         match self.root.metadata(&self.index_name()) {
             Ok(metadata) if FileType::from_raw_mode(metadata.st_mode) == FileType::RegularFile => {
                 Ok(())
@@ -177,6 +222,56 @@ impl<'a> BackupWorkspace<'a> {
     ) -> Result<BackupDescriptor, BackupError> {
         self.create_snapshot_preserving(now, kind, bytes, None)
     }
+    /// Ensure a daily point, or always create an explicit high-risk point.
+    /// A same-UTC-day Automatic/HighRisk descriptor is reusable only while its
+    /// named snapshot is a regular, nonempty bounded file. Reuse does not rewrite
+    /// its bytes/index or apply pending retention changes. Manual is still not
+    /// accepted by the automatic store. Concurrent cooperating operations in
+    /// this process are serialized by directory inode + vault ID, not across
+    /// processes or uncooperative external filesystem writers.
+    pub fn ensure_snapshot(
+        &self,
+        now: u64,
+        kind: BackupKind,
+        bytes: &[u8],
+    ) -> Result<BackupDescriptor, BackupError> {
+        self.validate_snapshot_input(kind, bytes)?;
+        let _guard = self.operation_lock.lock().map_err(|_| BackupError::Io)?;
+        if kind == BackupKind::Automatic {
+            let index = self.load_index()?;
+            if let Some(descriptor) = Self::daily_snapshot(&index, now) {
+                let name = descriptor.file_name().map_err(|_| BackupError::Corrupt)?;
+                if self.snapshot_size(&name)? == 0 {
+                    return Err(BackupError::Corrupt);
+                }
+                self.root.check().map_err(|_| BackupError::Io)?;
+                return Ok(descriptor.clone());
+            }
+        }
+        self.create_snapshot_preserving_locked(now, kind, bytes, None, true)
+    }
+
+    fn validate_snapshot_input(&self, kind: BackupKind, bytes: &[u8]) -> Result<(), BackupError> {
+        if self.limit == 0
+            || kind == BackupKind::Manual
+            || bytes.is_empty()
+            || bytes.len() > MAX_BACKUP_BYTES
+        {
+            return Err(BackupError::ResourceLimit);
+        }
+        Ok(())
+    }
+
+    fn daily_snapshot(index: &BackupIndex, now: u64) -> Option<&BackupDescriptor> {
+        index
+            .entries()
+            .iter()
+            .filter(|entry| {
+                matches!(entry.kind, BackupKind::Automatic | BackupKind::HighRisk)
+                    && entry.unix_seconds / 86_400 == now / 86_400
+            })
+            .max_by_key(|entry| (entry.unix_seconds, entry.sequence))
+    }
     /// Pin the explicitly selected restore input until original replacement has
     /// completed. A failed restore must remain retryable even with limit=1.
     pub fn create_restore_snapshot(
@@ -195,13 +290,19 @@ impl<'a> BackupWorkspace<'a> {
         bytes: &[u8],
         selected: Option<&str>,
     ) -> Result<BackupDescriptor, BackupError> {
-        if self.limit == 0
-            || kind == BackupKind::Manual
-            || bytes.is_empty()
-            || bytes.len() > MAX_BACKUP_BYTES
-        {
-            return Err(BackupError::ResourceLimit);
-        }
+        self.validate_snapshot_input(kind, bytes)?;
+        let _guard = self.operation_lock.lock().map_err(|_| BackupError::Io)?;
+        self.create_snapshot_preserving_locked(now, kind, bytes, selected, false)
+    }
+    // Caller holds operation_lock across the complete index RMW and rotation.
+    fn create_snapshot_preserving_locked(
+        &self,
+        now: u64,
+        kind: BackupKind,
+        bytes: &[u8],
+        selected: Option<&str>,
+        require_retained: bool,
+    ) -> Result<BackupDescriptor, BackupError> {
         let mut index = self.load_index()?;
         let protected = selected
             .map(|name| {
@@ -228,11 +329,37 @@ impl<'a> BackupWorkspace<'a> {
             sequence,
         };
         let name = descriptor.file_name().map_err(|_| BackupError::Invalid)?;
+        if require_retained && kind == BackupKind::Automatic {
+            let mut points: Vec<_> = index
+                .entries()
+                .iter()
+                .map(|entry| BackupPoint {
+                    sequence: entry.sequence,
+                    unix_seconds: entry.unix_seconds,
+                    kind: entry.kind,
+                })
+                .collect();
+            points.push(BackupPoint {
+                sequence,
+                unix_seconds: now,
+                kind,
+            });
+            if !rotation_keep(&points, index.limit(), now).contains(&sequence) {
+                // A clock rollback plus a protected future HighRisk point can
+                // occupy the entire limit. Never publish a point that would be
+                // deleted by this same operation or evict that protection point.
+                return Err(BackupError::ResourceLimit);
+            }
+        }
         self.write_file(&name, bytes)?;
         index
             .add(descriptor.clone())
             .map_err(|_| BackupError::Invalid)?;
-        let mut removed = index.prune(now);
+        let mut removed = if kind == BackupKind::HighRisk {
+            Self::prune_with_new_high_risk(&mut index, &descriptor, now)?
+        } else {
+            index.prune(now)
+        };
         if let Some(protected) = protected
             && removed
                 .iter()
@@ -252,9 +379,51 @@ impl<'a> BackupWorkspace<'a> {
         Ok(descriptor)
     }
 
+    // Keep the existing retention ranking unchanged unless it would discard
+    // the protection point just created (e.g. after a wall-clock rollback).
+    // In that case replace only its lowest-priority retained slot, respecting
+    // the limit. Restore's separately protected input is re-added by the caller.
+    fn prune_with_new_high_risk(
+        index: &mut BackupIndex,
+        required: &BackupDescriptor,
+        now: u64,
+    ) -> Result<Vec<BackupDescriptor>, BackupError> {
+        let points: Vec<_> = index
+            .entries()
+            .iter()
+            .map(|entry| BackupPoint {
+                sequence: entry.sequence,
+                unix_seconds: entry.unix_seconds,
+                kind: entry.kind,
+            })
+            .collect();
+        let mut keep = rotation_keep(&points, index.limit(), now);
+        if !keep.contains(&required.sequence) {
+            if keep.len() >= index.limit() {
+                keep.pop();
+            }
+            keep.push(required.sequence);
+        }
+        let mut retained =
+            BackupIndex::new(index.vault_id(), index.limit()).map_err(|_| BackupError::Invalid)?;
+        let mut removed = Vec::new();
+        for entry in index.entries() {
+            if keep.contains(&entry.sequence) {
+                retained
+                    .add(entry.clone())
+                    .map_err(|_| BackupError::Invalid)?;
+            } else {
+                removed.push(entry.clone());
+            }
+        }
+        *index = retained;
+        Ok(removed)
+    }
+
     /// Only after the selected bytes are durably present in the original file.
     /// Failure keeps both the selected input and pre-restore protection point.
     pub fn complete_restore_rotation(&self, now: u64) -> Result<(), BackupError> {
+        let _guard = self.operation_lock.lock().map_err(|_| BackupError::Io)?;
         let mut index = self.load_index()?;
         let removed = index.prune(now);
         self.save_index(&index)?;
@@ -270,12 +439,7 @@ impl<'a> BackupWorkspace<'a> {
     /// day containing `now`. Manual points never suppress the daily snapshot.
     pub fn automatic_due(&self, now: u64) -> Result<bool, BackupError> {
         let index = self.load_index()?;
-        let day = now / 86_400;
-        Ok(index
-            .entries()
-            .iter()
-            .filter(|entry| entry.kind != BackupKind::Manual)
-            .all(|entry| entry.unix_seconds / 86_400 != day))
+        Ok(Self::daily_snapshot(&index, now).is_none())
     }
 
     pub fn snapshot_size(&self, name: &str) -> Result<u64, BackupError> {
@@ -299,6 +463,7 @@ impl<'a> BackupWorkspace<'a> {
 
     pub fn remove_snapshot(&self, name: &str) -> Result<(), BackupError> {
         self.validate_name(name)?;
+        let _guard = self.operation_lock.lock().map_err(|_| BackupError::Io)?;
         self.root.remove(name).map_err(|_| BackupError::Io)
     }
 
@@ -434,6 +599,280 @@ mod tests {
         fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o700)).unwrap();
         let workspace = BackupWorkspace::open(dir.path(), "0123456789abcdef", 4).unwrap();
         (dir, workspace)
+    }
+
+    fn directory_bytes(path: &Path) -> BTreeMap<String, Vec<u8>> {
+        fs::read_dir(path)
+            .unwrap()
+            .map(|entry| {
+                let path = entry.unwrap().path();
+                (
+                    path.file_name().unwrap().to_str().unwrap().to_owned(),
+                    fs::read(path).unwrap(),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn ensure_daily_reuses_existing_valid_point_without_rewrite_or_rotation() {
+        let (dir, workspace) = workspace();
+        let first = workspace
+            .ensure_snapshot(1, BackupKind::Automatic, b"first ciphertext")
+            .unwrap();
+        let before = directory_bytes(dir.path());
+        assert_eq!(
+            workspace
+                .ensure_snapshot(2, BackupKind::Automatic, b"different ciphertext")
+                .unwrap(),
+            first
+        );
+        assert_eq!(directory_bytes(dir.path()), before);
+        let risk = workspace
+            .ensure_snapshot(3, BackupKind::HighRisk, b"risk ciphertext")
+            .unwrap();
+        assert_ne!(risk, first);
+        let before = directory_bytes(dir.path());
+        assert_eq!(
+            workspace
+                .ensure_snapshot(4, BackupKind::Automatic, b"later ciphertext")
+                .unwrap(),
+            risk
+        );
+        assert_eq!(directory_bytes(dir.path()), before);
+        let second_risk = workspace
+            .ensure_snapshot(5, BackupKind::HighRisk, b"next risk ciphertext")
+            .unwrap();
+        assert_ne!(second_risk, risk);
+        let next_day = workspace
+            .ensure_snapshot(86_401, BackupKind::Automatic, b"next day ciphertext")
+            .unwrap();
+        assert_ne!(next_day, second_risk);
+        assert_eq!(workspace.load_index().unwrap().entries().len(), 4);
+    }
+
+    #[test]
+    fn ensure_still_validates_payload_limit_and_manual_requests_when_daily_exists() {
+        let (dir, workspace) = workspace();
+        workspace
+            .ensure_snapshot(1, BackupKind::Automatic, b"ciphertext")
+            .unwrap();
+        let before = directory_bytes(dir.path());
+        assert!(matches!(
+            workspace.ensure_snapshot(2, BackupKind::Automatic, b""),
+            Err(BackupError::ResourceLimit)
+        ));
+        assert!(matches!(
+            workspace.ensure_snapshot(2, BackupKind::Manual, b"manual"),
+            Err(BackupError::ResourceLimit)
+        ));
+        assert!(matches!(
+            workspace.create_snapshot(2, BackupKind::Manual, b"manual"),
+            Err(BackupError::ResourceLimit)
+        ));
+        let disabled = BackupWorkspace::open(dir.path(), workspace.vault_id(), 0).unwrap();
+        assert!(matches!(
+            disabled.ensure_snapshot(2, BackupKind::Automatic, b"ciphertext"),
+            Err(BackupError::ResourceLimit)
+        ));
+        assert_eq!(directory_bytes(dir.path()), before);
+    }
+
+    #[test]
+    fn ensure_refuses_missing_empty_oversized_or_symlinked_recorded_points() {
+        for invalid in ["missing", "empty", "oversized", "symlink"] {
+            let (dir, workspace) = workspace();
+            let point = workspace
+                .ensure_snapshot(1, BackupKind::Automatic, b"ciphertext")
+                .unwrap();
+            let name = point.file_name().unwrap();
+            let index = fs::read(dir.path().join(workspace.index_name())).unwrap();
+            let outside = tempfile::tempdir().unwrap();
+            let target = outside.path().join("preserved");
+            fs::write(&target, b"outside preserved").unwrap();
+            match invalid {
+                "missing" => fs::remove_file(dir.path().join(&name)).unwrap(),
+                "empty" => fs::write(dir.path().join(&name), b"").unwrap(),
+                "oversized" => OpenOptions::new()
+                    .write(true)
+                    .open(dir.path().join(&name))
+                    .unwrap()
+                    .set_len(MAX_BACKUP_BYTES as u64 + 1)
+                    .unwrap(),
+                "symlink" => {
+                    fs::remove_file(dir.path().join(&name)).unwrap();
+                    symlink(&target, dir.path().join(&name)).unwrap();
+                }
+                _ => unreachable!(),
+            }
+            assert!(
+                workspace
+                    .ensure_snapshot(2, BackupKind::Automatic, b"new ciphertext")
+                    .is_err()
+            );
+            assert_eq!(
+                fs::read(dir.path().join(workspace.index_name())).unwrap(),
+                index
+            );
+            assert_eq!(
+                fs::read_dir(dir.path()).unwrap().count(),
+                if invalid == "missing" { 1 } else { 2 }
+            );
+            assert_eq!(fs::read(&target).unwrap(), b"outside preserved");
+        }
+    }
+
+    #[test]
+    fn ensure_high_risk_is_retained_when_clock_rolls_back_and_limit_is_one() {
+        let (dir, _) = workspace();
+        let workspace = BackupWorkspace::open(dir.path(), "0123456789abcdef", 1).unwrap();
+        let old = workspace
+            .ensure_snapshot(100_000, BackupKind::HighRisk, b"previous risk")
+            .unwrap();
+        let current = workspace
+            .ensure_snapshot(1, BackupKind::HighRisk, b"current risk")
+            .unwrap();
+        assert_eq!(
+            workspace.load_index().unwrap().entries(),
+            std::slice::from_ref(&current)
+        );
+        assert_eq!(
+            workspace
+                .read_snapshot(&current.file_name().unwrap())
+                .unwrap(),
+            b"current risk"
+        );
+        assert!(!dir.path().join(old.file_name().unwrap()).exists());
+        assert_eq!(
+            workspace
+                .ensure_snapshot(2, BackupKind::Automatic, b"later ciphertext")
+                .unwrap(),
+            current
+        );
+    }
+
+    #[test]
+    fn ensure_automatic_refuses_before_io_if_rotation_would_remove_its_point() {
+        let (dir, _) = workspace();
+        let workspace = BackupWorkspace::open(dir.path(), "0123456789abcdef", 1).unwrap();
+        let protected = workspace
+            .ensure_snapshot(100_000, BackupKind::HighRisk, b"future-clock protection")
+            .unwrap();
+        let before = directory_bytes(dir.path());
+        assert!(workspace.automatic_due(1).unwrap());
+        assert!(matches!(
+            workspace.ensure_snapshot(1, BackupKind::Automatic, b"rolled-back ciphertext"),
+            Err(BackupError::ResourceLimit)
+        ));
+        assert_eq!(directory_bytes(dir.path()), before);
+        assert_eq!(
+            workspace
+                .read_snapshot(&protected.file_name().unwrap())
+                .unwrap(),
+            b"future-clock protection"
+        );
+    }
+
+    #[test]
+    fn ensure_serializes_independent_workspaces_and_shares_private_scoped_gate() {
+        let (dir, original) = workspace();
+        let file = File::open(dir.path()).unwrap();
+        let grant = Granted::new();
+        let scoped = BackupWorkspace::bind(file.as_fd(), &grant, original.vault_id(), 4).unwrap();
+        assert!(Arc::ptr_eq(
+            &original.operation_lock,
+            &scoped.operation_lock
+        ));
+        let different = BackupWorkspace::bind(file.as_fd(), &grant, "fedcba9876543210", 4).unwrap();
+        assert!(!Arc::ptr_eq(
+            &original.operation_lock,
+            &different.operation_lock
+        ));
+        let start = std::sync::Barrier::new(8);
+        let points = std::thread::scope(|scope| {
+            let mut workers = Vec::new();
+            for now in 1..=8u64 {
+                let start = &start;
+                let path = dir.path();
+                workers.push(scope.spawn(move || {
+                    let workspace = BackupWorkspace::open(path, "0123456789abcdef", 4).unwrap();
+                    start.wait();
+                    workspace
+                        .ensure_snapshot(now, BackupKind::Automatic, &[now as u8])
+                        .unwrap()
+                }));
+            }
+            workers
+                .into_iter()
+                .map(|worker| worker.join().unwrap())
+                .collect::<Vec<_>>()
+        });
+        assert!(points.iter().all(|point| point == &points[0]));
+        assert_eq!(original.load_index().unwrap().entries().len(), 1);
+        assert_eq!(
+            original
+                .read_snapshot(&points[0].file_name().unwrap())
+                .unwrap(),
+            vec![points[0].unix_seconds as u8]
+        );
+        assert_eq!(
+            fs::read_dir(dir.path())
+                .unwrap()
+                .filter(|entry| entry
+                    .as_ref()
+                    .unwrap()
+                    .path()
+                    .extension()
+                    .is_some_and(|extension| extension == "kdbx"))
+                .count(),
+            1
+        );
+    }
+
+    #[test]
+    fn ensure_reuse_obeys_revocation_and_defers_changed_retention() {
+        let (dir, original) = workspace();
+        for now in [1, 86_401, 172_801] {
+            original
+                .create_snapshot(now, BackupKind::Automatic, b"ciphertext")
+                .unwrap();
+        }
+        let file = File::open(dir.path()).unwrap();
+        let grant = Granted::new();
+        let reduced = BackupWorkspace::bind(file.as_fd(), &grant, original.vault_id(), 1).unwrap();
+        let before = directory_bytes(dir.path());
+        reduced
+            .ensure_snapshot(172_802, BackupKind::Automatic, b"later ciphertext")
+            .unwrap();
+        assert_eq!(directory_bytes(dir.path()), before);
+        assert_eq!(reduced.load_index().unwrap().entries().len(), 3);
+        grant.revoked.store(true, Ordering::SeqCst);
+        assert!(
+            reduced
+                .ensure_snapshot(172_803, BackupKind::Automatic, b"revoked")
+                .is_err()
+        );
+        assert_eq!(directory_bytes(dir.path()), before);
+    }
+
+    #[test]
+    fn workspace_lock_registry_is_bounded_and_does_not_retain_dead_workspaces() {
+        let mut registry = WorkspaceLocks::default();
+        let mut live = Vec::new();
+        for index in 0..MAX_WORKSPACE_LOCKS {
+            live.push(
+                registry
+                    .acquire((1, index as u64, "0123456789abcdef".into()))
+                    .unwrap(),
+            );
+        }
+        assert!(matches!(
+            registry.acquire((2, 0, "0123456789abcdef".into())),
+            Err(BackupError::ResourceLimit)
+        ));
+        drop(live);
+        registry.acquire((2, 0, "0123456789abcdef".into())).unwrap();
+        assert_eq!(registry.0.len(), 1);
     }
 
     use std::sync::atomic::{AtomicBool, Ordering};

@@ -15,7 +15,7 @@ private final class Scope: DirectoryWriteScopeBackend, @unchecked Sendable {
 }
 @main struct Probe {
     static func main() {
-        do { try run(); print("PASS: synchronous scoped backup create/list/verify, output preflight, identity isolation and Native revocation") }
+        do { try run(); print("PASS: synchronous scoped backup daily admission/create/list/verify, output preflight, identity isolation and Native revocation") }
         catch Failed.invariant(let line) { FileHandle.standardError.write(Data("SCOPED_BACKUP_INVARIANT_\(line)\n".utf8)); exit(1) }
         catch { FileHandle.standardError.write(Data("SCOPED_BACKUP_FAILURE\n".utf8)); exit(1) }
     }
@@ -47,6 +47,18 @@ private final class Scope: DirectoryWriteScopeBackend, @unchecked Sendable {
                 } } == KL_OK)
                 let name = String(decoding: output[..<length], as: UTF8.self)
                 try check(name.hasPrefix("keeplune-backup-0123456789abcdef-"))
+                // The platform requests an automatic protection point directly;
+                // Rust owns same-day admission, including returning the existing
+                // descriptor without rewriting its ciphertext or the index.
+                let files = try FileManager.default.contentsOfDirectory(atPath: backupRoot.path).sorted()
+                let before = try files.map { try Data(contentsOf: backupRoot.appendingPathComponent($0)) }
+                try check(vault.withUnsafeBufferPointer { identity in encrypted.withUnsafeBytes { bytes in
+                    kl_backup_scope_create(scope, identity.baseAddress, identity.count, 3, 2, 0,
+                        bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count, &output, output.count, &length)
+                } } == KL_OK)
+                try check(String(decoding: output[..<length], as: UTF8.self) == name)
+                try check(try FileManager.default.contentsOfDirectory(atPath: backupRoot.path).sorted() == files)
+                try check(try files.map { try Data(contentsOf: backupRoot.appendingPathComponent($0)) } == before)
                 try check(vault.withUnsafeBufferPointer { kl_backup_scope_due(scope, $0.baseAddress, $0.count, 3, 1, &due) } == KL_OK)
                 try check(due == 0)
                 try check(vault.withUnsafeBufferPointer { kl_backup_scope_list(scope, $0.baseAddress, $0.count, 3, &output, output.count, &length) } == KL_OK)
@@ -81,5 +93,39 @@ private final class Scope: DirectoryWriteScopeBackend, @unchecked Sendable {
         catch FileAccessFailure.revoked { refused = true }
         try check(refused)
         try check(try Data(contentsOf: root.appendingPathComponent("input.kdbx")) == encrypted)
+        try privateAdmission(root: root, encrypted: encrypted)
+    }
+
+    static func privateAdmission(root: URL, encrypted: Data) throws {
+        let directory = root.appendingPathComponent("private-admission", isDirectory: true)
+        let path = Array(directory.path.utf8), identity = Array("0123456789abcdef".utf8)
+        var output = [UInt8](repeating: 0, count: 256), length = 999
+        func create(_ now: UInt64, _ highRisk: UInt32, capacity: Int = 256) -> UInt32 {
+            path.withUnsafeBufferPointer { path in identity.withUnsafeBufferPointer { identity in
+                encrypted.withUnsafeBytes { bytes in
+                    kl_backup_create(path.baseAddress, path.count, identity.baseAddress, identity.count,
+                        12, now, highRisk, bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count,
+                        &output, capacity, &length)
+                }
+            } }
+        }
+        // Private and authorized transports must both reject a mutating probe
+        // before even creating a directory or importing an index.
+        try check(create(1, 0, capacity: 1) == KL_BUFFER_TOO_SMALL)
+        try check(length == 0 && !FileManager.default.fileExists(atPath: directory.path))
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false,
+            attributes: [.posixPermissions: 0o700])
+        var names: [String] = []
+        for (now, risk) in [(UInt64(1), UInt32(0)), (2, 0), (3, 1), (4, 0), (5, 1), (86401, 0)] {
+            try check(create(now, risk) == KL_OK)
+            let name = String(decoding: output[..<length], as: UTF8.self)
+            try check(try Data(contentsOf: directory.appendingPathComponent(name)) == encrypted)
+            names.append(name)
+        }
+        try check(names[0] == names[1])
+        try check(names[2] == names[3])
+        try check(Set([names[0], names[2], names[4], names[5]]).count == 4)
+        let snapshots = try FileManager.default.contentsOfDirectory(atPath: directory.path).filter { $0.hasSuffix(".kdbx") }
+        try check(snapshots.count == 4)
     }
 }

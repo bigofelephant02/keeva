@@ -140,7 +140,7 @@ pub unsafe extern "C" fn kl_backup_scope_create(
                 vault_application::backup::BackupKind::Automatic
             };
             let name = workspace
-                .create_snapshot(now, kind, bytes)
+                .ensure_snapshot(now, kind, bytes)
                 .map_err(status)?
                 .file_name()
                 .map_err(|_| Status::InvalidArgument)?;

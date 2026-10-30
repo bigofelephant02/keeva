@@ -28,3 +28,13 @@
 3. 新路径验证通过后删除对应旧实现和回退；不能以两套页面、两套模型或异常时退回旧业务实现作为长期完成状态。
 4. 覆盖取消、失败重试、冲突、lock/shutdown 在途撤销，以及适用的真实原生授权、独立客户端和界面验收。构建/单测不能替代实际系统行为。
 5. 按可验证切片提交并记录证据；剩余旧路径明确列出。没有纯粹的 Swift 行数削减目标，也不通过把同一编排整块搬进 Dart 来冒充 Rust 业务迁移。
+
+## 保存入口迁移的执行约束（2026-10-30复核）
+
+下一步类型化`safe_save`必须引用现有HostRegistry和精确LocalContext，显式匹配host/session/epoch及authority；不得取第一个host或context。先从`kl_local_save`抽取共用Rust scoped helper，保持base检查、加密恢复候选、save ticket、原子提交和save_complete顺序。类型化入口直接调用此helper，不回调Swift执行保存业务。
+
+平台租约通过同步scope provider借用。注册表只保存有所有权的provider对象，不保存FD或借用指针；FRB worker调用provider，在其当前同步栈内执行Rust action，目录scope不越过回调。Provider只捕获Native access/capability，不能捕获CoreBridge或writer自身造成保留环，不能弹文件面板或解释业务JSON。授权不足返回类型化结果，由Flutter另发起系统文件选择。Dart只传不透明writer标识，不传FD。
+
+回调执行前拒绝与执行后的协调失败必须分开：Rust已返回成功或提交不确定后，外层租约失败仍是CommitUncertain，不能降级为可直接重试的普通IO错误。这项判断最终也归Rust。调用前后核对epoch/generation/authority，注册表锁不得跨越Swift回调或Core操作；注销后在途Arc只保留平台对象直到返回，不得发布迟到成功。
+
+这是一份待实施合同，尚无typed保存写入口。现有Swift保存、风险分类、另存为和恢复编排继续归A-05开放项；每日快照准入的单独迁移不代表整个VaultPersistenceService已经完成。
