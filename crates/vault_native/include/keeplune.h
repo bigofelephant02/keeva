@@ -31,6 +31,7 @@ enum {
     KL_UNSUPPORTED_FORMAT = 7, KL_BUFFER_TOO_SMALL = 8, KL_RESOURCE_LIMIT = 9,
     KL_CONFLICT = 10, KL_NOT_FOUND = 11, KL_INVALID_KEY_FILE = 12,
     KL_STORAGE_UNAVAILABLE = 13, KL_RECOVERY_REQUIRED = 14, KL_COMMIT_UNCERTAIN = 15,
+    KL_BACKUP_FAILED = 16,
     KL_INTERNAL = 255
 };
 enum { KL_CREDENTIAL_PASSWORD = 1, KL_CREDENTIAL_KEY_FILE = 2 };
@@ -323,7 +324,7 @@ typedef struct {
 typedef struct { int32_t descriptor; uint32_t reserved; KlLocalCallbacks callbacks; } KlLocalScope;
 /* Owned platform capability only; does not save or select backup/recovery policy.
  * writer is the context returned by kl_local_bind, not a Core binding ID.
- * ABI=1, reserved=0; all pointers/callbacks nonnull. Rust retains context once
+ * ABI=2 (version 1 rejected), reserved=0; all pointers/callbacks nonnull. Rust retains context once
  * on successful ownership acquisition; release runs once after unregistration
  * and all in-flight calls finish. Failed registration balances any retain.
  * retain/release/provider must be thread-safe. with_scopes invokes action exactly
@@ -332,7 +333,10 @@ typedef struct { int32_t descriptor; uint32_t reserved; KlLocalCallbacks callbac
  * scopes and their callback contexts remain live until action returns. No FD is
  * duplicated or retained by Rust. Callbacks must not reenter port registration,
  * unregistration or writer lifecycle operations (including publish callbacks).
- * Registration preflights directory identity without reading the vault or saving.
+ * Legal request masks: 3 (vault+recovery), 7 (also backup). Unrequested backup
+ * is a descriptor=-1/reserved=0/null-callback scope and is never accessed.
+ * Backup-only acquisition failure returns BACKUP_FAILED. Registration requests
+ * mask 3 and preflights directory identity without reading the vault or saving.
  * Unregister uses exact host/writer/token/registration, remains valid after lock,
  * and cannot remove a newer grant. Missing registration returns InvalidHandle;
  * mismatched identity returns StaleEpoch. Close/shutdown withdraw providers;
@@ -344,14 +348,16 @@ typedef struct { int32_t descriptor; uint32_t reserved; KlLocalCallbacks callbac
  * claims a commit. Port registration is not typed safe_save product migration.
  */
 typedef uint32_t (*KlSaveScopeAction)(void *action_context,
-    KlLocalScope vault, KlLocalScope recovery);
+    KlLocalScope vault, KlLocalScope recovery, KlLocalScope backup);
+enum { KL_SAVE_SCOPE_VAULT = 1, KL_SAVE_SCOPE_RECOVERY = 2, KL_SAVE_SCOPE_BACKUP = 4 };
 typedef struct {
     uint32_t abi_version;
     uint32_t reserved;
     void *context;
     void (*retain)(void *context);
     void (*release)(void *context);
-    uint32_t (*with_scopes)(void *context, KlSaveScopeAction action, void *action_context);
+    uint32_t (*with_scopes)(void *context, uint32_t requested_scopes,
+        KlSaveScopeAction action, void *action_context);
 } KlSaveScopePort;
 uint32_t kl_local_save_port_register(uint64_t host, uint64_t writer,
     KlSessionToken token, KlSaveScopePort port, uint64_t *out_registration);

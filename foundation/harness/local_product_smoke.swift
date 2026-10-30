@@ -121,10 +121,16 @@ private func roundtrip(_ original: Data, _ mode: Int) throws {
     try check(!binding!.acceptsSession(handle: readToken.handle, epoch: readToken.epoch))
     try check(binding!.state().phase == 0 && probe(rAccess, r, identity, original) == 0)
     let preparedPort = try binding!.prepareSaveScopePort()
+    let samePort = try binding!.prepareSaveScopePort()
+    try check(preparedPort.scopeIdentity.registration == samePort.scopeIdentity.registration)
+    try check(preparedPort.scopeIdentity.handle == token.handle && preparedPort.scopeIdentity.epoch == token.epoch)
     try preparedPort.unregister()
     do { try preparedPort.unregister(); throw Failed.invariant(#line) }
     catch let failure as NativeCoreFailure { try check(failure.status == KL_INVALID_HANDLE) }
     let closeWithdrawnPort = try binding!.prepareSaveScopePort()
+    try check(preparedPort.scopeIdentity.registration != closeWithdrawnPort.scopeIdentity.registration)
+    do { try preparedPort.unregister(); throw Failed.invariant(#line) }
+    catch let failure as NativeCoreFailure { try check(failure.status == KL_STALE_EPOCH) }
 
     try binding!.edit(entry: id, fields: fields("synthetic-first"))
     try check(binding!.state().phase == 1 && binding!.state().revision == 1)
@@ -365,23 +371,25 @@ private final class HarnessSaveProvider: @unchecked Sendable {
         self.recovery = recovery; self.witness = witness; self.duplicate = duplicate
     }
     func descriptor() -> KlSaveScopePort {
-        KlSaveScopePort(abi_version: 1, reserved: 0, context: Unmanaged.passUnretained(self).toOpaque(),
+        KlSaveScopePort(abi_version: 2, reserved: 0, context: Unmanaged.passUnretained(self).toOpaque(),
             retain: { raw in
                 let owner = Unmanaged<HarnessSaveProvider>.fromOpaque(raw!)
                 owner.takeUnretainedValue().witness.retainOwner(); _ = owner.retain()
             }, release: { raw in
                 let owner = Unmanaged<HarnessSaveProvider>.fromOpaque(raw!)
                 owner.takeUnretainedValue().witness.releaseOwner(); owner.release()
-            }, with_scopes: { raw, action, context in
-                guard let action else { return UInt32(KL_INVALID_ARGUMENT) }
+            }, with_scopes: { raw, requested, action, context in
+                guard requested == 3, let action else { return UInt32(KL_INVALID_ARGUMENT) }
                 let owner = Unmanaged<HarnessSaveProvider>.fromOpaque(raw!).takeUnretainedValue()
                 owner.witness.invokedScopes()
                 do {
                     try owner.vAccess.withDirectory(owner.vault) { v in
                         try owner.rAccess.withDirectory(owner.recovery) { r in
                             try withLocalDirectoryScope(v) { vs in try withLocalDirectoryScope(r) { rs in
-                                _ = action(context, vs, rs)
-                                if owner.duplicate { _ = action(context, vs, rs) }
+                                let absent = KlLocalScope(descriptor: -1, reserved: 0,
+                                    callbacks: KlLocalCallbacks(context: nil, check: nil, publish: nil, io_denied: nil))
+                                _ = action(context, vs, rs, absent)
+                                if owner.duplicate { _ = action(context, vs, rs, absent) }
                             } }
                         }
                     }
@@ -391,6 +399,13 @@ private final class HarnessSaveProvider: @unchecked Sendable {
     }
 }
 private func saveScopePorts(_ original: Data) throws {
+    let support = try directory()
+    defer { try? FileManager.default.removeItem(at: support) }
+    let backup = try NativeBackupDirectory.root(applicationSupport: support)
+    try check(backup.path == support.appendingPathComponent("Keeplune/Backups", isDirectory: true).path)
+    let attributes = try FileManager.default.attributesOfItem(atPath: backup.path)
+    try check((attributes[.posixPermissions] as? NSNumber)?.intValue == 0o700)
+
     for mode in 0...6 {
         let root = try directory(), recoveryRoot = try directory()
         defer { try? FileManager.default.removeItem(at: root); try? FileManager.default.removeItem(at: recoveryRoot) }

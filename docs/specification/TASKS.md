@@ -90,7 +90,8 @@
 - [x] **A-05v** 条目详情元信息迁移同HostRegistry类型化FRB：Inspector与批量标签读改用显式host/session/epoch，保留字段保护位/标签继承/位置/图标，删除Swift产品detail路由，不读取秘密值或保留旧fallback。22项适配器、2项Rust host/撤销新测试、合并430项Flutter/analyze、Release20真实合成库详情及重新解锁通过。字段值和写命令/保存/恢复编排仍缺，A-05不勾选。见frb-entry-detail-evidence.json。
 - [x] **A-05w** Rust每日备份准入：Swift删除due后决定create的业务分支，Rust统一复用/创建、进程内索引串行、坏保护点拒绝和时钟回退保留/安全拒绝；Native27/Storage83、Clippy/fmt及严格Swift真实合成目录验证通过。非typed保存完整迁移，Swift其他业务编排仍缺。见rust-backup-admission.md。
 - [x] **A-05x** 保存平台端口基础：owned同步scope与精确writer/token/registration/authority，Rust共用原保存事务体；C header及Swift provider/harness同步。Native34/Clippy、真实合成writer注册/撤销/关闭/retain-release和四凭据恢复保存通过。尚未接产品typed保存或备份scope，不宣称Swift save已删。见platform-save-scope-port.md。
-- [ ] **A-05** 完成规格指定的类型化 FRB 合同：把 HostState 及至少一个会话绑定的真实业务命令改为强类型请求/结果/错误，验证 lock/shutdown 后在途结果撤销；业务状态仍由同一个 Rust HostRegistry 持有。HostState 与全部/搜索/分组/标签等统一列表查询已有类型化 FRB 请求/响应与稳定错误，四查询的 Rust 在途 lock/shutdown 撤销已验证；HostState 异常回退已移除；旧 JSON API 及尚未迁移的 MethodChannel 查询/写入命令仍待清理。差距见 [frb-gap.md](frb-gap.md)。
+- [x] **A-05y** 普通安全保存完整迁至typed FRB/Rust：7处Dart调用、ABI2按需借scope、Rust每日备份/原子expected revision/安全提交、稳定错误和代次撤销；删除Swift产品save及daily编排，无fallback，书签只保留窄系统route。149项Rust、471项Flutter、默认/all-features Clippy及严格Swift/harness通过；Release23真实Sandbox off/on、故障阻断/只save重试、精确快照、独立完整比较/重存/附件与冷重开通过。其余修改/另存/恢复业务接口仍缺，不关闭A-05。见typed-safe-save-contract.md。
+- [ ] **A-05** 完成规格指定的类型化 FRB 合同：把 HostState 及至少一个会话绑定的真实业务命令改为强类型请求/结果/错误，验证 lock/shutdown 后在途结果撤销；业务状态仍由同一个 Rust HostRegistry 持有。HostState 与全部/搜索/分组/标签等统一列表查询已有类型化 FRB 请求/响应与稳定错误，四查询的 Rust 在途 lock/shutdown 撤销已验证；HostState 异常回退已移除；旧 HostState JSON已删除，普通安全保存已由A-05y迁移；字段值/解锁/修改/历史/附件/另存为/恢复等其余MethodChannel业务接口仍待清理。差距见 [frb-gap.md](frb-gap.md)。
 
 ### B — macOS 原生窗口与 Flutter Shell
 

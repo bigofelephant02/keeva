@@ -2,7 +2,8 @@
 use super::*;
 use std::sync::atomic::AtomicUsize;
 
-type ScopeAction = unsafe extern "C" fn(*mut c_void, KlLocalScope, KlLocalScope) -> u32;
+type ScopeAction =
+    unsafe extern "C" fn(*mut c_void, KlLocalScope, KlLocalScope, KlLocalScope) -> u32;
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct KlSaveScopePort {
@@ -11,7 +12,7 @@ pub struct KlSaveScopePort {
     context: *mut c_void,
     retain: Option<unsafe extern "C" fn(*mut c_void)>,
     release: Option<unsafe extern "C" fn(*mut c_void)>,
-    with_scopes: Option<unsafe extern "C" fn(*mut c_void, ScopeAction, *mut c_void) -> u32>,
+    with_scopes: Option<unsafe extern "C" fn(*mut c_void, u32, ScopeAction, *mut c_void) -> u32>,
 }
 struct OwnedPort(KlSaveScopePort);
 // The platform contract requires a thread-safe owned provider; individual leases
@@ -33,6 +34,11 @@ struct Registration {
     port: OwnedPort,
 }
 static PORTS: Mutex<BTreeMap<u64, Arc<Registration>>> = Mutex::new(BTreeMap::new());
+#[cfg(test)]
+thread_local! {
+    // Deterministic transaction-gap injection, absent from every product build.
+    static BEFORE_PREPARE: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = const { std::cell::RefCell::new(None) };
+}
 
 fn withdraw(registration: &Registration) {
     *registration
@@ -115,6 +121,7 @@ fn status(raw: u32) -> Result<(), Status> {
         13 => Err(Status::StorageUnavailable),
         14 => Err(Status::RecoveryRequired),
         15 => Err(Status::CommitUncertain),
+        16 => Err(Status::BackupFailed),
         _ => Err(Status::Internal),
     }
 }
@@ -198,9 +205,10 @@ unsafe extern "C" fn invoke_action<F>(
     raw: *mut c_void,
     vault: KlLocalScope,
     recovery: KlLocalScope,
+    backup: KlLocalScope,
 ) -> u32
 where
-    F: FnOnce(KlLocalScope, KlLocalScope) -> Result<(), Status> + Send,
+    F: FnOnce(KlLocalScope, KlLocalScope, KlLocalScope) -> Result<(), Status> + Send,
 {
     let pending = unsafe { &*(raw.cast::<Invocation<'_, F>>()) };
     guard(|| {
@@ -232,16 +240,25 @@ where
         } else {
             Status::Internal
         }));
-        let result = action(v.scope(), r.scope());
+        let mut b = ScopedGuard {
+            original: backup,
+            registration: pending.registration,
+        };
+        let result = action(v.scope(), r.scope(), b.scope());
         *pending.result.lock().map_err(|_| Status::Internal)? = Some(result);
         result
     })
 }
 // `may_commit` must be false for capability-only preflight and true for any
 // transaction action. The platform's outer error never decides commit outcome.
-fn invoke<F>(registration: &Registration, may_commit: bool, action: F) -> Result<(), Status>
+fn invoke<F>(
+    registration: &Registration,
+    requested_scopes: u32,
+    may_commit: bool,
+    action: F,
+) -> Result<(), Status>
 where
-    F: FnOnce(KlLocalScope, KlLocalScope) -> Result<(), Status> + Send,
+    F: FnOnce(KlLocalScope, KlLocalScope, KlLocalScope) -> Result<(), Status> + Send,
 {
     validate(registration)?;
     let pending = Invocation {
@@ -255,6 +272,7 @@ where
     let outer = unsafe {
         registration.port.0.with_scopes.expect("validated provider")(
             registration.port.0.context,
+            requested_scopes,
             invoke_action::<F>,
             (&pending as *const Invocation<'_, F>).cast_mut().cast(),
         )
@@ -298,6 +316,106 @@ fn finish(
         }
     }
 }
+
+fn requested_scopes(policy: &crate::api::BridgeSafeSavePolicy) -> Result<u32, Status> {
+    if !(1..=100).contains(&policy.retention_limit) {
+        return Err(Status::InvalidArgument);
+    }
+    Ok(if policy.automatic_enabled { 7 } else { 3 })
+}
+fn exact_registration(
+    request: &crate::api::BridgeSafeSaveRequest,
+) -> Result<Arc<Registration>, Status> {
+    let ports = PORTS.lock().map_err(|_| Status::Internal)?;
+    let r = ports.get(&request.writer).ok_or(Status::InvalidHandle)?;
+    if r.host != request.host_handle
+        || r.token.handle != request.session_handle
+        || r.token.epoch != request.epoch
+        || r.id != request.registration
+    {
+        return Err(Status::StaleEpoch);
+    }
+    Ok(r.clone())
+}
+fn backup_vault_id(id: RecoveryId) -> String {
+    // Preserve the existing source identity namespace used by Native backup lists.
+    id.bytes()[..8]
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+pub(crate) fn safe_save_typed(
+    request: &crate::api::BridgeSafeSaveRequest,
+    policy: &crate::api::BridgeSafeSavePolicy,
+) -> Result<SaveStatus, Status> {
+    let mask = requested_scopes(policy)?;
+    let r = exact_registration(request)?;
+    let c = validate(&r)?;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|_| Status::Internal)?
+        .as_secs();
+    invoke(&r, mask, true, |vault, recovery, backup| {
+        // Refuse an externally replaced original before writing any backup.
+        let (fd, mut fence) = unsafe { scope(vault)? };
+        let state = c.host.save_status(c.binding).map_err(Status::from)?;
+        fence.preliminary = Some((
+            c.host.clone(),
+            c.token,
+            c.binding,
+            r.authority,
+            state.revision,
+        ));
+        let original = c
+            .file
+            .bind(fd, &fence)
+            .map_err(storage)?
+            .read_snapshot(&c.name)
+            .map_err(storage)?;
+        c.host
+            .save_check_base(c.binding, &original)
+            .map_err(Status::from)?;
+        if policy.automatic_enabled {
+            let (bfd, mut bfence) = unsafe { scope(backup) }.map_err(|_| Status::BackupFailed)?;
+            bfence.preliminary = Some((
+                c.host.clone(),
+                c.token,
+                c.binding,
+                r.authority,
+                state.revision,
+            ));
+            let vault_id = backup_vault_id(c.id);
+            let workspace = vault_storage::backup::BackupWorkspace::bind(
+                bfd,
+                &bfence,
+                &vault_id,
+                policy.retention_limit as usize,
+            )
+            .map_err(|_| Status::BackupFailed)?;
+            workspace
+                .ensure_snapshot(
+                    now,
+                    vault_application::backup::BackupKind::Automatic,
+                    &original.bytes,
+                )
+                .map_err(|_| Status::BackupFailed)?;
+            bfence.check().map_err(|_| Status::StaleEpoch)?;
+        }
+        drop(original);
+        #[cfg(test)]
+        if let Some(inject) = BEFORE_PREPARE.with(|hook| hook.borrow_mut().take()) {
+            inject();
+        }
+        // Recheck base and prepare the existing recovery/ticket transaction;
+        // a backup failure never reaches this original-file save.
+        save_scoped(&c, vault, recovery, Some(state.revision))
+    })?;
+    validate(&r).map_err(|_| Status::CommitUncertain)?;
+    c.host
+        .save_status(c.binding)
+        .map_err(|_| Status::CommitUncertain)
+}
+
 /// # Safety
 /// Provider callbacks and context obey the owned synchronous port contract in the C header.
 #[unsafe(no_mangle)]
@@ -313,7 +431,7 @@ pub unsafe extern "C" fn kl_local_save_port_register(
             return Err(Status::InvalidArgument);
         }
         unsafe { out.write(0) };
-        if port.abi_version != 1
+        if port.abi_version != 2
             || port.reserved != 0
             || port.context.is_null()
             || port.retain.is_none()
@@ -359,7 +477,7 @@ pub unsafe extern "C" fn kl_local_save_port_register(
             }
             ports.insert(writer, r.clone());
         }
-        let result = invoke(&r, false, |vault, recovery| {
+        let result = invoke(&r, 3, false, |vault, recovery, _backup| {
             let (fd, fence) = unsafe { scope(vault)? };
             let (rfd, rfence) = unsafe { scope(recovery)? };
             let _vault = c.file.bind(fd, &fence).map_err(storage)?;
@@ -471,11 +589,11 @@ mod tests {
             drop(PORTS.lock().expect("release may reenter the registry"));
             unsafe { &*raw.cast::<AtomicUsize>() }.fetch_add(1, Ordering::SeqCst);
         }
-        unsafe extern "C" fn scopes(_: *mut c_void, _: ScopeAction, _: *mut c_void) -> u32 {
+        unsafe extern "C" fn scopes(_: *mut c_void, _: u32, _: ScopeAction, _: *mut c_void) -> u32 {
             0
         }
         KlSaveScopePort {
-            abi_version: 1,
+            abi_version: 2,
             reserved: 0,
             context,
             retain: Some(retain),
@@ -555,7 +673,7 @@ mod tests {
             thread: other_thread,
             may_commit: true,
             count: AtomicUsize::new(0),
-            action: Mutex::new(Some(|_, _| {
+            action: Mutex::new(Some(|_, _, _| {
                 calls.fetch_add(1, Ordering::SeqCst);
                 Ok(())
             })),
@@ -563,7 +681,7 @@ mod tests {
         };
         fn call<F>(pending: &Invocation<'_, F>) -> u32
         where
-            F: FnOnce(KlLocalScope, KlLocalScope) -> Result<(), Status> + Send,
+            F: FnOnce(KlLocalScope, KlLocalScope, KlLocalScope) -> Result<(), Status> + Send,
         {
             let scope = KlLocalScope {
                 descriptor: -1,
@@ -578,6 +696,7 @@ mod tests {
             unsafe {
                 invoke_action::<F>(
                     (pending as *const Invocation<'_, F>).cast_mut().cast(),
+                    scope,
                     scope,
                     scope,
                 )
@@ -619,5 +738,431 @@ mod tests {
         assert_eq!(releases.load(Ordering::SeqCst), 0);
         drop(owner);
         assert_eq!(releases.load(Ordering::SeqCst), 1);
+    }
+    mod typed_save {
+        use super::*;
+        use crate::api::{
+            BridgeSafeSavePolicy, BridgeSafeSaveRequest, BridgeSaveError, BridgeSavePhase,
+        };
+        use std::{fs::File, os::fd::AsRawFd, sync::atomic::AtomicBool};
+        use vault_application::{StagedEdit, VaultCodec, VaultDocument};
+        struct Codec;
+        struct Model {
+            version: u32,
+        }
+        impl VaultCodec for Codec {
+            fn unlock(&self, _: &[u8], _: &str) -> Result<Box<dyn VaultDocument>, CoreError> {
+                Ok(Box::new(Model { version: 0 }))
+            }
+        }
+        impl VaultDocument for Model {
+            fn page(
+                &self,
+                _: u64,
+                _: u32,
+            ) -> Result<(u64, Vec<vault_domain::EntrySummary>), CoreError> {
+                Ok((0, vec![]))
+            }
+            fn edit_title(&mut self, _: &str, _: &str) -> Result<(), CoreError> {
+                Ok(())
+            }
+            fn encode(&self, _: UnlockCredentials<'_>) -> Result<Vec<u8>, CoreError> {
+                Ok(b"new encrypted synthetic".to_vec())
+            }
+            fn supports_recovery_save(&self) -> bool {
+                true
+            }
+            fn stage_mutation(
+                &self,
+                _: vault_domain::VaultMutation<'_>,
+            ) -> Result<StagedEdit, CoreError> {
+                Ok(StagedEdit {
+                    document: Box::new(Model {
+                        version: self.version + 1,
+                    }),
+                    encrypted: if self.version == 0 {
+                        b"new encrypted synthetic".to_vec()
+                    } else {
+                        b"second encrypted synthetic".to_vec()
+                    },
+                })
+            }
+        }
+        struct Provider {
+            vault: File,
+            recovery: File,
+            backup: File,
+            mask: AtomicU32,
+            backup_fail: AtomicBool,
+            outer_fail: AtomicBool,
+            duplicate: AtomicBool,
+        }
+        unsafe extern "C" fn check(_: *mut c_void) -> u32 {
+            0
+        }
+        unsafe extern "C" fn publish(_: *mut c_void, action: Action, context: *mut c_void) -> u32 {
+            unsafe { action(context) }
+        }
+        fn lease(file: &File) -> KlLocalScope {
+            KlLocalScope {
+                descriptor: file.as_raw_fd(),
+                reserved: 0,
+                callbacks: KlLocalCallbacks {
+                    context: std::ptr::null_mut(),
+                    check: Some(check),
+                    publish: Some(publish),
+                    io_denied: None,
+                },
+            }
+        }
+        unsafe extern "C" fn retain(raw: *mut c_void) {
+            unsafe { Arc::increment_strong_count(raw.cast::<Provider>()) }
+        }
+        unsafe extern "C" fn release(raw: *mut c_void) {
+            unsafe { Arc::decrement_strong_count(raw.cast::<Provider>()) }
+        }
+        unsafe extern "C" fn with_scopes(
+            raw: *mut c_void,
+            mask: u32,
+            action: ScopeAction,
+            context: *mut c_void,
+        ) -> u32 {
+            let p = unsafe { &*raw.cast::<Provider>() };
+            p.mask.store(mask, Ordering::SeqCst);
+            if !matches!(mask, 3 | 7) {
+                return Status::InvalidArgument as u32;
+            }
+            if mask == 7 && p.backup_fail.load(Ordering::SeqCst) {
+                return Status::BackupFailed as u32;
+            }
+            let backup = if mask == 7 {
+                lease(&p.backup)
+            } else {
+                KlLocalScope {
+                    descriptor: -1,
+                    reserved: 0,
+                    callbacks: KlLocalCallbacks {
+                        context: std::ptr::null_mut(),
+                        check: None,
+                        publish: None,
+                        io_denied: None,
+                    },
+                }
+            };
+            let code = unsafe { action(context, lease(&p.vault), lease(&p.recovery), backup) };
+            if p.duplicate.load(Ordering::SeqCst) {
+                let _ = unsafe { action(context, lease(&p.vault), lease(&p.recovery), backup) };
+            }
+            if p.outer_fail.load(Ordering::SeqCst) {
+                Status::StorageUnavailable as u32
+            } else {
+                code
+            }
+        }
+        struct Fixture {
+            root: tempfile::TempDir,
+            provider: Arc<Provider>,
+            request: BridgeSafeSaveRequest,
+        }
+        impl Fixture {
+            fn new() -> Self {
+                let root = tempfile::tempdir().unwrap();
+                for name in ["vault", "recovery", "backup"] {
+                    std::fs::create_dir(root.path().join(name)).unwrap();
+                    use std::os::unix::fs::PermissionsExt;
+                    std::fs::set_permissions(
+                        root.path().join(name),
+                        std::fs::Permissions::from_mode(0o700),
+                    )
+                    .unwrap();
+                }
+                std::fs::write(
+                    root.path().join("vault/synthetic.kdbx"),
+                    b"old encrypted synthetic",
+                )
+                .unwrap();
+                let provider = Arc::new(Provider {
+                    vault: File::open(root.path().join("vault")).unwrap(),
+                    recovery: File::open(root.path().join("recovery")).unwrap(),
+                    backup: File::open(root.path().join("backup")).unwrap(),
+                    mask: AtomicU32::new(0),
+                    backup_fail: AtomicBool::new(false),
+                    outer_fail: AtomicBool::new(false),
+                    duplicate: AtomicBool::new(false),
+                });
+                let host_handle = hosts().create().unwrap();
+                let host = host(host_handle).unwrap();
+                let token = host
+                    .unlock(&Codec, b"old encrypted synthetic", "synthetic only")
+                    .unwrap();
+                let (fd, fence) = unsafe { scope(lease(&provider.vault)) }.unwrap();
+                let file = AuthorizedFileState::new(fd, "synthetic.kdbx", &fence).unwrap();
+                let observed = file
+                    .bind(fd, &fence)
+                    .unwrap()
+                    .read_snapshot("synthetic.kdbx")
+                    .unwrap();
+                let binding = host.save_attach_formal(token, &observed).unwrap();
+                let id = RecoveryId::new([42; 32]).unwrap();
+                let (rfd, rfence) = unsafe { scope(lease(&provider.recovery)) }.unwrap();
+                let recovery = RecoveryFileState::new(rfd, id, &rfence).unwrap();
+                let c = Context {
+                    host_handle,
+                    host,
+                    token,
+                    binding,
+                    file,
+                    recovery,
+                    id,
+                    name: "synthetic.kdbx".into(),
+                };
+                unsafe {
+                    mutate_command(
+                        &c,
+                        lease(&provider.recovery),
+                        vault_domain::VaultMutation::EmptyRecycleBin,
+                    )
+                }
+                .unwrap();
+                let (writer, _) = register(c).unwrap();
+                let mut registration = 0;
+                let port = KlSaveScopePort {
+                    abi_version: 2,
+                    reserved: 0,
+                    context: Arc::as_ptr(&provider).cast_mut().cast(),
+                    retain: Some(retain),
+                    release: Some(release),
+                    with_scopes: Some(with_scopes),
+                };
+                let native_token = KlSessionToken {
+                    handle: token.handle,
+                    epoch: token.epoch,
+                };
+                assert_eq!(
+                    unsafe {
+                        kl_local_save_port_register(
+                            host_handle,
+                            writer,
+                            native_token,
+                            port,
+                            &mut registration,
+                        )
+                    },
+                    0
+                );
+                assert_eq!(provider.mask.load(Ordering::SeqCst), 3);
+                Self {
+                    root,
+                    provider,
+                    request: BridgeSafeSaveRequest {
+                        host_handle,
+                        writer,
+                        session_handle: token.handle,
+                        epoch: token.epoch,
+                        registration,
+                    },
+                }
+            }
+            fn save(
+                &self,
+                automatic_enabled: bool,
+            ) -> Result<crate::api::BridgeSaveState, BridgeSaveError> {
+                crate::api::safe_save(
+                    BridgeSafeSaveRequest {
+                        host_handle: self.request.host_handle,
+                        writer: self.request.writer,
+                        session_handle: self.request.session_handle,
+                        epoch: self.request.epoch,
+                        registration: self.request.registration,
+                    },
+                    BridgeSafeSavePolicy {
+                        automatic_enabled,
+                        retention_limit: 5,
+                    },
+                )
+            }
+            fn original(&self) -> Vec<u8> {
+                std::fs::read(self.root.path().join("vault/synthetic.kdbx")).unwrap()
+            }
+            fn backups(&self) -> Vec<std::path::PathBuf> {
+                std::fs::read_dir(self.root.path().join("backup"))
+                    .unwrap()
+                    .map(|entry| entry.unwrap().path())
+                    .filter(|path| path.extension().is_some_and(|ext| ext == "kdbx"))
+                    .collect()
+            }
+        }
+        impl Drop for Fixture {
+            fn drop(&mut self) {
+                let _ = kl_local_close(self.request.host_handle, self.request.writer);
+                if let Ok(host) = hosts().remove(self.request.host_handle) {
+                    host.shutdown();
+                }
+            }
+        }
+        #[test]
+        fn backup_disabled_never_requests_unavailable_backup_and_commits_exact_draft() {
+            let _gate = crate::ABI_TEST_GATE
+                .lock()
+                .unwrap_or_else(|p| p.into_inner());
+            let f = Fixture::new();
+            f.provider.backup_fail.store(true, Ordering::SeqCst);
+            let state = f.save(false).unwrap();
+            assert_eq!(state.phase, BridgeSavePhase::Clean);
+            assert_eq!(state.revision, state.saved_revision);
+            assert_eq!(f.provider.mask.load(Ordering::SeqCst), 3);
+            assert_eq!(f.original(), b"new encrypted synthetic");
+            assert!(f.backups().is_empty());
+        }
+        #[test]
+        fn daily_backup_preserves_original_before_save() {
+            let _gate = crate::ABI_TEST_GATE
+                .lock()
+                .unwrap_or_else(|p| p.into_inner());
+            let f = Fixture::new();
+            f.save(true).unwrap();
+            assert_eq!(f.provider.mask.load(Ordering::SeqCst), 7);
+            let backups = f.backups();
+            assert_eq!(backups.len(), 1);
+            assert_eq!(
+                std::fs::read(&backups[0]).unwrap(),
+                b"old encrypted synthetic"
+            );
+            assert_eq!(f.original(), b"new encrypted synthetic");
+        }
+        #[test]
+        fn backup_failure_and_external_conflict_never_replace_original() {
+            let _gate = crate::ABI_TEST_GATE
+                .lock()
+                .unwrap_or_else(|p| p.into_inner());
+            let f = Fixture::new();
+            f.provider.backup_fail.store(true, Ordering::SeqCst);
+            assert!(matches!(f.save(true), Err(BridgeSaveError::BackupFailed)));
+            assert_eq!(f.original(), b"old encrypted synthetic");
+            f.provider.backup_fail.store(false, Ordering::SeqCst);
+            std::fs::write(
+                f.root.path().join("vault/synthetic.kdbx"),
+                b"external encrypted synthetic",
+            )
+            .unwrap();
+            assert!(matches!(f.save(true), Err(BridgeSaveError::Conflict)));
+            assert_eq!(f.original(), b"external encrypted synthetic");
+            assert!(f.backups().is_empty());
+        }
+        #[test]
+        fn mutation_after_backup_cannot_be_saved_by_earlier_action() {
+            let _gate = crate::ABI_TEST_GATE
+                .lock()
+                .unwrap_or_else(|p| p.into_inner());
+            let f = Fixture::new();
+            let c = context(f.request.host_handle, f.request.writer).unwrap();
+            let revision = c.host.save_status(c.binding).unwrap().revision;
+            let observed_backup = Arc::new(AtomicBool::new(false));
+            let witnessed = observed_backup.clone();
+            let provider = f.provider.clone();
+            let current = c.clone();
+            BEFORE_PREPARE.with(|hook| {
+                *hook.borrow_mut() = Some(Box::new(move || {
+                    witnessed.store(true, Ordering::SeqCst);
+                    unsafe {
+                        mutate_command(
+                            &current,
+                            lease(&provider.recovery),
+                            vault_domain::VaultMutation::EmptyRecycleBin,
+                        )
+                    }
+                    .unwrap();
+                }))
+            });
+            assert!(matches!(f.save(true), Err(BridgeSaveError::Conflict)));
+            assert!(observed_backup.load(Ordering::SeqCst));
+            assert_eq!(f.backups().len(), 1);
+            assert_eq!(f.original(), b"old encrypted synthetic");
+            let state = c.host.save_status(c.binding).unwrap();
+            assert_eq!(state.phase, SavePhase::Dirty);
+            assert_eq!(state.revision, revision + 1);
+            let (fd, fence) = unsafe { scope(lease(&f.provider.recovery)) }.unwrap();
+            let blob = c.recovery.bind(fd, &fence).unwrap().read().unwrap();
+            assert_eq!(blob.revision(), revision + 1);
+            assert_eq!(blob.encrypted(), b"second encrypted synthetic");
+            // The newer accepted candidate remains explicitly saveable.
+            assert_eq!(f.save(false).unwrap().phase, BridgeSavePhase::Clean);
+            assert_eq!(f.original(), b"second encrypted synthetic");
+        }
+        #[test]
+        fn corrupt_backup_index_fails_before_original_transaction() {
+            let _gate = crate::ABI_TEST_GATE
+                .lock()
+                .unwrap_or_else(|p| p.into_inner());
+            let f = Fixture::new();
+            std::fs::write(
+                f.root.path().join("backup/index-2a2a2a2a2a2a2a2a.json"),
+                b"invalid synthetic index",
+            )
+            .unwrap();
+            assert!(matches!(f.save(true), Err(BridgeSaveError::BackupFailed)));
+            assert_eq!(f.original(), b"old encrypted synthetic");
+            let c = context(f.request.host_handle, f.request.writer).unwrap();
+            assert_eq!(
+                c.host.save_status(c.binding).unwrap().phase,
+                SavePhase::Dirty
+            );
+            assert!(f.backups().is_empty());
+        }
+        #[test]
+        fn committed_save_then_outer_failure_or_duplicate_is_uncertain() {
+            let _gate = crate::ABI_TEST_GATE
+                .lock()
+                .unwrap_or_else(|p| p.into_inner());
+            for duplicate in [false, true] {
+                let f = Fixture::new();
+                f.provider.duplicate.store(duplicate, Ordering::SeqCst);
+                f.provider.outer_fail.store(!duplicate, Ordering::SeqCst);
+                assert!(matches!(
+                    f.save(false),
+                    Err(BridgeSaveError::CommitUncertain)
+                ));
+                assert_eq!(f.original(), b"new encrypted synthetic");
+            }
+        }
+        #[test]
+        fn locked_and_closed_writers_cannot_acquire_scopes_or_save() {
+            let _gate = crate::ABI_TEST_GATE
+                .lock()
+                .unwrap_or_else(|p| p.into_inner());
+            for close in [false, true] {
+                let f = Fixture::new();
+                f.provider.mask.store(0, Ordering::SeqCst);
+                if close {
+                    assert_eq!(kl_local_close(f.request.host_handle, f.request.writer), 0);
+                } else {
+                    host(f.request.host_handle)
+                        .unwrap()
+                        .lock(f.request.session_handle)
+                        .unwrap();
+                }
+                assert!(f.save(true).is_err());
+                assert_eq!(f.provider.mask.load(Ordering::SeqCst), 0);
+                assert_eq!(f.original(), b"old encrypted synthetic");
+            }
+        }
+        #[test]
+        fn invalid_policy_and_wrong_cookie_fail_before_platform_io() {
+            let _gate = crate::ABI_TEST_GATE
+                .lock()
+                .unwrap_or_else(|p| p.into_inner());
+            let mut f = Fixture::new();
+            f.provider.mask.store(0, Ordering::SeqCst);
+            assert_eq!(
+                requested_scopes(&BridgeSafeSavePolicy {
+                    automatic_enabled: false,
+                    retention_limit: 0
+                }),
+                Err(Status::InvalidArgument)
+            );
+            f.request.registration += 1;
+            assert!(matches!(f.save(true), Err(BridgeSaveError::StaleEpoch)));
+            assert_eq!(f.provider.mask.load(Ordering::SeqCst), 0);
+        }
     }
 }

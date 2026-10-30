@@ -66,7 +66,6 @@ class CoreBridge {
         }
     }
     private struct UnlockPayload { let token: KlSessionToken; let editable: Bool; let local: NativeLocalWriteBinding?; let vaultName: String? }
-    private struct SavedPayload { let state: KlLocalState; let bookmark: Data? }
     private struct MutationPayload { let state: KlLocalState; let refreshName: Bool; let name: String? }
     private struct WebsitePayload { let url: URL; let revision: UInt64 }
     private var generation: UInt64 = 0
@@ -142,14 +141,47 @@ class CoreBridge {
         }
         if idlePolicy.expired(at: ProcessInfo.processInfo.systemUptime, minutes: preferences.idleMinutes) { systemLock() }
     }
-    private func backupRoot() throws -> URL {
-        let base = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
-                                               appropriateFor: nil, create: true)
-        let root = base.appendingPathComponent("Keeplune/Backups", isDirectory: true)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true,
-                                                attributes: [.posixPermissions: 0o700])
-        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: root.path)
-        return root
+    private func backupRoot() throws -> URL { try NativeBackupDirectory.root() }
+
+    private static func savedLocationState(_ local: NativeLocalWriteBinding, host: UInt64,
+                                           handle: UInt64, epoch: UInt64, revision: UInt64) throws -> KlLocalState {
+        guard local.acceptsSession(handle: handle, epoch: epoch) else { throw FileAccessFailure.revoked }
+        var session = KlSessionStatus()
+        let code = kl_session_status(host, handle, &session)
+        guard code == KL_OK else { throw NativeCoreFailure(status: code) }
+        guard session.unlocked == 1, session.epoch == epoch else { throw FileAccessFailure.revoked }
+        let state = try local.state()
+        guard state.phase == 0, state.revision == revision, state.saved_revision == revision else {
+            throw FileAccessFailure.conflict
+        }
+        return state
+    }
+
+    // Atomic replacement changes the file identity behind the read bookmark.
+    // This only renews platform location metadata under the existing write grant.
+    private static func refreshSavedBookmark(_ local: NativeLocalWriteBinding, host: UInt64,
+        handle: UInt64, epoch: UInt64, revision: UInt64, workspace: NativeRecoveryWorkspace?,
+        identity: Data?, url: URL?, writes: NativeWriteDirectoryAccess?, grant: WriteDirectoryCapability?) throws -> Data {
+        _ = try savedLocationState(local, host: host, handle: handle, epoch: epoch, revision: revision)
+        guard let workspace, let identity, let url, let writes, let grant else { throw FileAccessFailure.unavailable }
+        let bookmark = try writes.withDirectory(grant) { lease in try lease.withDescriptor { _ in
+            guard let previous = try workspace.location(sourceID: identity),
+                  previous.location.filename == url.lastPathComponent,
+                  try workspace.sourceIdentity(forVaultAt: url) == identity else { throw FileAccessFailure.conflict }
+            let currentURL = URL(fileURLWithPath: url.path)
+            let bookmark = try SecurityScopedBookmarks.bookmarkForReadSelection(currentURL)
+            let resolved = try SecurityScopedBookmarks().resolve(bookmark)
+            guard !resolved.stale, resolved.url.standardizedFileURL == url.standardizedFileURL else {
+                throw FileAccessFailure.staleBookmark
+            }
+            _ = try savedLocationState(local, host: host, handle: handle, epoch: epoch, revision: revision)
+            try workspace.rememberSelection(.init(sourceID: identity, filename: url.lastPathComponent,
+                readBookmark: bookmark, writeDirectoryBookmark: previous.location.writeDirectoryBookmark,
+                lastOpened: previous.location.lastOpened), replacing: previous.version)
+            return bookmark
+        } }
+        _ = try savedLocationState(local, host: host, handle: handle, epoch: epoch, revision: revision)
+        return bookmark
     }
 
     private func backupVaultID() -> String? {
@@ -157,13 +189,9 @@ class CoreBridge {
         return sourceID.prefix(8).map { String(format: "%02x", $0) }.joined()
     }
 
-    /// Snapshot the current encrypted bytes. Daily saves are checked against the
-    /// UTC day in Rust; high-risk operations force one protection point. Failure aborts
-    /// the caller instead of silently skipping a requested backup.
-    private func createBackup(bytes: Data, highRisk: Bool) throws {
-        // The daily-backup preference must not bypass an explicitly requested
-        // high-risk protection point. Rust still enforces snapshot retention.
-        guard highRisk || preferences.backupEnabled else { return }
+    /// Mandatory protection for the remaining legacy high-risk mutation routes.
+    /// Normal saves and daily backup admission run through typed Rust safe_save.
+    private func createHighRiskSnapshot(bytes: Data) throws {
         guard let vault = backupVaultID() else { throw BackupFailure.failed }
         let root: String
         do { root = try backupRoot().path }
@@ -171,16 +199,13 @@ class CoreBridge {
         let rootBytes = Array(root.utf8), vaultBytes = Array(vault.utf8)
         let limit = UInt32(preferences.backupLimit)
         let now = UInt64(Date().timeIntervalSince1970)
-        // Rust handles daily admission and snapshot creation together. The
-        // platform supplies only the directory, clock, settings and ciphertext;
-        // it must not split the operation into query-then-create decisions.
         var name = [UInt8](repeating: 0, count: 256)
         var length = 0
         let status = rootBytes.withUnsafeBufferPointer { root in
             vaultBytes.withUnsafeBufferPointer { identity in
                 bytes.withUnsafeBytes { payload in
                     kl_backup_create(root.baseAddress, root.count, identity.baseAddress, identity.count,
-                                     limit, now, highRisk ? 1 : 0,
+                                     limit, now, 1,
                                      payload.bindMemory(to: UInt8.self).baseAddress, payload.count,
                                      &name, name.count, &length)
                 }
@@ -189,14 +214,10 @@ class CoreBridge {
         guard status == KL_OK, length > 0 else { throw BackupFailure.failed }
     }
 
-    private func createDailyBackupIfDue(bytes: Data) throws {
-        try createBackup(bytes: bytes, highRisk: false)
-    }
-
     private func createHighRiskBackup() throws {
         guard let access, let readCapability else { throw BackupFailure.failed }
         let current = try access.read(readCapability).bytes
-        try createBackup(bytes: current, highRisk: true)
+        try createHighRiskSnapshot(bytes: current)
     }
 
     private func backupVerifyJSON(name: String, password: String) throws -> String {
@@ -1573,52 +1594,37 @@ class CoreBridge {
                 let name = refreshName ? self.unlockPayload(token, editable: true, local: local).vaultName : nil
                 return MutationPayload(state: try local.state(), refreshName: refreshName, name: name)
             }
-        case "save":
+        case "saveScopeIdentity":
             guard let local, let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
+                  activeSession?.handle == handle, activeSession?.epoch == epoch,
                   local.acceptsSession(handle: handle, epoch: epoch) else {
                 result(FlutterError(code: "stale", message: "操作已失效，请重新解锁密码库", details: nil)); return
             }
-            // Atomic replacement changes the file object referenced by a read
-            // bookmark. Renew it under the already selected directory grant;
-            // never reinterpret a stale file bookmark or widen read authority.
+            let backupEnabled = preferences.backupEnabled, backupLimit = preferences.backupLimit
+            work(result) {
+                let identity = try local.prepareSaveScopePort().scopeIdentity
+                return ["host": identity.host, "writer": identity.writer,
+                        "handle": identity.handle, "epoch": identity.epoch,
+                        "registration": identity.registration,
+                        "backupEnabled": backupEnabled, "backupLimit": backupLimit] as [String: Any]
+            }
+        case "refreshSavedLocation":
+            guard let local, let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
+                  let revision = args["revision"] as? UInt64,
+                  activeSession?.handle == handle, activeSession?.epoch == epoch,
+                  local.acceptsSession(handle: handle, epoch: epoch) else {
+                result(FlutterError(code: "stale", message: "操作已失效，请重新解锁密码库", details: nil)); return
+            }
             let workspace = self.workspace, identity = sourceID, url = vaultURL
-            let writes = writeAccess, grant = writeCapability
+            let writes = writeAccess, grant = writeCapability, host = self.host
             work(result, publish: { payload in
-                guard let saved = payload as? SavedPayload else { throw FileAccessFailure.unavailable }
-                if let bookmark = saved.bookmark { self.readBookmark = bookmark }
-                return self.editingState(saved.state)
+                guard self.local === local, let bookmark = payload as? Data else { throw FileAccessFailure.revoked }
+                _ = try Self.savedLocationState(local, host: host, handle: handle, epoch: epoch, revision: revision)
+                self.readBookmark = bookmark
+                return true
             }) {
-                if let access = self.access, let readCapability = self.readCapability {
-                    let current = try access.read(readCapability).bytes
-                    try self.createDailyBackupIfDue(bytes: current)
-                }
-                try local.save()
-                let state = try local.state()
-                var fresh: Data?
-                if state.revision == state.saved_revision, state.phase < 5,
-                   let workspace, let identity, let url, let writes, let grant {
-                    // Recents are optional. A metadata failure must not report
-                    // an already committed vault save as failed.
-                    fresh = try? writes.withDirectory(grant) { lease in try lease.withDescriptor { _ in
-                        guard let previous = try workspace.location(sourceID: identity),
-                              previous.location.filename == url.lastPathComponent,
-                              try workspace.sourceIdentity(forVaultAt: url) == identity else {
-                            throw FileAccessFailure.conflict
-                        }
-                        // Discard URL resource caches for the replaced inode.
-                        let currentURL = URL(fileURLWithPath: url.path)
-                        let bookmark = try SecurityScopedBookmarks.bookmarkForReadSelection(currentURL)
-                        let resolved = try SecurityScopedBookmarks().resolve(bookmark)
-                        guard !resolved.stale, resolved.url.standardizedFileURL == url.standardizedFileURL else {
-                            throw FileAccessFailure.staleBookmark
-                        }
-                        try workspace.rememberSelection(.init(sourceID: identity, filename: url.lastPathComponent,
-                            readBookmark: bookmark, writeDirectoryBookmark: previous.location.writeDirectoryBookmark,
-                            lastOpened: previous.location.lastOpened), replacing: previous.version)
-                        return bookmark
-                    } }
-                }
-                return SavedPayload(state: state, bookmark: fresh)
+                try Self.refreshSavedBookmark(local, host: host, handle: handle, epoch: epoch, revision: revision,
+                    workspace: workspace, identity: identity, url: url, writes: writes, grant: grant)
             }
         case "editingState":
             do { result(try local.map { self.editingState(try $0.state()) } ?? ["dirty":false,"authorized":false]) }

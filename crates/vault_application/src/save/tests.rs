@@ -1426,3 +1426,48 @@ mod recovery_copy {
         }
     }
 }
+
+#[test]
+fn normal_save_scope_publication_is_revoked_by_every_binding_lifecycle() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    for operation in [
+        "lock",
+        "shutdown",
+        "close",
+        "authority",
+        "revision",
+        "binding",
+    ] {
+        let (host, token, id) = setup();
+        let status = host.save_status(id).unwrap();
+        let calls = AtomicUsize::new(0);
+        assert_eq!(
+            host.save_scope_publication(token, id, status.authority, status.revision, || calls
+                .fetch_add(1, Ordering::SeqCst))
+                .unwrap(),
+            0
+        );
+        match operation {
+            "lock" => {
+                host.lock(token.handle).unwrap();
+            }
+            "shutdown" => host.shutdown(),
+            "close" => host.close(token.handle).unwrap(),
+            "authority" => host.save_revoke_authority(id, status.authority).unwrap(),
+            "revision" => {
+                host.edit_title(token, id, "entry", "changed").unwrap();
+            }
+            "binding" => {
+                host.save_revoke(id).unwrap();
+                host.save_abandon(id).unwrap();
+            }
+            _ => unreachable!(),
+        }
+        assert!(
+            host.save_scope_publication(token, id, status.authority, status.revision, || calls
+                .fetch_add(1, Ordering::SeqCst))
+                .is_err()
+        );
+        assert_eq!(calls.load(Ordering::SeqCst), 1, "{operation}");
+    }
+}

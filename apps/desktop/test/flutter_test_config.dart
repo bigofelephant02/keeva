@@ -248,6 +248,52 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  Future<frb.BridgeSaveState> crateApiSafeSave({
+    required frb.BridgeSafeSaveRequest request,
+    required frb.BridgeSafeSavePolicy policy,
+  }) async {
+    if (request.hostHandle != BigInt.from(2) ||
+        request.writer != BigInt.from(17) ||
+        request.sessionHandle != BigInt.one ||
+        request.epoch != BigInt.one ||
+        request.registration != BigInt.from(23))
+      throw frb.BridgeSaveError.invalidArgument;
+    Map<String, dynamic>? raw;
+    try {
+      // Test-only transport to existing synthetic save counters/fault injection.
+      raw = await coreChannel.invokeMapMethod<String, dynamic>('save', {
+        'handle': request.sessionHandle.toInt(),
+        'epoch': request.epoch.toInt(),
+      });
+    } on PlatformException catch (error) {
+      throw switch (error.code) {
+        'core_1' => frb.BridgeSaveError.invalidArgument,
+        'core_2' => frb.BridgeSaveError.invalidHandle,
+        'core_3' => frb.BridgeSaveError.locked,
+        'core_4' => frb.BridgeSaveError.staleEpoch,
+        'core_7' => frb.BridgeSaveError.unsupportedFormat,
+        'core_9' => frb.BridgeSaveError.resourceLimit,
+        'core_10' => frb.BridgeSaveError.conflict,
+        'core_11' => frb.BridgeSaveError.notFound,
+        'storage' || 'core_13' => frb.BridgeSaveError.storageUnavailable,
+        'core_14' => frb.BridgeSaveError.recoveryRequired,
+        'core_15' => frb.BridgeSaveError.commitUncertain,
+        'backup' => frb.BridgeSaveError.backupFailed,
+        _ => frb.BridgeSaveError.internal,
+      };
+    }
+    final revision = BigInt.from((raw?['revision'] as int?) ?? 0);
+    return frb.BridgeSaveState(
+      epoch: request.epoch,
+      revision: revision,
+      savedRevision: revision,
+      phase: raw?['dirty'] == false
+          ? frb.BridgeSavePhase.clean
+          : frb.BridgeSavePhase.dirty,
+    );
+  }
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError(
     'No synthetic FRB implementation for this query',
   );

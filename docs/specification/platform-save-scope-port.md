@@ -1,5 +1,8 @@
 # 保存平台能力端口基础
 
+> 本文记录当时限定切片。后续ABI2与普通typed保存已由A-05y完成，当前状态见[typed-safe-save-contract.md](typed-safe-save-contract.md)；本文“尚未接产品”的句子是当时的历史边界。
+
+
 这是A-05的基础合同，不是typed保存已接入产品。当前产品仍走旧保存路由和既有每日/高风险备份，不可直接绕过备份调用save_scoped。
 
 Rust注册端口精确绑定host/writer/token/registration及authority。平台对象retain/release由Arc所有权管理，不保存FD；同步同线程借vault/recovery租约，action恰好一次。注册只预检能力，不保存、不读完整库。Context移除与注册发布锁序封住close/drain竞争，注册表锁不跨外部回调。成功/提交不确定后重复action、外层失败或撤销保留CommitUncertain；纯预检失败不误报提交。共用save_scoped保持原check-base/recovery/ticket/commit/complete顺序。

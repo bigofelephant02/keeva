@@ -1,5 +1,8 @@
 # Rust 每日备份准入
 
+> 本文记录当时限定切片。后续ABI2与普通typed保存已由A-05y完成，当前状态见[typed-safe-save-contract.md](typed-safe-save-contract.md)；本文“尚未接产品”的句子是当时的历史边界。
+
+
 Swift保存路径已删除kl_backup_due的query-then-create分支。现有private/scoped create入口由Rust ensure_snapshot决定同UTC日复用已有Automatic/HighRisk，或创建新点；HighRisk始终新建。底层force create仍保留，Manual不参与此存储。
 
 按目录dev/inode及vault ID的有界Weak锁串行本进程索引读改写；不是跨进程锁。复用须对应普通、非空、<=32MiB文件，缺失/异常拒绝。时钟回退时本次HighRisk仍保留；Automatic若按既有轮换无法保留，发布前拒绝。两条ABI创建均在任何IO前预检输出，失败out_len=0。授权撤销和发布不确定合同保留，未扩大写入资格。

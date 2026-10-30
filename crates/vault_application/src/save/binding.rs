@@ -1,6 +1,33 @@
 use super::*;
 
 impl CoreHost {
+    /// Publication fence for a normal save's preliminary encrypted backup.
+    /// Only a sealed namespace syscall may run here: no IO/hash/KDF, platform
+    /// scope acquisition, or Core reentry. Lock order: Core -> port -> Native.
+    /// This reserves no attempt and grants no new write qualification.
+    pub fn save_scope_publication<T>(
+        &self,
+        token: SessionToken,
+        id: u64,
+        authority: u64,
+        revision: u64,
+        action: impl FnOnce() -> T,
+    ) -> Result<T, CoreError> {
+        let state = self.state()?;
+        let current = binding(&state, id, token)?;
+        if current.authority != authority || current.revision != revision {
+            return Err(CoreError::StaleEpoch);
+        }
+        if !matches!(current.phase, SavePhase::Clean | SavePhase::Dirty)
+            || current.attempt.is_some()
+        {
+            return Err(CoreError::Conflict);
+        }
+        let result = action();
+        drop(state);
+        Ok(result)
+    }
+
     #[cfg(feature = "local-write")]
     pub fn save_attach_formal(
         &self,

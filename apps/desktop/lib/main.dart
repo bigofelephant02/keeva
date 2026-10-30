@@ -40,6 +40,7 @@ import 'entry_templates.dart';
 import 'bridge/editing_state.dart';
 import 'bridge/entry_queries.dart';
 import 'bridge/entry_detail.dart';
+import 'bridge/safe_save.dart';
 import 'src/rust/api.dart'
     hide
         BridgeHostState,
@@ -3492,10 +3493,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             draftLifecycleController.accepts(instance),
         validateTotp: _validateTotp,
         invoke: (method, arguments) =>
-            coreChannel.invokeMapMethod<String, dynamic>(method, {
-              ...current,
-              ...arguments,
-            }),
+            invokeSessionCommand(current, method, arguments),
         onStaged: (candidateDirty) => setState(() {
           draftLifecycleController.markStaged(instance);
           dirty = candidateDirty;
@@ -3578,6 +3576,36 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       });
   }
 
+  Future<Map<String, dynamic>?> invokeSessionCommand(
+    Map<String, dynamic> current,
+    String method,
+    Map<String, dynamic> arguments,
+  ) => method == 'save'
+      ? saveBoundSession(current)
+      : coreChannel.invokeMapMethod<String, dynamic>(method, {
+          ...current,
+          ...arguments,
+        });
+
+  Future<Map<String, dynamic>> saveBoundSession(
+    Map<String, dynamic> current,
+  ) async {
+    final started = operation;
+    final session = BridgeUnlockState.parse(current);
+    if (session == null)
+      throw PlatformException(code: 'core_1', message: '保存会话无效，请重新打开密码库');
+    final saved = await safeSaveVault(
+      session,
+      isCurrent: () =>
+          mounted && started == operation && identical(current, token),
+    );
+    return {
+      'dirty': false,
+      'authorized': true,
+      'revision': saved.revision.toInt(),
+    };
+  }
+
   Future<bool> save() async {
     if (busy || editing || token == null) return false;
     final started = operation;
@@ -3586,10 +3614,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       error = null;
     });
     try {
-      await coreChannel.invokeMethod<void>('save', token);
+      await saveBoundSession(token!);
       if (!mounted || started != operation) return false;
-      await refreshEditingState();
-      return !dirty;
+      setState(() => dirty = false);
+      return true;
     } on PlatformException catch (e) {
       if (mounted && started == operation) {
         if (e.code == 'core_10') {
@@ -4455,10 +4483,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                   isCurrent: () =>
                       mounted && started == operation && dialog.mounted,
                   invoke: (method, arguments) =>
-                      coreChannel.invokeMapMethod<String, dynamic>(method, {
-                        ...current!,
-                        ...arguments,
-                      }),
+                      invokeSessionCommand(current!, method, arguments),
                   onStaged: (candidateDirty) {
                     setState(() => dirty = candidateDirty);
                     staged = true;
@@ -4859,10 +4884,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                       valid() &&
                                       dialog.mounted &&
                                       matchesSelection(),
-                                  invoke: (method, arguments) => coreChannel
-                                      .invokeMapMethod<String, dynamic>(
+                                  invoke: (method, arguments) =>
+                                      invokeSessionCommand(
+                                        current!,
                                         method,
-                                        {...current!, ...arguments},
+                                        arguments,
                                       ),
                                   onStaged: (candidateDirty) {
                                     staged = true;
@@ -5004,10 +5030,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                   arguments: {'mutation': jsonEncode(mutation)},
                   isCurrent: () => valid() && dialog.mounted,
                   invoke: (method, arguments) =>
-                      coreChannel.invokeMapMethod<String, dynamic>(method, {
-                        ...current!,
-                        ...arguments,
-                      }),
+                      invokeSessionCommand(current!, method, arguments),
                   onStaged: (candidateDirty) {
                     staged = true;
                     setState(() {
@@ -5159,12 +5182,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                   method: 'changeCredentials',
                   arguments: proposal,
                   isCurrent: () => valid() && dialog.mounted,
-                  invoke: (method, arguments) =>
-                      coreChannel.invokeMapMethod<String, dynamic>(method, {
-                        'handle': current['handle'],
-                        'epoch': current['epoch'],
-                        ...arguments,
-                      }),
+                  invoke: (method, arguments) => method == 'save'
+                      ? saveBoundSession(current)
+                      : coreChannel.invokeMapMethod<String, dynamic>(method, {
+                          'handle': current['handle'],
+                          'epoch': current['epoch'],
+                          ...arguments,
+                        }),
                   onStaged: (candidateDirty) {
                     staged = true;
                     proposal.remove('password');
@@ -5398,10 +5422,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 },
                 isCurrent: () => valid() && dialog.mounted,
                 invoke: (method, arguments) =>
-                    coreChannel.invokeMapMethod<String, dynamic>(method, {
-                      ...current,
-                      ...arguments,
-                    }),
+                    invokeSessionCommand(current, method, arguments),
                 onStaged: (candidateDirty) {
                   staged = true;
                   for (final controller in controllers) {

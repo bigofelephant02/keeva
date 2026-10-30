@@ -239,6 +239,33 @@ class Program
         }
     }
 
+    static void CompareTypedSave(string work, int phase, bool resaved)
+    {
+        if (phase < 1 || phase > 2) throw new ManagementFailure(135);
+        string file = phase == 1 ? "off.kdbx" : "on.kdbx";
+        var expected = Load(work, "input.kdbx", "gui-password");
+        var actual = Load(work, (resaved ? "independent-" : "") + file, "gui-password");
+        var entry = expected.RootGroup.Groups.Single(g => g.Name == "Nested 合成").Entries.GetAt(0);
+        var observed = actual.RootGroup.FindEntry(entry.Uuid, true);
+        if (entry.History.UCount != 3 || observed == null || observed.History.UCount != (uint)(3 + phase))
+            throw new ManagementFailure(136);
+        bool protect = entry.Strings.Get(PwDefs.TitleField).IsProtected;
+        entry.CreateBackup();
+        entry.Strings.Set(PwDefs.TitleField, new ProtectedString(protect, "Synthetic typed off"));
+        entry.LastModificationTime = phase == 1 ? observed.LastModificationTime : observed.History.GetAt(observed.History.UCount - 1).LastModificationTime;
+        if (phase == 2) {
+            entry.CreateBackup();
+            entry.Strings.Set(PwDefs.TitleField, new ProtectedString(protect, "Synthetic typed on"));
+            entry.LastModificationTime = observed.LastModificationTime;
+        }
+        if (entry.LastModificationTime < Stamp || entry.LastModificationTime > DateTime.UtcNow.AddMinutes(1))
+            throw new ManagementFailure(137);
+        if (!XNode.DeepEquals(Canonical(expected), Canonical(actual))) {
+            Console.Error.WriteLine("Typed save comparison failed: " + Difference(Canonical(expected), Canonical(actual)));
+            throw new ManagementFailure(138);
+        }
+    }
+
     static void CompareDirectPasswordReset(string work, bool resaved)
     {
         var expected = Load(work, "restored.kdbx", "password");
@@ -825,6 +852,11 @@ class Program
             }
             else if (args[0] == "compare-save-as") CompareSaveAs(work, mode, args[4], args.Length > 5 && args[5] == "resaved");
             else if (args[0] == "resave-save-as") { string file = args[4] == "detached" ? "detached-copy.kdbx" : args[4] == "recovery" ? "recovered-copy.kdbx" : args[4] == "continued" ? "continued.kdbx" : args[4] == "conflict" ? "conflict-kept.kdbx" : "saved-copy.kdbx"; SaveNew(Load(work, file, mode), Path.Combine(work, "independent-" + file)); }
+            else if (args[0] == "compare-typed-save") CompareTypedSave(work, int.Parse(args[4]), args.Length > 5 && args[5] == "resaved");
+            else if (args[0] == "resave-typed-save") {
+                string file = args[4] == "1" ? "off.kdbx" : "on.kdbx";
+                SaveNew(Load(work, file, "gui-password"), Path.Combine(work, "independent-" + file));
+            }
             else if (args[0] == "compare-password-reset-direct") CompareDirectPasswordReset(work, args.Length > 4 && args[4] == "resaved");
             else if (args[0] == "resave-password-reset-direct") SaveNew(Load(work, "rekeyed.kdbx", "gui-password"), Path.Combine(work, "independent-rekeyed.kdbx"));
             else if (args[0] == "compare-credentials") CompareCredentials(work, mode, args[4], int.Parse(args[5]), args.Length > 6 && args[6] == "resaved");

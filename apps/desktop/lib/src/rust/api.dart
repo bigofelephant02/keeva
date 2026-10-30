@@ -8,7 +8,14 @@ import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `project_host_state`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`
+
+/// Normal safe save, including Rust-owned daily backup admission. High-risk
+/// mutations keep their separate mandatory snapshot transaction.
+Future<BridgeSaveState> safeSave({
+  required BridgeSafeSaveRequest request,
+  required BridgeSafeSavePolicy policy,
+}) => RustLib.instance.api.crateApiSafeSave(request: request, policy: policy);
 
 Future<int> bridgeAbiVersion() =>
     RustLib.instance.api.crateApiBridgeAbiVersion();
@@ -403,6 +410,122 @@ enum BridgeReadError {
   notFound,
   resourceLimit,
   internal,
+}
+
+class BridgeSafeSavePolicy {
+  final bool automaticEnabled;
+  final int retentionLimit;
+
+  const BridgeSafeSavePolicy({
+    required this.automaticEnabled,
+    required this.retentionLimit,
+  });
+
+  @override
+  int get hashCode => automaticEnabled.hashCode ^ retentionLimit.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeSafeSavePolicy &&
+          runtimeType == other.runtimeType &&
+          automaticEnabled == other.automaticEnabled &&
+          retentionLimit == other.retentionLimit;
+}
+
+/// Exact existing Native writer capability; never a path, file descriptor or first-match lookup.
+class BridgeSafeSaveRequest {
+  final BigInt hostHandle;
+  final BigInt writer;
+  final BigInt sessionHandle;
+  final BigInt epoch;
+  final BigInt registration;
+
+  const BridgeSafeSaveRequest({
+    required this.hostHandle,
+    required this.writer,
+    required this.sessionHandle,
+    required this.epoch,
+    required this.registration,
+  });
+
+  @override
+  int get hashCode =>
+      hostHandle.hashCode ^
+      writer.hashCode ^
+      sessionHandle.hashCode ^
+      epoch.hashCode ^
+      registration.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeSafeSaveRequest &&
+          runtimeType == other.runtimeType &&
+          hostHandle == other.hostHandle &&
+          writer == other.writer &&
+          sessionHandle == other.sessionHandle &&
+          epoch == other.epoch &&
+          registration == other.registration;
+}
+
+enum BridgeSaveError {
+  invalidArgument,
+  invalidHandle,
+  locked,
+  staleEpoch,
+  unsupportedFormat,
+  conflict,
+  notFound,
+  resourceLimit,
+  storageUnavailable,
+  recoveryRequired,
+  backupFailed,
+  commitUncertain,
+  internal,
+}
+
+enum BridgeSavePhase {
+  clean,
+  dirty,
+  encoding,
+  prepared,
+  saving,
+  conflict,
+  recoveryRequired,
+  uncertain,
+  reopenRequired,
+}
+
+class BridgeSaveState {
+  final BigInt epoch;
+  final BigInt revision;
+  final BigInt savedRevision;
+  final BridgeSavePhase phase;
+
+  const BridgeSaveState({
+    required this.epoch,
+    required this.revision,
+    required this.savedRevision,
+    required this.phase,
+  });
+
+  @override
+  int get hashCode =>
+      epoch.hashCode ^
+      revision.hashCode ^
+      savedRevision.hashCode ^
+      phase.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeSaveState &&
+          runtimeType == other.runtimeType &&
+          epoch == other.epoch &&
+          revision == other.revision &&
+          savedRevision == other.savedRevision &&
+          phase == other.phase;
 }
 
 /// Authenticated vault metadata only; callers must keep its epoch/revision bound.

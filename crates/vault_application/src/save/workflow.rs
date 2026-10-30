@@ -358,7 +358,7 @@ impl CoreHost {
     ) -> Result<SavePlan, CoreError> {
         self.prepare_using_revision(token, id, editing, recovery, None, encode)
     }
-    fn prepare_using_revision(
+    pub(super) fn prepare_using_revision(
         &self,
         token: SessionToken,
         id: u64,

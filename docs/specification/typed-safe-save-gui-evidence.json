@@ -1,0 +1,61 @@
+{
+  "synthetic_only": true,
+  "fixture": "/Users/taicheng/dev/source/taicheng/keeplune/target/ui-acceptance/typed-save/Synthetic Typed Save.kdbx",
+  "baseline_sha256": "dbfd48af0d43c069a55091e77bfb5b49d90daf14877992709e678760645802a9",
+  "initial_history_versions": 3,
+  "off_actual_typed_gui_save": true,
+  "off_keepass_full_compare_and_resave": true,
+  "off_saved_sha256": "b944a3dc2d8de37daa1ed34e87c2df20d6b96da80ccaa56ba0cf3d1d48ef9509",
+  "backups_after_off": {
+    "keeplune-backup-a017d13b0537e9cb-1793367003-h-1.kdbx": "4d1731a348013d85d16f4e901168a61de289b2625a5ed25cb553b87e772d81e0",
+    "keeplune-backup-33694ce638a8a434-1793354361-h-1.kdbx": "f16fe04339cdc178430c075ccf5449d9650f62db927e229bc319c4a13d212e3d"
+  },
+  "backup_root": "/Users/taicheng/Library/Containers/dev.keeplune.integration.ui-acceptance-f876b404ad81/Data/Library/Application Support/Keeplune/Backups",
+  "off_created_no_backup": true,
+  "backup_retained_path": "/Users/taicheng/Library/Containers/dev.keeplune.integration.ui-acceptance-f876b404ad81/Data/Library/Application Support/Keeplune/Backups.typed-save-retained",
+  "backup_failure_injected": true,
+  "backup_failure_original_ciphertext_unchanged": true,
+  "backup_directory_restored": true,
+  "on_actual_typed_gui_retry_saved": true,
+  "on_keepass_full_compare_and_resave": true,
+  "on_saved_sha256": "40e06fb8cfd348c3c6e1a5f45fe3c88e1b25ae33985b5f240b2e6b1a4baf9ef6",
+  "new_automatic_snapshots": 1,
+  "snapshot_matches_before_on_ciphertext": true,
+  "on_history_versions": 5,
+  "off_history_versions": 4,
+  "keepassxc_current_attachment_bytes_both_snapshots": "passed",
+  "original_input_unchanged": true,
+  "build": "23",
+  "cold_recent_file_reopened": true,
+  "cold_gui_history_versions": 5,
+  "normal_swift_save_dispatch_removed": true,
+  "real_app_sandbox": true,
+  "limits": [
+    "AES-AES pure-password synthetic GUI scope only",
+    "not complete Foundation/F2 crash matrix",
+    "high-risk mutation classification and recovery/save-as still legacy orchestration",
+    "VoiceOver/full visual/security/performance release gates remain open"
+  ],
+  "screenshots": [
+    {
+      "path": "docs/specification/evidence/typed-safe-save-daily-off.png",
+      "sha256": "09672394306c7859d33f219fadc072dfa264e5ec23c2073c4d86d7f2656ff1e8"
+    },
+    {
+      "path": "docs/specification/evidence/typed-safe-save-daily-on.png",
+      "sha256": "8ffa6105a2bfe62f02665c5a78e4d0d51f817f6365bc2536b2a9e818bd6f556f"
+    },
+    {
+      "path": "docs/specification/evidence/typed-safe-save-backup-failure.png",
+      "sha256": "672b15e5748a7892a54179d3a04e95fd51a6692da80208bd074fb1f3369ef7c5"
+    },
+    {
+      "path": "docs/specification/evidence/typed-safe-save-cold-five-versions.png",
+      "sha256": "2fefba0b8703e8957bdff856efe2f1504ae04d8e32c6d6d5d133ac92cab2628f"
+    }
+  ],
+  "isolated_helper_main_sha256": "392e45c54082c8bf6e40f6790e001ad9f706f9b610c646d76ebfe4687be2ab86",
+  "formal_source_main_sha256": "c83d7610072258b31e7bac90467b1b8f47ca9dd127795ee11a72b37caa6ea7d6",
+  "framework_identical_to_formal_source": true,
+  "isolated_copy_changes": "CFBundleIdentifier and ad-hoc signature only; copied from Release23 before launch"
+}

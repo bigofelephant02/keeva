@@ -15,7 +15,7 @@
 ## 当前迁移债务
 
 - 应用设置内容已迁至 Flutter SettingsWindowApp；AppDelegate/SettingsWindowHost仅承载独立原生窗口、系统菜单与平台能力。F-03仍有完整辅助功能/设置能力验收缺口，不能把内容迁移等同完整设置验收。
-- CoreBridge.swift 中的 unlock/edit/save/recovery/backup 等业务命令编排及字符串 JSON 分支：业务决策逐步移回同一 Rust HostRegistry/Application，以类型化 FRB 调用；Swift 保留文件能力和窄系统调用。
+- 普通save及每日备份已由A-05y迁至typed Rust，CoreBridge对应业务分支删除，只留scope identity及书签刷新。unlock/edit/高风险修改分类/另存为/recovery等其余编排仍须迁移至同一Rust HostRegistry/Application。
 - NativeMutationRisk 等按业务命令判断高风险的策略：属于 Rust 业务规则，现有 Swift 版本是迁移期债务，不能再把新业务策略堆进该分类器。
 - Flutter 侧已有类型化 HostState、列表、分组及设置读取；其他查询/写入仍有 MethodChannel 路径。界面改成 Flutter 不等于 FRB 迁移已完成。
 
@@ -37,4 +37,4 @@
 
 回调执行前拒绝与执行后的协调失败必须分开：Rust已返回成功或提交不确定后，外层租约失败仍是CommitUncertain，不能降级为可直接重试的普通IO错误。这项判断最终也归Rust。调用前后核对epoch/generation/authority，注册表锁不得跨越Swift回调或Core操作；注销后在途Arc只保留平台对象直到返回，不得发布迟到成功。
 
-这是一份待实施合同，尚无typed保存写入口。现有Swift保存、风险分类、另存为和恢复编排继续归A-05开放项；每日快照准入的单独迁移不代表整个VaultPersistenceService已经完成。
+此合同已由A-05y用于普通typed安全保存并真实验收，见typed-safe-save-contract.md。风险分类、修改、另存为和恢复等仍归A-05开放项，不能把普通保存迁移等同整个VaultPersistenceService完成。

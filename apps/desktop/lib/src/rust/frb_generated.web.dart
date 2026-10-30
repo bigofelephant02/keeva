@@ -42,6 +42,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeEntryQuery dco_decode_box_autoadd_bridge_entry_query(dynamic raw);
 
   @protected
+  BridgeSafeSavePolicy dco_decode_box_autoadd_bridge_safe_save_policy(
+    dynamic raw,
+  );
+
+  @protected
+  BridgeSafeSaveRequest dco_decode_box_autoadd_bridge_safe_save_request(
+    dynamic raw,
+  );
+
+  @protected
   PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw);
 
   @protected
@@ -88,6 +98,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeReadError dco_decode_bridge_read_error(dynamic raw);
+
+  @protected
+  BridgeSafeSavePolicy dco_decode_bridge_safe_save_policy(dynamic raw);
+
+  @protected
+  BridgeSafeSaveRequest dco_decode_bridge_safe_save_request(dynamic raw);
+
+  @protected
+  BridgeSaveError dco_decode_bridge_save_error(dynamic raw);
+
+  @protected
+  BridgeSavePhase dco_decode_bridge_save_phase(dynamic raw);
+
+  @protected
+  BridgeSaveState dco_decode_bridge_save_state(dynamic raw);
 
   @protected
   BridgeVaultSettings dco_decode_bridge_vault_settings(dynamic raw);
@@ -173,6 +198,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeSafeSavePolicy sse_decode_box_autoadd_bridge_safe_save_policy(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeSafeSaveRequest sse_decode_box_autoadd_bridge_safe_save_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer);
 
   @protected
@@ -233,6 +268,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeReadError sse_decode_bridge_read_error(SseDeserializer deserializer);
+
+  @protected
+  BridgeSafeSavePolicy sse_decode_bridge_safe_save_policy(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeSafeSaveRequest sse_decode_bridge_safe_save_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeSaveError sse_decode_bridge_save_error(SseDeserializer deserializer);
+
+  @protected
+  BridgeSavePhase sse_decode_bridge_save_phase(SseDeserializer deserializer);
+
+  @protected
+  BridgeSaveState sse_decode_bridge_save_state(SseDeserializer deserializer);
 
   @protected
   BridgeVaultSettings sse_decode_bridge_vault_settings(
@@ -333,6 +387,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_bridge_safe_save_policy(
+    BridgeSafeSavePolicy self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_bridge_safe_save_request(
+    BridgeSafeSaveRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_i_64(
     PlatformInt64 self,
     SseSerializer serializer,
@@ -422,6 +488,36 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_read_error(
     BridgeReadError self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_safe_save_policy(
+    BridgeSafeSavePolicy self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_safe_save_request(
+    BridgeSafeSaveRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_save_error(
+    BridgeSaveError self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_save_phase(
+    BridgeSavePhase self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_save_state(
+    BridgeSaveState self,
     SseSerializer serializer,
   );
 

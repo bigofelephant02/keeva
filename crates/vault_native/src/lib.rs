@@ -1,11 +1,16 @@
 //! Narrow synchronous C ABI for the Foundation native harness.
 //! All non-null pointers must satisfy the contract in include/keeplune.h.
+#[cfg(all(unix, feature = "local-product"))]
+use std::collections::BTreeMap;
+#[cfg(any(test, all(unix, feature = "local-product")))]
+use std::sync::Mutex;
 use std::{
-    collections::BTreeMap,
     panic::{AssertUnwindSafe, catch_unwind},
-    sync::{Arc, Mutex, OnceLock},
+    sync::{Arc, OnceLock},
 };
-use vault_application::{CoreHost, SessionToken, UnlockCredentials, allocate_handle};
+#[cfg(all(unix, feature = "local-product"))]
+use vault_application::allocate_handle;
+use vault_application::{CoreHost, SessionToken, UnlockCredentials};
 use vault_domain::{CoreError, HostCursor};
 use vault_kdbx::{KdbxCodec, MAX_DATABASE_BYTES, MAX_KEYFILE_BYTES, MAX_PASSWORD_BYTES};
 #[cfg(all(unix, feature = "acceptance-storage-probe"))]
@@ -55,6 +60,8 @@ enum Status {
     RecoveryRequired = 14,
     #[cfg(all(unix, feature = "local-product"))]
     CommitUncertain = 15,
+    #[cfg(all(unix, feature = "local-product"))]
+    BackupFailed = 16,
     Internal = 255,
 }
 

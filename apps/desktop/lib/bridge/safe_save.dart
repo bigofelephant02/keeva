@@ -1,0 +1,166 @@
+import 'package:flutter/services.dart';
+
+import '../src/rust/api.dart' as frb;
+import 'editing_state.dart';
+
+const _platform = MethodChannel('dev.keeplune/core');
+const _maxTransportInteger = 0x7fffffffffffffff;
+
+bool _positive(Object? value) =>
+    value is int && value > 0 && value <= _maxTransportInteger;
+
+PlatformException _revoked() =>
+    PlatformException(code: 'core_4', message: '保存操作已失效，请重新解锁密码库');
+PlatformException _unconfirmed() =>
+    PlatformException(code: 'save_unconfirmed', message: '无法确认保存结果，请重新打开密码库核对');
+
+PlatformException saveError(frb.BridgeSaveError error) => switch (error) {
+  frb.BridgeSaveError.invalidArgument => PlatformException(
+    code: 'core_1',
+    message: '保存参数无效，请重新打开密码库',
+  ),
+  frb.BridgeSaveError.invalidHandle => PlatformException(
+    code: 'core_2',
+    message: '密码库已关闭，请重新打开',
+  ),
+  frb.BridgeSaveError.locked => PlatformException(
+    code: 'core_3',
+    message: '密码库已锁定，请重新解锁',
+  ),
+  frb.BridgeSaveError.staleEpoch => _revoked(),
+  frb.BridgeSaveError.unsupportedFormat => PlatformException(
+    code: 'core_7',
+    message: '当前密码库不支持安全保存',
+  ),
+  frb.BridgeSaveError.conflict => PlatformException(
+    code: 'core_10',
+    message: '密码库文件已改变，不能覆盖，请处理保存冲突',
+  ),
+  frb.BridgeSaveError.notFound => PlatformException(
+    code: 'core_11',
+    message: '密码库文件已不存在，请重新选择保存位置',
+  ),
+  frb.BridgeSaveError.resourceLimit => PlatformException(
+    code: 'core_9',
+    message: '密码库内容超出当前可处理范围',
+  ),
+  frb.BridgeSaveError.storageUnavailable => PlatformException(
+    code: 'core_13',
+    message: '无法保存密码库，请检查空间与权限后重试',
+  ),
+  frb.BridgeSaveError.recoveryRequired => PlatformException(
+    code: 'core_14',
+    message: '发现未完成的保存，请重新打开密码库并恢复',
+  ),
+  frb.BridgeSaveError.backupFailed => PlatformException(
+    code: 'backup',
+    message: '无法创建自动备份，未执行保存。请检查空间与权限后重试',
+  ),
+  frb.BridgeSaveError.commitUncertain => PlatformException(
+    code: 'core_15',
+    message: '文件可能已更新，请重新打开密码库核对，不要重复提交修改',
+  ),
+  frb.BridgeSaveError.internal => PlatformException(
+    code: 'core_255',
+    message: '无法完成保存，请重新打开密码库核对',
+  ),
+};
+
+/// Rust performs the save and backup transaction. Native only lends the exact
+/// existing scope identity and refreshes optional location metadata afterwards.
+/// There is no legacy save fallback or automatic retry, including uncertain IO.
+Future<frb.BridgeSaveState> safeSaveVault(
+  BridgeUnlockState session, {
+  required bool Function() isCurrent,
+}) async {
+  if (!isCurrent()) throw _revoked();
+  if (!_positive(session.host) ||
+      !_positive(session.handle) ||
+      !_positive(session.epoch)) {
+    throw PlatformException(code: 'core_1', message: '保存会话无效，请重新打开密码库');
+  }
+  if (!session.editable) throw saveError(frb.BridgeSaveError.unsupportedFormat);
+  Map<String, dynamic>? scope;
+  try {
+    scope = await _platform.invokeMapMethod<String, dynamic>(
+      'saveScopeIdentity',
+      {'handle': session.handle, 'epoch': session.epoch},
+    );
+  } on PlatformException catch (error) {
+    if (['stale', 'closed', 'core_2', 'core_3', 'core_4'].contains(error.code))
+      throw _revoked();
+    throw PlatformException(
+      code: 'save_scope_unavailable',
+      message: '无法取得保存授权，请重新授权或重新打开密码库',
+    );
+  } catch (_) {
+    throw PlatformException(
+      code: 'save_scope_unavailable',
+      message: '无法取得保存授权，请重新授权或重新打开密码库',
+    );
+  }
+  if (!isCurrent()) throw _revoked();
+  if (scope == null ||
+      !_positive(scope['host']) ||
+      !_positive(scope['writer']) ||
+      !_positive(scope['handle']) ||
+      !_positive(scope['epoch']) ||
+      !_positive(scope['registration']) ||
+      scope['host'] != session.host ||
+      scope['handle'] != session.handle ||
+      scope['epoch'] != session.epoch ||
+      scope['backupEnabled'] is! bool ||
+      scope['backupLimit'] is! int ||
+      (scope['backupLimit'] as int) < 1 ||
+      (scope['backupLimit'] as int) > 0xffffffff) {
+    throw PlatformException(
+      code: 'save_scope_invalid',
+      message: '保存授权已改变，请重新授权或重新打开密码库',
+    );
+  }
+  final frb.BridgeSaveState saved;
+  try {
+    saved = await frb.safeSave(
+      request: frb.BridgeSafeSaveRequest(
+        hostHandle: BigInt.from(session.host),
+        writer: BigInt.from(scope['writer'] as int),
+        sessionHandle: BigInt.from(session.handle),
+        epoch: BigInt.from(session.epoch),
+        registration: BigInt.from(scope['registration'] as int),
+      ),
+      policy: frb.BridgeSafeSavePolicy(
+        automaticEnabled: scope['backupEnabled'] as bool,
+        retentionLimit: scope['backupLimit'] as int,
+      ),
+    );
+  } on frb.BridgeSaveError catch (error) {
+    throw saveError(error);
+  } catch (_) {
+    throw _unconfirmed();
+  }
+  final maximum = BigInt.from(_maxTransportInteger);
+  if (saved.epoch != BigInt.from(session.epoch) ||
+      saved.revision < BigInt.zero ||
+      saved.revision > maximum ||
+      saved.savedRevision < BigInt.zero ||
+      saved.savedRevision > maximum ||
+      saved.phase != frb.BridgeSavePhase.clean ||
+      saved.revision != saved.savedRevision) {
+    throw _unconfirmed();
+  }
+  if (!isCurrent()) throw _revoked();
+  if (isCurrent()) {
+    try {
+      await _platform.invokeMethod<bool>('refreshSavedLocation', {
+        'handle': session.handle,
+        'epoch': session.epoch,
+        'revision': saved.revision.toInt(),
+      });
+    } catch (_) {
+      // The Rust transaction is already verified. Optional bookmark/recents IO
+      // cannot turn a committed save into a reported failure.
+    }
+  }
+  if (!isCurrent()) throw _revoked();
+  return saved;
+}

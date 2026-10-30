@@ -8,6 +8,7 @@ mod creation;
 mod credentials;
 #[path = "platform_save_port.rs"]
 mod platform_save_port;
+pub(super) use platform_save_port::safe_save_typed;
 mod save_as;
 
 use serde::Deserialize;
@@ -135,6 +136,7 @@ struct Fence {
     refused: AtomicU32,
     core: Option<(Arc<CoreHost>, SaveTicket)>,
     restore: Option<(Arc<CoreHost>, BackupRestoreTicket)>,
+    preliminary: Option<(Arc<CoreHost>, SessionToken, u64, u64, u64)>,
 }
 // Callbacks borrow a stack owner on the originating synchronous thread only;
 // every invocation checks that thread. No context pointer is retained by Context.
@@ -221,6 +223,10 @@ impl NamespaceFence for Fence {
                 .store(Status::from(error) as u32, Ordering::Relaxed);
             return Err(io::Error::other("restore revoked"));
         }
+        if let Some((host, token, binding, authority, revision)) = &self.preliminary {
+            host.save_scope_publication(*token, *binding, *authority, *revision, || ())
+                .map_err(|_| io::Error::other("save scope revoked"))?;
+        }
         self.check_status(unsafe {
             self.callbacks.check.expect("validated callback")(self.callbacks.context)
         })
@@ -236,6 +242,11 @@ impl NamespaceFence for Fence {
                         .store(Status::from(error) as u32, Ordering::Relaxed);
                     io::Error::other("restore revoked")
                 })?
+        } else if let Some((host, token, binding, authority, revision)) = &self.preliminary {
+            host.save_scope_publication(*token, *binding, *authority, *revision, || {
+                self.publish_native(operation)
+            })
+            .map_err(|_| io::Error::other("save scope revoked"))?
         } else {
             self.publish_native(operation)
         }
@@ -267,6 +278,7 @@ unsafe fn scope<'a>(scope: KlLocalScope) -> Result<(BorrowedFd<'a>, Fence), Stat
         refused: AtomicU32::new(0),
         core: None,
         restore: None,
+        preliminary: None,
     };
     fence.check().map_err(|_| Status::StaleEpoch)?;
     Ok((fd, fence))
@@ -1033,11 +1045,16 @@ pub unsafe extern "C" fn kl_local_save(
 ) -> u32 {
     guard(|| {
         let c = context(host_handle, handle)?;
-        save_scoped(&c, vault, recovery)
+        save_scoped(&c, vault, recovery, None)
     })
 }
 // Shared transaction body. Scope ownership remains entirely with the synchronous caller.
-fn save_scoped(c: &Context, vault: KlLocalScope, recovery: KlLocalScope) -> Result<(), Status> {
+fn save_scoped(
+    c: &Context,
+    vault: KlLocalScope,
+    recovery: KlLocalScope,
+    expected_revision: Option<u64>,
+) -> Result<(), Status> {
     let (fd, mut fence) = unsafe { scope(vault)? };
     let (rfd, rfence) = unsafe { scope(recovery)? };
     let provider = c.file.bind(fd, &fence).map_err(storage)?;
@@ -1051,10 +1068,13 @@ fn save_scoped(c: &Context, vault: KlLocalScope, recovery: KlLocalScope) -> Resu
         .map_err(storage)?
         .read()
         .map_err(storage)?;
-    let plan = c
-        .host
-        .save_prepare_recovery(c.token, c.binding, &blob)
-        .map_err(Status::from)?;
+    let plan = match expected_revision {
+        Some(revision) => c
+            .host
+            .save_prepare_recovery_revision(c.token, c.binding, &blob, revision),
+        None => c.host.save_prepare_recovery(c.token, c.binding, &blob),
+    }
+    .map_err(Status::from)?;
     c.host.save_begin(plan.ticket).map_err(Status::from)?;
     drop(provider);
     fence.core = Some((c.host.clone(), plan.ticket));

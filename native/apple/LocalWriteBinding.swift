@@ -43,6 +43,22 @@ func withLocalDirectoryScope<T>(_ lease: NativeWriteDirectoryLease, _ action: (K
     }, io_denied: { raw in localOwner(raw).lease.notePermissionDenied() })
     return try lease.withDescriptor { try action(KlLocalScope(descriptor: $0, reserved: 0, callbacks: callbacks)) }
 }
+// App-owned directory location and permissions only; Rust selects backup policy.
+enum NativeBackupDirectory {
+    static func root() throws -> URL {
+        let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                                                  appropriateFor: nil, create: true)
+        return try root(applicationSupport: support)
+    }
+    static func root(applicationSupport: URL) throws -> URL {
+        let root = applicationSupport.appendingPathComponent("Keeplune/Backups", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true,
+                                                attributes: [.posixPermissions: 0o700])
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: root.path)
+        return root
+    }
+}
+
 // Owns only platform capabilities: never a Binding, CoreBridge or business state.
 private final class NativeSaveScopeProvider: @unchecked Sendable {
     let vaultAccess: NativeWriteDirectoryAccess
@@ -55,28 +71,51 @@ private final class NativeSaveScopeProvider: @unchecked Sendable {
         self.recoveryAccess = recoveryAccess; self.recovery = recovery
     }
     func descriptor() -> KlSaveScopePort {
-        KlSaveScopePort(abi_version: 1, reserved: 0,
+        KlSaveScopePort(abi_version: 2, reserved: 0,
             context: Unmanaged.passUnretained(self).toOpaque(),
             retain: { raw in _ = Unmanaged<NativeSaveScopeProvider>.fromOpaque(raw!).retain() },
             release: { raw in Unmanaged<NativeSaveScopeProvider>.fromOpaque(raw!).release() },
-            with_scopes: { raw, action, context in
-                guard let action else { return UInt32(KL_INVALID_ARGUMENT) }
+            with_scopes: { raw, requested, action, context in
+                guard let action, requested == 3 || requested == 7 else { return UInt32(KL_INVALID_ARGUMENT) }
                 let provider = Unmanaged<NativeSaveScopeProvider>.fromOpaque(raw!).takeUnretainedValue()
                 do {
-                    try provider.vaultAccess.withDirectory(provider.vault) { vault in
+                    return try provider.vaultAccess.withDirectory(provider.vault) { vault in
                         try provider.recoveryAccess.withDirectory(provider.recovery) { recovery in
                             try withLocalDirectoryScope(vault) { v in
                                 try withLocalDirectoryScope(recovery) { r in
-                                    // Rust owns the action result and commit uncertainty.
-                                    _ = action(context, v, r)
+                                    if requested == 3 {
+                                        let absent = KlLocalScope(descriptor: -1, reserved: 0,
+                                            callbacks: KlLocalCallbacks(context: nil, check: nil, publish: nil, io_denied: nil))
+                                        _ = action(context, v, r, absent)
+                                        return UInt32(KL_OK)
+                                    }
+                                    do {
+                                        let root = try NativeBackupDirectory.root()
+                                        let (access, capability) = try NativeWriteDirectoryAccess.forPrivateContainerDirectory(root)
+                                        defer { access.shutdown() }
+                                        return try access.withDirectory(capability) { backup in
+                                            try withLocalDirectoryScope(backup) { b in
+                                                // Rust owns action result, backup policy and commit uncertainty.
+                                                _ = action(context, v, r, b)
+                                                return UInt32(KL_OK)
+                                            }
+                                        }
+                                    } catch { return UInt32(KL_BACKUP_FAILED) }
                                 }
                             }
                         }
                     }
-                    return UInt32(KL_OK)
                 } catch { return UInt32(KL_STALE_EPOCH) }
             })
     }
+}
+
+struct NativeSaveScopeIdentity: Sendable {
+    let host: UInt64
+    let writer: UInt64
+    let handle: UInt64
+    let epoch: UInt64
+    let registration: UInt64
 }
 
 // An exact transport cookie, independent of the Binding lifetime. Rust withdraws
@@ -86,11 +125,21 @@ final class NativeSaveScopeRegistration: @unchecked Sendable {
     private let writer: UInt64
     private let token: KlSessionToken
     private let identity: UInt64
+    private let mutex = NSLock()
+    private var withdrawn = false
     fileprivate init(host: UInt64, writer: UInt64, token: KlSessionToken, identity: UInt64) {
         self.host = host; self.writer = writer; self.token = token; self.identity = identity
     }
+    fileprivate var isWithdrawn: Bool { mutex.lock(); defer { mutex.unlock() }; return withdrawn }
+    var scopeIdentity: NativeSaveScopeIdentity {
+        NativeSaveScopeIdentity(host: host, writer: writer, handle: token.handle,
+                                epoch: token.epoch, registration: identity)
+    }
     func unregister() throws {
         let status = kl_local_save_port_unregister(host, writer, token, identity)
+        if status == KL_OK || status == KL_INVALID_HANDLE || status == KL_STALE_EPOCH {
+            mutex.lock(); withdrawn = true; mutex.unlock()
+        }
         guard status == KL_OK else { throw NativeCoreFailure(status: status) }
     }
     deinit { _ = kl_local_save_port_unregister(host, writer, token, identity) }
@@ -159,6 +208,8 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
     private let recovery: WriteDirectoryCapability
     private let vaultObserver: UUID
     private let recoveryObserver: UUID
+    private let saveScopeMutex = NSLock()
+    private var saveScopeRegistration: NativeSaveScopeRegistration?
 
     private init(owner: LocalHandle, authority: UInt64,
                  vaultAccess: NativeWriteDirectoryAccess, vault: WriteDirectoryCapability,
@@ -505,14 +556,24 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
     // Explicit preparation only. The current save path continues to require its
     // existing backup admission; registration does not initiate a transaction.
     func prepareSaveScopePort() throws -> NativeSaveScopeRegistration {
+        saveScopeMutex.lock(); defer { saveScopeMutex.unlock() }
+        var session = KlSessionStatus()
+        let sessionStatus = kl_session_status(owner.host, owner.token.handle, &session)
+        guard sessionStatus == KL_OK else { throw NativeCoreFailure(status: sessionStatus) }
+        guard session.unlocked == 1, session.epoch == owner.token.epoch else {
+            throw NativeCoreFailure(status: UInt32(KL_STALE_EPOCH))
+        }
+        if let registration = saveScopeRegistration, !registration.isWithdrawn { return registration }
         let provider = NativeSaveScopeProvider(vaultAccess, vault, recoveryAccess, recovery)
         var identity: UInt64 = 0
         let status = kl_local_save_port_register(owner.host, owner.context, owner.token,
                                                 provider.descriptor(), &identity)
         withExtendedLifetime(provider) {}
         guard status == KL_OK else { throw NativeCoreFailure(status: status) }
-        return NativeSaveScopeRegistration(host: owner.host, writer: owner.context,
-                                           token: owner.token, identity: identity)
+        let registration = NativeSaveScopeRegistration(host: owner.host, writer: owner.context,
+                                                       token: owner.token, identity: identity)
+        saveScopeRegistration = registration
+        return registration
     }
 
     func save() throws {

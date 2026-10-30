@@ -274,7 +274,29 @@ impl CoreHost {
         id: u64,
         blob: &RecoveryBlob,
     ) -> Result<SavePlan, CoreError> {
-        self.prepare_using(token, id, false, None, |_| {
+        self.prepare_recovery_revision(token, id, blob, None)
+    }
+    /// Bind admission to the caller's accepted revision in the same Core lock
+    /// that reserves Encoding. A newer recovery candidate is preserved on refusal.
+    #[cfg(feature = "local-write")]
+    pub fn save_prepare_recovery_revision(
+        &self,
+        token: SessionToken,
+        id: u64,
+        blob: &RecoveryBlob,
+        expected_revision: u64,
+    ) -> Result<SavePlan, CoreError> {
+        self.prepare_recovery_revision(token, id, blob, Some(expected_revision))
+    }
+    #[cfg(feature = "local-write")]
+    fn prepare_recovery_revision(
+        &self,
+        token: SessionToken,
+        id: u64,
+        blob: &RecoveryBlob,
+        expected_revision: Option<u64>,
+    ) -> Result<SavePlan, CoreError> {
+        self.prepare_using_revision(token, id, false, None, expected_revision, |_| {
             let state = self.state()?;
             let current = binding(&state, id, token)?;
             if current.recovery != Some((blob.source(), blob.candidate()))

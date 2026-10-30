@@ -1,0 +1,30 @@
+    Checking vault_application v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_application)
+    Checking vault_kdbx v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_kdbx)
+    Checking vault_host v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_host)
+    Checking vault_storage v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_storage)
+    Checking vault_native v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_native)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.54s
+    Checking vault_application v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_application)
+    Checking keepass v0.17.0 (/Users/taicheng/dev/source/taicheng/keeplune/vendor/keepass)
+    Checking vault_host v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_host)
+    Checking vault_kdbx v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_kdbx)
+    Checking vault_native v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_native)
+error: unused imports: `Mutex` and `collections::BTreeMap`
+ --> crates/vault_native/src/lib.rs:4:5
+  |
+4 |     collections::BTreeMap,
+  |     ^^^^^^^^^^^^^^^^^^^^^
+5 |     panic::{AssertUnwindSafe, catch_unwind},
+6 |     sync::{Arc, Mutex, OnceLock},
+  |                 ^^^^^
+  |
+  = note: `-D unused-imports` implied by `-D warnings`
+  = help: to override `-D warnings` add `#[allow(unused_imports)]`
+
+error: unused import: `allocate_handle`
+ --> crates/vault_native/src/lib.rs:8:68
+  |
+8 | use vault_application::{CoreHost, SessionToken, UnlockCredentials, allocate_handle};
+  |                                                                    ^^^^^^^^^^^^^^^
+
+error: could not compile `vault_native` (lib) due to 2 previous errors

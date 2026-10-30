@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1797277246;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 351334698;
 
 // Section: executor
 
@@ -270,6 +270,40 @@ fn wire__crate__api__query_vault_settings_impl(
                         api_session_handle,
                         api_epoch,
                     )?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__safe_save_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "safe_save",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_request = <crate::api::BridgeSafeSaveRequest>::sse_decode(&mut deserializer);
+            let api_policy = <crate::api::BridgeSafeSavePolicy>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::BridgeSaveError>((move || {
+                    let output_ok = crate::api::safe_save(api_request, api_policy)?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -524,6 +558,94 @@ impl SseDecode for crate::api::BridgeReadError {
     }
 }
 
+impl SseDecode for crate::api::BridgeSafeSavePolicy {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_automaticEnabled = <bool>::sse_decode(deserializer);
+        let mut var_retentionLimit = <u32>::sse_decode(deserializer);
+        return crate::api::BridgeSafeSavePolicy {
+            automatic_enabled: var_automaticEnabled,
+            retention_limit: var_retentionLimit,
+        };
+    }
+}
+
+impl SseDecode for crate::api::BridgeSafeSaveRequest {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_hostHandle = <u64>::sse_decode(deserializer);
+        let mut var_writer = <u64>::sse_decode(deserializer);
+        let mut var_sessionHandle = <u64>::sse_decode(deserializer);
+        let mut var_epoch = <u64>::sse_decode(deserializer);
+        let mut var_registration = <u64>::sse_decode(deserializer);
+        return crate::api::BridgeSafeSaveRequest {
+            host_handle: var_hostHandle,
+            writer: var_writer,
+            session_handle: var_sessionHandle,
+            epoch: var_epoch,
+            registration: var_registration,
+        };
+    }
+}
+
+impl SseDecode for crate::api::BridgeSaveError {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::BridgeSaveError::InvalidArgument,
+            1 => crate::api::BridgeSaveError::InvalidHandle,
+            2 => crate::api::BridgeSaveError::Locked,
+            3 => crate::api::BridgeSaveError::StaleEpoch,
+            4 => crate::api::BridgeSaveError::UnsupportedFormat,
+            5 => crate::api::BridgeSaveError::Conflict,
+            6 => crate::api::BridgeSaveError::NotFound,
+            7 => crate::api::BridgeSaveError::ResourceLimit,
+            8 => crate::api::BridgeSaveError::StorageUnavailable,
+            9 => crate::api::BridgeSaveError::RecoveryRequired,
+            10 => crate::api::BridgeSaveError::BackupFailed,
+            11 => crate::api::BridgeSaveError::CommitUncertain,
+            12 => crate::api::BridgeSaveError::Internal,
+            _ => unreachable!("Invalid variant for BridgeSaveError: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::BridgeSavePhase {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::BridgeSavePhase::Clean,
+            1 => crate::api::BridgeSavePhase::Dirty,
+            2 => crate::api::BridgeSavePhase::Encoding,
+            3 => crate::api::BridgeSavePhase::Prepared,
+            4 => crate::api::BridgeSavePhase::Saving,
+            5 => crate::api::BridgeSavePhase::Conflict,
+            6 => crate::api::BridgeSavePhase::RecoveryRequired,
+            7 => crate::api::BridgeSavePhase::Uncertain,
+            8 => crate::api::BridgeSavePhase::ReopenRequired,
+            _ => unreachable!("Invalid variant for BridgeSavePhase: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::BridgeSaveState {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_epoch = <u64>::sse_decode(deserializer);
+        let mut var_revision = <u64>::sse_decode(deserializer);
+        let mut var_savedRevision = <u64>::sse_decode(deserializer);
+        let mut var_phase = <crate::api::BridgeSavePhase>::sse_decode(deserializer);
+        return crate::api::BridgeSaveState {
+            epoch: var_epoch,
+            revision: var_revision,
+            saved_revision: var_savedRevision,
+            phase: var_phase,
+        };
+    }
+}
+
 impl SseDecode for crate::api::BridgeVaultSettings {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -739,6 +861,7 @@ fn pde_ffi_dispatcher_primary_impl(
         4 => wire__crate__api__query_entry_page_impl(port, ptr, rust_vec_len, data_len),
         5 => wire__crate__api__query_group_page_impl(port, ptr, rust_vec_len, data_len),
         6 => wire__crate__api__query_vault_settings_impl(port, ptr, rust_vec_len, data_len),
+        7 => wire__crate__api__safe_save_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1062,6 +1185,125 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgeReadError>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::BridgeSafeSavePolicy {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.automatic_enabled.into_into_dart().into_dart(),
+            self.retention_limit.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::BridgeSafeSavePolicy
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgeSafeSavePolicy>
+    for crate::api::BridgeSafeSavePolicy
+{
+    fn into_into_dart(self) -> crate::api::BridgeSafeSavePolicy {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::BridgeSafeSaveRequest {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.host_handle.into_into_dart().into_dart(),
+            self.writer.into_into_dart().into_dart(),
+            self.session_handle.into_into_dart().into_dart(),
+            self.epoch.into_into_dart().into_dart(),
+            self.registration.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::BridgeSafeSaveRequest
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgeSafeSaveRequest>
+    for crate::api::BridgeSafeSaveRequest
+{
+    fn into_into_dart(self) -> crate::api::BridgeSafeSaveRequest {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::BridgeSaveError {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::InvalidArgument => 0.into_dart(),
+            Self::InvalidHandle => 1.into_dart(),
+            Self::Locked => 2.into_dart(),
+            Self::StaleEpoch => 3.into_dart(),
+            Self::UnsupportedFormat => 4.into_dart(),
+            Self::Conflict => 5.into_dart(),
+            Self::NotFound => 6.into_dart(),
+            Self::ResourceLimit => 7.into_dart(),
+            Self::StorageUnavailable => 8.into_dart(),
+            Self::RecoveryRequired => 9.into_dart(),
+            Self::BackupFailed => 10.into_dart(),
+            Self::CommitUncertain => 11.into_dart(),
+            Self::Internal => 12.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::BridgeSaveError {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgeSaveError>
+    for crate::api::BridgeSaveError
+{
+    fn into_into_dart(self) -> crate::api::BridgeSaveError {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::BridgeSavePhase {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Clean => 0.into_dart(),
+            Self::Dirty => 1.into_dart(),
+            Self::Encoding => 2.into_dart(),
+            Self::Prepared => 3.into_dart(),
+            Self::Saving => 4.into_dart(),
+            Self::Conflict => 5.into_dart(),
+            Self::RecoveryRequired => 6.into_dart(),
+            Self::Uncertain => 7.into_dart(),
+            Self::ReopenRequired => 8.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::BridgeSavePhase {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgeSavePhase>
+    for crate::api::BridgeSavePhase
+{
+    fn into_into_dart(self) -> crate::api::BridgeSavePhase {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::BridgeSaveState {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.epoch.into_into_dart().into_dart(),
+            self.revision.into_into_dart().into_dart(),
+            self.saved_revision.into_into_dart().into_dart(),
+            self.phase.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::BridgeSaveState {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgeSaveState>
+    for crate::api::BridgeSaveState
+{
+    fn into_into_dart(self) -> crate::api::BridgeSaveState {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::BridgeVaultSettings {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -1272,6 +1514,85 @@ impl SseEncode for crate::api::BridgeReadError {
             },
             serializer,
         );
+    }
+}
+
+impl SseEncode for crate::api::BridgeSafeSavePolicy {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.automatic_enabled, serializer);
+        <u32>::sse_encode(self.retention_limit, serializer);
+    }
+}
+
+impl SseEncode for crate::api::BridgeSafeSaveRequest {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u64>::sse_encode(self.host_handle, serializer);
+        <u64>::sse_encode(self.writer, serializer);
+        <u64>::sse_encode(self.session_handle, serializer);
+        <u64>::sse_encode(self.epoch, serializer);
+        <u64>::sse_encode(self.registration, serializer);
+    }
+}
+
+impl SseEncode for crate::api::BridgeSaveError {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::BridgeSaveError::InvalidArgument => 0,
+                crate::api::BridgeSaveError::InvalidHandle => 1,
+                crate::api::BridgeSaveError::Locked => 2,
+                crate::api::BridgeSaveError::StaleEpoch => 3,
+                crate::api::BridgeSaveError::UnsupportedFormat => 4,
+                crate::api::BridgeSaveError::Conflict => 5,
+                crate::api::BridgeSaveError::NotFound => 6,
+                crate::api::BridgeSaveError::ResourceLimit => 7,
+                crate::api::BridgeSaveError::StorageUnavailable => 8,
+                crate::api::BridgeSaveError::RecoveryRequired => 9,
+                crate::api::BridgeSaveError::BackupFailed => 10,
+                crate::api::BridgeSaveError::CommitUncertain => 11,
+                crate::api::BridgeSaveError::Internal => 12,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for crate::api::BridgeSavePhase {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::BridgeSavePhase::Clean => 0,
+                crate::api::BridgeSavePhase::Dirty => 1,
+                crate::api::BridgeSavePhase::Encoding => 2,
+                crate::api::BridgeSavePhase::Prepared => 3,
+                crate::api::BridgeSavePhase::Saving => 4,
+                crate::api::BridgeSavePhase::Conflict => 5,
+                crate::api::BridgeSavePhase::RecoveryRequired => 6,
+                crate::api::BridgeSavePhase::Uncertain => 7,
+                crate::api::BridgeSavePhase::ReopenRequired => 8,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for crate::api::BridgeSaveState {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u64>::sse_encode(self.epoch, serializer);
+        <u64>::sse_encode(self.revision, serializer);
+        <u64>::sse_encode(self.saved_revision, serializer);
+        <crate::api::BridgeSavePhase>::sse_encode(self.phase, serializer);
     }
 }
 

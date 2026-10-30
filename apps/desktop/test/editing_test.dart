@@ -668,6 +668,21 @@ class SyntheticCore {
               (_) {},
             );
         return {'name': 'synthetic.kdbx', 'selection': expectedSource};
+      case 'saveScopeIdentity':
+        expect(args, {'handle': 1, 'epoch': 1});
+        return {
+          'host': 2,
+          'writer': 17,
+          'handle': 1,
+          'epoch': 1,
+          'registration': 23,
+          'backupEnabled': true,
+          'backupLimit': 12,
+        };
+      case 'refreshSavedLocation':
+        expect(args['handle'], 1);
+        expect(args['epoch'], 1);
+        return true;
       case 'save':
         expect(args['handle'] == 1 && args['epoch'] == 1, isTrue);
         saves++;
@@ -677,7 +692,11 @@ class SyntheticCore {
         if (failSave)
           throw PlatformException(code: 'storage', message: '保存失败，请重试');
         dirty = false;
-        return {'dirty': false, 'authorized': true};
+        return {
+          'dirty': false,
+          'authorized': true,
+          'revision': historyRevision,
+        };
       case 'cleanupSavedRecovery':
         savedCleanupCalls++;
         expect(args.keys.toSet(), {'selection'});

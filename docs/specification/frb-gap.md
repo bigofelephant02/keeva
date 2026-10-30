@@ -8,8 +8,8 @@
 - FRB API 已并入 `vault_native` 的**同一静态库**；Native C ABI 和 FRB 读取同一个 `vault_host::HostRegistry`，避免两个业务状态源。
 - `apps/desktop/lib/main.dart` 的 `synchronize()` 优先调用 `hostStateTyped(hostHandle)`，从生成的 `BridgeHostState` 直接校验会话；类型化读取失败时不再回退 MethodChannel 的 `snapshot`，按锁定类/连接类错误撤销当前 UI 会话。HostState 与默认列表的 FRB 业务错误已是稳定 `BridgeReadError` 枚举。旧 JSON HostState、任意 host 读取及冗余 All 分页包装已删除，只保留显式 host 的类型化入口；FRB 协议版本为 2，Native C ABI 仍为 10。
 - 启动必须完成 FRB 初始化与协议版本检查才挂载密码库界面；失败不再静默进入旧桥接路径，显示不含内部细节的重试状态，重试前清理失败初始化。
-- Swift 解锁结果传入实际 Rust host 句柄，FRB 按该句柄从同一 HostRegistry 查询。条目列表的全部/搜索/分组/标签分页已通过统一 BridgeEntryQuery 走会话绑定 FRB；收藏/最近的库内扫描也复用该接口。分组树分页也已迁移 query_group_page，保留层级、标签、回收站/回收状态和条目数；本地收藏/最近元数据、详情字段元信息已由A-05v迁移；字段值、unlock/edit/save/recovery等仍经过Swift C ABI/MethodChannel。
-- 当前库设置增加 `query_vault_settings` 类型化只读查询，复用同一 HostRegistry；完整 host/handle/epoch 绑定、revision、原始 nullable i64 历史上限及回收站投影直接生成 Dart/Rust 绑定。Rust 在途锁定/关闭撤销及 Dart 缺省/无限制/大整数/错误脱敏已覆盖；尚未接入产品表单或设置写入，不据此关闭 A-05/F-03。见 [vault-settings-frb-contract.md](vault-settings-frb-contract.md)。
+- Swift 解锁结果传入实际 Rust host 句柄，FRB 按该句柄从同一 HostRegistry 查询。条目列表的全部/搜索/分组/标签分页已通过统一 BridgeEntryQuery 走会话绑定 FRB；收藏/最近的库内扫描也复用该接口。分组树分页也已迁移 query_group_page，保留层级、标签、回收站/回收状态和条目数；本地收藏/最近元数据、详情字段元信息已由A-05v迁移；普通安全保存已由A-05y迁至typed safe_save，Swift只借scope和刷新书签；字段值、unlock/edit/recovery/另存为等仍经过旧业务路径。
+- 当前库设置增加 `query_vault_settings` 类型化只读查询，复用同一 HostRegistry；完整 host/handle/epoch 绑定、revision、原始 nullable i64 历史上限及回收站投影直接生成 Dart/Rust 绑定。Rust 在途锁定/关闭撤销及 Dart 缺省/无限制/大整数/错误脱敏已覆盖；已接产品当前库设置读取，修改仍是旧Native命令加typed普通保存，不据此关闭 A-05/F-03。见 [vault-settings-frb-contract.md](vault-settings-frb-contract.md)。
 - ActionRegistry 已接入搜索、新建条目、保存、打开、新建库、另存为、设置、侧边栏和 Flutter 锁定；原生消息、快捷键及对应 Flutter 入口共用执行，原生菜单可保存活动草稿。原生系统锁定继续直接撤销 Rust 会话。Riverpod 已接管独立窗口作用域的侧边栏/窄窗页面/中等窗口临时面板导航；Riverpod 也已持有类型化会话引用与界面操作代次，兼容 MethodChannel 参数为只读映射；条目/批量动作已接入统一分发；Riverpod 已接管字段/分组/模板/标签的草稿历史栈与输入合并定时器；Riverpod 也已持有草稿阶段与实例代次，约束加载/保存和迟到结果；附件草稿元数据/暂存 token/移除集合也已由 Riverpod 管理并按作用域清理；当前字段/元数据也已进入 Riverpod provider，参数化分组动作已统一分发，旧逐字段弹窗已删除；条目/分组暂存写盘与批量授权协调已抽离，其他桥接业务和对话框编排仍待清理。
 
 统一条目查询的字段、边界和生命周期见 [frb-entry-query-contract.md](frb-entry-query-contract.md)。
@@ -23,4 +23,6 @@
 
 以上工作对应 `TASKS.md` 的 A-05 与 B-07，**尚未完成**。A-05k–r 覆盖 HostState、统一列表查询、启动门控、显式 host 路由、稳定错误和在途撤销；其余读取/写入路径及状态/动作层仍未达到完整合同。
 
-- A-05v已将Inspector字段元信息和批量标签计数迁至query_entry_detail；保留字段名/保护位/空值、标签、分组、图标及revision，删除Swift产品detail路由。真实wire/合并工作树验证见frb-entry-detail-evidence.json。保存/恢复/备份编排依旧是未完成迁移，不能因一次保存UI接通就称Swift已收敛。
+- A-05v已将Inspector字段元信息和批量标签计数迁至query_entry_detail；保留字段名/保护位/空值、标签、分组、图标及revision，删除Swift产品detail路由。真实wire/合并工作树验证见frb-entry-detail-evidence.json。当时保存/恢复/备份编排尚未迁移；普通save现由A-05y完成，其余业务仍不可宣称Swift已完全收敛。
+
+- A-05y已迁移7处普通保存，删除CoreBridge save/daily编排，无fallback；Rust统一每日备份、expected revision及原保存事务，Swift只提供ABI2 scope和可选书签更新。真实wire/GUI/独立重开见typed-safe-save-contract.md。高风险修改分类、mutation、另存为和整库恢复仍开放。

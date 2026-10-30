@@ -151,6 +151,113 @@ impl std::fmt::Display for BridgeReadError {
 
 impl std::error::Error for BridgeReadError {}
 
+/// Exact existing Native writer capability; never a path, file descriptor or first-match lookup.
+pub struct BridgeSafeSaveRequest {
+    pub host_handle: u64,
+    pub writer: u64,
+    pub session_handle: u64,
+    pub epoch: u64,
+    pub registration: u64,
+}
+pub struct BridgeSafeSavePolicy {
+    pub automatic_enabled: bool,
+    pub retention_limit: u32,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BridgeSavePhase {
+    Clean,
+    Dirty,
+    Encoding,
+    Prepared,
+    Saving,
+    Conflict,
+    RecoveryRequired,
+    Uncertain,
+    ReopenRequired,
+}
+pub struct BridgeSaveState {
+    pub epoch: u64,
+    pub revision: u64,
+    pub saved_revision: u64,
+    pub phase: BridgeSavePhase,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BridgeSaveError {
+    InvalidArgument,
+    InvalidHandle,
+    Locked,
+    StaleEpoch,
+    UnsupportedFormat,
+    Conflict,
+    NotFound,
+    ResourceLimit,
+    StorageUnavailable,
+    RecoveryRequired,
+    BackupFailed,
+    CommitUncertain,
+    Internal,
+}
+impl std::fmt::Display for BridgeSaveError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+impl std::error::Error for BridgeSaveError {}
+/// Normal safe save, including Rust-owned daily backup admission. High-risk
+/// mutations keep their separate mandatory snapshot transaction.
+pub fn safe_save(
+    request: BridgeSafeSaveRequest,
+    policy: BridgeSafeSavePolicy,
+) -> Result<BridgeSaveState, BridgeSaveError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        let mut output = None;
+        let code = super::guard(|| {
+            let state = super::local::safe_save_typed(&request, &policy)?;
+            use vault_application::save::SavePhase;
+            let phase = match state.phase {
+                SavePhase::Clean => BridgeSavePhase::Clean,
+                SavePhase::Dirty => BridgeSavePhase::Dirty,
+                SavePhase::Encoding => BridgeSavePhase::Encoding,
+                SavePhase::Prepared => BridgeSavePhase::Prepared,
+                SavePhase::Saving => BridgeSavePhase::Saving,
+                SavePhase::Conflict => BridgeSavePhase::Conflict,
+                SavePhase::RecoveryRequired => BridgeSavePhase::RecoveryRequired,
+                SavePhase::Uncertain => BridgeSavePhase::Uncertain,
+                SavePhase::ReopenRequired => BridgeSavePhase::ReopenRequired,
+            };
+            output = Some(BridgeSaveState {
+                epoch: request.epoch,
+                revision: state.revision,
+                saved_revision: state.saved_revision,
+                phase,
+            });
+            Ok(())
+        });
+        match code {
+            0 => output.ok_or(BridgeSaveError::Internal),
+            1 => Err(BridgeSaveError::InvalidArgument),
+            2 => Err(BridgeSaveError::InvalidHandle),
+            3 => Err(BridgeSaveError::Locked),
+            4 => Err(BridgeSaveError::StaleEpoch),
+            7 => Err(BridgeSaveError::UnsupportedFormat),
+            9 => Err(BridgeSaveError::ResourceLimit),
+            10 => Err(BridgeSaveError::Conflict),
+            11 => Err(BridgeSaveError::NotFound),
+            13 => Err(BridgeSaveError::StorageUnavailable),
+            14 => Err(BridgeSaveError::RecoveryRequired),
+            15 => Err(BridgeSaveError::CommitUncertain),
+            16 => Err(BridgeSaveError::BackupFailed),
+            _ => Err(BridgeSaveError::Internal),
+        }
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (request, policy);
+        Err(BridgeSaveError::UnsupportedFormat)
+    }
+}
+
 pub fn bridge_abi_version() -> u32 {
     2
 }

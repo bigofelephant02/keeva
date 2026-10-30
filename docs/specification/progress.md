@@ -5,6 +5,13 @@
 
 
 
+## 2026-10-30：普通安全保存完整迁至Rust（A-05y）
+
+- Flutter七处保存改用同一typed safe_save，无旧通道fallback；删除CoreBridge普通save、SavedPayload与每日保存编排，只保留授权identity和保存后书签更新。Rust决定每日备份/故障阻断/原候选保存及结果，scope ABI2按mask懒借备份目录。
+- 审阅修复backup后新candidate可能混入旧save的TOCTOU：同Core锁expected revision→Encoding准入，真实第二次durable mutation回归证明拒绝旧保存、不丢新Dirty，随后可单独保存。149项Rust、471项Flutter、默认/all-features Clippy、analyze和严格Swift实际harness通过；FRB实际生成，首轮编译/CLI参数错误修正且保留日志。
+- Release23真实Sandbox off保存不生成备份；on的目录故障阻断原库且保留候选，修复后只save重试，1份快照等于保存前密文，历史4→5无重复。独立KeePass完整语义/历史二进制及重存复核、XC当前附件字节通过；正常退出/冷启动自动重开正确文件，新密码解锁后显示最终条目与5版历史。
+- 见typed-safe-save-contract.md和typed-safe-save-gui-evidence.json。此刻正式仍22，23安装另记；未运行完整Foundation，不宣称全F2/算法/凭据/故障或发布放行。高风险修改、另存为、恢复和其他typed接口仍缺，固定顶层 **26/37完成、11/37未完成**。
+
 ## 2026-10-30：正式应用更新至Release22
 
 - 原正式21及隔离22均正常退出，精确进程核对后严格验证签名/ID/版本，覆盖~/Applications/Keeplune.app。旧21、验证包及构建目录重复app注销并移入废纸篓；库/密钥/数据容器保留。
