@@ -5,6 +5,14 @@
 
 
 
+## 2026-10-30：当前库设置Native暂存与风险门控（F-03p）
+
+- 已合格context的kl_local_mutate增加edit_metadata，带必填revision和原始nullable i64双上限；调用现有Core元数据候选、资源预算和加密恢复链路，没有添加新的写入资格或保存捷径。header记录参数、默认确认值、错误与epoch/generation生命周期。
+- CoreBridge与严格Swift harness共用NativeMutationRisk：任何实际历史上限请求（含提高、无限制、零）必须先走高风险快照；仅名称/null不触发该类快照，删除与批量风险分类保留。备份是否能完成仍取决于现有授权/存储，失败继续取消操作。
+- 新Rust JSON回归和Native严格Clippy通过。verify_local_product.py严格Swift6及四种凭据链路通过：磁盘恢复后拒绝旧revision/未确认请求且原密文不变，确认名称/零历史变更暂存至revision3，安全保存后普通只读重开验证名称、当前条目与历史total0。共享风险分类8场景通过。首次新测试有unused-result警告，修正；随后已有凭据policy冷启动30s超时，单独重跑0.01s并再次完整脚本通过。未放宽超时。
+- 该脚本历史JSON的main_abi字段原误报6，已改为实际harness检查的10；local extension仍1。完整Foundation仍在运行，本轮在其工作区检查后增加Native实现，不能将前半段旧源码结果冒充新代码全覆盖；新增代码由本轮定向Rust/Swift链路覆盖，完整最终结果另记。
+- 产品表单、回收站设置、实际高风险备份故障/GUI/Sandbox/VoiceOver仍未完成；未更新正式app。固定顶层 **28/37完成、9/37未完成**，本轮只关闭原F-03范围的内部F-03p切片。见vault-settings-native-write-contract.md。
+
 ## 2026-10-30：当前库设置类型化只读桥接（F-03o）
 
 - 同一HostRegistry新增显式host/handle/epoch查询，直接返回Core的revision与原始nullable历史双上限、名称和回收站信息；生成匹配Dart/Rust绑定。未增加C ABI或真实库写入入口。Dart用BigInt保留历史上限，校验完整会话与返回epoch/revision；稳定错误及未知传输异常均脱敏，无旧通道回退。

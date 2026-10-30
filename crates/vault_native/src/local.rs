@@ -465,6 +465,14 @@ impl<'de> Deserialize<'de> for FieldList {
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 enum MutationInput {
+    EditMetadata {
+        name: Option<String>,
+        history_max_items: Option<i64>,
+        history_max_size: Option<i64>,
+        #[serde(default)]
+        confirm_history_pruning: bool,
+        revision: u64,
+    },
     RemoveField {
         id: String,
         name: String,
@@ -652,6 +660,21 @@ pub unsafe extern "C" fn kl_local_mutate(
             }
         }
         let mutation = match &input {
+            MutationInput::EditMetadata {
+                name,
+                history_max_items,
+                history_max_size,
+                confirm_history_pruning,
+                revision,
+            } => vault_domain::VaultMutation::EditMetadata {
+                edit: vault_domain::VaultMetadataEdit {
+                    name: name.as_deref(),
+                    history_max_items: *history_max_items,
+                    history_max_size: *history_max_size,
+                    confirm_history_pruning: *confirm_history_pruning,
+                },
+                revision: *revision,
+            },
             MutationInput::AddTags { id, tags } => {
                 vault_domain::VaultMutation::AddTags { id, tags }
             }
@@ -1724,6 +1747,34 @@ mod tests {
         assert_eq!(storage(StorageError::RecoveryRequired) as u32, 14);
         assert_eq!(storage(StorageError::Unavailable) as u32, 13);
     }
+    #[test]
+    fn metadata_json_requires_revision_and_preserves_signed_limits() {
+        let input = r#"{"kind":"edit_metadata","revision":7,"history_max_size":9007199254740993,"history_max_items":-1,"confirm_history_pruning":true}"#;
+        let MutationInput::EditMetadata {
+            revision,
+            history_max_items,
+            history_max_size,
+            confirm_history_pruning,
+            name,
+        } = serde_json::from_str(input).unwrap()
+        else {
+            panic!("metadata input expected")
+        };
+        assert_eq!(revision, 7);
+        assert_eq!(history_max_items, Some(-1));
+        assert_eq!(history_max_size, Some(9_007_199_254_740_993));
+        assert!(confirm_history_pruning);
+        assert!(name.is_none());
+        for invalid in [
+            r#"{"kind":"edit_metadata","name":"synthetic"}"#,
+            r#"{"kind":"edit_metadata","revision":0,"history_max_size":1.5}"#,
+            r#"{"kind":"edit_metadata","revision":0,"history_max_size":9223372036854775808}"#,
+            r#"{"kind":"edit_metadata","revision":0,"future":true}"#,
+        ] {
+            assert!(serde_json::from_str::<MutationInput>(invalid).is_err());
+        }
+    }
+
     #[test]
     fn field_decoder_bounds_count_and_rejects_unknown_properties() {
         let field = r#"{"name":"Title","value":"synthetic","protected":null}"#;

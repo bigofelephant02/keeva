@@ -136,13 +136,40 @@ private func roundtrip(_ original: Data, _ mode: Int) throws {
         password: password, keyfile: keyfile, vaultAccess: vAccess, vault: v, recoveryAccess: rAccess, recovery: r)
     try check(restored.state().phase == 1 && title(reopened, freshToken, id) == "synthetic-first")
     try restored.edit(entry: id, fields: fields("synthetic-second"))
+    let unconfirmed = Data(#"{"kind":"edit_metadata","revision":2,"history_max_items":0}"#.utf8)
+    do { try restored.mutate(unconfirmed); throw Failed.invariant(#line) }
+    catch let failure as NativeCoreFailure { try check(failure.status == KL_INVALID_ARGUMENT) }
+    let stale = Data(#"{"kind":"edit_metadata","revision":1,"name":"synthetic-stale"}"#.utf8)
+    do { try restored.mutate(stale); throw Failed.invariant(#line) }
+    catch let failure as NativeCoreFailure { try check(failure.status == KL_CONFLICT) }
+    try check(restored.state().revision == 2 && Data(contentsOf: file) == original)
+    let metadata = Data(#"{"kind":"edit_metadata","revision":2,"name":"Synthetic settings 🌙","history_max_items":0,"history_max_size":-1,"confirm_history_pruning":true}"#.utf8)
+    try restored.mutate(metadata)
+    try check(restored.state().revision == 3 && Data(contentsOf: file) == original)
     try restored.save()
-    try check(restored.state().phase == 0 && restored.state().saved_revision == 2)
+    try check(restored.state().phase == 0 && restored.state().saved_revision == 3)
     let saved = try Data(contentsOf: file)
     try check(saved != original && probe(rAccess, r, identity, saved) == 2)
     let reader = try host(); defer { _ = kl_host_destroy(reader) }
     let readSource = try source(reader, saved), read = try unlock(reader, readSource, mode, editable: false)
     try check(title(reader, read, id) == "synthetic-second")
+    var metadataBytes = [UInt8](repeating: 0, count: 8192), metadataCount = 0
+    defer { _ = metadataBytes.withUnsafeMutableBytes { $0.initializeMemory(as: UInt8.self, repeating: 0) } }
+    let nameCode = metadataBytes.withUnsafeMutableBufferPointer {
+        kl_session_vault_name(reader, read, $0.baseAddress, $0.count, &metadataCount)
+    }
+    try check(nameCode == KL_OK)
+    try check((try JSONSerialization.jsonObject(with: Data(metadataBytes.prefix(metadataCount)), options: .fragmentsAllowed) as? String) == "Synthetic settings 🌙")
+    let entryBytes = Array(id.utf8)
+    let historyCode = entryBytes.withUnsafeBufferPointer { entry in
+        metadataBytes.withUnsafeMutableBufferPointer {
+            kl_entry_history(reader, read, entry.baseAddress, entry.count, 0, 100, $0.baseAddress, $0.count, &metadataCount)
+        }
+    }
+    try check(historyCode == KL_OK)
+    let history = try JSONSerialization.jsonObject(with: Data(metadataBytes.prefix(metadataCount))) as? [String: Any]
+    try check((history?["total"] as? Int) == 0)
+
     try check(vScope.balanced)
 }
 private func retirementAndFreshEdits(_ original: Data, _ mode: Int) throws {
@@ -456,6 +483,19 @@ struct LocalProductSmoke {
     static func main() {
         do {
             try check(kl_abi_version() == 10 && kl_local_abi_version() == 1)
+            for json in [
+                #"{"kind":"edit_metadata","history_max_items":0}"#,
+                #"{"kind":"edit_metadata","history_max_size":-1}"#,
+                #"{"kind":"edit_metadata","history_max_items":100}"#,
+                #"{"kind":"delete_entry"}"#,
+                #"{"kind":"batch","operations":[{"kind":"edit_metadata","history_max_size":0}]}"#
+            ] { try check(NativeMutationRisk.requiresSnapshot(Data(json.utf8))) }
+            for json in [
+                #"{"kind":"edit_metadata","name":"synthetic"}"#,
+                #"{"kind":"edit_metadata","history_max_items":null,"history_max_size":null}"#,
+                #"{"kind":"restore_entry"}"#
+            ] { try check(!NativeMutationRisk.requiresSnapshot(Data(json.utf8))) }
+
             if CommandLine.arguments.count == 4 && CommandLine.arguments[1] == "interop" {
                 let modes = ["password":0,"combo":1,"keyfile":2,"empty-combo":3]
                 guard let mode = modes[CommandLine.arguments[3]] else { throw Failed.invariant(#line) }

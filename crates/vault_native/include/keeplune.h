@@ -602,6 +602,14 @@ uint32_t kl_local_attachment_add(uint64_t host, uint64_t local, KlLocalScope rec
 uint32_t kl_attachment_export(uint64_t host, KlSessionToken token,
     const uint8_t *id, size_t id_len, const uint8_t *name, size_t name_len, uint64_t revision,
     KlLocalScope destination, const uint8_t *filename, size_t filename_len);
+/* Additive JSON kind edit_metadata: required revision; optional name,
+ * history_max_items/history_max_size (signed i64, -1 unlimited, null/absent unchanged),
+ * confirm_history_pruning (default false). Any history-limit request requires true.
+ * Existing qualified context only; same recovery durability, error mapping and
+ * epoch/generation revocation contract. Old revision => CONFLICT. No batch support.
+ * Caller must obtain explicit pruning confirmation and high-risk snapshot before
+ * history changes, then use ordinary safe save; accepted staging does not save KDBX.
+ */
 uint32_t kl_local_mutate(uint64_t host, uint64_t context, KlLocalScope recovery, const uint8_t *json, size_t json_len);
 
 /* Local ABI1 new KDBX4.1 vault. Begin BEFORE async dispatch captures generation

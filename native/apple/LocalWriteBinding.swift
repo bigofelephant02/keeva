@@ -1,6 +1,27 @@
 import Foundation
 import KeepluneNative
 
+// Shared by the actual platform mutation entry and the strict Swift harness.
+// Snapshot admission is independent of the automatic daily-backup preference.
+enum NativeMutationRisk {
+    static func requiresSnapshot(_ input: Data) -> Bool {
+        guard let object = try? JSONSerialization.jsonObject(with: input) as? [String: Any] else { return false }
+        return requiresSnapshot(object)
+    }
+    private static func requiresSnapshot(_ object: [String: Any]) -> Bool {
+        guard let kind = object["kind"] as? String else { return false }
+        if kind == "edit_metadata" {
+            return ["history_max_items", "history_max_size"].contains {
+                object[$0] != nil && !(object[$0] is NSNull)
+            }
+        }
+        if kind == "batch" {
+            return (object["operations"] as? [[String: Any]] ?? []).contains { requiresSnapshot($0) }
+        }
+        return ["delete_entry", "delete_group", "empty_recycle_bin"].contains(kind)
+    }
+}
+
 // Formal production transport. No fixture callbacks, test switches or field model.
 private final class LocalScopeOwner {
     let lease: NativeWriteDirectoryLease
