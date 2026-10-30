@@ -5,6 +5,12 @@
 
 
 
+## 2026-10-31：typed元数据修改真实Sandbox与独立比较
+
+- Release24隔离合成库仅改库名，一次确认并授权目录后保存返回列表，原生标题显示Rust权威名称。正常退出、冷启动自动选中相同文件，新凭据既有登录后库名保持；未变更任何凭据。
+- 独立KeePass完整Canonical比较、独立重存再比较通过；KeePassXC重开确认历史仍3版、3份当前附件与原input逐字节一致。首次expected漏SettingsChanged导致失败，核对官方DatabaseSettingsForm.OnBtnOK后显式允许Name/NameChanged/SettingsChanged这一领域更改，时间限定GUI窗，Canonical未放宽；失败证据保留。附件辅助器旧默认假定2份不适用于此库，改用原input独立导出3份作精确期望，未忽略差异。
+- 见typed-mutations-metadata-interop.md与evidence/typed-mutations-metadata-state.json。仅证明此AES-AES纯密码路径，不替代批量/移动/附件和高风险故障GUI、完整F2及发布关卡。固定顶层 **26/37完成、11/37未完成**。
+
 ## 2026-10-31：通用修改及高风险策略迁至Rust源码
 
 - 五个typed修改入口取代Swift通用JSON产品路由，Rust决定备份准入和恢复候选；版本在进入Encoding同锁核对，接受回包同锁捕获，不冒领后续候选。删除Swift风险分类，旧内部CABI兼容harness不再冒称证明typed风险。

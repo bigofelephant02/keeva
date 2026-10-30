@@ -1,0 +1,7 @@
+Typed metadata comparison failed: KeePassFile/Meta/SettingsChanged
+MANAGEMENT_FAILURE_152
+resave-typed-metadata
+PASS: independent synthetic KeePass engine operation
+compare-typed-metadata resaved
+Typed metadata comparison failed: KeePassFile/Meta/SettingsChanged
+MANAGEMENT_FAILURE_152

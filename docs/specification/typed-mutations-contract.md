@@ -10,6 +10,8 @@ Flutter 将组织、标签、回收、库元数据、历史恢复及独立附件
 
 Flutter 的批量、移动和独立附件添加/移除确认后直接调用安全保存；失败保留已接受候选，重试只保存，不复制第二次、不再打开文件选择器。附件导入仍通过系统文件能力。此前已有 Dirty 时先要求处理，防止附带保存其他修改。Swift 删除产品 mutate 分支和 NativeMutationRisk；内部 C ABI 仅保留兼容验证。保存后标题从 Rust 读取权威名称，并核对 Clean/精确 revision/会话；可选书签失败不阻止标题更新。
 
-当前源码验证：Application107、Native52共159项测试，两种特性配置的严格 Clippy，以及真实 Swift 四种合成凭据磁盘保存/恢复 harness 通过。FRB 绑定实际重新生成。Flutter全511项及完整analyze通过（首轮7个旧手动保存/错误文案断言失败后按新合同修正，日志保留）。真实 GUI/独立客户端验证结果待后续记录；本文件不能代表完整 F2、视觉或发布放行。
+当前源码验证：Application107、Native52共159项测试，两种特性配置的严格 Clippy，以及真实 Swift 四种合成凭据磁盘保存/恢复 harness 通过。FRB 绑定实际重新生成。Flutter全511项及完整analyze通过（首轮7个旧手动保存/错误文案断言失败后按新合同修正，日志保留）。Release24真实Sandbox一次改库名保存与冷重开已执行；独立完整内容/重存及附件验证另见evidence/typed-mutations-metadata-state.json；本文件不能代表完整 F2、视觉或发布放行。
 
 已知边界：safe_save 目前捕获启动时的候选版本，尚不接收 Flutter 的预期候选版本；其内部备份到 Encoding 的版本竞争已防护。本次修改回包不混入后续操作，但没有证明跨两个独立并发产品修改的“只保存本次候选”更强合同。完整入口迁移和此合同仍需后续收敛。固定顶层26/37完成、11/37未完成。
+
+Release24实机与独立比较细节见[限定互操作记录](typed-mutations-metadata-interop.md)。首次设置时间预期遗漏失败已保留，依据官方KeePass设置表单明确Name/NameChanged/SettingsChanged更改，完整Canonical不放宽；XC基于原input逐字节核对3份当前附件，3版历史保持。高风险故障GUI和其它修改实机仍开放。

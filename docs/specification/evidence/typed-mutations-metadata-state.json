@@ -1,0 +1,87 @@
+{
+  "synthetic_only": true,
+  "created_at_utc": "2026-10-30T16:10:48.501174+00:00",
+  "baseline_source": "/Users/taicheng/dev/source/taicheng/keeplune/target/ui-acceptance/typed-save/input.kdbx",
+  "baseline_sha256": "dbfd48af0d43c069a55091e77bfb5b49d90daf14877992709e678760645802a9",
+  "input_sha256": "dbfd48af0d43c069a55091e77bfb5b49d90daf14877992709e678760645802a9",
+  "gui_working_sha256_before": "dbfd48af0d43c069a55091e77bfb5b49d90daf14877992709e678760645802a9",
+  "expected_name": "Synthetic Typed Metadata",
+  "gui_rename_performed": true,
+  "independent_comparison_performed": true,
+  "independent_resave_performed": true,
+  "comparison_contract": "Only Name and bounded NameChanged/SettingsChanged metadata edit; NameChanged==SettingsChanged; existing Canonical unchanged",
+  "limits": [
+    "GUI operation window must be recorded separately",
+    "No real user database or credential involved"
+  ],
+  "engine_self_test_passed": true,
+  "engine_comparator_negative_mutations": 9,
+  "engine": "KeePassLib 2.61.1",
+  "engine_program_sha256": "eb9e66197751cbb58b70a021e93c8d8c5d9d24570128243297478c64113458d7",
+  "engine_assembly_sha256": "fac079d53ffcc5bf12c2a0f34bdbb5051c267f65a532f2ceb279845b0c484d3d",
+  "gui_started_utc": "2026-10-30T16:13:42.607619+00:00",
+  "gui_finished_utc": "2026-10-30T16:14:41.811617+00:00",
+  "gui_single_confirm_saved": true,
+  "native_authoritative_title_refreshed": true,
+  "normal_quit_verified": true,
+  "build": "24",
+  "candidate_sha256": "c88e3649955897ec8dac72df39948a1e6fdffae181af62d3d94344c51e0673d3",
+  "independent_comparison_exit_code": 0,
+  "input_unchanged": true,
+  "cold_recent_file_reopened": true,
+  "cold_title_verified": true,
+  "source_revision": "ef2a258",
+  "formal_source_main_sha256": "02c1a24bc29ec16d9ab0bbd919f37121f5a8b152e589175fc2e0d60461125ee1",
+  "isolated_helper_main_sha256": "e1a89d3c3fb12cf8e462b37854eec1c98114d3a7d1423967f635382c91d3eb3d",
+  "framework_identical_to_formal_source": true,
+  "release_fixture_scan_passed": true,
+  "screenshots": [
+    {
+      "path": "docs/specification/evidence/typed-mutations-metadata-saved.png",
+      "sha256": "44fe216208504a9b02678f55472ac7ad4e28813ee98ca7eee1b74cf7e3e77c8c"
+    },
+    {
+      "path": "docs/specification/evidence/typed-mutations-cold-reopen.png",
+      "sha256": "8784fdbd9da2504215b5787e5c6f8ceecf91ff1b1abe6e59c2db6a20512da3fc"
+    }
+  ],
+  "independent_resave_exit_code": 0,
+  "independent_resaved_comparison_performed": true,
+  "independent_resaved_comparison_exit_code": 0,
+  "snapshots": [
+    {
+      "file": "renamed.kdbx",
+      "sha256": "c88e3649955897ec8dac72df39948a1e6fdffae181af62d3d94344c51e0673d3",
+      "keepass_canonical_exact_with_explicit_metadata_edit": true,
+      "keepassxc_reopen": true,
+      "keepassxc_history_counts_preserved": true,
+      "three_versions_present": true,
+      "keepassxc_current_attachment_exports": 3,
+      "keepassxc_current_attachment_exact_bytes_against_original": true,
+      "database_name_and_settings_changed_equal_in_gui_window": true
+    },
+    {
+      "file": "independent-renamed.kdbx",
+      "sha256": "bff0e2dd0fb7f9377439e7283349e4d20b90c2737302016013caeed18e9316fc",
+      "keepass_canonical_exact_with_explicit_metadata_edit": true,
+      "keepassxc_reopen": true,
+      "keepassxc_history_counts_preserved": true,
+      "three_versions_present": true,
+      "keepassxc_current_attachment_exports": 3,
+      "keepassxc_current_attachment_exact_bytes_against_original": true,
+      "database_name_and_settings_changed_equal_in_gui_window": true
+    }
+  ],
+  "canonical_result": "PASS: exact comparison with explicit Name/NameChanged/SettingsChanged edit",
+  "normalizer_relaxed": false,
+  "initial_failure_preserved": "typed-mutations-metadata-independent-attempt1.log",
+  "initial_expectation_error": "Expected metadata edit omitted official SettingsChanged update",
+  "official_source": "target/interop-tools/keepass-source/KeePass/Forms/DatabaseSettingsForm.cs",
+  "official_source_sha256": "ea38ea9c9cb0612a86f59f0c4d71d4c63c95b4b9ee9c546e60e2b09f54a5877e",
+  "official_source_lines": [
+    289,
+    294
+  ],
+  "xc_validation_note": "KDBX4 timestamps decoded in memory; current expected attachment bytes/count independently exported from original fixture with XC and compared byte-for-byte, not unrelated helper defaults; no decrypted XML or bytes logged",
+  "scope": "One AES-AES password-only synthetic GUI metadata rename; not all typed operations or credential/profile matrix"
+}

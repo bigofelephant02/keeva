@@ -266,6 +266,26 @@ class Program
         }
     }
 
+    static void CompareTypedMetadata(string work, bool resaved)
+    {
+        var expected = Load(work, "input.kdbx", "gui-password");
+        var actual = Load(work, (resaved ? "independent-" : "") + "renamed.kdbx", "gui-password");
+        if (expected.Name == "Synthetic Typed Metadata" || actual.Name != "Synthetic Typed Metadata" ||
+            actual.NameChanged < expected.NameChanged || actual.NameChanged > DateTime.UtcNow.AddMinutes(1) ||
+            actual.SettingsChanged < expected.SettingsChanged || actual.SettingsChanged != actual.NameChanged)
+            throw new ManagementFailure(151);
+        // KeePass DatabaseSettingsForm.OnBtnOK updates SettingsChanged before
+        // Name/NameChanged. Match that explicit metadata edit, not a normalizer.
+        // Entries, histories, attachments and every other value remain exact.
+        expected.Name = "Synthetic Typed Metadata";
+        expected.NameChanged = actual.NameChanged;
+        expected.SettingsChanged = actual.SettingsChanged;
+        if (!XNode.DeepEquals(Canonical(expected), Canonical(actual))) {
+            Console.Error.WriteLine("Typed metadata comparison failed: " + Difference(Canonical(expected), Canonical(actual)));
+            throw new ManagementFailure(152);
+        }
+    }
+
     static void CompareDirectPasswordReset(string work, bool resaved)
     {
         var expected = Load(work, "restored.kdbx", "password");
@@ -857,6 +877,9 @@ class Program
                 string file = args[4] == "1" ? "off.kdbx" : "on.kdbx";
                 SaveNew(Load(work, file, "gui-password"), Path.Combine(work, "independent-" + file));
             }
+            else if (args[0] == "compare-typed-metadata") CompareTypedMetadata(work, args.Length > 4 && args[4] == "resaved");
+            else if (args[0] == "resave-typed-metadata")
+                SaveNew(Load(work, "renamed.kdbx", "gui-password"), Path.Combine(work, "independent-renamed.kdbx"));
             else if (args[0] == "compare-password-reset-direct") CompareDirectPasswordReset(work, args.Length > 4 && args[4] == "resaved");
             else if (args[0] == "resave-password-reset-direct") SaveNew(Load(work, "rekeyed.kdbx", "gui-password"), Path.Combine(work, "independent-rekeyed.kdbx"));
             else if (args[0] == "compare-credentials") CompareCredentials(work, mode, args[4], int.Parse(args[5]), args.Length > 6 && args[6] == "resaved");
