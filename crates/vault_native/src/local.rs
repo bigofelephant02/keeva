@@ -4,7 +4,9 @@ mod attachments;
 mod backup;
 mod backup_read;
 mod restore_unlock;
-pub(super) use backup_read::{query_backup_list_typed, verify_backup_typed};
+pub(super) use backup_read::{
+    query_backup_list_typed, restore_verified_backup_typed, verify_backup_typed,
+};
 pub(super) use restore_unlock::{
     abandon_typed as abandon_recovery_unlock_typed, restore as restore_vault_typed,
 };

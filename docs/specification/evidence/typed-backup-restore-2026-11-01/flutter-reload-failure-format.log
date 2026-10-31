@@ -1,0 +1,5 @@
+Legacy environment variables detected:
+  FVM_HOME → Consider using FVM_CACHE_PATH
+
+Formatted apps/desktop/test/preferences_test.dart
+Formatted 1 file (1 changed) in 0.02 seconds.

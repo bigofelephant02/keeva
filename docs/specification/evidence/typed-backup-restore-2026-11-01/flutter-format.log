@@ -1,0 +1,6 @@
+Legacy environment variables detected:
+  FVM_HOME → Consider using FVM_CACHE_PATH
+
+Formatted apps/desktop/test/flutter_test_config.dart
+Formatted apps/desktop/test/preferences_test.dart
+Formatted 4 files (2 changed) in 0.05 seconds.

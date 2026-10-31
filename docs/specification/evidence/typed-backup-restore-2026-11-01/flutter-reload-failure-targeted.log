@@ -1,0 +1,36 @@
+Legacy environment variables detected:
+  FVM_HOME → Consider using FVM_CACHE_PATH
+
+Resolving dependencies...
+Downloading packages...
+  material_color_utilities 0.13.0 (0.13.1 available)
+  test_api 0.7.12 (0.7.15 available)
+  vector_math 2.4.3 (2.4.4 available)
+  web 1.1.1 (1.1.2 available)
+Got dependencies!
+4 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+00:00 +0: loading /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart
+00:00 +0: recent file location defaults on and preserves explicit opt-out
+00:00 +1: malformed preferences fall back to bounded defaults
+00:00 +2: navigation restoration is an explicit saved preference
+00:00 +3: branded unlock stays usable at minimum size with long selected names
+00:01 +4: preferences save appearance and bounded security choices without secret data
+00:01 +5: canceling settings leaves appearance and native preferences unchanged
+00:01 +6: settings failure keeps choices and permits retry
+00:01 +7: saved appearance is loaded by a new application state
+00:02 +8: lock dismisses settings and a late save cannot close a later dialog
+00:02 +9: native settings and help commands open useful views
+00:02 +10: backup list shows daily and high-risk snapshots
+00:02 +11: backup verification returns only name and entry count
+00:02 +12: uncertain restore clears old projections and permits a fresh open
+00:03 +13: committed backup restore reload failure closes the new native source selection
+00:03 +14: a verification completed after locked cannot reopen backup details
+00:03 +15: a verification completed after sessionRevoked cannot reopen backup details
+00:03 +16: locking the vault retires a pending restore confirmation
+00:04 +17: restoring a backup confirms and reopens the restored vault
+00:04 +18: restore conflict keeps the current vault and explains recovery
+00:04 +19: backup restore authorization cancellation does not dispatch typed restore
+00:04 +20: authorization cannot replace the revision observed before restore confirmation
+00:04 +21: lock during restore authorization prevents typed dispatch and reload
+00:05 +22: All tests passed!

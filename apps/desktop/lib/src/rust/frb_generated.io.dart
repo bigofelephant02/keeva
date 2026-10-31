@@ -116,6 +116,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeBackupReadRequest dco_decode_bridge_backup_read_request(dynamic raw);
 
   @protected
+  BridgeBackupRestoreError dco_decode_bridge_backup_restore_error(dynamic raw);
+
+  @protected
+  BridgeBackupRestoreResult dco_decode_bridge_backup_restore_result(
+    dynamic raw,
+  );
+
+  @protected
   BridgeBackupVerification dco_decode_bridge_backup_verification(dynamic raw);
 
   @protected
@@ -503,6 +511,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeBackupReadRequest sse_decode_bridge_backup_read_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeBackupRestoreError sse_decode_bridge_backup_restore_error(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeBackupRestoreResult sse_decode_bridge_backup_restore_result(
     SseDeserializer deserializer,
   );
 
@@ -1005,6 +1023,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_backup_read_request(
     BridgeBackupReadRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_backup_restore_error(
+    BridgeBackupRestoreError self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_backup_restore_result(
+    BridgeBackupRestoreResult self,
     SseSerializer serializer,
   );
 

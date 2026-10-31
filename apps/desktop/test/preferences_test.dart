@@ -21,10 +21,16 @@ class PreferencesBackend {
     'backupLimit': 12,
   };
   bool fail = false;
-  bool restoreConflict = false, restoreUncertain = false;
+  bool restoreConflict = false,
+      restoreUncertain = false,
+      failRestoredReload = false;
+  final closedSelections = <String?>[];
   final SyntheticCore vaultCore = SyntheticCore();
   bool resetAfterUncertain = false;
-  int restoreCalls = 0;
+  int restoreCalls = 0, reloadCalls = 0, closeSelectionCalls = 0;
+  bool cancelRestoreAuthorization = false,
+      changeRevisionDuringAuthorization = false;
+  Completer<Object?>? pendingRestoreAuthorization;
   String? vaultName;
   int writes = 0, backupReads = 0;
   Completer<Object?>? pending, pendingVerification;
@@ -63,28 +69,66 @@ class PreferencesBackend {
       case 'syntheticBackupVerify':
         if (pendingVerification != null) return pendingVerification!.future;
         return jsonEncode({'name': 'Synthetic backup', 'total': 2});
-      case 'backupRestore':
+      case 'syntheticTypedBackupRestore':
         restoreCalls++;
         final args = call.arguments as Map;
-        expect(args['selection'], vaultCore.expectedSource);
-        expect(args['registration'], 9);
-        expect(args['verifiedToken'], 13);
-        expect(args['revision'], vaultCore.historyRevision);
-        expect(args.containsKey('name'), false);
+        expect(args, {
+          'host': 2,
+          'writer': 17,
+          'handle': 1,
+          'epoch': 1,
+          'writeRegistration': 23,
+          'source': 1,
+          'sourceEpoch': 1,
+          'readRegistration': 9,
+          'readHandle': 1,
+          'readEpoch': 1,
+          'verifiedToken': 13,
+          'expectedRevision': vaultCore.historyRevision,
+          'retentionLimit': 12,
+          'password': 'synthetic-backup-password',
+        });
+        expect(vaultCore.authorized, isTrue);
         if (restoreUncertain) {
           resetAfterUncertain = true;
           vaultCore.snapshotUnlocked = false;
-          await native('sessionRevoked');
           throw PlatformException(code: 'core_15');
         }
-        if (restoreConflict) {
-          throw PlatformException(code: 'core_10', message: '文件状态已改变');
+        if (restoreConflict) throw PlatformException(code: 'core_10');
+        vaultCore.snapshotUnlocked = false;
+        return true;
+      case 'reload':
+        reloadCalls++;
+        expect(call.arguments, {'selection': vaultCore.expectedSource});
+        vaultCore.expectedSource = 'restored-source';
+        if (failRestoredReload) {
+          resetAfterUncertain = true;
+          await native('sourceChanging', vaultCore.expectedSource);
+          throw PlatformException(
+            code: 'core_13',
+            message: 'synthetic private transport detail',
+          );
         }
         return {
           'name': 'restored.kdbx',
           'selection': 'restored-source',
           'recovery': 0,
         };
+      case 'closeSelection':
+        closeSelectionCalls++;
+        closedSelections.add((call.arguments as Map)['selection'] as String?);
+        expect(call.arguments, {'selection': vaultCore.expectedSource});
+        vaultCore.snapshotUnlocked = false;
+        await native('sessionRevoked');
+        return true;
+      case 'authorizeEditing':
+        vaultCore.authorizations++;
+        if (pendingRestoreAuthorization != null)
+          return pendingRestoreAuthorization!.future;
+        if (cancelRestoreAuthorization) return false;
+        vaultCore.authorized = true;
+        if (changeRevisionDuringAuthorization) vaultCore.historyRevision++;
+        return true;
       case 'syntheticBackupList':
         backupReads++;
         return jsonEncode([
@@ -451,6 +495,44 @@ void main() {
       expect(find.text('Synthetic title'), findsNothing);
       expect(find.byKey(const Key('unlock')), findsNothing);
       expect(backend.restoreCalls, 1);
+      expect(backend.closeSelectionCalls, 1);
+      expect(backend.reloadCalls, 0);
+      await tester.tap(find.text('关闭').last);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('open')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('open')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('password')), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'committed backup restore reload failure closes the new native source selection',
+    (tester) async {
+      final backend = PreferencesBackend()..failRestoredReload = true;
+      await setup(tester, backend);
+      await unlockForBackup(tester, backend);
+      final oldSelection = backend.vaultCore.expectedSource;
+      await tester.tap(find.text('Synthetic title'));
+      await tester.pumpAndSettle();
+      await confirmBackupRestore(tester);
+      await tester.tap(find.byKey(const Key('backup-restore-confirm')));
+      await tester.pumpAndSettle();
+      expect(backend.restoreCalls, 1);
+      expect(backend.reloadCalls, 1);
+      expect(backend.closeSelectionCalls, 1);
+      expect(backend.closedSelections, ['restored-source']);
+      expect(backend.closedSelections, isNot(contains(oldSelection)));
+      expect(find.text('恢复结果需要确认'), findsOneWidget);
+      expect(find.textContaining('文件可能已恢复'), findsOneWidget);
+      expect(
+        find.textContaining('synthetic private transport detail'),
+        findsNothing,
+      );
+      expect(find.text('Synthetic title'), findsNothing);
+      expect(find.byKey(const Key('unlock')), findsNothing);
+      expect(find.text('备份已恢复，请使用该备份密码解锁'), findsNothing);
       await tester.tap(find.text('关闭').last);
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('open')), findsOneWidget);
@@ -533,6 +615,9 @@ void main() {
     );
     await tester.tap(find.byKey(const Key('backup-restore-confirm')));
     await tester.pumpAndSettle();
+    expect(backend.restoreCalls, 1);
+    expect(backend.reloadCalls, 1);
+    expect(backend.closeSelectionCalls, 0);
     expect(find.text('备份已恢复，请使用该备份密码解锁'), findsOneWidget);
     expect(find.byKey(const Key('unlock')), findsOneWidget);
     expect(find.byKey(const Key('password')), findsOneWidget);
@@ -560,9 +645,73 @@ void main() {
       await tester.tap(find.byKey(const Key('backup-restore-confirm')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('backup-restore-error')), findsOneWidget);
-      expect(find.textContaining('文件已改变'), findsOneWidget);
+      expect(find.textContaining('未执行替换'), findsOneWidget);
+      expect(backend.restoreCalls, 1);
+      expect(backend.reloadCalls, 0);
+      expect(backend.closeSelectionCalls, 0);
       await tester.tap(find.text('关闭').last);
       await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+  testWidgets(
+    'backup restore authorization cancellation does not dispatch typed restore',
+    (tester) async {
+      final backend = PreferencesBackend()..cancelRestoreAuthorization = true;
+      await setup(tester, backend);
+      await unlockForBackup(tester, backend);
+      backend.vaultCore.authorized = false;
+      await confirmBackupRestore(tester);
+      await tester.tap(find.byKey(const Key('backup-restore-confirm')));
+      await tester.pumpAndSettle();
+      expect(backend.vaultCore.authorizations, 1);
+      expect(backend.restoreCalls, 0);
+      expect(backend.reloadCalls, 0);
+      expect(backend.closeSelectionCalls, 0);
+      expect(find.byKey(const Key('backup-restore-error')), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+  testWidgets(
+    'authorization cannot replace the revision observed before restore confirmation',
+    (tester) async {
+      final backend = PreferencesBackend()
+        ..changeRevisionDuringAuthorization = true;
+      await setup(tester, backend);
+      await unlockForBackup(tester, backend);
+      backend.vaultCore.authorized = false;
+      await confirmBackupRestore(tester);
+      await tester.tap(find.byKey(const Key('backup-restore-confirm')));
+      await tester.pumpAndSettle();
+      expect(backend.vaultCore.authorizations, 1);
+      expect(backend.vaultCore.historyRevision, 1);
+      expect(backend.restoreCalls, 0);
+      expect(backend.reloadCalls, 0);
+      expect(backend.closeSelectionCalls, 0);
+      expect(find.byKey(const Key('backup-restore-error')), findsOneWidget);
+      expect(find.textContaining('未执行替换'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+  testWidgets(
+    'lock during restore authorization prevents typed dispatch and reload',
+    (tester) async {
+      final backend = PreferencesBackend()
+        ..pendingRestoreAuthorization = Completer<Object?>();
+      await setup(tester, backend);
+      await unlockForBackup(tester, backend);
+      backend.vaultCore.authorized = false;
+      await confirmBackupRestore(tester);
+      await tester.tap(find.byKey(const Key('backup-restore-confirm')));
+      await tester.pumpAndSettle();
+      await native('locked');
+      await tester.pumpAndSettle();
+      backend.pendingRestoreAuthorization!.complete(true);
+      await tester.pumpAndSettle();
+      expect(backend.restoreCalls, 0);
+      expect(backend.reloadCalls, 0);
+      expect(backend.closeSelectionCalls, 0);
+      expect(find.byKey(const Key('unlock')), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );

@@ -67,7 +67,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 14993901;
+  int get rustContentHash => 1237322425;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -294,6 +294,15 @@ abstract class RustLibApi extends BaseApi {
     required BigInt hostHandle,
     required BigInt sourceHandle,
     required BigInt registration,
+    required String password,
+  });
+
+  Future<BridgeBackupRestoreResult> crateApiRestoreVerifiedBackup({
+    required BridgeSafeSaveRequest request,
+    required BridgeBackupReadRequest read,
+    required BigInt verifiedToken,
+    required BigInt expectedRevision,
+    required int retentionLimit,
     required String password,
   });
 
@@ -1658,6 +1667,63 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<BridgeBackupRestoreResult> crateApiRestoreVerifiedBackup({
+    required BridgeSafeSaveRequest request,
+    required BridgeBackupReadRequest read,
+    required BigInt verifiedToken,
+    required BigInt expectedRevision,
+    required int retentionLimit,
+    required String password,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_box_autoadd_bridge_safe_save_request(request, serializer);
+          sse_encode_box_autoadd_bridge_backup_read_request(read, serializer);
+          sse_encode_u_64(verifiedToken, serializer);
+          sse_encode_u_64(expectedRevision, serializer);
+          sse_encode_u_32(retentionLimit, serializer);
+          sse_encode_String(password, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 33,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bridge_backup_restore_result,
+          decodeErrorData: sse_decode_bridge_backup_restore_error,
+        ),
+        constMeta: kCrateApiRestoreVerifiedBackupConstMeta,
+        argValues: [
+          request,
+          read,
+          verifiedToken,
+          expectedRevision,
+          retentionLimit,
+          password,
+        ],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiRestoreVerifiedBackupConstMeta =>
+      const TaskConstMeta(
+        debugName: "restore_verified_backup",
+        argNames: [
+          "request",
+          "read",
+          "verifiedToken",
+          "expectedRevision",
+          "retentionLimit",
+          "password",
+        ],
+      );
+
+  @override
   Future<BridgeSaveState> crateApiSafeSave({
     required BridgeSafeSaveRequest request,
     required BridgeSafeSavePolicy policy,
@@ -1673,7 +1739,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 33,
+            funcId: 34,
             port: port_,
           );
         },
@@ -1711,7 +1777,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 34,
+            funcId: 35,
             port: port_,
           );
         },
@@ -1741,7 +1807,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 35,
+            funcId: 36,
             port: port_,
           );
         },
@@ -1778,7 +1844,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 36,
+            funcId: 37,
             port: port_,
           );
         },
@@ -2017,6 +2083,30 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       sessionHandle: dco_decode_opt_box_autoadd_u_64(arr[3]),
       epoch: dco_decode_opt_box_autoadd_u_64(arr[4]),
       registration: dco_decode_u_64(arr[5]),
+    );
+  }
+
+  @protected
+  BridgeBackupRestoreError dco_decode_bridge_backup_restore_error(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return BridgeBackupRestoreError.values[raw as int];
+  }
+
+  @protected
+  BridgeBackupRestoreResult dco_decode_bridge_backup_restore_result(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    return BridgeBackupRestoreResult(
+      host: dco_decode_u_64(arr[0]),
+      writer: dco_decode_u_64(arr[1]),
+      sessionHandle: dco_decode_u_64(arr[2]),
+      epoch: dco_decode_u_64(arr[3]),
+      readRegistration: dco_decode_u_64(arr[4]),
+      verifiedToken: dco_decode_u_64(arr[5]),
     );
   }
 
@@ -3126,6 +3216,36 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       sessionHandle: var_sessionHandle,
       epoch: var_epoch,
       registration: var_registration,
+    );
+  }
+
+  @protected
+  BridgeBackupRestoreError sse_decode_bridge_backup_restore_error(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return BridgeBackupRestoreError.values[inner];
+  }
+
+  @protected
+  BridgeBackupRestoreResult sse_decode_bridge_backup_restore_result(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_host = sse_decode_u_64(deserializer);
+    var var_writer = sse_decode_u_64(deserializer);
+    var var_sessionHandle = sse_decode_u_64(deserializer);
+    var var_epoch = sse_decode_u_64(deserializer);
+    var var_readRegistration = sse_decode_u_64(deserializer);
+    var var_verifiedToken = sse_decode_u_64(deserializer);
+    return BridgeBackupRestoreResult(
+      host: var_host,
+      writer: var_writer,
+      sessionHandle: var_sessionHandle,
+      epoch: var_epoch,
+      readRegistration: var_readRegistration,
+      verifiedToken: var_verifiedToken,
     );
   }
 
@@ -4493,6 +4613,29 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_box_autoadd_u_64(self.sessionHandle, serializer);
     sse_encode_opt_box_autoadd_u_64(self.epoch, serializer);
     sse_encode_u_64(self.registration, serializer);
+  }
+
+  @protected
+  void sse_encode_bridge_backup_restore_error(
+    BridgeBackupRestoreError self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_bridge_backup_restore_result(
+    BridgeBackupRestoreResult self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_64(self.host, serializer);
+    sse_encode_u_64(self.writer, serializer);
+    sse_encode_u_64(self.sessionHandle, serializer);
+    sse_encode_u_64(self.epoch, serializer);
+    sse_encode_u_64(self.readRegistration, serializer);
+    sse_encode_u_64(self.verifiedToken, serializer);
   }
 
   @protected

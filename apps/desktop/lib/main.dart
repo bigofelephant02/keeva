@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'bridge/group_queries.dart';
 import 'bridge/backup_browser.dart';
+import 'bridge/backup_restore.dart' as backup_restore;
 import 'backup_browser_dialog.dart';
 import 'application/action_registry.dart';
 import 'application/entry_shortcuts.dart';
@@ -1891,18 +1892,66 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         sourceSelection != selection ||
         token == null)
       return;
+    if (!isCurrent()) return;
+    setState(() => busy = true);
+    bool restored = false;
     try {
-      final result = await coreChannel.invokeMapMethod<String, dynamic>(
-        'backupRestore',
-        {
-          'selection': selection,
-          ...session!,
-          'registration': scope.request.registration.toInt(),
-          'verifiedToken': verification.verifiedToken.toInt(),
-          'revision': observedRevision.toInt(),
-          'password': password,
-        },
+      var state = await state_bridge.readSessionWriteState(
+        unlocked,
+        isCurrent: isCurrent,
       );
+      if (!isCurrent()) return;
+      if (state.dirty ||
+          state.needsRecovery ||
+          state.revision != observedRevision)
+        throw PlatformException(code: 'core_10', message: '密码库状态已改变，请重新确认恢复');
+      if (!state.canSave) {
+        final granted = await coreChannel.invokeMethod<bool>(
+          'authorizeEditing',
+          {...session!, 'selection': selection},
+        );
+        if (!isCurrent() || granted != true) return;
+        state = await state_bridge.readSessionWriteState(
+          unlocked,
+          isCurrent: isCurrent,
+        );
+        if (!isCurrent()) return;
+        if (state.dirty ||
+            state.needsRecovery ||
+            state.revision != observedRevision)
+          throw PlatformException(
+            code: 'core_10',
+            message: '授权期间密码库状态已改变，请重新确认恢复',
+          );
+      }
+      await backup_restore.restoreVerifiedBackup(
+        session: unlocked,
+        read: scope,
+        verification: verification,
+        expectedRevision: observedRevision,
+        password: password,
+        isCurrent: isCurrent,
+      );
+      restored = true;
+      if (!isCurrent()) return;
+      dismissBackupDialogs();
+      setState(() {
+        clearView();
+        name = null;
+      });
+      Map<String, dynamic>? result;
+      try {
+        result = await coreChannel.invokeMapMethod<String, dynamic>('reload', {
+          'selection': selection,
+        });
+        if (result?['name'] is! String || result?['selection'] is! String)
+          throw PlatformException(code: 'core_15');
+      } catch (_) {
+        throw PlatformException(
+          code: 'core_15',
+          message: '文件可能已恢复，但无法重新打开。请重新打开密码库并核对内容。',
+        );
+      }
       if (!mounted || request != operation || result?['name'] == null) return;
       dismissBackupDialogs();
       setState(() {
@@ -1917,7 +1966,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           .showSnackBar(const SnackBar(content: Text('备份已恢复，请使用该备份密码解锁')));
     } on PlatformException catch (e) {
       if (!mounted || request != operation) return;
-      final uncertain = e.code == 'core_15';
+      final uncertain = restored || e.code == 'core_15';
+      if (uncertain) {
+        try {
+          await coreChannel.invokeMethod<bool>('closeSelection', {
+            'selection': sourceSelection,
+          });
+        } catch (_) {
+          /* Reopening may already have reset the platform source. */
+        }
+        if (!mounted || request != operation) return;
+      }
       if (!uncertain && (token == null || sourceSelection != selection)) return;
       if (uncertain) {
         dismissBackupDialogs();
@@ -1937,14 +1996,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             uncertain
                 ? '恢复结果需要确认'
                 : changed
-                ? '密码库文件已改变'
+                ? '密码库或备份状态已改变'
                 : '无法恢复备份',
           ),
           content: Text(
             uncertain
                 ? '文件可能已恢复，已关闭密码库。请重新打开并核对内容。'
                 : changed
-                ? '当前密码库在恢复前被其他程序修改，未执行替换。请重新打开并确认当前文件后再恢复。'
+                ? '恢复前检测到密码库、备份文件或备份位置发生变化，未执行替换。请重新打开密码库并重新浏览、校验备份。'
                 : e.message ?? '无法完成恢复，请检查备份位置与文件权限后重试',
           ),
           actions: [
@@ -1955,6 +2014,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           ],
         ),
       );
+    } finally {
+      if (mounted && request == operation) setState(() => busy = false);
     }
   }
 

@@ -991,6 +991,8 @@ partial class Program
                 SaveNew(db, Path.Combine(work, "input.kdbx"), args[0] == "create-four-zero" ? 0x00040000U : 0U);
                 if (args[0] == "create-history-attachments-gui") VerifyHistoryAttachmentsGui(work);
             }
+            else if (args[0] == "compare-typed-backup-restore") CompareTypedBackupRestore(work, args.Length > 4 && args[4] == "resaved");
+            else if (args[0] == "resave-typed-backup-restore") ResaveTypedBackupRestore(work);
             else if (args[0] == "compare-typed-recovery") CompareTypedRecovery(work, args.Length > 4 && args[4] == "resaved");
             else if (args[0] == "resave-typed-recovery") ResaveTypedRecovery(work);
             else if (args[0] == "prepare-vault-settings-external") PrepareSettingsExternal(work);

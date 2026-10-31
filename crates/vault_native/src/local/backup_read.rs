@@ -587,6 +587,58 @@ unsafe extern "C" fn scope_io_denied(raw: *mut c_void) {
         }
     }
 }
+#[allow(clippy::too_many_arguments)]
+fn restore_verified_scoped(
+    reg: &Registration,
+    c: &Context,
+    entry: &Entry,
+    operation: &RestoreOperation,
+    vault: KlLocalScope,
+    backups: KlLocalScope,
+    recovery: KlLocalScope,
+    limit: u32,
+    password: &str,
+) -> Result<(), Status> {
+    // Validate all original descriptors before wrapping callbacks.
+    let _ = unsafe { scope(vault)? };
+    let _ = unsafe { scope(backups)? };
+    let _ = unsafe { scope(recovery)? };
+    directory(reg, backups)?;
+    let v = GuardedScope {
+        original: vault,
+        reg,
+        backup: false,
+    };
+    let b = GuardedScope {
+        original: backups,
+        reg,
+        backup: true,
+    };
+    let r = GuardedScope {
+        original: recovery,
+        reg,
+        backup: false,
+    };
+    let (fd, mut fence) = unsafe { scope(b.borrowed())? };
+    fence.restore = Some((c.host.clone(), operation.ticket));
+    let workspace =
+        BackupWorkspace::bind(fd, &fence, &reg.vault, limit as usize).map_err(storage_error)?;
+    unsafe {
+        restore_backup(
+            c,
+            operation.ticket,
+            v.borrowed(),
+            r.borrowed(),
+            &workspace,
+            RestoreBackupSelection {
+                name: &entry.name,
+                password,
+                expected: Some(entry.hash),
+            },
+        )
+    }
+    .map_err(|error| fence.error(error))
+}
 /// # Safety
 /// Complete same-thread borrowed scopes and bounded password. No source name,
 /// filesystem path or expected hash is accepted from the UI caller.
@@ -625,6 +677,7 @@ pub unsafe extern "C" fn kl_local_restore_backup_verified(
             .ok_or(Status::NotFound)?;
         let c = context(owner, writer)?;
         if reg.session != Some(c.token)
+            || reg.vault != platform_save_port::backup_vault_id(c.id)
             || !Arc::ptr_eq(&c.host, &reg.host)
             || c.host
                 .backup_read_witness(reg.source, Some(c.token))
@@ -633,51 +686,106 @@ pub unsafe extern "C" fn kl_local_restore_backup_verified(
         {
             return Err(Status::StaleEpoch);
         }
-        // Validate all original descriptors before wrapping callbacks.
-        let _ = unsafe { scope(vault)? };
-        let _ = unsafe { scope(backups)? };
-        let _ = unsafe { scope(recovery)? };
-        directory(&reg, backups)?;
-        let v = GuardedScope {
-            original: vault,
-            reg: &reg,
-            backup: false,
-        };
-        let b = GuardedScope {
-            original: backups,
-            reg: &reg,
-            backup: true,
-        };
-        let r = GuardedScope {
-            original: recovery,
-            reg: &reg,
-            backup: false,
-        };
         let operation = RestoreOperation::new_expected(&c, observed_revision)?;
-        let result = (|| {
-            let (fd, mut fence) = unsafe { scope(b.borrowed())? };
-            fence.restore = Some((c.host.clone(), operation.ticket));
-            let workspace = BackupWorkspace::bind(fd, &fence, &reg.vault, limit as usize)
-                .map_err(storage_error)?;
-            unsafe {
-                restore_backup(
-                    &c,
-                    operation.ticket,
-                    v.borrowed(),
-                    r.borrowed(),
-                    &workspace,
-                    RestoreBackupSelection {
-                        name: &entry.name,
-                        password: &password,
-                        expected: Some(entry.hash),
-                    },
-                )
-            }
-            .map_err(|error| fence.error(error))
-        })();
+        let result = restore_verified_scoped(
+            &reg, &c, &entry, &operation, vault, backups, recovery, limit, &password,
+        );
         operation.complete(result)
     })
 }
 #[cfg(test)]
 #[path = "backup_read_tests.rs"]
 mod tests;
+
+pub(crate) fn restore_verified_backup_typed(
+    request: &BridgeSafeSaveRequest,
+    read: &BridgeBackupReadRequest,
+    verified_token: u64,
+    expected_revision: u64,
+    limit: u32,
+    password: &str,
+) -> Result<BridgeBackupRestoreResult, BridgeBackupRestoreError> {
+    let run = || {
+        if !(1..=100).contains(&limit) || password.len() > MAX_PASSWORD_BYTES {
+            return Err(if password.len() > MAX_PASSWORD_BYTES {
+                Status::ResourceLimit
+            } else {
+                Status::InvalidArgument
+            });
+        }
+        if request.host_handle != read.host_handle
+            || read.session_handle != Some(request.session_handle)
+            || read.epoch != Some(request.epoch)
+        {
+            return Err(Status::StaleEpoch);
+        }
+        let reg = requested(read)?;
+        let _read_operation = reg.operation.try_lock().map_err(|_| Status::Conflict)?;
+        let entry = reg
+            .listing
+            .lock()
+            .map_err(|_| Status::Internal)?
+            .entries
+            .values()
+            .find(|entry| entry.verified == Some(verified_token))
+            .cloned()
+            .ok_or(Status::NotFound)?;
+        let c = platform_save_port::backup_restore_context(request)?;
+        if reg.session != Some(c.token)
+            || reg.vault != platform_save_port::backup_vault_id(c.id)
+            || !Arc::ptr_eq(&reg.host, &c.host)
+        {
+            return Err(Status::StaleEpoch);
+        }
+        let operation = RestoreOperation::new_expected(&c, expected_revision)?;
+        let result =
+            platform_save_port::invoke_backup_restore(request, |vault, recovery, backup| {
+                validate(&reg)?;
+                restore_verified_scoped(
+                    &reg, &c, &entry, &operation, vault, backup, recovery, limit, password,
+                )
+            });
+        // Keep the restore ticket and its source/session alive until both scoped
+        // providers and the ordinary writer's final capability check have returned.
+        let result = match result {
+            Ok(()) => validate(&reg)
+                .and_then(|()| {
+                    c.host
+                        .backup_restore_publication(operation.ticket, || ())
+                        .map_err(Status::from)
+                })
+                .map_err(|_| Status::CommitUncertain),
+            Err(e) => Err(e),
+        };
+        operation.complete(result)?;
+        Ok(BridgeBackupRestoreResult {
+            host: request.host_handle,
+            writer: request.writer,
+            session_handle: request.session_handle,
+            epoch: request.epoch,
+            read_registration: read.registration,
+            verified_token,
+        })
+    };
+    run().map_err(restore_bridge)
+}
+fn restore_bridge(error: Status) -> BridgeBackupRestoreError {
+    match error {
+        Status::InvalidArgument => BridgeBackupRestoreError::InvalidArgument,
+        Status::InvalidHandle => BridgeBackupRestoreError::InvalidHandle,
+        Status::Locked => BridgeBackupRestoreError::Locked,
+        Status::StaleEpoch => BridgeBackupRestoreError::StaleEpoch,
+        Status::AuthenticationFailed => BridgeBackupRestoreError::AuthenticationFailed,
+        Status::InvalidDatabase => BridgeBackupRestoreError::InvalidDatabase,
+        Status::InvalidKeyFile => BridgeBackupRestoreError::InvalidKeyFile,
+        Status::UnsupportedFormat => BridgeBackupRestoreError::UnsupportedFormat,
+        Status::Conflict => BridgeBackupRestoreError::Conflict,
+        Status::NotFound => BridgeBackupRestoreError::NotFound,
+        Status::ResourceLimit | Status::BufferTooSmall => BridgeBackupRestoreError::ResourceLimit,
+        Status::StorageUnavailable => BridgeBackupRestoreError::StorageUnavailable,
+        Status::RecoveryRequired => BridgeBackupRestoreError::RecoveryRequired,
+        Status::BackupFailed => BridgeBackupRestoreError::BackupFailed,
+        Status::CommitUncertain => BridgeBackupRestoreError::CommitUncertain,
+        _ => BridgeBackupRestoreError::Internal,
+    }
+}

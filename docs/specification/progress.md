@@ -1,3 +1,9 @@
+## 2026-11-01：A-05aq整库备份恢复迁typed Rust
+
+- 删除Swift backupRestore业务入口及restoreVerifiedBackup封装，恢复密码只进FRB/Rust；旧ABI14兼容harness保留。Rust同源reader/writer/原revision与票据门禁、强制高风险快照、所有scope返回后再撤销旧会话；Flutter按需授权不升级确认版本，成功通用reload，未知传输/重开失败关闭当前selection并提示核对，无旧路由回退。
+- Native产品117串行、4组恢复故障/撤销、strictClippy/Foundation66、Flutter828与最终测试新增后preferences22/analyze通过；Release56实际修改保存→正常退出冷开→只解锁→备份校验/恢复授权→恢复锁定/原名/最终冷开通过。恢复cipher精确等于所选备份，保护点精确等于恢复前cipher；2完整独立Canonical/重存/XC附件历史参数保真。首次独立检查被fixture中的app符号链接拒绝，正常退出退休helper后原规则通过。
+- 固定30/37完成、7项未完成；父A-05及视觉/VoiceOver/完整P0/安全性能发布仍开，创建/私有恢复副本/记录管理/另存/文件切换继续。正式安装另记，详见typed-backup-restore-contract.md。
+
 ## 2026-11-01：安装已验收Release55
 
 - 确认正式53及隔离55未运行后，来源4ce9e76的Release55覆盖 `~/Applications/Keeplune.app`；ABI14、严格签名及主二进制/App.framework与源构建SHA逐项一致。旧正式、隔离验证与源构建应用包均注销并移入废纸篓，新正式重新注册。

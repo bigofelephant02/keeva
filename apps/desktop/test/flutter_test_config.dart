@@ -171,6 +171,53 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  Future<frb.BridgeBackupRestoreResult> crateApiRestoreVerifiedBackup({
+    required frb.BridgeSafeSaveRequest request,
+    required frb.BridgeBackupReadRequest read,
+    required BigInt verifiedToken,
+    required BigInt expectedRevision,
+    required int retentionLimit,
+    required String password,
+  }) async {
+    try {
+      await coreChannel.invokeMethod<bool>('syntheticTypedBackupRestore', {
+        'host': request.hostHandle.toInt(),
+        'writer': request.writer.toInt(),
+        'handle': request.sessionHandle.toInt(),
+        'epoch': request.epoch.toInt(),
+        'writeRegistration': request.registration.toInt(),
+        'source': read.sourceHandle.toInt(),
+        'sourceEpoch': read.sourceEpoch.toInt(),
+        'readRegistration': read.registration.toInt(),
+        'readHandle': read.sessionHandle?.toInt(),
+        'readEpoch': read.epoch?.toInt(),
+        'verifiedToken': verifiedToken.toInt(),
+        'expectedRevision': expectedRevision.toInt(),
+        'retentionLimit': retentionLimit,
+        'password': password,
+      });
+    } on PlatformException catch (e) {
+      throw switch (e.code) {
+        'core_5' => frb.BridgeBackupRestoreError.authenticationFailed,
+        'core_10' => frb.BridgeBackupRestoreError.conflict,
+        'core_13' => frb.BridgeBackupRestoreError.storageUnavailable,
+        'core_14' => frb.BridgeBackupRestoreError.recoveryRequired,
+        'core_16' => frb.BridgeBackupRestoreError.backupFailed,
+        'core_4' => frb.BridgeBackupRestoreError.staleEpoch,
+        _ => frb.BridgeBackupRestoreError.commitUncertain,
+      };
+    }
+    return frb.BridgeBackupRestoreResult(
+      host: request.hostHandle,
+      writer: request.writer,
+      sessionHandle: request.sessionHandle,
+      epoch: request.epoch,
+      readRegistration: read.registration,
+      verifiedToken: verifiedToken,
+    );
+  }
+
+  @override
   Future<frb.BridgeHostState> crateApiHostStateTyped({
     required BigInt hostHandle,
   }) async {

@@ -2010,3 +2010,64 @@ pub fn abandon_recovery_unlock(
         Err(BridgeRecoveryUnlockError::UnsupportedFormat)
     }
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BridgeBackupRestoreError {
+    InvalidArgument,
+    InvalidHandle,
+    Locked,
+    StaleEpoch,
+    AuthenticationFailed,
+    InvalidDatabase,
+    InvalidKeyFile,
+    UnsupportedFormat,
+    Conflict,
+    NotFound,
+    ResourceLimit,
+    StorageUnavailable,
+    RecoveryRequired,
+    BackupFailed,
+    CommitUncertain,
+    Internal,
+}
+pub struct BridgeBackupRestoreResult {
+    pub host: u64,
+    pub writer: u64,
+    pub session_handle: u64,
+    pub epoch: u64,
+    pub read_registration: u64,
+    pub verified_token: u64,
+}
+pub fn restore_verified_backup(
+    request: BridgeSafeSaveRequest,
+    read: BridgeBackupReadRequest,
+    verified_token: u64,
+    expected_revision: u64,
+    retention_limit: u32,
+    password: String,
+) -> Result<BridgeBackupRestoreResult, BridgeBackupRestoreError> {
+    let password = zeroize::Zeroizing::new(password);
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        super::local::restore_verified_backup_typed(
+            &request,
+            &read,
+            verified_token,
+            expected_revision,
+            retention_limit,
+            &password,
+        )
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (
+            request,
+            read,
+            verified_token,
+            expected_revision,
+            retention_limit,
+            password,
+        );
+        Err(BridgeBackupRestoreError::UnsupportedFormat)
+    }
+}

@@ -1076,52 +1076,11 @@ class CoreBridge {
             guard let value = args["registration"] as? UInt64,
                   backupReadScope?.registration == value else { result(false); return }
             backupReadScope?.close(); backupReadScope = nil; result(true)
-        case "backupRestore":
-            guard let local, let readScope = backupReadScope,
-                  args["selection"] as? String == selectionID,
-                  args["handle"] as? UInt64 == activeSession?.handle,
-                  args["epoch"] as? UInt64 == activeSession?.epoch,
-                  args["registration"] as? UInt64 == readScope.registration,
-                  let verifiedToken = args["verifiedToken"] as? UInt64,
-                  let revision = args["revision"] as? UInt64,
-                  let password = args["password"] as? String else {
-                result(FlutterError(code: "stale", message: "备份选择已改变，请重新浏览并校验备份", details: nil)); return
-            }
-            guard let url = vaultURL else {
-                result(FlutterError(code: "backup", message: "无法访问备份目录", details: nil)); return
-            }
-            let limit = UInt32(preferences.backupLimit)
-            let finish: FlutterResult = { [weak self] value in
-                if let error = value as? FlutterError, error.code == "core_15" {
-                    self?.reset()
-                    self?.channel?.invokeMethod("sessionRevoked", arguments: nil)
-                }
-                result(value)
-            }
-            work(finish, publish: { _ in
-                // Rust has already replaced the file. A failure to reopen is
-                // an uncertain completed operation, never an unchanged-file error.
-                do {
-                    let bookmark = try SecurityScopedBookmarks.bookmarkForReadSelection(url)
-                    self.openLocation(url: url, bookmark: bookmark, result: { value in
-                        if let error = value as? FlutterError, error.code != "cancelled" {
-                            finish(FlutterError(code: "core_15", message: "文件可能已恢复，但无法重新打开。请重新打开密码库并核对内容。", details: nil))
-                        } else { finish(value) }
-                    })
-                } catch {
-                    finish(FlutterError(code: "core_15", message: "文件可能已恢复，但无法重新打开。请重新打开密码库并核对内容。", details: nil))
-                }
-                return DeferredResult.pending
-            }) {
-                // Construct/clear on the worker. Clearing a captured mutable
-                // Data in the outer handler would erase it before this runs.
-                var secret = Data(password.utf8)
-                defer { secret.resetBytes(in: 0..<secret.count) }
-                try local.restoreVerifiedBackup(registration: readScope.registration,
-                    verifiedToken: verifiedToken, revision: revision,
-                    locationGeneration: readScope.locationGeneration, limit: limit, password: secret)
-                return true
-            }
+        case "closeSelection":
+            guard args["selection"] as? String == selectionID else { result(false); return }
+            reset()
+            channel?.invokeMethod("sessionRevoked", arguments: nil)
+            result(true)
         case "recentVaults":
             work(result) {
                 let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()

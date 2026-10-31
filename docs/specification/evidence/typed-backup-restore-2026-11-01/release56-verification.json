@@ -1,0 +1,51 @@
+{
+  "synthetic_only": true,
+  "candidate": 56,
+  "main_abi": 14,
+  "frb_protocol": 2,
+  "source_sha256": {
+    "apps/desktop/pubspec.yaml": "b7ba1bf2bc8d629c7ff21753d76afa257c295a856c22205398abc287e8891898",
+    "apps/desktop/lib/main.dart": "eee85b92a4ac4ee43006f0c4def58e293f975fb95f8870e27839a12be46f30e1",
+    "apps/desktop/lib/bridge/backup_restore.dart": "0070c5a70cf1e5a51e8c6d4c4572ba6b4d55ee4529d7b67330f53d3fa67ffc0b",
+    "apps/desktop/lib/src/rust/api.dart": "d0f69406f9833604938a84149bbedacea4ef7e4221fdf0aff45164142d3fca97",
+    "apps/desktop/lib/src/rust/frb_generated.dart": "5ea0596089c75e13f0671cb457606e22901d5f67302a1c9ab641cd37ee67c9f3",
+    "apps/desktop/macos/Runner/CoreBridge.swift": "775eb7c128b8f7302ae12e26adca1a33f01535dbe67c4e75d9c7c954b6cb9dac",
+    "native/apple/LocalWriteBinding.swift": "966440da712759f4cff78a7d1d001a5dc6fd1a942733271c778afb6079a5f9f6",
+    "crates/vault_native/src/api.rs": "bc7aa071067aa2001413fc344b886f5b78adfcecfd7714b466e53b2fbffc95b8",
+    "crates/vault_native/src/local/backup_read.rs": "a7e5454af36ef2d037ae69d7438c1af8c9145965f29fc53ed4dc0d6100c34a4c",
+    "crates/vault_native/src/platform_save_port.rs": "58175af0daf6009bb32b9652826023771dcc3388d31da2661ecdade2634161aa",
+    "crates/vault_native/src/frb_generated.rs": "487d0462ea156c73012e8435bb5f08e47331ca3410a48a3f5acb346a037d684c"
+  },
+  "binary_sha256": {
+    "main": "e52d679196b2ec5b35d66f4bb60ca500e7d5de746f7137b009182b9e88439a68",
+    "app_framework": "718975f6ba3ead6ceba310451ef7ad9388c0e31eb3a87336c574414147ed73c5"
+  },
+  "verification": {
+    "native_product_serial": 117,
+    "typed_restore_test_groups": 4,
+    "foundation_stages": 66,
+    "strict_workspace_all_features_clippy": "passed",
+    "flutter_full": 828,
+    "final_preferences_after_test_only_addition": 22,
+    "flutter_analyze": "passed",
+    "release_signature": "passed",
+    "independent_canonical_snapshots": 2
+  },
+  "gui": {
+    "edited_and_saved_distinct_cipher": true,
+    "original_daily_snapshot_exact": true,
+    "fresh_cold_unlock_requested_directory_authority": true,
+    "verified_backup_restored": true,
+    "restored_cipher_exact_selected_backup": true,
+    "high_risk_snapshot_exact_pre_restore_file": true,
+    "restored_original_name_observed": true,
+    "final_cold_reopen_and_cipher_unchanged": true,
+    "helper_normally_quit_unregistered_trashed": true
+  },
+  "limits": [
+    "Rust fault and revocation coverage is deterministic; not every failure was injected in actual GUI",
+    "Complete V1 visual/VoiceOver/P0/security/performance/release gates remain open",
+    "Creation/SaveAs/private recovery copy/record management transports still require migration"
+  ],
+  "recorded_at_utc": "2026-10-31T22:24:56.500735+00:00"
+}

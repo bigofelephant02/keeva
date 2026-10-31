@@ -775,37 +775,6 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
             throw error
         }
     }
-    // Exact Rust verification ticket; platform code only borrows capabilities
-    // and preserves a completed-write witness across outer coordinator failure.
-    func restoreVerifiedBackup(registration: UInt64, verifiedToken: UInt64, revision: UInt64,
-                               locationGeneration: UInt64, limit: UInt32, password: Data) throws {
-        var secret = password
-        defer { secret.resetBytes(in: 0..<secret.count) }
-        var attempted = false, code = UInt32(KL_STORAGE_UNAVAILABLE)
-        do {
-            try NativeBackupDirectory.withSelectedDirectory(expectedGeneration: locationGeneration) { backupAccess, backup in
-                try Self.scopes(vaultAccess, vault, backupAccess, backup) { v, b in
-                    try recoveryAccess.withDirectory(recovery) { lease in
-                        try withLocalDirectoryScope(lease) { r in
-                            attempted = true
-                            code = secret.withUnsafeBytes { payload in
-                                kl_local_restore_backup_verified(owner.host, owner.context, v, b, r,
-                                    registration, verifiedToken, revision, limit,
-                                    payload.bindMemory(to: UInt8.self).baseAddress, payload.count)
-                            }
-                        }
-                    }
-                }
-            }
-            guard code == KL_OK else { throw NativeCoreFailure(status: code) }
-        } catch {
-            if attempted && (code == KL_OK || code == KL_COMMIT_UNCERTAIN) {
-                throw NativeCoreFailure(status: UInt32(KL_COMMIT_UNCERTAIN))
-            }
-            throw error
-        }
-    }
-
     func restoreBackup(root: String, vaultID: String, limit: UInt32,
                        name: String, password: Data) throws {
         // This root is the app-owned backup workspace, never an external grant.

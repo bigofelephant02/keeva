@@ -625,3 +625,6 @@ fn published_restore_followed_by_registration_withdrawal_is_commit_uncertain() {
     );
     assert!(f.host.host_snapshot().unwrap().sessions.is_empty());
 }
+
+#[path = "backup_restore_typed_tests.rs"]
+mod backup_restore_typed_tests;

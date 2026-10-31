@@ -38,12 +38,13 @@ type ScopeAction =
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct KlSaveScopePort {
-    abi_version: u32,
-    reserved: u32,
-    context: *mut c_void,
-    retain: Option<unsafe extern "C" fn(*mut c_void)>,
-    release: Option<unsafe extern "C" fn(*mut c_void)>,
-    with_scopes: Option<unsafe extern "C" fn(*mut c_void, u32, ScopeAction, *mut c_void) -> u32>,
+    pub(super) abi_version: u32,
+    pub(super) reserved: u32,
+    pub(super) context: *mut c_void,
+    pub(super) retain: Option<unsafe extern "C" fn(*mut c_void)>,
+    pub(super) release: Option<unsafe extern "C" fn(*mut c_void)>,
+    pub(super) with_scopes:
+        Option<unsafe extern "C" fn(*mut c_void, u32, ScopeAction, *mut c_void) -> u32>,
 }
 struct OwnedPort(KlSaveScopePort);
 // The platform contract requires a thread-safe owned provider; individual leases
@@ -371,7 +372,7 @@ fn exact_registration(
     }
     Ok(r.clone())
 }
-fn backup_vault_id(id: RecoveryId) -> String {
+pub(super) fn backup_vault_id(id: RecoveryId) -> String {
     // Preserve the existing source identity namespace used by Native backup lists.
     id.bytes()[..8]
         .iter()
@@ -1660,3 +1661,20 @@ mod entry_workspace_tests;
 #[cfg(test)]
 #[path = "local/entry_workspace_export_tests.rs"]
 mod entry_workspace_export_tests;
+
+pub(super) fn backup_restore_context(
+    request: &crate::api::BridgeSafeSaveRequest,
+) -> Result<Arc<Context>, Status> {
+    let registration = exact_registration(request)?;
+    validate(&registration)
+}
+pub(super) fn invoke_backup_restore<F>(
+    request: &crate::api::BridgeSafeSaveRequest,
+    action: F,
+) -> Result<(), Status>
+where
+    F: FnOnce(KlLocalScope, KlLocalScope, KlLocalScope) -> Result<(), Status> + Send,
+{
+    let registration = exact_registration(request)?;
+    invoke(&registration, 7, true, action)
+}

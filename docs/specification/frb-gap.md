@@ -65,3 +65,5 @@
 - 2026-11-01 A-05ao：普通主密码解锁经typed unlock_vault，删除Swift普通unlock及codec/fallback路径；Swift仅prepare/activate文件和窗口能力，密码不经过普通MethodChannel。恢复草稿为独立restoreUnlock，仍待迁；详情/字段/历史/TOTP/生成器/库元数据修改等此前typed进展不应重复列为旧路径。Rust5+5/Application77/Foundation66、Flutter802及最终13/analyze、Release53cold/lock实机通过，见typed-unlock-contract.md。
 
 - 2026-11-01 A-05ap：恢复解锁亦接typed restore_vault与owned双目录能力口（ABI14），删除Swift产品restoreUnlock和密码/恢复编排；创建、私有恢复副本、恢复记录管理/另存/文件切换及备份恢复重开仍缺。Native36/113/Foundation66、Flutter812及最终24/analyze、54真实恢复保存/独立2产物完整比较及最终55同Rust资格通过；见typed-recovery-unlock-contract.md。
+
+- 2026-11-01 A-05aq：整库备份恢复接typed restore_verified_backup，Swift backupRestore及密码/恢复封装已实删；Rust独占验证/原revision/必须保护点/提交撤销，平台只借目录与通用reload。Native117/Foundation66/strictClippy、Flutter828及最终preferences22/analyze，56冷解锁后授权恢复与最终冷开、exactcipher/保护点及2产物完整独立比较通过；创建/私有恢复副本/记录管理/另存/文件切换仍开放，见typed-backup-restore-contract.md。

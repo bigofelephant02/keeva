@@ -8,7 +8,7 @@ import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `project_host_state`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
 
 Future<BridgeGeneratedPassword> generatePassword({
   required BigInt hostHandle,
@@ -426,6 +426,22 @@ Future<void> abandonRecoveryUnlock({
   writer: writer,
 );
 
+Future<BridgeBackupRestoreResult> restoreVerifiedBackup({
+  required BridgeSafeSaveRequest request,
+  required BridgeBackupReadRequest read,
+  required BigInt verifiedToken,
+  required BigInt expectedRevision,
+  required int retentionLimit,
+  required String password,
+}) => RustLib.instance.api.crateApiRestoreVerifiedBackup(
+  request: request,
+  read: read,
+  verifiedToken: verifiedToken,
+  expectedRevision: expectedRevision,
+  retentionLimit: retentionLimit,
+  password: password,
+);
+
 class BridgeAttachmentPage {
   final BigInt epoch;
   final BigInt revision;
@@ -605,6 +621,64 @@ class BridgeBackupReadRequest {
           sessionHandle == other.sessionHandle &&
           epoch == other.epoch &&
           registration == other.registration;
+}
+
+enum BridgeBackupRestoreError {
+  invalidArgument,
+  invalidHandle,
+  locked,
+  staleEpoch,
+  authenticationFailed,
+  invalidDatabase,
+  invalidKeyFile,
+  unsupportedFormat,
+  conflict,
+  notFound,
+  resourceLimit,
+  storageUnavailable,
+  recoveryRequired,
+  backupFailed,
+  commitUncertain,
+  internal,
+}
+
+class BridgeBackupRestoreResult {
+  final BigInt host;
+  final BigInt writer;
+  final BigInt sessionHandle;
+  final BigInt epoch;
+  final BigInt readRegistration;
+  final BigInt verifiedToken;
+
+  const BridgeBackupRestoreResult({
+    required this.host,
+    required this.writer,
+    required this.sessionHandle,
+    required this.epoch,
+    required this.readRegistration,
+    required this.verifiedToken,
+  });
+
+  @override
+  int get hashCode =>
+      host.hashCode ^
+      writer.hashCode ^
+      sessionHandle.hashCode ^
+      epoch.hashCode ^
+      readRegistration.hashCode ^
+      verifiedToken.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeBackupRestoreResult &&
+          runtimeType == other.runtimeType &&
+          host == other.host &&
+          writer == other.writer &&
+          sessionHandle == other.sessionHandle &&
+          epoch == other.epoch &&
+          readRegistration == other.readRegistration &&
+          verifiedToken == other.verifiedToken;
 }
 
 class BridgeBackupVerification {
