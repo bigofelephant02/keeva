@@ -27,3 +27,7 @@ backupListJSON/backupVerifyJSON/backupVaultID/BackupFailure及两个旧业务cas
 ## 2026-11-01：删除无产品调用的字段校验
 
 删除 `native/apple/FieldInputLimits.swift`、只覆盖该旧实现的 `field_input_limits_smoke.swift`、CoreBridge失效错误映射、Xcode源文件引用及Foundation旧测试步骤，共110行。全仓引用核对确认不再有调用或类型引用；现有Flutter输入提示及Rust字段边界保持原路径。Release编译、全仓引用核对及Foundation完整66阶段通过（删除旧校验编译/执行两阶段）。此处是无用代码清理，不代表打开、创建、保存、恢复与另存编排已全部迁移；A-05仍开放。
+
+## Release53普通解锁
+
+Swift旧普通unlock入口、普通密码Data及codec/fallback编排删除；Rust通过typed unlock拥有认证结果。新增Swift仅scope/ticket/平台接纳和精确展示撤销，不接收普通密码；新增平台防护使本轮Swift净行数没有减少，不以行数声称迁移完成。restoreUnlock仍保留恢复密码和现有C恢复路径；打开/创建、草稿/另存/文件切换及恢复重开继续A-05。Rust5+5/Application77/Foundation66、Flutter802及最终13/analyze、最终53冷解锁/lock和原cipher不变通过，见typed-unlock-contract.md。

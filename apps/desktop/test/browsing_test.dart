@@ -35,6 +35,14 @@ void main() {
   Object? base(String method) => switch (method) {
     'clipboardContext' => 'synthetic-context',
     'open' => {'name': 'synthetic', 'selection': 'synthetic', 'recovery': 0},
+    'prepareUnlock' => {
+      'host': 2,
+      'source': 1,
+      'selection': 'synthetic',
+      'requestEditable': true,
+      'ticket': 'synthetic-unlock-ticket',
+    },
+    'activateUnlocked' => true,
     'unlock' => {
       'host': 2,
       'handle': 1,

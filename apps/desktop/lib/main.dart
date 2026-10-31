@@ -32,6 +32,7 @@ import 'preferences_dialog.dart';
 import 'settings_window.dart';
 import 'vault_settings_dialog.dart';
 import 'bridge/vault_settings.dart';
+import 'bridge/vault_unlock.dart';
 import 'help_dialog.dart';
 import 'recovery_picker.dart';
 import 'recent_vault_picker.dart';
@@ -2322,6 +2323,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       busy = true;
       error = null;
     });
+    Map<String, dynamic>? acceptedUnlock;
     try {
       if (preserveCopy) {
         final prepared = await coreChannel.invokeMethod<bool>(
@@ -2339,14 +2341,26 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         await runSaveAs('saveRecoveryCopy', {'selection': sourceSelection});
         return;
       }
-      final result = await coreChannel.invokeMapMethod<String, dynamic>(
-        'unlock',
-        {'password': secret, 'restore': restore, 'selection': sourceSelection},
-      );
+      final result = restore
+          ? await coreChannel.invokeMapMethod<String, dynamic>(
+              'restoreUnlock',
+              {
+                'password': secret,
+                'restore': true,
+                'selection': sourceSelection,
+              },
+            )
+          : await unlockSelectedVault(
+              channel: coreChannel,
+              selection: sourceSelection,
+              password: secret,
+              isCurrent: () => mounted && started == operation,
+            );
       if (!mounted || started != operation || result == null) return;
       if (BridgeUnlockState.parse(result) == null) {
         throw PlatformException(code: 'invalid', message: '解锁结果无效，请重试');
       }
+      acceptedUnlock = result;
       await state_bridge.readSessionWriteState(
         BridgeUnlockState.parse(result)!,
         isCurrent: () => mounted && started == operation,
@@ -2365,6 +2379,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       await restoreNavigationLocation(started);
       await page(0, started: started);
     } on PlatformException catch (e) {
+      if (acceptedUnlock != null)
+        await revokeVaultUnlockResult(coreChannel, acceptedUnlock);
       if (mounted && started == operation) {
         setState(() {
           sessionController.clearSession();

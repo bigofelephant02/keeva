@@ -352,6 +352,47 @@ pub fn query_session_write_state(
 ) -> Result<BridgeSessionWriteState, BridgeReadError> {
     super::typed_write_state::query(host_handle, session_handle, epoch)
 }
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BridgeUnlockError {
+    InvalidArgument,
+    InvalidHandle,
+    Locked,
+    StaleEpoch,
+    AuthenticationFailed,
+    InvalidDatabase,
+    InvalidKeyFile,
+    UnsupportedFormat,
+    Conflict,
+    NotFound,
+    ResourceLimit,
+    Internal,
+}
+pub struct BridgeVaultUnlock {
+    pub host: u64,
+    pub source: u64,
+    pub session_handle: u64,
+    pub epoch: u64,
+    pub editable: bool,
+    pub vault_name: Option<String>,
+}
+pub fn unlock_vault(
+    host_handle: u64,
+    source_handle: u64,
+    password: String,
+    request_editable: bool,
+) -> Result<BridgeVaultUnlock, BridgeUnlockError> {
+    let password = zeroize::Zeroizing::new(password);
+    super::typed_unlock::unlock(host_handle, source_handle, &password, request_editable)
+}
+/// Caller uses only when platform acceptance failed or its UI intent expired.
+/// This is epoch-exact cleanup, not an inference about Native publication.
+pub fn abandon_vault_unlock(
+    host_handle: u64,
+    session_handle: u64,
+    epoch: u64,
+) -> Result<(), BridgeUnlockError> {
+    super::typed_unlock::abandon(host_handle, session_handle, epoch)
+}
 /// A one-shot launch capability; the URL never crosses the Dart bridge.
 pub struct BridgeWebsiteLaunch {
     pub epoch: u64,

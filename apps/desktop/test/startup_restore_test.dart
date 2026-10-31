@@ -53,6 +53,16 @@ void main() {
                   'selection': 'manual-selection',
                   'recovery': 0,
                 };
+              case 'prepareUnlock':
+                return {
+                  'host': 2,
+                  'source': 1,
+                  'selection': (call.arguments as Map)['selection'],
+                  'requestEditable': true,
+                  'ticket': 'synthetic-unlock-ticket',
+                };
+              case 'activateUnlocked':
+                return true;
               case 'unlock':
                 unlocks++;
                 return null;

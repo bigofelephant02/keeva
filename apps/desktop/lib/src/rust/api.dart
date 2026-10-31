@@ -8,7 +8,7 @@ import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `project_host_state`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
 
 Future<BridgeGeneratedPassword> generatePassword({
   required BigInt hostHandle,
@@ -59,6 +59,30 @@ Future<BridgeSessionWriteState> querySessionWriteState({
   required BigInt sessionHandle,
   required BigInt epoch,
 }) => RustLib.instance.api.crateApiQuerySessionWriteState(
+  hostHandle: hostHandle,
+  sessionHandle: sessionHandle,
+  epoch: epoch,
+);
+
+Future<BridgeVaultUnlock> unlockVault({
+  required BigInt hostHandle,
+  required BigInt sourceHandle,
+  required String password,
+  required bool requestEditable,
+}) => RustLib.instance.api.crateApiUnlockVault(
+  hostHandle: hostHandle,
+  sourceHandle: sourceHandle,
+  password: password,
+  requestEditable: requestEditable,
+);
+
+/// Caller uses only when platform acceptance failed or its UI intent expired.
+/// This is epoch-exact cleanup, not an inference about Native publication.
+Future<void> abandonVaultUnlock({
+  required BigInt hostHandle,
+  required BigInt sessionHandle,
+  required BigInt epoch,
+}) => RustLib.instance.api.crateApiAbandonVaultUnlock(
   hostHandle: hostHandle,
   sessionHandle: sessionHandle,
   epoch: epoch,
@@ -1660,6 +1684,21 @@ class BridgeTotpMetadata {
           period == other.period;
 }
 
+enum BridgeUnlockError {
+  invalidArgument,
+  invalidHandle,
+  locked,
+  staleEpoch,
+  authenticationFailed,
+  invalidDatabase,
+  invalidKeyFile,
+  unsupportedFormat,
+  conflict,
+  notFound,
+  resourceLimit,
+  internal,
+}
+
 class BridgeVaultMetadataMutation {
   final String? name;
   final PlatformInt64? historyMaxItems;
@@ -1738,6 +1777,45 @@ class BridgeVaultSettings {
           historyMaxSize == other.historyMaxSize &&
           recycleBinEnabled == other.recycleBinEnabled &&
           recycleBinGroup == other.recycleBinGroup;
+}
+
+class BridgeVaultUnlock {
+  final BigInt host;
+  final BigInt source;
+  final BigInt sessionHandle;
+  final BigInt epoch;
+  final bool editable;
+  final String? vaultName;
+
+  const BridgeVaultUnlock({
+    required this.host,
+    required this.source,
+    required this.sessionHandle,
+    required this.epoch,
+    required this.editable,
+    this.vaultName,
+  });
+
+  @override
+  int get hashCode =>
+      host.hashCode ^
+      source.hashCode ^
+      sessionHandle.hashCode ^
+      epoch.hashCode ^
+      editable.hashCode ^
+      vaultName.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeVaultUnlock &&
+          runtimeType == other.runtimeType &&
+          host == other.host &&
+          source == other.source &&
+          sessionHandle == other.sessionHandle &&
+          epoch == other.epoch &&
+          editable == other.editable &&
+          vaultName == other.vaultName;
 }
 
 /// A one-shot launch capability; the URL never crosses the Dart bridge.

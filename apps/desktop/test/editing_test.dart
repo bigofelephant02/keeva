@@ -30,6 +30,7 @@ class SyntheticCore {
   Completer<Object?>? recoveryPreparationCompletion;
   int opens = 0, saves = 0, discards = 0, reloads = 0;
   int reloadExpectedDiscards = 1;
+  int abandonedUnlocks = 0, revokedUnlocks = 0;
   bool conflictSave = false, denyDiscardInspection = false, failDiscard = false;
   final List<Map<String, String>> recents = [];
   String? recentID;
@@ -331,6 +332,29 @@ class SyntheticCore {
             'readOnlyNotice':
                 '当前以只读方式打开，暂时无法检查此前未保存的修改。请检查本机存储空间与权限，然后重新打开以恢复编辑。',
         };
+      case 'testUnlockSelection':
+        return {'selection': expectedSource};
+      case 'prepareUnlock':
+        expectSync(args['selection'], expectedSource);
+        return {
+          'host': 2,
+          'source': 1,
+          'selection': expectedSource,
+          'requestEditable': !metadataUnavailable,
+          'ticket': 'synthetic-unlock-ticket',
+        };
+      case 'activateUnlocked':
+        expectSync(args['selection'], expectedSource);
+        expectSync(args['ticket'], 'synthetic-unlock-ticket');
+        return true;
+      case 'revokeUnlocked':
+        revokedUnlocks++;
+        return true;
+      case 'abandonUnlock':
+        abandonedUnlocks++;
+        return null;
+      case 'restoreUnlock':
+        return handle(MethodCall('unlock', call.arguments));
       case 'unlock':
         unlocks++;
         unlockArguments = args;

@@ -27,6 +27,7 @@ mod password;
 mod typed_generator;
 mod typed_history_reads;
 mod typed_totp;
+mod typed_unlock;
 mod typed_website;
 mod typed_write_state;
 

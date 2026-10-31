@@ -1299,6 +1299,26 @@ impl CoreHost {
         Ok(())
     }
 
+    /// Close exactly this token under one lifecycle lock. A delayed cleanup
+    /// cannot close a locked/replaced epoch or another newly created session.
+    pub fn close_token(&self, token: SessionToken) -> Result<(), CoreError> {
+        let mut state = self.state()?;
+        let current = state
+            .sessions
+            .get(&token.handle)
+            .ok_or(CoreError::InvalidHandle)?;
+        if current.epoch != token.epoch {
+            return Err(CoreError::StaleEpoch);
+        }
+        state
+            .sessions
+            .remove(&token.handle)
+            .ok_or(CoreError::InvalidHandle)?;
+        #[cfg(any(test, feature = "dev-fixtures", feature = "local-write"))]
+        state.saves.invalidate_session(token.handle);
+        state.changed()?;
+        Ok(())
+    }
     pub fn close(&self, handle: u64) -> Result<(), CoreError> {
         let mut state = self.state()?;
         state

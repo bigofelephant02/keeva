@@ -25,6 +25,16 @@ void main() {
                 'recovery': 0,
                 'read_only': true,
               };
+            case 'prepareUnlock':
+              return {
+                'host': 2,
+                'source': 1,
+                'selection': (call.arguments as Map)['selection'],
+                'requestEditable': true,
+                'ticket': 'synthetic-unlock-ticket',
+              };
+            case 'activateUnlocked':
+              return true;
             case 'unlock':
               expect(
                 (call.arguments as Map)['password'] == 'synthetic-only',
@@ -86,6 +96,16 @@ void main() {
                 'recovery': 0,
                 'read_only': true,
               };
+            case 'prepareUnlock':
+              return {
+                'host': 2,
+                'source': 1,
+                'selection': (call.arguments as Map)['selection'],
+                'requestEditable': true,
+                'ticket': 'synthetic-unlock-ticket',
+              };
+            case 'activateUnlocked':
+              return true;
             case 'unlock':
               return {
                 'host': 2,

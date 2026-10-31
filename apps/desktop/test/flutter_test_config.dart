@@ -8,6 +8,45 @@ import 'package:keeplune/src/rust/frb_generated.dart';
 
 /// Synthetic typed transport for Widget tests only; never bundled with the app.
 class SyntheticRustApi implements RustLibApi {
+  @override
+  Future<frb.BridgeVaultUnlock> crateApiUnlockVault({
+    required BigInt hostHandle,
+    required BigInt sourceHandle,
+    required String password,
+    required bool requestEditable,
+  }) async {
+    final scope = await coreChannel.invokeMapMethod<String, dynamic>(
+      'testUnlockSelection',
+    );
+    final raw = await coreChannel.invokeMapMethod<String, dynamic>('unlock', {
+      'selection': scope?['selection'] ?? 'synthetic',
+      'password': password,
+      'restore': false,
+    });
+    if (raw == null) throw frb.BridgeUnlockError.invalidDatabase;
+    return frb.BridgeVaultUnlock(
+      host: BigInt.from(raw['host'] as int),
+      source: sourceHandle,
+      sessionHandle: BigInt.from(raw['handle'] as int),
+      epoch: BigInt.from(raw['epoch'] as int),
+      editable: raw['editable'] as bool,
+      vaultName: raw['vaultName'] as String?,
+    );
+  }
+
+  @override
+  Future<void> crateApiAbandonVaultUnlock({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+  }) async {
+    await coreChannel.invokeMethod<void>('abandonUnlock', {
+      'host': hostHandle.toInt(),
+      'handle': sessionHandle.toInt(),
+      'epoch': epoch.toInt(),
+    });
+  }
+
   final safeSaveExpectedRevisions = <BigInt>[];
   @override
   Future<frb.BridgeBackupList> crateApiQueryBackupList({

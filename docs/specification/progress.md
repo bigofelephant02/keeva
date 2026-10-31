@@ -1,3 +1,9 @@
+## 2026-11-01：A-05ao普通解锁迁Rust
+
+- 普通解锁密码只进入FRB/Rust，Swift旧ordinary unlock分支与codec选择删除；平台只提供file-scope/ticket和epoch复核后的窗口接纳，恢复草稿仍独立旧路径。Rust共享HostRegistry/源代次，Zeroizing、仅Unsupported fallback，精确epoch close；接纳失败/迟到/首次状态读失败同步清Rust与匹配平台视图，不全host锁。
+- Rust5+5/Application77、严格Clippy/Foundation66、Flutter802通过；最终仅失败平台清理细化后13定向/analyze通过。Release52真实wrong→correct→lock→correct，最终53cold解锁/lock通过，合成cipher不变，无真实库或新凭据操作。证据与精确局限见typed-unlock-contract.md。
+- 固定30/37完成、7项仍开；A-05普通解锁切片已完成，恢复解锁/创建/草稿/另存/重开等继续迁移，不把平台桥接行数增加误称业务已清空。正式应用更新另记。
+
 ## 2026-11-01：安装已验收Release51
 
 - 正式46及隔离51均确认未运行后，以来源8e66720的Release51覆盖 `~/Applications/Keeplune.app`；严格签名、主二进制及App.framework逐一SHA相等，ABI13。更新安装清单；旧正式、隔离验证及源构建应用均注销并移入废纸篓，新正式重新注册。
