@@ -1,0 +1,67 @@
+Legacy environment variables detected:
+  FVM_HOME → Consider using FVM_CACHE_PATH
+
+Resolving dependencies...
+Downloading packages...
+  material_color_utilities 0.13.0 (0.13.1 available)
+  test_api 0.7.12 (0.7.15 available)
+  vector_math 2.4.3 (2.4.4 available)
+  web 1.1.1 (1.1.2 available)
+Got dependencies!
+4 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+00:00 +0: loading /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart
+00:00 +0: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: batch copy confirms persistence before reporting completion
+00:01 +1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: batch copy confirms persistence before reporting completion
+00:01 +2: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: batch copy confirms persistence before reporting completion
+00:02 +3: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: accepted structural undo retires a committed workspace receipt before later saves
+00:02 +4: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: accepted structural undo retires a committed workspace receipt before later saves
+00:02 +5: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: accepted structural undo retires a committed workspace receipt before later saves
+00:03 +6: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: accepted structural undo retires a committed workspace receipt before later saves
+══╡ EXCEPTION CAUGHT BY FLUTTER TEST FRAMEWORK ╞════════════════════════════════════════════════════
+The following TestFailure was thrown running a test:
+Expected: <3>
+  Actual: <2>
+
+When the exception was thrown, this was the stack:
+#4      main.<anonymous closure> (file:///Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart:112:7)
+<asynchronous suspension>
+#5      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)
+<asynchronous suspension>
+#6      TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1953:5)
+<asynchronous suspension>
+<asynchronous suspension>
+(elided one frame from package:stack_trace)
+
+This was caught by the test expectation on the following line:
+  file:///Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart line 112
+The test description was:
+  accepted structural undo retires a committed workspace receipt before later saves
+════════════════════════════════════════════════════════════════════════════════════════════════════
+00:03 +6 -1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: keeping failed batch does not claim saved or repeat copy
+00:03 +6 -1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: accepted structural undo retires a committed workspace receipt before later saves [E]
+  Test failed. See exception logs above.
+  The test description was: accepted structural undo retires a committed workspace receipt before later saves
+  
+00:03 +7 -1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: keeping failed batch does not claim saved or repeat copy
+00:03 +8 -1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: accepted workspace retries exact revision after a lost committed save acknowledgement
+00:04 +9 -1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: accepted workspace retries exact revision after a lost committed save acknowledgement
+00:04 +10 -1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: native command snapshot revokes unknown mutations but preserves emergency lock
+00:04 +11 -1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: move save failure freezes destination and retries without another move
+00:04 +12 -1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: move save failure freezes destination and retries without another move
+00:04 +13 -1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: accepted attachment retries exact revision after a lost committed save acknowledgement
+00:05 +14 -1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: recycle-bin menu preserves visible rename but disables it through registry qualification
+00:05 +15 -1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: attachment import save retry never reopens picker or adds history twice
+00:05 +16 -1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: unknown workspace acceptance preserves visible draft and blocks resubmission
+00:05 +17 -1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: clean save shares wide and compact availability; workspace blocks utility commands
+00:05 +18 -1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: attachment picker cancellation never saves
+00:05 +19 -1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: unknown attachment acceptance blocks further mutations until reopening
+00:06 +20 -1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: native help command is routed once and rejects a second modal dispatch
+00:06 +21 -1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: removal save retry does not remove again or create duplicate history
+00:06 +22 -1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: definite attachment rejection retains token and retries without another picker
+00:06 +23 -1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: lock while failed batch retry is visible closes the retry UI
+00:06 +24 -1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: lock closes both attachment page and nested save retry
+00:07 +25 -1: Some tests failed.
+
+Failing tests:
+  /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: accepted structural undo retires a committed workspace receipt before later saves

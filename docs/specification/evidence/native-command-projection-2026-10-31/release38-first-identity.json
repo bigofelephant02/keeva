@@ -1,0 +1,43 @@
+{
+  "build": "38",
+  "source_main_sha256": "8c8734198bd196290b56269c5cc77cf0e25cb07534514211fd33e7685d8536c0",
+  "helper_main_sha256": "74a6e0f6855ada4c8782b65e446bae26c5aaea1afd18a56a96f4aeafe7ac4057",
+  "framework_sha256": "2eee856e2df191e892e956acd0c6e4154c63ac00213d71984abeb4ea01c23461",
+  "helper_framework_identical": true,
+  "native_archive_sha256": "1d73104dc65d63bddb1f037c6e526231c268033eb20d3dde076592baa4e8b454",
+  "native_archive_unchanged_from_qualified_release36": true,
+  "signature_verified": true,
+  "development_fixture_markers_absent": true,
+  "candidate_sources_sha256": {
+    "apps/desktop/lib/main.dart": "4ba9804593adf77a1942500e0a8cf411b5c385918a381fe55da8f40bffd4025c",
+    "apps/desktop/lib/application/action_registry.dart": "be3081ccb9046ac29992bcd2720bade9c3b67a77adcf87cd20137acc92b1f8ba",
+    "apps/desktop/lib/settings_window.dart": "15e55ee5d2307c8c6817b8818b9f78f4eaa3ef76d0e18ce6504d178f1a8c01e3",
+    "apps/desktop/lib/preferences_dialog.dart": "34dff4352092cdd90e89d0ff52b090eee48979400f29c3e221021f12967e643a",
+    "apps/desktop/macos/Runner/CoreBridge.swift": "1d47de8eae92e328df7bc6ba149c3af5be40f957635fcd001ded4005d8e1b25d",
+    "apps/desktop/macos/Runner/MainFlutterWindow.swift": "1bbf034d6c9728d42fba6f39616b102af38ab39bb0ae59c453a14684f408410f",
+    "apps/desktop/macos/Runner/AppDelegate.swift": "e2f9281f3ef4124122cf7476af2f5f98af0aa891a4e327e723ac0794aef046a2",
+    "apps/desktop/macos/Runner/CommandAvailability.swift": "6c7cb351c6eb6bbbaca0e94b15dadb9a4b9e146f57a97d3acab803e45b1a354f",
+    "apps/desktop/macos/Runner/SettingsWindowHost.swift": "39d8416fbcd073541cada3f8337413d75eba5828fb14bb2fb26d437e01759eda",
+    "apps/desktop/macos/Runner/Base.lproj/MainMenu.xib": "e31bd13f10c96bbbf1ef87a23a14a1056a1a08fe60b07f24587513c0d484e0d0",
+    "apps/desktop/macos/Runner.xcodeproj/project.pbxproj": "977221f7151dbd77e5fd64eae3212ffd112f2564b997f63106aada0b395405a6",
+    "apps/desktop/pubspec.yaml": "2f523a955108f99a456b5361e6548c8b896b84411d97830afca70d15095f7268"
+  },
+  "readonly_fixture_sha256": "80d3e07582f24f2cce1a28b3d2538fcd71fbce253cf6cd91721ebf4f434150aa",
+  "archive": {
+    "product": "Keeplune",
+    "version": "0.1.0",
+    "build": "38",
+    "bundle_identifier": "dev.keeplune.desktop",
+    "archive": "target/release-artifacts/Keeplune-0.1.0-38.zip",
+    "archive_bytes": 15376521,
+    "sha256": "4197ef1bfecbb22f0718d3d996cd7a32838c0f0ea137f7b4df1d04f63585ca92",
+    "signature_verified": true,
+    "signing": "ad-hoc",
+    "sandbox": true,
+    "created_utc": "2026-10-31T12:25:52Z"
+  },
+  "gui_verified": false,
+  "installed": false,
+  "superseded_for_clean_save_qualification": true,
+  "first_gui_routes_verified": true
+}

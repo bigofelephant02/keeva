@@ -54,11 +54,13 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
           self.publishSnapshot()
         } catch { result(FlutterError(code: "preferences_io", message: nil, details: nil)) }
       case "vaultAction":
-        guard !self.changingBackupLocation, main.canSearch, main.canUseCommands, let action = call.arguments as? String,
+        guard !self.changingBackupLocation, let action = call.arguments as? String,
               ["manualBackup", "browseBackups"].contains(action) else { result(false); return }
+        let command = action == "manualBackup" ? "manualBackupRequested" : "backupListRequested"
+        guard main.commandIsEnabled(command) else { result(false); return }
         self.window.orderOut(nil)
         main.makeKeyAndOrderFront(nil)
-        main.requestAction(action == "manualBackup" ? "manualBackupRequested" : "backupListRequested")
+        main.requestAction(command)
         result(true)
       case "chooseBackupLocation": self.chooseBackupLocation(main, result: result)
       case "useDefaultBackupLocation":
@@ -142,7 +144,9 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
     var location = NativeBackupDirectory.locationSnapshot().transport
     location["canChange"] = main.canUseCommands && !changingBackupLocation
     return ["preferences": main.currentPreferences.transport,
-      "canUseVaultActions": main.canSearch && main.canUseCommands && !changingBackupLocation,
+      "canUseVaultActions": (main.commandIsEnabled("manualBackupRequested") || main.commandIsEnabled("backupListRequested")) && !changingBackupLocation,
+      "canManualBackup": main.commandIsEnabled("manualBackupRequested") && !changingBackupLocation,
+      "canBrowseBackups": main.commandIsEnabled("backupListRequested") && !changingBackupLocation,
       "quickUnlockAvailable": quickUnlockAvailable, "accent": accent, "backupLocation": location]
   }
 

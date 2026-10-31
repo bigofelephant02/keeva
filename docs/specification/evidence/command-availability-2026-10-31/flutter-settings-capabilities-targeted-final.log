@@ -1,0 +1,54 @@
+Legacy environment variables detected:
+  FVM_HOME → Consider using FVM_CACHE_PATH
+
+Resolving dependencies...
+Downloading packages...
+  material_color_utilities 0.13.0 (0.13.1 available)
+  test_api 0.7.12 (0.7.15 available)
+  vector_math 2.4.3 (2.4.4 available)
+  web 1.1.1 (1.1.2 available)
+Got dependencies!
+4 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+00:00 +0: loading /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/settings_window_test.dart
+00:00 +0: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/settings_window_test.dart: separate backup command capabilities never fall back to combined legacy flag
+00:00 +1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/settings_window_test.dart: separate backup command capabilities never fall back to combined legacy flag
+00:01 +2: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/settings_window_test.dart: separate backup command capabilities never fall back to combined legacy flag
+00:01 +3: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: locked authentication does not advertise lock
+00:01 +4: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: locked authentication does not advertise lock
+00:01 +5: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: locked authentication does not advertise lock
+00:01 +6: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: locked authentication does not advertise lock
+00:01 +7: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: locked authentication does not advertise lock
+00:02 +8: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: locked authentication does not advertise lock
+00:02 +9: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: locked authentication does not advertise lock
+00:02 +10: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: locked authentication does not advertise lock
+00:02 +11: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: locked authentication does not advertise lock
+00:02 +12: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: locked authentication does not advertise lock
+00:02 +13: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: locked authentication does not advertise lock
+00:02 +14: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/settings_window_test.dart: state pushes update theme, preferences and locked action availability
+00:02 +15: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/backup_location_settings_test.dart: pending directory selection disables all preference and backup actions
+00:02 +16: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: native command snapshot revokes unknown mutations but preserves emergency lock
+00:02 +17: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: native command snapshot revokes unknown mutations but preserves emergency lock
+00:03 +18: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: native command snapshot revokes unknown mutations but preserves emergency lock
+00:03 +19: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: native command snapshot revokes unknown mutations but preserves emergency lock
+00:03 +20: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: native command snapshot revokes unknown mutations but preserves emergency lock
+00:03 +21: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: native command snapshot revokes unknown mutations but preserves emergency lock
+00:03 +22: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: native command snapshot revokes unknown mutations but preserves emergency lock
+00:03 +23: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: native command snapshot revokes unknown mutations but preserves emergency lock
+00:03 +24: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: native command snapshot revokes unknown mutations but preserves emergency lock
+00:03 +25: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: native command snapshot revokes unknown mutations but preserves emergency lock
+00:03 +26: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: native command snapshot revokes unknown mutations but preserves emergency lock
+00:03 +27: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: native command snapshot revokes unknown mutations but preserves emergency lock
+00:03 +28: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: native command snapshot revokes unknown mutations but preserves emergency lock
+00:03 +29: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: native command snapshot revokes unknown mutations but preserves emergency lock
+00:03 +30: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/settings_window_test.dart: minimum window and double-size text remain scrollable in dark appearance
+00:03 +31: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/settings_window_test.dart: minimum window and double-size text remain scrollable in dark appearance
+00:03 +32: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: readonly snapshot disables writes; native find navigates narrow inspector back to list
+00:04 +33: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: readonly snapshot disables writes; native find navigates narrow inspector back to list
+00:04 +34: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: readonly snapshot disables writes; native find navigates narrow inspector back to list
+00:04 +35: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/backup_location_settings_test.dart: cancel refresh does not overwrite preferences and newer push wins capabilities
+00:04 +36: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: recycle-bin menu preserves visible rename but disables it through registry qualification
+00:04 +37: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: recycle-bin menu preserves visible rename but disables it through registry qualification
+00:04 +38: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: clean save shares wide and compact availability; workspace blocks utility commands
+00:05 +39: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: native help command is routed once and rejects a second modal dispatch
+00:05 +40: All tests passed!

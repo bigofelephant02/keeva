@@ -23,16 +23,16 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
     // application. A lazily created engine misses that initial activation.
     if let vaultWindow { settingsHost = SettingsWindowHost(vaultWindow: vaultWindow) }
   }
-  @objc func showPreferences(_ sender: Any?) {
+  @objc func showPreferences(_ sender: Any?) { vaultWindow?.requestAction("settingsRequested") }
+  func presentPreferences(_ sender: Any?) {
     if let settingsHost { settingsHost.show(sender); return }
     guard let vaultWindow, let host = SettingsWindowHost(vaultWindow: vaultWindow) else { NSSound.beep(); return }
     settingsHost = host
     host.show(sender)
   }
   @objc private func showHelp(_ sender: Any?) { vaultWindow?.requestAction("helpRequested") }
-  @objc private func findVault(_ sender: Any?) {
-    if vaultWindow?.focusNativeSearch() != true { vaultWindow?.requestAction("findRequested") }
-  }
+  @objc private func findVault(_ sender: Any?) { vaultWindow?.requestAction("findRequested") }
+  @objc private func toggleSidebar(_ sender: Any?) { vaultWindow?.requestAction("toggleSidebarRequested") }
   private func entryCommandWindow() -> MainFlutterWindow? {
     guard let window = NSApp.keyWindow as? MainFlutterWindow,
           NSApp.modalWindow == nil, window.attachedSheet == nil,
@@ -52,7 +52,7 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
   @objc private func manualBackup(_ sender: Any?) { vaultWindow?.requestAction("manualBackupRequested") }
   @objc private func saveAsVault(_ sender: Any?) { vaultWindow?.requestAction("saveAsRequested") }
   @objc private func saveVault(_ sender: Any?) { vaultWindow?.requestAction("saveRequested") }
-  @objc private func lockVault(_ sender: Any?) { vaultWindow?.lockVault() }
+  @objc private func lockVault(_ sender: Any?) { vaultWindow?.requestAction("lockRequested") }
   @objc private func closeVault(_ sender: Any?) { editingWindow?.performClose(sender) }
   private func editingSelector(_ action: Selector?) -> Selector? {
     if action == #selector(copySelection(_:)) { return NSSelectorFromString("copy:") }
@@ -114,7 +114,6 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
     if menuItem.action == #selector(closeVault(_:)) {
       return editingWindow?.styleMask.contains(.closable) == true
     }
-    if menuItem.action == #selector(showPreferences(_:)) { return vaultWindow != nil }
     if let selector = editingSelector(menuItem.action) {
       if let window = editingWindow as? MainFlutterWindow {
         if window.secureInputEditor != nil { return selector == NSSelectorFromString("selectAll:") }
@@ -129,20 +128,21 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
       let original = NSMenuItem(title: menuItem.title, action: selector, keyEquivalent: menuItem.keyEquivalent)
       return (target as? NSMenuItemValidation)?.validateMenuItem(original) ?? true
     }
-    if menuItem.action == #selector(lockVault(_:)) { return vaultWindow != nil }
-    if menuItem.action == #selector(saveVault(_:)) {
-      return vaultWindow?.canSaveWorkspace == true ||
-        (vaultWindow?.canUseCommands == true && vaultWindow?.hasDirtyEdits == true && vaultWindow?.canSaveAs == true)
-    }
-    guard vaultWindow?.canUseCommands == true else { return false }
-    if menuItem.action == #selector(findVault(_:)) { return vaultWindow?.canSearch == true }
-    if menuItem.action == #selector(showVaultSettings(_:)) { return vaultWindow?.canSearch == true }
-    if menuItem.action == #selector(newEntry(_:)) { return vaultWindow?.canCreateEntry == true }
-    if menuItem.action == #selector(manualBackup(_:)) || menuItem.action == #selector(browseVaultBackups(_:)) {
-      return vaultWindow?.canSearch == true && vaultWindow?.canUseCommands == true
-    }
-    if menuItem.action == #selector(saveAsVault(_:)) { return vaultWindow?.canSaveAs == true }
-    return vaultWindow != nil
+    let messages: [Selector: String] = [
+      #selector(showHelp(_:)): "helpRequested", #selector(showPreferences(_:)): "settingsRequested",
+      #selector(findVault(_:)): "findRequested", #selector(toggleSidebar(_:)): "toggleSidebarRequested",
+      #selector(newVault(_:)): "newRequested", #selector(newEntry(_:)): "newEntryRequested",
+      #selector(recoverDrafts(_:)): "recoveryRequested", #selector(openRecentVault(_:)): "openRecentRequested",
+      #selector(openVault(_:)): "openRequested", #selector(browseVaultBackups(_:)): "backupListRequested",
+      #selector(showVaultSettings(_:)): "vaultSettingsRequested", #selector(manualBackup(_:)): "manualBackupRequested",
+      #selector(saveAsVault(_:)): "saveAsRequested", #selector(saveVault(_:)): "saveRequested",
+      #selector(lockVault(_:)): "lockRequested"
+    ]
+    guard let selector = menuItem.action, let name = messages[selector],
+          NSApp.modalWindow == nil, let window = vaultWindow else { return false }
+    let global: Set<String> = ["settingsRequested", "helpRequested", "openRequested", "newRequested", "openRecentRequested", "recoveryRequested"]
+    guard global.contains(name) || (editingWindow === window && window.attachedSheet == nil) else { return false }
+    return window.commandIsEnabled(name)
   }
 
   override func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {

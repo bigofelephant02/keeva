@@ -69,14 +69,10 @@ class MainFlutterWindow: NSWindow, NSToolbarDelegate, NSToolbarItemValidation {
   func entryMenuEnabled(recycle: Bool) -> Bool { core?.entryMenuEnabled(recycle: recycle) ?? false }
   func requestEntryCommand(recycle: Bool) { core?.requestEntryCommand(recycle: recycle) }
   func requestAction(_ name: String) { core?.requestAction(name) }
-  func focusNativeSearch() -> Bool {
-    guard canUseCommands, canSearch else { return false }
-    return searchInputs?.focusSearch(in: self) ?? false
-  }
-  func lockVault() { core?.lockNow() }
+  func commandIsEnabled(_ name: String) -> Bool { core?.commandIsEnabled(name) ?? false }
   @objc private func toggleSidebar(_ sender: Any?) { requestAction("toggleSidebarRequested") }
   @objc private func newEntry(_ sender: Any?) { requestAction("newEntryRequested") }
-  @objc private func lockFromToolbar(_ sender: Any?) { lockVault() }
+  @objc private func lockFromToolbar(_ sender: Any?) { requestAction("lockRequested") }
   func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
     [.toggleSidebar, VaultToolbarItem.sidebar, .flexibleSpace,
      VaultToolbarItem.entry, VaultToolbarItem.lock]
@@ -107,24 +103,25 @@ class MainFlutterWindow: NSWindow, NSToolbarDelegate, NSToolbarItemValidation {
     return item
   }
   func validateToolbarItem(_ item: NSToolbarItem) -> Bool {
-    guard canUseCommands else { return false }
+    guard NSApp.modalWindow == nil, attachedSheet == nil else { return false }
     switch item.itemIdentifier {
-    case VaultToolbarItem.sidebar, VaultToolbarItem.lock: return canSearch
-    case VaultToolbarItem.entry: return canCreateEntry
+    case VaultToolbarItem.sidebar: return commandIsEnabled("toggleSidebarRequested")
+    case VaultToolbarItem.lock: return commandIsEnabled("lockRequested")
+    case VaultToolbarItem.entry: return commandIsEnabled("newEntryRequested")
     default: return false
     }
   }
   override func performKeyEquivalent(with event: NSEvent) -> Bool {
-    // Flutter's revealed text editor can consume the menu equivalent before
-    // the application menu sees it. Lock must also work inside that editor.
+    // Keep reserved app shortcuts on the Registry path even in revealed text
+    // editors. OS lock notifications still synchronously revoke in CoreBridge.
     let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
       .subtracting([.capsLock, .numericPad, .function])
-    if event.type == .keyDown, modifiers == .command,
-       event.charactersIgnoringModifiers?.lowercased() == "f", focusNativeSearch() { return true }
-    if event.type == .keyDown, modifiers == .command,
-       event.charactersIgnoringModifiers?.lowercased() == "l" {
-      lockVault()
-      return true
+    if event.type == .keyDown, modifiers == .command {
+      switch event.charactersIgnoringModifiers?.lowercased() {
+      case "f": requestAction("findRequested"); return true
+      case "l": requestAction("lockRequested"); return true
+      default: break
+      }
     }
     return super.performKeyEquivalent(with: event)
   }

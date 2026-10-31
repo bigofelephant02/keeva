@@ -135,6 +135,8 @@ class PreferencesForm extends StatelessWidget {
     required this.onChanged,
     this.quickUnlockAvailable,
     this.canUseVaultActions = false,
+    this.canManualBackup = false,
+    this.canBrowseBackups = false,
     this.onManualBackup,
     this.onBrowseBackups,
     this.backupLocation,
@@ -144,7 +146,7 @@ class PreferencesForm extends StatelessWidget {
   final BackupLocationSnapshot? backupLocation;
   final VoidCallback? onChooseBackupLocation, onUseDefaultBackupLocation;
   final AppPreferences value;
-  final bool enabled, canUseVaultActions;
+  final bool enabled, canUseVaultActions, canManualBackup, canBrowseBackups;
   final bool? quickUnlockAvailable;
   final ValueChanged<AppPreferences> onChanged;
   final VoidCallback? onManualBackup, onBrowseBackups;
@@ -338,17 +340,13 @@ class PreferencesForm extends StatelessWidget {
             if (onManualBackup != null)
               TextButton(
                 key: const Key('settings-manual-backup'),
-                onPressed: enabled && canUseVaultActions
-                    ? onManualBackup
-                    : null,
+                onPressed: enabled && canManualBackup ? onManualBackup : null,
                 child: const Text('手动备份…'),
               ),
             if (onBrowseBackups != null)
               TextButton(
                 key: const Key('settings-browse-backups'),
-                onPressed: enabled && canUseVaultActions
-                    ? onBrowseBackups
-                    : null,
+                onPressed: enabled && canBrowseBackups ? onBrowseBackups : null,
                 child: const Text('浏览备份…'),
               ),
           ],

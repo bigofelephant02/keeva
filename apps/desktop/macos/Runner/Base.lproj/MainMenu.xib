@@ -202,6 +202,11 @@
                     <modifierMask key="keyEquivalentModifierMask" />
                     <menu key="submenu" title="显示" id="HyV-fh-RgO">
                         <items>
+                            <menuItem title="切换侧边栏" id="KFA-AV-001">
+                                <connections>
+                                    <action selector="toggleSidebar:" target="Voe-Tx-rLC" id="KFA-AV-002" />
+                                </connections>
+                            </menuItem>
                             <menuItem title="进入全屏模式" keyEquivalent="f" id="4J7-dP-txa">
                                 <modifierMask key="keyEquivalentModifierMask" control="YES" command="YES" />
                                 <connections>

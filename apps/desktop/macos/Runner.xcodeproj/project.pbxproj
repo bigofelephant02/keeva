@@ -44,6 +44,7 @@
 		AD000000000000000000000E /* NativeSecureInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC000000000000000000000E /* NativeSecureInput.swift */; };
 		AD000000000000000000000F /* SecureInputLifecycle.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC000000000000000000000F /* SecureInputLifecycle.swift */; };
 		7F0A10C6250F47BAA2880020 /* SettingsWindowHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6141F62EBF0D423F8FB8840D /* SettingsWindowHost.swift */; };
+		A0B707380000000000000001 /* CommandAvailability.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0B707380000000000000002 /* CommandAvailability.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -104,6 +105,7 @@
 		AC000000000000000000000E /* NativeSecureInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NativeSecureInput.swift; path = "Runner/NativeSecureInput.swift"; sourceTree = SOURCE_ROOT; };
 		AC000000000000000000000F /* SecureInputLifecycle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SecureInputLifecycle.swift; path = "../../../native/apple/SecureInputLifecycle.swift"; sourceTree = SOURCE_ROOT; };
 		6141F62EBF0D423F8FB8840D /* SettingsWindowHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SettingsWindowHost.swift; path = "Runner/SettingsWindowHost.swift"; sourceTree = SOURCE_ROOT; };
+		A0B707380000000000000002 /* CommandAvailability.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommandAvailability.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -177,6 +179,7 @@
 				33CC11122044BFA00003C045 /* MainFlutterWindow.swift */,
 				6141F62EBF0D423F8FB8840D /* SettingsWindowHost.swift */,
 				A0B706010000000000000002 /* WindowGeometry.swift */,
+				A0B707380000000000000002 /* CommandAvailability.swift */,
 				33E51913231747F40026EE4D /* DebugProfile.entitlements */,
 				33E51914231749380026EE4D /* Release.entitlements */,
 				33CC11242044D66E0003C045 /* Resources */,
@@ -327,6 +330,7 @@
 			files = (
 				33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */,
 				A0B706010000000000000001 /* WindowGeometry.swift in Sources */,
+				A0B707380000000000000001 /* CommandAvailability.swift in Sources */,
 				33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */,
 				AD0000000000000000000003 /* WriteDirectoryAccess.swift in Sources */,
 				AD0000000000000000000004 /* RecoveryWorkspace.swift in Sources */,

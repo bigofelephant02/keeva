@@ -543,6 +543,91 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     _ => null,
   };
 
+  static const nativeCommands = <String, AppCommand>{
+    'helpRequested': AppCommand.help,
+    'recoveryRequested': AppCommand.recoveries,
+    'undoRequested': AppCommand.undo,
+    'redoRequested': AppCommand.redo,
+    'findRequested': AppCommand.find,
+    'newEntryRequested': AppCommand.newEntry,
+    'saveRequested': AppCommand.save,
+    'openRequested': AppCommand.open,
+    'openRecentRequested': AppCommand.openRecent,
+    'newRequested': AppCommand.newVault,
+    'saveAsRequested': AppCommand.saveAs,
+    'settingsRequested': AppCommand.settings,
+    'vaultSettingsRequested': AppCommand.vaultSettings,
+    'toggleSidebarRequested': AppCommand.toggleSidebar,
+    'authorizeEditingRequested': AppCommand.authorizeEditing,
+    'lockRequested': AppCommand.lock,
+    'manualBackupRequested': AppCommand.manualBackup,
+    'backupListRequested': AppCommand.backupList,
+  };
+
+  bool entryMenuEnabled(String action) {
+    final command = entryMenuCommand(action);
+    return command != null && commands.isEnabled(command);
+  }
+
+  AppCommand? compactMenuCommand(String action) => switch (action) {
+    'preferences' => AppCommand.settings,
+    'new-vault' => AppCommand.newVault,
+    'open' => AppCommand.open,
+    'save' => AppCommand.save,
+    'authorize' => AppCommand.authorizeEditing,
+    'save-as' => AppCommand.saveAs,
+    'vault-settings' => AppCommand.vaultSettings,
+    'lock' => AppCommand.lock,
+    _ => null,
+  };
+  bool compactMenuEnabled(String action) {
+    final command = compactMenuCommand(action);
+    return command != null && commands.isEnabled(command);
+  }
+
+  GroupOperation? groupOperationForAction(String action) => switch (action) {
+    'move' => GroupOperation.move,
+    'trash_group' => GroupOperation.trash,
+    'restore_group' => GroupOperation.restore,
+    'delete_group' => GroupOperation.delete,
+    'empty_recycle_bin' => GroupOperation.emptyRecycleBin,
+    _ => null,
+  };
+  bool groupMenuEnabled(String action, Map<String, dynamic> group) {
+    if (action == 'new-child')
+      return commands.isArgumentEnabled(
+        groupEditorCommand,
+        GroupEditorRequest(parent: group['id'] as String),
+      );
+    if (action == 'rename')
+      return commands.isArgumentEnabled(
+        groupEditorCommand,
+        GroupEditorRequest(id: group['id'] as String),
+      );
+    final operation = groupOperationForAction(action);
+    return operation != null &&
+        commands.isArgumentEnabled(
+          groupOperationCommand,
+          GroupOperationRequest(group['id'] as String, operation),
+        );
+  }
+
+  List<String> visibleGroupMenuActions(Map<String, dynamic> group) => [
+    if (group['recycle_bin'] != true && group['recycled'] != true) 'new-child',
+    'rename',
+    if (group['parent'] != null && group['recycle_bin'] != true) 'move',
+    if (group['recycle_bin'] == true)
+      'empty_recycle_bin'
+    else if (group['parent'] != null && group['recycled'] == true) ...[
+      'restore_group',
+      'delete_group',
+    ] else if (group['parent'] != null)
+      'trash_group',
+  ];
+  bool groupMenuAvailable(Map<String, dynamic> group) =>
+      visibleGroupMenuActions(group)
+          .any((action) => groupMenuEnabled(action, group));
+
   BridgeStructuralHistory? structuralHistory;
   Map<String, dynamic>? structuralHistorySession;
   StructuralUndoSaveCoordinator? pendingStructuralUndo;
@@ -861,196 +946,232 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   late final ActionRegistry commands =
-      ActionRegistry({
-          AppCommand.undoDraft: CommandBinding(
-            enabled: () =>
-                workspaceOpen &&
-                !workspaceSaving &&
-                !workspaceStaged &&
-                !workspaceSubmissionBlocked &&
-                ref.read(draftHistoryProvider).canUndo,
-            execute: undoWorkspace,
-          ),
-          AppCommand.redoDraft: CommandBinding(
-            enabled: () =>
-                workspaceOpen &&
-                !workspaceSaving &&
-                !workspaceStaged &&
-                !workspaceSubmissionBlocked &&
-                ref.read(draftHistoryProvider).canRedo,
-            execute: redoWorkspace,
-          ),
-          AppCommand.undo: CommandBinding(
-            enabled: () => undoEnabled(false),
-            execute: () => dispatchUndoRedo(false),
-          ),
-          AppCommand.redo: CommandBinding(
-            enabled: () => undoEnabled(true),
-            execute: () => dispatchUndoRedo(true),
-          ),
-          AppCommand.entryEditSelection: CommandBinding(
-            enabled: () => canActivateEntrySelection,
-            execute: () => commands.invoke(AppCommand.editEntry),
-          ),
-          AppCommand.recycleSelection: CommandBinding(
-            enabled: () => canRecycleEntrySelection,
-            execute: () => batchSelecting
-                ? batchRecycle('trash_entry', trashOnly: true)
-                : changeRecycle('trash_entry', trashOnly: true),
-          ),
-          AppCommand.editEntry: CommandBinding(
-            enabled: () => canEditEntry && !selectedRecycled,
-            execute: openEntryWorkspace,
-          ),
-          AppCommand.favoriteEntry: CommandBinding(
-            enabled: () => canActOnEntry,
-            execute: () => toggleFavorite(selected!),
-          ),
-          AppCommand.moveEntry: CommandBinding(
-            enabled: () => canEditEntry && !selectedRecycled,
-            execute: () => moveItem(),
-          ),
-          AppCommand.trashEntry: CommandBinding(
-            enabled: () => canEditEntry && !selectedRecycled,
-            execute: () => changeRecycle('trash_entry'),
-          ),
-          AppCommand.restoreEntry: CommandBinding(
-            enabled: () => canEditEntry && selectedRecycled,
-            execute: () => changeRecycle('restore_entry'),
-          ),
-          AppCommand.deleteEntry: CommandBinding(
-            enabled: () => canEditEntry && selectedRecycled,
-            execute: () => changeRecycle('delete_entry'),
-          ),
-          AppCommand.attachments: CommandBinding(
-            enabled: () => canActOnEntry,
-            execute: showAttachments,
-          ),
-          AppCommand.history: CommandBinding(
-            enabled: () => canActOnEntry,
-            execute: showHistory,
-          ),
-          AppCommand.batchMove: CommandBinding(
-            enabled: () => canMutateBatch && !recycledGroup,
-            execute: batchMove,
-          ),
-          AppCommand.batchCopy: CommandBinding(
-            enabled: () => canMutateBatch && !recycledGroup,
-            execute: batchCopy,
-          ),
-          AppCommand.batchTags: CommandBinding(
-            enabled: () => canMutateBatch,
-            execute: batchAddTags,
-          ),
-          AppCommand.batchFavorite: CommandBinding(
-            enabled: () => canActOnBatch && !recycledGroup,
-            execute: () => setBatchFavorites(true),
-          ),
-          AppCommand.batchUnfavorite: CommandBinding(
-            enabled: () => canActOnBatch && !recycledGroup,
-            execute: () => setBatchFavorites(false),
-          ),
-          AppCommand.batchTrash: CommandBinding(
-            enabled: () => canMutateBatch && !recycledGroup,
-            execute: () => batchRecycle('trash_entry'),
-          ),
-          AppCommand.batchRestore: CommandBinding(
-            enabled: () => canMutateBatch && recycledGroup,
-            execute: () => batchRecycle('restore_entry'),
-          ),
-          AppCommand.open: CommandBinding(
-            enabled: () => mounted && !busy && !leaving,
-            execute: () => open(),
-          ),
-          AppCommand.openRecent: CommandBinding(
-            enabled: () => mounted && !busy && !editing && !leaving,
-            execute: chooseRecentVault,
-          ),
-          AppCommand.newVault: CommandBinding(
-            enabled: () =>
-                mounted && !busy && !editing && !leaving && !creatingVault,
-            execute: newVault,
-          ),
-          AppCommand.saveAs: CommandBinding(
-            enabled: () =>
-                !mutationBlocked &&
-                mounted &&
-                token?['editable'] == true &&
-                !busy &&
-                !editing &&
-                !leaving,
-            execute: () => saveAs(),
-          ),
-          AppCommand.backupList: CommandBinding(
-            enabled: () => mounted && !busy && !editing && !leaving,
-            execute: showBackupList,
-          ),
-          AppCommand.manualBackup: CommandBinding(
-            enabled: () =>
-                mounted && token != null && !busy && !editing && !leaving,
-            execute: manualBackup,
-          ),
-          AppCommand.settings: CommandBinding(
-            enabled: () =>
-                mounted &&
-                (defaultTargetPlatform == TargetPlatform.macOS ||
-                    (!busy && !editing && !leaving)),
-            execute: showPreferences,
-          ),
-          AppCommand.vaultSettings: CommandBinding(
-            enabled: () =>
-                !mutationBlocked &&
-                mounted &&
-                token != null &&
-                !busy &&
-                !editing &&
-                !leaving,
-            execute: showVaultSettings,
-          ),
-          AppCommand.lock: CommandBinding(
-            enabled: () => mounted,
-            execute: lock,
-          ),
-          AppCommand.toggleSidebar: CommandBinding(
-            enabled: () =>
-                mounted && token != null && !busy && !editing && !leaving,
-            execute: toggleSidebar,
-          ),
-          AppCommand.find: CommandBinding(
-            enabled: () =>
-                mounted && token != null && !busy && !editing && !leaving,
-            execute: focusSearch,
-          ),
-          AppCommand.newEntry: CommandBinding(
-            enabled: () =>
-                !mutationBlocked &&
-                mounted &&
-                token?['editable'] == true &&
-                !busy &&
-                !editing &&
-                !leaving &&
-                !recycledGroup,
-            execute: openCreateWorkspace,
-          ),
-          AppCommand.save: CommandBinding(
-            enabled: () =>
-                !mutationBlocked &&
-                mounted &&
-                token != null &&
-                !busy &&
-                !leaving &&
-                (workspaceOpen
-                    ? !workspaceSaving && !workspaceLoading
-                    : !editing),
-            execute: () async {
-              if (workspaceOpen) {
-                await saveEntryWorkspace();
-              } else {
-                await save();
-              }
-            },
-          ),
-        })
+      ActionRegistry(
+          {
+            AppCommand.undoDraft: CommandBinding(
+              enabled: () =>
+                  workspaceOpen &&
+                  !workspaceSaving &&
+                  !workspaceStaged &&
+                  !workspaceSubmissionBlocked &&
+                  ref.read(draftHistoryProvider).canUndo,
+              execute: undoWorkspace,
+            ),
+            AppCommand.redoDraft: CommandBinding(
+              enabled: () =>
+                  workspaceOpen &&
+                  !workspaceSaving &&
+                  !workspaceStaged &&
+                  !workspaceSubmissionBlocked &&
+                  ref.read(draftHistoryProvider).canRedo,
+              execute: redoWorkspace,
+            ),
+            AppCommand.undo: CommandBinding(
+              enabled: () => undoEnabled(false),
+              execute: () => dispatchUndoRedo(false),
+            ),
+            AppCommand.redo: CommandBinding(
+              enabled: () => undoEnabled(true),
+              execute: () => dispatchUndoRedo(true),
+            ),
+            AppCommand.entryEditSelection: CommandBinding(
+              enabled: () => canActivateEntrySelection,
+              execute: () => commands.invoke(AppCommand.editEntry),
+            ),
+            AppCommand.recycleSelection: CommandBinding(
+              enabled: () => canRecycleEntrySelection,
+              execute: () => batchSelecting
+                  ? batchRecycle('trash_entry', trashOnly: true)
+                  : changeRecycle('trash_entry', trashOnly: true),
+            ),
+            AppCommand.editEntry: CommandBinding(
+              enabled: () => canEditEntry && !selectedRecycled,
+              execute: openEntryWorkspace,
+            ),
+            AppCommand.favoriteEntry: CommandBinding(
+              enabled: () => canActOnEntry,
+              execute: () => toggleFavorite(selected!),
+            ),
+            AppCommand.moveEntry: CommandBinding(
+              enabled: () => canEditEntry && !selectedRecycled,
+              execute: () => moveItem(),
+            ),
+            AppCommand.trashEntry: CommandBinding(
+              enabled: () => canEditEntry && !selectedRecycled,
+              execute: () => changeRecycle('trash_entry'),
+            ),
+            AppCommand.restoreEntry: CommandBinding(
+              enabled: () => canEditEntry && selectedRecycled,
+              execute: () => changeRecycle('restore_entry'),
+            ),
+            AppCommand.deleteEntry: CommandBinding(
+              enabled: () => canEditEntry && selectedRecycled,
+              execute: () => changeRecycle('delete_entry'),
+            ),
+            AppCommand.attachments: CommandBinding(
+              enabled: () => canActOnEntry,
+              execute: showAttachments,
+            ),
+            AppCommand.history: CommandBinding(
+              enabled: () => canActOnEntry,
+              execute: showHistory,
+            ),
+            AppCommand.batchMove: CommandBinding(
+              enabled: () => canMutateBatch && !recycledGroup,
+              execute: batchMove,
+            ),
+            AppCommand.batchCopy: CommandBinding(
+              enabled: () => canMutateBatch && !recycledGroup,
+              execute: batchCopy,
+            ),
+            AppCommand.batchTags: CommandBinding(
+              enabled: () => canMutateBatch,
+              execute: batchAddTags,
+            ),
+            AppCommand.batchFavorite: CommandBinding(
+              enabled: () => canActOnBatch && !recycledGroup,
+              execute: () => setBatchFavorites(true),
+            ),
+            AppCommand.batchUnfavorite: CommandBinding(
+              enabled: () => canActOnBatch && !recycledGroup,
+              execute: () => setBatchFavorites(false),
+            ),
+            AppCommand.batchTrash: CommandBinding(
+              enabled: () => canMutateBatch && !recycledGroup,
+              execute: () => batchRecycle('trash_entry'),
+            ),
+            AppCommand.batchRestore: CommandBinding(
+              enabled: () => canMutateBatch && recycledGroup,
+              execute: () => batchRecycle('restore_entry'),
+            ),
+            AppCommand.open: CommandBinding(
+              enabled: () => mounted && !busy && !leaving,
+              execute: () => open(),
+            ),
+            AppCommand.openRecent: CommandBinding(
+              enabled: () => mounted && !busy && !editing && !leaving,
+              execute: chooseRecentVault,
+            ),
+            AppCommand.newVault: CommandBinding(
+              enabled: () =>
+                  mounted && !busy && !editing && !leaving && !creatingVault,
+              execute: newVault,
+            ),
+            AppCommand.saveAs: CommandBinding(
+              enabled: () =>
+                  !mutationBlocked &&
+                  mounted &&
+                  token?['editable'] == true &&
+                  !busy &&
+                  !editing &&
+                  !leaving,
+              execute: () => saveAs(),
+            ),
+            AppCommand.backupList: CommandBinding(
+              enabled: () => mounted && !busy && !editing && !leaving,
+              execute: showBackupList,
+            ),
+            AppCommand.manualBackup: CommandBinding(
+              enabled: () =>
+                  mounted && token != null && !busy && !editing && !leaving,
+              execute: manualBackup,
+            ),
+            AppCommand.help: CommandBinding(
+              enabled: () => mounted && !busy && !editing && !leaving,
+              execute: showHelp,
+            ),
+            AppCommand.recoveries: CommandBinding(
+              enabled: () => mounted && !busy && !editing && !leaving,
+              execute: showRecoveries,
+            ),
+            AppCommand.authorizeEditing: CommandBinding.withResult(
+              enabled: () =>
+                  !mutationBlocked &&
+                  mounted &&
+                  token?['editable'] == true &&
+                  !busy &&
+                  !editing &&
+                  !leaving,
+              execute: () async {
+                if (await authorize()) return const CommandResult.completed();
+                // The handler already presents mapped platform errors.
+                return error == null
+                    ? const CommandResult.cancelled()
+                    : const CommandResult.handled();
+              },
+            ),
+            AppCommand.settings: CommandBinding(
+              enabled: () =>
+                  mounted &&
+                  (defaultTargetPlatform == TargetPlatform.macOS ||
+                      (!busy && !editing && !leaving)),
+              execute: showPreferences,
+            ),
+            AppCommand.vaultSettings: CommandBinding(
+              enabled: () =>
+                  !mutationBlocked &&
+                  mounted &&
+                  token != null &&
+                  !busy &&
+                  !editing &&
+                  !leaving,
+              execute: showVaultSettings,
+            ),
+            AppCommand.lock: CommandBinding(
+              enabled: () => mounted && (token != null || busy),
+              execute: lock,
+            ),
+            AppCommand.toggleSidebar: CommandBinding(
+              enabled: () =>
+                  mounted && token != null && !busy && !editing && !leaving,
+              execute: toggleSidebar,
+            ),
+            AppCommand.find: CommandBinding(
+              enabled: () =>
+                  mounted && token != null && !busy && !editing && !leaving,
+              execute: focusSearch,
+            ),
+            AppCommand.newEntry: CommandBinding(
+              enabled: () =>
+                  !mutationBlocked &&
+                  mounted &&
+                  token?['editable'] == true &&
+                  !busy &&
+                  !editing &&
+                  !leaving &&
+                  !recycledGroup,
+              execute: openCreateWorkspace,
+            ),
+            AppCommand.save: CommandBinding(
+              enabled: () =>
+                  !mutationBlocked &&
+                  mounted &&
+                  token?['editable'] == true &&
+                  !busy &&
+                  !leaving &&
+                  (workspaceOpen
+                      ? !workspaceSaving &&
+                            !workspaceLoading &&
+                            !workspaceSubmissionBlocked
+                      : dirty && !editing),
+              execute: () async {
+                if (workspaceOpen) {
+                  await saveEntryWorkspace();
+                } else {
+                  await save();
+                }
+              },
+            ),
+          },
+          captureContext: () => (operation, token, selectionRequest),
+          isContextCurrent: (stamp) =>
+              mounted && stamp == (operation, token, selectionRequest),
+          onResult: (result) {
+            if (result.disposition == CommandDisposition.failed && mounted) {
+              setState(() => error = '无法完成此操作，请重试。');
+            }
+          },
+        )
         ..registerArgument(
           groupEditorCommand,
           ArgumentBinding<GroupEditorRequest>(
@@ -1177,22 +1298,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         );
         return null;
       }
-      if (call.method == 'manualBackupRequested' && mounted) {
-        await commands.invoke(AppCommand.manualBackup);
-        return null;
-      }
-      if (call.method == 'backupListRequested' && mounted) {
-        await commands.invoke(AppCommand.backupList);
-        return null;
-      }
-      if (call.method == 'recoveryRequested') {
-        await showRecoveries();
-        return null;
-      }
-      if (call.method == 'helpRequested') {
-        await showHelp();
-        return null;
-      }
       if (call.method == 'entryEditRequested' ||
           call.method == 'recycleSelectionRequested') {
         final stamp = call.arguments;
@@ -1216,19 +1321,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       final nativeCommand = switch (call.method) {
         'entryEditRequested' => AppCommand.entryEditSelection,
         'recycleSelectionRequested' => AppCommand.recycleSelection,
-        'undoRequested' => AppCommand.undo,
-        'redoRequested' => AppCommand.redo,
-        'findRequested' => AppCommand.find,
-        'newEntryRequested' => AppCommand.newEntry,
-        'saveRequested' => AppCommand.save,
-        'openRequested' => AppCommand.open,
-        'openRecentRequested' => AppCommand.openRecent,
-        'newRequested' => AppCommand.newVault,
-        'saveAsRequested' => AppCommand.saveAs,
-        'settingsRequested' => AppCommand.settings,
-        'vaultSettingsRequested' => AppCommand.vaultSettings,
-        'toggleSidebarRequested' => AppCommand.toggleSidebar,
-        _ => null,
+        _ => nativeCommands[call.method],
       };
       if (nativeCommand != null) {
         await commands.invoke(nativeCommand);
@@ -2371,43 +2464,62 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       items: retainedBatch
           ? [
               if (!recycledGroup)
-                const PopupMenuItem(
+                PopupMenuItem<String>(
                   value: 'batch-move',
+                  enabled: entryMenuEnabled('batch-move'),
                   child: Text('移动所选条目…'),
                 ),
               if (!recycledGroup)
-                const PopupMenuItem(value: 'batch-copy', child: Text('复制所选条目')),
-              const PopupMenuItem(
+                PopupMenuItem<String>(
+                  value: 'batch-copy',
+                  enabled: entryMenuEnabled('batch-copy'),
+                  child: Text('复制所选条目'),
+                ),
+              PopupMenuItem<String>(
                 value: 'batch-tags',
+                enabled: entryMenuEnabled('batch-tags'),
                 child: Text('为所选条目添加标签…'),
               ),
               if (!recycledGroup) ...[
-                const PopupMenuItem(
+                PopupMenuItem<String>(
                   value: 'batch-favorite',
+                  enabled: entryMenuEnabled('batch-favorite'),
                   child: Text('收藏所选条目'),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem<String>(
                   value: 'batch-unfavorite',
+                  enabled: entryMenuEnabled('batch-unfavorite'),
                   child: Text('取消收藏所选条目'),
                 ),
               ],
-              PopupMenuItem(
+              PopupMenuItem<String>(
                 value: 'batch-recycle',
+                enabled: entryMenuEnabled('batch-recycle'),
                 child: Text(recycledGroup ? '恢复所选条目' : '移入回收站'),
               ),
             ]
           : [
               if (token?['editable'] == true && !selectedRecycled)
-                const PopupMenuItem(value: 'edit', child: Text('编辑条目…')),
-              PopupMenuItem(
+                PopupMenuItem<String>(
+                  value: 'edit',
+                  enabled: entryMenuEnabled('edit'),
+                  child: Text('编辑条目…'),
+                ),
+              PopupMenuItem<String>(
                 value: 'favorite',
+                enabled: entryMenuEnabled('favorite'),
                 child: Text(favoriteIDs.contains(id) ? '取消收藏' : '收藏'),
               ),
               if (token?['editable'] == true) ...[
                 if (!selectedRecycled)
-                  const PopupMenuItem(value: 'move', child: Text('移动到…')),
-                PopupMenuItem(
+                  PopupMenuItem<String>(
+                    value: 'move',
+                    enabled: entryMenuEnabled('move'),
+                    child: Text('移动到…'),
+                  ),
+                PopupMenuItem<String>(
                   value: 'recycle',
+                  enabled: entryMenuEnabled('recycle'),
                   child: Text(selectedRecycled ? '恢复条目' : '移入回收站'),
                 ),
               ],
@@ -4848,8 +4960,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
-  Future<void> authorize() async {
-    if (busy || editing || leaving) return;
+  Future<bool> authorize() async {
+    if (busy || editing || leaving) return false;
     final started = operation;
     setState(() {
       busy = true;
@@ -4860,8 +4972,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         'authorizeEditing',
         token,
       );
-      if (mounted && started == operation && granted == true)
+      if (mounted && started == operation && granted == true) {
         await refreshEditingState();
+        return mounted && started == operation && authorized;
+      }
     } on PlatformException catch (e) {
       if (mounted && started == operation) setState(() => failure(e));
     } finally {
@@ -4870,6 +4984,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           busy = false;
         });
     }
+    return false;
   }
 
   Future<GeneratedPassword?> generatePassword(
@@ -5330,14 +5445,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     String action,
     Map<String, dynamic> group,
   ) async {
-    final operation = switch (action) {
-      'move' => GroupOperation.move,
-      'trash_group' => GroupOperation.trash,
-      'restore_group' => GroupOperation.restore,
-      'delete_group' => GroupOperation.delete,
-      'empty_recycle_bin' => GroupOperation.emptyRecycleBin,
-      _ => null,
-    };
+    final operation = groupOperationForAction(action);
     if (operation != null)
       await commands.invokeArgument(
         groupOperationCommand,
@@ -6968,7 +7076,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                         PopupMenuButton<String>(
                           key: const Key('entry-more-actions'),
                           tooltip: '更多条目操作',
-                          enabled: !busy && !editing,
+                          enabled: [
+                            'attachments',
+                            'history',
+                            'move',
+                            'restore',
+                            'trash',
+                            'delete',
+                          ].any(entryMenuEnabled),
                           icon: const Icon(
                             Icons.more_horiz,
                             semanticLabel: '更多条目操作',
@@ -6979,28 +7094,37 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                               unawaited(commands.invoke(command));
                           },
                           itemBuilder: (_) => [
-                            const PopupMenuItem(
+                            PopupMenuItem<String>(
                               value: 'attachments',
+                              enabled: entryMenuEnabled('attachments'),
                               child: Text('附件…'),
                             ),
-                            const PopupMenuItem(
+                            PopupMenuItem<String>(
                               value: 'history',
+                              enabled: entryMenuEnabled('history'),
                               child: Text('历史记录…'),
                             ),
                             if (token?['editable'] == true) ...[
                               const PopupMenuDivider(),
                               if (!selectedRecycled)
-                                const PopupMenuItem(
+                                PopupMenuItem<String>(
                                   value: 'move',
+                                  enabled: entryMenuEnabled('move'),
                                   child: Text('移动到…'),
                                 ),
                               if (selectedRecycled)
-                                const PopupMenuItem(
+                                PopupMenuItem<String>(
                                   value: 'restore',
+                                  enabled: entryMenuEnabled('restore'),
                                   child: Text('恢复条目'),
                                 ),
                               PopupMenuItem(
                                 value: selectedRecycled ? 'delete' : 'trash',
+                                enabled: commands.isEnabled(
+                                  selectedRecycled
+                                      ? AppCommand.deleteEntry
+                                      : AppCommand.trashEntry,
+                                ),
                                 child: Text(
                                   selectedRecycled ? '永久删除…' : '移入回收站',
                                 ),
@@ -7277,8 +7401,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     ref.watch(draftAttachmentsProvider);
     final draftSaveAvailable =
         workspaceOpen && commands.isEnabled(AppCommand.save);
+    final commandAvailability = <String, bool>{
+      for (final entry in nativeCommands.entries)
+        entry.key: commands.isEnabled(entry.value),
+    };
     final interfaceState =
-        '$sourceSelection/${token?['handle']}/${token?['epoch']}/${busy || editing || leaving}/$draftSaveAvailable/${token == null}/${undoEnabled(false)}/${undoEnabled(true)}/${undoTitle(false)}/${undoTitle(true)}/${textUndoFocus || secureUndoFocus}/$selectionRequest/$canActivateEntrySelection/$canRecycleEntrySelection';
+        '$sourceSelection/${token?['handle']}/${token?['epoch']}/${busy || editing || leaving}/$draftSaveAvailable/${token == null}/${undoEnabled(false)}/${undoEnabled(true)}/${undoTitle(false)}/${undoTitle(true)}/${textUndoFocus || secureUndoFocus}/$selectionRequest/$canActivateEntrySelection/$canRecycleEntrySelection/$commandAvailability';
     if (interfaceState != reportedInterfaceState) {
       reportedInterfaceState = interfaceState;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -7287,13 +7415,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           coreChannel
               .invokeMethod<void>('interfaceState', {
                 'selection': sourceSelection,
+                'commandAvailability': commandAvailability,
                 'blocked': busy || editing || leaving,
                 'draftSaveAvailable': draftSaveAvailable,
                 'handle': token?['handle'],
                 'epoch': token?['epoch'],
                 'entryActionStamp': selectionRequest,
-                'entryEditAvailable': canActivateEntrySelection,
-                'recycleSelectionAvailable': canRecycleEntrySelection,
+                'entryEditAvailable': commands.isEnabled(
+                  AppCommand.entryEditSelection,
+                ),
+                'recycleSelectionAvailable': commands.isEnabled(
+                  AppCommand.recycleSelection,
+                ),
                 'undoAvailable': undoEnabled(false),
                 'redoAvailable': undoEnabled(true),
                 'undoTitle': undoTitle(false),
@@ -7403,68 +7536,52 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                         key: const Key('compact-actions'),
                         tooltip: '更多操作',
                         onSelected: (action) {
-                          switch (action) {
-                            case 'preferences':
-                              unawaited(commands.invoke(AppCommand.settings));
-                            case 'new-vault':
-                              unawaited(commands.invoke(AppCommand.newVault));
-                            case 'open':
-                              unawaited(commands.invoke(AppCommand.open));
-                            case 'save':
-                              unawaited(commands.invoke(AppCommand.save));
-                            case 'authorize':
-                              unawaited(authorize());
-                            case 'save-as':
-                              unawaited(commands.invoke(AppCommand.saveAs));
-                            case 'vault-settings':
-                              unawaited(
-                                commands.invoke(AppCommand.vaultSettings),
-                              );
-                            case 'lock':
-                              unawaited(commands.invoke(AppCommand.lock));
-                          }
+                          final command = compactMenuCommand(action);
+                          if (command != null)
+                            unawaited(commands.invoke(command));
                         },
                         itemBuilder: (_) => [
                           PopupMenuItem(
                             value: 'preferences',
-                            enabled: !busy && !editing && !leaving,
+                            enabled: compactMenuEnabled('preferences'),
                             child: const Text('设置…'),
                           ),
                           PopupMenuItem(
                             value: 'new-vault',
-                            enabled: !busy && !editing,
+                            enabled: compactMenuEnabled('new-vault'),
                             child: const Text('新建密码库…'),
                           ),
                           PopupMenuItem(
                             value: 'open',
-                            enabled: !busy,
+                            enabled: compactMenuEnabled('open'),
                             child: const Text('打开密码库…'),
                           ),
                           if (unlocked && token?['editable'] == true) ...[
                             PopupMenuItem(
                               value: 'save',
-                              enabled: !busy && dirty && !editing,
+                              enabled: compactMenuEnabled('save'),
                               child: const Text('保存'),
                             ),
                             PopupMenuItem(
                               value: 'authorize',
-                              enabled: !busy,
+                              enabled: compactMenuEnabled('authorize'),
                               child: Text(authorized ? '重新授权' : '允许编辑'),
                             ),
                             PopupMenuItem(
                               value: 'save-as',
-                              enabled: !busy && !editing && !leaving,
+                              enabled: compactMenuEnabled('save-as'),
                               child: const Text('另存为…'),
                             ),
                             PopupMenuItem(
                               value: 'vault-settings',
-                              enabled: !busy && !editing && !leaving,
+                              enabled: compactMenuEnabled('vault-settings'),
                               child: const Text('当前密码库设置…'),
                             ),
                           ],
                           if (name != null || unlocked || busy)
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: 'lock',
+                              enabled: compactMenuEnabled('lock'),
                               child: Text('锁定'),
                             ),
                         ],
@@ -7500,7 +7617,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                             Icons.more_vert,
                             semanticLabel: '密码库操作',
                           ),
-                          enabled: !busy && !editing && !leaving,
+                          enabled:
+                              commands.isEnabled(AppCommand.saveAs) ||
+                              commands.isEnabled(AppCommand.vaultSettings),
                           onSelected: (value) {
                             if (value == 'save-as')
                               unawaited(commands.invoke(AppCommand.saveAs));
@@ -7510,12 +7629,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                               );
                           },
                           itemBuilder: (_) => [
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: 'save-as',
+                              enabled: commands.isEnabled(AppCommand.saveAs),
                               child: Text('另存为…'),
                             ),
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: 'vault-settings',
+                              enabled: commands.isEnabled(
+                                AppCommand.vaultSettings,
+                              ),
                               child: Text('当前密码库设置…'),
                             ),
                           ],
@@ -7532,8 +7655,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                       if (unlocked && token?['editable'] == true)
                         TextButton.icon(
                           key: const Key('save'),
-                          onPressed:
-                              dirty && commands.isEnabled(AppCommand.save)
+                          onPressed: commands.isEnabled(AppCommand.save)
                               ? () => commands.invoke(AppCommand.save)
                               : null,
                           icon: const Icon(Icons.save_outlined),
@@ -7541,13 +7663,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                         ),
                       if (unlocked && token?['editable'] == true)
                         TextButton(
-                          onPressed: busy ? null : authorize,
+                          onPressed: commandHandler(
+                            AppCommand.authorizeEditing,
+                          ),
                           child: Text(authorized ? '重新授权' : '允许编辑'),
                         ),
                       if (name != null || unlocked || busy)
                         TextButton.icon(
                           key: const Key('lock'),
-                          onPressed: () => commands.invoke(AppCommand.lock),
+                          onPressed: commandHandler(AppCommand.lock),
                           icon: const Icon(Icons.lock_outline),
                           label: const Text('锁定'),
                         ),
@@ -7910,21 +8034,32 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                                   '分组操作',
                                                             ),
                                                             enabled:
-                                                                !busy &&
-                                                                !editing,
+                                                                groupMenuAvailable(
+                                                                  group,
+                                                                ),
                                                             itemBuilder: (_) => [
                                                               if (group['recycle_bin'] !=
                                                                       true &&
                                                                   group['recycled'] !=
                                                                       true)
-                                                                const PopupMenuItem(
+                                                                PopupMenuItem(
                                                                   value: 'new-child',
+                                                                  enabled:
+                                                                      groupMenuEnabled(
+                                                                        'new-child',
+                                                                        group,
+                                                                      ),
                                                                   child: Text(
                                                                     '新建子分组…',
                                                                   ),
                                                                 ),
-                                                              const PopupMenuItem(
+                                                              PopupMenuItem(
                                                                 value: 'rename',
+                                                                enabled:
+                                                                    groupMenuEnabled(
+                                                                      'rename',
+                                                                      group,
+                                                                    ),
                                                                 child: Text(
                                                                   '重命名',
                                                                 ),
@@ -7933,16 +8068,26 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                                       null &&
                                                                   group['recycle_bin'] !=
                                                                       true)
-                                                                const PopupMenuItem(
+                                                                PopupMenuItem(
                                                                   value: 'move',
+                                                                  enabled:
+                                                                      groupMenuEnabled(
+                                                                        'move',
+                                                                        group,
+                                                                      ),
                                                                   child: Text(
                                                                     '移动到…',
                                                                   ),
                                                                 ),
                                                               if (group['recycle_bin'] ==
                                                                   true)
-                                                                const PopupMenuItem(
+                                                                PopupMenuItem(
                                                                   value: 'empty_recycle_bin',
+                                                                  enabled:
+                                                                      groupMenuEnabled(
+                                                                        'empty_recycle_bin',
+                                                                        group,
+                                                                      ),
                                                                   child: Text(
                                                                     '清空回收站…',
                                                                   ),
@@ -7951,22 +8096,37 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                                       null &&
                                                                   group['recycled'] ==
                                                                       true) ...[
-                                                                const PopupMenuItem(
+                                                                PopupMenuItem(
                                                                   value: 'restore_group',
+                                                                  enabled:
+                                                                      groupMenuEnabled(
+                                                                        'restore_group',
+                                                                        group,
+                                                                      ),
                                                                   child: Text(
                                                                     '恢复分组',
                                                                   ),
                                                                 ),
-                                                                const PopupMenuItem(
+                                                                PopupMenuItem(
                                                                   value: 'delete_group',
+                                                                  enabled:
+                                                                      groupMenuEnabled(
+                                                                        'delete_group',
+                                                                        group,
+                                                                      ),
                                                                   child: Text(
                                                                     '永久删除…',
                                                                   ),
                                                                 ),
                                                               ] else if (group['parent'] !=
                                                                   null)
-                                                                const PopupMenuItem(
+                                                                PopupMenuItem(
                                                                   value: 'trash_group',
+                                                                  enabled:
+                                                                      groupMenuEnabled(
+                                                                        'trash_group',
+                                                                        group,
+                                                                      ),
                                                                   child: Text(
                                                                     '移入回收站',
                                                                   ),
@@ -8000,9 +8160,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                           )
                                                         : null,
                                                     onLongPress:
-                                                        token?['editable'] ==
-                                                                true &&
-                                                            !busy
+                                                        groupMenuEnabled(
+                                                          'rename',
+                                                          group,
+                                                        )
                                                         ? () =>
                                                               dispatchGroupEditor(
                                                                 group: group,
@@ -8024,11 +8185,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                             TextButton.icon(
                                               key: const Key('new-group'),
                                               onPressed:
-                                                  busy ||
-                                                      editing ||
-                                                      recycledGroup
-                                                  ? null
-                                                  : () => dispatchGroupEditor(),
+                                                  commands.isArgumentEnabled(
+                                                    groupEditorCommand,
+                                                    const GroupEditorRequest(),
+                                                  )
+                                                  ? () => dispatchGroupEditor()
+                                                  : null,
                                               icon: const Icon(
                                                 Icons
                                                     .create_new_folder_outlined,
@@ -8548,9 +8710,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                           const Text('创建密码库，或打开已有的本地密码库。'),
                                           const SizedBox(height: 20),
                                           FilledButton.icon(
-                                            onPressed: busy || editing
-                                                ? null
-                                                : newVault,
+                                            onPressed: commandHandler(
+                                              AppCommand.newVault,
+                                            ),
                                             icon: const Icon(Icons.add),
                                             label: const Text('新建密码库'),
                                           ),
@@ -8579,9 +8741,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                             const SizedBox(height: 12),
                                             TextButton.icon(
                                               key: const Key('recover-drafts'),
-                                              onPressed: busy || editing
-                                                  ? null
-                                                  : showRecoveries,
+                                              onPressed: commandHandler(
+                                                AppCommand.recoveries,
+                                              ),
                                               icon: const Icon(
                                                 Icons.restore_outlined,
                                               ),

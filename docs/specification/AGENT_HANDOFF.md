@@ -97,7 +97,7 @@ platform/
 
 - **A-04**：内部及正式 Native/Swift 的真实 Sandbox 授权/冷恢复及四凭据切片已通过（A-04h/i/j）；本地及正式 Native Sandbox APFS ENOSPC 恢复已验证（A-04k）；Sandbox 持久草稿 SIGKILL 四凭据已通过（A-04l）；内部八阶段观察器与产品归档排除检查已通过（A-04m，仅测试基础设施）；单密码真实 Sandbox 八保存阶段 SIGKILL 已通过（A-04n）；其余凭据/算法、最近打开/启动恢复的旧文件书签已修复并实机验证（A-04o）；发布后已保存记录的主 GUI 明确清理/认证已验证（A-04p）；发布前 stage4 主 GUI 草稿恢复/保存已修复并验证（A-04q）；其余故障/凭据/算法及完整 F2 放行仍缺；
 - **A-05**：单静态库 FRB 已使用显式 host 的类型化 HostState 和统一列表查询；旧 JSON/任意 host API 已删除，FRB 协议为 2。分组树分页也已迁移；详情/字段、会话命令与写入迁移仍缺（见 `frb-gap.md`）；
-- **B-06/B-07**：PRD 逐屏视觉与旧入口清理、真实 VoiceOver/完整焦点链、Riverpod/ActionRegistry；
+- **B-06**：PRD逐屏视觉与旧入口清理、真实VoiceOver/完整焦点链仍缺；B-07于2026-10-31完成Riverpod/ActionRegistry有限闭环，见command-registry-acceptance.md；
 - **D-06** 已补齐：收藏/最近使用逐页读取全库摘要；真实 GUI/Sandbox 验收仍归 G 阶段；
 - **F-03/F-04b**：设置辅助功能实测，以及规格 §3.3 的可选择快速解锁与当前禁用决策之间的差距；
 - **G-01/G-02**：全部 P0、人工 GUI、真实 Sandbox、完整安全/性能审计、Developer ID 签名/公证与正式安装。

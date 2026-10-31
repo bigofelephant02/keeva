@@ -1,0 +1,21 @@
+{
+  "build": 38,
+  "revision": "superseded first candidate; runtime routes unchanged by final Save qualifier",
+  "synthetic_only": true,
+  "sidebar_menu_and_toolbar_shared": true,
+  "toolbar_new_opens_draft": true,
+  "native_menu_new_disabled_in_draft": true,
+  "native_save_reaches_empty_title_validation": true,
+  "settings_opens_without_dispatch_loop": true,
+  "settings_manual_and_browse_blocked_in_draft": true,
+  "settings_foreground_main_save_disabled": true,
+  "settings_close_preserves_draft": true,
+  "toolbar_lock_in_editor": true,
+  "command_l_from_secure_input": true,
+  "manual_resize_image_width": 1520,
+  "narrow_inspector_hides_search": true,
+  "narrow_command_f_returns_list_and_focus": true,
+  "help_locked_page_opens": true,
+  "readonly_cipher_unchanged": true,
+  "voiceover_this_slice": false
+}

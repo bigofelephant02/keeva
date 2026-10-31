@@ -11,11 +11,14 @@ class SettingsBackend {
   Map<String, dynamic> preferences = const AppPreferences().toMap();
   bool canUseVaultActions = false, failSave = false, allowAction = true;
   bool malformed = false;
+  bool? canManualBackup, canBrowseBackups;
   Completer<Map<String, dynamic>>? initial, saving;
   final calls = <MethodCall>[];
   Map<String, dynamic> snapshot() => {
     'preferences': preferences,
     'canUseVaultActions': canUseVaultActions,
+    'canManualBackup': canManualBackup ?? canUseVaultActions,
+    'canBrowseBackups': canBrowseBackups ?? canUseVaultActions,
     'quickUnlockAvailable': true,
     'accent': 0xff2878d7,
     'backupLocation': {
@@ -102,6 +105,30 @@ Future<void> tap(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
+  testWidgets(
+    'separate backup command capabilities never fall back to combined legacy flag',
+    (tester) async {
+      final backend = SettingsBackend()
+        ..canUseVaultActions = true
+        ..canManualBackup = false
+        ..canBrowseBackups = true;
+      await mount(tester, backend);
+      TextButton button(String key) =>
+          tester.widget<TextButton>(find.byKey(Key(key)));
+      expect(button('settings-manual-backup').onPressed, isNull);
+      expect(button('settings-browse-backups').onPressed, isNotNull);
+      backend.canManualBackup = true;
+      backend.canBrowseBackups = false;
+      await pushed(tester, backend.snapshot());
+      expect(button('settings-manual-backup').onPressed, isNotNull);
+      expect(button('settings-browse-backups').onPressed, isNull);
+      final malformed = backend.snapshot()..remove('canManualBackup');
+      await pushed(tester, malformed);
+      expect(find.textContaining('无法读取备份位置状态'), findsOneWidget);
+      expect(button('settings-manual-backup').onPressed, isNull);
+      expect(button('settings-browse-backups').onPressed, isNull);
+    },
+  );
   testWidgets(
     'standalone Flutter content has no vault host initialization or explicit save button',
     (tester) async {

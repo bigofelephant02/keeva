@@ -1,3 +1,9 @@
+## 2026-10-31：B-07可用性与原生命令实机闭环
+
+- 精确18键UI快照统一原生菜单/Toolbar与Flutter命令资格；右键/分组/紧凑入口共用Registry；help/recovery/授权补齐，设置显示与命令分离。Native只投影UI，不增加保存业务权威。
+- 最终Flutter748/analyze、Swift6严格schema与Release38通过。实际Clean保存点亮问题由实机发现，新增红测后修复dirty资格；最终构建实机确认Clean禁用、工作区保存可用、新建禁用、设置/搜索/锁定。两个候选身份和失败日志分开保留，合成cipher不变；helper正常退出，无真实库访问。
+- 见command-registry-acceptance.md。按原定有限范围关闭B-07；固定 **29/37完成、8/37未完成**（A-04、A-05、B-06、F-03、F-04b、G-01、G-02、G-03），不表示完整视觉/VoiceOver/F2/P0/发布通过。
+
 ## 2026-10-31：B-07 Registry共同结果边界
 
 - ActionRegistry统一返回handled/completed/cancelled/disabled/failed；旧void处理仅标记handled，不伪称保存完成。异常只映射固定failure枚举，不包含异常、参数或敏感内容；窗口上下文失效不发布迟到错误。availability与结果sink异常均封闭处理。

@@ -34,7 +34,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
   String? locationError;
   int locationRevision = 0;
   BackupLocationSnapshot? deferredLocation;
-  bool saving = false, canUseVaultActions = false;
+  bool saving = false, canManualBackup = false, canBrowseBackups = false;
   bool? quickUnlockAvailable;
   bool highContrast = false;
   Color accent = KeepluneTheme.fallbackAccent;
@@ -77,16 +77,26 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
     bool updatePreferences = true,
     bool locationAcknowledgment = false,
   }) {
+    bool reject() {
+      setState(() {
+        canManualBackup = false;
+        canBrowseBackups = false;
+      });
+      return false;
+    }
+
     if (raw is! Map ||
-        raw['canUseVaultActions'] is! bool ||
+        raw['canManualBackup'] is! bool ||
+        raw['canBrowseBackups'] is! bool ||
         raw['quickUnlockAvailable'] is! bool ||
         raw['accent'] is! int)
-      return false;
+      return reject();
     final preferences = _preferences(raw['preferences']);
     final location = BackupLocationSnapshot.parse(raw['backupLocation']);
-    if (preferences == null || location == null) return false;
+    if (preferences == null || location == null) return reject();
     setState(() {
-      canUseVaultActions = raw['canUseVaultActions'] as bool;
+      canManualBackup = raw['canManualBackup'] as bool;
+      canBrowseBackups = raw['canBrowseBackups'] as bool;
       quickUnlockAvailable = raw['quickUnlockAvailable'] as bool;
       accent = Color(raw['accent'] as int);
       if (updatePreferences &&
@@ -208,7 +218,8 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
       );
       if (!current()) return;
       if (raw == null ||
-          raw['canUseVaultActions'] is! bool ||
+          raw['canManualBackup'] is! bool ||
+          raw['canBrowseBackups'] is! bool ||
           raw['quickUnlockAvailable'] is! bool ||
           raw['accent'] is! int ||
           _preferences(raw['preferences']) == null)
@@ -243,7 +254,12 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
   }
 
   Future<void> vaultAction(String action) async {
-    if (!canUseVaultActions || saving || changingLocation) return;
+    final available = switch (action) {
+      'manualBackup' => canManualBackup,
+      'browseBackups' => canBrowseBackups,
+      _ => false,
+    };
+    if (!available || saving || changingLocation) return;
     try {
       final accepted = await settingsWindowChannel.invokeMethod<bool>(
         'vaultAction',
@@ -323,7 +339,8 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
                             unawaited(changeBackupLocation(useDefault: true)),
                         onChanged: save,
                         quickUnlockAvailable: quickUnlockAvailable,
-                        canUseVaultActions: canUseVaultActions,
+                        canManualBackup: canManualBackup,
+                        canBrowseBackups: canBrowseBackups,
                         onManualBackup: () => vaultAction('manualBackup'),
                         onBrowseBackups: () => vaultAction('browseBackups'),
                       ),

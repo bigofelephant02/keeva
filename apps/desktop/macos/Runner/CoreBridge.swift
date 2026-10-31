@@ -45,10 +45,9 @@ class CoreBridge {
     private var discardChoice: (ticket: String, observation: NativeRecoveryRetirementObservation)?
     private var closePending = false
     private var interfaceBlocked = false
+    private var commandAvailability = NativeCommandAvailability()
     private var draftSaveAvailable = false
     // Window presentation only. Rust owns the history, its cursor and commands.
-    private var historyUndoAvailable = false
-    private var historyRedoAvailable = false
     private var historyUndoTitle = "撤销"
     private var historyRedoTitle = "重做"
     private var historyMenuContext = "blocked"
@@ -550,14 +549,14 @@ class CoreBridge {
         channel?.invokeMethod("editingCommand", arguments: ["action": name, "context": clipboardContext])
     }
     private func clearHistoryPresentation() {
-        historyUndoAvailable = false; historyRedoAvailable = false
+        commandAvailability.clear()
         historyUndoTitle = "撤销"; historyRedoTitle = "重做"
         historyMenuContext = "blocked"
         entryEditAvailable = false; recycleSelectionAvailable = false
         entryActionStamp = nil
     }
     func historyMenuEnabled(redo: Bool) -> Bool {
-        historyMenuContext != "blocked" && (redo ? historyRedoAvailable : historyUndoAvailable)
+        historyMenuContext != "blocked" && commandIsEnabled(redo ? "redoRequested" : "undoRequested")
     }
     func historyMenuTitle(redo: Bool) -> String { redo ? historyRedoTitle : historyUndoTitle }
     func requestHistoryCommand(redo: Bool) {
@@ -581,8 +580,11 @@ class CoreBridge {
             "epoch": activeSession.epoch, "entryActionStamp": stamp
         ])
     }
-    func requestAction(_ name: String) { channel?.invokeMethod(name, arguments: nil) }
-    func lockNow() { systemLock() }
+    func commandIsEnabled(_ name: String) -> Bool { commandAvailability.isEnabled(name) }
+    func requestAction(_ name: String) {
+        guard commandIsEnabled(name) else { return }
+        channel?.invokeMethod(name, arguments: nil)
+    }
     func requestClose(_ completion: @escaping (Bool) -> Void) {
         guard !closePending else { completion(false); return }
         if local == nil { reset(); completion(true); return }
@@ -1051,14 +1053,16 @@ class CoreBridge {
             interfaceBlocked = blocked
             draftSaveAvailable = args["draftSaveAvailable"] as? Bool ?? false
             clearHistoryPresentation()
+            commandAvailability.update(args["commandAvailability"], contextMatches:
+                args["handle"] as? UInt64 == activeSession?.handle &&
+                args["epoch"] as? UInt64 == activeSession?.epoch,
+                allowsPendingRevocation: blocked && args["handle"] as? UInt64 == nil && args["epoch"] as? UInt64 == nil)
             if args["handle"] as? UInt64 == activeSession?.handle,
                args["epoch"] as? UInt64 == activeSession?.epoch,
                let context = args["undoContext"] as? String,
                ["input", "draft", "vault"].contains(context),
                context == "input" || activeSession != nil {
                 historyMenuContext = context
-                historyUndoAvailable = args["undoAvailable"] as? Bool ?? false
-                historyRedoAvailable = args["redoAvailable"] as? Bool ?? false
                 // Localized action names only; never accept unbounded content.
                 if let title = args["undoTitle"] as? String, !title.isEmpty,
                    title.utf8.count <= 96, !title.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) {
@@ -1113,7 +1117,7 @@ class CoreBridge {
             }
         case "preferences": result(preferences.transport)
         case "showSettingsWindow":
-            (NSApp.delegate as? AppDelegate)?.showPreferences(nil)
+            (NSApp.delegate as? AppDelegate)?.presentPreferences(nil)
             result(true)
         case "setPreferences":
             guard let value = NativeAppPreferences(transport: args) else {
@@ -1475,7 +1479,7 @@ class CoreBridge {
             clipboardContext = UUID().uuidString
             revokeInputs()
             channel?.invokeMethod("clipboardContextChanged", arguments: nil)
-            activeSession = nil; clearClipboard(); _ = kl_host_lock_all(host); local = nil; discardChoice = nil
+            activeSession = nil; clearHistoryPresentation(); clearClipboard(); _ = kl_host_lock_all(host); local = nil; discardChoice = nil
             channel?.invokeMethod("sessionRevoked", arguments: nil)
             work(result) {
                 try NativeLocalWriteBinding.retireRecovery(choice.observation, access: workspace.recoveryAccess, capability: workspace.recovery)

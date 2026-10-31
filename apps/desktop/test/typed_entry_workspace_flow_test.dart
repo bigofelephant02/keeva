@@ -109,10 +109,14 @@ void main() {
       expect(core.saves, 2);
       expect(core.historyRevision, 2);
       await nativeEvent(tester, const MethodCall('saveRequested'));
-      expect(core.saves, 3);
+      expect(core.saves, 2);
+      expect(
+        (core.reportedInterface!['commandAvailability']
+            as Map)['saveRequested'],
+        false,
+      );
       expect(syntheticRustApi.safeSaveExpectedRevisions.sublist(start), [
         BigInt.one,
-        BigInt.two,
         BigInt.two,
       ]);
       await tester.tap(find.text('Synthetic title'));
@@ -134,7 +138,6 @@ void main() {
       expect(core.stagedAttachmentSequence, 1);
       expect(syntheticRustApi.safeSaveExpectedRevisions.sublist(start), [
         BigInt.one,
-        BigInt.two,
         BigInt.two,
         BigInt.from(3),
         BigInt.from(3),
