@@ -97,6 +97,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BigInt dco_decode_box_autoadd_u_64(dynamic raw);
 
   @protected
+  BridgeAttachmentExportError dco_decode_bridge_attachment_export_error(
+    dynamic raw,
+  );
+
+  @protected
+  BridgeAttachmentExportResult dco_decode_bridge_attachment_export_result(
+    dynamic raw,
+  );
+
+  @protected
   BridgeAttachmentPage dco_decode_bridge_attachment_page(dynamic raw);
 
   @protected
@@ -496,6 +506,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BigInt sse_decode_box_autoadd_u_64(SseDeserializer deserializer);
+
+  @protected
+  BridgeAttachmentExportError sse_decode_bridge_attachment_export_error(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeAttachmentExportResult sse_decode_bridge_attachment_export_result(
+    SseDeserializer deserializer,
+  );
 
   @protected
   BridgeAttachmentPage sse_decode_bridge_attachment_page(
@@ -1005,6 +1025,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_u_64(BigInt self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_bridge_attachment_export_error(
+    BridgeAttachmentExportError self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_attachment_export_result(
+    BridgeAttachmentExportResult self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_bridge_attachment_page(

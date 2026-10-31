@@ -276,13 +276,8 @@ pub unsafe extern "C" fn kl_attachment_export(
         let id = text(id, id_len, 256)?;
         let name = text(name, name_len, 4096)?;
         let filename = text(filename, filename_len, 255)?;
-        let (fd, fence) = scope(destination)?;
-        let file = vault_storage::attachment::AttachmentFile {
-            directory: fd,
-            name: filename,
-            fence: &fence,
-        };
-        host.export_attachment(
+        export_attachment_scoped(
+            &host,
             SessionToken {
                 handle: token.handle,
                 epoch: token.epoch,
@@ -290,11 +285,58 @@ pub unsafe extern "C" fn kl_attachment_export(
             id,
             name,
             revision,
-            &file,
+            destination,
+            filename,
         )
+    })
+}
+
+struct ObservedExport<'a> {
+    file: vault_storage::attachment::AttachmentFile<'a>,
+    published: std::sync::atomic::AtomicBool,
+}
+impl vault_application::attachments::AttachmentExport for ObservedExport<'_> {
+    fn write(
+        &self,
+        bytes: &[u8],
+        publication: &vault_application::attachments::AttachmentPublication<'_>,
+    ) -> Result<(), StorageError> {
+        let result = self.file.write(bytes, publication);
+        if result.is_ok() || matches!(result, Err(StorageError::CommitUncertain)) {
+            self.published.store(true, Ordering::SeqCst);
+        }
+        result
+    }
+}
+/// Same complete borrowed-scope contract as the public C entrypoint.
+#[allow(clippy::too_many_arguments)]
+pub(super) unsafe fn export_attachment_scoped(
+    host: &CoreHost,
+    token: SessionToken,
+    id: &str,
+    name: &str,
+    revision: u64,
+    destination: KlLocalScope,
+    filename: &str,
+) -> Result<(), Status> {
+    let (fd, fence) = unsafe { scope(destination)? };
+    let output = ObservedExport {
+        file: vault_storage::attachment::AttachmentFile {
+            directory: fd,
+            name: filename,
+            fence: &fence,
+        },
+        published: std::sync::atomic::AtomicBool::new(false),
+    };
+    let result = host
+        .export_attachment(token, id, name, revision, &output)
         .map_err(|e| match e {
             vault_application::attachments::ExportError::Core(e) => Status::from(e),
             vault_application::attachments::ExportError::Storage(e) => fence.error(storage(e)),
-        })
-    })
+        });
+    if result.is_err() && output.published.load(Ordering::SeqCst) {
+        Err(Status::CommitUncertain)
+    } else {
+        result
+    }
 }

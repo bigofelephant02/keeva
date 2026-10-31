@@ -1,0 +1,26 @@
+{
+  "synthetic_only": true,
+  "source_sha256": "bf4fdf728f382ce9a5690231034f609221c45b29d67522205e30fcf7c5a6f06c",
+  "original_exact_cipher_unchanged": true,
+  "independent_client": "KeePassXC CLI",
+  "attachment_name": "shared.bin",
+  "exported_bytes_match_independent_client": true,
+  "exported_sha256": "f7d2a93c29506ba14eee181e774135885a288e2e8f729092ce9532276da65d52",
+  "exported_length": 4,
+  "private_mode": "0600",
+  "rich_current_attachment_count": 3,
+  "source_structure_unchanged": true,
+  "gui_observations": {
+    "ordinary_unlock": true,
+    "attachment_list_opened": true,
+    "output_file_and_directory_selected": true,
+    "typed_export_success_observed": true,
+    "no_vault_write_authorization_requested": true,
+    "normal_lock_and_cold_reopen": true,
+    "original_ciphertext_unchanged": true
+  },
+  "limitations": [
+    "Readonly C sessions and all publication faults use deterministic Rust and Swift capability tests.",
+    "This does not claim a new KDBX write interoperability matrix or full VoiceOver acceptance."
+  ]
+}

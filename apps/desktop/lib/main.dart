@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'bridge/group_queries.dart';
 import 'bridge/backup_browser.dart';
 import 'bridge/backup_restore.dart' as backup_restore;
+import 'bridge/attachment_export.dart' as attachment_export;
 import 'bridge/recovery_cleanup.dart' as recovery_cleanup;
 import 'backup_browser_dialog.dart';
 import 'application/action_registry.dart';
@@ -6932,11 +6933,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           action: (method, args) async {
             if (!valid()) return false;
             if (method == 'exportAttachment') {
-              final exported = await coreChannel.invokeMethod<bool>(method, {
-                ...current,
-                'id': id,
-                ...args,
-              });
+              final unlocked = BridgeUnlockState.parse(current);
+              if (unlocked == null) return false;
+              final exported = await attachment_export.exportEntryAttachment(
+                session: unlocked,
+                entryId: id,
+                attachmentName: args['name'] as String,
+                expectedRevision: BigInt.from(args['revision'] as int),
+                isCurrent: valid,
+              );
               return valid() && exported == true;
             }
             if (dirty) {

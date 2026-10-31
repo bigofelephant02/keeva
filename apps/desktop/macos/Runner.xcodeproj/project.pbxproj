@@ -21,6 +21,7 @@
 /* End PBXAggregateTarget section */
 
 /* Begin PBXBuildFile section */
+        A058B1500000000000000001 /* OutputScopeBinding.swift in Sources */ = {isa = PBXBuildFile; fileRef = A058B1500000000000000002 /* OutputScopeBinding.swift */; };
 		A044B1300000000000000001 /* BackupReadScopeBinding.swift in Sources */ = {isa = PBXBuildFile; fileRef = A044B1300000000000000002 /* BackupReadScopeBinding.swift */; };
 		A054B1400000000000000001 /* RestoreScopeBinding.swift in Sources */ = {isa = PBXBuildFile; fileRef = A054B1400000000000000002 /* RestoreScopeBinding.swift */; };
 		A042B1200000000000000001 /* EntryMetadataStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A042B1200000000000000002 /* EntryMetadataStore.swift */; };
@@ -74,6 +75,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+        A058B1500000000000000002 /* OutputScopeBinding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OutputScopeBinding.swift; path = "../../../native/apple/OutputScopeBinding.swift"; sourceTree = SOURCE_ROOT; };
 		A044B1300000000000000002 /* BackupReadScopeBinding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BackupReadScopeBinding.swift; path = "../../../native/apple/BackupReadScopeBinding.swift"; sourceTree = SOURCE_ROOT; };
 		A054B1400000000000000002 /* RestoreScopeBinding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RestoreScopeBinding.swift; path = "../../../native/apple/RestoreScopeBinding.swift"; sourceTree = SOURCE_ROOT; };
 		A042B1200000000000000002 /* EntryMetadataStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = EntryMetadataStore.swift; path = "../../../native/apple/EntryMetadataStore.swift"; sourceTree = SOURCE_ROOT; };
@@ -345,6 +347,7 @@
 				AD0000000000000000000008 /* SaveAsBinding.swift in Sources */,
 				A044B1300000000000000001 /* BackupReadScopeBinding.swift in Sources */,
 				A054B1400000000000000001 /* RestoreScopeBinding.swift in Sources */,
+                A058B1500000000000000001 /* OutputScopeBinding.swift in Sources */,
 				AD0000000000000000000009 /* AppPreferences.swift in Sources */,
 				AD000000000000000000000A /* ProtectedClipboard.swift in Sources */,
 				AD000000000000000000000B /* SystemLockEvents.swift in Sources */,

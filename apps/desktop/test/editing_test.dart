@@ -290,9 +290,40 @@ class SyntheticCore {
               .toList(),
           'offset': args['offset'] ?? 0,
         });
-      case 'exportAttachment':
+      case 'prepareAttachmentExportScope':
+        expectSync(args['host'], 2);
+        expectSync(args['handle'], 1);
+        expectSync(args['epoch'], 1);
+        expectSync(args['selection'], expectedSource);
+        expectSync(args.keys.toSet(), {
+          'host',
+          'handle',
+          'epoch',
+          'selection',
+          'suggestedName',
+        });
+        return {'host': 2, 'handle': 1, 'epoch': 1, 'registration': 59};
+      case 'closeAttachmentExportScope':
+        expectSync(args, {'registration': 59});
+        return true;
+      case 'syntheticTypedAttachmentExport':
         attachmentExports++;
-        expectSync(args.containsKey('data'), isFalse);
+        expectSync(args.keys.toSet(), {
+          'host',
+          'handle',
+          'epoch',
+          'registration',
+          'id',
+          'name',
+          'revision',
+        });
+        expectSync(args['host'], 2);
+        expectSync(args['handle'], 1);
+        expectSync(args['epoch'], 1);
+        expectSync(args['registration'], 59);
+        expectSync(args['revision'], historyRevision);
+        expectSync(args['id'] is String, isTrue);
+        expectSync(args['name'] is String, isTrue);
         return true;
       case 'syntheticAddEntryAttachment':
         attachmentAdds++;

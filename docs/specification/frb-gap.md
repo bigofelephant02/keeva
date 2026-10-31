@@ -4,24 +4,29 @@
 
 ## 当前代码状态
 
-- `flutter_rust_bridge` 2.13 已在 Flutter/Rust 依赖中；生成绑定在 `apps/desktop/lib/src/rust/` 和 `crates/vault_native/src/frb_generated.rs`。
-- FRB API 已并入 `vault_native` 的**同一静态库**；Native C ABI 和 FRB 读取同一个 `vault_host::HostRegistry`，避免两个业务状态源。
-- `apps/desktop/lib/main.dart` 的 `synchronize()` 优先调用 `hostStateTyped(hostHandle)`，从生成的 `BridgeHostState` 直接校验会话；类型化读取失败时不再回退 MethodChannel 的 `snapshot`，按锁定类/连接类错误撤销当前 UI 会话。HostState 与默认列表的 FRB 业务错误已是稳定 `BridgeReadError` 枚举。旧 JSON HostState、任意 host 读取及冗余 All 分页包装已删除，只保留显式 host 的类型化入口；FRB 协议版本为 2，Native C ABI 现为 14。
-- 启动必须完成 FRB 初始化与协议版本检查才挂载密码库界面；失败不再静默进入旧桥接路径，显示不含内部细节的重试状态，重试前清理失败初始化。
-- Swift 解锁结果传入实际 Rust host 句柄，FRB 按该句柄从同一 HostRegistry 查询。条目列表的全部/搜索/分组/标签分页已通过统一 BridgeEntryQuery 走会话绑定 FRB；收藏/最近的库内扫描也复用该接口。分组树分页也已迁移 query_group_page，保留层级、标签、回收站/回收状态和条目数；本地收藏/最近元数据、详情字段元信息已由A-05v迁移；普通安全保存已由A-05y迁至typed safe_save，Swift只借scope和刷新书签；字段值、unlock/recovery/另存为等仍经过旧业务路径；条目工作区/主密码/TOTP已分别迁移，见下文。
-- 当前库设置增加 `query_vault_settings` 类型化只读查询，复用同一 HostRegistry；完整 host/handle/epoch 绑定、revision、原始 nullable i64 历史上限及回收站投影直接生成 Dart/Rust 绑定。Rust 在途锁定/关闭撤销及 Dart 缺省/无限制/大整数/错误脱敏已覆盖；已接产品当前库设置读取，修改仍是旧Native命令加typed普通保存，不据此关闭 A-05/F-03。见 [vault-settings-frb-contract.md](vault-settings-frb-contract.md)。
-- ActionRegistry 已接入搜索、新建条目、保存、打开、新建库、另存为、设置、侧边栏和 Flutter 锁定；原生消息、快捷键及对应 Flutter 入口共用执行，原生菜单可保存活动草稿。原生系统锁定继续直接撤销 Rust 会话。Riverpod 已接管独立窗口作用域的侧边栏/窄窗页面/中等窗口临时面板导航；Riverpod 也已持有类型化会话引用与界面操作代次，兼容 MethodChannel 参数为只读映射；条目/批量动作已接入统一分发；Riverpod 已接管字段/分组/模板/标签的草稿历史栈与输入合并定时器；Riverpod 也已持有草稿阶段与实例代次，约束加载/保存和迟到结果；附件草稿元数据/暂存 token/移除集合也已由 Riverpod 管理并按作用域清理；当前字段/元数据也已进入 Riverpod provider，参数化分组动作已统一分发，旧逐字段弹窗已删除；条目/分组暂存写盘与批量授权协调已抽离，其他桥接业务和对话框编排仍待清理。
+- FRB 2.13 与 C ABI 使用同一 `vault_native` 静态库、同一 `vault_host::HostRegistry`；FRB 协议2，当前输出目录能力切片的主ABI15。生成绑定位于 apps/desktop/lib/src/rust/ 和 crates/vault_native/src/frb_generated.rs；启动先验证真实FRB协议，不回退旧桥接。
+- 已迁的读取：HostState、统一全部/搜索/分组/标签/收藏最近扫描、分组树、条目详情/字段、历史与附件、当前库设置、结构历史、TOTP/生成器和备份浏览/验证。HostState与字段读取的旧JSON/MethodChannel回退均已删除，不能据下面的历史段落重复实现。
+- 已迁的业务命令：组织/库元数据/历史/回收站、结构撤销、条目工作区及Rust附件暂存消费、普通安全保存/每日备份、主密码、普通及恢复解锁、整库备份恢复和已保存恢复记录清理。附件导出已由A-05as经58真实导出/锁定/冷开及独立字节比较验收，正式安装以最新进度为准；A-05整体仍未完成。
+- Flutter/Riverpod保存窗口导航、输入草稿和最小会话引用，统一ActionRegistry覆盖菜单/Toolbar/快捷键。Swift保留窗口、系统菜单、文件面板、书签/租约、剪贴板、安全输入、系统事件及本地平台存储；这些平台适配本身不是待迁密码库业务。
 
-统一条目查询的字段、边界和生命周期见 [frb-entry-query-contract.md](frb-entry-query-contract.md)。
+## 仍需完成的合同
 
-## 尚未通过的合同
+按当前 CoreBridge 路由核对，以下都是既有A-05范围，不另加顶层验收项。状态详见TASKS.md，顶层固定30/37、7项未完成。
 
-1. HostState 的结构化响应、显式 host 句柄及稳定错误枚举已落地；HostState 的 MethodChannel 异常回退已移除，并区分锁定类/连接类错误；旧 JSON API 已移除，尚未迁移的 MethodChannel 查询/命令仍待处理。
-2. 统一条目列表查询已迁移：全部/搜索/分组/标签及收藏最近扫描都使用 host + handle + epoch + offset + BridgeEntryQuery，返回强类型分页和稳定错误，不存在列表异常回退。Rust 四类查询的 lock/shutdown 在途撤销矩阵与参数路由已覆盖；分组树分页已迁移，详情元信息已迁移，字段值等其余读取仍待迁移。
-3. 写入路径迁移时保留 macOS 原生文件能力、安全事务、错误分类和现有故障注入结果。FRB 与 MethodChannel 并存期间不得建立第二套 Rust 状态源。
-4. Riverpod与菜单/Toolbar/快捷键ActionRegistry有限范围已于B-07验收；继续清理尚未迁移的Rust查询/命令，见command-registry-acceptance.md。
+| 业务范围 | 当前仍需迁移或收敛的调用 | 要求 |
+| --- | --- | --- |
+| 新库创建 | createVault / recoverCreation / cancelCreate | 类型化候选/提交/恢复，Swift只选址与接纳平台位置。 |
+| 另存与文件切换 | saveAs / checkSaveAs / openSavedCopy，含manualBackup的剩余Native编排 | Rust决定请求状态、写入与不确定结果，Flutter决定确认/核对/切换，平台只持目标能力。 |
+| 私有恢复副本 | prepareRecoveryCopy / saveRecoveryCopy | 密码、认证、复制及结果状态进入Rust typed；不得由Swift继续组织业务。 |
+| 恢复记录与放弃修改 | lockedRecovery / recoveryDrafts / openRecovery / prepareDiscard / discard 中的状态查询和归档编排 | 原文件/记录见证、确认票据与撤销由Rust，平台保留书签和记录文件定位。 |
+| 权限重绑定与导入边界 | authorizeEditing中旧reconcile/rebind多步编排、stageAttachment的旧C暂存传输 | 保留系统授权/文件选择/借权读取；继续核对Rust权威状态、typed入口与锁定在途撤销，不能为消除通道而把业务搬到Dart。 |
+| 打开后的恢复状态投影 | openLocation等平台定位之后的旧C恢复检查/业务状态投影 | 源/会话仍同一HostRegistry，以有类型结果提供业务状态，不重写已迁普通解锁。 |
 
-以上剩余业务合同对应 `TASKS.md` 的 A-05，**尚未完成**；B-07已独立验收。A-05k–r 覆盖 HostState、统一列表查询、启动门控、显式 host 路由、稳定错误和在途撤销；其余读取/写入路径及状态/动作层仍未达到完整合同。
+所有剩余迁移都必须保留原安全事务、原revision、source/session/epoch门禁及真实平台租约；没有异常回退到旧业务入口。C ABI变化同步维护header、Swift harness、错误映射及生命周期。B-07已在有限范围验收，完整A-05与B/F/G其余关卡仍开放。
+
+统一条目查询见frb-entry-query-contract.md，命令分发见command-registry-acceptance.md；最新完成的限定切片以本文时间线末尾和progress.md为准。
+
+## 迁移时间线（历史）
 
 - A-05v已将Inspector字段元信息和批量标签计数迁至query_entry_detail；保留字段名/保护位/空值、标签、分组、图标及revision，删除Swift产品detail路由。真实wire/合并工作树验证见frb-entry-detail-evidence.json。当时保存/恢复/备份编排尚未迁移；普通save现由A-05y完成，其余业务仍不可宣称Swift已完全收敛。
 
@@ -69,3 +74,5 @@
 - 2026-11-01 A-05aq：整库备份恢复接typed restore_verified_backup，Swift backupRestore及密码/恢复封装已实删；Rust独占验证/原revision/必须保护点/提交撤销，平台只借目录与通用reload。Native117/Foundation66/strictClippy、Flutter828及最终preferences22/analyze，56冷解锁后授权恢复与最终冷开、exactcipher/保护点及2产物完整独立比较通过；创建/私有恢复副本/记录管理/另存/文件切换仍开放，见typed-backup-restore-contract.md。
 
 - 2026-11-01 A-05ar：已保存恢复记录清理接typed cleanup_saved_recovery与Core源独占ticket；Swift旧业务分支/retireSavedRecovery产品实现删除，历史C合同helper只编译进harness。原文件/缓存全文核对、AlreadySaved精确归档、并行KDF/epoch耗尽/迟到撤销均由Rust，Native124/Application78/Foundation66、Flutter840/analyze、57自然残留冷开清理/最终冷开及2独立完整比较通过；其余创建/另存/私有恢复副本/丢弃/记录管理仍待迁。见typed-recovery-cleanup-contract.md。
+
+- 2026-11-01 A-05as：readonly附件导出接typed export_entry_attachment，新增ABI15/OutputScopePort1，Swift仅输出选址/目录cap，旧产品导出业务函数删除。精确原revision/epoch、create-only/0600、afterpublish及outeruncertainty由Rust。Native130/Foundation66/strictClippy、新Swift6四只读provider、Flutter853/analyze、58实机与XC bytes/原cipher不变通过，见typed-attachment-export-contract.md。

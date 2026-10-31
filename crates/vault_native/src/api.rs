@@ -2107,3 +2107,59 @@ pub fn cleanup_saved_recovery(
         Err(BridgeRecoveryCleanupError::InvalidHandle)
     }
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BridgeAttachmentExportError {
+    InvalidArgument,
+    InvalidHandle,
+    Locked,
+    StaleEpoch,
+    Conflict,
+    NotFound,
+    ResourceLimit,
+    StorageUnavailable,
+    CommitUncertain,
+    Internal,
+}
+pub struct BridgeAttachmentExportResult {
+    pub host: u64,
+    pub session_handle: u64,
+    pub epoch: u64,
+    pub registration: u64,
+    pub revision: u64,
+}
+pub fn export_entry_attachment(
+    host_handle: u64,
+    session_handle: u64,
+    epoch: u64,
+    registration: u64,
+    entry_id: String,
+    attachment_name: String,
+    expected_revision: u64,
+) -> Result<BridgeAttachmentExportResult, BridgeAttachmentExportError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        super::local::export_entry_attachment_typed(
+            host_handle,
+            session_handle,
+            epoch,
+            registration,
+            &entry_id,
+            &attachment_name,
+            expected_revision,
+        )
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (
+            host_handle,
+            session_handle,
+            epoch,
+            registration,
+            entry_id,
+            attachment_name,
+            expected_revision,
+        );
+        Err(BridgeAttachmentExportError::InvalidHandle)
+    }
+}

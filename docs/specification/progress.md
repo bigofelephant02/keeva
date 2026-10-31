@@ -1,3 +1,9 @@
+## 2026-11-01：A-05as附件导出迁typed Rust
+
+- Swift旧exportAttachment业务入口及产品导出函数删除，Native只保保存面板/目标目录能力，历史C包装移至harness。主ABI15+OutputScopePort1/有界一次性registration绑host/session/epoch/basename，readonly无需writer；Rust复用Core版本gate/Storage0600 create-only，并修正共享helper已落地后Core尾检覆盖结果的分类，outer迟到失败均uncertain。
+- Native130（6组新增）、最终strictClippy/Foundation66、新Swift6四只读凭据provider、Flutter237/853/analyze与Release58签名/部署通过。首两轮分别修冗余import及harness弱引用声明后再完整通过。58真实只授权导出目录，导出成功→CmdL→正常退出冷开；独立XC附件bytes一致/0600、原cipher exact不变。无真实库、新凭据、Inspector字段记录或新写入互操作矩阵声明。
+- 当前剩余A-05按真实路由重新梳理至frb-gap.md，不把历史已迁项重写；固定30/37完成、7项未完成，创建/另存/私有恢复副本/丢弃与记录管理、导入/授权边界等继续，B/F/G完整验收仍缺。正式安装另记，见typed-attachment-export-contract.md。
+
 ## 2026-11-01：安装已验收Release57
 
 - 来源bafe661逐项源码与已验收候选hash一致，严格签名及主二进制/App.framework匹配；正式56确认未运行后，Release57覆盖 `~/Applications/Keeplune.app` 并注册。

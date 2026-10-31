@@ -95,6 +95,39 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  Future<frb.BridgeAttachmentExportResult> crateApiExportEntryAttachment({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt registration,
+    required String entryId,
+    required String attachmentName,
+    required BigInt expectedRevision,
+  }) async {
+    try {
+      await coreChannel.invokeMethod<void>('syntheticTypedAttachmentExport', {
+        'host': hostHandle.toInt(),
+        'handle': sessionHandle.toInt(),
+        'epoch': epoch.toInt(),
+        'registration': registration.toInt(),
+        'id': entryId,
+        'name': attachmentName,
+        'revision': expectedRevision.toInt(),
+      });
+    } on PlatformException catch (e) {
+      if (e.code == 'core_10') throw frb.BridgeAttachmentExportError.conflict;
+      rethrow;
+    }
+    return frb.BridgeAttachmentExportResult(
+      host: hostHandle,
+      sessionHandle: sessionHandle,
+      epoch: epoch,
+      registration: registration,
+      revision: expectedRevision,
+    );
+  }
+
+  @override
   Future<frb.BridgeRecoveryCleanupResult> crateApiCleanupSavedRecovery({
     required BigInt hostHandle,
     required BigInt sourceHandle,

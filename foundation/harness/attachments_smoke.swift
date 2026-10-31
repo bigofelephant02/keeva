@@ -196,3 +196,24 @@ private func history(_ host: UInt64,_ token: KlSessionToken,_ id: String) throws
         print("PASS: formal attachment add/remove/export, history and lock recovery")
     }
 }
+
+// Historical direct-C transport only; Runner never compiles this harness.
+extension NativeLocalWriteBinding {
+    static func exportAttachment(host: UInt64, token: KlSessionToken, entry: String, name: String, revision: UInt64,
+                                 access: NativeWriteDirectoryAccess, capability: WriteDirectoryCapability, filename: String) throws {
+        let id = Array(entry.utf8), name = Array(name.utf8), filename = Array(filename.utf8)
+        var attempted = false, code = UInt32(KL_STORAGE_UNAVAILABLE)
+        do {
+            try access.withDirectory(capability) { lease in try withLocalDirectoryScope(lease) { scope in
+                attempted = true
+                code = id.withUnsafeBufferPointer { id in name.withUnsafeBufferPointer { name in filename.withUnsafeBufferPointer { file in
+                    kl_attachment_export(host, token, id.baseAddress, id.count, name.baseAddress, name.count, revision, scope, file.baseAddress, file.count)
+                } } }
+            } }
+            guard code == KL_OK else { throw NativeCoreFailure(status: code) }
+        } catch {
+            if attempted && (code == KL_OK || code == KL_COMMIT_UNCERTAIN) { throw NativeCoreFailure(status: UInt32(KL_COMMIT_UNCERTAIN)) }
+            throw error
+        }
+    }
+}

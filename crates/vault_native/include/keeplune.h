@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-/* Foundation ABI v14. Not yet a stable public SDK. Earlier entrypoints remain available.
+/* Foundation ABI v15. Not yet a stable public SDK. Earlier entrypoints remain available.
  * Calls are synchronous: run crypto/queries on a background native queue.
  * Inputs are borrowed only for the call; caller owns/clears all input/output memory.
  * All pointers must be valid, aligned and nonoverlapping for their declared lengths.
@@ -747,6 +747,24 @@ uint32_t kl_local_attachment_add(uint64_t host, uint64_t local, KlLocalScope rec
  * cross UI transport. Error15 means target may exist: inspect before retry.
  * Pending plaintext file may survive abrupt process exit in user-chosen directory.
  */
+/* Owned output capability, ABI version1/reserved0. Synchronous same-thread
+ * with_scope calls action exactly once, holds grant/coordination for its entire
+ * call, never retains action/context. retain/release thread-safe. No file bytes
+ * cross this capability ABI. Basename<=255 UTF8 bytes, no path/control chars.
+ * One registration per host; replacement/lock/close/shutdown revokes old scope.
+ * First legitimate typed dispatch consumes the capability even on failure.
+ * unregister is owner-exact. Release is never invoked under registry locks. */
+typedef uint32_t (*KlOutputScopeAction)(void *, KlLocalScope);
+typedef struct {
+ uint32_t abi_version; uint32_t reserved; void *context;
+ void (*retain)(void *); void (*release)(void *);
+ uint32_t (*with_scope)(void *, KlOutputScopeAction, void *);
+} KlOutputScopePort;
+uint32_t kl_output_scope_register(uint64_t host, KlSessionToken token,
+ const uint8_t *basename, size_t basename_len, KlOutputScopePort port,
+ uint64_t *out_registration);
+uint32_t kl_output_scope_unregister(uint64_t host, uint64_t registration);
+
 uint32_t kl_attachment_export(uint64_t host, KlSessionToken token,
     const uint8_t *id, size_t id_len, const uint8_t *name, size_t name_len, uint64_t revision,
     KlLocalScope destination, const uint8_t *filename, size_t filename_len);

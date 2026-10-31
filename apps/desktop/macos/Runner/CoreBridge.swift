@@ -92,7 +92,7 @@ class CoreBridge {
     private var terminationObserver: NSObjectProtocol?
     private var inactiveObserver: NSObjectProtocol?
     private var attachmentRead: NativeFileAccess?
-    private var attachmentExportAccess: NativeWriteDirectoryAccess?
+    private var attachmentExportScope: NativeOutputScopeRegistration?
     private var pending = 0
     private let clipboard = NativeProtectedClipboard()
     private var clipboardContext = UUID().uuidString
@@ -136,7 +136,7 @@ class CoreBridge {
         clearClipboard()
         recoveryCleanupCapability = nil
         backupReadScope?.close()
-        attachmentRead?.shutdown(); attachmentExportAccess?.shutdown()
+        attachmentRead?.shutdown(); attachmentExportScope?.close()
         pendingRecoveryCopy?.cancel()
         savingAs?.cancel(); saveAsLocation?.access.shutdown()
         creatingRequest?.cancel(); creationLocation?.access.shutdown()
@@ -258,7 +258,7 @@ class CoreBridge {
         savingAs?.cancel(); savingAs = nil; savingAsIsBackup = false
         saveAsLocation?.access.shutdown(); saveAsLocation = nil; savedCopyBookmark = nil
         attachmentRead?.shutdown(); attachmentRead = nil
-        attachmentExportAccess?.shutdown(); attachmentExportAccess = nil
+        attachmentExportScope?.close(); attachmentExportScope = nil
         creatingRequest?.cancel(); creatingRequest = nil
         creationLocation?.access.shutdown(); creationLocation = nil
         clearClipboard()
@@ -293,7 +293,7 @@ class CoreBridge {
         savingAs?.cancel(); savingAs = nil; savingAsIsBackup = false
         saveAsLocation?.access.shutdown(); saveAsLocation = nil; savedCopyBookmark = nil
         attachmentRead?.shutdown(); attachmentRead = nil
-        attachmentExportAccess?.shutdown(); attachmentExportAccess = nil
+        attachmentExportScope?.close(); attachmentExportScope = nil
         creatingRequest?.cancel(); creatingRequest = nil
         creationLocation?.access.shutdown(); creationLocation = nil
         clearClipboard()
@@ -855,46 +855,38 @@ class CoreBridge {
             }
         } catch { result(failure(error)) }
     }
-    private func exportAttachment(_ args: [String: Any], _ result: @escaping FlutterResult) {
-        guard let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
-              let id = args["id"] as? String, let name = args["name"] as? String,
-              let revision = args["revision"] as? UInt64, attachmentSessionIsCurrent(handle, epoch), attachmentExportAccess == nil else {
-            result(FlutterError(code: "stale", message: "条目已改变，请刷新附件列表", details: nil)); return
+    private func prepareAttachmentExportScope(_ args: [String: Any], _ result: @escaping FlutterResult) {
+        guard args["host"] as? UInt64 == host, args["selection"] as? String == selectionID,
+              let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
+              let suggestedName = args["suggestedName"] as? String,
+              attachmentSessionIsCurrent(handle, epoch), attachmentExportScope == nil else {
+            result(FlutterError(code: "stale", message: "操作已失效，请重新打开附件列表", details: nil)); return
         }
         let started = generation, panel = NSSavePanel()
         panel.title = "导出附件"; panel.message = "导出的附件不再受密码库加密保护。保存为新文件，现有文件不会被覆盖。"; panel.canCreateDirectories = true
-        panel.nameFieldStringValue = String(name.prefix(255)).replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "\\", with: "_")
-        guard panel.runModal() == .OK, let url = panel.url else { result(false); return }
+        panel.nameFieldStringValue = String(suggestedName.prefix(255)).replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "\\", with: "_")
+        guard panel.runModal() == .OK, let url = panel.url else { result(nil); return }
         guard started == generation else { result(failure(FileAccessFailure.revoked)); return }
         let directory = NSOpenPanel(); directory.title = "允许导出附件"
         directory.message = "选择导出文件所在文件夹，允许Keeplune保存附件。"
         directory.canChooseFiles = false; directory.canChooseDirectories = true; directory.allowsMultipleSelection = false
         directory.directoryURL = url.deletingLastPathComponent()
-        guard directory.runModal() == .OK, let selected = directory.url else { result(false); return }
+        guard directory.runModal() == .OK, let selected = directory.url else { result(nil); return }
+        let writes = NativeWriteDirectoryAccess()
         do {
-            guard started == generation, selected.standardizedFileURL == url.deletingLastPathComponent().standardizedFileURL else { throw FileAccessFailure.invalidGrant }
-            let writes = NativeWriteDirectoryAccess(), bookmark = try DirectoryWriteBookmark.forSelectedDirectory(selected)
+            guard started == generation, attachmentSessionIsCurrent(handle, epoch),
+                  selected.standardizedFileURL == url.deletingLastPathComponent().standardizedFileURL else { throw FileAccessFailure.invalidGrant }
+            let bookmark = try DirectoryWriteBookmark.forSelectedDirectory(selected)
             let grant = try writes.openBookmark(bookmark)
-            attachmentExportAccess = writes
-            let completion: FlutterResult = { payload in
-                if self.attachmentExportAccess === writes { self.attachmentExportAccess = nil }
-                if let error = payload as? FlutterError, error.code == "core_10" {
-                    result(FlutterError(code: error.code, message: "目标文件已存在，或条目已改变。请使用新文件名；条目改变时刷新附件列表。", details: nil))
-                } else if let error = payload as? FlutterError, error.code == "core_1" {
-                    result(FlutterError(code: error.code, message: "无法使用此文件名，请缩短名称并避免路径字符。", details: nil))
-                } else { result(payload) }
-            }
-            work(completion) {
-                defer { writes.shutdown() }
-                try NativeLocalWriteBinding.exportAttachment(host: self.host, token: KlSessionToken(handle: handle, epoch: epoch), entry: id,
-                    name: name, revision: revision, access: writes, capability: grant, filename: url.lastPathComponent)
-                return true
-            }
-        } catch { attachmentExportAccess?.shutdown(); attachmentExportAccess = nil; result(failure(error)) }
+            let scope = try NativeOutputScopeRegistration(host: host, token: KlSessionToken(handle: handle, epoch: epoch),
+                name: url.lastPathComponent, access: writes, capability: grant)
+            attachmentExportScope = scope
+            result(["host": host, "handle": handle, "epoch": epoch, "registration": scope.registration])
+        } catch { writes.shutdown(); result(failure(error)) }
     }
 
     private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
-        guard host != 0, kl_abi_version() == 14 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
+        guard host != 0, kl_abi_version() == 15 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
         let args = call.arguments as? [String: Any] ?? [:]
         switch call.method {
         case "systemAccent":
@@ -1197,7 +1189,11 @@ class CoreBridge {
             }
             do { try local?.discardStagedAttachment(token); result(nil) }
             catch { result(failure(error)) }
-        case "exportAttachment": exportAttachment(args, result)
+        case "prepareAttachmentExportScope": prepareAttachmentExportScope(args, result)
+        case "closeAttachmentExportScope":
+            guard args["registration"] as? UInt64 == attachmentExportScope?.registration else { result(false); return }
+            attachmentExportScope?.close(); attachmentExportScope = nil
+            result(true)
         case "authorizeEditing": authorizeEditing(args, result)
         case "saveScopeIdentity":
             guard let local, let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,

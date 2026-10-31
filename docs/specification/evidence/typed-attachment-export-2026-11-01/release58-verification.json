@@ -1,0 +1,59 @@
+{
+  "synthetic_only": true,
+  "candidate": 58,
+  "main_abi": 15,
+  "output_scope_abi": 1,
+  "frb_protocol": 2,
+  "source_sha256": {
+    "apps/desktop/pubspec.yaml": "3934fa182a002dc3b1761709562b30d7d73ae341b76677c9af038e22ed64fbeb",
+    "apps/desktop/lib/main.dart": "7d20e67e0e5abaf4be49f8f098a9f7f230a1f4244f86bd81e73054d7e7bd72ac",
+    "apps/desktop/lib/bridge/attachment_export.dart": "f7ac834687f46e346a21187baf7c7f0aebbc5f2d6993a0d58e8b146e6217859d",
+    "apps/desktop/lib/src/rust/api.dart": "8e76515175d96e5e20ca4fdef5695d32a7edacc41710bc47232d200f7fabf156",
+    "apps/desktop/lib/src/rust/frb_generated.dart": "c2915c745f5e9f5fd345fe88da3595464182cc3f540afdddd7fba15840978795",
+    "apps/desktop/macos/Runner/CoreBridge.swift": "d6c2f0f9967ac523618dfc7eea6bef3e0820d6a09345dfb661fb75707e988aa1",
+    "apps/desktop/macos/Runner.xcodeproj/project.pbxproj": "33ce8086854240291227af07ec0d4ee424f5ecc635e4bfaa35c2273ddb2232fe",
+    "native/apple/LocalWriteBinding.swift": "d6665018faf5f8f4fe3590aea10799c44b0333f95b72c78451930e36ce3c45af",
+    "native/apple/OutputScopeBinding.swift": "64cefcbe29da4dba4eae1f61bebfd1dd63ff7ed6d6cb5772d6d5cca721249fc5",
+    "crates/vault_native/include/keeplune.h": "634e1562523b4eb6933914ee003606769bbe77af3a7b962799eb0563755bba96",
+    "crates/vault_native/src/api.rs": "402f65ca3dd86e87597140d4c93f55026b4ec07508ac70f13bd601dc046755f4",
+    "crates/vault_native/src/lib.rs": "138ecc42fa1d8fa71d37f0d8b2cc33e4ee703a0df043796b8968c41d59deb712",
+    "crates/vault_native/src/local.rs": "7d06f64403281945077aff23c87c844d2863bcc77a5997351050cef811b056d9",
+    "crates/vault_native/src/local/output_scope.rs": "fad720310db7448e4f006464964063c8050a1c74225f547cb1319aa72c0119a2",
+    "crates/vault_native/src/local/attachments.rs": "00a03f561ca49cd04bcb8e2ff6dd02e5234ce005a423df2c6fd13bc8d63ebf25",
+    "crates/vault_native/src/frb_generated.rs": "af5fa548d7304c117694e8326659f805e2f3e6ff4579aaae68126992005648b5"
+  },
+  "binary_sha256": {
+    "main": "6a2bf4c8c895bf5aef41afa586c76303f93934b9c52cf40a5d34cc80ce7b1fd8",
+    "app_framework": "8cbc8f69cacf4e125f9542777c06f2e98f40ad1f689fe4765b9178af00691d65"
+  },
+  "verification": {
+    "native_product_serial": 130,
+    "typed_output_test_groups": 6,
+    "foundation_stages": 66,
+    "strict_workspace_all_features_clippy": "passed",
+    "swift6_output_provider_four_readonly_credential_sessions": "passed",
+    "flutter_targeted": 237,
+    "flutter_full": 853,
+    "flutter_analyze": "passed",
+    "release_signature": "passed",
+    "release_macos_deployment_check": "passed"
+  },
+  "gui": {
+    "ordinary_unlock_without_vault_writer_authorization": true,
+    "attachment_list_and_system_output_panels": true,
+    "typed_export_success_feedback_observed": true,
+    "original_exact_cipher_unchanged": true,
+    "export_matches_independent_keepassxc_bytes": true,
+    "export_private_mode_0600": true,
+    "normal_lock_and_cold_reopen": true,
+    "helper_normally_quit_unregistered_trashed": true
+  },
+  "legacy_swift_export_business_removed": true,
+  "limits": [
+    "True readonly credential sessions and fault/revocation matrices use deterministic Rust and independent Swift capability harness; GUI is a normal unlocked vault without writer authorization",
+    "Full VoiceOver/visual/P0/security/performance/release gates not claimed",
+    "No new KDBX write interoperability matrix claimed for this read-only disclosure flow",
+    "Creation/SaveAs/private recovery copy/discard/record management and import/authority edges remain A-05 migration work"
+  ],
+  "recorded_at_utc": "2026-10-31T23:26:02.044516+00:00"
+}
