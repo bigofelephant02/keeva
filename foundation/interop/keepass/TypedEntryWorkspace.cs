@@ -58,7 +58,9 @@ partial class Program
             entry = WorkspaceTarget(expected);
             StructuralCheck(entry.Uuid.Equals(id), 243);
             entry.CreateBackup();
-            if (kind == "gui-edit") {
+            if (kind == "gui-totp-title") {
+                entry.Strings.Set("Title", new ProtectedString(false, "synthetic TOTP checked"));
+            } else if (kind == "gui-edit") {
                 entry.Strings.Set("Title", new ProtectedString(false, "Synthetic GUI Workspace"));
                 entry.Binaries.Set("synthetic-added.bin", new ProtectedBinary(true, new byte[] {9,0,253,44}));
             } else if (kind == "edit") {
@@ -68,13 +70,13 @@ partial class Program
                 entry.Binaries.Remove("shared.bin");
                 entry.Binaries.Set("empty.bin", new ProtectedBinary(true, new byte[0]));
             } else StructuralCheck(kind == "add", 244);
-            if (kind != "gui-edit") entry.Binaries.Set("added.bin", new ProtectedBinary(true, new byte[] {9,0,253,44}));
+            if (kind != "gui-edit" && kind != "gui-totp-title") entry.Binaries.Set("added.bin", new ProtectedBinary(true, new byte[] {9,0,253,44}));
             entry.LastModificationTime = StructuralClock(entry.LastModificationTime, observed.LastModificationTime);
         }
         return expected;
     }
     static void CompareWorkspace(string work, string kind, bool resaved) {
-        StructuralCheck(new[] { "edit", "create", "add", "gui-edit", "gui-create-note" }.Contains(kind), 245);
+        StructuralCheck(new[] { "edit", "create", "add", "gui-edit", "gui-create-note", "gui-totp-title" }.Contains(kind), 245);
         var actual = Load(work, resaved ? "independent-result.kdbx" : "result.kdbx", "password");
         var expected = WorkspaceExpected(work, kind, actual, resaved);
         if (!XNode.DeepEquals(Canonical(expected), Canonical(actual))) {

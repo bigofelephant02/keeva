@@ -8,7 +8,29 @@ import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `project_host_state`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `zeroize`, `zeroize`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `zeroize`, `zeroize`, `zeroize`
+
+/// Parse metadata only. Invalid URI is None; the input is zeroized on every exit.
+Future<BridgeTotpMetadata?> validateTotpUri({required String uri}) =>
+    RustLib.instance.api.crateApiValidateTotpUri(uri: uri);
+
+/// Generate against the displayed revision. None time samples the Rust clock;
+/// Some(0) is the real Unix epoch, never a sentinel. No URI/secret is returned.
+Future<BridgeEntryTotp?> queryEntryTotp({
+  required BigInt hostHandle,
+  required BigInt sessionHandle,
+  required BigInt epoch,
+  required String entryId,
+  required BigInt expectedRevision,
+  BigInt? unixSeconds,
+}) => RustLib.instance.api.crateApiQueryEntryTotp(
+  hostHandle: hostHandle,
+  sessionHandle: sessionHandle,
+  epoch: epoch,
+  entryId: entryId,
+  expectedRevision: expectedRevision,
+  unixSeconds: unixSeconds,
+);
 
 Future<BridgeEntryWorkspaceResult> commitEntryWorkspace({
   required BridgeSafeSaveRequest request,
@@ -497,6 +519,53 @@ class BridgeEntrySummary {
           username == other.username;
 }
 
+class BridgeEntryTotp {
+  final BigInt epoch;
+  final BigInt revision;
+  final String code;
+  final int digits;
+  final int period;
+  final int expiresIn;
+  final BigInt sampledAt;
+  final BigInt validUntil;
+
+  const BridgeEntryTotp({
+    required this.epoch,
+    required this.revision,
+    required this.code,
+    required this.digits,
+    required this.period,
+    required this.expiresIn,
+    required this.sampledAt,
+    required this.validUntil,
+  });
+
+  @override
+  int get hashCode =>
+      epoch.hashCode ^
+      revision.hashCode ^
+      code.hashCode ^
+      digits.hashCode ^
+      period.hashCode ^
+      expiresIn.hashCode ^
+      sampledAt.hashCode ^
+      validUntil.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeEntryTotp &&
+          runtimeType == other.runtimeType &&
+          epoch == other.epoch &&
+          revision == other.revision &&
+          code == other.code &&
+          digits == other.digits &&
+          period == other.period &&
+          expiresIn == other.expiresIn &&
+          sampledAt == other.sampledAt &&
+          validUntil == other.validUntil;
+}
+
 class BridgeEntryWorkspace {
   final String? id;
   final String? group;
@@ -937,6 +1006,32 @@ class BridgeStructuralHistory {
 enum BridgeStructuralHistoryBlocked { none, unsavedChanges, commitUncertain }
 
 enum BridgeStructuralHistoryDirection { undo, redo }
+
+enum BridgeTotpAlgorithm { sha1, sha256, sha512 }
+
+class BridgeTotpMetadata {
+  final BridgeTotpAlgorithm algorithm;
+  final int digits;
+  final int period;
+
+  const BridgeTotpMetadata({
+    required this.algorithm,
+    required this.digits,
+    required this.period,
+  });
+
+  @override
+  int get hashCode => algorithm.hashCode ^ digits.hashCode ^ period.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeTotpMetadata &&
+          runtimeType == other.runtimeType &&
+          algorithm == other.algorithm &&
+          digits == other.digits &&
+          period == other.period;
+}
 
 class BridgeVaultMetadataMutation {
   final String? name;

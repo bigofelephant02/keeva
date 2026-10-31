@@ -11,6 +11,7 @@
     <Compile Include="Program.cs" />
     <Compile Include="StructuralUndo.cs" />
     <Compile Include="TypedEntryWorkspace.cs" />
+    <Compile Include="TotpGuiFixture.cs" />
     <Compile Include="Headless.cs" />
     <PackageReference Include="System.Drawing.Common" Version="10.0.0" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />

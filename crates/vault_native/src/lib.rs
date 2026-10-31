@@ -24,6 +24,7 @@ mod history;
 mod local;
 mod panic_boundary;
 mod password;
+mod typed_totp;
 
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_local_abi_version() -> u32 {

@@ -5,6 +5,14 @@
 
 
 
+## 2026-10-31：A-05ac类型化TOTP与过期复制保护通过
+
+- URI验证及当前验证码直接typed FRB访问同一Rust HostRegistry，Swift产品两业务case/helper删除；Rust采系统时间并给绝对deadline，Flutter不再用后台延迟的逐秒递减旧状态。Core与Native失败路径零化码；成功托管传输物理清零不作未证明承诺。
+- 复制前实时读取且校验所见revision，唯一copyText平台接口带可选通用有效期；Native最终写前拒绝过期/回退窗口并按较短有效期清除。普通剪贴板原TTL不变，验证码显示去除无期限的选区复制旁路。
+- Core118/Native78、两种严格Clippy/代码生成/四凭据归档harness、Flutter637及随后53定向/analyze通过；真实私有pasteboard期限/ownership/原TTL/modal-loop测试通过。两轮Native失败为stored URI分类遗漏与非法UUID测试期望，均定位修复并保留记录。
+- Release32隔离实际当前与后续周期码均匹配独立公开RFC参考、倒计时合理、复制反馈成功、lock撤销、cold后再次匹配。没有记录验证码/URI或读取用户剪贴板物理字节；原只读合成库密文不变。另一副本仅改标题触发真实typed URI校验，完整官方Canonical/独立重存/XC附件字节通过，原Protected otp与其余数据不变；首次错误目录授权被拒绝，明确选中正确副本后授权成功，无放宽。
+- A-05ac勾选；Release32安装/副本清理另记，正式目前31。固定 **28/37 完成、9/37 未完成**，全F2/P0/VoiceOver和发布门槛不据此通过。详见typed-totp-contract.md。
+
 ## 2026-10-31：A-05ab新建工作区与保存失败重试验收通过
 
 - 复用正式31同源签名隔离副本，不重新编译产品；仅合成库创建安全笔记（Title/Notes）和3字节附件，不输入/更改任何凭据。首次保存前临时将专用隔离备份目录替换为受控失败标记：明确提示未保存、保留已接受候选，原库完整密文hash不变。

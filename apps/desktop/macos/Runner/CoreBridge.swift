@@ -942,16 +942,6 @@ class CoreBridge {
         }
     }
 
-    private func totpJSON(_ token: KlSessionToken, id: String, unixSeconds: UInt64) throws -> String {
-        let id = Array(id.utf8)
-        return try id.withUnsafeBufferPointer { identity in
-            try self.json(capacity: 1024) {
-                kl_entry_totp(self.host, token, identity.baseAddress, identity.count,
-                              unixSeconds, $0, $1, $2)
-            }
-        }
-    }
-
     private func attachmentSessionIsCurrent(_ handle: UInt64, _ epoch: UInt64) -> Bool {
         var status = KlSessionStatus()
         return kl_session_status(host, handle, &status) == KL_OK && status.unlocked == 1 && status.epoch == epoch
@@ -1070,7 +1060,11 @@ class CoreBridge {
             if let token = activeSession, !attachmentSessionIsCurrent(token.handle, token.epoch) {
                 systemLock(); result(false); return
             }
-            do { try clipboard.write(text, seconds: preferences.clipboardSeconds); result(true) }
+            do {
+                let window = try NativeClipboardWriteWindow.parse(args)
+                try clipboard.write(text, seconds: preferences.clipboardSeconds, window: window)
+                result(true)
+            }
             catch { result(false) }
         case "navigationLocation", "rememberNavigation":
             guard let sourceID, let handle = args["handle"] as? UInt64,
@@ -1350,25 +1344,6 @@ class CoreBridge {
                       let value = object["value"] as? String else { throw NativeWebsiteFailure.stale }
                 return WebsitePayload(url: try NativeWebsiteLink.parse(value), revision: revision)
             }
-        case "totpValidate":
-            guard let uri = args["uri"] as? String, !uri.isEmpty, uri.utf8.count <= 4096 else {
-                result(FlutterError(code: "invalid", message: "请输入有效的一次性密码 URI", details: nil)); return
-            }
-            work(result) {
-                let input = Array(uri.utf8)
-                return try input.withUnsafeBufferPointer { buffer in
-                    try self.json(capacity: 1024) {
-                        kl_totp_validate(buffer.baseAddress, buffer.count, $0, $1, $2)
-                    }
-                }
-            }
-        case "totp":
-            guard let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
-                  let id = args["id"] as? String, !id.isEmpty else {
-                result(FlutterError(code: "closed", message: "请先解锁密码库", details: nil)); return
-            }
-            let token = KlSessionToken(handle: handle, epoch: epoch)
-            work(result) { try self.totpJSON(token, id: id, unixSeconds: args["unixSeconds"] as? UInt64 ?? 0) }
         case "field", "copyField", "search", "groups", "groupPage", "history", "historyDetail", "historyField", "attachments":
             guard let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64 else {
                 result(FlutterError(code: "closed", message: "请先解锁密码库", details: nil)); return

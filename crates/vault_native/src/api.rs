@@ -203,6 +203,57 @@ impl std::fmt::Display for BridgeSaveError {
     }
 }
 impl std::error::Error for BridgeSaveError {}
+pub enum BridgeTotpAlgorithm {
+    Sha1,
+    Sha256,
+    Sha512,
+}
+pub struct BridgeTotpMetadata {
+    pub algorithm: BridgeTotpAlgorithm,
+    pub digits: u8,
+    pub period: u32,
+}
+pub struct BridgeEntryTotp {
+    pub epoch: u64,
+    pub revision: u64,
+    pub code: String,
+    pub digits: u8,
+    pub period: u32,
+    pub expires_in: u32,
+    pub sampled_at: u64,
+    pub valid_until: u64,
+}
+// No Drop: generated FRB encoders must move the plain payload. Native keeps
+// this in a Zeroizing guard until the final lifecycle/revision check succeeds.
+impl zeroize::Zeroize for BridgeEntryTotp {
+    fn zeroize(&mut self) {
+        zeroize::Zeroize::zeroize(&mut self.code);
+    }
+}
+/// Parse metadata only. Invalid URI is None; the input is zeroized on every exit.
+pub fn validate_totp_uri(uri: String) -> Result<Option<BridgeTotpMetadata>, BridgeReadError> {
+    let uri = zeroize::Zeroizing::new(uri);
+    super::typed_totp::validate(uri.as_str())
+}
+/// Generate against the displayed revision. None time samples the Rust clock;
+/// Some(0) is the real Unix epoch, never a sentinel. No URI/secret is returned.
+pub fn query_entry_totp(
+    host_handle: u64,
+    session_handle: u64,
+    epoch: u64,
+    entry_id: String,
+    expected_revision: u64,
+    unix_seconds: Option<u64>,
+) -> Result<Option<BridgeEntryTotp>, BridgeReadError> {
+    super::typed_totp::query(
+        host_handle,
+        session_handle,
+        epoch,
+        &entry_id,
+        expected_revision,
+        unix_seconds,
+    )
+}
 /// A field delta. None protection retains the existing protection setting.
 pub struct BridgeEntryFieldInput {
     pub name: String,

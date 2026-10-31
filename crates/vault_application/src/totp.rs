@@ -6,7 +6,7 @@
 use crate::{CoreHost, SessionToken};
 use serde::Serialize;
 use vault_domain::{CoreError, totp::TotpConfig};
-use zeroize::Zeroizing;
+use zeroize::{Zeroize, Zeroizing};
 
 #[derive(Clone, PartialEq, Eq, Serialize)]
 pub struct EntryTotp {
@@ -16,6 +16,19 @@ pub struct EntryTotp {
     pub digits: u8,
     pub period: u32,
     pub expires_in: u32,
+}
+
+// Core's query_document performs its final lifecycle/revision checks after
+// constructing this projection. Failed checks must wipe its generated code.
+impl Zeroize for EntryTotp {
+    fn zeroize(&mut self) {
+        self.code.zeroize();
+    }
+}
+impl Drop for EntryTotp {
+    fn drop(&mut self) {
+        self.zeroize();
+    }
 }
 
 impl CoreHost {
@@ -95,7 +108,7 @@ mod tests {
         let value = host
             .entry_totp(token, "synthetic-id", 59)
             .expect("valid synthetic URI");
-        assert_eq!(value.code, "94287082");
+        assert!(value.code == "94287082", "synthetic RFC code mismatch");
         assert_eq!(value.digits, 8);
         assert_eq!(value.period, 30);
         assert_eq!(value.expires_in, 1);
@@ -115,5 +128,17 @@ mod tests {
         let token = host.unlock(&Codec, b"synthetic", "synthetic").unwrap();
         host.lock(token.handle).unwrap();
         assert!(host.entry_totp(token, "synthetic-id", 59).is_err());
+    }
+    #[test]
+    fn generated_projection_zeroize_clears_only_code_and_remains_serializable() {
+        let host = CoreHost::default();
+        let token = host.unlock(&Codec, b"synthetic", "synthetic").unwrap();
+        let mut value = host.entry_totp(token, "synthetic-id", 59).unwrap();
+        value.zeroize();
+        assert!(value.code.is_empty());
+        assert_eq!(value.digits, 8);
+        assert_eq!(value.period, 30);
+        assert_eq!(value.expires_in, 1);
+        assert!(serde_json::to_string(&value).is_ok());
     }
 }

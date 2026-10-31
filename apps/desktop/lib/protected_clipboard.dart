@@ -35,17 +35,37 @@ class ClipboardRelay {
     }
   }
 
-  Future<bool> copy(String text) async {
+  Future<bool> copy(
+    String text, {
+    int? notBeforeUnixSeconds,
+    int? notAfterUnixSeconds,
+  }) async {
     final revision = _revision, context = _context;
     bool copied = false;
     try {
+      final hasWindow =
+          notBeforeUnixSeconds != null || notAfterUnixSeconds != null;
+      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      final windowValid =
+          !hasWindow ||
+          (notBeforeUnixSeconds != null &&
+              notAfterUnixSeconds != null &&
+              notBeforeUnixSeconds >= 0 &&
+              notAfterUnixSeconds > notBeforeUnixSeconds &&
+              now >= notBeforeUnixSeconds &&
+              now < notAfterUnixSeconds);
       if (context != null &&
+          windowValid &&
           text.length <= 1024 * 1024 &&
           utf8.encode(text).length <= 1024 * 1024) {
         copied =
             await channel.invokeMethod<bool>('copyText', {
               'context': context,
               'text': text,
+              if (notBeforeUnixSeconds != null)
+                'notBeforeUnixSeconds': notBeforeUnixSeconds,
+              if (notAfterUnixSeconds != null)
+                'notAfterUnixSeconds': notAfterUnixSeconds,
             }) ==
             true;
       }

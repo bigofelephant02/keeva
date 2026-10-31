@@ -46,6 +46,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeEntryQuery dco_decode_box_autoadd_bridge_entry_query(dynamic raw);
 
   @protected
+  BridgeEntryTotp dco_decode_box_autoadd_bridge_entry_totp(dynamic raw);
+
+  @protected
   BridgeEntryWorkspace dco_decode_box_autoadd_bridge_entry_workspace(
     dynamic raw,
   );
@@ -66,6 +69,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   BridgeStructuralActionKind
   dco_decode_box_autoadd_bridge_structural_action_kind(dynamic raw);
+
+  @protected
+  BridgeTotpMetadata dco_decode_box_autoadd_bridge_totp_metadata(dynamic raw);
 
   @protected
   BridgeVaultMetadataMutation
@@ -125,6 +131,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeEntrySummary dco_decode_bridge_entry_summary(dynamic raw);
+
+  @protected
+  BridgeEntryTotp dco_decode_bridge_entry_totp(dynamic raw);
 
   @protected
   BridgeEntryWorkspace dco_decode_bridge_entry_workspace(dynamic raw);
@@ -188,6 +197,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   dco_decode_bridge_structural_history_direction(dynamic raw);
 
   @protected
+  BridgeTotpAlgorithm dco_decode_bridge_totp_algorithm(dynamic raw);
+
+  @protected
+  BridgeTotpMetadata dco_decode_bridge_totp_metadata(dynamic raw);
+
+  @protected
   BridgeVaultMetadataMutation dco_decode_bridge_vault_metadata_mutation(
     dynamic raw,
   );
@@ -242,8 +257,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeEntryTotp? dco_decode_opt_box_autoadd_bridge_entry_totp(dynamic raw);
+
+  @protected
   BridgeStructuralActionKind?
   dco_decode_opt_box_autoadd_bridge_structural_action_kind(dynamic raw);
+
+  @protected
+  BridgeTotpMetadata? dco_decode_opt_box_autoadd_bridge_totp_metadata(
+    dynamic raw,
+  );
 
   @protected
   PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw);
@@ -300,6 +323,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeEntryTotp sse_decode_box_autoadd_bridge_entry_totp(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeEntryWorkspace sse_decode_box_autoadd_bridge_entry_workspace(
     SseDeserializer deserializer,
   );
@@ -322,6 +350,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   BridgeStructuralActionKind
   sse_decode_box_autoadd_bridge_structural_action_kind(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeTotpMetadata sse_decode_box_autoadd_bridge_totp_metadata(
     SseDeserializer deserializer,
   );
 
@@ -403,6 +436,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeEntryTotp sse_decode_bridge_entry_totp(SseDeserializer deserializer);
+
+  @protected
   BridgeEntryWorkspace sse_decode_bridge_entry_workspace(
     SseDeserializer deserializer,
   );
@@ -480,6 +516,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   sse_decode_bridge_structural_history_direction(SseDeserializer deserializer);
 
   @protected
+  BridgeTotpAlgorithm sse_decode_bridge_totp_algorithm(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeTotpMetadata sse_decode_bridge_totp_metadata(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeVaultMetadataMutation sse_decode_bridge_vault_metadata_mutation(
     SseDeserializer deserializer,
   );
@@ -548,8 +594,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeEntryTotp? sse_decode_opt_box_autoadd_bridge_entry_totp(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeStructuralActionKind?
   sse_decode_opt_box_autoadd_bridge_structural_action_kind(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeTotpMetadata? sse_decode_opt_box_autoadd_bridge_totp_metadata(
     SseDeserializer deserializer,
   );
 
@@ -611,6 +667,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_bridge_entry_totp(
+    BridgeEntryTotp self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_bridge_entry_workspace(
     BridgeEntryWorkspace self,
     SseSerializer serializer,
@@ -637,6 +699,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_bridge_structural_action_kind(
     BridgeStructuralActionKind self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_bridge_totp_metadata(
+    BridgeTotpMetadata self,
     SseSerializer serializer,
   );
 
@@ -739,6 +807,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_entry_summary(
     BridgeEntrySummary self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_entry_totp(
+    BridgeEntryTotp self,
     SseSerializer serializer,
   );
 
@@ -851,6 +925,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_bridge_totp_algorithm(
+    BridgeTotpAlgorithm self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_totp_metadata(
+    BridgeTotpMetadata self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bridge_vault_metadata_mutation(
     BridgeVaultMetadataMutation self,
     SseSerializer serializer,
@@ -932,8 +1018,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_bridge_entry_totp(
+    BridgeEntryTotp? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_bridge_structural_action_kind(
     BridgeStructuralActionKind? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_bridge_totp_metadata(
+    BridgeTotpMetadata? self,
     SseSerializer serializer,
   );
 

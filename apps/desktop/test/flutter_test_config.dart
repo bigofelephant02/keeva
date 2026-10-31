@@ -667,6 +667,65 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  Future<frb.BridgeTotpMetadata?> crateApiValidateTotpUri({
+    required String uri,
+  }) async {
+    final raw = await coreChannel.invokeMethod<String>(
+      'syntheticValidateTotpUri',
+      {'uri': uri},
+    );
+    if (raw == null || (jsonDecode(raw) as Map)['valid'] != true) return null;
+    return const frb.BridgeTotpMetadata(
+      algorithm: frb.BridgeTotpAlgorithm.sha1,
+      digits: 6,
+      period: 30,
+    );
+  }
+
+  @override
+  Future<frb.BridgeEntryTotp?> crateApiQueryEntryTotp({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required String entryId,
+    required BigInt expectedRevision,
+    BigInt? unixSeconds,
+  }) async {
+    if (hostHandle != BigInt.two ||
+        sessionHandle != BigInt.one ||
+        epoch != BigInt.one ||
+        unixSeconds != null)
+      throw frb.BridgeReadError.invalidArgument;
+    final raw = await coreChannel.invokeMethod<String>(
+      'syntheticQueryEntryTotp',
+      {
+        'handle': sessionHandle.toInt(),
+        'epoch': epoch.toInt(),
+        'id': entryId,
+        'revision': expectedRevision.toInt(),
+      },
+    );
+    if (raw == null) return null;
+    final value = jsonDecode(raw) as Map;
+    final sampled =
+        value['sampled_at'] as int? ??
+        DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final expires = value['expires_in'] as int;
+    return frb.BridgeEntryTotp(
+      epoch: BigInt.from(value['epoch'] as int),
+      revision: BigInt.from(value['revision'] as int),
+      code: value['code'] as String,
+      digits: value['digits'] as int,
+      period: value['period'] as int,
+      expiresIn: expires,
+      sampledAt: BigInt.from(sampled),
+      validUntil: BigInt.from(
+        value['valid_until'] as int? ?? sampled + expires,
+      ),
+    );
+  }
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError(
     'No synthetic FRB implementation for this query',
   );

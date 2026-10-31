@@ -47,6 +47,7 @@ import 'application/structural_undo_save.dart';
 import 'application/accepted_mutation_save.dart';
 import 'bridge/master_password.dart';
 import 'bridge/entry_workspace.dart' as workspace_bridge;
+import 'bridge/totp.dart' as totp_bridge;
 import 'src/rust/api.dart'
     hide
         executeStructuralHistory,
@@ -392,7 +393,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   String? pointerEntryID;
   Future<Map<String, bool>?>? pointerModifiers;
   int entryActivationRequest = 0;
-  Map<String, dynamic>? totp;
+  totp_bridge.EntryTotp? totp;
+  bool copyingTotp = false;
   Timer? totpTimer;
   int totpRemaining = 0, totpRequest = 0;
   DraftHistoryController get draftHistoryController =>
@@ -3229,63 +3231,139 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
-  Future<void> loadTotp() async {
-    final current = token, id = selected;
-    if (current == null || id == null) return;
+  int get totpUnixNow => DateTime.now().millisecondsSinceEpoch ~/ 1000;
+
+  Future<void> loadTotp({bool retryExpired = true}) async {
+    final current = token,
+        id = selected,
+        started = operation,
+        revision = detailRevision;
+    final session = BridgeUnlockState.parse(current);
+    if (session == null || id == null || revision == null || selectedRecycled)
+      return;
     final request = selectionRequest, generation = ++totpRequest;
+    bool valid() =>
+        mounted &&
+        started == operation &&
+        identical(current, token) &&
+        id == selected &&
+        request == selectionRequest &&
+        generation == totpRequest &&
+        detailRevision == revision;
+    totpTimer?.cancel();
+    setState(() {
+      totp = null;
+      totpRemaining = 0;
+    });
     try {
-      final raw = await coreChannel.invokeMethod<String>('totp', {
-        ...current,
-        'id': id,
-      });
-      if (!mounted ||
-          request != selectionRequest ||
-          generation != totpRequest ||
-          raw == null)
-        return;
-      final value = jsonDecode(raw) as Map<String, dynamic>;
-      if (value['epoch'] != current['epoch']) return;
+      final value = await totp_bridge.readEntryTotp(
+        session,
+        id,
+        revision,
+        isCurrent: valid,
+      );
+      if (!valid()) return;
+      final now = totpUnixNow;
       setState(() {
-        totp = value;
-        totpRemaining = (value['expires_in'] as num?)?.toInt() ?? 0;
+        totp = value?.validAt(now) == true ? value : null;
+        totpRemaining = totp?.remainingAt(now) ?? 0;
       });
-      totpTimer?.cancel();
+      if (totp == null) {
+        if (value != null && retryExpired)
+          unawaited(loadTotp(retryExpired: false));
+        return;
+      }
       totpTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-        if (!mounted || totp == null || request != selectionRequest) {
+        if (!valid() || totp == null) {
           timer.cancel();
           return;
         }
-        if (totpRemaining > 1) {
-          setState(() => totpRemaining--);
-        } else {
+        final now = totpUnixNow;
+        final remaining = totp!.remainingAt(now);
+        if (!totp!.validAt(now)) {
           timer.cancel();
-          setState(() => totpRemaining = 0);
+          setState(() {
+            totp = null;
+            totpRemaining = 0;
+          });
           unawaited(loadTotp());
+        } else {
+          setState(() => totpRemaining = remaining);
         }
       });
     } on PlatformException {
-      // A missing or malformed otp field is an optional capability, not a page error.
-      if (mounted && request == selectionRequest && generation == totpRequest) {
+      // An absent or invalid optional OTP must not hide the entry itself.
+      if (valid())
         setState(() {
           totp = null;
           totpRemaining = 0;
         });
-      }
     }
   }
 
   Future<void> copyTotp() async {
-    final code = totp?['code'] as String?;
-    if (code == null) return;
-    final copied = await protectedClipboard.copy(code);
-    if (!mounted) return;
-    if (copied) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('已复制验证码，将自动清除'),
-          duration: Duration(seconds: 2),
-        ),
+    final current = token,
+        id = selected,
+        started = operation,
+        request = selectionRequest,
+        revision = detailRevision;
+    final session = BridgeUnlockState.parse(current);
+    if (session == null ||
+        id == null ||
+        revision == null ||
+        selectedRecycled ||
+        copyingTotp ||
+        busy ||
+        editing ||
+        totp?.validAt(totpUnixNow) != true)
+      return;
+    bool valid() =>
+        mounted &&
+        started == operation &&
+        identical(current, token) &&
+        id == selected &&
+        request == selectionRequest &&
+        detailRevision == revision;
+    setState(() => copyingTotp = true);
+    try {
+      // Re-read at the gesture: a delayed timer or a resumed window cannot copy
+      // the code from a previous period. Clipboard ownership remains Native.
+      final fresh = await totp_bridge.readEntryTotp(
+        session,
+        id,
+        revision,
+        isCurrent: valid,
       );
+      if (!valid()) return;
+      if (fresh == null || !fresh.validAt(totpUnixNow)) {
+        setState(() {
+          totp = null;
+          totpRemaining = 0;
+        });
+        unawaited(loadTotp());
+        return;
+      }
+      final copied = await protectedClipboard.copy(
+        fresh.code,
+        notBeforeUnixSeconds: fresh.periodStart,
+        notAfterUnixSeconds: fresh.validUntil,
+      );
+      if (!valid() || !fresh.validAt(totpUnixNow)) return;
+      if (copied)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('已复制验证码，将自动清除'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+    } on PlatformException {
+      if (valid())
+        setState(() {
+          totp = null;
+          totpRemaining = 0;
+        });
+    } finally {
+      if (mounted) setState(() => copyingTotp = false);
     }
   }
 
@@ -3845,17 +3923,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     recordWorkspaceChange(immediate: true);
   }
 
-  Future<bool> _validateTotp(String uri) async {
-    try {
-      final raw = await coreChannel.invokeMethod<String>('totpValidate', {
-        'uri': uri,
-      });
-      if (raw == null) return false;
-      return (jsonDecode(raw) as Map)['valid'] == true;
-    } on PlatformException {
-      return false;
-    }
-  }
+  Future<bool> _validateTotp(String uri) => totp_bridge.validateTotpUri(uri);
 
   WorkspaceDraft _snapshotWorkspace() {
     // Controllers buffer platform input; publish immutable values before any
@@ -6661,7 +6729,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               const Text('已显示的字段将在 30 秒后隐藏'),
             ],
             const SizedBox(height: 16),
-            if (totp != null && !selectedRecycled)
+            if (totp?.validAt(totpUnixNow) == true && !selectedRecycled)
               Padding(
                 key: const Key('totp-panel'),
                 padding: const EdgeInsets.only(bottom: 20),
@@ -6678,7 +6746,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                         IconButton(
                           key: const Key('copy-totp'),
                           tooltip: '复制验证码',
-                          onPressed: busy || editing ? null : copyTotp,
+                          onPressed:
+                              busy ||
+                                  editing ||
+                                  copyingTotp ||
+                                  totp?.validAt(totpUnixNow) != true
+                              ? null
+                              : copyTotp,
                           icon: const Icon(
                             Icons.copy_outlined,
                             semanticLabel: '复制验证码',
@@ -6686,8 +6760,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                         ),
                       ],
                     ),
-                    SelectableText(
-                      totp!['code'] as String,
+                    Text(
+                      totp!.code,
+                      semanticsLabel: '验证码 ${totp!.code.split('').join(' ')}',
                       style: Theme.of(context).textTheme.headlineSmall
                           ?.copyWith(
                             letterSpacing: 2,

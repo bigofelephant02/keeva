@@ -57,6 +57,58 @@ Future<void> editingCommand(String action, String context) =>
           (_) {},
         );
 void main() {
+  test('time-bounded copy forwards one window and refuses expired or incomplete bounds', () async {
+    const codec = StandardMethodCodec();
+    final writes = <Map>[];
+    final relay = ClipboardRelay(
+      MethodChannel(
+        'bounded',
+        codec,
+        Transport((_, data) async {
+          final call = codec.decodeMethodCall(data!);
+          if (call.method == 'clipboardContext')
+            return codec.encodeSuccessEnvelope('context');
+          writes.add(Map.from(call.arguments as Map));
+          return codec.encodeSuccessEnvelope(true);
+        }),
+      ),
+    );
+    await relay.refresh();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    expect(
+      await relay.copy(
+        'synthetic',
+        notBeforeUnixSeconds: now - 10,
+        notAfterUnixSeconds: now + 20,
+      ),
+      true,
+    );
+    expect(writes.single, {
+      'context': 'context',
+      'text': 'synthetic',
+      'notBeforeUnixSeconds': now - 10,
+      'notAfterUnixSeconds': now + 20,
+    });
+    expect(
+      await relay.copy(
+        'synthetic',
+        notBeforeUnixSeconds: now - 10,
+        notAfterUnixSeconds: now,
+      ),
+      false,
+    );
+    expect(
+      await relay.copy(
+        'synthetic',
+        notBeforeUnixSeconds: now + 10,
+        notAfterUnixSeconds: now + 20,
+      ),
+      false,
+    );
+    expect(await relay.copy('synthetic', notAfterUnixSeconds: now + 20), false);
+    expect(writes.length, 1);
+  });
+
   test('all JSON clipboard writes are redirected while reads and other channels stay unchanged', () async {
     const codec = JSONMethodCodec();
     final copies = <String>[];

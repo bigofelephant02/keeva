@@ -21,6 +21,35 @@ private func check(_ value: Bool, line: Int = #line) throws { if !value { throw 
   do { try clipboard.write("synthetic",seconds:0); throw Failed.invariant(#line) } catch is FileAccessFailure {}
   do { try clipboard.write(String(repeating:"s",count:1024*1024+1),seconds:15); throw Failed.invariant(#line) } catch is FileAccessFailure {}
   try check(board.string(forType:.string)=="synthetic-external")
+  try check(try NativeClipboardWriteWindow.parse([:]) == nil)
+  for invalid: [String: Any] in [
+   ["notBeforeUnixSeconds": 1], ["notAfterUnixSeconds": 2],
+   ["notBeforeUnixSeconds": true, "notAfterUnixSeconds": 2],
+   ["notBeforeUnixSeconds": 1.5, "notAfterUnixSeconds": 2],
+   ["notBeforeUnixSeconds": "1", "notAfterUnixSeconds": 2],
+   ["notBeforeUnixSeconds": -1, "notAfterUnixSeconds": 2],
+   ["notBeforeUnixSeconds": 2, "notAfterUnixSeconds": 2]
+  ] {
+   do { _ = try NativeClipboardWriteWindow.parse(invalid); throw Failed.invariant(#line) }
+   catch is NativeClipboardWindowFailure {}
+  }
+  let expired = try NativeClipboardWriteWindow.parse(["notBeforeUnixSeconds": 0, "notAfterUnixSeconds": 1])!
+  try check(expired.contains(0) && !expired.contains(1) && !expired.contains(-1) && !expired.contains(.nan))
+  do { try clipboard.write("synthetic-stale",seconds:15,window:expired); throw Failed.invariant(#line) }
+  catch is NativeClipboardWindowFailure {}
+  try check(board.string(forType:.string)=="synthetic-external")
+  let futureStart = Int64(Date().timeIntervalSince1970) + 60
+  let future = try NativeClipboardWriteWindow.parse(["notBeforeUnixSeconds": futureStart, "notAfterUnixSeconds": futureStart + 30])!
+  do { try clipboard.write("synthetic-clock-before-window",seconds:15,window:future); throw Failed.invariant(#line) }
+  catch is NativeClipboardWindowFailure {}
+  try check(board.string(forType:.string)=="synthetic-external")
+  let boundary = Int64(Date().timeIntervalSince1970) + 1
+  let short = try NativeClipboardWriteWindow.parse(["notBeforeUnixSeconds": boundary - 1, "notAfterUnixSeconds": boundary])!
+  try clipboard.write("synthetic-short-window",seconds:60,window:short)
+  RunLoop.main.run(until:Date(timeIntervalSince1970:Double(boundary)+0.2))
+  try check(board.string(forType:.string)==nil)
+  do { try clipboard.write("synthetic-queued-expired",seconds:15,window:short); throw Failed.invariant(#line) }
+  catch is NativeClipboardWindowFailure {}
   try clipboard.write("synthetic-first",seconds:15)
   RunLoop.main.run(until:Date().addingTimeInterval(1))
   try clipboard.write("synthetic-second",seconds:15)

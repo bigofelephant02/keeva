@@ -955,7 +955,7 @@ partial class Program
             if (File.ReadAllText(Path.Combine(work, ".keeplune-interop-fixture")) != "synthetic-only-v1\n") throw new ArgumentException();
             string mode = args.Length > 3 ? args[3] : "password";
             if (!new[] { "password", "combo", "keyfile", "empty-combo" }.Contains(mode)) throw new ArgumentException();
-            if (args[0] == "create" || args[0] == "create-fields" || args[0] == "create-standard-fields" || args[0] == "create-four-zero" || args[0] == "create-disabled-policy")
+            if (args[0] == "create-totp-gui" || args[0] == "create" || args[0] == "create-fields" || args[0] == "create-standard-fields" || args[0] == "create-four-zero" || args[0] == "create-disabled-policy")
             {
                 if (mode != "password")
                 {
@@ -979,6 +979,10 @@ partial class Program
                         entry.Strings.Set(PwDefs.UrlField, new ProtectedString(true, "https://synthetic.invalid/standard"));
                         entry.Strings.Set(PwDefs.NotesField, new ProtectedString(true, "Synthetic standard notes"));
                     }
+                }
+                if (args[0] == "create-totp-gui") {
+                    if (mode != "password" || args[2] != "aes-aes") throw new ArgumentException();
+                    PopulateTotpGui(db, work);
                 }
                 SaveNew(db, Path.Combine(work, "input.kdbx"), args[0] == "create-four-zero" ? 0x00040000U : 0U);
             }

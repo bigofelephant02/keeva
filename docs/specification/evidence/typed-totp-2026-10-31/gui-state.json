@@ -1,0 +1,37 @@
+{
+  "synthetic_only": true,
+  "profile": "aes-aes",
+  "credentials": "password",
+  "engine": {
+    "assembly_sha256": "039e02f79f02351241f2e437a25277d8a3ea1d78bd93e45cb2eed39237abc5a5",
+    "sources": {
+      "foundation/interop/keepass/Headless.cs": "ce0e6be8b64778dcfdfafe05dca848b110225ccc478c92cab1ec83826ea89379",
+      "foundation/interop/keepass/Program.cs": "7dd2b50e2dcfd124f1751a18607da08c11ea895ef38e92a184322ba2b5007350",
+      "foundation/interop/keepass/StructuralUndo.cs": "8e986da49a58586d246efb32dc352f6ec28ce4f65e95f8527546fa3591ae9f90",
+      "foundation/interop/keepass/TotpGuiFixture.cs": "af50b08ebe85a59953e9b5a19a0360019c8a26480ca8de1fc77f627aaca60afd",
+      "foundation/interop/keepass/TypedEntryWorkspace.cs": "9fe6a729f0285e7caf1edbd317d553e695a724e86ca245c1aa5e5c6aab77cee0",
+      "foundation/interop/keepass/EngineProbe.csproj": "cad97b6ac3c13e17a38cbc78f659c818f098ea41da87b6eabf55303ec5058a49"
+    }
+  },
+  "source_sha256": "0ba01e7ed00284d59b28c51d1dd8a0b6e6db3d9b20ecc71b37d8877fb9046d6b",
+  "working_sha256": "0ba01e7ed00284d59b28c51d1dd8a0b6e6db3d9b20ecc71b37d8877fb9046d6b",
+  "targets_sha256": "fa033a54e63ccc2a38306adb7bf4bfdebf0e33ef7ec17640d8715af0cf074cef",
+  "public_vector": "RFC6238 SHA1 20-byte key",
+  "gui_verified": false,
+  "uri_or_code_recorded": false,
+  "scope": "Rich official KeePass KDBX with one Protected otp URI; actual GUI validation remains separate",
+  "gui_current_code_matches_independent_rfc_reference": true,
+  "independent_rfc_reference_self_test": true,
+  "gui_countdown_in_bounds_and_close_to_wall_clock": true,
+  "later_period_observed": true,
+  "later_period_code_changed_and_matches_reference": true,
+  "explicit_copy_success_feedback": true,
+  "user_clipboard_bytes_read": false,
+  "lock_removes_code_and_copy_action": true,
+  "normal_quit_verified": true,
+  "input_and_working_ciphertext_unchanged": true,
+  "cold_reopen_current_code_matches_independent_reference": true,
+  "cold_reopen_copy_action_available": true,
+  "real_typed_uri_validation_via_title_only_save": true,
+  "uri_and_code_never_logged": true
+}

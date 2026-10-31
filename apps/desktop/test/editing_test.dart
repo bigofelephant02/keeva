@@ -140,7 +140,7 @@ class SyntheticCore {
         return 'synthetic-clipboard';
       case 'copyText':
         return true;
-      case 'totpValidate':
+      case 'syntheticValidateTotpUri':
         if (totpValidationCompletion != null)
           return totpValidationCompletion!.future;
         return jsonEncode({
@@ -623,16 +623,19 @@ class SyntheticCore {
           favorites.removeAll(ids);
         }
         return favorites.toList();
-      case 'totp':
+      case 'syntheticQueryEntryTotp':
         totpReads++;
         expectSync((args['id'] as String).isNotEmpty, isTrue);
+        final sampled = DateTime.now().millisecondsSinceEpoch ~/ 1000;
         return jsonEncode({
           'epoch': 1,
-          'revision': 0,
+          'revision': historyRevision,
           'code': '94287082',
           'digits': 8,
           'period': 30,
-          'expires_in': 12,
+          'expires_in': 30 - sampled % 30,
+          'sampled_at': sampled,
+          'valid_until': sampled + 30 - sampled % 30,
         });
       case 'field':
         if (fieldReadCompletion != null) return fieldReadCompletion!.future;
@@ -5375,7 +5378,7 @@ void main() {
       expect(find.byKey(const Key('totp-panel')), findsOneWidget);
       expect(find.text('94287082'), findsOneWidget);
       expect(find.text('otp'), findsNothing);
-      expect(find.textContaining('12 秒后更新'), findsOneWidget);
+      expect(find.textContaining('秒后更新'), findsOneWidget);
       await tester.tap(find.byKey(const Key('copy-totp')));
       await tester.pumpAndSettle();
       expect(find.text('已复制验证码，将自动清除'), findsOneWidget);
