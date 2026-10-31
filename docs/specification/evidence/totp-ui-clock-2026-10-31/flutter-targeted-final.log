@@ -1,0 +1,29 @@
+Legacy environment variables detected:
+  FVM_HOME → Consider using FVM_CACHE_PATH
+
+Resolving dependencies...
+Downloading packages...
+  material_color_utilities 0.13.0 (0.13.1 available)
+  test_api 0.7.12 (0.7.15 available)
+  vector_math 2.4.3 (2.4.4 available)
+  web 1.1.1 (1.1.2 available)
+Got dependencies!
+4 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+00:00 +0: loading /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/totp_ui_test.dart
+00:00 +0: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/totp_ui_test.dart: copy rereads the current typed code rather than copying the displayed older period
+00:00 +1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/totp_ui_test.dart: copy rereads the current typed code rather than copying the displayed older period
+00:00 +2: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/totp_ui_test.dart: copy rereads the current typed code rather than copying the displayed older period
+00:00 +3: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/totp_ui_test.dart: copy rereads the current typed code rather than copying the displayed older period
+00:00 +4: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/totp_ui_test.dart: copy rereads the current typed code rather than copying the displayed older period
+00:00 +5: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/totp_ui_test.dart: copy rereads the current typed code rather than copying the displayed older period
+00:01 +6: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/protected_clipboard_test.dart: field editors disable correction, smart punctuation, spelling and input learning hints
+00:01 +7: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/totp_ui_test.dart: a queued platform copy rejected at expiry cannot report success
+00:01 +8: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/protected_clipboard_test.dart: Native select all copy and cut invoke the focused Flutter editor with the current context
+00:01 +9: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/totp_ui_test.dart: lock while a native clipboard write is queued prevents late success feedback
+00:02 +10: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/totp_ui_test.dart: expired typed reply is never displayed or offered for copying
+00:02 +11: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/totp_ui_test.dart: a changed entry revision cannot display a code from another projection
+00:02 +12: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/totp_ui_test.dart: locking during a fresh-code read prevents clipboard writes and late feedback
+00:02 +13: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/totp_ui_test.dart: a code that expires during a fresh-code read is not copied
+00:02 +14: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/totp_ui_test.dart: a valid fresh reply reaching its exact deadline before UI copy is refused
+00:02 +15: All tests passed!

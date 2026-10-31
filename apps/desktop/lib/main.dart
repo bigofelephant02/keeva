@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, TargetPlatform, listEquals;
 import 'package:flutter/material.dart';
@@ -3318,7 +3319,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
-  int get totpUnixNow => DateTime.now().millisecondsSinceEpoch ~/ 1000;
+  int get totpUnixNow => clock.now().millisecondsSinceEpoch ~/ 1000;
 
   Future<void> loadTotp({bool retryExpired = true}) async {
     final current = token,

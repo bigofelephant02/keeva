@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:ui' as ui;
 
+import 'package:clock/clock.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -45,7 +46,7 @@ class ClipboardRelay {
     try {
       final hasWindow =
           notBeforeUnixSeconds != null || notAfterUnixSeconds != null;
-      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      final now = clock.now().millisecondsSinceEpoch ~/ 1000;
       final windowValid =
           !hasWindow ||
           (notBeforeUnixSeconds != null &&

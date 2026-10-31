@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,7 +20,7 @@ class TotpCore extends SyntheticCore {
   Completer<String?>? copyQuery;
   String projection({bool fresh = false}) {
     final sampled =
-        DateTime.now().millisecondsSinceEpoch ~/ 1000 - (expired ? 30 : 0);
+        clock.now().millisecondsSinceEpoch ~/ 1000 - (expired ? 30 : 0);
     return jsonEncode({
       'epoch': 1,
       'revision': stale ? historyRevision + 1 : historyRevision,
@@ -54,8 +55,19 @@ class TotpCore extends SyntheticCore {
   }
 }
 
-void main() {
+// Test the real aligned deadline rules without depending on wall-clock phase.
+void totpTest(String name, Future<void> Function(WidgetTester) body) {
   testWidgets(
+    name,
+    (tester) => withClock(
+      Clock.fixed(DateTime.fromMillisecondsSinceEpoch(1700000000000)),
+      () => body(tester),
+    ),
+  );
+}
+
+void main() {
+  totpTest(
     'copy rereads the current typed code rather than copying the displayed older period',
     (tester) async {
       final core = TotpCore();
@@ -70,27 +82,26 @@ void main() {
       expect(find.text('已复制验证码，将自动清除'), findsOneWidget);
     },
   );
-  testWidgets(
-    'a queued platform copy rejected at expiry cannot report success',
-    (tester) async {
-      final core = TotpCore()..queuedClipboard = Completer<bool>();
-      await prepare(tester, core);
-      await tester.tap(find.byKey(const Key('copy-totp')));
-      await tester.pump();
-      expect(core.copies.length, 1);
-      final args = core.copies.single;
-      expect(args['notAfterUnixSeconds'], isA<int>());
-      expect(
-        args['notBeforeUnixSeconds'],
-        (args['notAfterUnixSeconds'] as int) - 30,
-      );
-      core.queuedClipboard!.complete(false);
-      await tester.pumpAndSettle();
-      expect(core.pasteboardWrites, 0);
-      expect(find.text('已复制验证码，将自动清除'), findsNothing);
-    },
-  );
-  testWidgets(
+  totpTest('a queued platform copy rejected at expiry cannot report success', (
+    tester,
+  ) async {
+    final core = TotpCore()..queuedClipboard = Completer<bool>();
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('copy-totp')));
+    await tester.pump();
+    expect(core.copies.length, 1);
+    final args = core.copies.single;
+    expect(args['notAfterUnixSeconds'], isA<int>());
+    expect(
+      args['notBeforeUnixSeconds'],
+      (args['notAfterUnixSeconds'] as int) - 30,
+    );
+    core.queuedClipboard!.complete(false);
+    await tester.pumpAndSettle();
+    expect(core.pasteboardWrites, 0);
+    expect(find.text('已复制验证码，将自动清除'), findsNothing);
+  });
+  totpTest(
     'lock while a native clipboard write is queued prevents late success feedback',
     (tester) async {
       final core = TotpCore()..queuedClipboard = Completer<bool>();
@@ -106,7 +117,7 @@ void main() {
       expect(find.text('已复制验证码，将自动清除'), findsNothing);
     },
   );
-  testWidgets('expired typed reply is never displayed or offered for copying', (
+  totpTest('expired typed reply is never displayed or offered for copying', (
     tester,
   ) async {
     final core = TotpCore()..expired = true;
@@ -115,7 +126,7 @@ void main() {
     expect(find.text('94287082'), findsNothing);
     expect(core.copies, isEmpty);
   });
-  testWidgets(
+  totpTest(
     'a changed entry revision cannot display a code from another projection',
     (tester) async {
       final core = TotpCore()..stale = true;
@@ -124,7 +135,7 @@ void main() {
       expect(find.text('Synthetic title'), findsWidgets);
     },
   );
-  testWidgets(
+  totpTest(
     'locking during a fresh-code read prevents clipboard writes and late feedback',
     (tester) async {
       final core = TotpCore()..copyQuery = Completer<String?>();
@@ -142,7 +153,7 @@ void main() {
       expect(find.byKey(const Key('totp-panel')), findsNothing);
     },
   );
-  testWidgets('a code that expires during a fresh-code read is not copied', (
+  totpTest('a code that expires during a fresh-code read is not copied', (
     tester,
   ) async {
     final core = TotpCore()..copyQuery = Completer<String?>();
@@ -157,4 +168,28 @@ void main() {
     expect(find.text('已复制验证码，将自动清除'), findsNothing);
     expect(find.byKey(const Key('totp-panel')), findsNothing);
   });
+  totpTest(
+    'a valid fresh reply reaching its exact deadline before UI copy is refused',
+    (tester) async {
+      var now = DateTime.fromMillisecondsSinceEpoch(1700000000000);
+      await withClock(Clock(() => now), () async {
+        final core = TotpCore()..copyQuery = Completer<String?>();
+        await prepare(tester, core);
+        await tester.tap(find.byKey(const Key('copy-totp')));
+        await tester.pump();
+        expect(core.queries, 2);
+        final pendingReply = core.projection(fresh: true);
+        final deadline =
+            (jsonDecode(pendingReply) as Map)['valid_until'] as int;
+        now = DateTime.fromMillisecondsSinceEpoch(deadline * 1000);
+        core.copyQuery!.complete(pendingReply);
+        core.copyQuery = null;
+        await tester.pumpAndSettle();
+        // Expiry refreshes the display for the next period without copying it.
+        expect(core.queries, 3);
+        expect(core.copies, isEmpty);
+        expect(find.text('已复制验证码，将自动清除'), findsNothing);
+      });
+    },
+  );
 }

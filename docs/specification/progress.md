@@ -5,6 +5,13 @@
 
 
 
+## 2026-10-31：TOTP UI时钟回归稳定化
+
+- 保存修复的首次完整运行730通过/1失败，唯一失败是UI合成TOTP回复落在真实30秒周期末端，随后正确拒绝过期复制。没有放宽产品period对齐、expiresIn或Native最终期限，也没有仅重跑后忽略失败。
+- 将已有锁定clock1.1.3升级为直接依赖，TOTP UI和剪贴板预检查使用其默认真实时钟，合成UI测试通过withClock控制时间。Native/Rust及系统剪贴板最后写入时钟完全未改；无产品调试入口或可选隐藏开关。
+- 新测试在有效fresh reply返回前把测试时钟推进到精确deadline，确认不复制旧码、刷新下一周期仍不自动复制。首轮新测试只因低估合法刷新查询次数失败，修正为显式验证第三次刷新后15项通过；最新组合全套732及analyze通过。日志evidence/totp-ui-clock-2026-10-31/与mutation-retry-receipt-2026-10-31/。
+- 本项只修验证可靠性，不扩大VoiceOver/F2/P0/发布证明；固定 **28/37 完成、9/37 未完成**。
+
 ## 2026-10-31：正式应用更新Release36
 
 - 3b38f7b候选经typed生成预览/取消及原cipher不变验收后，确认正式35与隔离36未运行，覆盖~/Applications/Keeplune.app。main/Framework hash及严格签名通过，未启动正式应用读取真实库。

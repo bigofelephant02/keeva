@@ -1,0 +1,10 @@
+Legacy environment variables detected:
+  FVM_HOME → Consider using FVM_CACHE_PATH
+
+Resolving dependencies...
+Downloading packages...
+  clock 1.1.3 (from transitive dependency to direct dependency)
+  test_api 0.7.12 (0.7.13 available)
+Changed 1 dependency!
+1 package has newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
