@@ -1,0 +1,21 @@
+{
+  "before": {
+    "Keeplune-0.1.0-27.zip": 15265413,
+    "Keeplune-0.1.0-29.zip": 15312105,
+    "Keeplune-0.1.0-28.zip": 15308547
+  },
+  "after": {
+    "Keeplune-0.1.0-29.zip": 15312105,
+    "Keeplune-0.1.0-28.zip": 15308547
+  },
+  "bytes_reclaimed": 15265413,
+  "result": {
+    "current": "Keeplune-0.1.0-29.zip",
+    "previous": "Keeplune-0.1.0-28.zip",
+    "removed": [
+      "Keeplune-0.1.0-27.zip"
+    ]
+  },
+  "rust_cache_touched": false,
+  "application_bundles_touched": false
+}

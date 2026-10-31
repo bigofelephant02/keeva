@@ -5,6 +5,12 @@
 
 
 
+## 2026-10-31：Release ZIP 自动保留两份
+
+- 成功打包并校验 manifest/hash 后，仅保留当前成功包与另一份版本号最新的 Keeplune ZIP；新增 --prune-only，无须编译即可核验清理。拒绝符号链接与错误 manifest，签名/打包失败保留既有包；同 build 可经临时文件原子重打包。
+- 10 项临时目录/模拟进程测试通过，实际旧 ZIP 从 3 份减为 2 份，释放 15,265,413 字节；保留正式28和候选29。Rust 缓存、应用包、库及密钥未触碰。证据 evidence/release-artifact-retention-2026-10-31.json。
+- 属构建维护，不新增 V1 验收项；固定 **28/37 完成、9/37 未完成**。
+
 ## 2026-10-31：主密码修改迁移至类型化 Rust 接口（候选，未交付）
 
 - Flutter 调用类型化状态查询、主密码候选与精确 revision 保存；Rust 同锁校验并强制操作前保护点。删除 CoreBridge 旧 changeCredentials 业务分支及其专用备份编排，保留内部兼容性 harness 的薄 ABI。
