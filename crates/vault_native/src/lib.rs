@@ -27,6 +27,7 @@ mod password;
 mod typed_generator;
 mod typed_history_reads;
 mod typed_totp;
+mod typed_website;
 
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_local_abi_version() -> u32 {
@@ -97,6 +98,7 @@ fn guard(action: impl FnOnce() -> Result<(), Status>) -> u32 {
         Err(_) => {
             // Do not continue using possibly inconsistent state after an unwind.
             let drained = hosts().drain();
+            typed_website::clear_host(None);
             #[cfg(all(unix, feature = "local-product"))]
             local::drain();
             for host in drained {
@@ -109,6 +111,39 @@ fn guard(action: impl FnOnce() -> Result<(), Status>) -> u32 {
 
 fn host(handle: u64) -> Result<Arc<CoreHost>, Status> {
     hosts().get(handle).map_err(Status::from)
+}
+
+/// Consume a one-shot website capability. The callback receives borrowed UTF-8
+/// bytes for this call only and must not unwind or retain the pointer.
+/// # Safety
+/// `consumer` must be a valid synchronous callback; `context` must satisfy its
+/// own contract. No output pointer escapes the callback lifetime.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_website_consume(
+    host_handle: u64,
+    token: KlSessionToken,
+    launch_token: u64,
+    consumer: Option<typed_website::Consumer>,
+    context: *mut std::ffi::c_void,
+) -> u32 {
+    guard(|| {
+        let consumer = consumer.ok_or(Status::InvalidArgument)?;
+        if launch_token == 0 {
+            return Err(Status::InvalidArgument);
+        }
+        unsafe {
+            typed_website::consume(
+                host_handle,
+                SessionToken {
+                    handle: token.handle,
+                    epoch: token.epoch,
+                },
+                launch_token,
+                consumer,
+                context,
+            )
+        }
+    })
 }
 
 /// # Safety
@@ -144,7 +179,7 @@ pub struct KlSessionStatus {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_abi_version() -> u32 {
-    10
+    11
 }
 
 /// # Safety
@@ -171,6 +206,7 @@ pub unsafe extern "C" fn kl_host_create(out_host: *mut u64) -> u32 {
 pub extern "C" fn kl_host_destroy(handle: u64) -> u32 {
     guard(|| {
         let host = hosts().remove(handle).map_err(Status::from)?;
+        typed_website::clear_host(Some(handle));
         #[cfg(all(unix, feature = "local-product"))]
         local::remove_host(handle);
         host.shutdown();
@@ -412,17 +448,21 @@ fn backup_status(error: vault_storage::backup::BackupError) -> Status {
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_host_lock_all(handle: u64) -> u32 {
     guard(|| {
+        typed_website::clear_host(Some(handle));
         #[cfg(all(unix, feature = "local-product"))]
         {
             local::attachment_lifecycle(|| {
                 let result = host(handle)?.lock_all().map_err(Status::from);
                 local::clear_staged_host(Some(handle));
+                typed_website::clear_host(Some(handle));
                 result
             })
         }
         #[cfg(not(all(unix, feature = "local-product")))]
         {
-            host(handle)?.lock_all().map_err(Status::from)
+            let result = host(handle)?.lock_all().map_err(Status::from);
+            typed_website::clear_host(Some(handle));
+            result
         }
     })
 }
@@ -431,17 +471,21 @@ pub extern "C" fn kl_host_lock_all(handle: u64) -> u32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_host_lock_sessions(handle: u64) -> u32 {
     guard(|| {
+        typed_website::clear_host(Some(handle));
         #[cfg(all(unix, feature = "local-product"))]
         {
             local::attachment_lifecycle(|| {
                 let result = host(handle)?.lock_sessions().map_err(Status::from);
                 local::clear_staged_host(Some(handle));
+                typed_website::clear_host(Some(handle));
                 result
             })
         }
         #[cfg(not(all(unix, feature = "local-product")))]
         {
-            host(handle)?.lock_sessions().map_err(Status::from)
+            let result = host(handle)?.lock_sessions().map_err(Status::from);
+            typed_website::clear_host(Some(handle));
+            result
         }
     })
 }
@@ -549,6 +593,7 @@ pub unsafe extern "C" fn kl_source_read_publish(
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_source_revoke(host_handle: u64, source: u64) -> u32 {
     guard(|| {
+        typed_website::clear_host(Some(host_handle));
         #[cfg(all(unix, feature = "local-product"))]
         {
             local::attachment_lifecycle(|| {
@@ -556,14 +601,17 @@ pub extern "C" fn kl_source_revoke(host_handle: u64, source: u64) -> u32 {
                     .source_revoke(source)
                     .map_err(Status::from);
                 local::clear_staged_host(Some(host_handle));
+                typed_website::clear_host(Some(host_handle));
                 result
             })
         }
         #[cfg(not(all(unix, feature = "local-product")))]
         {
-            host(host_handle)?
+            let result = host(host_handle)?
                 .source_revoke(source)
-                .map_err(Status::from)
+                .map_err(Status::from);
+            typed_website::clear_host(Some(host_handle));
+            result
         }
     })
 }
@@ -810,6 +858,7 @@ pub unsafe extern "C" fn kl_session_lock(
         unsafe {
             out_status.write(KlSessionStatus::default());
         }
+        typed_website::clear_session(host_handle, session);
         #[cfg(all(unix, feature = "local-product"))]
         let status = local::attachment_lifecycle(|| {
             let result = host(host_handle)?.lock(session).map_err(Status::from);
@@ -818,6 +867,7 @@ pub unsafe extern "C" fn kl_session_lock(
         })?;
         #[cfg(not(all(unix, feature = "local-product")))]
         let status = host(host_handle)?.lock(session).map_err(Status::from)?;
+        typed_website::clear_session(host_handle, session);
         unsafe {
             out_status.write(KlSessionStatus {
                 epoch: status.epoch,
@@ -832,17 +882,21 @@ pub unsafe extern "C" fn kl_session_lock(
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_session_close(host_handle: u64, session: u64) -> u32 {
     guard(|| {
+        typed_website::clear_session(host_handle, session);
         #[cfg(all(unix, feature = "local-product"))]
         {
             local::attachment_lifecycle(|| {
                 let result = host(host_handle)?.close(session).map_err(Status::from);
                 local::clear_staged_session(host_handle, session);
+                typed_website::clear_session(host_handle, session);
                 result
             })
         }
         #[cfg(not(all(unix, feature = "local-product")))]
         {
-            host(host_handle)?.close(session).map_err(Status::from)
+            let result = host(host_handle)?.close(session).map_err(Status::from);
+            typed_website::clear_session(host_handle, session);
+            result
         }
     })
 }
@@ -1667,7 +1721,7 @@ mod tests {
                 Status::InvalidArgument as u32
             );
             assert_eq!(token.handle, 0);
-            assert_eq!(kl_abi_version(), 10);
+            assert_eq!(kl_abi_version(), 11);
             let mut lifecycle_len = 99;
             assert_eq!(
                 kl_session_write_status(handle, token, std::ptr::null_mut(), 1, &mut lifecycle_len),

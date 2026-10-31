@@ -1,0 +1,14 @@
+   Compiling vault_native v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_native)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.24s
+     Running unittests src/lib.rs (target/debug/deps/vault_native-777ca914423e2cbc)
+
+running 6 tests
+test typed_website::tests::bounds_parameters_and_callback_failure_are_fail_closed_and_one_shot ... ok
+test typed_website::tests::invalid_callback_and_zero_ticket_refuse_before_consumption ... ok
+test typed_website::tests::lifecycle_before_and_after_read_never_invokes_callback ... ok
+test typed_website::tests::one_shot_replacement_and_host_identity_never_expose_urls_to_dart ... ok
+test typed_website::tests::revisions_changed_before_or_during_consume_reject_without_callback ... ok
+test typed_website::tests::callback_can_reenter_lifecycle_without_any_ticket_or_core_mutex ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 84 filtered out; finished in 0.05s
+

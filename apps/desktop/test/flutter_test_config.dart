@@ -902,6 +902,31 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  Future<frb.BridgeWebsiteLaunch> crateApiPrepareEntryWebsite({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required String entryId,
+    required BigInt expectedRevision,
+  }) async {
+    final raw = await _historyRead(
+      'syntheticPrepareWebsite',
+      _historyIdentity(
+        hostHandle,
+        sessionHandle,
+        epoch,
+        entryId,
+        expectedRevision,
+      ),
+    );
+    return frb.BridgeWebsiteLaunch(
+      epoch: BigInt.from(raw['epoch'] as int),
+      revision: BigInt.from(raw['revision'] as int),
+      launchToken: BigInt.from(raw['launchToken'] as int),
+    );
+  }
+
+  @override
   Future<frb.BridgeEntryFieldValue> crateApiQueryEntryField({
     required BigInt hostHandle,
     required BigInt sessionHandle,

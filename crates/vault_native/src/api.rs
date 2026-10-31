@@ -243,6 +243,27 @@ pub fn generate_passphrase(
 ) -> Result<BridgeGeneratedPassword, BridgeReadError> {
     super::typed_generator::phrase(host_handle, session_handle, epoch, words)
 }
+/// A one-shot launch capability; the URL never crosses the Dart bridge.
+pub struct BridgeWebsiteLaunch {
+    pub epoch: u64,
+    pub revision: u64,
+    pub launch_token: u64,
+}
+pub fn prepare_entry_website(
+    host_handle: u64,
+    session_handle: u64,
+    epoch: u64,
+    entry_id: String,
+    expected_revision: u64,
+) -> Result<BridgeWebsiteLaunch, BridgeReadError> {
+    super::typed_website::prepare(
+        host_handle,
+        session_handle,
+        epoch,
+        entry_id,
+        expected_revision,
+    )
+}
 /// Explicit single-value disclosure; never a full entry projection.
 pub struct BridgeEntryFieldValue {
     pub epoch: u64,

@@ -34,6 +34,20 @@ Future<BridgeGeneratedPassword> generatePassphrase({
   words: words,
 );
 
+Future<BridgeWebsiteLaunch> prepareEntryWebsite({
+  required BigInt hostHandle,
+  required BigInt sessionHandle,
+  required BigInt epoch,
+  required String entryId,
+  required BigInt expectedRevision,
+}) => RustLib.instance.api.crateApiPrepareEntryWebsite(
+  hostHandle: hostHandle,
+  sessionHandle: sessionHandle,
+  epoch: epoch,
+  entryId: entryId,
+  expectedRevision: expectedRevision,
+);
+
 Future<BridgeEntryFieldValue> queryEntryField({
   required BigInt hostHandle,
   required BigInt sessionHandle,
@@ -1480,4 +1494,29 @@ class BridgeVaultSettings {
           historyMaxSize == other.historyMaxSize &&
           recycleBinEnabled == other.recycleBinEnabled &&
           recycleBinGroup == other.recycleBinGroup;
+}
+
+/// A one-shot launch capability; the URL never crosses the Dart bridge.
+class BridgeWebsiteLaunch {
+  final BigInt epoch;
+  final BigInt revision;
+  final BigInt launchToken;
+
+  const BridgeWebsiteLaunch({
+    required this.epoch,
+    required this.revision,
+    required this.launchToken,
+  });
+
+  @override
+  int get hashCode => epoch.hashCode ^ revision.hashCode ^ launchToken.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeWebsiteLaunch &&
+          runtimeType == other.runtimeType &&
+          epoch == other.epoch &&
+          revision == other.revision &&
+          launchToken == other.launchToken;
 }

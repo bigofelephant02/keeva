@@ -1,0 +1,43 @@
+{
+  "build": "40",
+  "main_sha256": "de3667a38ae8b3a802433a1bf94d8efbc7e1231965854523c396bf36f2d0ed88",
+  "framework_sha256": "a8146fe16c03c57897b2bd97fd2bbb8cfd7ca7a251dcc89a1455ab10744d95f9",
+  "helper_main_sha256": "da84e348944643f25c315a2a8b25d7f75318e761a38573bf9e8ccc29738e5a25",
+  "native_archive_sha256": "7c80ef4e3aab73c05e76cfa90e74206180decc91b9e5d9d6e348673b76fd4185",
+  "candidate_sources_sha256": {
+    "apps/desktop/lib/main.dart": "bf3efbee968998fd1e6220ce70c01d22f906ede0710e22daecd553c4febd1170",
+    "apps/desktop/lib/bridge/website.dart": "eba39e6d32a962b78c00f82ede5c2875fe5319bbdb1f437be8223add82ee79d6",
+    "apps/desktop/pubspec.yaml": "4256d282a28feb2dfbc151b118200e2ba34c2d9e2556b4cddf7d1ccef74044ef",
+    "apps/desktop/macos/Runner/CoreBridge.swift": "7476835b53657f3127e27c222ea42777cab32b042f6785e83678f746224e26d1",
+    "apps/desktop/macos/Runner.xcodeproj/project.pbxproj": "18ab94b37570f8e8c97190e323bac32bd7653b1dbcee832fa2fc14558fbb6835",
+    "native/apple/WebsiteLink.swift": "b6a05fd973c3d08cc418d4c73a04b516da76f5aebe56778aee07b1f4be0625df",
+    "native/apple/WebsiteLaunchBinding.swift": "d77cb0f2a797ba613cca132c467eeddc287abcd0092694559b22dfbf96c3d00e",
+    "crates/vault_native/include/keeplune.h": "6a6513245ca22f2c873b46a3179c5cefc2fa85233692c6cfc1c916befbe006bf",
+    "crates/vault_native/src/api.rs": "cdc8b112ef0a4cc46e1120207be5a3715a4b33b4841204557eeb19c9ed55d51d",
+    "crates/vault_native/src/lib.rs": "22353bae3117579fa266c7abd630c1541a983ea04ece861d7c85c64151ad3155",
+    "crates/vault_native/src/typed_website.rs": "ee2f5629d7a5a4757a678d9977893dd31ed51d608bcd8c44d53375e1beff7f1c",
+    "crates/vault_native/src/typed_website_tests.rs": "ed5f025764f2608ccdf14c5769e370e42cd0e747d0f47a15a431a0c5e811661d",
+    "crates/vault_native/src/frb_generated.rs": "36becc0e4c9e997eed729562da21f8bcbd8fc41a97798e7d23afc2ed008b4b57",
+    "apps/desktop/lib/src/rust/api.dart": "04a2ddc1e0b40c12435f6589a7ec4a409d11e661239ba0abe2ab4a7edc30fe29",
+    "apps/desktop/lib/src/rust/frb_generated.dart": "38c921376f43b5ce0dd9af6689a5f14c2cc5f5f7d4a4ffe0ce9ed8a4a15a746b",
+    "apps/desktop/lib/src/rust/frb_generated.io.dart": "8a900e05d298f1e26ac5a124ba5c9c40c1ce842f3f78e55639b724035de5cda5",
+    "apps/desktop/lib/src/rust/frb_generated.web.dart": "de20bf25b8a5a0332c07c5d37fe59858e01145c00bf7a0be27d52931672f8f31"
+  },
+  "archive": {
+    "product": "Keeplune",
+    "version": "0.1.0",
+    "build": "40",
+    "bundle_identifier": "dev.keeplune.desktop",
+    "archive": "target/release-artifacts/Keeplune-0.1.0-40.zip",
+    "archive_bytes": 15393140,
+    "sha256": "fe9a8dd62bbfdf2da2c9f6336f7d36f4989521b6946a7e5828a5966b9eb216a2",
+    "signature_verified": true,
+    "signing": "ad-hoc",
+    "sandbox": true,
+    "created_utc": "2026-10-31T14:25:36Z"
+  },
+  "signature_verified": true,
+  "fixture_markers_absent": true,
+  "gui_verified": true,
+  "installed": false
+}

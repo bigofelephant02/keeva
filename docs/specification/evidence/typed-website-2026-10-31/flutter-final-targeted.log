@@ -1,0 +1,30 @@
+Legacy environment variables detected:
+  FVM_HOME → Consider using FVM_CACHE_PATH
+
+Resolving dependencies...
+Downloading packages...
+  material_color_utilities 0.13.0 (0.13.1 available)
+  test_api 0.7.12 (0.7.15 available)
+  vector_math 2.4.3 (2.4.4 available)
+  web 1.1.1 (1.1.2 available)
+Got dependencies!
+4 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+00:00 +0: loading /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/website_test.dart
+00:00 +0: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/website_test.dart: macOS inspector action icons share one center: readOnly=false (variant: TargetPlatform.macOS)
+00:00 +1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/website_test.dart: macOS inspector action icons share one center: readOnly=false (variant: TargetPlatform.macOS)
+00:00 +2: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/website_test.dart: macOS inspector action icons share one center: readOnly=false (variant: TargetPlatform.macOS)
+00:00 +3: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/website_test.dart: macOS inspector action icons share one center: readOnly=false (variant: TargetPlatform.macOS)
+00:00 +4: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/website_test.dart: macOS inspector action icons share one center: readOnly=false (variant: TargetPlatform.macOS)
+00:00 +5: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/website_test.dart: macOS inspector action icons share one center: readOnly=false (variant: TargetPlatform.macOS)
+00:00 +6: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/website_test.dart: macOS inspector action icons share one center: readOnly=false (variant: TargetPlatform.macOS)
+00:01 +7: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/website_test.dart: macOS inspector action icons share one center: readOnly=true (variant: TargetPlatform.macOS)
+00:01 +8: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/website_test.dart: ordinary URL is visible without reveal and survives reveal timeout
+00:02 +9: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/website_test.dart: read-only entry retains a discoverable disabled edit action
+00:02 +10: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/website_test.dart: website action sends identity only and reads no value into UI
+00:02 +11: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/website_test.dart: website action refuses a revision not observed in the inspector
+00:03 +12: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/website_test.dart: in-flight website action prevents duplicate launch and recovers
+00:03 +13: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/website_test.dart: late preparation after lock cannot call the platform launcher
+00:04 +14: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/website_test.dart: unsupported address reports an actionable error
+00:05 +15: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/website_test.dart: late website failure after lock cannot reopen detail or error
+00:06 +16: All tests passed!

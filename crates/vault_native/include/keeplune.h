@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-/* Foundation ABI v7. Not yet a stable public SDK. Earlier entrypoints remain available.
+/* Foundation ABI v11. Not yet a stable public SDK. Earlier entrypoints remain available.
  * Calls are synchronous: run crypto/queries on a background native queue.
  * Inputs are borrowed only for the call; caller owns/clears all input/output memory.
  * All pointers must be valid, aligned and nonoverlapping for their declared lengths.
@@ -37,6 +37,20 @@ enum {
 enum { KL_CREDENTIAL_PASSWORD = 1, KL_CREDENTIAL_KEY_FILE = 2 };
 
 typedef struct { uint64_t handle; uint64_t epoch; } KlSessionToken;
+/* One-shot capability from typed prepare_entry_website. At most one pending
+ * ticket per host; a later prepare replaces it. lock/close/destroy revoke it.
+ * Caller runs this bounded field handoff on the OS launch thread (no crypto/IO).
+ * Callback runs synchronously at most once, with borrowed UTF-8 <=8192 bytes;
+ * do not retain its pointer or unwind. Rust zeroizes bytes after callback return.
+ * Callback may re-enter this ABI (no ticket/Core lock is held); it must perform
+ * platform generation/session/revision checks immediately before OS launch.
+ * Return KL_OK or a documented status; unknown callback status becomes INTERNAL.
+ * Ticket is consumed even when callback or authoritative revalidation fails.
+ * A mismatching/replayed ticket cannot consume a newer replacement. */
+typedef uint32_t (*KlWebsiteConsumer)(void *context, const uint8_t *value,
+                                    size_t length, uint64_t revision);
+uint32_t kl_website_consume(uint64_t host, KlSessionToken token, uint64_t launch_token,
+                            KlWebsiteConsumer consumer, void *context);
 typedef struct { uint64_t epoch; uint32_t unlocked; uint32_t reserved; } KlSessionStatus;
 /* Interactive field transport limits. Larger stored fields remain preserved;
  * UI adapters must reject new inputs beyond these bounds, never truncate them. */
@@ -90,7 +104,7 @@ uint32_t kl_totp_validate(const uint8_t *uri, size_t uri_len, uint8_t *buffer,
  * call/size probe generates a fresh ephemeral value; probes do not pin secrets.
  * Clear caller copies and reject late results after lock/revoke/UI cancellation.
  * entropyBits is a conservative policy-based lower bound, not a security guarantee.
- * Core rechecks epoch/revision after generation. ABI10 remains append-compatible.
+ * Core rechecks epoch/revision after generation. ABI11 retains this earlier layout.
  */
 enum { KL_PASSWORD_UPPERCASE=1, KL_PASSWORD_LOWERCASE=2, KL_PASSWORD_DIGITS=4, KL_PASSWORD_SYMBOLS=8 };
 uint32_t kl_password_generate(uint64_t host, KlSessionToken token, uint32_t length,
@@ -283,7 +297,7 @@ uint32_t kl_entries_by_tag(uint64_t host, KlSessionToken token,
                            const uint8_t *tag, size_t tag_len, uint64_t offset, uint32_t limit,
                            uint8_t *buffer, size_t capacity, size_t *out_len);
 
-/* Optional formal local-product extension, ABI1. Main ABI stays v6.
+/* Optional formal local-product extension, ABI1. Main ABI is v11; this extension layout remains ABI1.
  * kl_local_abi_version is always present: 0 means extension NOT LINKED; other
  * kl_local_* functions exist only with local-product. Never link a calling target
  * to a default reader archive. There are no fixture/stage/debug callbacks here.
@@ -420,7 +434,7 @@ uint32_t kl_backup_scope_verify(KlLocalScope directory, const uint8_t *vault_id,
 
 /* Legacy two-directory ABI: returns RECOVERY_REQUIRED without filesystem IO.
  * It cannot inspect/retire persisted drafts. Use the additive three-directory
- * API below. Existing symbols, main ABI10/local ABI1 and layouts stay stable. */
+ * API below. Existing symbols, local ABI1 and these layouts stay stable; main ABI is now 11. */
 uint32_t kl_local_restore_backup_scope(uint64_t host, uint64_t context,
     KlLocalScope vault, KlLocalScope backups, const uint8_t *vault_id,
     size_t vault_id_len, uint32_t limit, const uint8_t *name, size_t name_len,

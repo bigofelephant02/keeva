@@ -75,7 +75,6 @@ class CoreBridge {
     }
     private struct UnlockPayload { let token: KlSessionToken; let editable: Bool; let local: NativeLocalWriteBinding?; let vaultName: String? }
     private struct SavedLocationPresentation { let bookmark: Data?; let vaultName: String? }
-    private struct WebsitePayload { let url: URL; let revision: UInt64 }
     private var generation: UInt64 = 0
     private var displayVaultName: String?
     private var screenLockObserver: NSObjectProtocol?
@@ -954,15 +953,6 @@ class CoreBridge {
         } catch { result(pendingSaveAsFailure(failure(error))) }
     }
 
-    private func fieldJSON(_ token: KlSessionToken, _ args: [String: Any]) throws -> String {
-        let id = Array((args["id"] as? String ?? "").utf8), field = Array((args["field"] as? String ?? "").utf8)
-        do { return try id.withUnsafeBufferPointer { identity in try field.withUnsafeBufferPointer { name in
-            try self.json { kl_entry_field(self.host, token, identity.baseAddress, identity.count, name.baseAddress, name.count, $0, $1, $2) }
-        } } } catch let error as NativeCoreFailure where error.status == KL_RESOURCE_LIMIT {
-            throw NativeFieldInputFailure.displayTooLarge
-        }
-    }
-
     private func attachmentSessionIsCurrent(_ handle: UInt64, _ epoch: UInt64) -> Bool {
         var status = KlSessionStatus()
         return kl_session_status(host, handle, &status) == KL_OK && status.unlocked == 1 && status.epoch == epoch
@@ -1039,7 +1029,7 @@ class CoreBridge {
     }
 
     private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
-        guard host != 0, kl_abi_version() == 10 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
+        guard host != 0, kl_abi_version() == 11 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
         let args = call.arguments as? [String: Any] ?? [:]
         switch call.method {
         case "systemAccent":
@@ -1349,34 +1339,25 @@ class CoreBridge {
                 result(url.lastPathComponent)
             } catch { result(failure(error)) }
         case "clearKeyfile": keyfile?.access.shutdown(); keyfile = nil; result(nil)
-        case "openURL":
-            guard let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
-                  let id = args["id"] as? String, !id.isEmpty, id.utf8.count <= 256,
-                  let expectedRevision = args["expectedRevision"] as? UInt64 else {
+        case "openPreparedWebsite":
+            guard Set(args.keys) == Set(["handle", "epoch", "launchToken"]),
+                  let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
+                  let launchToken = args["launchToken"] as? UInt64, launchToken != 0 else {
                 result(failure(NativeWebsiteFailure.stale)); return
             }
             let token = KlSessionToken(handle: handle, epoch: epoch)
-            work(result, publish: { payload in
-                guard let payload = payload as? WebsitePayload else { throw NativeWebsiteFailure.invalidAddress }
-                try NativeWebsiteLink.open(payload.url, isCurrent: {
-                    guard self.activeSession?.handle == handle, self.activeSession?.epoch == epoch,
-                          self.attachmentSessionIsCurrent(handle, epoch) else { return false }
-                    let status = try self.json { kl_session_write_status(self.host, token, $0, $1, $2) }
-                    guard let object = try JSONSerialization.jsonObject(with: Data(status.utf8)) as? [String: Any] else { return false }
-                    return object["epoch"] as? UInt64 == epoch && object["revision"] as? UInt64 == payload.revision
-                })
-                return true
-            }) {
-                let text: String
-                do { text = try self.fieldJSON(token, ["id": id, "field": "URL"]) }
-                catch NativeFieldInputFailure.displayTooLarge { throw NativeWebsiteFailure.tooLong }
-                catch let error as NativeCoreFailure where error.status == KL_RESOURCE_LIMIT { throw NativeWebsiteFailure.tooLong }
-                guard let object = try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any],
-                      object["epoch"] as? UInt64 == epoch, let revision = object["revision"] as? UInt64,
-                      let value = object["value"] as? String else { throw NativeWebsiteFailure.stale }
-                return WebsitePayload(url: try NativeWebsiteLink.parseObserved(value,
-                    observedRevision: expectedRevision, actualRevision: revision), revision: revision)
-            }
+            let started = generation
+            do {
+                try NativeWebsiteLaunchBinding.consume(host: host, token: token, launchToken: launchToken,
+                    isCurrent: { revision in
+                        guard started == self.generation, self.activeSession?.handle == handle,
+                              self.activeSession?.epoch == epoch,
+                              self.attachmentSessionIsCurrent(handle, epoch) else { return false }
+                        var current: UInt64 = 0
+                        return kl_session_revision(self.host, token, &current) == KL_OK && current == revision
+                    }, launch: { NSWorkspace.shared.open($0) })
+                result(true)
+            } catch { result(failure(error)) }
         case "stageAttachment": stageAttachment(args, result)
         case "discardStagedAttachment":
             guard let token = args["token"] as? String, !token.isEmpty else {

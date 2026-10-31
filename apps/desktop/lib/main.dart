@@ -54,6 +54,7 @@ import 'bridge/history.dart' as history_bridge;
 import 'bridge/attachments.dart' as attachment_bridge;
 import 'bridge/entry_field.dart' as field_bridge;
 import 'bridge/password_generation.dart' as generator_bridge;
+import 'bridge/website.dart' as website_bridge;
 import 'src/rust/api.dart'
     hide
         executeStructuralHistory,
@@ -3626,7 +3627,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
 
   Future<void> openWebsite() async {
     final current = token, id = selected, revision = detailRevision;
+    final session = BridgeUnlockState.parse(current);
     if (current == null ||
+        session == null ||
         id == null ||
         revision == null ||
         busy ||
@@ -3637,10 +3640,24 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     final started = operation, request = selectionRequest;
     setState(() => openingURL = true);
     try {
-      await coreChannel.invokeMethod<bool>('openURL', {
-        ...current,
-        'id': id,
-        'expectedRevision': revision,
+      bool isCurrent() =>
+          mounted &&
+          started == operation &&
+          request == selectionRequest &&
+          identical(token, current) &&
+          selected == id &&
+          detailRevision == revision;
+      final launchToken = await website_bridge.prepareWebsite(
+        session,
+        id,
+        revision,
+        isCurrent: isCurrent,
+      );
+      if (!isCurrent()) return;
+      await coreChannel.invokeMethod<bool>('openPreparedWebsite', {
+        'handle': session.handle,
+        'epoch': session.epoch,
+        'launchToken': launchToken,
       });
     } on PlatformException catch (e) {
       if (mounted && started == operation && request == selectionRequest)

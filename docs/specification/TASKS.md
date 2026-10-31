@@ -103,6 +103,8 @@
 
 - [x] **A-05ag** 网址打开绑定Inspector所见revision：Flutter冻结expectedRevision，Native权威读取后exact比较并保留原末端generation/session/epoch/revision门禁，拒绝跳到未展示的新地址。旧代码红测、最终Flutter750/analyze及严格Swift网址矩阵通过；仅一致性修复，Native JSON/URL规则仍待Rust迁移，父A-05开放。见website-observed-revision.md。
 
+- [x] **A-05ah** 网址权威读取迁typed Rust一次性凭据，删除Swift fieldJSON/WebsitePayload/旧openURL及版本业务判断；保留OS网址安全检查和最后generation/session/revision门禁。ABI11同步header/Swift/Rust harness，Rust6/Native90、Clippy、Foundation66、Flutter757+最终17/analyze与隔离40真实允许/拒绝/lock/cipher不变通过。候选40未安装，后续用户要求清理V1无用入口；见typed-website-contract.md。父A-05剩余六组明确于swift-boundary-audit.md，不新增顶层数。
+
 ### B — macOS 原生窗口与 Flutter Shell
 
 - [x] **B-01** 原生标题栏、菜单、Toolbar 与认证库名切片。证据：`progress.md` 阶段 B 记录；完整 WIN-01 仍待验收。

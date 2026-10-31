@@ -11,7 +11,9 @@ import 'secure_input_test.dart' show InputHost;
 
 class WebsiteCore extends SyntheticCore {
   int launches = 0, fieldReads = 0;
-  Map? launchArguments;
+  Map? launchArguments, prepareArguments;
+  int preparations = 0;
+  Completer<Object?>? pendingPrepare;
   Completer<Object?>? pendingLaunch;
   bool rejectAddress = false;
   bool protectURL = true;
@@ -38,14 +40,21 @@ class WebsiteCore extends SyntheticCore {
         'value': 'https://synthetic.example/login',
       });
     }
-    if (call.method == 'openURL') {
-      launchArguments = call.arguments as Map;
-      if (launchArguments?['expectedRevision'] != historyRevision) {
-        throw PlatformException(
-          code: 'website',
-          message: '密码库已锁定或条目已改变，请重新打开条目',
-        );
+    if (call.method == 'syntheticPrepareWebsite') {
+      preparations++;
+      prepareArguments = call.arguments as Map;
+      if (prepareArguments?['revision'] != historyRevision) {
+        throw PlatformException(code: 'core_10', message: 'not forwarded');
       }
+      return pendingPrepare?.future ??
+          jsonEncode({
+            'epoch': 1,
+            'revision': historyRevision,
+            'launchToken': 99,
+          });
+    }
+    if (call.method == 'openPreparedWebsite') {
+      launchArguments = call.arguments as Map;
       launches++;
       if (rejectAddress) {
         throw PlatformException(
@@ -189,8 +198,14 @@ void main() {
     expect(core.launches, 1);
     expect(core.launchArguments?['handle'], 1);
     expect(core.launchArguments?['epoch'], 1);
-    expect(core.launchArguments?['expectedRevision'], core.historyRevision);
-    expect(core.launchArguments?['id'], isNotEmpty);
+    expect(core.prepareArguments?['revision'], core.historyRevision);
+    expect(core.launchArguments?['launchToken'], 99);
+    expect(core.prepareArguments?['id'], isNotEmpty);
+    expect(core.launchArguments!.keys.toSet(), {
+      'handle',
+      'epoch',
+      'launchToken',
+    });
     for (final key in ['url', 'value', 'field']) {
       expect(core.launchArguments!.containsKey(key), isFalse);
     }
@@ -206,7 +221,7 @@ void main() {
       core.historyRevision++;
       await tester.tap(find.byKey(const Key('open-entry-url')));
       await tester.pumpAndSettle();
-      expect(core.launchArguments?['expectedRevision'], observed);
+      expect(core.prepareArguments?['revision'], observed);
       expect(core.launches, 0);
       expect(core.fieldReads, 0);
       expect(find.text('密码库已锁定或条目已改变，请重新打开条目'), findsOneWidget);
@@ -238,6 +253,32 @@ void main() {
       expect(core.fieldReads, 0);
     },
   );
+
+  testWidgets('late preparation after lock cannot call the platform launcher', (
+    tester,
+  ) async {
+    final core = WebsiteCore()..pendingPrepare = Completer<Object?>();
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('open-entry-url')));
+    await tester.pump();
+    expect(core.preparations, 1);
+    expect(core.launches, 0);
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+          coreChannel.name,
+          const StandardMethodCodec().encodeMethodCall(
+            const MethodCall('locked'),
+          ),
+          (_) {},
+        );
+    await tester.pumpAndSettle();
+    core.pendingPrepare!.complete(
+      jsonEncode({'epoch': 1, 'revision': 0, 'launchToken': 99}),
+    );
+    await tester.pumpAndSettle();
+    expect(core.launches, 0);
+    expect(find.byKey(const Key('open-entry-url')), findsNothing);
+  });
 
   testWidgets('unsupported address reports an actionable error', (
     tester,

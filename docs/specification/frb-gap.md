@@ -6,7 +6,7 @@
 
 - `flutter_rust_bridge` 2.13 已在 Flutter/Rust 依赖中；生成绑定在 `apps/desktop/lib/src/rust/` 和 `crates/vault_native/src/frb_generated.rs`。
 - FRB API 已并入 `vault_native` 的**同一静态库**；Native C ABI 和 FRB 读取同一个 `vault_host::HostRegistry`，避免两个业务状态源。
-- `apps/desktop/lib/main.dart` 的 `synchronize()` 优先调用 `hostStateTyped(hostHandle)`，从生成的 `BridgeHostState` 直接校验会话；类型化读取失败时不再回退 MethodChannel 的 `snapshot`，按锁定类/连接类错误撤销当前 UI 会话。HostState 与默认列表的 FRB 业务错误已是稳定 `BridgeReadError` 枚举。旧 JSON HostState、任意 host 读取及冗余 All 分页包装已删除，只保留显式 host 的类型化入口；FRB 协议版本为 2，Native C ABI 仍为 10。
+- `apps/desktop/lib/main.dart` 的 `synchronize()` 优先调用 `hostStateTyped(hostHandle)`，从生成的 `BridgeHostState` 直接校验会话；类型化读取失败时不再回退 MethodChannel 的 `snapshot`，按锁定类/连接类错误撤销当前 UI 会话。HostState 与默认列表的 FRB 业务错误已是稳定 `BridgeReadError` 枚举。旧 JSON HostState、任意 host 读取及冗余 All 分页包装已删除，只保留显式 host 的类型化入口；FRB 协议版本为 2，Native C ABI 现为 11。
 - 启动必须完成 FRB 初始化与协议版本检查才挂载密码库界面；失败不再静默进入旧桥接路径，显示不含内部细节的重试状态，重试前清理失败初始化。
 - Swift 解锁结果传入实际 Rust host 句柄，FRB 按该句柄从同一 HostRegistry 查询。条目列表的全部/搜索/分组/标签分页已通过统一 BridgeEntryQuery 走会话绑定 FRB；收藏/最近的库内扫描也复用该接口。分组树分页也已迁移 query_group_page，保留层级、标签、回收站/回收状态和条目数；本地收藏/最近元数据、详情字段元信息已由A-05v迁移；普通安全保存已由A-05y迁至typed safe_save，Swift只借scope和刷新书签；字段值、unlock/recovery/另存为等仍经过旧业务路径；条目工作区/主密码/TOTP已分别迁移，见下文。
 - 当前库设置增加 `query_vault_settings` 类型化只读查询，复用同一 HostRegistry；完整 host/handle/epoch 绑定、revision、原始 nullable i64 历史上限及回收站投影直接生成 Dart/Rust 绑定。Rust 在途锁定/关闭撤销及 Dart 缺省/无限制/大整数/错误脱敏已覆盖；已接产品当前库设置读取，修改仍是旧Native命令加typed普通保存，不据此关闭 A-05/F-03。见 [vault-settings-frb-contract.md](vault-settings-frb-contract.md)。
@@ -51,3 +51,5 @@
 - 2026-10-31 A-05af关闭：generate_password/generate_passphrase走真实typed FRB，复用Core生成及entropy规则，绑定workspace base/instance/phase；Native87/Flutter721与Release36预览/取消/原cipher不变通过。Swift旧生成及五个无产品调用分页/搜索case删除。openURL权威字段读取、库生命周期、备份/另存/恢复和残余旧状态通道仍需逐项清理，A-05未完成；辅助功能观察另归B-06。见typed-generator-contract.md。
 
 - 2026-10-31 A-05ag：openURL额外要求Inspector所见expectedRevision，后台权威读取后exact比较，主线程原有revision/session/epoch/generation末端门禁保留，拒绝打开未展示的新版本地址。只修版本一致性；Native fieldJSON与URL规则仍待完整Rust typed授权迁移，不能将本项视为openURL迁移完成。见website-observed-revision.md。
+
+- 2026-10-31 A-05ah：网址权威读取迁typed prepareEntryWebsite，一次性身份票据由Rust管理，CABI11 scoped consume直接交OS adapter；Swift fieldJSON/旧openURL与版本业务判断删除。候选40真实允许/拒绝/锁定和cipher不变通过，完整Foundation66/Flutter757+最终17通过；是否安装见current-application-installation.json。前文openURL待迁为历史状态，剩余六组见swift-boundary-audit.md，父A-05仍开放。

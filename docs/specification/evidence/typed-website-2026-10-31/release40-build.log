@@ -1,0 +1,148 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling libc v0.2.191
+   Compiling typenum v1.20.1
+   Compiling cfg-if v1.0.5
+   Compiling memchr v2.8.3
+   Compiling serde_core v1.0.229
+   Compiling cmov v0.5.4
+   Compiling const-oid v0.10.2
+   Compiling ctutils v0.4.3
+   Compiling serde v1.0.229
+   Compiling version_check v0.9.5
+   Compiling hybrid-array v0.4.15
+   Compiling generic-array v0.14.7
+   Compiling find-msvc-tools v0.1.15
+   Compiling shlex v2.0.1
+   Compiling cc v1.9.0
+   Compiling crypto-common v0.2.2
+   Compiling block-buffer v0.12.1
+   Compiling block-padding v0.4.2
+   Compiling inout v0.2.5
+   Compiling digest v0.11.3
+   Compiling cipher v0.5.2
+   Compiling zmij v1.0.23
+   Compiling adler2 v2.0.1
+   Compiling simd-adler32 v0.3.10
+   Compiling syn v3.0.9
+   Compiling syn v2.0.119
+   Compiling miniz_oxide v0.9.1
+   Compiling hmac v0.13.0
+   Compiling serde_json v1.0.154
+   Compiling cpufeatures v0.3.1
+   Compiling autocfg v1.5.1
+   Compiling sha2 v0.11.1
+   Compiling num-traits v0.2.19
+   Compiling sha1 v0.11.0
+   Compiling crc32fast v1.5.2
+   Compiling getrandom v0.4.3
+   Compiling futures-core v0.3.34
+   Compiling crossbeam-utils v0.8.23
+   Compiling parking_lot_core v0.9.12
+   Compiling itoa v1.0.18
+   Compiling futures-sink v0.3.34
+   Compiling pin-project-lite v0.2.17
+   Compiling futures-channel v0.3.34
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling serde_derive v1.0.229
+   Compiling futures-macro v0.3.34
+   Compiling smallvec v1.16.4
+   Compiling futures-io v0.3.34
+   Compiling zeroize_derive v1.5.0
+   Compiling futures-task v0.3.34
+   Compiling core-foundation-sys v0.8.7
+   Compiling thiserror v2.0.21
+   Compiling gimli v0.34.0
+   Compiling constant_time_eq v0.4.2
+   Compiling scopeguard v1.2.0
+   Compiling zeroize v1.9.1
+   Compiling arrayvec v0.7.8
+   Compiling anyhow v1.0.104
+   Compiling slab v0.4.12
+   Compiling futures-util v0.3.34
+   Compiling blake2b_simd v1.0.5
+   Compiling lock_api v0.4.14
+   Compiling iana-time-zone v0.1.65
+   Compiling addr2line v0.27.1
+   Compiling thiserror-impl v2.0.21
+   Compiling digest v0.10.7
+   Compiling oslog v0.2.0
+   Compiling dart-sys v4.1.5
+   Compiling object v0.40.0
+   Compiling rustix v1.1.5
+   Compiling byteorder v1.5.0
+   Compiling base64 v0.22.1
+   Compiling portable-atomic v1.15.0
+   Compiling rustc-demangle v0.1.28
+   Compiling hashbrown v0.14.5
+   Compiling hashbrown v0.17.1
+   Compiling cpubits v0.1.1
+   Compiling build-target v0.4.0
+   Compiling once_cell v1.21.4
+   Compiling equivalent v1.0.3
+   Compiling indexmap v2.14.2
+   Compiling dashmap v5.5.3
+   Compiling md-5 v0.10.6
+   Compiling flutter_rust_bridge v2.13.0
+   Compiling aes v0.9.3
+   Compiling rust-argon2 v3.0.0
+   Compiling vault_domain v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_domain)
+   Compiling chrono v0.4.45
+   Compiling quick-xml v0.42.0
+   Compiling vault_application v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_application)
+   Compiling futures-executor v0.3.34
+   Compiling secrecy v0.10.3
+   Compiling uuid v1.28.0
+   Compiling flate2 v1.1.10
+   Compiling errno v0.3.14
+   Compiling num_cpus v1.17.0
+   Compiling salsa20 v0.11.0
+   Compiling cbc v0.2.1
+   Compiling twofish v0.8.0
+   Compiling chacha20 v0.10.2
+   Compiling log v0.4.34
+   Compiling atomic v0.5.3
+   Compiling hex v0.4.3
+   Compiling block-modes v0.9.1
+   Compiling hex-literal v1.1.0
+   Compiling base64 v0.23.1
+   Compiling bitflags v2.13.2
+   Compiling backtrace v0.3.77
+   Compiling flutter_rust_bridge_macros v2.13.0
+   Compiling keepass v0.17.0 (/Users/taicheng/dev/source/taicheng/keeplune/vendor/keepass)
+   Compiling allo-isolate v0.1.27
+   Compiling threadpool v1.8.1
+   Compiling futures v0.3.34
+   Compiling delegate-attr v0.3.1
+   Compiling tokio v1.54.1
+   Compiling lazy_static v1.5.1
+   Compiling vault_storage v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_storage)
+   Compiling vault_host v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_host)
+   Compiling vault_kdbx v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_kdbx)
+   Compiling vault_native v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_native)
+    Finished `release` profile [optimized] target(s) in 23.51s
+PASS: libvault_native.a: 702 Mach-O minimums <= macOS 12.0
+Legacy environment variables detected:
+  FVM_HOME → Consider using FVM_CACHE_PATH
+
+Resolving dependencies...
+Downloading packages...
+  material_color_utilities 0.13.0 (0.13.1 available)
+  test_api 0.7.12 (0.7.15 available)
+  vector_math 2.4.3 (2.4.4 available)
+  web 1.1.1 (1.1.2 available)
+Got dependencies!
+4 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Legacy environment variables detected:
+  FVM_HOME → Consider using FVM_CACHE_PATH
+
+Building macOS application...                                   
+✓ Built build/macos/Build/Products/Release/Keeplune.app (35.0MB)
+PASS: Keeplune: 1 Mach-O minimums <= macOS 12.0
+/Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/build/macos/Build/Products/Release/Keeplune.app/Contents/Frameworks/App.framework: replacing existing signature
+/Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/build/macos/Build/Products/Release/Keeplune.app: replacing existing signature
+Built /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/build/macos/Build/Products/Release/Keeplune.app
+{"product": "Keeplune", "version": "0.1.0", "build": "40", "bundle_identifier": "dev.keeplune.desktop", "archive": "target/release-artifacts/Keeplune-0.1.0-40.zip", "archive_bytes": 15393140, "sha256": "fe9a8dd62bbfdf2da2c9f6336f7d36f4989521b6946a7e5828a5966b9eb216a2", "signature_verified": true, "signing": "ad-hoc", "sandbox": true, "created_utc": "2026-10-31T14:25:36Z"}

@@ -1,0 +1,66 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
+
+import '../src/rust/api.dart' as frb;
+import 'editing_state.dart';
+
+PlatformException _stale() =>
+    PlatformException(code: 'website', message: '密码库已锁定或条目已改变，请重新打开条目');
+
+/// A one-use authority reference only. URL content stays between Rust and OS.
+Future<int> prepareWebsite(
+  BridgeUnlockState session,
+  String entryID,
+  int revision, {
+  required bool Function() isCurrent,
+}) async {
+  if (!isCurrent()) throw _stale();
+  if (entryID.isEmpty ||
+      utf8.encode(entryID).length > 256 ||
+      entryID.contains('\u0000') ||
+      revision < 0 ||
+      revision > 0x7fffffffffffffff) {
+    throw _stale();
+  }
+  try {
+    final result = await frb.prepareEntryWebsite(
+      hostHandle: BigInt.from(session.host),
+      sessionHandle: BigInt.from(session.handle),
+      epoch: BigInt.from(session.epoch),
+      entryId: entryID,
+      expectedRevision: BigInt.from(revision),
+    );
+    if (!isCurrent() ||
+        result.epoch != BigInt.from(session.epoch) ||
+        result.revision != BigInt.from(revision))
+      throw _stale();
+    if (result.launchToken <= BigInt.zero ||
+        result.launchToken > BigInt.from(0x7fffffffffffffff)) {
+      throw StateError('Invalid bounded website authority');
+    }
+    return result.launchToken.toInt();
+  } on frb.BridgeReadError catch (e) {
+    if (e == frb.BridgeReadError.resourceLimit) {
+      throw PlatformException(
+        code: 'website',
+        message: '网址内容超出当前处理限制，请缩短网址或稍后重试',
+      );
+    }
+    if ({
+      frb.BridgeReadError.invalidHandle,
+      frb.BridgeReadError.locked,
+      frb.BridgeReadError.staleEpoch,
+      frb.BridgeReadError.conflict,
+      frb.BridgeReadError.notFound,
+      frb.BridgeReadError.invalidArgument,
+    }.contains(e)) {
+      throw _stale();
+    }
+    throw PlatformException(code: 'website', message: '暂时无法打开网址，请重试');
+  } on PlatformException {
+    rethrow;
+  } catch (_) {
+    throw PlatformException(code: 'website', message: '暂时无法打开网址，请重试');
+  }
+}

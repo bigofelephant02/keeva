@@ -1,3 +1,9 @@
+## 2026-10-31：A-05ah网址权威读取移除Swift旧业务
+
+- typed prepare返回一次性身份票据，不把URL交Dart；Rust消费时精确epoch/revision重读，借用回调后零化，不持锁跨平台调用，生命周期清理/替换/replay拒绝。删除Swift fieldJSON/旧openURL/WebsitePayload及所见版本判断，保留平台浏览器安全规则与立即revision核对。ABI11全链同步。
+- Rust6/Native90、严格Clippy、Swift typecheck、Foundation66完整通过；Flutter全套757+最终17与analyze通过。wire多余session键/Clippy/fmt/vendor首轮失败分别留证后修。隔离40真实file拒绝、合法OS打开返回、lock撤销/原cipher不变通过；不宣称浏览器网络渲染或VoiceOver。
+- 用户再次要求删除不需实现，后续做V1遗留入口清理，当前40为已验证候选未安装；正式仍39。六组Swift遗留明确列入swift-boundary-audit.md，不称边界迁移完成。固定30/37完成、7/37未完成。
+
 ## 2026-10-31：G-02i修复vendor补丁重建记录
 
 - Foundation首步实际失败：旧keeplune.patch停在e66dfbf，未包含后来已提交的a8a4b4b历史删除、7550227图标fallback和f870b0c结构逆事务；不是仅新增文件清单漏一行。保留首轮失败日志于typed-website证据，不跳过校验。

@@ -1,0 +1,16 @@
++ python3 verify_vendor.py
+[stage 1 START] python3 verify_vendor.py
+Unexpected/missing vendored codec files
+[stage 1 FAILED 0.094s] python3 verify_vendor.py
+Foundation failed: 0.095s; timings: /Users/taicheng/dev/source/taicheng/keeplune/target/verification-timings/foundation-20261031T140844-69546-0e84a850.json
+  0.094s failed: python3 verify_vendor.py
+Traceback (most recent call last):
+  File "/Users/taicheng/dev/source/taicheng/keeplune/scripts/verify_foundation.py", line 177, in <module>
+    main()
+  File "/Users/taicheng/dev/source/taicheng/keeplune/scripts/verify_foundation.py", line 37, in main
+    run("python3", "scripts/verify_vendor.py")
+  File "/Users/taicheng/dev/source/taicheng/keeplune/scripts/verify_foundation.py", line 31, in run
+    subprocess.run(args, cwd=ROOT, check=True, timeout=timeout, env=environment)
+  File "/Users/taicheng/.local/share/mise/installs/python/3.12.7/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '('python3', 'scripts/verify_vendor.py')' returned non-zero exit status 1.

@@ -1,0 +1,190 @@
+//! One-shot entry URL authority. Tickets contain identities only, never values.
+use crate::api::{BridgeReadError, BridgeWebsiteLaunch};
+use std::{
+    collections::BTreeMap,
+    ffi::c_void,
+    sync::{Arc, Mutex},
+};
+use vault_application::{CoreHost, SessionToken};
+use vault_domain::CoreError;
+
+struct Ticket {
+    owner: u64,
+    session: u64,
+    epoch: u64,
+    revision: u64,
+    id: String,
+    nonce: u64,
+}
+impl Drop for Ticket {
+    fn drop(&mut self) {
+        zeroize::Zeroize::zeroize(&mut self.id);
+    }
+}
+static TICKETS: Mutex<BTreeMap<u64, Ticket>> = Mutex::new(BTreeMap::new());
+#[cfg(test)]
+thread_local! {static AFTER_READ:std::cell::RefCell<Option<Box<dyn FnOnce()>>>=const{std::cell::RefCell::new(None)};}
+pub(crate) fn clear_host(owner: Option<u64>) {
+    let mut tickets = TICKETS.lock().unwrap_or_else(|error| error.into_inner());
+    if let Some(owner) = owner {
+        tickets.remove(&owner);
+    } else {
+        tickets.clear();
+    }
+}
+pub(crate) fn clear_session(owner: u64, session: u64) {
+    let mut tickets = TICKETS.lock().unwrap_or_else(|error| error.into_inner());
+    if tickets
+        .get(&owner)
+        .is_some_and(|ticket| ticket.session == session)
+    {
+        tickets.remove(&owner);
+    }
+}
+fn current(
+    owner: u64,
+    host: &Arc<CoreHost>,
+    token: SessionToken,
+    revision: u64,
+) -> Result<(), CoreError> {
+    if !Arc::ptr_eq(&crate::hosts().get(owner)?, host) {
+        return Err(CoreError::InvalidHandle);
+    }
+    if host.session_revision(token)? != revision {
+        return Err(CoreError::Conflict);
+    }
+    Ok(())
+}
+fn read(
+    owner: u64,
+    host: &Arc<CoreHost>,
+    token: SessionToken,
+    id: &str,
+    revision: u64,
+) -> Result<zeroize::Zeroizing<String>, CoreError> {
+    current(owner, host, token, revision)?;
+    let mut field = host.field_value(token, id, "URL")?;
+    let value = zeroize::Zeroizing::new(std::mem::take(&mut field.value));
+    if value.len() > 8192 {
+        return Err(CoreError::ResourceLimit);
+    }
+    #[cfg(test)]
+    if let Some(inject) = AFTER_READ.with(|hook| hook.borrow_mut().take()) {
+        inject();
+    }
+    if field.epoch != token.epoch || field.revision != revision {
+        return Err(CoreError::Conflict);
+    }
+    current(owner, host, token, revision)?;
+    Ok(value)
+}
+pub(crate) fn prepare(
+    owner: u64,
+    session: u64,
+    epoch: u64,
+    id: String,
+    revision: u64,
+) -> Result<BridgeWebsiteLaunch, BridgeReadError> {
+    if id.is_empty() || id.len() > 256 || id.contains('\0') {
+        return Err(BridgeReadError::InvalidArgument);
+    }
+    let host = crate::hosts().get(owner).map_err(BridgeReadError::from)?;
+    let token = SessionToken {
+        handle: session,
+        epoch,
+    };
+    // Read and bound now, then discard. Consumption re-reads the authoritative
+    // field rather than retaining plaintext across the asynchronous UI handoff.
+    drop(read(owner, &host, token, &id, revision).map_err(BridgeReadError::from)?);
+    let nonce = vault_application::allocate_handle().map_err(BridgeReadError::from)?;
+    {
+        let mut tickets = TICKETS.lock().map_err(|_| BridgeReadError::Internal)?;
+        if !tickets.contains_key(&owner) && tickets.len() >= 16 {
+            return Err(BridgeReadError::ResourceLimit);
+        }
+        tickets.insert(
+            owner,
+            Ticket {
+                owner,
+                session,
+                epoch,
+                revision,
+                id,
+                nonce,
+            },
+        );
+    }
+    // A concurrent lifecycle change cannot resurrect a usable ticket after its
+    // clearing pass. Remove only this ticket, never a newer replacement.
+    if let Err(error) = current(owner, &host, token, revision) {
+        let mut tickets = TICKETS.lock().map_err(|_| BridgeReadError::Internal)?;
+        if tickets
+            .get(&owner)
+            .is_some_and(|ticket| ticket.nonce == nonce)
+        {
+            tickets.remove(&owner);
+        }
+        return Err(BridgeReadError::from(error));
+    }
+    Ok(BridgeWebsiteLaunch {
+        epoch,
+        revision,
+        launch_token: nonce,
+    })
+}
+pub(crate) type Consumer = unsafe extern "C" fn(*mut c_void, *const u8, usize, u64) -> u32;
+/// No ticket/Core/HostRegistry mutex is held while invoking foreign code.
+pub(crate) unsafe fn consume(
+    owner: u64,
+    token: SessionToken,
+    nonce: u64,
+    consumer: Consumer,
+    context: *mut c_void,
+) -> Result<(), crate::Status> {
+    let ticket = {
+        let mut tickets = TICKETS.lock().map_err(|_| crate::Status::Internal)?;
+        if tickets
+            .get(&owner)
+            .is_none_or(|ticket| ticket.nonce != nonce)
+        {
+            return Err(crate::Status::NotFound);
+        }
+        tickets.remove(&owner).ok_or(crate::Status::NotFound)?
+    };
+    if ticket.owner != owner || ticket.session != token.handle || ticket.epoch != token.epoch {
+        return Err(crate::Status::StaleEpoch);
+    }
+    let host = crate::hosts().get(owner).map_err(crate::Status::from)?;
+    let value =
+        read(owner, &host, token, &ticket.id, ticket.revision).map_err(crate::Status::from)?;
+    // The platform must still check its generation and exact Rust revision
+    // immediately before OS launch; the callback may safely re-enter this ABI.
+    let status = unsafe { consumer(context, value.as_ptr(), value.len(), ticket.revision) };
+    match status {
+        0 => Ok(()),
+        1 => Err(crate::Status::InvalidArgument),
+        2 => Err(crate::Status::InvalidHandle),
+        3 => Err(crate::Status::Locked),
+        4 => Err(crate::Status::StaleEpoch),
+        5 => Err(crate::Status::AuthenticationFailed),
+        6 => Err(crate::Status::InvalidDatabase),
+        8 => Err(crate::Status::BufferTooSmall),
+        12 => Err(crate::Status::InvalidKeyFile),
+        7 => Err(crate::Status::UnsupportedFormat),
+        9 => Err(crate::Status::ResourceLimit),
+        10 => Err(crate::Status::Conflict),
+        11 => Err(crate::Status::NotFound),
+        #[cfg(all(unix, feature = "local-product"))]
+        13 => Err(crate::Status::StorageUnavailable),
+        #[cfg(all(unix, feature = "local-product"))]
+        14 => Err(crate::Status::RecoveryRequired),
+        #[cfg(all(unix, feature = "local-product"))]
+        15 => Err(crate::Status::CommitUncertain),
+        #[cfg(all(unix, feature = "local-product"))]
+        16 => Err(crate::Status::BackupFailed),
+        _ => Err(crate::Status::Internal),
+    }
+}
+#[cfg(test)]
+#[path = "typed_website_tests.rs"]
+mod tests;
