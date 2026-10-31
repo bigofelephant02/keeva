@@ -5,6 +5,12 @@
 
 
 
+## 2026-10-31：正式应用更新Release36
+
+- 3b38f7b候选经typed生成预览/取消及原cipher不变验收后，确认正式35与隔离36未运行，覆盖~/Applications/Keeplune.app。main/Framework hash及严格签名通过，未启动正式应用读取真实库。
+- 旧正式35、验证36与构建36仅应用包注销移入废纸篓；合成密码库、密钥、数据容器未清理，身份见current-application-installation.json及release36-identity.json。
+- 固定 **28/37 完成、9/37 未完成**；生成器独立AX动作仍属B-06缺口，完整V1/发布未通过。
+
 ## 2026-10-31：A-05af生成器typed迁移通过
 
 - Random/phrase独立typed FRB入口复用Core现CSPRNG、固定词表、排除/类别及entropy floor规则，无第二套生成算法；同HostRegistry读前/后session/epoch/revision复核，内部失败值Zeroizing清理。成功传输和Dart不可变String物理擦除仍未审计，不作保证。

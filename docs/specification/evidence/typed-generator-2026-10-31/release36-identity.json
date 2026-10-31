@@ -23,6 +23,7 @@
     "created_utc": "2026-10-31T10:06:12Z"
   },
   "gui_verified": true,
-  "installed": false,
-  "gui_scope": "Synthetic random/regenerate/six-word previews, hint/cancel, unchanged draft/cipher and locked form; no GUI use/copy/new credential submit/cold/VoiceOver claims"
+  "installed": true,
+  "gui_scope": "Synthetic random/regenerate/six-word previews, hint/cancel, unchanged draft/cipher and locked form; no GUI use/copy/new credential submit/cold/VoiceOver claims",
+  "app_copies_retired": true
 }
