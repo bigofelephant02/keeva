@@ -1,0 +1,542 @@
+{
+  "status": "passed",
+  "synthetic_only": true,
+  "credential_mode": "keyfile-only",
+  "cases": [
+    {
+      "status": "passed",
+      "synthetic_only": true,
+      "credential_mode": "keyfile-only",
+      "run_id": "11d796b9-1c0e-4b05-8bcb-05282a45df07",
+      "directory": "/Users/taicheng/dev/source/taicheng/keeplune/target/mac-save-stage/fixtures/11d796b9-1c0e-4b05-8bcb-05282a45df07",
+      "source_sha256": "e49ad7ca5907d4ce4fdeb8e999bc616191d2b21a3d72550f87fd0d84628f70f3",
+      "save_stage": 0,
+      "final_sha256": "09cbdc1f777c13c8a1e2fdadd64088ba9495ee3c28b7ed55bfb2e563c1fc82e4",
+      "crash": {
+        "run_id": "11d796b9-1c0e-4b05-8bcb-05282a45df07",
+        "credential_mode": "keyfile-only",
+        "checkpoint": {
+          "credential_mode": "keyfile-only",
+          "event": "save_stage_checkpoint",
+          "negative_probe_errno": 1,
+          "observations": [
+            "private_workspace_opened",
+            "bookmarks_restored",
+            "durable_draft_accepted"
+          ],
+          "outside_write_denied_before_scope": true,
+          "pid": 64596,
+          "run_id": "11d796b9-1c0e-4b05-8bcb-05282a45df07",
+          "save_stage": 0,
+          "schema_version": 1
+        },
+        "exact_pid_argv_verified": true,
+        "controller_sent_sigkill": true,
+        "process_exit_observed": true,
+        "after_kill_sha256": "e49ad7ca5907d4ce4fdeb8e999bc616191d2b21a3d72550f87fd0d84628f70f3",
+        "source_unchanged_after_kill": true,
+        "save_stage": 0
+      },
+      "restore": {
+        "cold_draft_reauthentication_and_save": true,
+        "credential_mode": "keyfile-only",
+        "explicit_retirement_preserves_original": true,
+        "formal_native_and_production_swift": true,
+        "last_stage": "recovery_retired",
+        "negative_probe_errno": 1,
+        "observations": [
+          "private_workspace_opened",
+          "current_file_bookmark_renewed",
+          "bookmarks_restored",
+          "namespace_recovered_by_explicit_restore",
+          "wrong_credentials_rejected",
+          "cold_draft_restored",
+          "save_committed",
+          "independent_native_reopen",
+          "revoke_regrant",
+          "recovery_retired"
+        ],
+        "outside_write_denied_before_scope": true,
+        "passed": true,
+        "phase": "restore",
+        "private_container_and_persistent_source": true,
+        "run_id": "11d796b9-1c0e-4b05-8bcb-05282a45df07",
+        "save_stage": 0,
+        "schema_version": 3,
+        "synthetic_only": true
+      },
+      "independent_keepassxc_reopen_and_value": true,
+      "limits": [
+        "process SIGKILL at synchronous checkpoint; not physical power loss or full F2 approval"
+      ]
+    },
+    {
+      "status": "passed",
+      "synthetic_only": true,
+      "credential_mode": "keyfile-only",
+      "run_id": "cf92dd8e-97c4-4f96-8920-de2e2dfc7ac4",
+      "directory": "/Users/taicheng/dev/source/taicheng/keeplune/target/mac-save-stage/fixtures/cf92dd8e-97c4-4f96-8920-de2e2dfc7ac4",
+      "source_sha256": "6bcc006f82cc0cdc391f4b0605552df4e95ff419ab10b92987e6d0fb03ba4673",
+      "save_stage": 1,
+      "final_sha256": "d6cead621dc6b30d6fc682e2591f78779244afbaa90987ad2e111824b2d872d3",
+      "crash": {
+        "run_id": "cf92dd8e-97c4-4f96-8920-de2e2dfc7ac4",
+        "credential_mode": "keyfile-only",
+        "checkpoint": {
+          "credential_mode": "keyfile-only",
+          "event": "save_stage_checkpoint",
+          "negative_probe_errno": 1,
+          "observations": [
+            "private_workspace_opened",
+            "bookmarks_restored",
+            "durable_draft_accepted"
+          ],
+          "outside_write_denied_before_scope": true,
+          "pid": 64660,
+          "run_id": "cf92dd8e-97c4-4f96-8920-de2e2dfc7ac4",
+          "save_stage": 1,
+          "schema_version": 1
+        },
+        "exact_pid_argv_verified": true,
+        "controller_sent_sigkill": true,
+        "process_exit_observed": true,
+        "after_kill_sha256": "6bcc006f82cc0cdc391f4b0605552df4e95ff419ab10b92987e6d0fb03ba4673",
+        "source_unchanged_after_kill": true,
+        "save_stage": 1
+      },
+      "restore": {
+        "cold_draft_reauthentication_and_save": true,
+        "credential_mode": "keyfile-only",
+        "explicit_retirement_preserves_original": true,
+        "formal_native_and_production_swift": true,
+        "last_stage": "recovery_retired",
+        "negative_probe_errno": 1,
+        "observations": [
+          "private_workspace_opened",
+          "current_file_bookmark_renewed",
+          "bookmarks_restored",
+          "namespace_recovered_by_explicit_restore",
+          "wrong_credentials_rejected",
+          "cold_draft_restored",
+          "save_committed",
+          "independent_native_reopen",
+          "revoke_regrant",
+          "recovery_retired"
+        ],
+        "outside_write_denied_before_scope": true,
+        "passed": true,
+        "phase": "restore",
+        "private_container_and_persistent_source": true,
+        "run_id": "cf92dd8e-97c4-4f96-8920-de2e2dfc7ac4",
+        "save_stage": 1,
+        "schema_version": 3,
+        "synthetic_only": true
+      },
+      "independent_keepassxc_reopen_and_value": true,
+      "limits": [
+        "process SIGKILL at synchronous checkpoint; not physical power loss or full F2 approval"
+      ]
+    },
+    {
+      "status": "passed",
+      "synthetic_only": true,
+      "credential_mode": "keyfile-only",
+      "run_id": "c3a667dd-7652-4c2e-8536-7e858bf52ed8",
+      "directory": "/Users/taicheng/dev/source/taicheng/keeplune/target/mac-save-stage/fixtures/c3a667dd-7652-4c2e-8536-7e858bf52ed8",
+      "source_sha256": "bc87602555486d32f2a05ce7482f5d662ce06449fc9d269789c3c3e3d95b007d",
+      "save_stage": 2,
+      "final_sha256": "236b24b8e011bdd07c33dd7f3d96f0701c1e6b01129cdf99740255c7e6ab0cd1",
+      "crash": {
+        "run_id": "c3a667dd-7652-4c2e-8536-7e858bf52ed8",
+        "credential_mode": "keyfile-only",
+        "checkpoint": {
+          "credential_mode": "keyfile-only",
+          "event": "save_stage_checkpoint",
+          "negative_probe_errno": 1,
+          "observations": [
+            "private_workspace_opened",
+            "bookmarks_restored",
+            "durable_draft_accepted"
+          ],
+          "outside_write_denied_before_scope": true,
+          "pid": 64738,
+          "run_id": "c3a667dd-7652-4c2e-8536-7e858bf52ed8",
+          "save_stage": 2,
+          "schema_version": 1
+        },
+        "exact_pid_argv_verified": true,
+        "controller_sent_sigkill": true,
+        "process_exit_observed": true,
+        "after_kill_sha256": "bc87602555486d32f2a05ce7482f5d662ce06449fc9d269789c3c3e3d95b007d",
+        "source_unchanged_after_kill": true,
+        "save_stage": 2
+      },
+      "restore": {
+        "cold_draft_reauthentication_and_save": true,
+        "credential_mode": "keyfile-only",
+        "explicit_retirement_preserves_original": true,
+        "formal_native_and_production_swift": true,
+        "last_stage": "recovery_retired",
+        "negative_probe_errno": 1,
+        "observations": [
+          "private_workspace_opened",
+          "current_file_bookmark_renewed",
+          "bookmarks_restored",
+          "namespace_recovered_by_explicit_restore",
+          "wrong_credentials_rejected",
+          "cold_draft_restored",
+          "save_committed",
+          "independent_native_reopen",
+          "revoke_regrant",
+          "recovery_retired"
+        ],
+        "outside_write_denied_before_scope": true,
+        "passed": true,
+        "phase": "restore",
+        "private_container_and_persistent_source": true,
+        "run_id": "c3a667dd-7652-4c2e-8536-7e858bf52ed8",
+        "save_stage": 2,
+        "schema_version": 3,
+        "synthetic_only": true
+      },
+      "independent_keepassxc_reopen_and_value": true,
+      "limits": [
+        "process SIGKILL at synchronous checkpoint; not physical power loss or full F2 approval"
+      ]
+    },
+    {
+      "status": "passed",
+      "synthetic_only": true,
+      "credential_mode": "keyfile-only",
+      "run_id": "9cfae4e9-13bf-4754-a09b-06d0590db524",
+      "directory": "/Users/taicheng/dev/source/taicheng/keeplune/target/mac-save-stage/fixtures/9cfae4e9-13bf-4754-a09b-06d0590db524",
+      "source_sha256": "59fad9e4c9070b2f7f2814a929b2bc5e286aeb4b11b9dc1aef4ceec071a8b468",
+      "save_stage": 3,
+      "final_sha256": "bb59dcdef21c483380bac7f9ba189d6ac8cfea184743e3dea82805e2ee4737c2",
+      "crash": {
+        "run_id": "9cfae4e9-13bf-4754-a09b-06d0590db524",
+        "credential_mode": "keyfile-only",
+        "checkpoint": {
+          "credential_mode": "keyfile-only",
+          "event": "save_stage_checkpoint",
+          "negative_probe_errno": 1,
+          "observations": [
+            "private_workspace_opened",
+            "bookmarks_restored",
+            "durable_draft_accepted"
+          ],
+          "outside_write_denied_before_scope": true,
+          "pid": 64885,
+          "run_id": "9cfae4e9-13bf-4754-a09b-06d0590db524",
+          "save_stage": 3,
+          "schema_version": 1
+        },
+        "exact_pid_argv_verified": true,
+        "controller_sent_sigkill": true,
+        "process_exit_observed": true,
+        "after_kill_sha256": "59fad9e4c9070b2f7f2814a929b2bc5e286aeb4b11b9dc1aef4ceec071a8b468",
+        "source_unchanged_after_kill": true,
+        "save_stage": 3
+      },
+      "restore": {
+        "cold_draft_reauthentication_and_save": true,
+        "credential_mode": "keyfile-only",
+        "explicit_retirement_preserves_original": true,
+        "formal_native_and_production_swift": true,
+        "last_stage": "recovery_retired",
+        "negative_probe_errno": 1,
+        "observations": [
+          "private_workspace_opened",
+          "current_file_bookmark_renewed",
+          "bookmarks_restored",
+          "namespace_recovered_by_explicit_restore",
+          "wrong_credentials_rejected",
+          "cold_draft_restored",
+          "save_committed",
+          "independent_native_reopen",
+          "revoke_regrant",
+          "recovery_retired"
+        ],
+        "outside_write_denied_before_scope": true,
+        "passed": true,
+        "phase": "restore",
+        "private_container_and_persistent_source": true,
+        "run_id": "9cfae4e9-13bf-4754-a09b-06d0590db524",
+        "save_stage": 3,
+        "schema_version": 3,
+        "synthetic_only": true
+      },
+      "independent_keepassxc_reopen_and_value": true,
+      "limits": [
+        "process SIGKILL at synchronous checkpoint; not physical power loss or full F2 approval"
+      ]
+    },
+    {
+      "status": "passed",
+      "synthetic_only": true,
+      "credential_mode": "keyfile-only",
+      "run_id": "3282cdeb-f366-402a-b521-e4fb733b6bad",
+      "directory": "/Users/taicheng/dev/source/taicheng/keeplune/target/mac-save-stage/fixtures/3282cdeb-f366-402a-b521-e4fb733b6bad",
+      "source_sha256": "9f14e58f18b22e76c1b2724c3268abbd113edb39083320fdb47b2d4852e85ff6",
+      "save_stage": 4,
+      "final_sha256": "6e5969d7452fcc322c2404b216705adbbbd06fd0bae0982f65e8c5232cb5e22d",
+      "crash": {
+        "run_id": "3282cdeb-f366-402a-b521-e4fb733b6bad",
+        "credential_mode": "keyfile-only",
+        "checkpoint": {
+          "credential_mode": "keyfile-only",
+          "event": "save_stage_checkpoint",
+          "negative_probe_errno": 1,
+          "observations": [
+            "private_workspace_opened",
+            "bookmarks_restored",
+            "durable_draft_accepted"
+          ],
+          "outside_write_denied_before_scope": true,
+          "pid": 64988,
+          "run_id": "3282cdeb-f366-402a-b521-e4fb733b6bad",
+          "save_stage": 4,
+          "schema_version": 1
+        },
+        "exact_pid_argv_verified": true,
+        "controller_sent_sigkill": true,
+        "process_exit_observed": true,
+        "after_kill_sha256": "9f14e58f18b22e76c1b2724c3268abbd113edb39083320fdb47b2d4852e85ff6",
+        "source_unchanged_after_kill": true,
+        "save_stage": 4
+      },
+      "restore": {
+        "cold_draft_reauthentication_and_save": true,
+        "credential_mode": "keyfile-only",
+        "explicit_retirement_preserves_original": true,
+        "formal_native_and_production_swift": true,
+        "last_stage": "recovery_retired",
+        "negative_probe_errno": 1,
+        "observations": [
+          "private_workspace_opened",
+          "current_file_bookmark_renewed",
+          "bookmarks_restored",
+          "namespace_recovered_by_explicit_restore",
+          "wrong_credentials_rejected",
+          "cold_draft_restored",
+          "save_committed",
+          "independent_native_reopen",
+          "revoke_regrant",
+          "recovery_retired"
+        ],
+        "outside_write_denied_before_scope": true,
+        "passed": true,
+        "phase": "restore",
+        "private_container_and_persistent_source": true,
+        "run_id": "3282cdeb-f366-402a-b521-e4fb733b6bad",
+        "save_stage": 4,
+        "schema_version": 3,
+        "synthetic_only": true
+      },
+      "independent_keepassxc_reopen_and_value": true,
+      "limits": [
+        "process SIGKILL at synchronous checkpoint; not physical power loss or full F2 approval"
+      ]
+    },
+    {
+      "status": "passed",
+      "synthetic_only": true,
+      "credential_mode": "keyfile-only",
+      "run_id": "90ed284d-2ed0-4a09-90b6-be4f5ad518c2",
+      "directory": "/Users/taicheng/dev/source/taicheng/keeplune/target/mac-save-stage/fixtures/90ed284d-2ed0-4a09-90b6-be4f5ad518c2",
+      "source_sha256": "af55f1c2bfaf69ea2be2b6c135a7c54aa34a864eda3b25ac3bdb64d89d22fd3d",
+      "save_stage": 5,
+      "final_sha256": "133a7869636bc44b8e122487333fc7025dac4ddf23597686d44a8145ba05475a",
+      "crash": {
+        "run_id": "90ed284d-2ed0-4a09-90b6-be4f5ad518c2",
+        "credential_mode": "keyfile-only",
+        "checkpoint": {
+          "credential_mode": "keyfile-only",
+          "event": "save_stage_checkpoint",
+          "negative_probe_errno": 1,
+          "observations": [
+            "private_workspace_opened",
+            "bookmarks_restored",
+            "durable_draft_accepted"
+          ],
+          "outside_write_denied_before_scope": true,
+          "pid": 65064,
+          "run_id": "90ed284d-2ed0-4a09-90b6-be4f5ad518c2",
+          "save_stage": 5,
+          "schema_version": 1
+        },
+        "exact_pid_argv_verified": true,
+        "controller_sent_sigkill": true,
+        "process_exit_observed": true,
+        "after_kill_sha256": "133a7869636bc44b8e122487333fc7025dac4ddf23597686d44a8145ba05475a",
+        "source_unchanged_after_kill": false,
+        "save_stage": 5
+      },
+      "restore": {
+        "cold_draft_reauthentication_and_save": false,
+        "credential_mode": "keyfile-only",
+        "explicit_retirement_preserves_original": false,
+        "formal_native_and_production_swift": true,
+        "last_stage": "published_draft_retired_without_rewrite",
+        "negative_probe_errno": 1,
+        "observations": [
+          "private_workspace_opened",
+          "namespace_recovered",
+          "current_file_bookmark_renewed",
+          "bookmarks_restored",
+          "wrong_credentials_rejected",
+          "published_value_authenticated",
+          "already_saved_draft_identified",
+          "published_draft_retired_without_rewrite"
+        ],
+        "outside_write_denied_before_scope": true,
+        "passed": true,
+        "phase": "restore",
+        "private_container_and_persistent_source": true,
+        "run_id": "90ed284d-2ed0-4a09-90b6-be4f5ad518c2",
+        "save_stage": 5,
+        "schema_version": 3,
+        "synthetic_only": true
+      },
+      "independent_keepassxc_reopen_and_value": true,
+      "limits": [
+        "process SIGKILL at synchronous checkpoint; not physical power loss or full F2 approval"
+      ]
+    },
+    {
+      "status": "passed",
+      "synthetic_only": true,
+      "credential_mode": "keyfile-only",
+      "run_id": "9d29a7a2-f7b6-4a6b-9c94-86765f210caa",
+      "directory": "/Users/taicheng/dev/source/taicheng/keeplune/target/mac-save-stage/fixtures/9d29a7a2-f7b6-4a6b-9c94-86765f210caa",
+      "source_sha256": "00db7ac0175f77e861c7494430489ddab036d846a0d53ea4819a51a375d47531",
+      "save_stage": 6,
+      "final_sha256": "d169a9cf96c62da04ea4ef95480a83c2f6802a8ed5b96b4f6f8bdfb8e25e9b1b",
+      "crash": {
+        "run_id": "9d29a7a2-f7b6-4a6b-9c94-86765f210caa",
+        "credential_mode": "keyfile-only",
+        "checkpoint": {
+          "credential_mode": "keyfile-only",
+          "event": "save_stage_checkpoint",
+          "negative_probe_errno": 1,
+          "observations": [
+            "private_workspace_opened",
+            "bookmarks_restored",
+            "durable_draft_accepted"
+          ],
+          "outside_write_denied_before_scope": true,
+          "pid": 65142,
+          "run_id": "9d29a7a2-f7b6-4a6b-9c94-86765f210caa",
+          "save_stage": 6,
+          "schema_version": 1
+        },
+        "exact_pid_argv_verified": true,
+        "controller_sent_sigkill": true,
+        "process_exit_observed": true,
+        "after_kill_sha256": "d169a9cf96c62da04ea4ef95480a83c2f6802a8ed5b96b4f6f8bdfb8e25e9b1b",
+        "source_unchanged_after_kill": false,
+        "save_stage": 6
+      },
+      "restore": {
+        "cold_draft_reauthentication_and_save": false,
+        "credential_mode": "keyfile-only",
+        "explicit_retirement_preserves_original": false,
+        "formal_native_and_production_swift": true,
+        "last_stage": "published_draft_retired_without_rewrite",
+        "negative_probe_errno": 1,
+        "observations": [
+          "private_workspace_opened",
+          "namespace_recovered",
+          "current_file_bookmark_renewed",
+          "bookmarks_restored",
+          "wrong_credentials_rejected",
+          "published_value_authenticated",
+          "already_saved_draft_identified",
+          "published_draft_retired_without_rewrite"
+        ],
+        "outside_write_denied_before_scope": true,
+        "passed": true,
+        "phase": "restore",
+        "private_container_and_persistent_source": true,
+        "run_id": "9d29a7a2-f7b6-4a6b-9c94-86765f210caa",
+        "save_stage": 6,
+        "schema_version": 3,
+        "synthetic_only": true
+      },
+      "independent_keepassxc_reopen_and_value": true,
+      "limits": [
+        "process SIGKILL at synchronous checkpoint; not physical power loss or full F2 approval"
+      ]
+    },
+    {
+      "status": "passed",
+      "synthetic_only": true,
+      "credential_mode": "keyfile-only",
+      "run_id": "e4017b29-24b7-478b-87d1-07e05adeaecc",
+      "directory": "/Users/taicheng/dev/source/taicheng/keeplune/target/mac-save-stage/fixtures/e4017b29-24b7-478b-87d1-07e05adeaecc",
+      "source_sha256": "aa289e0f4c5acb9ff22ddd59082458d98cc546d8e246b9a8b72795af841c1630",
+      "save_stage": 7,
+      "final_sha256": "98c58aed9dfc03e8147bd5f0767b0aa33b6de2d69f9345f03b3147e123a15106",
+      "crash": {
+        "run_id": "e4017b29-24b7-478b-87d1-07e05adeaecc",
+        "credential_mode": "keyfile-only",
+        "checkpoint": {
+          "credential_mode": "keyfile-only",
+          "event": "save_stage_checkpoint",
+          "negative_probe_errno": 1,
+          "observations": [
+            "private_workspace_opened",
+            "bookmarks_restored",
+            "durable_draft_accepted"
+          ],
+          "outside_write_denied_before_scope": true,
+          "pid": 65213,
+          "run_id": "e4017b29-24b7-478b-87d1-07e05adeaecc",
+          "save_stage": 7,
+          "schema_version": 1
+        },
+        "exact_pid_argv_verified": true,
+        "controller_sent_sigkill": true,
+        "process_exit_observed": true,
+        "after_kill_sha256": "98c58aed9dfc03e8147bd5f0767b0aa33b6de2d69f9345f03b3147e123a15106",
+        "source_unchanged_after_kill": false,
+        "save_stage": 7
+      },
+      "restore": {
+        "cold_draft_reauthentication_and_save": false,
+        "credential_mode": "keyfile-only",
+        "explicit_retirement_preserves_original": false,
+        "formal_native_and_production_swift": true,
+        "last_stage": "published_draft_retired_without_rewrite",
+        "negative_probe_errno": 1,
+        "observations": [
+          "private_workspace_opened",
+          "namespace_recovered",
+          "current_file_bookmark_renewed",
+          "bookmarks_restored",
+          "wrong_credentials_rejected",
+          "published_value_authenticated",
+          "already_saved_draft_identified",
+          "published_draft_retired_without_rewrite"
+        ],
+        "outside_write_denied_before_scope": true,
+        "passed": true,
+        "phase": "restore",
+        "private_container_and_persistent_source": true,
+        "run_id": "e4017b29-24b7-478b-87d1-07e05adeaecc",
+        "save_stage": 7,
+        "schema_version": 3,
+        "synthetic_only": true
+      },
+      "independent_keepassxc_reopen_and_value": true,
+      "limits": [
+        "process SIGKILL at synchronous checkpoint; not physical power loss or full F2 approval"
+      ]
+    }
+  ],
+  "limits": [
+    "single development AES KDF KDBX 4.1 credential mode",
+    "explicit directory grant renews file bookmark after atomic replacement; main GUI startup fallback not proven",
+    "SIGKILL is not physical power loss or full F2 release approval"
+  ]
+}

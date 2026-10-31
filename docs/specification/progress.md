@@ -1,3 +1,9 @@
+## 2026-10-31：A-04r真实Sandbox四凭据八阶段矩阵完成
+
+- 当前正式Native/Swift内部观察器归档，新增combo/keyfile-only/empty-combo各8阶段，共24例；password原8例重新执行collector独立重开与cipher核对，总32/32。每例实际授权前EPERM→精确stage/PID/argv SIGKILL→进程消失→冷恢复；prepublish原cipher不变，postpublish认证已保存内容并退役记录不重写。
+- 四模式collect-matrix重新验证每例schema/run/stage/hash、错误凭据拒绝和KeePassXC持久化结果，5项report回归通过。开发低成本AES KDF fixture，不宣称物理掉电/算法笛卡尔积或每种凭据GUI；完整范围见后续A-04证据索引。正式39未动，无真实库访问；helper最终进程不存在并注销移Trash，库/密钥/容器保留。
+- 证据evidence/sandbox-stage-credentials-2026-10-31/，冻结本轮archive/harness身份。固定29/37完成、8/37未完成；父A-04待最终证据总表审计。
+
 ## 2026-10-31：正式应用更新Release39
 
 - 5f746ce对应候选源码hash逐项一致，正式38进程未运行，直接覆盖~/Applications/Keeplune.app；main/Framework hash和严格签名通过。未启动正式应用读取真实库，未声称实际浏览器导航验收。
