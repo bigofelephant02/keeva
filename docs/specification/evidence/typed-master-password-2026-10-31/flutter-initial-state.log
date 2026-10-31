@@ -1,0 +1,6 @@
+Legacy environment variables detected:
+  FVM_HOME → Consider using FVM_CACHE_PATH
+
+00:00 +0: loading /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart
+00:00 +0: unavailable typed save state blocks password submission and permits reopening
+00:01 +1: All tests passed!

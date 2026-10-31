@@ -18,30 +18,34 @@ pub unsafe extern "C" fn kl_local_change_credentials(
     guard(|| unsafe {
         let c = context(owner, context_handle)?;
         let credentials = credentials(password, password_len, keyfile, keyfile_len, flags)?;
-        let (fd, fence) = scope(recovery)?;
-        let store = c.recovery.bind(fd, &fence).map_err(storage)?;
-        let tracked = Tracked {
-            inner: &store,
-            error: AtomicU32::new(0),
-        };
-        let plan = c
-            .host
-            .change_credentials_recoverable(
-                c.token,
-                c.binding,
-                credentials,
-                revision,
-                c.id,
-                &tracked,
-            )
-            .map_err(|error| match tracked.error.load(Ordering::Relaxed) {
-                0 => fence.error(error.into()),
-                9 => Status::ResourceLimit,
-                10 => Status::Conflict,
-                _ => fence.error(Status::RecoveryRequired),
-            })?;
-        c.host
-            .save_cancel_prepared(plan.ticket)
-            .map_err(Status::from)
+        change_credentials_scoped(&c, recovery, credentials, revision).map(|_| ())
     })
+}
+
+// The legacy C ABI and typed pure-password path share durable candidate
+// acceptance, key replacement, epoch fencing and exact accepted metadata.
+pub(super) unsafe fn change_credentials_scoped(
+    c: &Context,
+    recovery: KlLocalScope,
+    credentials: UnlockCredentials<'_>,
+    revision: u64,
+) -> Result<SaveStatus, Status> {
+    let (fd, fence) = unsafe { scope(recovery)? };
+    let store = c.recovery.bind(fd, &fence).map_err(storage)?;
+    let tracked = Tracked {
+        inner: &store,
+        error: AtomicU32::new(0),
+    };
+    let plan = c
+        .host
+        .change_credentials_recoverable(c.token, c.binding, credentials, revision, c.id, &tracked)
+        .map_err(|error| match tracked.error.load(Ordering::Relaxed) {
+            0 => fence.error(error.into()),
+            9 => Status::ResourceLimit,
+            10 => Status::Conflict,
+            _ => fence.error(Status::RecoveryRequired),
+        })?;
+    c.host
+        .save_cancel_prepared_status(plan.ticket)
+        .map_err(Status::from)
 }

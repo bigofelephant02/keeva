@@ -8,6 +8,7 @@ import 'package:keeplune/src/rust/frb_generated.dart';
 
 /// Synthetic typed transport for Widget tests only; never bundled with the app.
 class SyntheticRustApi implements RustLibApi {
+  final safeSaveExpectedRevisions = <BigInt>[];
   @override
   Future<frb.BridgeHostState> crateApiHostStateTyped({
     required BigInt hostHandle,
@@ -402,6 +403,7 @@ class SyntheticRustApi implements RustLibApi {
     required frb.BridgeSafeSavePolicy policy,
     required BigInt expectedRevision,
   }) async {
+    safeSaveExpectedRevisions.add(expectedRevision);
     if (request.hostHandle != BigInt.from(2) ||
         request.writer != BigInt.from(17) ||
         request.sessionHandle != BigInt.one ||
@@ -510,12 +512,79 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  Future<frb.BridgeSaveState> crateApiQuerySaveState({
+    required frb.BridgeSafeSaveRequest request,
+  }) async {
+    final raw = await coreChannel.invokeMapMethod<String, dynamic>(
+      'syntheticSaveState',
+      {'handle': request.sessionHandle.toInt(), 'epoch': request.epoch.toInt()},
+    );
+    if (raw == null) throw frb.BridgeSaveError.internal;
+    return frb.BridgeSaveState(
+      epoch: BigInt.from(raw['epoch'] as int),
+      revision: BigInt.from(raw['revision'] as int),
+      savedRevision: BigInt.from(raw['savedRevision'] as int),
+      phase: raw['dirty'] == true
+          ? frb.BridgeSavePhase.dirty
+          : frb.BridgeSavePhase.clean,
+    );
+  }
+
+  @override
+  Future<frb.BridgeSaveState> crateApiChangeMasterPassword({
+    required frb.BridgeSafeSaveRequest request,
+    required BigInt expectedRevision,
+    required String newPassword,
+    required frb.BridgeSafeSavePolicy policy,
+  }) async {
+    Map<String, dynamic>? raw;
+    try {
+      // Test-only typed transport to synthetic counters/fault injection.
+      raw = await coreChannel.invokeMapMethod<String, dynamic>(
+        'syntheticChangeMasterPassword',
+        {
+          'handle': request.sessionHandle.toInt(),
+          'epoch': request.epoch.toInt(),
+          'revision': expectedRevision.toInt(),
+          'password': newPassword,
+        },
+      );
+    } on PlatformException catch (error) {
+      throw switch (error.code) {
+        'core_1' ||
+        'master_password_required' => frb.BridgeSaveError.invalidArgument,
+        'core_2' => frb.BridgeSaveError.invalidHandle,
+        'core_3' => frb.BridgeSaveError.locked,
+        'core_4' || 'stale' || 'closed' => frb.BridgeSaveError.staleEpoch,
+        'core_7' ||
+        'unsupported_credentials' => frb.BridgeSaveError.unsupportedFormat,
+        'core_10' => frb.BridgeSaveError.conflict,
+        'core_13' || 'storage' => frb.BridgeSaveError.storageUnavailable,
+        'backup' || 'core_16' => frb.BridgeSaveError.backupFailed,
+        'core_14' => frb.BridgeSaveError.recoveryRequired,
+        'core_15' => frb.BridgeSaveError.commitUncertain,
+        _ => frb.BridgeSaveError.internal,
+      };
+    }
+    return frb.BridgeSaveState(
+      epoch: request.epoch,
+      revision: expectedRevision + BigInt.one,
+      savedRevision: expectedRevision,
+      phase: raw?['dirty'] == true
+          ? frb.BridgeSavePhase.dirty
+          : frb.BridgeSavePhase.uncertain,
+    );
+  }
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError(
     'No synthetic FRB implementation for this query',
   );
 }
 
+final syntheticRustApi = SyntheticRustApi();
+
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
-  RustLib.initMock(api: SyntheticRustApi());
+  RustLib.initMock(api: syntheticRustApi);
   await testMain();
 }

@@ -232,7 +232,7 @@ class SyntheticCore {
       case 'cancelSaveAs':
         saveAsCancels++;
         return true;
-      case 'changeCredentials':
+      case 'syntheticChangeMasterPassword':
         credentialChanges++;
         credentialArguments = args;
         if (credentialCompletion != null) return credentialCompletion!.future;
@@ -672,6 +672,14 @@ class SyntheticCore {
               (_) {},
             );
         return {'name': 'synthetic.kdbx', 'selection': expectedSource};
+      case 'syntheticSaveState':
+        if (missingCredentialRevision) return null;
+        return {
+          'epoch': 1,
+          'revision': dirty && historyRevision == 0 ? 1 : historyRevision,
+          'savedRevision': dirty ? 0 : historyRevision,
+          'dirty': dirty,
+        };
       case 'syntheticStructuralHistory':
         return {
           'epoch': 1,
@@ -3358,12 +3366,12 @@ void main() {
     },
   );
   testWidgets(
-    'missing credential revision is a recoverable authorization error',
+    'unavailable typed save state blocks password submission and permits reopening',
     (tester) async {
       final core = SyntheticCore()..missingCredentialRevision = true;
       await prepare(tester, core);
       await openCredentials(tester);
-      expect(find.text('请重新授权编辑后再修改主密码'), findsOneWidget);
+      expect(find.text('无法读取当前密码库状态，请重新打开密码库后重试'), findsOneWidget);
       expect(core.credentialChanges, 0);
       expect(find.byKey(const Key('new-master-password')), findsNothing);
       expect(tester.takeException(), isNull);

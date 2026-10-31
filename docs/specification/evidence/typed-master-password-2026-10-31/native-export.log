@@ -1,0 +1,8 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.31s
+     Running unittests src/lib.rs (target/debug/deps/vault_native-119cc2a4ae1ea17c)
+
+running 1 test
+test local::platform_save_port::master_password_tests::real_typed_master_password_four_current_modes_recovery_save_and_independent_export ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 66 filtered out; finished in 0.28s
+

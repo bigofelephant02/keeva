@@ -1,0 +1,12 @@
+{
+  "synthetic_only": true,
+  "build": "29",
+  "source_main_sha256": "cdc2ea2a57584bb4291b5d17fb059891199ab7b54206146590fb3eed16ad341f",
+  "helper_main_sha256": "639ddb2e149eba382e7d0fc2c91d2cac2b544f9540cbe786369405c84f1766fb",
+  "app_framework_sha256": "42757d03343d21b0ad2b4b95386ba9575dfa29c96e63d627ed240e749c8c07cd",
+  "helper_framework_identical": true,
+  "native_archive_sha256": "e3f913c4359be03bfca9387611af530464fd1d8405b919dd22577ba21d3c5823",
+  "development_fixture_markers_absent": true,
+  "human_submission_verified": false,
+  "installed": false
+}

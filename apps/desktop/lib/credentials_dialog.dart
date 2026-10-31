@@ -10,8 +10,10 @@ class CredentialsSaveResult {
     required this.saved,
     required this.staged,
     this.error,
+    this.canRetry = true,
   });
   final bool saved, staged;
+  final bool canRetry;
   final String? error;
 }
 
@@ -22,7 +24,8 @@ String credentialsErrorMessage(
 }) => switch (error.code) {
   'core_10' || 'conflict' =>
     staged ? '密码库文件已改变，无法覆盖。请关闭后使用“另存为”保留修改。' : '密码库已改变，请关闭后重新打开主密码设置',
-  'master_password_required' => '请输入有效的新主密码',
+  'core_1' || 'master_password_required' => '请输入有效的新主密码',
+  'core_7' => '当前密码库不支持修改主密码',
   'unsupported_credentials' => '当前版本仅支持使用主密码，不支持密钥文件或复合凭据',
   'authorization' => '请重新授权编辑后再修改主密码',
   'dirty' => '请先保存或处理尚未写入的修改，再更改主密码',
@@ -31,7 +34,14 @@ String credentialsErrorMessage(
   'core_2' ||
   'core_3' ||
   'core_4' => '密码库已锁定或切换，请重新解锁后再试',
-  'backup' => '无法创建安全备份，主密码未更改。请检查磁盘空间和文件权限后重试',
+  'backup' =>
+    staged
+        ? '新主密码已保留，尚未写入密码库。无法创建备份，请检查备份位置、磁盘连接、空间与权限后重试保存'
+        : '无法创建安全备份，主密码未更改。请检查备份位置、磁盘连接、空间与权限后重试',
+  'credential_state_unavailable' => '无法读取当前密码库状态，请重新打开密码库后重试',
+  'credential_unconfirmed' => '无法确认主密码修改结果，请关闭后重新打开密码库核对',
+  'save_unconfirmed' =>
+    staged ? '无法确认保存结果，请重试保存；不会再次更改主密码' : '无法确认主密码修改结果，请关闭后重新打开密码库核对',
   'core_13' || 'file_access' =>
     staged ? '新主密码已保留，尚未写入密码库。请检查空间与权限后重试保存' : '无法安全保留新主密码，请检查空间与权限后重试',
   'core_14' || 'core_15' => '保存结果需要检查，请关闭后重新打开密码库并按提示恢复',
@@ -52,7 +62,7 @@ class CredentialsDialog extends StatefulWidget {
 }
 
 class _CredentialsDialogState extends State<CredentialsDialog> {
-  bool hidden = true, working = false, staged = false;
+  bool hidden = true, working = false, staged = false, retryBlocked = false;
   String? error;
   bool get current => mounted && (ModalRoute.of(context)?.isCurrent ?? false);
 
@@ -64,7 +74,7 @@ class _CredentialsDialogState extends State<CredentialsDialog> {
   }
 
   Future<void> apply() async {
-    if (working) return;
+    if (working || retryBlocked) return;
     // Existing product admission matches vault_kdbx::MAX_PASSWORD_BYTES;
     // the Rust credential adapter remains authoritative for this bound.
     if (!staged && utf8.encode(widget.password.text).length > 4096) {
@@ -86,7 +96,7 @@ class _CredentialsDialogState extends State<CredentialsDialog> {
     try {
       final result = await widget.apply(widget.password.text);
       if (!current) return;
-      if (result.staged) {
+      if (result.staged || !result.canRetry) {
         widget.password.clear();
         widget.confirmation.clear();
       }
@@ -95,6 +105,7 @@ class _CredentialsDialogState extends State<CredentialsDialog> {
       } else {
         setState(() {
           staged = result.staged;
+          retryBlocked = !result.canRetry;
           error =
               result.error ?? (staged ? '新主密码已保留，尚未写入密码库，请重试保存' : '尚未确认修改，请重试');
         });
@@ -143,7 +154,7 @@ class _CredentialsDialogState extends State<CredentialsDialog> {
                         const SpellCheckConfiguration.disabled(),
                     key: const Key('new-master-password'),
                     controller: widget.password,
-                    enabled: !working,
+                    enabled: !working && !retryBlocked,
                     obscureText: hidden,
                     autofocus: true,
                     decoration: const InputDecoration(
@@ -153,7 +164,7 @@ class _CredentialsDialogState extends State<CredentialsDialog> {
                   ),
                   visibilityControl: IconButton(
                     tooltip: hidden ? '显示主密码' : '隐藏主密码',
-                    onPressed: working
+                    onPressed: working || retryBlocked
                         ? null
                         : () => setState(() => hidden = !hidden),
                     icon: Icon(
@@ -180,7 +191,7 @@ class _CredentialsDialogState extends State<CredentialsDialog> {
                         const SpellCheckConfiguration.disabled(),
                     key: const Key('confirm-master-password'),
                     controller: widget.confirmation,
-                    enabled: !working,
+                    enabled: !working && !retryBlocked,
                     obscureText: true,
                     decoration: const InputDecoration(
                       label: ExcludeSemantics(child: Text('再次输入新的主密码')),
@@ -210,11 +221,11 @@ class _CredentialsDialogState extends State<CredentialsDialog> {
     actions: [
       TextButton(
         onPressed: working ? null : () => Navigator.pop(context, false),
-        child: Text(staged ? '关闭' : '取消'),
+        child: Text(staged || retryBlocked ? '关闭' : '取消'),
       ),
       FilledButton(
         key: const Key('apply-credentials'),
-        onPressed: working ? null : apply,
+        onPressed: working || retryBlocked ? null : apply,
         child: Text(
           working
               ? '正在保存…'

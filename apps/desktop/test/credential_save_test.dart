@@ -6,15 +6,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/credentials_dialog.dart';
 import 'package:keeplune/main.dart' show coreChannel;
 
+import 'flutter_test_config.dart' show syntheticRustApi;
+
 import 'editing_test.dart' show SyntheticCore, prepare, openCredentials;
 
 class CredentialCore extends SyntheticCore {
   String? credentialError, saveError;
   bool unconfirmedSave = false;
-  int keyfileCalls = 0;
+  int keyfileCalls = 0, structuralReads = 0;
   final List<Map<String, dynamic>> saveArguments = [];
   @override
   Future<Object?> handle(MethodCall call) async {
+    if (call.method == 'syntheticStructuralHistory') structuralReads++;
     if (call.method == 'clearCreationKeyfile' ||
         call.method == 'selectCreationKeyfile') {
       keyfileCalls++;
@@ -24,7 +27,8 @@ class CredentialCore extends SyntheticCore {
     }
     if (call.method == 'save')
       saveArguments.add(Map<String, dynamic>.from(call.arguments as Map));
-    if (call.method == 'changeCredentials' && credentialError != null) {
+    if (call.method == 'syntheticChangeMasterPassword' &&
+        credentialError != null) {
       credentialChanges++;
       throw PlatformException(
         code: credentialError!,
@@ -95,6 +99,7 @@ void main() {
       await prepare(tester, core);
       await openCredentials(tester);
       final inputs = await fillCredentials(tester);
+      final before = core.structuralReads;
       await submit(tester, settle: false);
       expect(core.credentialChanges, 1);
       expect(core.saves, 1);
@@ -110,6 +115,7 @@ void main() {
       expect(find.byType(CredentialsDialog), findsNothing);
       expect(core.dirty, isFalse);
       expect(core.saves, 1);
+      expect(core.structuralReads, greaterThan(before));
       await finish(tester);
     },
   );
@@ -182,7 +188,7 @@ void main() {
         if (code == 'backup')
           expect(find.textContaining('无法创建安全备份'), findsOneWidget);
         if (code == 'unsupported_credentials') {
-          expect(find.text('当前版本仅支持使用主密码，不支持密钥文件或复合凭据'), findsOneWidget);
+          expect(find.text('当前密码库不支持修改主密码'), findsOneWidget);
         }
         if (code == 'master_password_required') {
           expect(find.text('请输入有效的新主密码'), findsOneWidget);
@@ -344,7 +350,7 @@ void main() {
         );
       }
       await submit(tester);
-      final feedback = find.text('当前版本仅支持使用主密码，不支持密钥文件或复合凭据');
+      final feedback = find.text('当前密码库不支持修改主密码');
       await tester.ensureVisible(feedback);
       await tester.pumpAndSettle();
       expect(feedback.hitTestable(), findsOneWidget);
@@ -410,6 +416,73 @@ void main() {
       expect(core.keyfileCalls, 0);
       expect(core.credentialChanges, 1);
       expect(core.saves, 1);
+      await finish(tester);
+    },
+  );
+  testWidgets(
+    'accepted password receipt is retained when a later revision appears before save retry',
+    (tester) async {
+      final api = syntheticRustApi;
+      final before = api.safeSaveExpectedRevisions.length;
+      final core = CredentialCore()..failSave = true;
+      await prepare(tester, core);
+      await openCredentials(tester);
+      await fillCredentials(tester);
+      await submit(tester);
+      core.historyRevision = 99;
+      core.failSave = false;
+      await submit(tester);
+      expect(core.credentialChanges, 1);
+      expect(api.safeSaveExpectedRevisions.skip(before).toList(), [
+        BigInt.one,
+        BigInt.one,
+      ]);
+      await finish(tester);
+    },
+  );
+  testWidgets(
+    'unknown stage reply wipes inputs and blocks all duplicate password submissions',
+    (tester) async {
+      final core = CredentialCore()
+        ..credentialCompletion = Completer<Object?>();
+      await prepare(tester, core);
+      await openCredentials(tester);
+      final inputs = await fillCredentials(tester);
+      await submit(tester, settle: false);
+      core.credentialCompletion!.complete(null);
+      await tester.pumpAndSettle();
+      expect(core.credentialChanges, 1);
+      expect(core.saves, 0);
+      expect(find.text('关闭'), findsOneWidget);
+      expect(find.text('取消'), findsNothing);
+      expect(inputs.every((controller) => controller.text.isEmpty), true);
+      expect(
+        tester
+            .widget<FilledButton>(find.byKey(const Key('apply-credentials')))
+            .onPressed,
+        isNull,
+      );
+      expect(find.textContaining('请关闭后重新打开密码库核对'), findsOneWidget);
+      await finish(tester);
+    },
+  );
+  testWidgets(
+    'commit uncertainty never stages or saves again from the credential form',
+    (tester) async {
+      final core = CredentialCore()..saveError = 'core_15';
+      await prepare(tester, core);
+      await openCredentials(tester);
+      await fillCredentials(tester);
+      await submit(tester);
+      expect(core.credentialChanges, 1);
+      expect(core.saves, 1);
+      expect(
+        tester
+            .widget<FilledButton>(find.byKey(const Key('apply-credentials')))
+            .onPressed,
+        isNull,
+      );
+      expect(find.textContaining('保存结果需要检查'), findsOneWidget);
       await finish(tester);
     },
   );

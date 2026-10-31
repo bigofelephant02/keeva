@@ -13,6 +13,10 @@ pub(crate) use typed_mutations::{
     mutate_metadata_typed,
 };
 
+#[path = "local/master_password.rs"]
+mod master_password;
+pub(crate) use master_password::{change_master_password_typed, query_save_state_typed};
+
 type ScopeAction =
     unsafe extern "C" fn(*mut c_void, KlLocalScope, KlLocalScope, KlLocalScope) -> u32;
 #[repr(C)]
@@ -578,6 +582,10 @@ pub extern "C" fn kl_local_save_port_unregister(
 #[cfg(test)]
 #[path = "local/structural_history_export_tests.rs"]
 mod structural_history_export_tests;
+
+#[cfg(test)]
+#[path = "local/master_password_tests.rs"]
+mod master_password_tests;
 
 #[cfg(test)]
 mod tests {

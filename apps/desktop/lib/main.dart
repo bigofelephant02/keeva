@@ -44,6 +44,8 @@ import 'bridge/safe_save.dart';
 import 'bridge/mutations.dart';
 import 'bridge/structural_undo.dart';
 import 'application/structural_undo_save.dart';
+import 'application/accepted_mutation_save.dart';
+import 'bridge/master_password.dart';
 import 'src/rust/api.dart'
     hide
         executeStructuralHistory,
@@ -437,6 +439,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   BridgeStructuralHistory? structuralHistory;
   Map<String, dynamic>? structuralHistorySession;
   StructuralUndoSaveCoordinator? pendingStructuralUndo;
+  AcceptedMutationSaveCoordinator? pendingCredentialSave;
+  Map<String, dynamic>? pendingCredentialSession;
   int structuralQuery = 0;
   TextEditingController? focusedUndoTextController;
 
@@ -1175,6 +1179,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     structuralHistory = null;
     structuralHistorySession = null;
     pendingStructuralUndo = null;
+    pendingCredentialSave = null;
+    pendingCredentialSession = null;
     structuralQuery++;
     retireWorkspace();
     protectedClipboard.invalidate();
@@ -4091,9 +4097,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       isCurrent: () =>
           mounted && started == operation && identical(current, token),
       expectedRevision:
-          expectedRevision ?? pendingStructuralUndo?.pendingRevision,
+          expectedRevision ??
+          (identical(current, pendingCredentialSession)
+              ? pendingCredentialSave?.pendingRevision
+              : null) ??
+          pendingStructuralUndo?.pendingRevision,
     );
     pendingStructuralUndo = null;
+    if (identical(current, pendingCredentialSession)) {
+      pendingCredentialSave = null;
+      pendingCredentialSession = null;
+    }
     unawaited(refreshStructuralHistory());
     return {
       'dirty': false,
@@ -5666,7 +5680,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         editing ||
         leaving)
       return;
-    bool valid() => mounted && started == operation && token == current;
+    final session = BridgeUnlockState.parse(current);
+    if (session == null) return;
+    bool valid() =>
+        mounted && started == operation && identical(token, current);
     if (!authorized) {
       setState(() => busy = true);
       try {
@@ -5675,7 +5692,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           current,
         );
         if (!valid() || granted != true) return;
-        await refreshEditingState();
+        setState(() => authorized = true);
       } on PlatformException catch (error) {
         if (valid())
           setState(() => this.error = credentialsErrorMessage(error));
@@ -5696,19 +5713,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     BuildContext? credentialContext;
     structureControllers = controllers;
     try {
-      final state = await coreChannel.invokeMapMethod<String, dynamic>(
-        'editingState',
-      );
+      final state = await readSaveState(session, isCurrent: valid);
       if (!valid()) return;
-      if (state == null) throw PlatformException(code: 'authorization');
-      final revision = state['revision'];
-      if (revision is! int || state['authorized'] != true) {
-        throw PlatformException(code: 'authorization');
-      }
-      if (state['dirty'] == true) {
+      if (state.phase == BridgeSavePhase.uncertain)
+        throw PlatformException(code: 'core_15');
+      if (state.phase != BridgeSavePhase.clean ||
+          state.revision != state.savedRevision) {
         setState(() => dirty = true);
         throw PlatformException(code: 'dirty');
       }
+      final coordinator = AcceptedMutationSaveCoordinator();
       final route = DialogRoute<bool>(
         context: context,
         barrierDismissible: false,
@@ -5722,40 +5736,42 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               if (!valid() || !dialog.mounted) {
                 return CredentialsSaveResult(saved: false, staged: staged);
               }
-              final proposal = <String, dynamic>{
-                'revision': revision,
-                if (!staged) 'password': password,
-              };
+              var proposed = password;
+              password = '';
               try {
-                final result = await const MutationSaveCoordinator().run(
-                  staged: staged,
-                  method: 'changeCredentials',
-                  arguments: proposal,
+                final saved = await coordinator.run(
                   isCurrent: () => valid() && dialog.mounted,
-                  invoke: (method, arguments) => method == 'save'
-                      ? saveBoundSession(
-                          current,
-                          expectedRevision:
-                              arguments['expectedRevision'] as int?,
-                        )
-                      : coreChannel.invokeMapMethod<String, dynamic>(method, {
-                          'handle': current['handle'],
-                          'epoch': current['epoch'],
-                          ...arguments,
-                        }),
-                  onStaged: (candidateDirty) {
+                  execute: () => changeMasterPasswordCandidate(
+                    session,
+                    state,
+                    proposed,
+                    isCurrent: () => valid() && dialog.mounted,
+                  ),
+                  onAccepted: (_) {
                     staged = true;
-                    proposal.remove('password');
+                    pendingCredentialSave = coordinator;
+                    pendingCredentialSession = current;
+                    proposed = '';
                     secret.clear();
                     confirmation.clear();
-                    setState(() => dirty = candidateDirty);
+                    setState(() => dirty = true);
+                  },
+                  save: (accepted) async {
+                    await safeSaveVault(
+                      session,
+                      expectedRevision: accepted,
+                      isCurrent: () => valid() && dialog.mounted,
+                    );
                   },
                 );
                 if (!valid() || !dialog.mounted) {
                   return CredentialsSaveResult(saved: false, staged: staged);
                 }
-                if (result == MutationSaveResult.saved) {
+                if (saved) {
+                  pendingCredentialSave = null;
+                  pendingCredentialSession = null;
                   setState(() => dirty = false);
+                  unawaited(refreshStructuralHistory());
                   return const CredentialsSaveResult(saved: true, staged: true);
                 }
                 return CredentialsSaveResult(
@@ -5764,6 +5780,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                   error: staged ? '新主密码已保留，尚未写入密码库，请重试保存' : '尚未确认修改，请重试',
                 );
               } on PlatformException catch (error) {
+                final retryBlocked = [
+                  'credential_unconfirmed',
+                  'core_14',
+                  'core_15',
+                ].contains(error.code);
+                if (retryBlocked) {
+                  proposed = '';
+                  secret.clear();
+                  confirmation.clear();
+                }
+
                 if (valid() &&
                     dialog.mounted &&
                     staged &&
@@ -5775,6 +5802,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                   saved: false,
                   staged: staged,
                   error: credentialsErrorMessage(error, staged: staged),
+                  canRetry: !retryBlocked,
                 );
               } catch (_) {
                 return CredentialsSaveResult(
@@ -5783,7 +5811,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                   error: staged ? '新主密码已保留，尚未写入密码库，请重试保存' : '无法修改主密码，请重试',
                 );
               } finally {
-                proposal.remove('password');
+                proposed = '';
               }
             },
           );

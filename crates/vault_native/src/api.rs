@@ -203,6 +203,49 @@ impl std::fmt::Display for BridgeSaveError {
     }
 }
 impl std::error::Error for BridgeSaveError {}
+/// Current save metadata from the exact existing writer; performs no FD IO.
+pub fn query_save_state(
+    request: BridgeSafeSaveRequest,
+) -> Result<BridgeSaveState, BridgeSaveError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        run_save_state(request.epoch, || {
+            super::local::query_save_state_typed(&request)
+        })
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = request;
+        Err(BridgeSaveError::UnsupportedFormat)
+    }
+}
+/// Stage a pure master password only after a mandatory high-risk protection
+/// point. The caller saves precisely the returned candidate revision.
+pub fn change_master_password(
+    request: BridgeSafeSaveRequest,
+    expected_revision: u64,
+    new_password: String,
+    policy: BridgeSafeSavePolicy,
+) -> Result<BridgeSaveState, BridgeSaveError> {
+    let new_password = zeroize::Zeroizing::new(new_password);
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        run_save_state(request.epoch, || {
+            super::local::change_master_password_typed(
+                &request,
+                expected_revision,
+                new_password.as_str(),
+                &policy,
+            )
+        })
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (request, expected_revision, new_password, policy);
+        Err(BridgeSaveError::UnsupportedFormat)
+    }
+}
+
 /// Normal safe save, including Rust-owned daily backup admission. High-risk
 /// mutations keep their separate mandatory snapshot transaction.
 pub fn safe_save(

@@ -9,9 +9,9 @@ mod credentials;
 #[path = "platform_save_port.rs"]
 mod platform_save_port;
 pub(super) use platform_save_port::{
-    empty_recycle_bin_typed, execute_structural_history_typed, mutate_entries_typed,
-    mutate_entry_content_typed, mutate_group_typed, mutate_metadata_typed,
-    query_structural_history_typed, safe_save_typed,
+    change_master_password_typed, empty_recycle_bin_typed, execute_structural_history_typed,
+    mutate_entries_typed, mutate_entry_content_typed, mutate_group_typed, mutate_metadata_typed,
+    query_save_state_typed, query_structural_history_typed, safe_save_typed,
 };
 mod save_as;
 

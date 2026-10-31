@@ -5,6 +5,13 @@
 
 
 
+## 2026-10-31：主密码修改迁移至类型化 Rust 接口（候选，未交付）
+
+- Flutter 调用类型化状态查询、主密码候选与精确 revision 保存；Rust 同锁校验并强制操作前保护点。删除 CoreBridge 旧 changeCredentials 业务分支及其专用备份编排，保留内部兼容性 harness 的薄 ABI。
+- Native 67 项、Flutter 595 项与 analyze、默认/all-features 严格 Clippy、Swift parse、归档资格通过；四种旧凭据迁移共 8 份独立原始/重存比较及既有 AES-AES 16 种转换/48 份快照通过。首次独立验证因中文 HMAC 错误分类失败，限定认证拒绝识别后复验通过，失败日志保留。
+- Release29 候选已构建，隔离合成库实际打开修改表单并完成 typed 状态查询；新凭据由用户输入提交的实机验收仍待确认，正式安装保持 Release28。另发现旧结构撤销的保存回执在主密码接受后须清理，修复与回归另记；不据候选关闭 A-05/F-03。
+- 证据：evidence/typed-master-password-2026-10-31/。固定 **28/37 完成、9/37 未完成**。
+
 ## 2026-10-31：正式应用更新Release28
 
 - 来源d4f0e4d的最终候选通过签名、Native归档资格与开发fixture标记扫描；核对正式27和隔离28均正常退出后覆盖~/Applications/Keeplune.app，主程序/Framework hash与实机候选一致。

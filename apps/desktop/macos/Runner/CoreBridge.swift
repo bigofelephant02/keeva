@@ -193,44 +193,6 @@ class CoreBridge {
         return sourceID.prefix(8).map { String(format: "%02x", $0) }.joined()
     }
 
-    /// Mandatory protection for the remaining legacy high-risk mutation routes.
-    /// Normal saves and daily backup admission run through typed Rust safe_save.
-    private func createHighRiskSnapshot(bytes: Data) throws {
-        guard let vault = backupVaultID() else { throw BackupFailure.failed }
-        let vaultBytes = Array(vault.utf8)
-        let limit = UInt32(preferences.backupLimit)
-        let now = UInt64(Date().timeIntervalSince1970)
-        var name = [UInt8](repeating: 0, count: 256)
-        var length = 0
-        do {
-            let status = try NativeBackupDirectory.withSelectedDirectory { access, capability in
-                try access.withDirectory(capability) { lease in
-                    try withLocalDirectoryScope(lease) { scope in
-                        vaultBytes.withUnsafeBufferPointer { identity in
-                            bytes.withUnsafeBytes { payload in
-                                kl_backup_scope_create(scope, identity.baseAddress, identity.count,
-                                    limit, now, 1,
-                                    payload.bindMemory(to: UInt8.self).baseAddress, payload.count,
-                                    &name, name.count, &length)
-                            }
-                        }
-                    }
-                }
-            }
-            guard status == KL_OK, length > 0, length <= name.count else { throw BackupFailure.failed }
-        } catch {
-            // A backup-only publication can be uncertain without any original
-            // vault mutation. Preserve the existing protection-failure result.
-            throw BackupFailure.failed
-        }
-    }
-
-    private func createHighRiskBackup() throws {
-        guard let access, let readCapability else { throw BackupFailure.failed }
-        let current = try access.read(readCapability).bytes
-        try createHighRiskSnapshot(bytes: current)
-    }
-
     private func backupVerifyJSON(name: String, password: String) throws -> String {
         guard let vault = backupVaultID() else { throw BackupFailure.failed }
         let vaultBytes = Array(vault.utf8)
@@ -1529,30 +1491,6 @@ class CoreBridge {
                 }
             } else {
                 result(FlutterError(code: "invalid", message: "不支持的生成模式", details: nil))
-            }
-        case "changeCredentials":
-            // Product wire scope is master-password-only in V1. The internal
-            // Native credential API retains its independent four-mode contract.
-            let allowedKeys: Set<String> = ["handle", "epoch", "revision", "password"]
-            guard Set(args.keys).isSubset(of: allowedKeys) else {
-                result(FlutterError(code: "unsupported_credentials", message: "当前版本仅支持使用主密码，不支持密钥文件或复合凭据", details: nil)); return
-            }
-            guard let newPassword = args["password"] as? String, !newPassword.isEmpty else {
-                result(FlutterError(code: "master_password_required", message: "请输入有效的新主密码", details: nil)); return
-            }
-            guard let local, let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
-                  local.acceptsSession(handle: handle, epoch: epoch), attachmentSessionIsCurrent(handle, epoch),
-                  let revision = args["revision"] as? UInt64 else {
-                result(FlutterError(code: "stale", message: "密码库已改变，请重新打开主密码设置", details: nil)); return
-            }
-            work(result) {
-                var password = Data(newPassword.utf8)
-                defer { password.resetBytes(in: 0..<password.count) }
-                // kl_local_change_credentials enforces the existing
-                // vault_kdbx::MAX_PASSWORD_BYTES limit, without a second policy.
-                try self.createHighRiskBackup()
-                try local.changeCredentials(password: password, keyfile: nil, revision: revision)
-                return self.editingState(try local.state())
             }
         case "stageAttachment": stageAttachment(result)
         case "discardStagedAttachment":

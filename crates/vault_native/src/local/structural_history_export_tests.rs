@@ -227,13 +227,22 @@ unsafe extern "C" fn scopes(
         _ => result,
     }
 }
-struct Fixture {
+pub(super) struct Fixture {
     root: tempfile::TempDir,
     provider: Arc<Provider>,
     request: BridgeSafeSaveRequest,
 }
 impl Fixture {
     fn new(bytes: &[u8]) -> Self {
+        Self::new_with_credentials(
+            bytes,
+            UnlockCredentials {
+                password: Some(PASSWORD),
+                keyfile: None,
+            },
+        )
+    }
+    pub(super) fn new_with_credentials(bytes: &[u8], credentials: UnlockCredentials<'_>) -> Self {
         let root = tempfile::tempdir().unwrap();
         for name in ["vault", "recovery", "backup"] {
             fs::create_dir(root.path().join(name)).unwrap();
@@ -251,7 +260,7 @@ impl Fixture {
         let host_handle = hosts().create().unwrap();
         let host = host(host_handle).unwrap();
         let token = host
-            .unlock(&vault_kdbx::EditableKdbxCodec, bytes, PASSWORD)
+            .unlock_with_credentials(&vault_kdbx::EditableKdbxCodec, bytes, credentials)
             .unwrap();
         let (fd, fence) = unsafe { scope(lease(&provider.vault)) }.unwrap();
         let file = AuthorizedFileState::new(fd, "synthetic.kdbx", &fence).unwrap();
@@ -311,7 +320,7 @@ impl Fixture {
             },
         }
     }
-    fn request(&self) -> BridgeSafeSaveRequest {
+    pub(super) fn request(&self) -> BridgeSafeSaveRequest {
         BridgeSafeSaveRequest {
             host_handle: self.request.host_handle,
             writer: self.request.writer,
@@ -345,8 +354,50 @@ impl Fixture {
         assert_eq!(accepted.revision, state.revision + 1);
         accepted.revision
     }
-    fn bytes(&self) -> Vec<u8> {
+    pub(super) fn bytes(&self) -> Vec<u8> {
         fs::read(self.root.path().join("vault/synthetic.kdbx")).unwrap()
+    }
+    pub(super) fn owner(&self) -> Arc<Context> {
+        context(self.request.host_handle, self.request.writer).unwrap()
+    }
+    pub(super) fn deny_backup(&self, denied: bool) {
+        self.provider.deny_backup.store(denied, Ordering::SeqCst);
+    }
+    pub(super) fn set_fault(&self, fault: u32) {
+        self.provider.fault.store(fault, Ordering::SeqCst);
+    }
+    pub(super) fn reset_mask(&self) {
+        self.provider.requested_mask.store(0, Ordering::SeqCst);
+    }
+    pub(super) fn requested_mask(&self) -> u32 {
+        self.provider.requested_mask.load(Ordering::SeqCst)
+    }
+    pub(super) fn replace_original(&self, bytes: &[u8]) {
+        fs::write(self.root.path().join("vault/synthetic.kdbx"), bytes).unwrap();
+    }
+    pub(super) fn recovery_blob(
+        &self,
+    ) -> Result<vault_application::save::RecoveryBlob, StorageError> {
+        let c = self.owner();
+        let (fd, fence) = unsafe { scope(lease(&self.provider.recovery)) }.unwrap();
+        c.recovery.bind(fd, &fence)?.read()
+    }
+    pub(super) fn original_snapshot(&self) -> vault_application::storage::EncryptedSnapshot {
+        let c = self.owner();
+        let (fd, fence) = unsafe { scope(lease(&self.provider.vault)) }.unwrap();
+        c.file
+            .bind(fd, &fence)
+            .unwrap()
+            .read_snapshot(&c.name)
+            .unwrap()
+    }
+    pub(super) fn backup_ciphers(&self) -> Vec<Vec<u8>> {
+        fs::read_dir(self.root.path().join("backup"))
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| p.extension().is_some_and(|e| e == "kdbx"))
+            .map(|p| fs::read(p).unwrap())
+            .collect()
     }
     fn created_entry_order(&self, before: &BTreeSet<String>) -> Vec<String> {
         // Only fresh UUID mapping is exported; no actual field/model contents

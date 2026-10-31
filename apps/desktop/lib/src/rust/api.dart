@@ -12,6 +12,25 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 /// Normal safe save, including Rust-owned daily backup admission. High-risk
 /// mutations keep their separate mandatory snapshot transaction.
+/// Current save metadata from the exact existing writer; performs no FD IO.
+Future<BridgeSaveState> querySaveState({
+  required BridgeSafeSaveRequest request,
+}) => RustLib.instance.api.crateApiQuerySaveState(request: request);
+
+/// Stage a pure master password only after a mandatory high-risk protection
+/// point. The caller saves precisely the returned candidate revision.
+Future<BridgeSaveState> changeMasterPassword({
+  required BridgeSafeSaveRequest request,
+  required BigInt expectedRevision,
+  required String newPassword,
+  required BridgeSafeSavePolicy policy,
+}) => RustLib.instance.api.crateApiChangeMasterPassword(
+  request: request,
+  expectedRevision: expectedRevision,
+  newPassword: newPassword,
+  policy: policy,
+);
+
 Future<BridgeSaveState> safeSave({
   required BridgeSafeSaveRequest request,
   required BridgeSafeSavePolicy policy,
