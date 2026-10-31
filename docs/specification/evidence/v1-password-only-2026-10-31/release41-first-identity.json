@@ -1,0 +1,31 @@
+{
+  "build": "41",
+  "main_sha256": "ab0ae46276ba054bbc4041b3c3bd83a5cc4e0d1da7662ea81c2fdff6850ce980",
+  "framework_sha256": "1cd0429d5544f6eeb939fed51271d7ee128010e5acfecc57f7c34a7a8a83e8cf",
+  "helper_main_sha256": "9ce24df4ed368a53578dc1b486e165c49f26873caab600fb5b528de29ecaecd0",
+  "native_archive_unchanged_from_qualified40": true,
+  "native_archive_sha256": "7c80ef4e3aab73c05e76cfa90e74206180decc91b9e5d9d6e348673b76fd4185",
+  "candidate_sources_sha256": {
+    "apps/desktop/lib/main.dart": "3ec938adaf270ca1169a47a3ef343cd873f2a4ff849447b6fc43f7440ecc7c8f",
+    "apps/desktop/lib/help_dialog.dart": "978f735580edb6103e456b1b6235e33c7a627a571ecf53c525204fe88b7b39e6",
+    "apps/desktop/lib/recovery_picker.dart": "6c0110ce04bf027d2c82b3883bf53fd3e90baf7d3839843889d60e05a098fb5d",
+    "apps/desktop/macos/Runner/CoreBridge.swift": "fafb100bf279a918e7701493dca410b9429ded44ccbaa07a9f29a5e642d27909",
+    "apps/desktop/pubspec.yaml": "01f78f9fcd48fb30acaa58c36560390e9e9093aeef22ccc854d0e390c969b59d"
+  },
+  "archive": {
+    "product": "Keeplune",
+    "version": "0.1.0",
+    "build": "41",
+    "bundle_identifier": "dev.keeplune.desktop",
+    "archive": "target/release-artifacts/Keeplune-0.1.0-41.zip",
+    "archive_bytes": 15380464,
+    "sha256": "3dc5586be4526607cc000911d88b908df158af77c685b8ed2950ae036ef87492",
+    "signature_verified": true,
+    "signing": "ad-hoc",
+    "sandbox": true,
+    "created_utc": "2026-10-31T14:57:57Z"
+  },
+  "gui_verified": false,
+  "installed": false,
+  "superseded_for_creation_form_spacing": true
+}

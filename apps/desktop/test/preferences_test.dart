@@ -56,8 +56,6 @@ class PreferencesBackend {
         return vaultName == null
             ? null
             : {'name': vaultName, 'selection': vaultCore.expectedSource};
-      case 'selectKeyfile':
-        return '${List.filled(30, '合成').join()}.keyx';
       case 'backupVerify':
         if (pendingVerification != null) return pendingVerification!.future;
         return jsonEncode({'name': 'Synthetic backup', 'total': 2});
@@ -224,9 +222,9 @@ void main() {
       await setup(tester, backend, size: const Size(900, 640));
       await tester.tap(find.byKey(const Key('open')));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('选择密钥文件'));
-      await tester.tap(find.text('选择密钥文件'));
-      await tester.pumpAndSettle();
+      expect(find.text('选择密钥文件'), findsNothing);
+      expect(find.text('同时使用主密码'), findsNothing);
+      expect(find.byKey(const Key('password')), findsOneWidget);
       await tester.ensureVisible(find.byKey(const Key('unlock')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('unlock')), findsOneWidget);

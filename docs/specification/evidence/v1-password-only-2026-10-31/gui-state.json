@@ -1,0 +1,16 @@
+{
+  "build": "41",
+  "synthetic_only": true,
+  "final_master_password_unlock_passed": true,
+  "creation_form_password_and_confirmation_only": true,
+  "keyfile_picker_absent": true,
+  "creation_form_spacing_visually_verified": true,
+  "new_credentials_entered_or_submitted": false,
+  "empty_creation_cancelled": true,
+  "lock_passed": true,
+  "ciphertext_unchanged": true,
+  "helper_normal_quit_and_retired": true,
+  "first_candidate_spacing_corrected": true,
+  "full_voiceover_or_creation_AX_chain": "NOT ACCEPTED: native inputs exposed, Flutter modal buttons not complete in AX observation",
+  "real_user_vault_accessed": false
+}

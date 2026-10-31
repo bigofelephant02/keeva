@@ -1,0 +1,23 @@
+Legacy environment variables detected:
+  FVM_HOME → Consider using FVM_CACHE_PATH
+
+Resolving dependencies...
+Downloading packages...
+  material_color_utilities 0.13.0 (0.13.1 available)
+  test_api 0.7.12 (0.7.15 available)
+  vector_math 2.4.3 (2.4.4 available)
+  web 1.1.1 (1.1.2 available)
+Got dependencies!
+4 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+00:00 +0: loading /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart
+00:00 +0: new entry saves tags in the creation mutation
+00:01 +1: new template permits removing every standard field before creation
+00:02 +2: failed creation preserves input for retry and cancellation makes no edit
+00:02 +3: lock clears every new entry controller and rejects late creation
+00:03 +4: new vault confirms credentials, switches source and unlocks without persisting password
+00:03 +5: mismatched new master passwords do not create a file
+00:03 +6: uncertain creation offers an explicit check instead of retrying file creation
+00:03 +7: V1 creation requires its existing password confirmation and emits no alternate credential parameters
+00:04 +8: lock clears creation credentials and a late completion cannot reopen the vault
+00:04 +9: All tests passed!

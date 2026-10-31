@@ -266,7 +266,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       lockedVaultName,
       vaultName,
       error,
-      keyfile,
       selected,
       sourceSelection,
       sourceNotice;
@@ -421,7 +420,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   String? get workspaceError => draftForm.error;
   set workspaceError(String? value) =>
       draftFormController.update(error: () => value);
-  bool busy = false, syncing = false, usePassword = true, loadingDetail = false;
+  bool busy = false, syncing = false, loadingDetail = false;
   int offset = 0, total = 0, searchRequest = 0, selectionRequest = 0;
   WindowSessionController get sessionController =>
       ref.read(windowSessionProvider.notifier);
@@ -1466,8 +1465,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     clearSelection();
     password.clear();
     filter.clear();
-    keyfile = null;
-    usePassword = true;
   }
 
   Future<void> synchronize() async {
@@ -2124,19 +2121,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
-  Future<void> chooseKeyfile() async {
-    final started = operation;
-    try {
-      final value = await coreChannel.invokeMethod<String>('selectKeyfile');
-      if (mounted && started == operation && value != null)
-        setState(() {
-          keyfile = value;
-        });
-    } on PlatformException catch (e) {
-      if (mounted && started == operation) setState(() => failure(e));
-    }
-  }
-
   Future<void> unlock() async {
     if (busy || editing) return;
     try {
@@ -2193,10 +2177,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             title: const Text('发现未保存的修改'),
             content: Text(
               recovery == 4
-                  ? '这份修改可以恢复到新密码库。请使用最后一次设置的主密码和密钥文件验证。原文件不会被打开或替换。'
+                  ? '这份修改可以恢复到新密码库。请使用最后一次设置的主密码验证。原文件不会被打开或替换。'
                   : recovery == 3
-                  ? '原文件已改变。可以使用最后一次设置的主密码和密钥文件验证保留的修改，再另存为新密码库；也可以放弃修改并打开当前文件。'
-                  : '上次修改已安全保留。恢复时请使用最后一次设置的主密码和密钥文件。是否恢复后继续？',
+                  ? '原文件已改变。可以使用最后一次设置的主密码验证保留的修改，再另存为新密码库；也可以放弃修改并打开当前文件。'
+                  : '上次修改已安全保留。恢复时请使用最后一次设置的主密码。是否恢复后继续？',
             ),
             actions: [
               TextButton(
@@ -2274,7 +2258,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         final prepared = await coreChannel.invokeMethod<bool>(
           'prepareRecoveryCopy',
           {
-            if (usePassword) 'password': secret,
+            'password': secret,
             'selection': sourceSelection,
             'ticket': copyTicket,
           },
@@ -2288,11 +2272,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       }
       final result = await coreChannel.invokeMapMethod<String, dynamic>(
         'unlock',
-        {
-          if (usePassword) 'password': secret,
-          'restore': restore,
-          'selection': sourceSelection,
-        },
+        {'password': secret, 'restore': restore, 'selection': sourceSelection},
       );
       if (!mounted || started != operation || result == null) return;
       if (BridgeUnlockState.parse(result) == null) {
@@ -3750,7 +3730,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     final currentDisplayName = vaultName?.isNotEmpty == true
         ? vaultName
         : lockedVaultName;
-    final keepKeyfile = keyfile, keepUsePassword = usePassword;
     dismissEditor();
     sessionController.advance();
     setState(() {
@@ -3758,8 +3737,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       name = currentName;
       lockedVaultName = currentDisplayName;
       sourceSelection = selection;
-      keyfile = keepKeyfile;
-      usePassword = keepUsePassword;
       busy = false;
       error = null;
     });
@@ -5054,8 +5031,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     structureControllers = controllers;
     creatingVault = true;
     editing = true;
-    bool saving = false, withPassword = true, hidden = true, needsCheck = false;
-    String? chosenKeyfile, dialogError;
+    bool saving = false, hidden = true, needsCheck = false;
+    String? dialogError;
     Map<String, dynamic>? created;
     final route = DialogRoute<Map<String, dynamic>>(
       context: context,
@@ -5073,13 +5050,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 update(() => dialogError = '名称过长，请缩短后重试');
                 return;
               }
-              if (!withPassword && chosenKeyfile == null) {
-                update(() => dialogError = '请设置主密码或选择密钥文件');
-                return;
-              }
-              if (withPassword &&
-                  (secret.text != confirmation.text ||
-                      (secret.text.isEmpty && chosenKeyfile == null))) {
+              if (secret.text != confirmation.text || secret.text.isEmpty) {
                 update(
                   () => dialogError = secret.text.isEmpty
                       ? '请输入主密码'
@@ -5099,8 +5070,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                       {
                         'selection': sourceSelection,
                         'name': title.text,
-                        if (withPassword) 'password': entered,
-                        'useKeyfile': chosenKeyfile != null,
+                        'password': entered,
                       },
                     );
                 if (!mounted || started != operation || !dialog.mounted) return;
@@ -5111,11 +5081,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 for (final controller in controllers) {
                   controller.clear();
                 }
-                Navigator.pop(dialog, {
-                  ...result,
-                  'entered': entered,
-                  'withPassword': withPassword,
-                });
+                Navigator.pop(dialog, {...result, 'entered': entered});
               } on PlatformException catch (e) {
                 if (mounted && started == operation && dialog.mounted)
                   update(() {
@@ -5136,11 +5102,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        defaultTargetPlatform == TargetPlatform.macOS
-                            ? '设置主密码，再选择保存位置。主密码无法通过 Keeplune 找回，请妥善保管。'
-                            : '设置解锁方式，再选择保存位置。请妥善保管主密码和密钥文件。',
-                      ),
+                      Text('设置主密码，再选择保存位置。主密码无法通过 Keeplune 找回，请妥善保管。'),
                       const SizedBox(height: 20),
                       Semantics(
                         label: '密码库名称',
@@ -5163,135 +5125,68 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                           ),
                         ),
                       ),
-                      if (defaultTargetPlatform != TargetPlatform.macOS)
-                        CheckboxListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('使用主密码'),
-                          value: withPassword,
-                          onChanged: saving
-                              ? null
-                              : (value) => update(() {
-                                  withPassword = value!;
-                                  secret.clear();
-                                  confirmation.clear();
-                                }),
-                        ),
-                      if (withPassword) ...[
-                        Semantics(
-                          label: '主密码',
-                          child: protectedTextField(
-                            TextField(
-                              autofillHints: null,
-                              enableIMEPersonalizedLearning: false,
-                              enableSuggestions: false,
-                              autocorrect: false,
-                              smartDashesType: SmartDashesType.disabled,
-                              smartQuotesType: SmartQuotesType.disabled,
-                              spellCheckConfiguration:
-                                  const SpellCheckConfiguration.disabled(),
-                              key: const Key('vault-password'),
-                              controller: secret,
-                              enabled: !saving,
-                              obscureText: hidden,
-                              decoration: InputDecoration(
-                                label: ExcludeSemantics(child: Text('主密码')),
-                                border: const OutlineInputBorder(),
-                                suffixIcon: const SizedBox(width: 48),
-                              ),
+                      const SizedBox(height: 12),
+                      Semantics(
+                        label: '主密码',
+                        child: protectedTextField(
+                          TextField(
+                            autofillHints: null,
+                            enableIMEPersonalizedLearning: false,
+                            enableSuggestions: false,
+                            autocorrect: false,
+                            smartDashesType: SmartDashesType.disabled,
+                            smartQuotesType: SmartQuotesType.disabled,
+                            spellCheckConfiguration:
+                                const SpellCheckConfiguration.disabled(),
+                            key: const Key('vault-password'),
+                            controller: secret,
+                            enabled: !saving,
+                            obscureText: hidden,
+                            decoration: InputDecoration(
+                              label: ExcludeSemantics(child: Text('主密码')),
+                              border: const OutlineInputBorder(),
+                              suffixIcon: const SizedBox(width: 48),
                             ),
-                            visibilityControl: IconButton(
-                              tooltip: hidden ? '显示密码' : '隐藏密码',
-                              onPressed: saving
-                                  ? null
-                                  : () => update(() => hidden = !hidden),
-                              icon: Icon(
-                                hidden
-                                    ? Icons.visibility_outlined
-                                    : Icons.visibility_off_outlined,
-                                semanticLabel: hidden ? '显示密码' : '隐藏密码',
-                              ),
+                          ),
+                          visibilityControl: IconButton(
+                            tooltip: hidden ? '显示密码' : '隐藏密码',
+                            onPressed: saving
+                                ? null
+                                : () => update(() => hidden = !hidden),
+                            icon: Icon(
+                              hidden
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
+                              semanticLabel: hidden ? '显示密码' : '隐藏密码',
                             ),
                           ),
                         ),
-                        const SizedBox(height: 14),
-                        Semantics(
-                          label: '确认主密码',
-                          child: protectedTextField(
-                            TextField(
-                              autofillHints: null,
-                              enableIMEPersonalizedLearning: false,
-                              enableSuggestions: false,
-                              autocorrect: false,
-                              smartDashesType: SmartDashesType.disabled,
-                              smartQuotesType: SmartQuotesType.disabled,
-                              spellCheckConfiguration:
-                                  const SpellCheckConfiguration.disabled(),
-                              key: const Key('vault-confirmation'),
-                              controller: confirmation,
-                              enabled: !saving,
-                              obscureText: true,
-                              decoration: const InputDecoration(
-                                label: ExcludeSemantics(child: Text('确认主密码')),
-                                border: OutlineInputBorder(),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
+                      ),
                       const SizedBox(height: 14),
-                      if (defaultTargetPlatform != TargetPlatform.macOS)
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                chosenKeyfile ?? '未选择密钥文件',
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                      Semantics(
+                        label: '确认主密码',
+                        child: protectedTextField(
+                          TextField(
+                            autofillHints: null,
+                            enableIMEPersonalizedLearning: false,
+                            enableSuggestions: false,
+                            autocorrect: false,
+                            smartDashesType: SmartDashesType.disabled,
+                            smartQuotesType: SmartQuotesType.disabled,
+                            spellCheckConfiguration:
+                                const SpellCheckConfiguration.disabled(),
+                            key: const Key('vault-confirmation'),
+                            controller: confirmation,
+                            enabled: !saving,
+                            obscureText: true,
+                            decoration: const InputDecoration(
+                              label: ExcludeSemantics(child: Text('确认主密码')),
+                              border: OutlineInputBorder(),
                             ),
-                            TextButton(
-                              onPressed: saving
-                                  ? null
-                                  : () async {
-                                      try {
-                                        final name = await coreChannel
-                                            .invokeMethod<String>(
-                                              'selectCreationKeyfile',
-                                            );
-                                        if (mounted &&
-                                            started == operation &&
-                                            dialog.mounted &&
-                                            name != null)
-                                          update(() => chosenKeyfile = name);
-                                      } on PlatformException catch (e) {
-                                        if (mounted &&
-                                            started == operation &&
-                                            dialog.mounted)
-                                          update(() => dialogError = e.message);
-                                      }
-                                    },
-                              child: const Text('选择密钥文件'),
-                            ),
-                            if (chosenKeyfile != null)
-                              IconButton(
-                                tooltip: '移除密钥文件',
-                                onPressed: saving
-                                    ? null
-                                    : () async {
-                                        await coreChannel.invokeMethod<void>(
-                                          'clearCreationKeyfile',
-                                        );
-                                        if (mounted &&
-                                            started == operation &&
-                                            dialog.mounted)
-                                          update(() => chosenKeyfile = null);
-                                      },
-                                icon: const Icon(
-                                  Icons.close,
-                                  semanticLabel: '移除密钥文件',
-                                ),
-                              ),
-                          ],
+                          ),
                         ),
+                      ),
+                      const SizedBox(height: 14),
                       if (dialogError != null)
                         Padding(
                           padding: const EdgeInsets.only(top: 12),
@@ -5364,10 +5259,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       clearView();
       name = created!['name'] as String;
       sourceSelection = created['selection'] as String;
-      keyfile = (created['keyfile'] as String?)?.isNotEmpty == true
-          ? created['keyfile'] as String
-          : null;
-      usePassword = created['withPassword'] as bool;
       error = null;
     });
     await unlockWithRecovery(suppliedSecret: created['entered'] as String);
@@ -8788,95 +8679,37 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                       const SizedBox(height: 20),
-                                      if (usePassword)
-                                        Semantics(
-                                          label: '主密码',
-                                          child: protectedTextField(
-                                            TextField(
-                                              autofillHints: null,
-                                              enableIMEPersonalizedLearning:
-                                                  false,
-                                              enableSuggestions: false,
-                                              autocorrect: false,
-                                              smartDashesType:
-                                                  SmartDashesType.disabled,
-                                              smartQuotesType:
-                                                  SmartQuotesType.disabled,
-                                              spellCheckConfiguration:
-                                                  const SpellCheckConfiguration.disabled(),
-                                              key: const Key('password'),
-                                              autofocus: true,
-                                              controller: password,
-                                              obscureText: true,
-                                              onSubmitted: (_) {
-                                                if (!busy) unlock();
-                                              },
-                                              decoration: const InputDecoration(
-                                                label: ExcludeSemantics(
-                                                  child: Text('主密码'),
-                                                ),
-                                                border: OutlineInputBorder(),
+                                      Semantics(
+                                        label: '主密码',
+                                        child: protectedTextField(
+                                          TextField(
+                                            autofillHints: null,
+                                            enableIMEPersonalizedLearning:
+                                                false,
+                                            enableSuggestions: false,
+                                            autocorrect: false,
+                                            smartDashesType:
+                                                SmartDashesType.disabled,
+                                            smartQuotesType:
+                                                SmartQuotesType.disabled,
+                                            spellCheckConfiguration:
+                                                const SpellCheckConfiguration.disabled(),
+                                            key: const Key('password'),
+                                            autofocus: true,
+                                            controller: password,
+                                            obscureText: true,
+                                            onSubmitted: (_) {
+                                              if (!busy) unlock();
+                                            },
+                                            decoration: const InputDecoration(
+                                              label: ExcludeSemantics(
+                                                child: Text('主密码'),
                                               ),
+                                              border: OutlineInputBorder(),
                                             ),
                                           ),
                                         ),
-                                      if (defaultTargetPlatform !=
-                                          TargetPlatform.macOS) ...[
-                                        const SizedBox(height: 8),
-                                        Row(
-                                          children: [
-                                            Expanded(
-                                              child: TextButton.icon(
-                                                onPressed: busy
-                                                    ? null
-                                                    : chooseKeyfile,
-                                                icon: const Icon(
-                                                  Icons.description_outlined,
-                                                ),
-                                                label: Text(
-                                                  keyfile ?? '选择密钥文件',
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                ),
-                                              ),
-                                            ),
-                                            if (keyfile != null)
-                                              IconButton(
-                                                tooltip: '移除密钥文件',
-                                                onPressed: busy
-                                                    ? null
-                                                    : () async {
-                                                        await coreChannel
-                                                            .invokeMethod<void>(
-                                                              'clearKeyfile',
-                                                            );
-                                                        if (mounted)
-                                                          setState(() {
-                                                            keyfile = null;
-                                                            usePassword = true;
-                                                          });
-                                                      },
-                                                icon: const Icon(
-                                                  Icons.close,
-                                                  semanticLabel: '移除密钥文件',
-                                                ),
-                                              ),
-                                          ],
-                                        ),
-                                        if (keyfile != null)
-                                          CheckboxListTile(
-                                            contentPadding: EdgeInsets.zero,
-                                            title: const Text('同时使用主密码'),
-                                            value: usePassword,
-                                            onChanged: busy
-                                                ? null
-                                                : (value) => setState(() {
-                                                    usePassword = value ?? true;
-                                                    password.clear();
-                                                  }),
-                                          ),
-                                      ],
+                                      ),
                                       const SizedBox(height: 16),
                                       SizedBox(
                                         width: double.infinity,

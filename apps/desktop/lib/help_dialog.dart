@@ -14,9 +14,7 @@ class HelpDialog extends StatelessWidget {
           children: [
             Text('开始使用', style: TextStyle(fontWeight: FontWeight.bold)),
             SizedBox(height: 8),
-            Text(
-              '新建密码库，或打开已有的 KDBX 4.1 文件。使用主密码、密钥文件或两者组合解锁。请妥善备份密码库，并保留对应的密码和密钥文件。',
-            ),
+            Text('新建密码库，或打开已有的 KDBX 4.1 文件。使用主密码解锁。请妥善备份密码库，并保管好主密码。'),
             SizedBox(height: 20),
             Text('管理与使用', style: TextStyle(fontWeight: FontWeight.bold)),
             SizedBox(height: 8),

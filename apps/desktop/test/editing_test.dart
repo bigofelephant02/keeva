@@ -343,8 +343,6 @@ class SyntheticCore {
       case 'lockedRecovery':
         expectSync(args['selection'], expectedSource);
         return recoveryDisposition;
-      case 'selectCreationKeyfile':
-        return 'synthetic.keyx';
       case 'createVault':
         creates++;
         creationArguments = args;
@@ -362,11 +360,7 @@ class SyntheticCore {
               ),
               (_) {},
             );
-        return {
-          'name': 'created.kdbx',
-          'selection': expectedSource,
-          'keyfile': args['useKeyfile'] == true ? 'synthetic.keyx' : '',
-        };
+        return {'name': 'created.kdbx', 'selection': expectedSource};
       case 'recoverCreation':
         creationChecks++;
         expectedSource = 'created-source';
@@ -5348,21 +5342,41 @@ void main() {
     },
   );
   testWidgets(
-    'keyfile-only creation and unlock omit password instead of sending empty password',
+    'V1 creation requires its existing password confirmation and emits no alternate credential parameters',
     (tester) async {
       final core = SyntheticCore();
       await prepare(tester, core);
       await tester.tap(find.byKey(const Key('new-vault')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('选择密钥文件'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('使用主密码'));
-      await tester.pumpAndSettle();
+      expect(find.text('选择密钥文件'), findsNothing);
+      expect(find.text('使用主密码'), findsNothing);
+      expect(find.byKey(const Key('vault-password')), findsOneWidget);
+      expect(find.byKey(const Key('vault-confirmation')), findsOneWidget);
       await tester.tap(find.byKey(const Key('create-vault')));
       await tester.pumpAndSettle();
-      expect(core.creationArguments!.containsKey('password'), isFalse);
-      expect(core.creationArguments!['useKeyfile'], isTrue);
-      expect(core.unlockArguments!.containsKey('password'), isFalse);
+      expect(core.creates, 0);
+      expect(find.text('请输入主密码'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const Key('vault-password')),
+        'synthetic-create-only',
+      );
+      await tester.enterText(
+        find.byKey(const Key('vault-confirmation')),
+        'synthetic-create-only',
+      );
+      await tester.tap(find.byKey(const Key('create-vault')));
+      await tester.pumpAndSettle();
+      expect(core.creationArguments!['password'], 'synthetic-create-only');
+      expect(core.unlockArguments!['password'], 'synthetic-create-only');
+      for (final key in [
+        'useKeyfile',
+        'withPassword',
+        'credentialMode',
+        'keyfile',
+      ]) {
+        expect(core.creationArguments!.containsKey(key), false);
+        expect(core.unlockArguments!.containsKey(key), false);
+      }
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );

@@ -53,3 +53,5 @@
 - 2026-10-31 A-05ag：openURL额外要求Inspector所见expectedRevision，后台权威读取后exact比较，主线程原有revision/session/epoch/generation末端门禁保留，拒绝打开未展示的新版本地址。只修版本一致性；Native fieldJSON与URL规则仍待完整Rust typed授权迁移，不能将本项视为openURL迁移完成。见website-observed-revision.md。
 
 - 2026-10-31 A-05ah：网址权威读取迁typed prepareEntryWebsite，一次性身份票据由Rust管理，CABI11 scoped consume直接交OS adapter；Swift fieldJSON/旧openURL与版本业务判断删除。候选40真实允许/拒绝/锁定和cipher不变通过，完整Foundation66/Flutter757+最终17通过；是否安装见current-application-installation.json。前文openURL待迁为历史状态，剩余六组见swift-boundary-audit.md，父A-05仍开放。
+
+- 2026-10-31 A-05ai：V1产品KeyFile/组合流程真实删除（Flutter状态/参数/入口与Swift密钥授权状态/四picker分支），旧CoreBridge snapshot/plural附件清理通道删除；typed附件清理/设置snapshot仍有用保留。内部4凭据ABI无变化，758+最终9/analyze及隔离41有限GUI通过；六组必需业务还待迁移，不关闭A-05。

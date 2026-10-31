@@ -105,6 +105,8 @@
 
 - [x] **A-05ah** 网址权威读取迁typed Rust一次性凭据，删除Swift fieldJSON/WebsitePayload/旧openURL及版本业务判断；保留OS网址安全检查和最后generation/session/revision门禁。ABI11同步header/Swift/Rust harness，Rust6/Native90、Clippy、Foundation66、Flutter757+最终17/analyze与隔离40真实允许/拒绝/lock/cipher不变通过。候选40未安装，后续用户要求清理V1无用入口；见typed-website-contract.md。父A-05剩余六组明确于swift-boundary-audit.md，不新增顶层数。
 
+- [x] **A-05ai** 按V1及用户要求实删产品KeyFile/组合路径：Flutter状态/控件/参数/帮助和Swift两类密钥授权状态、四picker/clear分支全部删除；另删无调用CoreBridge snapshot/plural附件清理旧通道。内部4凭据ABI与设置snapshot/typed草稿清理保留。全套758/analyze、最终间距9项与隔离41解锁/创建空表单取消/lock/cipher不变通过，完整AX/VO另验。CoreBridge净删56行，不称六组业务迁完；见v1-password-only-cleanup.md。
+
 ### B — macOS 原生窗口与 Flutter Shell
 
 - [x] **B-01** 原生标题栏、菜单、Toolbar 与认证库名切片。证据：`progress.md` 阶段 B 记录；完整 WIN-01 仍待验收。

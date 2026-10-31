@@ -76,7 +76,7 @@ class _RecoveryPickerState extends State<RecoveryPicker> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('选择保留的修改，使用最后一次设置的主密码和密钥文件验证，再保存为新密码库。无需打开原文件。'),
+          const Text('选择保留的修改，使用最后一次设置的主密码验证，再保存为新密码库。无需打开原文件。'),
           const SizedBox(height: 16),
           Expanded(
             child: loading

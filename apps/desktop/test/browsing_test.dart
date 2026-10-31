@@ -251,26 +251,32 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
-  testWidgets(
-    'keyfile only unlock omits password instead of sending empty password',
-    (tester) async {
-      Map? credentials;
-      await prepare(tester, (method, args) async {
-        if (method == 'selectKeyfile') return 'synthetic.keyx';
-        if (method == 'unlock') credentials = args;
-        return base(method);
-      });
-      await tester.tap(find.byKey(const Key('lock')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('选择密钥文件'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('同时使用主密码'));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('password')), findsNothing);
-      await tester.tap(find.byKey(const Key('unlock')));
-      await tester.pumpAndSettle();
-      expect(credentials?.containsKey('password'), false);
-      await tester.pumpWidget(const SizedBox.shrink());
-    },
-  );
+  testWidgets('V1 unlock always sends a password and offers no keyfile mode', (
+    tester,
+  ) async {
+    Map? credentials;
+    final calls = <String>[];
+    await prepare(tester, (method, args) async {
+      calls.add(method);
+      if (method == 'unlock') credentials = args;
+      return base(method);
+    });
+    await tester.tap(find.byKey(const Key('lock')));
+    await tester.pumpAndSettle();
+    expect(find.text('选择密钥文件'), findsNothing);
+    expect(find.text('同时使用主密码'), findsNothing);
+    expect(find.byKey(const Key('password')), findsOneWidget);
+    // Existing empty-master-password databases remain verifiable; there is
+    // no new product rule that interprets empty text as absent credentials.
+    await tester.tap(find.byKey(const Key('unlock')));
+    await tester.pumpAndSettle();
+    expect(credentials?['password'], '');
+    expect(credentials?.containsKey('useKeyfile'), false);
+    expect(credentials?.containsKey('credentialMode'), false);
+    expect(
+      calls.where((method) => method.toLowerCase().contains('keyfile')),
+      isEmpty,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }

@@ -54,7 +54,6 @@ class CoreBridge {
     private var entryEditAvailable = false
     private var recycleSelectionAvailable = false
     private var entryActionStamp: UInt64?
-    private var creationKeyfile: (access: NativeFileAccess, capability: FileCapability, name: String, url: URL)?
     private var creatingRequest: NativeNewVaultRequest?
     private struct NewLocation { let url: URL; let access: NativeWriteDirectoryAccess; let capability: WriteDirectoryCapability; let bookmark: DirectoryWriteBookmark }
     private var creationLocation: NewLocation?
@@ -84,7 +83,6 @@ class CoreBridge {
     private var attachmentRead: NativeFileAccess?
     private var attachmentExportAccess: NativeWriteDirectoryAccess?
     private var pending = 0
-    private var keyfile: (access: NativeFileAccess, capability: FileCapability)?
     private let clipboard = NativeProtectedClipboard()
     private var clipboardContext = UUID().uuidString
     private var lastEntryPointerModifiers: NSEvent.ModifierFlags = []
@@ -128,8 +126,8 @@ class CoreBridge {
         attachmentRead?.shutdown(); attachmentExportAccess?.shutdown()
         pendingRecoveryCopy?.cancel()
         savingAs?.cancel(); saveAsLocation?.access.shutdown()
-        creatingRequest?.cancel(); creationKeyfile?.access.shutdown(); creationLocation?.access.shutdown()
-        access?.shutdown(); keyfile?.access.shutdown(); writeAccess?.shutdown(); workspace?.recoveryAccess.shutdown(); _ = kl_host_destroy(host)
+        creatingRequest?.cancel(); creationLocation?.access.shutdown()
+        access?.shutdown(); writeAccess?.shutdown(); workspace?.recoveryAccess.shutdown(); _ = kl_host_destroy(host)
     }
     private func applyAppearance() {
         switch preferences.appearance {
@@ -342,7 +340,6 @@ class CoreBridge {
             }
             return FlutterError(code: "website", message: message, details: nil)
         }
-        if error is CredentialKeyfileFailure { return FlutterError(code: "keyfile", message: "密钥文件不能使用当前密码库或应用使用的备份、临时文件。请选择其他文件。", details: nil) }
         if let e = error as? NativeCoreFailure {
             let messages: [UInt32: String] = [1: "参数无效", 2: "数据库已关闭，请重新打开", 3: "数据库已锁定",
                 4: "操作已失效，请重试", 5: "无法用该主密码解锁。请确认主密码和密码库文件；当前版本不支持密钥文件或复合凭据。", 6: "数据库损坏或格式无效",
@@ -385,10 +382,8 @@ class CoreBridge {
         attachmentRead?.shutdown(); attachmentRead = nil
         attachmentExportAccess?.shutdown(); attachmentExportAccess = nil
         creatingRequest?.cancel(); creatingRequest = nil
-        creationKeyfile?.access.shutdown(); creationKeyfile = nil
         creationLocation?.access.shutdown(); creationLocation = nil
         clearClipboard()
-        keyfile?.access.shutdown(); keyfile = nil
         access?.shutdown(); access = nil; binding = nil
         writeAccess?.shutdown(); writeAccess = nil; writeCapability = nil
         workspace?.recoveryAccess.shutdown(); workspace = nil; sourceID = nil
@@ -397,7 +392,7 @@ class CoreBridge {
     }
 
     // Locking hides the session but keeps the selected source, read bookmark,
-    // keyfile capability and write authorization available for a same-file
+    // and write authorization available for a same-file
     // unlock. Closing the library uses reset() instead.
     private func sessionLock() {
         generation += 1
@@ -416,7 +411,6 @@ class CoreBridge {
         attachmentRead?.shutdown(); attachmentRead = nil
         attachmentExportAccess?.shutdown(); attachmentExportAccess = nil
         creatingRequest?.cancel(); creatingRequest = nil
-        creationKeyfile?.access.shutdown(); creationKeyfile = nil
         creationLocation?.access.shutdown(); creationLocation = nil
         clearClipboard()
         local = nil; discardChoice = nil
@@ -648,11 +642,8 @@ class CoreBridge {
     private func activateCreated(_ location: NewLocation, bookmark: Data, _ result: @escaping FlutterResult) {
         // All file work succeeded under the complete writer accessor. Switch
         // sources only now; old queued projections are canceled by generation.
-        let chosenKey = creationKeyfile
-        creationKeyfile = nil; creationLocation = nil; creatingRequest = nil
+        creationLocation = nil; creatingRequest = nil
         reset()
-        creationKeyfile = nil
-        if let chosenKey { keyfile = (chosenKey.access, chosenKey.capability) }
         let selection = UUID().uuidString; selectionID = selection
         channel?.invokeMethod("sourceChanging", arguments: selection)
         do {
@@ -664,8 +655,7 @@ class CoreBridge {
             work(result, publish: { payload in
                 guard let payload = payload as? OpenPayload else { throw FileAccessFailure.unavailable }
                 self.workspace = payload.workspace; self.sourceID = payload.id
-                return ["name": location.url.lastPathComponent, "selection": selection, "recovery": payload.recovery,
-                        "keyfile": chosenKey?.name ?? ""]
+                return ["name": location.url.lastPathComponent, "selection": selection, "recovery": payload.recovery]
             }) {
                 _ = try source.refresh()
                 let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
@@ -700,20 +690,14 @@ class CoreBridge {
             creationLocation?.access.shutdown(); creationLocation = location
             let request = try NativeNewVaultRequest(host: host)
             creatingRequest = request
-            if args["useKeyfile"] as? Bool != true { creationKeyfile?.access.shutdown(); creationKeyfile = nil }
-            let chosenKey = args["useKeyfile"] as? Bool == true ? creationKeyfile : nil
-            if args["useKeyfile"] as? Bool == true && chosenKey == nil { throw FileAccessFailure.invalidGrant }
-            if let chosenKey, !NativeCredentialKeyfilePolicy.isSafeLocation(keyfile: chosenKey.url, vault: url) { throw CredentialKeyfileFailure.managedFile }
             let completion: FlutterResult = { value in
                 if let bookmark = value as? Data { self.activateCreated(location, bookmark: bookmark, result) }
                 else { result(value) }
             }
             work(completion) {
                 var secret = (args["password"] as? String).map { Data($0.utf8) }
-                var key: Data?
-                defer { if secret != nil { secret!.resetBytes(in: 0..<secret!.count) }; if key != nil { key!.resetBytes(in: 0..<key!.count) } }
-                if let chosenKey { key = try chosenKey.access.read(chosenKey.capability).bytes }
-                try request.create(name: url.lastPathComponent, title: title, password: secret, keyfile: key, access: writes, capability: grant)
+                defer { if secret != nil { secret!.resetBytes(in: 0..<secret!.count) } }
+                try request.create(name: url.lastPathComponent, title: title, password: secret, keyfile: nil, access: writes, capability: grant)
                 return try writes.withDirectory(grant) { lease in try lease.withDescriptor { _ in
                     try SecurityScopedBookmarks.bookmarkForReadSelection(url)
                 } }
@@ -774,21 +758,16 @@ class CoreBridge {
               (binding != nil || detachedRecoveryName != nil), local == nil, savingAs == nil, pendingRecoveryCopy == nil else {
             result(FlutterError(code: "stale", message: "恢复选择已失效，请重新打开密码库", details: nil)); return
         }
-        let chosenKey = keyfile, source = binding?.source
+        let source = binding?.source
         work(result, publish: { payload in
             guard let request = payload as? NativeRecoverySaveAsRequest else { throw FileAccessFailure.unavailable }
             self.pendingRecoveryCopy = request
             return true
         }) {
             var password = (args["password"] as? String).map { Data($0.utf8) }
-            var key: Data?
-            defer {
-                let passwordSize = password?.count ?? 0, keySize = key?.count ?? 0
-                password?.resetBytes(in: 0..<passwordSize); key?.resetBytes(in: 0..<keySize)
-            }
-            if let chosenKey { key = try chosenKey.access.read(chosenKey.capability).bytes }
+            defer { let count = password?.count ?? 0; password?.resetBytes(in: 0..<count) }
             return try NativeRecoverySaveAsRequest.prepare(host: self.host, source: source, observation: choice.observation,
-                password: password, keyfile: key, recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
+                password: password, keyfile: nil, recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
         }
     }
     private func saveRecoveryCopy(_ args: [String: Any], _ result: @escaping FlutterResult) {
@@ -1312,33 +1291,8 @@ class CoreBridge {
         case "recoverCreation": recoverCreation(result)
         case "cancelCreate":
             creatingRequest?.cancel(); creatingRequest = nil
-            creationKeyfile?.access.shutdown(); creationKeyfile = nil
-            creationLocation?.access.shutdown(); creationLocation = nil
+                creationLocation?.access.shutdown(); creationLocation = nil
             result(nil)
-        case "selectCreationKeyfile":
-            do {
-                let started = generation, panel = NSOpenPanel()
-                panel.title = "选择密钥文件"; panel.canChooseDirectories = false; panel.allowsMultipleSelection = false
-                guard panel.runModal() == .OK, let url = panel.url else { result(nil); return }
-                guard started == generation else { throw FileAccessFailure.revoked }
-                let reads = NativeFileAccess(), bookmark = try SecurityScopedBookmarks.bookmarkForReadSelection(url)
-                let capability = try reads.openBookmark(bookmark)
-                creationKeyfile?.access.shutdown(); creationKeyfile = (reads, capability, url.lastPathComponent, url)
-                result(url.lastPathComponent)
-            } catch { result(failure(error)) }
-        case "clearCreationKeyfile": creationKeyfile?.access.shutdown(); creationKeyfile = nil; result(nil)
-        case "selectKeyfile":
-            do {
-                let started = generation
-                let panel = NSOpenPanel(); panel.canChooseDirectories = false; panel.allowsMultipleSelection = false
-                guard panel.runModal() == .OK, let url = panel.url else { result(nil); return }
-                guard started == generation else { throw FileAccessFailure.revoked }
-                let access = NativeFileAccess()
-                let grant = try access.openBookmark(SecurityScopedBookmarks.bookmarkForReadSelection(url))
-                keyfile?.access.shutdown(); keyfile = (access, grant)
-                result(url.lastPathComponent)
-            } catch { result(failure(error)) }
-        case "clearKeyfile": keyfile?.access.shutdown(); keyfile = nil; result(nil)
         case "openPreparedWebsite":
             guard Set(args.keys) == Set(["handle", "epoch", "launchToken"]),
                   let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
@@ -1364,9 +1318,6 @@ class CoreBridge {
                 result(FlutterError(code: "invalid", message: "附件暂存标识无效", details: nil)); return
             }
             do { try local?.discardStagedAttachment(token); result(nil) }
-            catch { result(failure(error)) }
-        case "discardStagedAttachments":
-            do { try local?.discardStagedAttachments(); result(nil) }
             catch { result(failure(error)) }
         case "exportAttachment": exportAttachment(args, result)
         case "authorizeEditing": authorizeEditing(args, result)
@@ -1423,7 +1374,7 @@ class CoreBridge {
             }
             // Rust's AlreadySaved witness and the existing file/fence checks
             // decide eligibility. This endpoint neither receives credentials nor
-            // revokes the authentication field or selected keyfile capability.
+            // revokes the authentication field.
             work(result) {
                 guard let stored = try workspace.location(sourceID: sourceID)?.location.writeDirectoryBookmark else {
                     throw FileAccessFailure.invalidGrant
@@ -1474,7 +1425,7 @@ class CoreBridge {
             guard let source = binding else {
                 result(FlutterError(code: "closed", message: "请先打开密码库", details: nil)); return
             }
-            let selectedKeyfile = keyfile, recovery = workspace, id = sourceID, url = vaultURL
+            let recovery = workspace, id = sourceID, url = vaultURL
             let write = writeCapability, writes = writeAccess, restoring = args["restore"] as? Bool == true
             work(result, publish: { payload in
                 guard let value = payload as? UnlockPayload else { throw FileAccessFailure.unavailable }
@@ -1486,25 +1437,20 @@ class CoreBridge {
                 return ["host": self.host, "handle": value.token.handle, "epoch": value.token.epoch, "editable": value.editable, "selection": self.selectionID ?? "", "vaultName": self.representedVaultName ?? "密码库"]
             }) {
                 var secret = (args["password"] as? String).map { Data($0.utf8) }
-                var keyData: Data?
-                if let keyfile = selectedKeyfile { keyData = try keyfile.access.read(keyfile.capability).bytes }
-                defer {
-                    if keyData != nil { keyData!.resetBytes(in: 0..<keyData!.count) }
-                    if secret != nil { secret!.resetBytes(in: 0..<secret!.count) }
-                }
+                defer { if secret != nil { secret!.resetBytes(in: 0..<secret!.count) } }
                 if recovery == nil || id == nil {
                     guard !restoring else { throw FileAccessFailure.unavailable }
-                    return self.unlockPayload(try source.unlock(password: secret, keyfile: keyData), editable: false, local: nil)
+                    return self.unlockPayload(try source.unlock(password: secret, keyfile: nil), editable: false, local: nil)
                 }
                 if restoring {
                     guard let recovery, let id, let url, let write, let writes else { throw FileAccessFailure.permissionDenied }
                     let (local, token) = try NativeLocalWriteBinding.restore(host: self.host, source: source.source, name: url.lastPathComponent,
-                        sourceID: id, password: secret, keyfile: keyData, vaultAccess: writes, vault: write,
+                        sourceID: id, password: secret, keyfile: nil, vaultAccess: writes, vault: write,
                         recoveryAccess: recovery.recoveryAccess, recovery: recovery.recovery)
                     return self.unlockPayload(token, editable: true, local: local)
                 }
                 do {
-                    let token = try NativeLocalWriteBinding.unlockSource(host: self.host, source: source.source, password: secret, keyfile: keyData)
+                    let token = try NativeLocalWriteBinding.unlockSource(host: self.host, source: source.source, password: secret, keyfile: nil)
                     if let write, let writes, let recovery, let id, let url {
                         let binding = try NativeLocalWriteBinding(host: self.host, token: token, name: url.lastPathComponent, sourceID: id,
                             vaultAccess: writes, vault: write, recoveryAccess: recovery.recoveryAccess, recovery: recovery.recovery)
@@ -1512,7 +1458,7 @@ class CoreBridge {
                     }
                     return self.unlockPayload(token, editable: true, local: nil)
                 } catch let failure as NativeCoreFailure where failure.status == KL_UNSUPPORTED_FORMAT {
-                    return self.unlockPayload(try source.unlock(password: secret, keyfile: keyData), editable: false, local: nil)
+                    return self.unlockPayload(try source.unlock(password: secret, keyfile: nil), editable: false, local: nil)
                 }
             }
         case "writeStatus":
@@ -1521,8 +1467,6 @@ class CoreBridge {
             }
             do { result(try json { kl_session_write_status(host, KlSessionToken(handle: handle, epoch: epoch), $0, $1, $2) }) }
             catch { result(failure(error)) }
-        case "snapshot":
-            do { result(try json { kl_host_snapshot(host, $0, $1, $2) }) } catch { result(failure(error)) }
         default: result(FlutterMethodNotImplemented)
         }
     }
