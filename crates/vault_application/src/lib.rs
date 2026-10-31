@@ -37,6 +37,15 @@ use vault_domain::{
     MAX_PAGE_SIZE, ReadOnlyReason, SessionState, SourceState, WriteStatus,
 };
 
+/// Readable without a writer registration or platform scope. Business flags
+/// and write restrictions are one Core snapshot; no OS authorization is stored.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SessionWriteState {
+    pub status: WriteStatus,
+    pub dirty: bool,
+    pub needs_recovery: bool,
+}
+
 pub const MAX_SOURCE_SNAPSHOT_BYTES: usize = 64 * 1024 * 1024;
 
 /// Private model replacement and its encrypted recovery candidate. No paths,
@@ -752,6 +761,11 @@ impl CoreHost {
         Ok(session.revision)
     }
     pub fn write_status(&self, token: SessionToken) -> Result<WriteStatus, CoreError> {
+        self.session_write_state(token)
+            .map(|snapshot| snapshot.status)
+    }
+
+    pub fn session_write_state(&self, token: SessionToken) -> Result<SessionWriteState, CoreError> {
         let document = self.document(token)?;
         // Model work never holds the host lifecycle mutex. Encoding will use
         // this same model mutex; lock/revoke must remain able to advance epochs.
@@ -800,11 +814,23 @@ impl CoreHost {
         } else {
             reasons.push(ReadOnlyReason::NoStorageSource);
         }
-        Ok(WriteStatus {
-            epoch: session.epoch,
-            revision: session.revision,
-            can_save: writer && authorized && session.source.is_some() && reasons.is_empty(),
-            read_only_reasons: reasons,
+        #[cfg(any(test, feature = "dev-fixtures", feature = "local-write"))]
+        let (uncertain, needs_recovery) = state.saves.session_write_flags(token);
+        #[cfg(not(any(test, feature = "dev-fixtures", feature = "local-write")))]
+        let (uncertain, needs_recovery) = (false, false);
+        #[cfg(any(test, feature = "dev-fixtures", feature = "local-write"))]
+        let dirty = session.revision != session.saved_revision || uncertain;
+        #[cfg(not(any(test, feature = "dev-fixtures", feature = "local-write")))]
+        let dirty = uncertain;
+        Ok(SessionWriteState {
+            status: WriteStatus {
+                epoch: session.epoch,
+                revision: session.revision,
+                can_save: writer && authorized && session.source.is_some() && reasons.is_empty(),
+                read_only_reasons: reasons,
+            },
+            dirty,
+            needs_recovery,
         })
     }
 

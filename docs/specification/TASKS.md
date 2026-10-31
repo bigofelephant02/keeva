@@ -4,7 +4,7 @@
 
 ## 更新规则
 
-- 对用户报告“距离 V1 目标”时，只统计任务编号恰为 `A-01`、`B-06` 这种格式及特例 `F-04b` 的**顶层验收项**：固定总数 37 项。当前（2026-10-31）**30/37 已完成、7/37 未完成**，未完成的是 A-05、B-06、F-03、F-04b、G-01、G-02、G-03。C-07已补手动历史删除、修复实机暴露的图标回退保真问题，并经Release26真实删除/容量独立触发/冷重开、严格独立比较后关闭，见entry-history-acceptance.md。历史计数：2026-10-30因C-07/D-05过度勾选，由28/9更正为26/11；这两项是原规格未完成范围，不是增加需求。C-07与D-05现均有实际通过证据，已依次重新关闭；D-05见structural-undo-acceptance.md。此前“142/10”“143/10”混用了累计子任务和顶层剩余数，不能表示V1完成率。新增子任务只补所属顶层证据，不改变分母；只有顶层验收通过，完成数加一、剩余数减一。
+- 对用户报告“距离 V1 目标”时，只统计任务编号恰为 `A-01`、`B-06` 这种格式及特例 `F-04b` 的**顶层验收项**：固定总数 37 项。当前（2026-11-01）**30/37 已完成、7/37 未完成**，未完成的是 A-05、B-06、F-03、F-04b、G-01、G-02、G-03。C-07已补手动历史删除、修复实机暴露的图标回退保真问题，并经Release26真实删除/容量独立触发/冷重开、严格独立比较后关闭，见entry-history-acceptance.md。历史计数：2026-10-30因C-07/D-05过度勾选，由28/9更正为26/11；这两项是原规格未完成范围，不是增加需求。C-07与D-05现均有实际通过证据，已依次重新关闭；D-05见structural-undo-acceptance.md。此前“142/10”“143/10”混用了累计子任务和顶层剩余数，不能表示V1完成率。新增子任务只补所属顶层证据，不改变分母；只有顶层验收通过，完成数加一、剩余数减一。
 - 每个复选框是一项可独立验证、独立提交的小任务。完成适用测试、记录证据和局限、更新本表后，**只提交这一项并推送私有 origin**。后续 Agent 不要把数项无关工作攒成一个提交。
 - `[x]` 只表示该行限定的切片已验证；阶段出口和第 15 节 P0 验收必须另行通过。未通过的项目保持 `[ ]`，已有部分代码在括号中注明。
 - 只用合成数据库和合成凭据验证。用户于2026-10-30明确要求覆盖以查看当前界面，已将当前Release更新到 `~/Applications/Keeplune.app`（见current-application-installation.json），这不表示V1发布验收通过。正式应用可能随时有用户会话，更新前确认正常退出，不得强退或读取真实库验证。隔离验证应用用后正常退出、注销并移入废纸篓，不接触真实用户库。
@@ -106,6 +106,8 @@
 - [x] **A-05ah** 网址权威读取迁typed Rust一次性凭据，删除Swift fieldJSON/WebsitePayload/旧openURL及版本业务判断；保留OS网址安全检查和最后generation/session/revision门禁。ABI11同步header/Swift/Rust harness，Rust6/Native90、Clippy、Foundation66、Flutter757+最终17/analyze与隔离40真实允许/拒绝/lock/cipher不变通过。候选40未安装，后续用户要求清理V1无用入口；见typed-website-contract.md。父A-05剩余六组明确于swift-boundary-audit.md，不新增顶层数。
 
 - [x] **A-05ai** 按V1及用户要求实删产品KeyFile/组合路径：Flutter状态/控件/参数/帮助和Swift两类密钥授权状态、四picker/clear分支全部删除；另删无调用CoreBridge snapshot/plural附件清理旧通道。内部4凭据ABI与设置snapshot/typed草稿清理保留。全套758/analyze、最终间距9项与隔离41解锁/创建空表单取消/lock/cipher不变通过，完整AX/VO另验。CoreBridge净删56行，不称六组业务迁完；见v1-password-only-cleanup.md。
+
+- [x] **A-05aj** Rust原子session_write_state及typed只读状态：dirty含Uncertain、needsRecovery与权限原因同一状态源，读无需writer；同revision保存/撤销整快照复核。删除Swift writeStatus/editingState路由与phase helper、Dart旧编辑状态解析器。Core1/Native6/Dart5/严格Clippy通过，组合验收另记。hasDirtyEdits窗口/手动备份旧推断仍待后续，不关闭父项；见session-write-state-contract.md。
 
 ### B — macOS 原生窗口与 Flutter Shell
 

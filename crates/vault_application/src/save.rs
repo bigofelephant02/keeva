@@ -169,6 +169,27 @@ impl Ledger {
             self.invalidate_session(handle);
         }
     }
+    /// Session-level UI flags do not require a platform writer handle. A
+    /// retained uncertain/reopen binding remains visible after authority loss.
+    pub(crate) fn session_write_flags(&self, token: SessionToken) -> (bool, bool) {
+        let mut uncertain = false;
+        let mut needs_recovery = false;
+        for binding in self
+            .bindings
+            .values()
+            .filter(|binding| binding.token == token)
+        {
+            uncertain |= binding.phase == SavePhase::Uncertain;
+            needs_recovery |= matches!(
+                binding.phase,
+                SavePhase::Conflict
+                    | SavePhase::RecoveryRequired
+                    | SavePhase::Uncertain
+                    | SavePhase::ReopenRequired
+            );
+        }
+        (uncertain, needs_recovery)
+    }
     fn status(&self, id: u64) -> Result<SaveStatus, CoreError> {
         let binding = self.bindings.get(&id).ok_or(CoreError::InvalidHandle)?;
         Ok(SaveStatus {

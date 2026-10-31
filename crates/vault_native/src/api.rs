@@ -243,6 +243,33 @@ pub fn generate_passphrase(
 ) -> Result<BridgeGeneratedPassword, BridgeReadError> {
     super::typed_generator::phrase(host_handle, session_handle, epoch, words)
 }
+/// Non-sensitive restrictions from the authoritative Core session.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum BridgeReadOnlyReason {
+    WriterUnavailable,
+    FormatNotFullyValidated,
+    UnmodeledData,
+    AmbiguousKeys,
+    UnresolvedReferences,
+    NoStorageSource,
+    ReadOnlySource,
+    WritePermissionRequired,
+}
+pub struct BridgeSessionWriteState {
+    pub epoch: u64,
+    pub revision: u64,
+    pub dirty: bool,
+    pub can_save: bool,
+    pub needs_recovery: bool,
+    pub read_only_reasons: Vec<BridgeReadOnlyReason>,
+}
+pub fn query_session_write_state(
+    host_handle: u64,
+    session_handle: u64,
+    epoch: u64,
+) -> Result<BridgeSessionWriteState, BridgeReadError> {
+    super::typed_write_state::query(host_handle, session_handle, epoch)
+}
 /// A one-shot launch capability; the URL never crosses the Dart bridge.
 pub struct BridgeWebsiteLaunch {
     pub epoch: u64,

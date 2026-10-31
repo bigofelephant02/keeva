@@ -55,6 +55,7 @@ import 'bridge/attachments.dart' as attachment_bridge;
 import 'bridge/entry_field.dart' as field_bridge;
 import 'bridge/password_generation.dart' as generator_bridge;
 import 'bridge/website.dart' as website_bridge;
+import 'bridge/session_write_state.dart' as state_bridge;
 import 'src/rust/api.dart'
     hide
         executeStructuralHistory,
@@ -2278,11 +2279,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       if (BridgeUnlockState.parse(result) == null) {
         throw PlatformException(code: 'invalid', message: '解锁结果无效，请重试');
       }
-      final raw = await coreChannel.invokeMethod<String>('writeStatus', result);
-      if (!mounted || started != operation) return;
-      if (raw == null || (jsonDecode(raw) as Map)['epoch'] != result['epoch']) {
-        throw PlatformException(code: 'stale', message: '操作已失效，请重新打开');
-      }
+      await state_bridge.readSessionWriteState(
+        BridgeUnlockState.parse(result)!,
+        isCurrent: () => mounted && started == operation,
+      );
       if (!mounted || started != operation) return;
       setState(() {
         sessionController.publish(
@@ -4550,15 +4550,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   Future<void> refreshEditingState() async {
-    final started = operation;
-    final state = await coreChannel.invokeMapMethod<String, dynamic>(
-      'editingState',
+    final current = token, started = operation;
+    final session = BridgeUnlockState.parse(current);
+    if (session == null) return;
+    bool isCurrent() =>
+        mounted && started == operation && identical(current, token);
+    final state = await state_bridge.readSessionWriteState(
+      session,
+      isCurrent: isCurrent,
     );
-    final parsed = BridgeEditingState.parse(state);
-    if (mounted && started == operation && parsed != null)
+    if (isCurrent())
       setState(() {
-        dirty = parsed.dirty;
-        authorized = parsed.authorized;
+        dirty = state.dirty;
+        authorized = state.canSave && !state.needsRecovery;
       });
   }
 

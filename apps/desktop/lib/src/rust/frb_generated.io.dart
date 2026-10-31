@@ -195,6 +195,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeReadError dco_decode_bridge_read_error(dynamic raw);
 
   @protected
+  BridgeReadOnlyReason dco_decode_bridge_read_only_reason(dynamic raw);
+
+  @protected
   BridgeSafeSavePolicy dco_decode_bridge_safe_save_policy(dynamic raw);
 
   @protected
@@ -208,6 +211,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeSaveState dco_decode_bridge_save_state(dynamic raw);
+
+  @protected
+  BridgeSessionWriteState dco_decode_bridge_session_write_state(dynamic raw);
 
   @protected
   BridgeStructuralActionKind dco_decode_bridge_structural_action_kind(
@@ -281,6 +287,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<BridgeHostSession> dco_decode_list_bridge_host_session(dynamic raw);
+
+  @protected
+  List<BridgeReadOnlyReason> dco_decode_list_bridge_read_only_reason(
+    dynamic raw,
+  );
 
   @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
@@ -571,6 +582,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeReadError sse_decode_bridge_read_error(SseDeserializer deserializer);
 
   @protected
+  BridgeReadOnlyReason sse_decode_bridge_read_only_reason(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeSafeSavePolicy sse_decode_bridge_safe_save_policy(
     SseDeserializer deserializer,
   );
@@ -588,6 +604,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeSaveState sse_decode_bridge_save_state(SseDeserializer deserializer);
+
+  @protected
+  BridgeSessionWriteState sse_decode_bridge_session_write_state(
+    SseDeserializer deserializer,
+  );
 
   @protected
   BridgeStructuralActionKind sse_decode_bridge_structural_action_kind(
@@ -679,6 +700,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<BridgeHostSession> sse_decode_list_bridge_host_session(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<BridgeReadOnlyReason> sse_decode_list_bridge_read_only_reason(
     SseDeserializer deserializer,
   );
 
@@ -1039,6 +1065,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_bridge_read_only_reason(
+    BridgeReadOnlyReason self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bridge_safe_save_policy(
     BridgeSafeSavePolicy self,
     SseSerializer serializer,
@@ -1065,6 +1097,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_save_state(
     BridgeSaveState self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_session_write_state(
+    BridgeSessionWriteState self,
     SseSerializer serializer,
   );
 
@@ -1176,6 +1214,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_bridge_host_session(
     List<BridgeHostSession> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_bridge_read_only_reason(
+    List<BridgeReadOnlyReason> self,
     SseSerializer serializer,
   );
 

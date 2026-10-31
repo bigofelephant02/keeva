@@ -1,3 +1,9 @@
+## 2026-11-01：A-05aj会话写入状态收敛至Rust
+
+- Core同一快照投影dirty/recovery/canSave/reasons，typed读支持readonly/no writer；同revision保存完成/撤销也拒迟到结果。Flutter消费Rust资格，删除旧writeStatus/editingState产品路由及BridgeEditingState解析器；不以Native phase拼字段。
+- Core1、Native6、Dart5与严格Clippy通过；先只提交本状态切片，收藏/最近元数据改动下一独立提交。组合Foundation/实机证据后续汇总；Native窗口/手动备份hasDirtyEdits旧推断仍明确待迁，不能称全部Swift业务清空。
+- 固定30/37完成、7/37未完成。见session-write-state-contract.md及evidence/local-state-2026-10-31/。
+
 ## 2026-10-31：正式应用直接更新Release41
 
 - 候选40经网址迁移实机验证后，按用户后续删除要求继续清理并由41取代，40未单独安装。最终41源码逐项匹配29ae27c、main/Framework hash和严格签名通过；正式39进程未运行，直接覆盖~/Applications/Keeplune.app。

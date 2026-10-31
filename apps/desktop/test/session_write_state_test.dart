@@ -1,0 +1,99 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune/bridge/session_write_state.dart';
+import 'package:keeplune/bridge/editing_state.dart';
+import 'package:keeplune/src/rust/api.dart' as frb;
+import 'package:keeplune/src/rust/frb_generated.dart';
+
+import 'flutter_test_config.dart';
+
+class StateApi extends SyntheticRustApi {
+  int calls = 0, epoch = 1;
+  bool save = false;
+  Object? failure;
+  void Function()? completing;
+  @override
+  Future<frb.BridgeSessionWriteState> crateApiQuerySessionWriteState({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+  }) async {
+    calls++;
+    expectSync(hostHandle, BigInt.two);
+    expectSync(sessionHandle, BigInt.one);
+    expectSync(epoch, BigInt.one);
+    if (failure != null) throw failure!;
+    completing?.call();
+    return frb.BridgeSessionWriteState(
+      epoch: BigInt.from(this.epoch),
+      revision: BigInt.from(7),
+      dirty: true,
+      canSave: save,
+      needsRecovery: false,
+      readOnlyReasons: [frb.BridgeReadOnlyReason.writePermissionRequired],
+    );
+  }
+}
+
+const session = BridgeUnlockState(
+  host: 2,
+  handle: 1,
+  epoch: 1,
+  editable: false,
+  selection: 'synthetic',
+);
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late StateApi api;
+  late bool current;
+  setUp(() {
+    RustLib.dispose();
+    api = StateApi();
+    RustLib.initMock(api: api);
+    current = true;
+  });
+  Future<frb.BridgeSessionWriteState> read() =>
+      readSessionWriteState(session, isCurrent: () => current);
+  test('read-only session reads typed dirty and permission reasons without a writer', () async {
+    final s = await read();
+    expect(s.dirty, true);
+    expect(s.canSave, false);
+    expect(s.readOnlyReasons, [
+      frb.BridgeReadOnlyReason.writePermissionRequired,
+    ]);
+  });
+  test('before and after request revocation refuses publication', () async {
+    current = false;
+    await expectLater(read(), throwsA(isA<PlatformException>()));
+    expect(api.calls, 0);
+    current = true;
+    api.completing = () => current = false;
+    await expectLater(read(), throwsA(isA<PlatformException>()));
+  });
+  test(
+    'epoch mismatch and inconsistent save/restrictions refuse results',
+    () async {
+      api.epoch = 2;
+      await expectLater(read(), throwsA(isA<PlatformException>()));
+      api.epoch = 1;
+      api.save = true;
+      await expectLater(read(), throwsA(isA<PlatformException>()));
+    },
+  );
+  test('transport and typed failures never expose exception details', () async {
+    for (final failure in [
+      frb.BridgeReadError.conflict,
+      frb.BridgeReadError.internal,
+      StateError('PRIVATE_STATE_DETAIL'),
+    ]) {
+      api.failure = failure;
+      try {
+        await read();
+        fail('must fail');
+      } on PlatformException catch (e) {
+        expect(e.toString(), isNot(contains('PRIVATE_STATE_DETAIL')));
+        expect(e.details, isNull);
+      }
+    }
+  });
+}

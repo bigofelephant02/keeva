@@ -2,12 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/bridge/editing_state.dart';
 
 void main() {
-  test('typed editing and unlock states reject malformed values', () {
-    expect(
-      BridgeEditingState.parse({'dirty': true, 'authorized': false}),
-      isA<BridgeEditingState>().having((s) => s.dirty, 'dirty', true),
-    );
-    expect(BridgeEditingState.parse({'dirty': true}), isNull);
+  test('unlock state rejects malformed values', () {
     expect(
       BridgeUnlockState.parse({
         'host': 3,

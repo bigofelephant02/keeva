@@ -1,0 +1,18 @@
+   Compiling vault_application v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_application)
+   Compiling vault_host v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_host)
+   Compiling vault_storage v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_storage)
+   Compiling vault_kdbx v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_kdbx)
+   Compiling vault_native v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_native)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.27s
+     Running unittests src/lib.rs (target/debug/deps/vault_native-777ca914423e2cbc)
+
+running 6 tests
+test typed_write_state::tests::dirty_and_saved_state_come_from_real_candidate_commit ... ok
+test typed_write_state::tests::read_only_session_needs_no_writer_or_platform_scope ... ok
+test typed_write_state::tests::wrong_host_session_epoch_and_closed_host_have_stable_errors ... ok
+test typed_write_state::tests::same_revision_save_completion_is_rejected_in_flight ... ok
+test typed_write_state::tests::same_revision_authority_revocation_is_rejected_in_flight ... ok
+test typed_write_state::tests::in_flight_lock_close_shutdown_and_owner_removal_revoke_results ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 90 filtered out; finished in 0.03s
+

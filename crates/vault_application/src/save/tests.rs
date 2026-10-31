@@ -1574,3 +1574,26 @@ fn created_identity_is_returned_only_after_durable_revision_acceptance() {
             .is_err()
     );
 }
+
+#[test]
+fn session_write_state_preserves_same_revision_uncertainty_and_recovery_flags() {
+    let (host, token, binding) = setup();
+    let initial = host.session_write_state(token).unwrap();
+    assert!(!initial.dirty);
+    assert!(!initial.needs_recovery);
+    {
+        let mut state = host.state().unwrap();
+        state.saves.bindings.get_mut(&binding).unwrap().phase = SavePhase::Uncertain;
+    }
+    let uncertain = host.session_write_state(token).unwrap();
+    assert_eq!(uncertain.status.revision, initial.status.revision);
+    assert!(uncertain.dirty);
+    assert!(uncertain.needs_recovery);
+    {
+        let mut state = host.state().unwrap();
+        state.saves.bindings.get_mut(&binding).unwrap().phase = SavePhase::ReopenRequired;
+    }
+    let reopen = host.session_write_state(token).unwrap();
+    assert!(!reopen.dirty);
+    assert!(reopen.needs_recovery);
+}

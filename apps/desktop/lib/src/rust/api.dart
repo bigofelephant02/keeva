@@ -8,7 +8,7 @@ import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `project_host_state`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
 
 Future<BridgeGeneratedPassword> generatePassword({
   required BigInt hostHandle,
@@ -32,6 +32,16 @@ Future<BridgeGeneratedPassword> generatePassphrase({
   sessionHandle: sessionHandle,
   epoch: epoch,
   words: words,
+);
+
+Future<BridgeSessionWriteState> querySessionWriteState({
+  required BigInt hostHandle,
+  required BigInt sessionHandle,
+  required BigInt epoch,
+}) => RustLib.instance.api.crateApiQuerySessionWriteState(
+  hostHandle: hostHandle,
+  sessionHandle: sessionHandle,
+  epoch: epoch,
 );
 
 Future<BridgeWebsiteLaunch> prepareEntryWebsite({
@@ -1193,6 +1203,18 @@ enum BridgeReadError {
   internal,
 }
 
+/// Non-sensitive restrictions from the authoritative Core session.
+enum BridgeReadOnlyReason {
+  writerUnavailable,
+  formatNotFullyValidated,
+  unmodeledData,
+  ambiguousKeys,
+  unresolvedReferences,
+  noStorageSource,
+  readOnlySource,
+  writePermissionRequired,
+}
+
 class BridgeSafeSavePolicy {
   final bool automaticEnabled;
   final int retentionLimit;
@@ -1307,6 +1329,45 @@ class BridgeSaveState {
           revision == other.revision &&
           savedRevision == other.savedRevision &&
           phase == other.phase;
+}
+
+class BridgeSessionWriteState {
+  final BigInt epoch;
+  final BigInt revision;
+  final bool dirty;
+  final bool canSave;
+  final bool needsRecovery;
+  final List<BridgeReadOnlyReason> readOnlyReasons;
+
+  const BridgeSessionWriteState({
+    required this.epoch,
+    required this.revision,
+    required this.dirty,
+    required this.canSave,
+    required this.needsRecovery,
+    required this.readOnlyReasons,
+  });
+
+  @override
+  int get hashCode =>
+      epoch.hashCode ^
+      revision.hashCode ^
+      dirty.hashCode ^
+      canSave.hashCode ^
+      needsRecovery.hashCode ^
+      readOnlyReasons.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeSessionWriteState &&
+          runtimeType == other.runtimeType &&
+          epoch == other.epoch &&
+          revision == other.revision &&
+          dirty == other.dirty &&
+          canSave == other.canSave &&
+          needsRecovery == other.needsRecovery &&
+          readOnlyReasons == other.readOnlyReasons;
 }
 
 enum BridgeStructuralActionKind {

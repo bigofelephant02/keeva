@@ -513,9 +513,6 @@ class CoreBridge {
         } catch { result(failure(error)) }
     }
 
-    private func editingState(_ state: KlLocalState) -> [String: Any] {
-        ["dirty": state.revision != state.saved_revision || state.phase == 7, "authorized": state.phase < 5, "needsRecovery": state.phase >= 5, "revision": state.revision]
-    }
     var representedVaultName: String? {
         guard activeSession != nil else { return nil }
         if let name = displayVaultName, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -1363,9 +1360,6 @@ class CoreBridge {
                 _ = try Self.savedLocationState(local, host: host, handle: handle, epoch: epoch, revision: revision)
                 return SavedLocationPresentation(bookmark: bookmark, vaultName: name)
             }
-        case "editingState":
-            do { result(try local.map { self.editingState(try $0.state()) } ?? ["dirty":false,"authorized":false]) }
-            catch { result(failure(error)) }
         case "cleanupSavedRecovery":
             guard args["selection"] as? String == selectionID, activeSession == nil, local == nil,
                   let workspace, let sourceID, let reads = access, let read = readCapability,
@@ -1461,12 +1455,6 @@ class CoreBridge {
                     return self.unlockPayload(try source.unlock(password: secret, keyfile: nil), editable: false, local: nil)
                 }
             }
-        case "writeStatus":
-            guard let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64 else {
-                result(FlutterError(code: "invalid", message: "参数无效", details: nil)); return
-            }
-            do { result(try json { kl_session_write_status(host, KlSessionToken(handle: handle, epoch: epoch), $0, $1, $2) }) }
-            catch { result(failure(error)) }
         default: result(FlutterMethodNotImplemented)
         }
     }

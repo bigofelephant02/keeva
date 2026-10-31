@@ -902,6 +902,30 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  Future<frb.BridgeSessionWriteState> crateApiQuerySessionWriteState({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+  }) async {
+    final raw = await coreChannel.invokeMethod<String>('writeStatus', {
+      'handle': sessionHandle.toInt(),
+      'epoch': epoch.toInt(),
+    });
+    final status = raw == null ? null : jsonDecode(raw) as Map;
+    final state = await coreChannel.invokeMapMethod<String, dynamic>(
+      'editingState',
+    );
+    return frb.BridgeSessionWriteState(
+      epoch: BigInt.from(status?['epoch'] as int? ?? epoch.toInt()),
+      revision: BigInt.from(state?['revision'] as int? ?? 0),
+      dirty: state?['dirty'] == true,
+      canSave: state?['authorized'] == true,
+      needsRecovery: state?['needsRecovery'] == true,
+      readOnlyReasons: const [],
+    );
+  }
+
+  @override
   Future<frb.BridgeWebsiteLaunch> crateApiPrepareEntryWebsite({
     required BigInt hostHandle,
     required BigInt sessionHandle,

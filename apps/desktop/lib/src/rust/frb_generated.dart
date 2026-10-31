@@ -67,7 +67,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -1054063303;
+  int get rustContentHash => -1450641445;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -253,6 +253,12 @@ abstract class RustLibApi extends BaseApi {
 
   Future<BridgeSaveState> crateApiQuerySaveState({
     required BridgeSafeSaveRequest request,
+  });
+
+  Future<BridgeSessionWriteState> crateApiQuerySessionWriteState({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
   });
 
   Future<BridgeStructuralHistory> crateApiQueryStructuralHistory({
@@ -1355,6 +1361,43 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "query_save_state", argNames: ["request"]);
 
   @override
+  Future<BridgeSessionWriteState> crateApiQuerySessionWriteState({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_64(hostHandle, serializer);
+          sse_encode_u_64(sessionHandle, serializer);
+          sse_encode_u_64(epoch, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 26,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bridge_session_write_state,
+          decodeErrorData: sse_decode_bridge_read_error,
+        ),
+        constMeta: kCrateApiQuerySessionWriteStateConstMeta,
+        argValues: [hostHandle, sessionHandle, epoch],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiQuerySessionWriteStateConstMeta =>
+      const TaskConstMeta(
+        debugName: "query_session_write_state",
+        argNames: ["hostHandle", "sessionHandle", "epoch"],
+      );
+
+  @override
   Future<BridgeStructuralHistory> crateApiQueryStructuralHistory({
     required BridgeSafeSaveRequest request,
   }) {
@@ -1366,7 +1409,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 26,
+            funcId: 27,
             port: port_,
           );
         },
@@ -1403,7 +1446,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 27,
+            funcId: 28,
             port: port_,
           );
         },
@@ -1439,7 +1482,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 28,
+            funcId: 29,
             port: port_,
           );
         },
@@ -1469,7 +1512,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 29,
+            funcId: 30,
             port: port_,
           );
         },
@@ -2043,6 +2086,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BridgeReadOnlyReason dco_decode_bridge_read_only_reason(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return BridgeReadOnlyReason.values[raw as int];
+  }
+
+  @protected
   BridgeSafeSavePolicy dco_decode_bridge_safe_save_policy(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -2092,6 +2141,22 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       revision: dco_decode_u_64(arr[1]),
       savedRevision: dco_decode_u_64(arr[2]),
       phase: dco_decode_bridge_save_phase(arr[3]),
+    );
+  }
+
+  @protected
+  BridgeSessionWriteState dco_decode_bridge_session_write_state(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    return BridgeSessionWriteState(
+      epoch: dco_decode_u_64(arr[0]),
+      revision: dco_decode_u_64(arr[1]),
+      dirty: dco_decode_bool(arr[2]),
+      canSave: dco_decode_bool(arr[3]),
+      needsRecovery: dco_decode_bool(arr[4]),
+      readOnlyReasons: dco_decode_list_bridge_read_only_reason(arr[5]),
     );
   }
 
@@ -2288,6 +2353,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<BridgeHostSession> dco_decode_list_bridge_host_session(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_bridge_host_session).toList();
+  }
+
+  @protected
+  List<BridgeReadOnlyReason> dco_decode_list_bridge_read_only_reason(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>)
+        .map(dco_decode_bridge_read_only_reason)
+        .toList();
   }
 
   @protected
@@ -3043,6 +3118,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BridgeReadOnlyReason sse_decode_bridge_read_only_reason(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return BridgeReadOnlyReason.values[inner];
+  }
+
+  @protected
   BridgeSafeSavePolicy sse_decode_bridge_safe_save_policy(
     SseDeserializer deserializer,
   ) {
@@ -3100,6 +3184,29 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       revision: var_revision,
       savedRevision: var_savedRevision,
       phase: var_phase,
+    );
+  }
+
+  @protected
+  BridgeSessionWriteState sse_decode_bridge_session_write_state(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_epoch = sse_decode_u_64(deserializer);
+    var var_revision = sse_decode_u_64(deserializer);
+    var var_dirty = sse_decode_bool(deserializer);
+    var var_canSave = sse_decode_bool(deserializer);
+    var var_needsRecovery = sse_decode_bool(deserializer);
+    var var_readOnlyReasons = sse_decode_list_bridge_read_only_reason(
+      deserializer,
+    );
+    return BridgeSessionWriteState(
+      epoch: var_epoch,
+      revision: var_revision,
+      dirty: var_dirty,
+      canSave: var_canSave,
+      needsRecovery: var_needsRecovery,
+      readOnlyReasons: var_readOnlyReasons,
     );
   }
 
@@ -3381,6 +3488,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <BridgeHostSession>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_bridge_host_session(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<BridgeReadOnlyReason> sse_decode_list_bridge_read_only_reason(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <BridgeReadOnlyReason>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_bridge_read_only_reason(deserializer));
     }
     return ans_;
   }
@@ -4090,6 +4211,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_bridge_read_only_reason(
+    BridgeReadOnlyReason self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
   void sse_encode_bridge_safe_save_policy(
     BridgeSafeSavePolicy self,
     SseSerializer serializer,
@@ -4140,6 +4270,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_64(self.revision, serializer);
     sse_encode_u_64(self.savedRevision, serializer);
     sse_encode_bridge_save_phase(self.phase, serializer);
+  }
+
+  @protected
+  void sse_encode_bridge_session_write_state(
+    BridgeSessionWriteState self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_64(self.epoch, serializer);
+    sse_encode_u_64(self.revision, serializer);
+    sse_encode_bool(self.dirty, serializer);
+    sse_encode_bool(self.canSave, serializer);
+    sse_encode_bool(self.needsRecovery, serializer);
+    sse_encode_list_bridge_read_only_reason(self.readOnlyReasons, serializer);
   }
 
   @protected
@@ -4368,6 +4512,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_bridge_host_session(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_bridge_read_only_reason(
+    List<BridgeReadOnlyReason> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_bridge_read_only_reason(item, serializer);
     }
   }
 

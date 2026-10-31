@@ -28,6 +28,7 @@ mod typed_generator;
 mod typed_history_reads;
 mod typed_totp;
 mod typed_website;
+mod typed_write_state;
 
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_local_abi_version() -> u32 {
