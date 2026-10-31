@@ -353,6 +353,44 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   bool loadingMoreWorkspaceAttachments = false;
   int? workspaceBaseRevision;
   String? workspaceAcceptedEntryId;
+  Map<String, dynamic>? mutationBlockedSession;
+  bool get mutationBlocked =>
+      token != null && identical(token, mutationBlockedSession);
+  void requireConfirmedMutationState() {
+    if (mutationBlocked)
+      throw PlatformException(
+        code: 'mutation_unconfirmed',
+        message: '无法确认上次修改结果，请关闭后重新打开密码库核对',
+      );
+  }
+
+  MutationSaveCoordinator mutationCoordinator(
+    Map<String, dynamic>? current,
+    int started,
+  ) => MutationSaveCoordinator(
+    onUnconfirmed: () {
+      if (mounted &&
+          started == operation &&
+          current != null &&
+          identical(current, token)) {
+        setState(() {
+          mutationBlockedSession = current;
+          error = '无法确认修改结果，请关闭后重新打开密码库核对';
+        });
+      }
+    },
+  );
+  void publishMutationReceipt(
+    MutationSaveCoordinator coordinator,
+    Map<String, dynamic>? current,
+  ) {
+    pendingStructuralUndo = null;
+    pendingCredentialSave = null;
+    pendingCredentialSession = null;
+    pendingWorkspaceSave = coordinator.receipt;
+    pendingWorkspaceSession = current;
+  }
+
   bool workspaceSubmissionBlocked = false;
   AcceptedMutationSaveCoordinator workspaceReceipt =
       AcceptedMutationSaveCoordinator();
@@ -419,7 +457,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       !busy &&
       !editing &&
       !leaving;
-  bool get canEditEntry => canActOnEntry && token?['editable'] == true;
+  bool get canEditEntry =>
+      !mutationBlocked && canActOnEntry && token?['editable'] == true;
   bool get canActOnBatch =>
       mounted &&
       token != null &&
@@ -429,7 +468,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       !editing &&
       !leaving &&
       batchIDs.every((id) => entries.any((entry) => entry['id'] == id));
-  bool get canMutateBatch => canActOnBatch && token?['editable'] == true;
+  bool get canMutateBatch =>
+      !mutationBlocked && canActOnBatch && token?['editable'] == true;
 
   bool entrySelectionShortcutContext({bool activation = false}) {
     if (!mounted ||
@@ -518,6 +558,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       textCanUndo = false,
       textCanRedo = false;
   bool undoEnabled(bool redo) {
+    if (mutationBlocked) return false;
     if (focusSnapshotPending) return false;
     if (secureUndoFocus) return false;
     if (workspaceOpen && (workspaceSaving || workspaceStaged)) return false;
@@ -932,6 +973,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           ),
           AppCommand.saveAs: CommandBinding(
             enabled: () =>
+                !mutationBlocked &&
                 mounted &&
                 token?['editable'] == true &&
                 !busy &&
@@ -957,7 +999,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           ),
           AppCommand.vaultSettings: CommandBinding(
             enabled: () =>
-                mounted && token != null && !busy && !editing && !leaving,
+                !mutationBlocked &&
+                mounted &&
+                token != null &&
+                !busy &&
+                !editing &&
+                !leaving,
             execute: showVaultSettings,
           ),
           AppCommand.lock: CommandBinding(
@@ -976,6 +1023,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           ),
           AppCommand.newEntry: CommandBinding(
             enabled: () =>
+                !mutationBlocked &&
                 mounted &&
                 token?['editable'] == true &&
                 !busy &&
@@ -986,6 +1034,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           ),
           AppCommand.save: CommandBinding(
             enabled: () =>
+                !mutationBlocked &&
                 mounted &&
                 token != null &&
                 !busy &&
@@ -1006,6 +1055,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           groupEditorCommand,
           ArgumentBinding<GroupEditorRequest>(
             enabled: (request) =>
+                !mutationBlocked &&
                 mounted &&
                 !busy &&
                 !editing &&
@@ -1276,6 +1326,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   void clearView() {
+    mutationBlockedSession = null;
     releaseUndoTextFocus();
     structuralHistory = null;
     structuralHistorySession = null;
@@ -1649,6 +1700,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   Future<void> restoreBackup(Map<String, dynamic> item, String password) async {
+    if (mutationBlocked) {
+      setState(() => error = '无法确认上次修改结果，请关闭后重新打开密码库核对');
+      return;
+    }
     if (dirty || workspaceOpen) {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('请先保存或放弃当前修改，再恢复备份')));
@@ -2375,11 +2430,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     String method = 'mutate',
     Map<String, dynamic>? arguments,
   }) async {
+    final coordinator = mutationCoordinator(current, operation);
     var staged = false;
     while (isCurrent()) {
       String? problem;
       try {
-        final result = await const MutationSaveCoordinator().run(
+        final result = await coordinator.run(
           staged: staged,
           method: method,
           arguments: arguments ?? {'mutation': mutation},
@@ -2387,6 +2443,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           invoke: (method, arguments) =>
               invokeSessionCommand(current, method, arguments),
           onStaged: (candidateDirty) {
+            publishMutationReceipt(coordinator, current);
             staged = true;
             setState(() => dirty = candidateDirty);
           },
@@ -3670,6 +3727,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   Future<void> openEntryWorkspace() async {
+    if (mutationBlocked) {
+      setState(() => error = '无法确认上次修改结果，请关闭后重新打开密码库核对');
+      return;
+    }
     final current = token, id = selected, started = operation;
     if (current == null ||
         id == null ||
@@ -3830,6 +3891,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   Future<void> openCreateWorkspace() async {
+    if (mutationBlocked) {
+      setState(() => error = '无法确认上次修改结果，请关闭后重新打开密码库核对');
+      return;
+    }
     final started = operation, current = token;
     if (token?['editable'] != true ||
         busy ||
@@ -4391,6 +4456,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     String method,
     Map<String, dynamic> arguments,
   ) async {
+    if (method == 'save' || method == 'mutate') requireConfirmedMutationState();
     if (method == 'save')
       return saveBoundSession(
         current,
@@ -4435,6 +4501,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     Map<String, dynamic> current, {
     int? expectedRevision,
   }) async {
+    requireConfirmedMutationState();
     final started = operation;
     final session = BridgeUnlockState.parse(current);
     if (session == null)
@@ -4596,6 +4663,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   Future<void> saveAs({bool fromConflict = false}) async {
+    if (mutationBlocked) {
+      setState(() => error = '无法确认上次修改结果，请关闭后重新打开密码库核对');
+      return;
+    }
     if (busy ||
         editing ||
         (leaving && !fromConflict) ||
@@ -5241,6 +5312,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   bool canPerformGroupOperation(GroupOperationRequest request) {
+    if (mutationBlocked) return false;
     if (!mounted || busy || editing || leaving || token?['editable'] != true)
       return false;
     final group = groups
@@ -5302,6 +5374,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       text: ((group?['tags'] as List?)?.cast<String>() ?? []).join(', '),
     );
     structureControllers = [controller, tagsController];
+    final coordinator = mutationCoordinator(current, started);
     bool saving = false, staged = false, conflict = false;
     String? dialogError;
     final route = DialogRoute<bool>(
@@ -5318,86 +5391,94 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             staged: staged,
             error: dialogError,
             onCancel: () => Navigator.pop(dialog, false),
-            onSave: () async {
-              if (!staged && utf8.encode(controller.text).length > 8192) {
-                update(() => dialogError = '内容过长，请缩短后重试');
-                return;
-              }
-              if (!staged && controller.text.trim().isEmpty) {
-                update(() => dialogError = '请输入分组名称');
-                return;
-              }
-              update(() {
-                saving = true;
-                dialogError = null;
-              });
-              try {
-                final result = await const MutationSaveCoordinator().run(
-                  staged: staged,
-                  method: 'mutate',
-                  arguments: {
-                    'mutation': jsonEncode({
-                      'kind': group == null ? 'create_group' : 'rename_group',
-                      if (group == null) 'parent': parentID,
-                      if (group != null) 'id': group['id'],
-                      'name': controller.text,
-                      if (group != null)
-                        'tags': tagsController.text
-                            .split(RegExp(r'[,，]'))
-                            .map((value) => value.trim())
-                            .where((value) => value.isNotEmpty)
-                            .toSet()
-                            .toList(),
-                    }),
+            onSave: coordinator.retryBlocked
+                ? null
+                : () async {
+                    if (!staged && utf8.encode(controller.text).length > 8192) {
+                      update(() => dialogError = '内容过长，请缩短后重试');
+                      return;
+                    }
+                    if (!staged && controller.text.trim().isEmpty) {
+                      update(() => dialogError = '请输入分组名称');
+                      return;
+                    }
+                    update(() {
+                      saving = true;
+                      dialogError = null;
+                    });
+                    try {
+                      final result = await coordinator.run(
+                        staged: staged,
+                        method: 'mutate',
+                        arguments: {
+                          'mutation': jsonEncode({
+                            'kind': group == null
+                                ? 'create_group'
+                                : 'rename_group',
+                            if (group == null) 'parent': parentID,
+                            if (group != null) 'id': group['id'],
+                            'name': controller.text,
+                            if (group != null)
+                              'tags': tagsController.text
+                                  .split(RegExp(r'[,，]'))
+                                  .map((value) => value.trim())
+                                  .where((value) => value.isNotEmpty)
+                                  .toSet()
+                                  .toList(),
+                          }),
+                        },
+                        isCurrent: () =>
+                            mounted && started == operation && dialog.mounted,
+                        invoke: (method, arguments) =>
+                            invokeSessionCommand(current!, method, arguments),
+                        onStaged: (candidateDirty) {
+                          publishMutationReceipt(coordinator, current);
+                          setState(() => dirty = candidateDirty);
+                          staged = true;
+                        },
+                      );
+                      if (!mounted || started != operation || !dialog.mounted)
+                        return;
+                      switch (result) {
+                        case MutationSaveResult.revoked:
+                          return;
+                        case MutationSaveResult.editUnconfirmed:
+                          throw PlatformException(
+                            code: 'mutation_unconfirmed',
+                            message: '无法确认修改结果，请关闭后重新打开密码库核对',
+                          );
+                        case MutationSaveResult.saveUnconfirmed:
+                          throw PlatformException(
+                            code: 'save_pending',
+                            message: '尚未确认写入磁盘，请重试保存',
+                          );
+                        case MutationSaveResult.saved:
+                          break;
+                      }
+                      setState(() {
+                        dirty = false;
+                        clearSelection();
+                      });
+                      controller.clear();
+                      Navigator.pop(dialog, true);
+                    } on PlatformException catch (e) {
+                      if (mounted && started == operation && dialog.mounted) {
+                        if (e.code == 'core_10' && staged) {
+                          conflict = true;
+                          Navigator.pop(dialog, false);
+                          return;
+                        }
+                        update(() {
+                          saving = false;
+                          dialogError = coordinator.retryBlocked
+                              ? '无法确认修改结果，请关闭后重新打开密码库核对'
+                              : staged
+                              ? '修改已保留，但尚未写入密码库。${e.message ?? '请重试保存'}'
+                              : e.message ?? '无法保留修改，请重试';
+                        });
+                      }
+                    }
                   },
-                  isCurrent: () =>
-                      mounted && started == operation && dialog.mounted,
-                  invoke: (method, arguments) =>
-                      invokeSessionCommand(current!, method, arguments),
-                  onStaged: (candidateDirty) {
-                    setState(() => dirty = candidateDirty);
-                    staged = true;
-                  },
-                );
-                if (!mounted || started != operation || !dialog.mounted) return;
-                switch (result) {
-                  case MutationSaveResult.revoked:
-                    return;
-                  case MutationSaveResult.editUnconfirmed:
-                    throw PlatformException(
-                      code: 'edit_pending',
-                      message: '尚未确认修改，请重试',
-                    );
-                  case MutationSaveResult.saveUnconfirmed:
-                    throw PlatformException(
-                      code: 'save_pending',
-                      message: '尚未确认写入磁盘，请重试保存',
-                    );
-                  case MutationSaveResult.saved:
-                    break;
-                }
-                setState(() {
-                  dirty = false;
-                  clearSelection();
-                });
-                controller.clear();
-                Navigator.pop(dialog, true);
-              } on PlatformException catch (e) {
-                if (mounted && started == operation && dialog.mounted) {
-                  if (e.code == 'core_10' && staged) {
-                    conflict = true;
-                    Navigator.pop(dialog, false);
-                    return;
-                  }
-                  update(() {
-                    saving = false;
-                    dialogError = staged
-                        ? '修改已保留，但尚未写入密码库。${e.message ?? '请重试保存'}'
-                        : e.message ?? '无法保留修改，请重试';
-                  });
-                }
-              }
-            },
           ),
         );
       },
@@ -5450,6 +5531,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       if (!mounted || started != operation || !authorized) return;
     }
     editing = true;
+    final coordinator = mutationCoordinator(current, started);
     bool saving = false, staged = false, conflict = false;
     String? destination, dialogError;
     bool allowed(Map<String, dynamic> candidate) {
@@ -5534,7 +5616,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               ),
               FilledButton(
                 key: const Key('apply-move'),
-                onPressed: saving || destination == null
+                onPressed:
+                    saving || coordinator.retryBlocked || destination == null
                     ? null
                     : () async {
                         update(() {
@@ -5542,35 +5625,33 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                           dialogError = null;
                         });
                         try {
-                          final result = await const MutationSaveCoordinator()
-                              .run(
-                                staged: staged,
-                                method: 'mutate',
-                                arguments: {
-                                  'mutation': jsonEncode({
-                                    'kind': group == null
-                                        ? 'move_entry'
-                                        : 'move_group',
-                                    'id': id,
-                                    group == null ? 'group' : 'parent':
-                                        destination,
-                                  }),
-                                },
-                                isCurrent: () =>
-                                    mounted &&
-                                    started == operation &&
-                                    dialog.mounted,
-                                invoke: (method, arguments) =>
-                                    invokeSessionCommand(
-                                      current!,
-                                      method,
-                                      arguments,
-                                    ),
-                                onStaged: (candidateDirty) {
-                                  staged = true;
-                                  setState(() => dirty = candidateDirty);
-                                },
-                              );
+                          final result = await coordinator.run(
+                            staged: staged,
+                            method: 'mutate',
+                            arguments: {
+                              'mutation': jsonEncode({
+                                'kind': group == null
+                                    ? 'move_entry'
+                                    : 'move_group',
+                                'id': id,
+                                group == null ? 'group' : 'parent': destination,
+                              }),
+                            },
+                            isCurrent: () =>
+                                mounted &&
+                                started == operation &&
+                                dialog.mounted,
+                            invoke: (method, arguments) => invokeSessionCommand(
+                              current!,
+                              method,
+                              arguments,
+                            ),
+                            onStaged: (candidateDirty) {
+                              publishMutationReceipt(coordinator, current);
+                              staged = true;
+                              setState(() => dirty = candidateDirty);
+                            },
+                          );
                           if (!mounted ||
                               started != operation ||
                               !dialog.mounted)
@@ -5581,7 +5662,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                           } else {
                             update(() {
                               saving = false;
-                              dialogError = staged
+                              dialogError = coordinator.retryBlocked
+                                  ? '无法确认修改结果，请关闭后重新打开密码库核对'
+                                  : staged
                                   ? '移动已保留，尚未写入密码库，请重试保存'
                                   : '无法确认移动结果，请重新打开密码库核对';
                             });
@@ -5659,6 +5742,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     final id = group?['id'] as String? ?? selected;
     if (batch == null && kind != 'empty_recycle_bin' && id == null) return;
     final selectionStamp = selectionRequest;
+    final coordinator = mutationCoordinator(current, started);
     bool staged = false, conflict = false;
     bool sameSession() =>
         mounted && started == operation && identical(token, current);
@@ -5807,7 +5891,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                           backgroundColor: Theme.of(dialog).colorScheme.error,
                         )
                       : null,
-                  onPressed: saving
+                  onPressed: saving || coordinator.retryBlocked
                       ? null
                       : () async {
                           if (!valid() || !matchesSelection()) return;
@@ -5829,26 +5913,26 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                   message: '回收站已关闭，无法移入回收站。请先在当前密码库设置中启用回收站。',
                                 );
                             }
-                            final result = await const MutationSaveCoordinator()
-                                .run(
-                                  staged: staged,
-                                  method: 'mutate',
-                                  arguments: {'mutation': jsonEncode(mutation)},
-                                  isCurrent: () =>
-                                      valid() &&
-                                      dialog.mounted &&
-                                      matchesSelection(),
-                                  invoke: (method, arguments) =>
-                                      invokeSessionCommand(
-                                        current!,
-                                        method,
-                                        arguments,
-                                      ),
-                                  onStaged: (candidateDirty) {
-                                    staged = true;
-                                    setState(() => dirty = candidateDirty);
-                                  },
-                                );
+                            final result = await coordinator.run(
+                              staged: staged,
+                              method: 'mutate',
+                              arguments: {'mutation': jsonEncode(mutation)},
+                              isCurrent: () =>
+                                  valid() &&
+                                  dialog.mounted &&
+                                  matchesSelection(),
+                              invoke: (method, arguments) =>
+                                  invokeSessionCommand(
+                                    current!,
+                                    method,
+                                    arguments,
+                                  ),
+                              onStaged: (candidateDirty) {
+                                publishMutationReceipt(coordinator, current);
+                                staged = true;
+                                setState(() => dirty = candidateDirty);
+                              },
+                            );
                             if (!valid() || !dialog.mounted) return;
                             if (result == MutationSaveResult.saved) {
                               setState(() => dirty = false);
@@ -5856,9 +5940,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                             } else {
                               update(() {
                                 saving = false;
-                                dialogError = staged
+                                dialogError = coordinator.retryBlocked
+                                    ? '无法确认修改结果，请关闭后重新打开密码库核对'
+                                    : staged
                                     ? '修改已保留，尚未写入密码库，请重试保存'
-                                    : '尚未确认修改，请重试';
+                                    : '无法确认修改结果，请关闭后重新打开密码库核对';
                               });
                             }
                           } on PlatformException catch (e) {
@@ -5869,7 +5955,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                             } else {
                               update(() {
                                 saving = false;
-                                dialogError = staged
+                                dialogError = coordinator.retryBlocked
+                                    ? '无法确认修改结果，请关闭后重新打开密码库核对'
+                                    : staged
                                     ? e.message ?? '修改已保留，尚未写入密码库，请重试保存'
                                     : e.code == 'core_1' || e.code == 'core_11'
                                     ? '内容或回收站配置已改变，请取消后重新选择。'
@@ -5920,11 +6008,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   Future<void> showVaultSettings() async {
+    if (mutationBlocked) {
+      setState(() => error = '无法确认上次修改结果，请关闭后重新打开密码库核对');
+      return;
+    }
     final current = token, started = operation;
     final session = BridgeUnlockState.parse(current);
     if (session == null || busy || editing || leaving) return;
     bool valid() => mounted && operation == started && token == current;
     setState(() => editing = true);
+    final coordinator = mutationCoordinator(current, started);
     bool staged = false, conflict = false;
     VaultSettingsExit? exit;
     TextEditingController? nameController, itemsController, sizeController;
@@ -5955,6 +6048,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             readOnly: !session.editable,
             unsaved: dirty,
             apply: (mutation) async {
+              if (mutationBlocked)
+                return const VaultSettingsSaveResult(
+                  saved: false,
+                  staged: false,
+                  error: '无法确认修改结果，请关闭后重新打开密码库核对',
+                );
               if (!valid() || !dialog.mounted)
                 return VaultSettingsSaveResult(saved: false, staged: staged);
               try {
@@ -5978,7 +6077,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 }
                 if (!valid() || !dialog.mounted)
                   return VaultSettingsSaveResult(saved: false, staged: staged);
-                final result = await const MutationSaveCoordinator().run(
+                final result = await coordinator.run(
                   staged: staged,
                   method: 'mutate',
                   arguments: {'mutation': jsonEncode(mutation)},
@@ -5986,6 +6085,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                   invoke: (method, arguments) =>
                       invokeSessionCommand(current!, method, arguments),
                   onStaged: (candidateDirty) {
+                    publishMutationReceipt(coordinator, current);
                     staged = true;
                     setState(() {
                       dirty = candidateDirty;
@@ -6006,7 +6106,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 return VaultSettingsSaveResult(
                   saved: false,
                   staged: staged,
-                  error: staged ? '修改已保留，尚未写入密码库，请重试保存' : '尚未确认修改，请重试',
+                  error: staged
+                      ? '修改已保留，尚未写入密码库，请重试保存'
+                      : '无法确认修改结果，请关闭后重新打开密码库核对',
                 );
               } on PlatformException catch (e) {
                 if (valid() &&
@@ -6063,6 +6165,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   Future<void> changeCredentials() async {
+    if (mutationBlocked) {
+      setState(() => error = '无法确认上次修改结果，请关闭后重新打开密码库核对');
+      return;
+    }
     final current = token, started = operation;
     if (current == null ||
         current['editable'] != true ||
@@ -6506,6 +6612,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   Future<void> showHistory() async {
+    if (mutationBlocked) {
+      setState(() => error = '无法确认上次修改结果，请关闭后重新打开密码库核对');
+      return;
+    }
     final current = token,
         id = selected,
         started = operation,

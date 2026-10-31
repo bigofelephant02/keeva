@@ -1,3 +1,7 @@
+import 'package:flutter/services.dart';
+
+import 'accepted_mutation_save.dart';
+
 enum MutationSaveResult { saved, revoked, editUnconfirmed, saveUnconfirmed }
 
 typedef MutationTransport = Future<Map<String, dynamic>?> Function(
@@ -5,9 +9,24 @@ typedef MutationTransport = Future<Map<String, dynamic>?> Function(
   Map<String, dynamic> arguments,
 );
 
-/// Acknowledges a candidate before saving it; retries never repeat a mutation.
+class _UnconfirmedMutation implements Exception {}
+
+class _UnconfirmedSave implements Exception {}
+
+/// One interaction owns the existing accepted-revision receipt. UI `staged`
+/// is presentation only: it must never reconstruct or replace a save revision.
 class MutationSaveCoordinator {
-  const MutationSaveCoordinator();
+  MutationSaveCoordinator({this.onUnconfirmed});
+  final void Function()? onUnconfirmed;
+  final receipt = AcceptedMutationSaveCoordinator();
+  bool _retryBlocked = false;
+  bool get retryBlocked => _retryBlocked;
+  void _block() {
+    if (!_retryBlocked) {
+      _retryBlocked = true;
+      onUnconfirmed?.call();
+    }
+  }
 
   Future<MutationSaveResult> run({
     required bool staged,
@@ -18,23 +37,55 @@ class MutationSaveCoordinator {
     required void Function(bool dirty) onStaged,
   }) async {
     if (!isCurrent()) return MutationSaveResult.revoked;
-    int? acceptedRevision;
-    if (!staged) {
-      final result = await invoke(method, arguments);
-      if (!isCurrent()) return MutationSaveResult.revoked;
-      if (result == null) return MutationSaveResult.editUnconfirmed;
-      acceptedRevision = result['revision'] is int
-          ? result['revision'] as int
-          : null;
-      onStaged(result['dirty'] == true);
+    if (_retryBlocked || (staged && receipt.pendingRevision == null)) {
+      _block();
+      return MutationSaveResult.editUnconfirmed;
     }
-    if (!isCurrent()) return MutationSaveResult.revoked;
-    final saved = await invoke('save', {
-      if (acceptedRevision != null) 'expectedRevision': acceptedRevision,
-    });
-    if (!isCurrent()) return MutationSaveResult.revoked;
-    return saved?['dirty'] == false
-        ? MutationSaveResult.saved
-        : MutationSaveResult.saveUnconfirmed;
+    try {
+      final saved = await receipt.run(
+        isCurrent: isCurrent,
+        execute: () async {
+          final result = await invoke(method, arguments);
+          final revision = result?['revision'];
+          if (result?['dirty'] != true ||
+              revision is! int ||
+              revision < 1 ||
+              revision > 0x7fffffffffffffff) {
+            throw _UnconfirmedMutation();
+          }
+          return revision;
+        },
+        onAccepted: (_) => onStaged(true),
+        save: (revision) async {
+          final saved = await invoke('save', {'expectedRevision': revision});
+          if (saved?['dirty'] != false) throw _UnconfirmedSave();
+        },
+      );
+      return saved ? MutationSaveResult.saved : MutationSaveResult.revoked;
+    } on _UnconfirmedMutation {
+      _block();
+      return isCurrent()
+          ? MutationSaveResult.editUnconfirmed
+          : MutationSaveResult.revoked;
+    } on _UnconfirmedSave {
+      return isCurrent()
+          ? MutationSaveResult.saveUnconfirmed
+          : MutationSaveResult.revoked;
+    } on PlatformException catch (error) {
+      if (receipt.pendingRevision == null &&
+          [
+            'core_14',
+            'core_15',
+            'core_255',
+            'mutation_unconfirmed',
+            'bridge_unavailable',
+          ].contains(error.code)) {
+        _block();
+      }
+      rethrow;
+    } catch (_) {
+      if (receipt.pendingRevision == null) _block();
+      rethrow;
+    }
   }
 }

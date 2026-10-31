@@ -1,0 +1,8 @@
+structural-seed
+PASS: independent synthetic structural operation
+structural-compare group_rename forward
+PASS: independent synthetic structural operation
+structural-resave group_rename forward
+PASS: independent synthetic structural operation
+structural-compare group_rename forward resaved
+PASS: independent synthetic structural operation

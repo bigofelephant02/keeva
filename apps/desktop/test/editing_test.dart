@@ -5136,19 +5136,30 @@ void main() {
     await tester.pump();
     core.mutationCompletion!.complete(null);
     await tester.pumpAndSettle();
-    expect(find.text('无法确认修改结果，请重新打开密码库核对'), findsOneWidget);
+    expect(find.textContaining('无法确认修改结果'), findsWidgets);
     expect(core.saves, 0);
     expect(
       tester.widget<TextField>(find.byKey(const Key('new-name'))).enabled,
       isTrue,
     );
     core.mutationCompletion = null;
-    await tester.tap(find.byKey(const Key('apply-create')));
+    final mutations = core.mutations;
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(const Key('apply-create')))
+          .onPressed,
+      isNull,
+    );
+    await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
-    expect(core.saves, 1);
+    await tester.tap(find.byKey(const Key('new-group')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('new-name')), findsNothing);
+    expect(core.saves, 0);
+    expect(core.mutations, mutations);
     expect(
       core.groupItems.where((group) => group['name'] == 'Synthetic group'),
-      hasLength(1),
+      isEmpty,
     );
     await tester.pumpWidget(const SizedBox.shrink());
   });

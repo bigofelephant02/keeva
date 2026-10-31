@@ -1,0 +1,37 @@
+{
+  "synthetic_only": true,
+  "engine": {
+    "assembly_sha256": "a4a37d628a9aa39635ddf166ab3179e8f9c8037415f201a92620ddbf81f35530",
+    "sources": {
+      "foundation/interop/keepass/Headless.cs": "ce0e6be8b64778dcfdfafe05dca848b110225ccc478c92cab1ec83826ea89379",
+      "foundation/interop/keepass/HistoryAttachmentsGuiFixture.cs": "90aa74a402567e5834df853edcb27d528c48d49d2139495cd9b9b59eb999f443",
+      "foundation/interop/keepass/Program.cs": "dfa2268647f817c05c62a5135f3d2978b7fec91c48964623f3e3345ebdd06a46",
+      "foundation/interop/keepass/StructuralUndo.cs": "13c1b09019a95ba0ae938aa64ea838e32fb00240f4d4c5eead47130ffcbe7727",
+      "foundation/interop/keepass/TotpGuiFixture.cs": "af50b08ebe85a59953e9b5a19a0360019c8a26480ca8de1fc77f627aaca60afd",
+      "foundation/interop/keepass/TypedEntryWorkspace.cs": "6a52d837a9e630cc28c7886f5c629f1b671382d0cd34cddc7a6579fb2c57153b",
+      "foundation/interop/keepass/EngineProbe.csproj": "ca18b6a6e8f3c1a0d8260fd3dc9095dc8bb7a540be602568a570aea6e6a10f60"
+    }
+  },
+  "snapshots": [
+    {
+      "file": "forward.kdbx",
+      "sha256": "3e846b249a7c0fb0e16713775397f601f72d3f481e083cbd456bf3abdc84b456",
+      "keepass_full_canonical": "passed",
+      "xc_current_attachment_bytes": "passed"
+    },
+    {
+      "file": "independent-forward.kdbx",
+      "sha256": "dc00857041e75eb655d0949d32bc8d06019fc3674e02c8194f61d8e80351739f",
+      "keepass_full_canonical": "passed",
+      "xc_current_attachment_bytes": "passed"
+    }
+  ],
+  "snapshot_count": 2,
+  "source_unchanged": true,
+  "normalizer_changed": false,
+  "limits": [
+    "Candidate acceptance/failure/retry observations require separate actual GUI evidence",
+    "Full Canonical proves exactly one intended metadata result; does not alone count attempted callbacks",
+    "One AES/AES password synthetic profile; not a complete F2 matrix"
+  ]
+}

@@ -1,0 +1,50 @@
+Legacy environment variables detected:
+  FVM_HOME → Consider using FVM_CACHE_PATH
+
+Resolving dependencies...
+Downloading packages...
+  material_color_utilities 0.13.0 (0.13.1 available)
+  test_api 0.7.12 (0.7.15 available)
+  vector_math 2.4.3 (2.4.4 available)
+  web 1.1.1 (1.1.2 available)
+Got dependencies!
+4 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+00:00 +0: loading /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/mutation_receipt_test.dart
+00:00 +0: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: pending model changes block another recycle operation before confirmation
+00:00 +1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: pending model changes block another recycle operation before confirmation
+00:00 +2: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: pending model changes block another recycle operation before confirmation
+00:00 +3: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: pending model changes block another recycle operation before confirmation
+00:00 +4: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: pending model changes block another recycle operation before confirmation
+00:01 +5: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: batch copy confirms persistence before reporting completion
+00:02 +6: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/mutation_receipt_flow_test.dart: group retry preserves accepted revision instead of querying newer state
+00:02 +7: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: disabled recycle group deletion names the subtree and safely saves once
+00:03 +8: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: failed batch save retries only save and preserves frozen selection
+00:03 +9: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/mutation_receipt_flow_test.dart: closing failed group dialog keeps the same receipt for later save
+00:04 +10: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: disabled recycle batch confirmation submits one atomic delete and save
+00:04 +11: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: disabled recycle batch confirmation submits one atomic delete and save
+00:04 +12: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: preexisting candidate is not silently saved by batch copy
+00:05 +13: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: native settings use a distinct action and name saves once
+00:05 +14: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: move save failure freezes destination and retries without another move
+00:05 +15: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: recycle policy saves once without changing history parameters
+00:06 +16: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: attachment import save retry never reopens picker or adds history twice
+00:06 +17: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: unset recycle policy remains absent on unrelated save
+00:06 +18: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: attachment picker cancellation never saves
+00:06 +19: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: disabled recycle deletion explicitly confirms and retries only save
+00:07 +20: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: disabled recycle deletion explicitly confirms and retries only save
+00:07 +21: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: lock while failed batch retry is visible closes the retry UI
+00:07 +22: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: lock while failed batch retry is visible closes the retry UI
+00:07 +23: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: lock retires a policy query before confirmation is shown
+00:07 +24: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: lock closes both attachment page and nested save retry
+00:07 +25: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: history change requires explicit confirmation and sends exact bytes
+00:08 +26: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: failed disk save freezes candidate and retry does not trim twice
+00:08 +27: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: missing and non-MiB metadata are preserved in a name-only save
+00:08 +28: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: changing history again clears its confirmation
+00:08 +29: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: cancel keeps draft until the user explicitly discards it
+00:09 +30: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: read-only and existing unsaved changes offer inspection only
+00:09 +31: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: cancelled directory grant keeps settings without mutation
+00:09 +32: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: lock clears form controllers and rejects late disk completion
+00:09 +33: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: existing unsaved model changes block settings mutation
+00:10 +34: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: lock revokes a settings query before its dialog is published
+00:10 +35: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: small dark window with large text remains scrollable and can save
+00:10 +36: All tests passed!

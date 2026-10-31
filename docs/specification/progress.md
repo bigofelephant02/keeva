@@ -5,6 +5,14 @@
 
 
 
+## 2026-10-31：B-07r旧mutation保存固定接受版本
+
+- 审计旧MutationSaveCoordinator acceptedRevision仅是run局部，staged=true重试会退化为不带N的save。旧HEAD真实红测为期望[7,7]实际[7,null]，未知ack也从一次execute变成两次。不是按旧子任务机械扩张，而是现有B-07明确持久协调/安全错误合同缺口。
+- 每交互持久持有既有AcceptedMutationSaveCoordinator，五个调用点不再创建临时const。onAccepted把同receipt发布到原pendingWorkspaceSave/session；对话框内重试、保留关闭后的全局保存均固定原N，不能query较新候选。未知/畸形接受结果及不确定异常阻断当前交互和当前会话的新修改/保存；明确要求关闭重开核对，不悄悄继续其它流程。Root clock改动与此独立提交。
+- 保存定向36通过；首次全套730/1唯一TOTP实时边界失败，另以独立clock修复，不以重跑掩盖。当前组合全套732及analyze通过；红绿/首次全量均保留。Native/Rust未改，Release37的.a与已验证36精确相同，应用签名/沙箱/部署检查通过。
+- 实机专用合成分组name+tags：仅隔离app默认Backups目录注入可逆文件阻断，首次保存提示候选已保留且备份失败；原cipher完整不变。恢复原目录后只点重试保存，窗口刷新为预期组名；官方完整Canonical/独立重存/XC全部当前附件两份通过，精确原cipher备份恰1份。实际GUI证明故障/重试工作流，单次execute和N不变由unit/Widget wire断言证明，不从文件对比推断回调次数。
+- 未触真实库，未读模型或凭据内容；合成故障标记单独保留、目录已恢复；隔离应用正常退出。证据evidence/mutation-retry-receipt-2026-10-31/。固定 **28/37 完成、9/37 未完成**；B-07还剩availability/遗漏动作与共同结果错误边界两组，不新增任意文件拆分要求。
+
 ## 2026-10-31：B-06au密码工作区独立AX动作修复
 
 - 真实Release36将“密码/密码/生成密码”合为一个button；宽/窄Mac NativeInputHost红测也找不到独立生成button。给敏感输入、显隐、生成和更多操作建立独立语义边界，去重复父label，保SDK button/tap和原adaptive图标；Native安全输入、值传输和撤销未改，普通字段命名未回退。

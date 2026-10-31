@@ -1,0 +1,9 @@
+# 旧修改流程的固定版本保存回执
+
+B-07r属于既有协调状态/错误合同范围。每个交互持久复用AcceptedMutationSaveCoordinator；UI staged仅表示展示状态，不得重建或替换接受revision。execute明确接受N后，每次save都显式传N。保存失败不再执行mutation，不重新query较新候选；关闭交互保留修改时，同receipt转交既有pendingWorkspaceSave/session，因此全局保存也固定N。
+
+未知接受状态没有可保存的已确认N，必须阻断该交互及当前会话的新修改或查询版本后保存，允许关闭/锁定/重新打开核对。该标记是传输不确定性的UI门禁，不是另建业务候选或revision源；Rust仍是保存与恢复 authority。换会话清理旧UI标记，迟到结果不污染新session。
+
+红测捕获旧实现[7,null]及未知ack重复execute；定向36/最终组合732/analyze通过，包含服务端当前版本被提高20时仍保持原N、dialog关闭后global save、锁定及未知状态其它入口拒绝。一次TOTP实时边界失败单独修复受控时钟，保留原失败记录。
+
+Release37实机仅合成group rename+tag：可逆备份失败时原cipher不变；恢复目录后只点重试保存成功，独立完整Canonical和独立重存/XC附件两份通过，恰一份备份精确匹配原cipher。GUI不单独证明回调次数，wire断言与之共同构成证据。没有全F2/VoiceOver/所有故障算法凭据放行。详见evidence/mutation-retry-receipt-2026-10-31/。
