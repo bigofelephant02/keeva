@@ -24,6 +24,7 @@ mod history;
 mod local;
 mod panic_boundary;
 mod password;
+mod typed_history_reads;
 mod typed_totp;
 
 #[unsafe(no_mangle)]

@@ -1,28 +1,35 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'src/rust/api.dart' show BridgeAttachmentPage, BridgeAttachmentSummary;
+
 class AttachmentsDialog extends StatefulWidget {
   const AttachmentsDialog({
     super.key,
     required this.editable,
     required this.request,
+    required this.initialRevision,
+    required this.refreshRevision,
     required this.action,
   });
   final bool editable;
-  final Future<Map<String, dynamic>?> Function(int) request;
+  final Future<BridgeAttachmentPage?> Function(int, int) request;
+  final int initialRevision;
+  final Future<int?> Function() refreshRevision;
   final Future<bool> Function(String, Map<String, dynamic>) action;
   @override
   State<AttachmentsDialog> createState() => _AttachmentsDialogState();
 }
 
 class _AttachmentsDialogState extends State<AttachmentsDialog> {
-  List<Map<String, dynamic>> items = [];
+  List<BridgeAttachmentSummary> items = [];
   int offset = 0, total = 0, revision = 0, request = 0;
   bool loading = true, working = false, submissionBlocked = false;
   String? error, status, removing;
   @override
   void initState() {
     super.initState();
+    revision = widget.initialRevision;
     load(0);
   }
 
@@ -33,7 +40,7 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
             ? e.message ?? '条目已改变，请刷新附件列表后重试'
             : e.message ?? '无法完成附件操作，请重试')
       : '无法完成附件操作，请重试';
-  Future<void> load(int next) async {
+  Future<void> load(int next, {bool refresh = false}) async {
     final id = ++request;
     setState(() {
       loading = true;
@@ -41,13 +48,17 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
       removing = null;
     });
     try {
-      final data = await widget.request(next);
+      final expected = refresh ? await widget.refreshRevision() : revision;
+      if (!mounted || id != request || expected == null) return;
+      final data = await widget.request(next, expected);
       if (!current(id) || data == null) return;
+      if (!refresh && next > 0 && data.total.toInt() != total)
+        throw PlatformException(code: 'core_10');
       setState(() {
-        items = (data['attachments'] as List).cast<Map<String, dynamic>>();
+        items = data.attachments;
         offset = next;
-        total = data['total'] as int;
-        revision = data['revision'] as int;
+        total = data.total.toInt();
+        revision = data.revision.toInt();
       });
     } catch (e) {
       if (current(id)) setState(() => error = message(e));
@@ -73,7 +84,7 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
       if (method == 'exportAttachment') {
         setState(() => status = '已导出附件');
       } else {
-        await load(0);
+        await load(0, refresh: true);
       }
     } catch (e) {
       if (current(id))
@@ -118,14 +129,14 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
                     children: [
                       for (final item in items)
                         ListTile(
-                          key: ValueKey('attachment-${item['name']}'),
+                          key: ValueKey('attachment-${item.name}'),
                           leading: const Icon(Icons.insert_drive_file_outlined),
                           title: Text(
-                            item['name'] as String,
+                            item.name,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          subtitle: Text(size(item['bytes'] as int)),
+                          subtitle: Text(size(item.bytes.toInt())),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -135,7 +146,7 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
                                     ? null
                                     : () => perform(
                                         'exportAttachment',
-                                        item['name'] as String,
+                                        item.name,
                                       ),
                                 icon: const Icon(
                                   Icons.download_outlined,
@@ -148,7 +159,7 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
                                   onPressed: working || submissionBlocked
                                       ? null
                                       : () => setState(() {
-                                          removing = item['name'] as String;
+                                          removing = item.name;
                                           status = null;
                                           error = null;
                                         }),
@@ -226,7 +237,9 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
           label: const Text('添加附件…'),
         ),
       TextButton(
-        onPressed: working || submissionBlocked ? null : () => load(offset),
+        onPressed: working || submissionBlocked
+            ? null
+            : () => load(0, refresh: true),
         child: const Text('刷新附件列表'),
       ),
       TextButton(

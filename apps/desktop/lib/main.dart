@@ -48,6 +48,8 @@ import 'application/accepted_mutation_save.dart';
 import 'bridge/master_password.dart';
 import 'bridge/entry_workspace.dart' as workspace_bridge;
 import 'bridge/totp.dart' as totp_bridge;
+import 'bridge/history.dart' as history_bridge;
+import 'bridge/attachments.dart' as attachment_bridge;
 import 'src/rust/api.dart'
     hide
         executeStructuralHistory,
@@ -341,6 +343,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   bool get workspaceLoading => draftLifecycle.loading;
   bool get workspaceSaving => draftLifecycle.saving;
   bool get workspaceStaged => draftLifecycle.staged;
+  int workspaceAttachmentTotal = 0;
+  bool loadingMoreWorkspaceAttachments = false;
   int? workspaceBaseRevision;
   String? workspaceAcceptedEntryId;
   bool workspaceSubmissionBlocked = false;
@@ -3548,6 +3552,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       if (observed != null && state.revision != BigInt.from(observed))
         throw PlatformException(code: 'core_10', message: '条目已改变，请重新选择条目后编辑');
       workspaceBaseRevision = state.revision.toInt();
+      workspaceAttachmentTotal = 0;
+      loadingMoreWorkspaceAttachments = false;
       workspaceReceipt = AcceptedMutationSaveCoordinator();
       workspaceAcceptedEntryId = null;
       workspaceSubmissionBlocked = false;
@@ -3614,28 +3620,30 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           ),
         );
       }
-      final attachmentRaw = await coreChannel.invokeMethod<String>(
-        'attachments',
-        {...current, 'id': id, 'offset': 0},
+      final session = BridgeUnlockState.parse(current)!;
+      final attachmentData = await attachment_bridge.readEntryAttachments(
+        session,
+        id,
+        workspaceBaseRevision!,
+        0,
+        isCurrent: () =>
+            mounted &&
+            started == operation &&
+            identical(current, token) &&
+            draftLifecycleController.accepts(instance),
       );
       if (!mounted ||
           started != operation ||
           !draftLifecycleController.accepts(instance))
         return;
-      final attachmentData = attachmentRaw == null
-          ? null
-          : jsonDecode(attachmentRaw) as Map<String, dynamic>;
       setState(() {
         final existing = <DraftAttachment>[];
-        for (final item
-            in (attachmentData?['attachments'] as List? ?? const [])) {
-          final attachment = DraftAttachment.parse(
-            Map<String, dynamic>.from(item as Map),
+        for (final item in attachmentData.attachments) {
+          existing.add(
+            DraftAttachment(name: item.name, bytes: item.bytes.toInt()),
           );
-          if (attachment == null)
-            throw PlatformException(code: 'invalid', message: '无法读取附件列表，请重试');
-          existing.add(attachment);
         }
+        workspaceAttachmentTotal = attachmentData.total.toInt();
         draftAttachmentsController.load(instance, existing);
         workspaceFields = loaded;
         workspaceGroup = selectedEntryGroup;
@@ -3661,6 +3669,64 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           field.dispose();
         }
       }
+    }
+  }
+
+  Future<void> loadMoreWorkspaceAttachments() async {
+    final current = token,
+        id = selected,
+        started = operation,
+        instance = workspaceInstance,
+        revision = workspaceBaseRevision;
+    final session = BridgeUnlockState.parse(current);
+    if (session == null ||
+        id == null ||
+        revision == null ||
+        workspaceCreating ||
+        workspaceSaving ||
+        workspaceStaged ||
+        workspaceSubmissionBlocked ||
+        loadingMoreWorkspaceAttachments)
+      return;
+    final offset = draftAttachments.existing.length;
+    bool valid() =>
+        mounted &&
+        started == operation &&
+        identical(current, token) &&
+        draftLifecycleController.accepts(instance) &&
+        workspaceBaseRevision == revision &&
+        !workspaceStaged &&
+        !workspaceSubmissionBlocked;
+    setState(() => loadingMoreWorkspaceAttachments = true);
+    try {
+      final page = await attachment_bridge.readEntryAttachments(
+        session,
+        id,
+        revision,
+        offset,
+        isCurrent: valid,
+      );
+      if (!valid()) return;
+      if (page.total.toInt() != workspaceAttachmentTotal ||
+          page.attachments.any(
+            (item) => draftAttachments.existing.any(
+              (existing) => existing.name == item.name,
+            ),
+          ))
+        throw PlatformException(
+          code: 'core_10',
+          message: '附件列表已改变，请关闭后重新打开编辑器',
+        );
+      draftAttachmentsController.load(instance, [
+        ...draftAttachments.existing,
+        for (final item in page.attachments)
+          DraftAttachment(name: item.name, bytes: item.bytes.toInt()),
+      ]);
+    } on PlatformException catch (e) {
+      if (valid()) setState(() => workspaceError = e.message ?? '无法读取更多附件，请重试');
+    } finally {
+      if (mounted && instance == workspaceInstance)
+        setState(() => loadingMoreWorkspaceAttachments = false);
     }
   }
 
@@ -5895,7 +5961,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       if (!valid() || !authorized) return;
     }
     editing = true;
-    bool staged = false, conflict = false;
+    bool staged = false, conflict = false, credentialsSaved = false;
     final secret = TextEditingController(),
         confirmation = TextEditingController();
     final controllers = [secret, confirmation];
@@ -5960,6 +6026,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                   return CredentialsSaveResult(saved: false, staged: staged);
                 }
                 if (saved) {
+                  credentialsSaved = true;
                   pendingCredentialSave = null;
                   pendingCredentialSession = null;
                   setState(() => dirty = false);
@@ -6027,6 +6094,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         setState(() => editing = false);
       else if (!mounted)
         editing = false;
+    }
+    if (valid() && credentialsSaved && selected != null) {
+      final id = selected!,
+          request = selectionRequest + 1,
+          refreshGeneration = presentationFailureGeneration;
+      await selectRefreshedEntry(id);
+      if (valid() &&
+          selected == id &&
+          selectionRequest == request &&
+          presentationFailureGeneration != refreshGeneration) {
+        setState(() => error = '主密码已保存，但无法刷新条目，请重新选择条目或重新打开密码库');
+      }
     }
     if (valid() && conflict) await resolveSaveConflict(started);
   }
@@ -6185,7 +6264,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         id = selected,
         started = operation,
         selection = selectionRequest;
-    if (current == null || id == null || busy || editing || leaving) return;
+    if (current == null ||
+        id == null ||
+        detailRevision == null ||
+        busy ||
+        editing ||
+        leaving)
+      return;
+    final session = BridgeUnlockState.parse(current)!;
+    final initialRevision = detailRevision!;
     bool valid() =>
         mounted &&
         started == operation &&
@@ -6200,16 +6287,20 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         editorContext = dialog;
         return AttachmentsDialog(
           editable: current['editable'] == true && !selectedRecycled,
-          request: (offset) async {
+          initialRevision: initialRevision,
+          refreshRevision: () async {
+            final detail = await readEntryDetail(session, id);
+            return valid() ? detail.revision.toInt() : null;
+          },
+          request: (offset, revision) async {
             if (!valid()) return null;
-            final raw = await coreChannel.invokeMethod<String>('attachments', {
-              ...current,
-              'id': id,
-              'offset': offset,
-            });
-            if (!valid() || raw == null) return null;
-            final data = jsonDecode(raw) as Map<String, dynamic>;
-            return data['epoch'] == current['epoch'] ? data : null;
+            return attachment_bridge.readEntryAttachments(
+              session,
+              id,
+              revision,
+              offset,
+              isCurrent: valid,
+            );
           },
           action: (method, args) async {
             if (!valid()) return false;
@@ -6284,7 +6375,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         id = selected,
         started = operation,
         selection = selectionRequest;
-    if (current == null || id == null || busy || editing || leaving) return;
+    if (current == null ||
+        id == null ||
+        detailRevision == null ||
+        busy ||
+        editing ||
+        leaving)
+      return;
+    final session = BridgeUnlockState.parse(current)!;
+    final initialRevision = detailRevision!;
+    final receipt = AcceptedMutationSaveCoordinator();
     editing = true;
     bool staged = false, conflict = false;
     (bool, int, int)? stagedHistory;
@@ -6306,12 +6406,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           int revision, {
           bool deleting = false,
         }) async {
-          HistoryRestoreSaveResult failed([String? error]) =>
-              HistoryRestoreSaveResult(
-                saved: false,
-                staged: staged,
-                error: error,
-              );
+          HistoryRestoreSaveResult failed([
+            String? error,
+            bool retryBlocked = false,
+          ]) => HistoryRestoreSaveResult(
+            saved: false,
+            staged: staged,
+            error: error,
+            retryBlocked: retryBlocked,
+          );
           if (!valid() || !dialog.mounted) return failed();
           if (staged && stagedHistory != (deleting, index, revision))
             return failed('请先保存已保留的历史修改');
@@ -6338,36 +6441,54 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               if (!valid() || !dialog.mounted || !authorized)
                 return failed(deleting ? '尚未授权保存，未删除历史版本' : '尚未授权保存，未恢复历史版本');
             }
-            final result = await const MutationSaveCoordinator().run(
-              staged: staged,
-              method: 'mutate',
-              arguments: {
-                'mutation': jsonEncode({
-                  'kind': deleting ? 'delete_history' : 'restore_history',
-                  'id': id,
-                  'index': index,
-                  'revision': revision,
-                }),
-              },
+            final saved = await receipt.run(
               isCurrent: () => valid() && dialog.mounted,
-              invoke: (method, arguments) =>
-                  invokeSessionCommand(current, method, arguments),
-              onStaged: (candidateDirty) {
+              execute: () => history_bridge.mutateHistoryVersion(
+                session,
+                id,
+                revision,
+                index,
+                deleting: deleting,
+                isCurrent: () => valid() && dialog.mounted,
+              ),
+              onAccepted: (_) {
                 staged = true;
                 stagedHistory = (deleting, index, revision);
                 for (final controller in controllers) {
                   controller.clear();
                 }
-                setState(() => dirty = candidateDirty);
+                pendingStructuralUndo = null;
+                pendingCredentialSave = null;
+                pendingCredentialSession = null;
+                pendingWorkspaceSave = receipt;
+                pendingWorkspaceSession = current;
+                setState(() => dirty = true);
+              },
+              save: (accepted) async {
+                await safeSaveVault(
+                  session,
+                  expectedRevision: accepted,
+                  isCurrent: () => valid() && dialog.mounted,
+                );
               },
             );
             if (!valid() || !dialog.mounted) return failed();
-            if (result == MutationSaveResult.saved) {
+            if (saved) {
+              pendingWorkspaceSave = null;
+              pendingWorkspaceSession = null;
               setState(() => dirty = false);
               return const HistoryRestoreSaveResult(saved: true, staged: true);
             }
             return failed(staged ? '修改已保留，尚未写入密码库，请重试保存' : '尚未确认修改，请重试');
           } on PlatformException catch (error) {
+            if (receipt.pendingRevision == null &&
+                [
+                  'mutation_unconfirmed',
+                  'core_14',
+                  'core_15',
+                ].contains(error.code)) {
+              return failed('无法确认历史修改结果，请关闭后重新打开密码库核对', true);
+            }
             if (valid() &&
                 dialog.mounted &&
                 staged &&
@@ -6388,16 +6509,41 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         return HistoryDialog(
           controllers: controllers,
           editable: current['editable'] == true,
-          request: (method, args) async {
+          initialRevision: initialRevision,
+          refreshRevision: () async {
+            final detail = await readEntryDetail(session, id);
+            return valid() ? detail.revision.toInt() : null;
+          },
+          page: (offset, revision) async {
             if (!valid()) return null;
-            final raw = await coreChannel.invokeMethod<String>(method, {
-              ...current,
-              'id': id,
-              ...args,
-            });
-            if (!valid() || raw == null) return null;
-            final data = jsonDecode(raw) as Map<String, dynamic>;
-            return data['epoch'] == current['epoch'] ? data : null;
+            return history_bridge.readHistoryPage(
+              session,
+              id,
+              revision,
+              offset,
+              isCurrent: valid,
+            );
+          },
+          detail: (index, revision) async {
+            if (!valid()) return null;
+            return history_bridge.readHistoryDetail(
+              session,
+              id,
+              revision,
+              index,
+              isCurrent: valid,
+            );
+          },
+          field: (index, revision, name) async {
+            if (!valid()) return null;
+            return history_bridge.readHistoryField(
+              session,
+              id,
+              revision,
+              index,
+              name,
+              isCurrent: valid,
+            );
           },
           restore: (index, revision) => applyHistory(index, revision),
           remove: (index, revision) =>
@@ -7239,6 +7385,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                     onAddTotp: addWorkspaceTotp,
                                     onMoveField: moveWorkspaceField,
                                     attachments: workspaceAttachments,
+                                    attachmentTotal: workspaceAttachmentTotal,
+                                    loadingMoreAttachments:
+                                        loadingMoreWorkspaceAttachments,
+                                    onLoadMoreAttachments:
+                                        loadMoreWorkspaceAttachments,
                                     addedAttachments: workspaceAddedAttachments,
                                     onAddAttachment: stageWorkspaceAttachment,
                                     onRemoveAddedAttachment:

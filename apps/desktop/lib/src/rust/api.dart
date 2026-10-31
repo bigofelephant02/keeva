@@ -8,7 +8,77 @@ import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `project_host_state`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `zeroize`, `zeroize`, `zeroize`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
+
+Future<BridgeHistoryPage> queryEntryHistoryPage({
+  required BigInt hostHandle,
+  required BigInt sessionHandle,
+  required BigInt epoch,
+  required String entryId,
+  required BigInt expectedRevision,
+  required BigInt offset,
+  required int limit,
+}) => RustLib.instance.api.crateApiQueryEntryHistoryPage(
+  hostHandle: hostHandle,
+  sessionHandle: sessionHandle,
+  epoch: epoch,
+  entryId: entryId,
+  expectedRevision: expectedRevision,
+  offset: offset,
+  limit: limit,
+);
+
+Future<BridgeHistoryDetail> queryHistoryDetail({
+  required BigInt hostHandle,
+  required BigInt sessionHandle,
+  required BigInt epoch,
+  required String entryId,
+  required BigInt index,
+  required BigInt expectedRevision,
+}) => RustLib.instance.api.crateApiQueryHistoryDetail(
+  hostHandle: hostHandle,
+  sessionHandle: sessionHandle,
+  epoch: epoch,
+  entryId: entryId,
+  index: index,
+  expectedRevision: expectedRevision,
+);
+
+Future<BridgeHistoryField> queryHistoryField({
+  required BigInt hostHandle,
+  required BigInt sessionHandle,
+  required BigInt epoch,
+  required String entryId,
+  required BigInt index,
+  required BigInt expectedRevision,
+  required String fieldName,
+}) => RustLib.instance.api.crateApiQueryHistoryField(
+  hostHandle: hostHandle,
+  sessionHandle: sessionHandle,
+  epoch: epoch,
+  entryId: entryId,
+  index: index,
+  expectedRevision: expectedRevision,
+  fieldName: fieldName,
+);
+
+Future<BridgeAttachmentPage> queryEntryAttachments({
+  required BigInt hostHandle,
+  required BigInt sessionHandle,
+  required BigInt epoch,
+  required String entryId,
+  required BigInt expectedRevision,
+  required BigInt offset,
+  required int limit,
+}) => RustLib.instance.api.crateApiQueryEntryAttachments(
+  hostHandle: hostHandle,
+  sessionHandle: sessionHandle,
+  epoch: epoch,
+  entryId: entryId,
+  expectedRevision: expectedRevision,
+  offset: offset,
+  limit: limit,
+);
 
 /// Parse metadata only. Invalid URI is None; the input is zeroized on every exit.
 Future<BridgeTotpMetadata?> validateTotpUri({required String uri}) =>
@@ -222,6 +292,59 @@ Future<BridgeGroupPage> queryGroupPage({
   epoch: epoch,
   offset: offset,
 );
+
+class BridgeAttachmentPage {
+  final BigInt epoch;
+  final BigInt revision;
+  final BigInt total;
+  final BigInt offset;
+  final List<BridgeAttachmentSummary> attachments;
+
+  const BridgeAttachmentPage({
+    required this.epoch,
+    required this.revision,
+    required this.total,
+    required this.offset,
+    required this.attachments,
+  });
+
+  @override
+  int get hashCode =>
+      epoch.hashCode ^
+      revision.hashCode ^
+      total.hashCode ^
+      offset.hashCode ^
+      attachments.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeAttachmentPage &&
+          runtimeType == other.runtimeType &&
+          epoch == other.epoch &&
+          revision == other.revision &&
+          total == other.total &&
+          offset == other.offset &&
+          attachments == other.attachments;
+}
+
+class BridgeAttachmentSummary {
+  final String name;
+  final BigInt bytes;
+
+  const BridgeAttachmentSummary({required this.name, required this.bytes});
+
+  @override
+  int get hashCode => name.hashCode ^ bytes.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeAttachmentSummary &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          bytes == other.bytes;
+}
 
 class BridgeEntryContentMutation {
   final BridgeEntryContentMutationKind kind;
@@ -751,6 +874,124 @@ class BridgeGroupSummary {
           entries == other.entries &&
           recycleBin == other.recycleBin &&
           recycled == other.recycled;
+}
+
+class BridgeHistoryDetail {
+  final BigInt epoch;
+  final BigInt revision;
+  final BigInt index;
+  final List<BridgeEntryField> fields;
+
+  const BridgeHistoryDetail({
+    required this.epoch,
+    required this.revision,
+    required this.index,
+    required this.fields,
+  });
+
+  @override
+  int get hashCode =>
+      epoch.hashCode ^ revision.hashCode ^ index.hashCode ^ fields.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeHistoryDetail &&
+          runtimeType == other.runtimeType &&
+          epoch == other.epoch &&
+          revision == other.revision &&
+          index == other.index &&
+          fields == other.fields;
+}
+
+class BridgeHistoryField {
+  final BigInt epoch;
+  final BigInt revision;
+  final String value;
+
+  const BridgeHistoryField({
+    required this.epoch,
+    required this.revision,
+    required this.value,
+  });
+
+  @override
+  int get hashCode => epoch.hashCode ^ revision.hashCode ^ value.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeHistoryField &&
+          runtimeType == other.runtimeType &&
+          epoch == other.epoch &&
+          revision == other.revision &&
+          value == other.value;
+}
+
+class BridgeHistoryPage {
+  final BigInt epoch;
+  final BigInt revision;
+  final BigInt total;
+  final BigInt offset;
+  final List<BridgeHistorySummary> history;
+
+  const BridgeHistoryPage({
+    required this.epoch,
+    required this.revision,
+    required this.total,
+    required this.offset,
+    required this.history,
+  });
+
+  @override
+  int get hashCode =>
+      epoch.hashCode ^
+      revision.hashCode ^
+      total.hashCode ^
+      offset.hashCode ^
+      history.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeHistoryPage &&
+          runtimeType == other.runtimeType &&
+          epoch == other.epoch &&
+          revision == other.revision &&
+          total == other.total &&
+          offset == other.offset &&
+          history == other.history;
+}
+
+class BridgeHistorySummary {
+  final BigInt index;
+  final String? modified;
+  final BigInt fields;
+  final BigInt attachments;
+
+  const BridgeHistorySummary({
+    required this.index,
+    this.modified,
+    required this.fields,
+    required this.attachments,
+  });
+
+  @override
+  int get hashCode =>
+      index.hashCode ^
+      modified.hashCode ^
+      fields.hashCode ^
+      attachments.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeHistorySummary &&
+          runtimeType == other.runtimeType &&
+          index == other.index &&
+          modified == other.modified &&
+          fields == other.fields &&
+          attachments == other.attachments;
 }
 
 class BridgeHostSession {

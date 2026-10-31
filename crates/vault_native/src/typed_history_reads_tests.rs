@@ -1,0 +1,363 @@
+//! Real KDBX history indices and explicit disclosure; never Debug values.
+use super::*;
+use crate::api::*;
+struct Fixture {
+    owner: u64,
+    host: Arc<CoreHost>,
+    token: SessionToken,
+    id: String,
+    empty: String,
+    bytes: Vec<u8>,
+}
+impl Fixture {
+    fn new() -> Self {
+        use keepass::db::Value;
+        let mut db = keepass::db::Database::new();
+        db.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
+        let id;
+        {
+            let mut root = db.root_mut();
+            let mut entry = root.add_entry();
+            id = entry.id().uuid().to_string();
+            entry.add_attachment("empty.bin", Value::Unprotected(Vec::new()));
+            entry.add_attachment("seven.bin", Value::Unprotected(vec![0; 7]));
+            entry.add_attachment("protected.bin", Value::protected(vec![1, 0, 255]));
+            for index in 0..3 {
+                entry.set_unprotected("Title", format!("synthetic history {index}"));
+                entry.set_protected("Password", format!("synthetic protected {index}"));
+                entry.set_unprotected("Empty", "");
+                // Existing XML<Key/> data remains readable; this does not
+                // permit the editor to create an empty field name.
+                entry.set_protected("", "synthetic unnamed historical value");
+                entry.set_unprotected(
+                    "Notes",
+                    match index {
+                        0 => "x".repeat(8192),
+                        1 => "x".repeat(8193),
+                        _ => "synthetic last".into(),
+                    },
+                );
+                let snapshot = (*entry).clone();
+                entry.history.get_or_insert_default().append_entry(snapshot);
+            }
+        }
+        let empty = db.root_mut().add_entry().id().uuid().to_string();
+        let mut bytes = Vec::new();
+        db.save(
+            &mut bytes,
+            keepass::DatabaseKey::new().with_password("fixture-only"),
+        )
+        .unwrap();
+        let owner = crate::hosts().create().unwrap();
+        let host = crate::hosts().get(owner).unwrap();
+        #[cfg(feature = "local-product")]
+        let codec = vault_kdbx::EditableKdbxCodec;
+        #[cfg(not(feature = "local-product"))]
+        let codec = vault_kdbx::KdbxCodec;
+        let token = host.unlock(&codec, &bytes, "fixture-only").unwrap();
+        Self {
+            owner,
+            host,
+            token,
+            id,
+            empty,
+            bytes,
+        }
+    }
+    fn page(&self, offset: u64, limit: u32) -> Result<BridgeHistoryPage, BridgeReadError> {
+        crate::api::query_entry_history_page(
+            self.owner,
+            self.token.handle,
+            self.token.epoch,
+            self.id.clone(),
+            0,
+            offset,
+            limit,
+        )
+    }
+    fn detail(&self, index: u64) -> Result<BridgeHistoryDetail, BridgeReadError> {
+        crate::api::query_history_detail(
+            self.owner,
+            self.token.handle,
+            self.token.epoch,
+            self.id.clone(),
+            index,
+            0,
+        )
+    }
+    fn field(&self, index: u64, name: &str) -> Result<BridgeHistoryField, BridgeReadError> {
+        crate::api::query_history_field(
+            self.owner,
+            self.token.handle,
+            self.token.epoch,
+            self.id.clone(),
+            index,
+            0,
+            name.into(),
+        )
+    }
+    fn attachments(
+        &self,
+        offset: u64,
+        limit: u32,
+    ) -> Result<BridgeAttachmentPage, BridgeReadError> {
+        crate::api::query_entry_attachments(
+            self.owner,
+            self.token.handle,
+            self.token.epoch,
+            self.id.clone(),
+            0,
+            offset,
+            limit,
+        )
+    }
+    fn read(&self, kind: u8) -> Result<(), BridgeReadError> {
+        match kind {
+            0 => self.page(0, 2).map(|_| ()),
+            1 => self.detail(0).map(|_| ()),
+            2 => self.field(0, "Password").map(|_| ()),
+            _ => self.attachments(0, 2).map(|_| ()),
+        }
+    }
+}
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        if let Ok(host) = crate::hosts().remove(self.owner) {
+            host.shutdown();
+        }
+    }
+}
+#[test]
+fn typed_history_real_cipher_pages_keep_original_indices_metadata_and_explicit_field_limits() {
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    let f = Fixture::new();
+    let first = f.page(0, 2).unwrap();
+    assert_eq!(first.total, 3);
+    assert_eq!(first.offset, 0);
+    assert_eq!(first.revision, 0);
+    assert_eq!(
+        first.history.iter().map(|h| h.index).collect::<Vec<_>>(),
+        vec![2, 1]
+    );
+    assert!(
+        first
+            .history
+            .iter()
+            .all(|h| h.attachments == 3 && h.fields >= 4)
+    );
+    let last = f.page(2, 2).unwrap();
+    assert_eq!(last.history.len(), 1);
+    assert_eq!(last.history[0].index, 0);
+    assert!(f.page(u64::MAX, 100).unwrap().history.is_empty());
+    let detail = f.detail(0).unwrap();
+    assert_eq!(detail.index, 0);
+    assert!(
+        detail
+            .fields
+            .iter()
+            .any(|field| field.name == "Password" && field.protected && !field.empty)
+    );
+    assert!(
+        detail
+            .fields
+            .iter()
+            .any(|field| field.name == "Empty" && !field.protected && field.empty)
+    );
+    assert!(
+        detail
+            .fields
+            .iter()
+            .any(|field| field.name.is_empty() && field.protected && !field.empty)
+    );
+    let unnamed = f.field(0, "").unwrap();
+    assert!(
+        unnamed.value == "synthetic unnamed historical value",
+        "existing unnamed history field became unreadable"
+    );
+    assert!(matches!(
+        f.field(0, "\0"),
+        Err(BridgeReadError::InvalidArgument)
+    ));
+    assert!(matches!(
+        f.field(0, &"x".repeat(4097)),
+        Err(BridgeReadError::InvalidArgument)
+    ));
+    let protected = f.field(0, "Password").unwrap();
+    assert!(
+        protected.value == "synthetic protected 0",
+        "historical field index changed"
+    );
+    assert_eq!(f.field(0, "Notes").unwrap().value.len(), 8192);
+    assert!(matches!(
+        f.field(1, "Notes"),
+        Err(BridgeReadError::ResourceLimit)
+    ));
+    assert!(matches!(f.detail(3), Err(BridgeReadError::NotFound)));
+    assert!(matches!(
+        f.field(0, "Missing"),
+        Err(BridgeReadError::NotFound)
+    ));
+    assert!(matches!(
+        f.page(0, 0),
+        Err(BridgeReadError::InvalidArgument)
+    ));
+    assert!(matches!(
+        f.page(0, 101),
+        Err(BridgeReadError::InvalidArgument)
+    ));
+    assert!(matches!(
+        crate::api::query_entry_history_page(
+            f.owner,
+            f.token.handle,
+            f.token.epoch,
+            "missing".into(),
+            0,
+            0,
+            10
+        ),
+        Err(BridgeReadError::InvalidArgument)
+    ));
+    assert!(matches!(
+        crate::api::query_entry_history_page(
+            f.owner,
+            f.token.handle,
+            f.token.epoch,
+            "00000000-0000-0000-0000-000000000000".into(),
+            0,
+            0,
+            10
+        ),
+        Err(BridgeReadError::NotFound)
+    ));
+    let empty = crate::api::query_entry_history_page(
+        f.owner,
+        f.token.handle,
+        f.token.epoch,
+        f.empty.clone(),
+        0,
+        0,
+        10,
+    )
+    .unwrap();
+    assert_eq!(empty.total, 0);
+    assert!(empty.history.is_empty());
+    assert!(!f.bytes.is_empty());
+}
+#[test]
+fn typed_attachment_metadata_counts_bytes_and_pages_without_disclosing_payload() {
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    let f = Fixture::new();
+    let first = f.attachments(0, 2).unwrap();
+    assert_eq!(first.total, 3);
+    assert_eq!(first.offset, 0);
+    assert_eq!(first.attachments.len(), 2);
+    assert!(
+        first
+            .attachments
+            .iter()
+            .any(|a| a.name == "empty.bin" && a.bytes == 0)
+    );
+    assert!(
+        first
+            .attachments
+            .iter()
+            .any(|a| a.name == "protected.bin" && a.bytes == 3)
+    );
+    let last = f.attachments(2, 2).unwrap();
+    assert_eq!(last.attachments.len(), 1);
+    assert!(last.attachments[0].name == "seven.bin");
+    assert_eq!(last.attachments[0].bytes, 7);
+    assert!(f.attachments(u64::MAX, 100).unwrap().attachments.is_empty());
+    assert!(matches!(
+        f.attachments(0, 101),
+        Err(BridgeReadError::InvalidArgument)
+    ));
+    assert!(matches!(
+        f.attachments(0, 0),
+        Err(BridgeReadError::InvalidArgument)
+    ));
+    let empty = crate::api::query_entry_attachments(
+        f.owner,
+        f.token.handle,
+        f.token.epoch,
+        f.empty.clone(),
+        0,
+        0,
+        10,
+    )
+    .unwrap();
+    assert_eq!(empty.total, 0);
+}
+#[test]
+fn typed_history_and_attachment_reads_reject_late_lifecycle_results_for_every_projection() {
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    for kind in 0..4 {
+        for action in ["lock", "close", "shutdown", "remove"] {
+            let f = Fixture::new();
+            let host = f.host.clone();
+            let session = f.token.handle;
+            let owner = f.owner;
+            AFTER_QUERY.with(|hook| {
+                *hook.borrow_mut() = Some(Box::new(move || match action {
+                    "lock" => {
+                        host.lock(session).unwrap();
+                    }
+                    "close" => {
+                        host.close(session).unwrap();
+                    }
+                    "shutdown" => host.shutdown(),
+                    "remove" => {
+                        crate::hosts().remove(owner).unwrap().shutdown();
+                    }
+                    _ => unreachable!(),
+                }))
+            });
+            assert!(
+                f.read(kind).is_err(),
+                "late historical/attachment projection escaped revocation"
+            );
+        }
+    }
+}
+#[cfg(feature = "local-product")]
+#[test]
+fn typed_history_and_attachment_pagination_reject_actual_revision_changes() {
+    use vault_application::storage::{EncryptedSnapshot, StorageVersion};
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    for kind in 0..4 {
+        let f = Fixture::new();
+        let binding = f
+            .host
+            .save_attach(
+                f.token,
+                &EncryptedSnapshot {
+                    bytes: f.bytes.clone(),
+                    version: StorageVersion(1),
+                },
+            )
+            .unwrap();
+        let host = f.host.clone();
+        let token = f.token;
+        let entry = f.id.clone();
+        AFTER_QUERY.with(|hook| {
+            *hook.borrow_mut() = Some(Box::new(move || {
+                host.edit_title(token, binding, &entry, "synthetic candidate")
+                    .unwrap()
+            }))
+        });
+        assert!(matches!(f.read(kind), Err(BridgeReadError::Conflict)));
+        assert!(matches!(f.page(1, 2), Err(BridgeReadError::Conflict)));
+        assert!(matches!(
+            f.attachments(1, 2),
+            Err(BridgeReadError::Conflict)
+        ));
+    }
+}

@@ -57,6 +57,9 @@ class EntryWorkspace extends StatefulWidget {
     required this.onAddTotp,
     required this.onMoveField,
     required this.attachments,
+    this.attachmentTotal = 0,
+    this.loadingMoreAttachments = false,
+    this.onLoadMoreAttachments,
     required this.addedAttachments,
     required this.onAddAttachment,
     required this.onRemoveAddedAttachment,
@@ -89,6 +92,9 @@ class EntryWorkspace extends StatefulWidget {
   final VoidCallback onAddTotp;
   final void Function(int index, int delta) onMoveField;
   final List<Map<String, dynamic>> attachments;
+  final int attachmentTotal;
+  final bool loadingMoreAttachments;
+  final VoidCallback? onLoadMoreAttachments;
   final List<Map<String, dynamic>> addedAttachments;
   final VoidCallback onAddAttachment;
   final void Function(String token) onRemoveAddedAttachment;
@@ -553,6 +559,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                 const Divider(height: 1),
                 Expanded(
                   child: ListView(
+                    key: const Key('workspace-scroll'),
                     padding: const EdgeInsets.all(24),
                     children: [
                       if (wide)
@@ -717,6 +724,19 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                           ],
                         ),
                         const SizedBox(height: 4),
+                        if (widget.attachments.length < widget.attachmentTotal)
+                          TextButton(
+                            key: const Key('workspace-load-more-attachments'),
+                            onPressed:
+                                inputBlocked || widget.loadingMoreAttachments
+                                ? null
+                                : widget.onLoadMoreAttachments,
+                            child: Text(
+                              widget.loadingMoreAttachments
+                                  ? '正在读取附件…'
+                                  : '加载更多附件（已显示 ${widget.attachments.length}/${widget.attachmentTotal}）',
+                            ),
+                          ),
                         if (widget.addedAttachments.isNotEmpty) ...[
                           const SizedBox(height: 8),
                           Wrap(

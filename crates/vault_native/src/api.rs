@@ -203,6 +203,120 @@ impl std::fmt::Display for BridgeSaveError {
     }
 }
 impl std::error::Error for BridgeSaveError {}
+pub struct BridgeHistorySummary {
+    pub index: u64,
+    pub modified: Option<String>,
+    pub fields: u64,
+    pub attachments: u64,
+}
+pub struct BridgeHistoryPage {
+    pub epoch: u64,
+    pub revision: u64,
+    pub total: u64,
+    pub offset: u64,
+    pub history: Vec<BridgeHistorySummary>,
+}
+pub struct BridgeHistoryDetail {
+    pub epoch: u64,
+    pub revision: u64,
+    pub index: u64,
+    pub fields: Vec<BridgeEntryField>,
+}
+pub struct BridgeHistoryField {
+    pub epoch: u64,
+    pub revision: u64,
+    pub value: String,
+}
+impl zeroize::Zeroize for BridgeHistoryField {
+    fn zeroize(&mut self) {
+        zeroize::Zeroize::zeroize(&mut self.value);
+    }
+}
+pub struct BridgeAttachmentSummary {
+    pub name: String,
+    pub bytes: u64,
+}
+pub struct BridgeAttachmentPage {
+    pub epoch: u64,
+    pub revision: u64,
+    pub total: u64,
+    pub offset: u64,
+    pub attachments: Vec<BridgeAttachmentSummary>,
+}
+pub fn query_entry_history_page(
+    host_handle: u64,
+    session_handle: u64,
+    epoch: u64,
+    entry_id: String,
+    expected_revision: u64,
+    offset: u64,
+    limit: u32,
+) -> Result<BridgeHistoryPage, BridgeReadError> {
+    super::typed_history_reads::history_page(
+        host_handle,
+        session_handle,
+        epoch,
+        &entry_id,
+        expected_revision,
+        offset,
+        limit,
+    )
+}
+pub fn query_history_detail(
+    host_handle: u64,
+    session_handle: u64,
+    epoch: u64,
+    entry_id: String,
+    index: u64,
+    expected_revision: u64,
+) -> Result<BridgeHistoryDetail, BridgeReadError> {
+    super::typed_history_reads::history_detail(
+        host_handle,
+        session_handle,
+        epoch,
+        &entry_id,
+        index,
+        expected_revision,
+    )
+}
+pub fn query_history_field(
+    host_handle: u64,
+    session_handle: u64,
+    epoch: u64,
+    entry_id: String,
+    index: u64,
+    expected_revision: u64,
+    field_name: String,
+) -> Result<BridgeHistoryField, BridgeReadError> {
+    super::typed_history_reads::history_field(
+        host_handle,
+        session_handle,
+        epoch,
+        &entry_id,
+        index,
+        expected_revision,
+        &field_name,
+    )
+}
+pub fn query_entry_attachments(
+    host_handle: u64,
+    session_handle: u64,
+    epoch: u64,
+    entry_id: String,
+    expected_revision: u64,
+    offset: u64,
+    limit: u32,
+) -> Result<BridgeAttachmentPage, BridgeReadError> {
+    super::typed_history_reads::attachments(
+        host_handle,
+        session_handle,
+        epoch,
+        &entry_id,
+        expected_revision,
+        offset,
+        limit,
+    )
+}
 pub enum BridgeTotpAlgorithm {
     Sha1,
     Sha256,

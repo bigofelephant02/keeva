@@ -50,14 +50,29 @@ class CredentialCore extends SyntheticCore {
 
 /// The file is already committed, but the UI never received that clean receipt.
 class CleanReceiptLostUndoCore extends UndoCore {
+  int committedCredentialDetailReads = 0;
   bool loseFirstSaveReceipt = true;
   @override
   Future<Object?> handle(MethodCall call) async {
+    if (call.method == 'detail' && credentialChanges > 0)
+      committedCredentialDetailReads++;
     if (call.method == 'save' && loseFirstSaveReceipt) {
       loseFirstSaveReceipt = false;
       await super.handle(call);
       throw PlatformException(code: 'core_15', message: 'PRIVATE_LOST_RECEIPT');
     }
+    return super.handle(call);
+  }
+}
+
+class SavedCredentialRefreshFailureCore extends CredentialCore {
+  @override
+  Future<Object?> handle(MethodCall call) async {
+    if (call.method == 'detail' && credentialChanges > 0)
+      throw PlatformException(
+        code: 'core_13',
+        message: 'PRIVATE_REFRESH_DIAGNOSTIC',
+      );
     return super.handle(call);
   }
 }
@@ -107,6 +122,24 @@ Future<void> finish(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets(
+    'a saved master password stays successful if the inspector refresh fails',
+    (tester) async {
+      final core = SavedCredentialRefreshFailureCore();
+      await prepare(tester, core);
+      await openCredentials(tester);
+      await fillCredentials(tester);
+      await submit(tester);
+      expect(core.credentialChanges, 1);
+      expect(core.saves, 1);
+      expect(core.dirty, false);
+      expect(find.text('主密码已保存，但无法刷新条目，请重新选择条目或重新打开密码库'), findsOneWidget);
+      expect(find.textContaining('PRIVATE_REFRESH_DIAGNOSTIC'), findsNothing);
+      expect(find.byType(CredentialsDialog), findsNothing);
+      await finish(tester);
+    },
+  );
+
   testWidgets(
     'accepted credentials clear both inputs before a pending safe save and reject duplicate submit',
     (tester) async {
@@ -519,6 +552,7 @@ void main() {
       expect(core.saves, 2);
       expect(core.dirty, false);
       expect(core.historyRevision, 2);
+      expect(core.committedCredentialDetailReads, 1);
       core.failSave = true;
       await tester.tap(find.byTooltip('附件'));
       await tester.pumpAndSettle();

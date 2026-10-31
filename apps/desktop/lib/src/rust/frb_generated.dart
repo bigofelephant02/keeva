@@ -67,7 +67,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 166882134;
+  int get rustContentHash => 180581008;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -150,11 +150,31 @@ abstract class RustLibApi extends BaseApi {
     required BridgeSafeSavePolicy policy,
   });
 
+  Future<BridgeAttachmentPage> crateApiQueryEntryAttachments({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required String entryId,
+    required BigInt expectedRevision,
+    required BigInt offset,
+    required int limit,
+  });
+
   Future<BridgeEntryDetail> crateApiQueryEntryDetail({
     required BigInt hostHandle,
     required BigInt sessionHandle,
     required BigInt epoch,
     required String entryId,
+  });
+
+  Future<BridgeHistoryPage> crateApiQueryEntryHistoryPage({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required String entryId,
+    required BigInt expectedRevision,
+    required BigInt offset,
+    required int limit,
   });
 
   Future<BridgeEntryPage> crateApiQueryEntryPage({
@@ -179,6 +199,25 @@ abstract class RustLibApi extends BaseApi {
     required BigInt sessionHandle,
     required BigInt epoch,
     required BigInt offset,
+  });
+
+  Future<BridgeHistoryDetail> crateApiQueryHistoryDetail({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required String entryId,
+    required BigInt index,
+    required BigInt expectedRevision,
+  });
+
+  Future<BridgeHistoryField> crateApiQueryHistoryField({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required String entryId,
+    required BigInt index,
+    required BigInt expectedRevision,
+    required String fieldName,
   });
 
   Future<BridgeSaveState> crateApiQuerySaveState({
@@ -660,6 +699,67 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<BridgeAttachmentPage> crateApiQueryEntryAttachments({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required String entryId,
+    required BigInt expectedRevision,
+    required BigInt offset,
+    required int limit,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_64(hostHandle, serializer);
+          sse_encode_u_64(sessionHandle, serializer);
+          sse_encode_u_64(epoch, serializer);
+          sse_encode_String(entryId, serializer);
+          sse_encode_u_64(expectedRevision, serializer);
+          sse_encode_u_64(offset, serializer);
+          sse_encode_u_32(limit, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 13,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bridge_attachment_page,
+          decodeErrorData: sse_decode_bridge_read_error,
+        ),
+        constMeta: kCrateApiQueryEntryAttachmentsConstMeta,
+        argValues: [
+          hostHandle,
+          sessionHandle,
+          epoch,
+          entryId,
+          expectedRevision,
+          offset,
+          limit,
+        ],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiQueryEntryAttachmentsConstMeta =>
+      const TaskConstMeta(
+        debugName: "query_entry_attachments",
+        argNames: [
+          "hostHandle",
+          "sessionHandle",
+          "epoch",
+          "entryId",
+          "expectedRevision",
+          "offset",
+          "limit",
+        ],
+      );
+
+  @override
   Future<BridgeEntryDetail> crateApiQueryEntryDetail({
     required BigInt hostHandle,
     required BigInt sessionHandle,
@@ -677,7 +777,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 13,
+            funcId: 14,
             port: port_,
           );
         },
@@ -696,6 +796,67 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     debugName: "query_entry_detail",
     argNames: ["hostHandle", "sessionHandle", "epoch", "entryId"],
   );
+
+  @override
+  Future<BridgeHistoryPage> crateApiQueryEntryHistoryPage({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required String entryId,
+    required BigInt expectedRevision,
+    required BigInt offset,
+    required int limit,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_64(hostHandle, serializer);
+          sse_encode_u_64(sessionHandle, serializer);
+          sse_encode_u_64(epoch, serializer);
+          sse_encode_String(entryId, serializer);
+          sse_encode_u_64(expectedRevision, serializer);
+          sse_encode_u_64(offset, serializer);
+          sse_encode_u_32(limit, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 15,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bridge_history_page,
+          decodeErrorData: sse_decode_bridge_read_error,
+        ),
+        constMeta: kCrateApiQueryEntryHistoryPageConstMeta,
+        argValues: [
+          hostHandle,
+          sessionHandle,
+          epoch,
+          entryId,
+          expectedRevision,
+          offset,
+          limit,
+        ],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiQueryEntryHistoryPageConstMeta =>
+      const TaskConstMeta(
+        debugName: "query_entry_history_page",
+        argNames: [
+          "hostHandle",
+          "sessionHandle",
+          "epoch",
+          "entryId",
+          "expectedRevision",
+          "offset",
+          "limit",
+        ],
+      );
 
   @override
   Future<BridgeEntryPage> crateApiQueryEntryPage({
@@ -717,7 +878,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 14,
+            funcId: 16,
             port: port_,
           );
         },
@@ -759,7 +920,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 15,
+            funcId: 17,
             port: port_,
           );
         },
@@ -811,7 +972,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 16,
+            funcId: 18,
             port: port_,
           );
         },
@@ -832,6 +993,122 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<BridgeHistoryDetail> crateApiQueryHistoryDetail({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required String entryId,
+    required BigInt index,
+    required BigInt expectedRevision,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_64(hostHandle, serializer);
+          sse_encode_u_64(sessionHandle, serializer);
+          sse_encode_u_64(epoch, serializer);
+          sse_encode_String(entryId, serializer);
+          sse_encode_u_64(index, serializer);
+          sse_encode_u_64(expectedRevision, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 19,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bridge_history_detail,
+          decodeErrorData: sse_decode_bridge_read_error,
+        ),
+        constMeta: kCrateApiQueryHistoryDetailConstMeta,
+        argValues: [
+          hostHandle,
+          sessionHandle,
+          epoch,
+          entryId,
+          index,
+          expectedRevision,
+        ],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiQueryHistoryDetailConstMeta => const TaskConstMeta(
+    debugName: "query_history_detail",
+    argNames: [
+      "hostHandle",
+      "sessionHandle",
+      "epoch",
+      "entryId",
+      "index",
+      "expectedRevision",
+    ],
+  );
+
+  @override
+  Future<BridgeHistoryField> crateApiQueryHistoryField({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required String entryId,
+    required BigInt index,
+    required BigInt expectedRevision,
+    required String fieldName,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_64(hostHandle, serializer);
+          sse_encode_u_64(sessionHandle, serializer);
+          sse_encode_u_64(epoch, serializer);
+          sse_encode_String(entryId, serializer);
+          sse_encode_u_64(index, serializer);
+          sse_encode_u_64(expectedRevision, serializer);
+          sse_encode_String(fieldName, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 20,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bridge_history_field,
+          decodeErrorData: sse_decode_bridge_read_error,
+        ),
+        constMeta: kCrateApiQueryHistoryFieldConstMeta,
+        argValues: [
+          hostHandle,
+          sessionHandle,
+          epoch,
+          entryId,
+          index,
+          expectedRevision,
+          fieldName,
+        ],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiQueryHistoryFieldConstMeta => const TaskConstMeta(
+    debugName: "query_history_field",
+    argNames: [
+      "hostHandle",
+      "sessionHandle",
+      "epoch",
+      "entryId",
+      "index",
+      "expectedRevision",
+      "fieldName",
+    ],
+  );
+
+  @override
   Future<BridgeSaveState> crateApiQuerySaveState({
     required BridgeSafeSaveRequest request,
   }) {
@@ -843,7 +1120,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 17,
+            funcId: 21,
             port: port_,
           );
         },
@@ -873,7 +1150,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 18,
+            funcId: 22,
             port: port_,
           );
         },
@@ -910,7 +1187,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 19,
+            funcId: 23,
             port: port_,
           );
         },
@@ -946,7 +1223,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 20,
+            funcId: 24,
             port: port_,
           );
         },
@@ -976,7 +1253,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 21,
+            funcId: 25,
             port: port_,
           );
         },
@@ -1113,6 +1390,33 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   BigInt dco_decode_box_autoadd_u_64(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_u_64(raw);
+  }
+
+  @protected
+  BridgeAttachmentPage dco_decode_bridge_attachment_page(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return BridgeAttachmentPage(
+      epoch: dco_decode_u_64(arr[0]),
+      revision: dco_decode_u_64(arr[1]),
+      total: dco_decode_u_64(arr[2]),
+      offset: dco_decode_u_64(arr[3]),
+      attachments: dco_decode_list_bridge_attachment_summary(arr[4]),
+    );
+  }
+
+  @protected
+  BridgeAttachmentSummary dco_decode_bridge_attachment_summary(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return BridgeAttachmentSummary(
+      name: dco_decode_String(arr[0]),
+      bytes: dco_decode_u_64(arr[1]),
+    );
   }
 
   @protected
@@ -1387,6 +1691,62 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BridgeHistoryDetail dco_decode_bridge_history_detail(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return BridgeHistoryDetail(
+      epoch: dco_decode_u_64(arr[0]),
+      revision: dco_decode_u_64(arr[1]),
+      index: dco_decode_u_64(arr[2]),
+      fields: dco_decode_list_bridge_entry_field(arr[3]),
+    );
+  }
+
+  @protected
+  BridgeHistoryField dco_decode_bridge_history_field(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return BridgeHistoryField(
+      epoch: dco_decode_u_64(arr[0]),
+      revision: dco_decode_u_64(arr[1]),
+      value: dco_decode_String(arr[2]),
+    );
+  }
+
+  @protected
+  BridgeHistoryPage dco_decode_bridge_history_page(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return BridgeHistoryPage(
+      epoch: dco_decode_u_64(arr[0]),
+      revision: dco_decode_u_64(arr[1]),
+      total: dco_decode_u_64(arr[2]),
+      offset: dco_decode_u_64(arr[3]),
+      history: dco_decode_list_bridge_history_summary(arr[4]),
+    );
+  }
+
+  @protected
+  BridgeHistorySummary dco_decode_bridge_history_summary(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return BridgeHistorySummary(
+      index: dco_decode_u_64(arr[0]),
+      modified: dco_decode_opt_String(arr[1]),
+      fields: dco_decode_u_64(arr[2]),
+      attachments: dco_decode_u_64(arr[3]),
+    );
+  }
+
+  @protected
   BridgeHostSession dco_decode_bridge_host_session(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -1591,6 +1951,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<BridgeAttachmentSummary> dco_decode_list_bridge_attachment_summary(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>)
+        .map(dco_decode_bridge_attachment_summary)
+        .toList();
+  }
+
+  @protected
   List<BridgeEntryField> dco_decode_list_bridge_entry_field(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_bridge_entry_field).toList();
@@ -1624,6 +1994,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<BridgeGroupSummary> dco_decode_list_bridge_group_summary(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_bridge_group_summary).toList();
+  }
+
+  @protected
+  List<BridgeHistorySummary> dco_decode_list_bridge_history_summary(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>)
+        .map(dco_decode_bridge_history_summary)
+        .toList();
   }
 
   @protected
@@ -1873,6 +2253,37 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   BigInt sse_decode_box_autoadd_u_64(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_u_64(deserializer));
+  }
+
+  @protected
+  BridgeAttachmentPage sse_decode_bridge_attachment_page(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_epoch = sse_decode_u_64(deserializer);
+    var var_revision = sse_decode_u_64(deserializer);
+    var var_total = sse_decode_u_64(deserializer);
+    var var_offset = sse_decode_u_64(deserializer);
+    var var_attachments = sse_decode_list_bridge_attachment_summary(
+      deserializer,
+    );
+    return BridgeAttachmentPage(
+      epoch: var_epoch,
+      revision: var_revision,
+      total: var_total,
+      offset: var_offset,
+      attachments: var_attachments,
+    );
+  }
+
+  @protected
+  BridgeAttachmentSummary sse_decode_bridge_attachment_summary(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_name = sse_decode_String(deserializer);
+    var var_bytes = sse_decode_u_64(deserializer);
+    return BridgeAttachmentSummary(name: var_name, bytes: var_bytes);
   }
 
   @protected
@@ -2199,6 +2610,74 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BridgeHistoryDetail sse_decode_bridge_history_detail(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_epoch = sse_decode_u_64(deserializer);
+    var var_revision = sse_decode_u_64(deserializer);
+    var var_index = sse_decode_u_64(deserializer);
+    var var_fields = sse_decode_list_bridge_entry_field(deserializer);
+    return BridgeHistoryDetail(
+      epoch: var_epoch,
+      revision: var_revision,
+      index: var_index,
+      fields: var_fields,
+    );
+  }
+
+  @protected
+  BridgeHistoryField sse_decode_bridge_history_field(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_epoch = sse_decode_u_64(deserializer);
+    var var_revision = sse_decode_u_64(deserializer);
+    var var_value = sse_decode_String(deserializer);
+    return BridgeHistoryField(
+      epoch: var_epoch,
+      revision: var_revision,
+      value: var_value,
+    );
+  }
+
+  @protected
+  BridgeHistoryPage sse_decode_bridge_history_page(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_epoch = sse_decode_u_64(deserializer);
+    var var_revision = sse_decode_u_64(deserializer);
+    var var_total = sse_decode_u_64(deserializer);
+    var var_offset = sse_decode_u_64(deserializer);
+    var var_history = sse_decode_list_bridge_history_summary(deserializer);
+    return BridgeHistoryPage(
+      epoch: var_epoch,
+      revision: var_revision,
+      total: var_total,
+      offset: var_offset,
+      history: var_history,
+    );
+  }
+
+  @protected
+  BridgeHistorySummary sse_decode_bridge_history_summary(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_index = sse_decode_u_64(deserializer);
+    var var_modified = sse_decode_opt_String(deserializer);
+    var var_fields = sse_decode_u_64(deserializer);
+    var var_attachments = sse_decode_u_64(deserializer);
+    return BridgeHistorySummary(
+      index: var_index,
+      modified: var_modified,
+      fields: var_fields,
+      attachments: var_attachments,
+    );
+  }
+
+  @protected
   BridgeHostSession sse_decode_bridge_host_session(
     SseDeserializer deserializer,
   ) {
@@ -2445,6 +2924,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<BridgeAttachmentSummary> sse_decode_list_bridge_attachment_summary(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <BridgeAttachmentSummary>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_bridge_attachment_summary(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   List<BridgeEntryField> sse_decode_list_bridge_entry_field(
     SseDeserializer deserializer,
   ) {
@@ -2510,6 +3003,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <BridgeGroupSummary>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_bridge_group_summary(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<BridgeHistorySummary> sse_decode_list_bridge_history_summary(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <BridgeHistorySummary>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_bridge_history_summary(deserializer));
     }
     return ans_;
   }
@@ -2840,6 +3347,29 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_bridge_attachment_page(
+    BridgeAttachmentPage self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_64(self.epoch, serializer);
+    sse_encode_u_64(self.revision, serializer);
+    sse_encode_u_64(self.total, serializer);
+    sse_encode_u_64(self.offset, serializer);
+    sse_encode_list_bridge_attachment_summary(self.attachments, serializer);
+  }
+
+  @protected
+  void sse_encode_bridge_attachment_summary(
+    BridgeAttachmentSummary self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.name, serializer);
+    sse_encode_u_64(self.bytes, serializer);
+  }
+
+  @protected
   void sse_encode_bridge_entry_content_mutation(
     BridgeEntryContentMutation self,
     SseSerializer serializer,
@@ -3088,6 +3618,54 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_bridge_history_detail(
+    BridgeHistoryDetail self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_64(self.epoch, serializer);
+    sse_encode_u_64(self.revision, serializer);
+    sse_encode_u_64(self.index, serializer);
+    sse_encode_list_bridge_entry_field(self.fields, serializer);
+  }
+
+  @protected
+  void sse_encode_bridge_history_field(
+    BridgeHistoryField self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_64(self.epoch, serializer);
+    sse_encode_u_64(self.revision, serializer);
+    sse_encode_String(self.value, serializer);
+  }
+
+  @protected
+  void sse_encode_bridge_history_page(
+    BridgeHistoryPage self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_64(self.epoch, serializer);
+    sse_encode_u_64(self.revision, serializer);
+    sse_encode_u_64(self.total, serializer);
+    sse_encode_u_64(self.offset, serializer);
+    sse_encode_list_bridge_history_summary(self.history, serializer);
+  }
+
+  @protected
+  void sse_encode_bridge_history_summary(
+    BridgeHistorySummary self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_64(self.index, serializer);
+    sse_encode_opt_String(self.modified, serializer);
+    sse_encode_u_64(self.fields, serializer);
+    sse_encode_u_64(self.attachments, serializer);
+  }
+
+  @protected
   void sse_encode_bridge_host_session(
     BridgeHostSession self,
     SseSerializer serializer,
@@ -3293,6 +3871,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_bridge_attachment_summary(
+    List<BridgeAttachmentSummary> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_bridge_attachment_summary(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_bridge_entry_field(
     List<BridgeEntryField> self,
     SseSerializer serializer,
@@ -3349,6 +3939,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_bridge_group_summary(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_bridge_history_summary(
+    List<BridgeHistorySummary> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_bridge_history_summary(item, serializer);
     }
   }
 

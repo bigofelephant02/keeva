@@ -1,0 +1,26 @@
+{
+  "build": 33,
+  "synthetic_only": true,
+  "history_total": 102,
+  "history_second_page_rows": 2,
+  "history_detail_opened": true,
+  "attachments_total": 103,
+  "attachment_last_page_names": [
+    "page-100.bin",
+    "page-101.bin",
+    "shared.bin"
+  ],
+  "attachment_last_page_bytes": [
+    0,
+    3,
+    4
+  ],
+  "workspace_load_more_tail_visually_present": true,
+  "workspace_cancel_without_save": true,
+  "ciphertext_unchanged": true,
+  "ciphertext_sha256": "80d3e07582f24f2cce1a28b3d2538fcd71fbce253cf6cd91721ebf4f434150aa",
+  "normal_quit_process_absent": true,
+  "cold_reopen_this_slice": false,
+  "destructive_history_operations_this_slice": false,
+  "voiceover_this_slice": false
+}

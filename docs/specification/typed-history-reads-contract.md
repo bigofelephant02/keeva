@@ -1,0 +1,9 @@
+# 类型化历史与附件读取合同
+
+本切片属于A-05ad。Flutter承载内容与交互，Rust拥有历史/附件状态及revision校验；Swift仅提供系统能力，不保留四个旧业务读取case。
+
+历史分页、详情、字段读取与附件列表都校验同一HostRegistry的session/epoch及预期revision。分页保留初始revision和原始历史index；刷新重新取得typed条目详情，不请求写授权。历史字段仅显式读取单值，8KiB显示界限；空字段名沿用已有KDBX兼容性，内部所有权退出零化。托管传输后的物理内存擦除未经审计，不作保证。
+
+历史变更接受后保存只重试相同revision，不重放变更；接受未知阻止重复提交。附件编辑追加保留已有草稿与移除选择，迟到结果服从工作区实例/session/revision撤销。修改凭据成功后清除旧Inspector并重读；失败不谎报凭据保存失败。
+
+验证：Native82，Flutter665与analyze，严格Clippy、真实代码生成和四凭据Swift归档；Release33合成实机102历史第二页和详情、103附件尾页与编辑追加/取消，原密文未变。详见两个同日evidence目录。此证据不覆盖全历史故障矩阵、冷重开、VoiceOver、全F2/P0或正式发布放行。

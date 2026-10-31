@@ -272,13 +272,18 @@ class SyntheticCore {
       case 'discardStagedAttachments':
         stagedAttachmentTokens.clear();
         return null;
-      case 'attachments':
+      case 'syntheticEntryAttachments':
+        if (args['revision'] != historyRevision)
+          throw PlatformException(code: 'core_10');
         return jsonEncode({
           'epoch': 1,
           'revision': historyRevision,
           'total': attachmentItems.length,
-          'offset': 0,
-          'attachments': attachmentItems,
+          'attachments': attachmentItems
+              .skip((args['offset'] as int?) ?? 0)
+              .take((args['limit'] as int?) ?? 100)
+              .toList(),
+          'offset': args['offset'] ?? 0,
         });
       case 'exportAttachment':
         attachmentExports++;
@@ -538,14 +543,25 @@ class SyntheticCore {
                   'G7s!',
                 ).join().substring(0, args['length'] as int),
         });
-      case 'history':
+      case 'syntheticHistoryPage':
+        if (args['revision'] != historyRevision)
+          throw PlatformException(code: 'core_10');
         return jsonEncode({
           'epoch': 1,
           'revision': historyRevision,
           'total': historyTotal,
           'offset': args['offset'] ?? 0,
           'history': [
-            for (var i = historyTotal - 1; i >= 0; i--)
+            for (
+              var i = historyTotal - 1 - ((args['offset'] as int?) ?? 0);
+              i >= 0 &&
+                  i >
+                      historyTotal -
+                          1 -
+                          ((args['offset'] as int?) ?? 0) -
+                          ((args['limit'] as int?) ?? 100);
+              i--
+            )
               {
                 'index': i,
                 'modified': '2026-01-02T03:04:05Z',
@@ -554,7 +570,9 @@ class SyntheticCore {
               },
           ],
         });
-      case 'historyDetail':
+      case 'syntheticHistoryDetail':
+        if (args['revision'] != historyRevision)
+          throw PlatformException(code: 'core_10');
         return jsonEncode({
           'epoch': 1,
           'revision': historyRevision,
@@ -565,7 +583,9 @@ class SyntheticCore {
             {'name': 'Password', 'protected': true},
           ],
         });
-      case 'historyField':
+      case 'syntheticHistoryField':
+        if (args['revision'] != historyRevision)
+          throw PlatformException(code: 'core_10');
         historyReads++;
         if (historyCompletion != null) return historyCompletion!.future;
         return jsonEncode({
@@ -576,6 +596,7 @@ class SyntheticCore {
       case 'detail':
         return jsonEncode({
           'epoch': 1,
+          'revision': historyRevision,
           'icon': selectedIcon,
           'tags': entryTagsById[args['id']] ?? entryTags,
           'inheritedTags': inheritedTags,

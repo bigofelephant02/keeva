@@ -725,6 +725,182 @@ class SyntheticRustApi implements RustLibApi {
     );
   }
 
+  Future<Map> _historyRead(
+    String method,
+    Map<String, dynamic> arguments,
+  ) async {
+    try {
+      final raw = await coreChannel.invokeMethod<String>(method, arguments);
+      if (raw == null) throw frb.BridgeReadError.internal;
+      return jsonDecode(raw) as Map;
+    } on PlatformException catch (e) {
+      throw switch (e.code) {
+        'core_1' => frb.BridgeReadError.invalidArgument,
+        'core_2' => frb.BridgeReadError.invalidHandle,
+        'core_3' => frb.BridgeReadError.locked,
+        'core_4' => frb.BridgeReadError.staleEpoch,
+        'core_10' => frb.BridgeReadError.conflict,
+        'core_11' => frb.BridgeReadError.notFound,
+        'core_9' => frb.BridgeReadError.resourceLimit,
+        _ => frb.BridgeReadError.internal,
+      };
+    }
+  }
+
+  Map<String, dynamic> _historyIdentity(
+    BigInt host,
+    BigInt handle,
+    BigInt epoch,
+    String id,
+    BigInt revision,
+  ) {
+    if (host != BigInt.two || handle != BigInt.one || epoch != BigInt.one)
+      throw frb.BridgeReadError.invalidArgument;
+    return {
+      'host': host.toInt(),
+      'handle': handle.toInt(),
+      'epoch': epoch.toInt(),
+      'id': id,
+      'revision': revision.toInt(),
+    };
+  }
+
+  @override
+  Future<frb.BridgeHistoryPage> crateApiQueryEntryHistoryPage({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required String entryId,
+    required BigInt expectedRevision,
+    required BigInt offset,
+    required int limit,
+  }) async {
+    final raw = await _historyRead('syntheticHistoryPage', {
+      ..._historyIdentity(
+        hostHandle,
+        sessionHandle,
+        epoch,
+        entryId,
+        expectedRevision,
+      ),
+      'offset': offset.toInt(),
+      'limit': limit,
+    });
+    return frb.BridgeHistoryPage(
+      epoch: BigInt.from(raw['epoch'] as int),
+      revision: BigInt.from(raw['revision'] as int),
+      total: BigInt.from(raw['total'] as int),
+      offset: BigInt.from(raw['offset'] as int),
+      history: [
+        for (final item in raw['history'] as List)
+          frb.BridgeHistorySummary(
+            index: BigInt.from(item['index'] as int),
+            modified: item['modified'] as String?,
+            fields: BigInt.from(item['fields'] as int),
+            attachments: BigInt.from(item['attachments'] as int),
+          ),
+      ],
+    );
+  }
+
+  @override
+  Future<frb.BridgeHistoryDetail> crateApiQueryHistoryDetail({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required String entryId,
+    required BigInt expectedRevision,
+    required BigInt index,
+  }) async {
+    final raw = await _historyRead('syntheticHistoryDetail', {
+      ..._historyIdentity(
+        hostHandle,
+        sessionHandle,
+        epoch,
+        entryId,
+        expectedRevision,
+      ),
+      'index': index.toInt(),
+    });
+    return frb.BridgeHistoryDetail(
+      epoch: BigInt.from(raw['epoch'] as int),
+      revision: BigInt.from(raw['revision'] as int),
+      index: BigInt.from(raw['index'] as int),
+      fields: [
+        for (final item in raw['fields'] as List)
+          frb.BridgeEntryField(
+            name: item['name'] as String,
+            protected: item['protected'] as bool,
+            empty: item['empty'] == true,
+          ),
+      ],
+    );
+  }
+
+  @override
+  Future<frb.BridgeHistoryField> crateApiQueryHistoryField({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required String entryId,
+    required BigInt expectedRevision,
+    required BigInt index,
+    required String fieldName,
+  }) async {
+    final raw = await _historyRead('syntheticHistoryField', {
+      ..._historyIdentity(
+        hostHandle,
+        sessionHandle,
+        epoch,
+        entryId,
+        expectedRevision,
+      ),
+      'index': index.toInt(),
+      'field': fieldName,
+    });
+    return frb.BridgeHistoryField(
+      epoch: BigInt.from(raw['epoch'] as int),
+      revision: BigInt.from(raw['revision'] as int),
+      value: raw['value'] as String,
+    );
+  }
+
+  @override
+  Future<frb.BridgeAttachmentPage> crateApiQueryEntryAttachments({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required String entryId,
+    required BigInt expectedRevision,
+    required BigInt offset,
+    required int limit,
+  }) async {
+    final raw = await _historyRead('syntheticEntryAttachments', {
+      ..._historyIdentity(
+        hostHandle,
+        sessionHandle,
+        epoch,
+        entryId,
+        expectedRevision,
+      ),
+      'offset': offset.toInt(),
+      'limit': limit,
+    });
+    return frb.BridgeAttachmentPage(
+      epoch: BigInt.from(raw['epoch'] as int),
+      revision: BigInt.from(raw['revision'] as int),
+      total: BigInt.from(raw['total'] as int),
+      offset: BigInt.from((raw['offset'] as int?) ?? offset.toInt()),
+      attachments: [
+        for (final item in raw['attachments'] as List)
+          frb.BridgeAttachmentSummary(
+            name: item['name'] as String,
+            bytes: BigInt.from(item['bytes'] as int),
+          ),
+      ],
+    );
+  }
+
   @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError(
     'No synthetic FRB implementation for this query',

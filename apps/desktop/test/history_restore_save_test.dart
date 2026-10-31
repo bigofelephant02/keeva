@@ -15,7 +15,7 @@ class HistoryCore extends SyntheticCore {
   int historyRequests = 0;
   @override
   Future<Object?> handle(MethodCall call) async {
-    if (call.method == 'history') {
+    if (call.method == 'syntheticHistoryPage') {
       historyRequests++;
       final data = jsonDecode(await super.handle(call) as String) as Map;
       data['history'] = (data['history'] as List).take(100).toList();
