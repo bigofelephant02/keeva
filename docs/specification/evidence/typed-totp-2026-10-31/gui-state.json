@@ -33,5 +33,9 @@
   "cold_reopen_current_code_matches_independent_reference": true,
   "cold_reopen_copy_action_available": true,
   "real_typed_uri_validation_via_title_only_save": true,
-  "uri_and_code_never_logged": true
+  "uri_and_code_never_logged": true,
+  "cold_reopen_verified": true,
+  "final_normal_quit_verified": true,
+  "helper_unregistered_and_trashed": true,
+  "input_and_readonly_working_ciphertext_still_unchanged": true
 }

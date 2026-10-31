@@ -5,6 +5,12 @@
 
 
 
+## 2026-10-31：正式应用更新Release32
+
+- 来源ee0158b候选通过当前/跨周期/锁定/冷重开TOTP实机与标题修改实际typed URI校验；独立完整Canonical/重存/XC字节核对通过。核对正式31未运行、source/helper主程序及Framework身份和严格签名后覆盖~/Applications/Keeplune.app。
+- 旧正式31、隔离32、构建32均注销移入废纸篓；合成原始库/只读工作库密文仍与初始hash一致，标题验证副本保留独立产物；库/密钥/数据容器未清理。验证结束已清理UI工具临时比对状态，未记录验证码/URI或读取用户剪贴板物理字节，未启动正式应用读真实库。
+- 正式32交付typed TOTP和过期/回退窗口复制保护，App包身份见current-application-installation.json。固定 **28/37 完成、9/37 未完成**；主密码实际提交、其它FRB业务迁移、全部设置/VoiceOver/F2/P0及发布关卡仍开放。
+
 ## 2026-10-31：A-05ac类型化TOTP与过期复制保护通过
 
 - URI验证及当前验证码直接typed FRB访问同一Rust HostRegistry，Swift产品两业务case/helper删除；Rust采系统时间并给绝对deadline，Flutter不再用后台延迟的逐秒递减旧状态。Core与Native失败路径零化码；成功托管传输物理清零不作未证明承诺。

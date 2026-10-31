@@ -22,4 +22,4 @@ Flutter 校验 epoch/revision、6/8 位十进制码、周期范围、expires 与
 - Release32合成GUI当前码与独立公开RFC6238参考计算逐布尔比对通过，后续周期码变化并再次匹配，倒计时接近墙钟；显式复制反馈成功但未读取用户剪贴板物理字节。锁定撤销与冷重开当前码匹配通过，原只读库密文不变。
 - 另一份合成副本仅改标题，触发既有URI真实typed验证并保存，没有输入/改变凭据或URI；官方KeePass完整Canonical、重存再比较与XC附件字节通过，Protected otp及全部其余数据保持。授权初次选错对象被正确拒绝，明确选择验证副本及其目录后通过，未绕过scope检查。
 
-证据 `evidence/typed-totp-2026-10-31/`。正式安装和隔离副本退役另记。
+证据 `evidence/typed-totp-2026-10-31/`。正式Release32已安装（来源ee0158b），旧31、隔离32和构建32正常退出后注销移入废纸篓；身份见current-application-installation.json。
