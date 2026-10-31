@@ -5,6 +5,12 @@
 
 
 
+## 2026-10-31：按用户授权正常退出并安装Release37
+
+- 用户明确授权“你直接关就可以”。为避免读取正式密码库界面，通过系统活动监视器仅选择Keeplune主进程，使用“退出”（非“强制退出”）；随后独立确认正式进程已消失，没有未保存内容提示被绕过。该正常退出操作的系统语义参见[Apple活动监视器说明](https://support.apple.com/guide/activity-monitor/quit-a-process-actmntr1002/10.14/mac/15.0)。未查看条目、读取真实库、解密内容或强退。
+- 验证85c6772已提交源码逐文件hash与已冻结37候选相同（当前工作树后续开发不作为37来源），应用main/Framework及严格签名匹配后覆盖~/Applications/Keeplune.app。旧36、此前隔离37及构建37均注销移入废纸篓，只有正式37作为当前可运行产物；ZIP/manifest保留，库/密钥/数据容器未清理。
+- current-application-installation.json与release37-identity.json已更新安装实况，待退出状态解除。固定 **28/37 完成、9/37 未完成**，完整V1/发布关卡仍未通过。
+
 ## 2026-10-31：Release37已验证，等待正式应用正常退出后安装
 
 - 组合候选包含ceef009（TOTP受控验证时钟）、5bb17c0（独立AX动作）和85c6772（固定N保存回执），最终Flutter732/analyze、实机AX及合成备份失败/只保存重试、独立两份完整保真均通过，源码/二进制身份已冻结。

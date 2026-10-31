@@ -33,8 +33,13 @@
   },
   "ax_gui_verified": true,
   "mutation_retry_gui_verified": true,
-  "installed": false,
+  "installed": true,
   "helper_retired": true,
-  "installation_waiting_for_formal_normal_quit": true,
-  "formal_application_was_running": true
+  "installation_waiting_for_formal_normal_quit": false,
+  "formal_application_was_running": true,
+  "app_copies_retired": true,
+  "source_revision_at_install": "85c67724ab42dfcb491fb8605857103385a5c095",
+  "normal_quit_requested_by_user": true,
+  "normal_quit_via_activity_monitor": true,
+  "force_quit_used": false
 }
