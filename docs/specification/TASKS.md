@@ -115,6 +115,8 @@
 
 - [x] **A-05am** 备份浏览/校验typed接管，删除Swift旧JSON路由/helpers/namespace规则；source/目录代次/SHA票据绑定，锁定只读无writer、分页10项、真实恢复所见revision及文件身份门禁。恢复薄C传输/重开编排仍待迁。Foundation68、Flutter775+最后23/analyze、隔离44真实编辑/每日备份/校验/恢复/恢复前保护点与独立XC/原fixture不变，最终45同Rust归档/列表日期类型大小视觉通过。冷态AX/VoiceOver未验，不关闭父A-05；见typed-backup-browser-contract.md。
 
+- [x] **A-05an** 删除已无产品调用的Swift字段校验及失效错误映射，同步删除专属旧harness、工程引用与Foundation两步骤，共110行。macOS Release编译、引用核对及Foundation完整66阶段通过；Flutter/Rust现有校验保留，父A-05继续开放。
+
 ### B — macOS 原生窗口与 Flutter Shell
 
 - [x] **B-01** 原生标题栏、菜单、Toolbar 与认证库名切片。证据：`progress.md` 阶段 B 记录；完整 WIN-01 仍待验收。

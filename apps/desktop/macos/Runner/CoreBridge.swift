@@ -189,16 +189,6 @@ class CoreBridge {
     private func systemLock() { sessionLock(); channel?.invokeMethod("locked", arguments: nil) }
 
     private func failure(_ error: Error) -> FlutterError {
-        if let error = error as? NativeFieldInputFailure {
-            let message: String
-            switch error {
-            case .nameTooLong: message = "字段名称太长，请缩短名称后重试"
-            case .valueTooLong: message = "字段内容太长，请精简后再应用。输入内容已保留，没有被截断。"
-            case .invalidInput: message = "无法识别字段内容，请重新打开编辑器后重试"
-            case .displayTooLarge: message = "此字段超出当前显示大小限制，内容没有被截断。请使用其他客户端查看或精简后重试。"
-            }
-            return FlutterError(code: "field_limit", message: message, details: nil)
-        }
         if let error = error as? NativeWebsiteFailure {
             let message: String
             switch error {

@@ -23,3 +23,7 @@ CoreBridge1398行；页面writeStatus/editingState路由和phase helper、五个
 ## 候选45备份浏览与所见恢复保护
 
 backupListJSON/backupVerifyJSON/backupVaultID/BackupFailure及两个旧业务case实删，Flutter删旧JSON列表/校验解析；Rust独立只读scope、命名空间/目录身份、分页SHA票据与瞬时认证接管浏览/校验。恢复产品不再收任意name/vaultID，所见verified票据+确认revision经Rust三scope核验。Swift仅代次固定目录provider、薄C借权与重开/书签适配；恢复尚有C传输/重开编排债务，其余打开/创建/草稿/另存继续开放。Foundation68/775+最终23/analyze、隔离44完整真实备份恢复与独立XC，最终45同Rust归档与列表视觉通过；AX/VO不冒称通过。见typed-backup-browser-contract.md。
+
+## 2026-11-01：删除无产品调用的字段校验
+
+删除 `native/apple/FieldInputLimits.swift`、只覆盖该旧实现的 `field_input_limits_smoke.swift`、CoreBridge失效错误映射、Xcode源文件引用及Foundation旧测试步骤，共110行。全仓引用核对确认不再有调用或类型引用；现有Flutter输入提示及Rust字段边界保持原路径。Release编译、全仓引用核对及Foundation完整66阶段通过（删除旧校验编译/执行两阶段）。此处是无用代码清理，不代表打开、创建、保存、恢复与另存编排已全部迁移；A-05仍开放。
