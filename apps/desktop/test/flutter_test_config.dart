@@ -902,6 +902,34 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  Future<frb.BridgeEntryFieldValue> crateApiQueryEntryField({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required String entryId,
+    required String fieldName,
+    required BigInt expectedRevision,
+  }) async {
+    final raw = await _historyRead('syntheticEntryField', {
+      ..._historyIdentity(
+        hostHandle,
+        sessionHandle,
+        epoch,
+        entryId,
+        expectedRevision,
+      ),
+      'field': fieldName,
+    });
+    return frb.BridgeEntryFieldValue(
+      epoch: BigInt.from(raw['epoch'] as int),
+      revision: BigInt.from(
+        (raw['revision'] as int?) ?? expectedRevision.toInt(),
+      ),
+      value: raw['value'] as String,
+    );
+  }
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError(
     'No synthetic FRB implementation for this query',
   );

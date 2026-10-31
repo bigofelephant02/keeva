@@ -5,6 +5,14 @@
 
 
 
+## 2026-10-31：A-05ae普通字段typed读取通过
+
+- Inspector显式显示/复制、非Protected网址显示与工作区加载直接走query_entry_field，Rust同HostRegistry精确host/session/epoch及前后revision校验。保留空字段名和8KiB值界限，失败内部零化；Swift产品field/copyField删除。openURL内部权威字段读取与最终系统launch校验本轮保留，避免移除既有URL安全门禁，不谎报Swift业务已全清。
+- 复制在FRB等待前固定clipboard context+relay revision，同手势/session/选择/所见revision均有效才写；后发复制撤销旧值，booltrue才反馈，复制不延长30秒显示。独立agent只读复核无本切片阻断。
+- Native83、全Flutter683、定向39/编辑生命周期230、analyze、真实代码生成、Swift解析及四凭据Release归档harness通过。严格all-targets/all-features Clippy首次暴露5处既有test clone及新增unused import，等价修复后通过；测试定位与analyze unused import失败保留日志。最终Release34的Native归档hash与已验证harness精确相同，签名/沙箱与最低部署目标检查通过。
+- Release34同Framework签名隔离副本实际显示/隐藏受保护字段、复制反馈且不显示明文、编辑工作区typed字段加载/取消、lock撤销全部字段动作通过。未输出字段内容、未读取系统剪贴板秘密字节；正常退出后原合成密文hash不变。未执行写操作、冷重开或VoiceOver，不把本证据扩大成完整P0/安全审计。证据evidence/typed-entry-field-2026-10-31/。
+- 固定 **28/37 完成、9/37 未完成**；A-05其余库生命周期/备份/另存/恢复与其它顶层关卡继续开放。
+
 ## 2026-10-31：正式应用更新Release33
 
 - 9d3ade7候选通过typed历史/附件读实机分页与原密文不变验证；确认正式32和隔离33均未运行后覆盖~/Applications/Keeplune.app。安装前后严格签名、主程序及Framework hash一致；身份见current-application-installation.json。

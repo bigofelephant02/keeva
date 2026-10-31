@@ -1,0 +1,27 @@
+{
+  "build": "34",
+  "source_main_sha256": "fb60a27ece7b66ec879eec6f33f4f17f99a9db5a9cefb5bf565408ac451a7255",
+  "helper_main_sha256": "e048fa17e6f1794c737ad7e7bd8bb68fa9933eef7d7f121ebb3f45efc341d2e7",
+  "framework_sha256": "6cd5f96baf787b77e35587cf2394754129fd38b6570aa684495c4568df3dcf26",
+  "helper_framework_identical": true,
+  "native_archive_sha256": "fad4f18512f5fc37a7b1db10aadbc239f129be0704d133a2ca262102d6a45256",
+  "signature_verified": true,
+  "development_fixture_markers_absent": true,
+  "fixture_cipher_before_sha256": "80d3e07582f24f2cce1a28b3d2538fcd71fbce253cf6cd91721ebf4f434150aa",
+  "archive": {
+    "product": "Keeplune",
+    "version": "0.1.0",
+    "build": "34",
+    "bundle_identifier": "dev.keeplune.desktop",
+    "archive": "target/release-artifacts/Keeplune-0.1.0-34.zip",
+    "archive_bytes": 15359503,
+    "sha256": "d2d5848cf02c47085c06ae72be9157de7eac9e204cafdbc4848adcaabad4e4cf",
+    "signature_verified": true,
+    "signing": "ad-hoc",
+    "sandbox": true,
+    "created_utc": "2026-10-31T09:05:28Z"
+  },
+  "gui_verified": true,
+  "installed": false,
+  "gui_scope": "Synthetic read-only protected reveal/hide/copy feedback, workspace load/cancel, lock; no cold/VoiceOver claim"
+}

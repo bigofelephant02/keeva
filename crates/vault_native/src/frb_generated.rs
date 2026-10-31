@@ -28,7 +28,7 @@
 // Section: imports
 
 use flutter_rust_bridge::for_generated::byteorder::{NativeEndian, ReadBytesExt, WriteBytesExt};
-use flutter_rust_bridge::for_generated::{transform_result_dco, Lifetimeable, Lockable};
+use flutter_rust_bridge::for_generated::{Lifetimeable, Lockable, transform_result_dco};
 use flutter_rust_bridge::{Handler, IntoIntoDart};
 
 // Section: boilerplate
@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 180581008;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 633350986;
 
 // Section: executor
 
@@ -599,6 +599,51 @@ fn wire__crate__api__query_entry_detail_impl(
                         api_session_handle,
                         api_epoch,
                         api_entry_id,
+                    )?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__query_entry_field_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "query_entry_field",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_host_handle = <u64>::sse_decode(&mut deserializer);
+            let api_session_handle = <u64>::sse_decode(&mut deserializer);
+            let api_epoch = <u64>::sse_decode(&mut deserializer);
+            let api_entry_id = <String>::sse_decode(&mut deserializer);
+            let api_field_name = <String>::sse_decode(&mut deserializer);
+            let api_expected_revision = <u64>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::BridgeReadError>((move || {
+                    let output_ok = crate::api::query_entry_field(
+                        api_host_handle,
+                        api_session_handle,
+                        api_epoch,
+                        api_entry_id,
+                        api_field_name,
+                        api_expected_revision,
                     )?;
                     std::result::Result::Ok(output_ok)
                 })())
@@ -1180,6 +1225,20 @@ impl SseDecode for crate::api::BridgeEntryFieldInput {
             value: var_value,
             protected: var_protected,
             remove: var_remove,
+        };
+    }
+}
+
+impl SseDecode for crate::api::BridgeEntryFieldValue {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_epoch = <u64>::sse_decode(deserializer);
+        let mut var_revision = <u64>::sse_decode(deserializer);
+        let mut var_value = <String>::sse_decode(deserializer);
+        return crate::api::BridgeEntryFieldValue {
+            epoch: var_epoch,
+            revision: var_revision,
+            value: var_value,
         };
     }
 }
@@ -2115,17 +2174,18 @@ fn pde_ffi_dispatcher_primary_impl(
         12 => wire__crate__api__mutate_metadata_impl(port, ptr, rust_vec_len, data_len),
         13 => wire__crate__api__query_entry_attachments_impl(port, ptr, rust_vec_len, data_len),
         14 => wire__crate__api__query_entry_detail_impl(port, ptr, rust_vec_len, data_len),
-        15 => wire__crate__api__query_entry_history_page_impl(port, ptr, rust_vec_len, data_len),
-        16 => wire__crate__api__query_entry_page_impl(port, ptr, rust_vec_len, data_len),
-        17 => wire__crate__api__query_entry_totp_impl(port, ptr, rust_vec_len, data_len),
-        18 => wire__crate__api__query_group_page_impl(port, ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__query_history_detail_impl(port, ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__query_history_field_impl(port, ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__query_save_state_impl(port, ptr, rust_vec_len, data_len),
-        22 => wire__crate__api__query_structural_history_impl(port, ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__query_vault_settings_impl(port, ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__safe_save_impl(port, ptr, rust_vec_len, data_len),
-        25 => wire__crate__api__validate_totp_uri_impl(port, ptr, rust_vec_len, data_len),
+        15 => wire__crate__api__query_entry_field_impl(port, ptr, rust_vec_len, data_len),
+        16 => wire__crate__api__query_entry_history_page_impl(port, ptr, rust_vec_len, data_len),
+        17 => wire__crate__api__query_entry_page_impl(port, ptr, rust_vec_len, data_len),
+        18 => wire__crate__api__query_entry_totp_impl(port, ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__query_group_page_impl(port, ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__query_history_detail_impl(port, ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__query_history_field_impl(port, ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__query_save_state_impl(port, ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__query_structural_history_impl(port, ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__query_vault_settings_impl(port, ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__safe_save_impl(port, ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__validate_totp_uri_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -2298,6 +2358,28 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgeEntryFieldInput>
     for crate::api::BridgeEntryFieldInput
 {
     fn into_into_dart(self) -> crate::api::BridgeEntryFieldInput {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::BridgeEntryFieldValue {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.epoch.into_into_dart().into_dart(),
+            self.revision.into_into_dart().into_dart(),
+            self.value.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::BridgeEntryFieldValue
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgeEntryFieldValue>
+    for crate::api::BridgeEntryFieldValue
+{
+    fn into_into_dart(self) -> crate::api::BridgeEntryFieldValue {
         self
     }
 }
@@ -3231,6 +3313,15 @@ impl SseEncode for crate::api::BridgeEntryFieldInput {
     }
 }
 
+impl SseEncode for crate::api::BridgeEntryFieldValue {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u64>::sse_encode(self.epoch, serializer);
+        <u64>::sse_encode(self.revision, serializer);
+        <String>::sse_encode(self.value, serializer);
+    }
+}
+
 impl SseEncode for crate::api::BridgeEntryIcon {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -3983,7 +4074,7 @@ mod io {
     use flutter_rust_bridge::for_generated::byteorder::{
         NativeEndian, ReadBytesExt, WriteBytesExt,
     };
-    use flutter_rust_bridge::for_generated::{transform_result_dco, Lifetimeable, Lockable};
+    use flutter_rust_bridge::for_generated::{Lifetimeable, Lockable, transform_result_dco};
     use flutter_rust_bridge::{Handler, IntoIntoDart};
 
     // Section: boilerplate
@@ -4007,7 +4098,7 @@ mod web {
     };
     use flutter_rust_bridge::for_generated::wasm_bindgen;
     use flutter_rust_bridge::for_generated::wasm_bindgen::prelude::*;
-    use flutter_rust_bridge::for_generated::{transform_result_dco, Lifetimeable, Lockable};
+    use flutter_rust_bridge::for_generated::{Lifetimeable, Lockable, transform_result_dco};
     use flutter_rust_bridge::{Handler, IntoIntoDart};
 
     // Section: boilerplate

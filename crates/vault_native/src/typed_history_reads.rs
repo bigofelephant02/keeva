@@ -73,6 +73,38 @@ fn fields(input: Vec<vault_domain::EntryField>) -> Vec<BridgeEntryField> {
         })
         .collect()
 }
+pub(crate) fn entry_field(
+    owner: u64,
+    session: u64,
+    epoch: u64,
+    id: &str,
+    field: &str,
+    expected: u64,
+) -> Result<BridgeEntryFieldValue, BridgeReadError> {
+    if field.len() > 4096 || field.contains('\0') {
+        return Err(BridgeReadError::InvalidArgument);
+    }
+    let read = Read::new(owner, session, epoch, id, expected)?;
+    let mut value = read
+        .host
+        .field_value(read.token, id, field)
+        .map_err(BridgeReadError::from)?;
+    // Core's FieldValue Drop also wipes failures inside query_document.
+    let mut guarded = zeroize::Zeroizing::new(BridgeEntryFieldValue {
+        epoch: value.epoch,
+        revision: value.revision,
+        value: std::mem::take(&mut value.value),
+    });
+    if guarded.value.len() > 8192 {
+        return Err(BridgeReadError::ResourceLimit);
+    }
+    read.finish(guarded.revision)?;
+    Ok(BridgeEntryFieldValue {
+        epoch: guarded.epoch,
+        revision: guarded.revision,
+        value: std::mem::take(&mut guarded.value),
+    })
+}
 pub(crate) fn history_page(
     owner: u64,
     session: u64,

@@ -9,10 +9,10 @@ class AccessibleCore extends SyntheticCore {
   String? copied;
   @override
   Future<Object?> handle(MethodCall call) async {
-    if (call.method == 'field') fieldReads++;
-    if (call.method == 'copyField') {
-      copied = (call.arguments as Map)['field'] as String;
-      return null;
+    if (call.method == 'syntheticEntryField') fieldReads++;
+    if (call.method == 'copyText') {
+      copied = (call.arguments as Map)['text'] as String;
+      return true;
     }
     return super.handle(call);
   }
@@ -115,8 +115,8 @@ void main() {
         expect(find.bySemanticsLabel('下一页条目'), findsNothing);
         await tester.tap(find.bySemanticsLabel('复制密码'));
         await tester.pumpAndSettle();
-        expect(core.copied, 'Password');
-        expect(core.fieldReads, 0);
+        expect(core.copied, 'synthetic-secret');
+        expect(core.fieldReads, 1);
       } finally {
         semantics.dispose();
       }

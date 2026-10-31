@@ -110,6 +110,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeEntryFieldInput dco_decode_bridge_entry_field_input(dynamic raw);
 
   @protected
+  BridgeEntryFieldValue dco_decode_bridge_entry_field_value(dynamic raw);
+
+  @protected
   BridgeEntryIcon dco_decode_bridge_entry_icon(dynamic raw);
 
   @protected
@@ -429,6 +432,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeEntryFieldInput sse_decode_bridge_entry_field_input(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeEntryFieldValue sse_decode_bridge_entry_field_value(
     SseDeserializer deserializer,
   );
 
@@ -831,6 +839,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_entry_field_input(
     BridgeEntryFieldInput self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_entry_field_value(
+    BridgeEntryFieldValue self,
     SseSerializer serializer,
   );
 

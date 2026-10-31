@@ -31,7 +31,7 @@ class WebsiteCore extends SyntheticCore {
         ],
       });
     }
-    if (call.method == 'field') {
+    if (call.method == 'syntheticEntryField') {
       fieldReads++;
       return jsonEncode({
         'epoch': 1,

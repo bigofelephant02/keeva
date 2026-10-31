@@ -658,10 +658,13 @@ class SyntheticCore {
           'sampled_at': sampled,
           'valid_until': sampled + 30 - sampled % 30,
         });
-      case 'field':
+      case 'syntheticEntryField':
+        if (args['revision'] != historyRevision)
+          throw PlatformException(code: 'core_10');
         if (fieldReadCompletion != null) return fieldReadCompletion!.future;
         return jsonEncode({
           'epoch': 1,
+          'revision': historyRevision,
           'value': args['field'] == 'Title'
               ? 'Synthetic title'
               : 'synthetic-secret',

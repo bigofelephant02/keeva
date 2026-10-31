@@ -33,6 +33,7 @@ void main() {
   }
 
   Object? base(String method) => switch (method) {
+    'clipboardContext' => 'synthetic-context',
     'open' => {'name': 'synthetic', 'selection': 'synthetic', 'recovery': 0},
     'unlock' => {
       'host': 2,
@@ -121,7 +122,7 @@ void main() {
       final pending = Completer<String>();
       var reads = 0;
       await prepare(tester, (method, args) async {
-        if (method == 'field') {
+        if (method == 'syntheticEntryField') {
           reads++;
           return pending.future;
         }
@@ -186,13 +187,22 @@ void main() {
     },
   );
   testWidgets(
-    'copy requests only a selected field and never sends its value through Dart',
+    'copy reads the selected typed field and uses the sole native clipboard relay',
     (tester) async {
       Map? copy;
       await prepare(tester, (method, args) async {
-        if (method == 'copyField') {
+        if (method == 'syntheticEntryField') {
+          expectSync(args['id'], 'synthetic-id');
+          expectSync(args['field'], 'Password');
+          return jsonEncode({
+            'epoch': 1,
+            'revision': 0,
+            'value': 'synthetic copied field',
+          });
+        }
+        if (method == 'copyText') {
           copy = args;
-          return null;
+          return true;
         }
         return base(method);
       });
@@ -200,9 +210,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('复制'));
       await tester.pumpAndSettle();
-      expect(copy?['id'], 'synthetic-id');
-      expect(copy?['field'], 'Password');
-      expect(copy?.containsKey('value'), false);
+      expect(copy, {
+        'context': 'synthetic-context',
+        'text': 'synthetic copied field',
+      });
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
@@ -218,7 +229,7 @@ void main() {
               {'name': 'Notes', 'protected': false},
             ],
           });
-        if (method == 'field')
+        if (method == 'syntheticEntryField')
           return jsonEncode({
             'epoch': 1,
             'value': args['field'] == 'Password'

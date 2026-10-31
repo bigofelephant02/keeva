@@ -1344,43 +1344,24 @@ class CoreBridge {
                       let value = object["value"] as? String else { throw NativeWebsiteFailure.stale }
                 return WebsitePayload(url: try NativeWebsiteLink.parse(value), revision: revision)
             }
-        case "field", "copyField", "search", "groups", "groupPage":
+        case "search", "groups", "groupPage":
             guard let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64 else {
                 result(FlutterError(code: "closed", message: "请先解锁密码库", details: nil)); return
             }
             let token = KlSessionToken(handle: handle, epoch: epoch)
-            if call.method == "copyField" {
-                // Clipboard writes run on the main queue only after transport
-                // generation validation; a late worker can never repopulate it.
-                let proxy: FlutterResult = { value in
-                    guard let text = value as? String,
-                          let data = text.data(using: .utf8),
-                          let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                          let secret = object["value"] as? String else { result(value); return }
-                    guard self.attachmentSessionIsCurrent(token.handle, token.epoch) else {
-                        result(FlutterError(code: "stale", message: "操作已失效，请重新解锁密码库", details: nil)); return
-                    }
-                    do { try self.clipboard.write(secret, seconds: self.preferences.clipboardSeconds) }
-                    catch { result(self.failure(error)); return }
-                    result(nil)
+            work(result) {
+                if call.method == "groups" { return try self.json { kl_groups_page(self.host, token, args["offset"] as? UInt64 ?? 0, 100, $0, $1, $2) } }
+                if call.method == "groupPage" {
+                    let group = Array((args["group"] as? String ?? "").utf8)
+                    return try group.withUnsafeBufferPointer { g in try self.json { kl_group_entries_page(self.host, token, g.baseAddress, g.count, args["offset"] as? UInt64 ?? 0, 100, $0, $1, $2) } }
                 }
-                work(proxy) { try self.fieldJSON(token, args) }
-            } else {
-                work(result) {
-                    if call.method == "groups" { return try self.json { kl_groups_page(self.host, token, args["offset"] as? UInt64 ?? 0, 100, $0, $1, $2) } }
-                    if call.method == "groupPage" {
-                        let group = Array((args["group"] as? String ?? "").utf8)
-                        return try group.withUnsafeBufferPointer { g in try self.json { kl_group_entries_page(self.host, token, g.baseAddress, g.count, args["offset"] as? UInt64 ?? 0, 100, $0, $1, $2) } }
+                if call.method == "search" {
+                    let query = Array((args["query"] as? String ?? "").utf8)
+                    return try query.withUnsafeBufferPointer { input in
+                        try self.json { kl_entries_search(self.host, token, input.baseAddress, input.count, args["offset"] as? UInt64 ?? 0, 100, $0, $1, $2) }
                     }
-                    if call.method == "field" { return try self.fieldJSON(token, args) }
-                    if call.method == "search" {
-                        let query = Array((args["query"] as? String ?? "").utf8)
-                        return try query.withUnsafeBufferPointer { input in
-                            try self.json { kl_entries_search(self.host, token, input.baseAddress, input.count, args["offset"] as? UInt64 ?? 0, 100, $0, $1, $2) }
-                        }
-                    }
-                    throw NativeCoreFailure(status: UInt32(KL_INVALID_ARGUMENT))
                 }
+                throw NativeCoreFailure(status: UInt32(KL_INVALID_ARGUMENT))
             }
         case "generatePassword":
             guard let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,

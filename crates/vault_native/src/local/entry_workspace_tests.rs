@@ -148,13 +148,13 @@ fn staged_attachments_failed_revision_duplicate_busy_cancel_and_outer_failure_ar
         Err(BridgeSaveError::Conflict)
     ));
     assert!(borrow(&f.request(), &[token.clone(), token.clone()]).is_err());
-    let lease = borrow(&f.request(), &[token.clone()]).unwrap();
+    let lease = borrow(&f.request(), std::slice::from_ref(&token)).unwrap();
     assert!(matches!(
-        borrow(&f.request(), &[token.clone()]),
+        borrow(&f.request(), std::slice::from_ref(&token)),
         Err(Status::Conflict)
     ));
     assert!(matches!(
-        discard(&f.request(), &[token.clone()]),
+        discard(&f.request(), std::slice::from_ref(&token)),
         Err(Status::Conflict)
     ));
     drop(lease);
@@ -177,7 +177,7 @@ fn staged_attachments_failed_revision_duplicate_busy_cancel_and_outer_failure_ar
     );
     save(&f, n + 1);
     let token = stage(&f, "cancel.bin", &[]);
-    discard(&f.request(), &[token.clone()]).unwrap();
+    discard(&f.request(), std::slice::from_ref(&token)).unwrap();
     assert!(borrow(&f.request(), &[token]).is_err());
 }
 #[test]

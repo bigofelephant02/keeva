@@ -1,6 +1,5 @@
 //! Real KDBX history indices and explicit disclosure; never Debug values.
 use super::*;
-use crate::api::*;
 struct Fixture {
     owner: u64,
     host: Arc<CoreHost>,
@@ -40,6 +39,8 @@ impl Fixture {
                 let snapshot = (*entry).clone();
                 entry.history.get_or_insert_default().append_entry(snapshot);
             }
+            entry.set_unprotected("Bounded", "x".repeat(8192));
+            entry.set_unprotected("Oversized", "x".repeat(8193));
         }
         let empty = db.root_mut().add_entry().id().uuid().to_string();
         let mut bytes = Vec::new();
@@ -116,7 +117,16 @@ impl Fixture {
             0 => self.page(0, 2).map(|_| ()),
             1 => self.detail(0).map(|_| ()),
             2 => self.field(0, "Password").map(|_| ()),
-            _ => self.attachments(0, 2).map(|_| ()),
+            3 => self.attachments(0, 2).map(|_| ()),
+            _ => crate::api::query_entry_field(
+                self.owner,
+                self.token.handle,
+                self.token.epoch,
+                self.id.clone(),
+                "Password".into(),
+                0,
+            )
+            .map(|_| ()),
         }
     }
 }
@@ -297,7 +307,7 @@ fn typed_history_and_attachment_reads_reject_late_lifecycle_results_for_every_pr
     let _gate = crate::ABI_TEST_GATE
         .lock()
         .unwrap_or_else(|p| p.into_inner());
-    for kind in 0..4 {
+    for kind in 0..5 {
         for action in ["lock", "close", "shutdown", "remove"] {
             let f = Fixture::new();
             let host = f.host.clone();
@@ -332,7 +342,7 @@ fn typed_history_and_attachment_pagination_reject_actual_revision_changes() {
     let _gate = crate::ABI_TEST_GATE
         .lock()
         .unwrap_or_else(|p| p.into_inner());
-    for kind in 0..4 {
+    for kind in 0..5 {
         let f = Fixture::new();
         let binding = f
             .host
@@ -360,4 +370,66 @@ fn typed_history_and_attachment_pagination_reject_actual_revision_changes() {
             Err(BridgeReadError::Conflict)
         ));
     }
+}
+
+#[test]
+fn typed_current_entry_field_preserves_empty_key_and_exact_bounded_explicit_disclosure() {
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    let f = Fixture::new();
+    let read = |name: &str, revision: u64| {
+        crate::api::query_entry_field(
+            f.owner,
+            f.token.handle,
+            f.token.epoch,
+            f.id.clone(),
+            name.into(),
+            revision,
+        )
+    };
+    let value = read("Password", 0).unwrap();
+    assert_eq!(value.epoch, f.token.epoch);
+    assert_eq!(value.revision, 0);
+    assert!(
+        value.value == "synthetic protected 2",
+        "explicit current field selected another version"
+    );
+    assert!(
+        read("", 0).unwrap().value == "synthetic unnamed historical value",
+        "existing empty field name became unreadable"
+    );
+    assert_eq!(read("Bounded", 0).unwrap().value.len(), 8192);
+    assert!(matches!(
+        read("Oversized", 0),
+        Err(BridgeReadError::ResourceLimit)
+    ));
+    assert!(matches!(
+        read("Password", 1),
+        Err(BridgeReadError::Conflict)
+    ));
+    assert!(matches!(read("Missing", 0), Err(BridgeReadError::NotFound)));
+    assert!(matches!(
+        read("\0", 0),
+        Err(BridgeReadError::InvalidArgument)
+    ));
+    assert!(matches!(
+        read(&"x".repeat(4097), 0),
+        Err(BridgeReadError::InvalidArgument)
+    ));
+    let other = Fixture::new();
+    assert!(
+        crate::api::query_entry_field(
+            other.owner,
+            f.token.handle,
+            f.token.epoch,
+            f.id.clone(),
+            "Password".into(),
+            0
+        )
+        .is_err()
+    );
+    let mut zeroized = read("Password", 0).unwrap();
+    zeroize::Zeroize::zeroize(&mut zeroized);
+    assert!(zeroized.value.is_empty());
 }

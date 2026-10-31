@@ -43,3 +43,7 @@
 - 2026-10-31 A-05ac关闭：query_entry_totp/validate_totp_uri接真实FRB并删除Swift产品两个业务case；Core118/Native78、Flutter637+后53及Release32真实合成读取/复制/lock/cold、仅标题保存触发URI校验通过。Native clipboard仅通用写入有效期，不持TOTP业务状态。字段值/历史/附件列表和库生命周期/备份/另存/恢复仍待typed迁移，不关闭A-05。
 
 - 2026-10-31 主密码typed成功路径实机已补齐：Release32隔离库由用户亲自输入/确认/提交；新旧密码认证探测、完整Canonical/重存/附件、精确原cipher高风险点及冷重开通过。此前Release29待提交是历史状态，不再作为当前阻断；完整失败/冲突矩阵及其它未迁移接口仍开放。
+
+- 2026-10-31 A-05ad已关闭：历史page/detail/field与附件列表经typed FRB，删除Swift对应产品case；Release33的102历史/103附件分页、详情及编辑追加/取消验证通过。前文将这些读取列为待迁移是历史状态，具体证据见typed-history-reads-contract.md。普通字段读取迁移另记A-05ae，不据此关闭全部A-05。
+
+- 2026-10-31 A-05ae关闭：query_entry_field承载Inspector显式显示/复制、非Protected网址显示与工作区读取；删除Swift field/copyField产品路由。复制绑定读取前clipboard context/revision、最后手势与所见库revision，Native83/Flutter683及Release34合成GUI验证通过。前文普通字段待迁移为历史状态；openURL仍有内部fieldJSON权威读取/最终revision安全核验，不宣称该平台入口业务已收敛。见typed-entry-field-contract.md。

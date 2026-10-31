@@ -203,6 +203,34 @@ impl std::fmt::Display for BridgeSaveError {
     }
 }
 impl std::error::Error for BridgeSaveError {}
+/// Explicit single-value disclosure; never a full entry projection.
+pub struct BridgeEntryFieldValue {
+    pub epoch: u64,
+    pub revision: u64,
+    pub value: String,
+}
+impl zeroize::Zeroize for BridgeEntryFieldValue {
+    fn zeroize(&mut self) {
+        zeroize::Zeroize::zeroize(&mut self.value);
+    }
+}
+pub fn query_entry_field(
+    host_handle: u64,
+    session_handle: u64,
+    epoch: u64,
+    entry_id: String,
+    field_name: String,
+    expected_revision: u64,
+) -> Result<BridgeEntryFieldValue, BridgeReadError> {
+    super::typed_history_reads::entry_field(
+        host_handle,
+        session_handle,
+        epoch,
+        &entry_id,
+        &field_name,
+        expected_revision,
+    )
+}
 pub struct BridgeHistorySummary {
     pub index: u64,
     pub modified: Option<String>,

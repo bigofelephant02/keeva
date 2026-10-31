@@ -50,6 +50,7 @@ import 'bridge/entry_workspace.dart' as workspace_bridge;
 import 'bridge/totp.dart' as totp_bridge;
 import 'bridge/history.dart' as history_bridge;
 import 'bridge/attachments.dart' as attachment_bridge;
+import 'bridge/entry_field.dart' as field_bridge;
 import 'src/rust/api.dart'
     hide
         executeStructuralHistory,
@@ -255,6 +256,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   Timer? timer, searchTimer;
   final Map<String, Timer> revealTimers = {};
   final Map<String, int> fieldRequests = {};
+  int fieldCopyRequest = 0;
   String? name,
       lockedVaultName,
       vaultName,
@@ -1168,6 +1170,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
     selectionRequest++;
     fieldRequests.clear();
+    fieldCopyRequest++;
     totpTimer?.cancel();
     totpTimer = null;
     totp = null;
@@ -3166,21 +3169,22 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             field['protected'] != true &&
             field['empty'] != true,
       )) {
-        final rawURL = await coreChannel.invokeMethod<String>('field', {
-          ...current,
-          'id': id,
-          'field': 'URL',
-        });
+        publicURL = await field_bridge.readEntryField(
+          session,
+          id,
+          'URL',
+          detail.revision.toInt(),
+          isCurrent: () =>
+              mounted &&
+              generation == operation &&
+              request == selectionRequest &&
+              identical(current, token),
+        );
         if (!mounted ||
             generation != operation ||
             request != selectionRequest ||
-            token != current)
+            !identical(current, token))
           return;
-        if (rawURL != null) {
-          final value = jsonDecode(rawURL) as Map<String, dynamic>;
-          if (value['epoch'] != current['epoch']) return;
-          publicURL = value['value'] as String?;
-        }
       }
       final typedIcon = detail.icon;
       final Map<String, dynamic>? icon = typedIcon == null
@@ -3397,12 +3401,24 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     final current = token,
         id = selected,
         generation = operation,
-        request = selectionRequest;
-    if (current == null || id == null) return;
-    final fieldRequest = (fieldRequests[field] ?? 0) + 1;
-    if (!copy) {
-      fieldRequests[field] = fieldRequest;
-    }
+        request = selectionRequest,
+        revision = detailRevision;
+    final session = BridgeUnlockState.parse(current);
+    if (session == null || id == null || revision == null) return;
+    final fieldRequest = copy
+        ? ++fieldCopyRequest
+        : (fieldRequests[field] ?? 0) + 1;
+    if (!copy) fieldRequests[field] = fieldRequest;
+    bool valid() =>
+        mounted &&
+        generation == operation &&
+        request == selectionRequest &&
+        identical(current, token) &&
+        selected == id &&
+        detailRevision == revision &&
+        (copy
+            ? fieldCopyRequest == fieldRequest
+            : fieldRequests[field] == fieldRequest);
     if (!copy && revealed.containsKey(field)) {
       setState(() {
         revealed.remove(field);
@@ -3410,42 +3426,51 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       });
       return;
     }
-    try {
-      final raw = await coreChannel.invokeMethod<String>(
-        copy ? 'copyField' : 'field',
-        {...current, 'id': id, 'field': field},
-      );
-      if (!mounted || generation != operation || request != selectionRequest)
+    final clipboardRevision = protectedClipboard.revision;
+    String? clipboardContext;
+    if (copy) {
+      clipboardContext = await protectedClipboard.contextForInput();
+      if (!valid() ||
+          clipboardContext == null ||
+          clipboardRevision != protectedClipboard.revision ||
+          !protectedClipboard.accepts(clipboardContext))
         return;
+    }
+    bool clipboardCurrent() =>
+        clipboardRevision == protectedClipboard.revision &&
+        protectedClipboard.accepts(clipboardContext);
+    try {
+      final value = await field_bridge.readEntryField(
+        session,
+        id,
+        field,
+        revision,
+        isCurrent: valid,
+      );
+      if (!valid()) return;
       if (copy) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('已复制，将自动清除'),
-            duration: Duration(seconds: 2),
-          ),
-        );
+        if (!clipboardCurrent()) return;
+        final copied = await protectedClipboard.copy(value);
+        if (valid() && clipboardCurrent() && copied)
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('已复制，将自动清除'),
+              duration: Duration(seconds: 2),
+            ),
+          );
         return;
       }
-      if (raw == null || fieldRequests[field] != fieldRequest) return;
-      final value = jsonDecode(raw) as Map<String, dynamic>;
-      if (value['epoch'] != current['epoch']) return;
-      setState(() {
-        revealed[field] = value['value'] as String;
-      });
+      setState(() => revealed[field] = value);
       revealTimers.remove(field)?.cancel();
       revealTimers[field] = Timer(const Duration(seconds: 30), () {
-        if (mounted &&
-            request == selectionRequest &&
-            fieldRequests[field] == fieldRequest) {
+        if (valid())
           setState(() {
             revealed.remove(field);
             revealTimers.remove(field);
           });
-        }
       });
     } on PlatformException catch (e) {
-      if (mounted && generation == operation && request == selectionRequest)
-        setState(() => failure(e));
+      if (valid()) setState(() => failure(e));
     }
   }
 
@@ -3595,29 +3620,23 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     try {
       for (final field in metadata) {
         final fieldName = field['name'] as String;
-        final raw = await coreChannel.invokeMethod<String>('field', {
-          ...current,
-          'id': id,
-          'field': fieldName,
-        });
+        final value = await field_bridge.readEntryField(
+          BridgeUnlockState.parse(current)!,
+          id,
+          fieldName,
+          workspaceBaseRevision!,
+          isCurrent: () =>
+              mounted &&
+              started == operation &&
+              identical(current, token) &&
+              draftLifecycleController.accepts(instance),
+        );
         if (!mounted ||
             started != operation ||
-            !draftLifecycleController.accepts(instance) ||
-            raw == null) {
+            !draftLifecycleController.accepts(instance))
           return;
-        }
-        final payload = jsonDecode(raw) as Map<String, dynamic>;
-        if (payload['epoch'] != current['epoch'] ||
-            (payload['revision'] != null &&
-                payload['revision'] != detailRevision)) {
-          throw PlatformException(code: 'stale', message: '条目已改变，请重新打开编辑器');
-        }
         loaded.add(
-          EntryDraftField(
-            fieldName,
-            field['protected'] == true,
-            payload['value'] as String,
-          ),
+          EntryDraftField(fieldName, field['protected'] == true, value),
         );
       }
       final session = BridgeUnlockState.parse(current)!;
