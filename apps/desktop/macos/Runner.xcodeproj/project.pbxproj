@@ -21,6 +21,7 @@
 /* End PBXAggregateTarget section */
 
 /* Begin PBXBuildFile section */
+		A042B1200000000000000001 /* EntryMetadataStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A042B1200000000000000002 /* EntryMetadataStore.swift */; };
 		A040B1100000000000000001 /* WebsiteLaunchBinding.swift in Sources */ = {isa = PBXBuildFile; fileRef = A040B1100000000000000002 /* WebsiteLaunchBinding.swift */; };
 		AD0000000000000000000009 /* AppPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000009 /* AppPreferences.swift */; };
 		AD000000000000000000000A /* ProtectedClipboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC000000000000000000000A /* ProtectedClipboard.swift */; };
@@ -72,6 +73,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		A042B1200000000000000002 /* EntryMetadataStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = EntryMetadataStore.swift; path = "../../../native/apple/EntryMetadataStore.swift"; sourceTree = SOURCE_ROOT; };
 		A040B1100000000000000002 /* WebsiteLaunchBinding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WebsiteLaunchBinding.swift; path = "../../../native/apple/WebsiteLaunchBinding.swift"; sourceTree = SOURCE_ROOT; };
 		AC0000000000000000000009 /* AppPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppPreferences.swift; path = "../../../native/apple/AppPreferences.swift"; sourceTree = SOURCE_ROOT; };
 		AC000000000000000000000A /* ProtectedClipboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProtectedClipboard.swift; path = "../../../native/apple/ProtectedClipboard.swift"; sourceTree = SOURCE_ROOT; };
@@ -343,6 +345,7 @@
 				AD000000000000000000000A /* ProtectedClipboard.swift in Sources */,
 				AD000000000000000000000B /* SystemLockEvents.swift in Sources */,
 				AD000000000000000000000C /* WebsiteLink.swift in Sources */,
+				A042B1200000000000000001 /* EntryMetadataStore.swift in Sources */,
 				A040B1100000000000000001 /* WebsiteLaunchBinding.swift in Sources */,
 				AD000000000000000000000E /* NativeSecureInput.swift in Sources */,
 				AD000000000000000000000F /* SecureInputLifecycle.swift in Sources */,

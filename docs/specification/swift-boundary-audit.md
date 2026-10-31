@@ -11,3 +11,7 @@ Flutter拥有内容、表单、导航、确认与错误交互；Rust拥有认证
 ## 候选41实际删除
 
 产品Swift22文件5038行，CoreBridge1473行（比40净少56）；Flutter主文件净少约167行。KeyFile/复合模式及4个原生选择/清除入口、旧CoreBridge snapshot和plural附件清理通道已删除，不再列为未来任务。设置独立snapshot与typed附件清理仍需保留。六组必需流程仍待逐条迁移/删除，未因此宣称边界已完成。见v1-password-only-cleanup.md。
+
+## 候选42状态与本地元数据迁移
+
+CoreBridge1398行；页面writeStatus/editingState路由和phase helper、五个收藏/最近业务路由及其排序/数量/去重规则已删除。Rust提供原子会话状态；Flutter管理本地展示规则；新增61行Swift仅原始偏好IO/CAS与平台会话防护。旧v1数据实机保留、冷重开/筛选通过。窗口标记/手动备份hasDirtyEdits phase推断仍属于后续窗口投影/备份迁移，不能据此称六组全部清空。见session-write-state-contract.md、local-entry-metadata-contract.md。

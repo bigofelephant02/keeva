@@ -56,6 +56,7 @@ import 'bridge/entry_field.dart' as field_bridge;
 import 'bridge/password_generation.dart' as generator_bridge;
 import 'bridge/website.dart' as website_bridge;
 import 'bridge/session_write_state.dart' as state_bridge;
+import 'bridge/local_entry_metadata.dart';
 import 'src/rust/api.dart'
     hide
         executeStructuralHistory,
@@ -2291,8 +2292,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         );
         vaultName = (result['vaultName'] as String?)?.trim();
       });
-      await loadFavorites();
-      await loadRecentEntries();
+      await loadEntryMetadata();
       await refreshEditingState();
       await loadGroups();
       await restoreNavigationLocation(started);
@@ -3050,67 +3050,59 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     await page(0);
   }
 
-  Future<void> loadFavorites() async {
-    if (token == null) return;
+  final entryMetadata = LocalEntryMetadataRepository(
+    const PlatformEntryMetadataStore(coreChannel),
+  );
+  Future<void> loadEntryMetadata() async {
+    final current = token, started = operation;
+    final session = BridgeUnlockState.parse(current);
+    if (session == null) return;
+    bool isCurrent() =>
+        mounted && started == operation && identical(current, token);
     try {
-      final values = await coreChannel.invokeListMethod<String>('favorites');
-      if (!mounted || token == null) return;
+      final value = await entryMetadata.read(session, isCurrent);
+      if (!isCurrent()) return;
       setState(() {
         favoriteIDs
           ..clear()
-          ..addAll(values ?? const []);
+          ..addAll(value.favorites);
+        recentEntryIDs = value.recent;
       });
     } on PlatformException {
-      // Favorites are optional local metadata; never block unlock or browsing.
-    }
-  }
-
-  Future<void> loadRecentEntries() async {
-    if (token == null) return;
-    try {
-      final values = await coreChannel.invokeListMethod<String>(
-        'recentEntries',
-      );
-      if (!mounted || token == null) return;
-      setState(() {
-        recentEntryIDs = values ?? const [];
-      });
-    } on PlatformException {
-      // Recent entries are optional local metadata.
+      /* Optional local metadata must not block browsing. */
     }
   }
 
   Future<void> recordRecentEntry(String id) async {
-    if (token == null) return;
+    final current = token, started = operation;
+    final session = BridgeUnlockState.parse(current);
+    if (session == null) return;
+    bool isCurrent() =>
+        mounted && started == operation && identical(current, token);
     try {
-      final values = await coreChannel.invokeListMethod<String>(
-        'recordRecentEntry',
-        {'id': id},
-      );
-      if (!mounted || token == null) return;
-      setState(() {
-        recentEntryIDs = values ?? const [];
-      });
+      final value = await entryMetadata.change(session, isCurrent, record: id);
+      if (isCurrent()) setState(() => recentEntryIDs = value.recent);
     } on PlatformException {
-      // A failed recent update must never block opening the entry.
+      /* Optional recent metadata. */
     }
   }
 
   Future<void> toggleFavorite(String id) async {
-    if (token == null || busy) return;
+    final current = token, started = operation;
+    final session = BridgeUnlockState.parse(current);
+    if (session == null || busy) return;
+    bool isCurrent() =>
+        mounted && started == operation && identical(current, token);
     try {
-      final values = await coreChannel.invokeListMethod<String>(
-        'toggleFavorite',
-        {'id': id},
-      );
-      if (!mounted || token == null) return;
-      setState(() {
-        favoriteIDs
-          ..clear()
-          ..addAll(values ?? const []);
-      });
+      final value = await entryMetadata.change(session, isCurrent, toggle: id);
+      if (isCurrent())
+        setState(() {
+          favoriteIDs
+            ..clear()
+            ..addAll(value.favorites);
+        });
     } on PlatformException catch (e) {
-      if (mounted) setState(() => failure(e));
+      if (isCurrent()) setState(() => failure(e));
     }
   }
 
@@ -3123,18 +3115,24 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       return;
     final ids = batchIDs.toList();
     if (ids.any((id) => !entries.any((entry) => entry['id'] == id))) return;
-    final started = operation;
+    final started = operation, current = token;
+    final session = BridgeUnlockState.parse(current);
+    if (session == null) return;
+    bool isCurrent() =>
+        mounted && started == operation && identical(current, token);
     setState(() => busy = true);
     try {
-      final values = await coreChannel.invokeListMethod<String>(
-        'setFavorites',
-        {'ids': ids, 'favorited': favorited},
+      final value = await entryMetadata.change(
+        session,
+        isCurrent,
+        favoriteIDs: ids,
+        favorited: favorited,
       );
-      if (!mounted || started != operation || token == null) return;
+      if (!isCurrent()) return;
       setState(() {
         favoriteIDs
           ..clear()
-          ..addAll(values ?? const []);
+          ..addAll(value.favorites);
       });
       if (favoritesOnly) await page(0);
       if (!mounted || started != operation) return;

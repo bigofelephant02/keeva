@@ -109,6 +109,8 @@
 
 - [x] **A-05aj** Rust原子session_write_state及typed只读状态：dirty含Uncertain、needsRecovery与权限原因同一状态源，读无需writer；同revision保存/撤销整快照复核。删除Swift writeStatus/editingState路由与phase helper、Dart旧编辑状态解析器。Core1/Native6/Dart5/严格Clippy通过，组合验收另记。hasDirtyEdits窗口/手动备份旧推断仍待后续，不关闭父项；见session-write-state-contract.md。
 
+- [x] **A-05ak** 收藏/最近本地展示规则移Flutter，删除Swift五个旧业务入口，平台仅精确会话/source绑定raw读写CAS；v1原空间读取、v2联合写、固定intent冲突重放/不确定不重试，修复跨库写与迟到发布风险。Foundation68、全量Flutter769+最终13/analyze、Raw Store严格Swift harness、隔离42收藏/旧recent保留/冷重开精确筛选/lock/cipher不变通过；非跨进程durable CAS。CoreBridge净少75行（平台raw adapter61行），见local-entry-metadata-contract.md，不关闭A-05。
+
 ### B — macOS 原生窗口与 Flutter Shell
 
 - [x] **B-01** 原生标题栏、菜单、Toolbar 与认证库名切片。证据：`progress.md` 阶段 B 记录；完整 WIN-01 仍待验收。

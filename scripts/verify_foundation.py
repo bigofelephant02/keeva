@@ -115,6 +115,10 @@ def main() -> None:
             "-o", str(work / "preferences"))
         run(str(work / "preferences"), timeout=60)
         run("swiftc", "-swift-version", "6", "-warnings-as-errors", "-parse-as-library",
+            str(ROOT / "native/apple/EntryMetadataStore.swift"), str(ROOT / "foundation/harness/entry_metadata_store_smoke.swift"),
+            "-o", str(work / "entry-metadata"))
+        run(str(work / "entry-metadata"), timeout=60)
+        run("swiftc", "-swift-version", "6", "-warnings-as-errors", "-parse-as-library",
             str(ROOT / "native/apple/SystemLockEvents.swift"), str(ROOT / "foundation/harness/system_lock_events_smoke.swift"),
             "-o", str(work / "system-lock-events"))
         run(str(work / "system-lock-events"), timeout=8)

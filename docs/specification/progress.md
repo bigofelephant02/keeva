@@ -1,3 +1,10 @@
+## 2026-11-01：A-05ak收藏/最近规则与跨会话保护
+
+- 删除五个Swift收藏/最近业务case及排序/去重/限额规则，移入Flutter本地展示repo；原队列动态sourceID跨库写风险改为同步Native raw CAS+确切host/selection/session/epoch绑定，前后UI操作代次阻断迟到发布。v1只读迁移种子保留，v2联合持久化，不确定回执不自动toggle重试。
+- 组合Foundation68完整通过（含新的Raw Store Swift6 harness）、全量Flutter769+最终13/analyze通过；最大版本边界由review指出并修复，Bool/Float/畸形版本拒绝。CoreBridge1473→1398，新增61行仅raw平台IO；窗口/备份hasDirtyEdits旧推断仍列明，不虚称全部Swift业务已清空。
+- 实机42收藏切换、旧两recent保留、正常退出进程消失后冷启动、收藏标记/恰一条筛选/lock通过，cipher不变；只存计数/布尔，不记录UUID投影/书签。helper正常退出注销移Trash；真实库不触碰。见local-entry-metadata-contract.md及evidence/local-state-2026-10-31/。
+- 固定30/37完成、7/37未完成；正式安装待单独记录。
+
 ## 2026-11-01：A-05aj会话写入状态收敛至Rust
 
 - Core同一快照投影dirty/recovery/canSave/reasons，typed读支持readonly/no writer；同revision保存完成/撤销也拒迟到结果。Flutter消费Rust资格，删除旧writeStatus/editingState产品路由及BridgeEditingState解析器；不以Native phase拼字段。

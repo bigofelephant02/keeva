@@ -241,77 +241,6 @@ class CoreBridge {
         return try outcome.get()
     }
 
-    private var favoritesKey: String? {
-        guard let sourceID else { return nil }
-        return "KeepluneFavorites.v1." + sourceID.map { String(format: "%02x", $0) }.joined()
-    }
-
-    private func favoriteIDs() -> [String] {
-        guard let key = favoritesKey,
-              let values = UserDefaults.standard.array(forKey: key) as? [String] else { return [] }
-        return values.filter { !$0.isEmpty && $0.utf8.count <= 64 }.prefix(4096).map { $0 }
-    }
-
-    private func toggleFavorite(_ id: String) throws -> [String] {
-        guard let key = favoritesKey else { throw FileAccessFailure.revoked }
-        guard !id.isEmpty, id.utf8.count <= 64 else { throw FileAccessFailure.invalidGrant }
-        var values = favoriteIDs()
-        if let index = values.firstIndex(of: id) {
-            values.remove(at: index)
-        } else {
-            guard values.count < 4096 else { throw FileAccessFailure.resourceLimit }
-            values.append(id)
-        }
-        UserDefaults.standard.set(values, forKey: key)
-        return values
-    }
-
-    private func setFavorites(_ ids: [String], favorited: Bool) throws -> [String] {
-        guard let key = favoritesKey else { throw FileAccessFailure.revoked }
-        guard !ids.isEmpty, ids.count <= 100,
-              Set(ids).count == ids.count,
-              ids.allSatisfy({ !$0.isEmpty && $0.utf8.count <= 64 }) else {
-            throw FileAccessFailure.invalidGrant
-        }
-        var values = favoriteIDs()
-        if favorited {
-            let known = Set(values)
-            let additions = ids.filter { !known.contains($0) }
-            guard values.count + additions.count <= 4096 else {
-                throw FileAccessFailure.resourceLimit
-            }
-            values.append(contentsOf: additions)
-        } else {
-            let removed = Set(ids)
-            values.removeAll { removed.contains($0) }
-        }
-        UserDefaults.standard.set(values, forKey: key)
-        return values
-    }
-
-    private var recentEntriesKey: String? {
-        guard let sourceID else { return nil }
-        return "KeepluneRecentEntries.v1." + sourceID.map { String(format: "%02x", $0) }.joined()
-    }
-
-    private func recentEntryIDs() -> [String] {
-        guard let key = recentEntriesKey,
-              let values = UserDefaults.standard.array(forKey: key) as? [String] else { return [] }
-        return values.filter { !$0.isEmpty && $0.utf8.count <= 64 }.prefix(50).map { $0 }
-    }
-
-    private func recordRecentEntry(_ id: String) throws -> [String] {
-        guard let key = recentEntriesKey else { throw FileAccessFailure.revoked }
-        guard !id.isEmpty, id.utf8.count <= 64 else { throw FileAccessFailure.invalidGrant }
-        var values = recentEntryIDs()
-        values.removeAll { $0 == id }
-        values.insert(id, at: 0)
-        values = Array(values.prefix(50))
-        UserDefaults.standard.set(values, forKey: key)
-        return values
-    }
-
-
     private func systemLock() { sessionLock(); channel?.invokeMethod("locked", arguments: nil) }
 
     private func failure(_ error: Error) -> FlutterError {
@@ -1132,26 +1061,34 @@ class CoreBridge {
             } else {
                 openLocation(url: url, bookmark: bookmark, result: result)
             }
-        case "recentEntries":
-            result(self.recentEntryIDs())
-        case "recordRecentEntry":
-            guard let id = args["id"] as? String else {
-                result(FlutterError(code: "invalid", message: "条目无效", details: nil)); return
+        case "entryMetadata", "compareAndSetEntryMetadata":
+            guard args["host"] as? UInt64 == host,
+                  args["selection"] as? String == selectionID,
+                  let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
+                  let sourceID, activeSession?.handle == handle, activeSession?.epoch == epoch,
+                  attachmentSessionIsCurrent(handle, epoch) else {
+                result(FlutterError(code: "metadata_stale", message: "操作已失效，请重新选择密码库", details: nil)); return
             }
-            work(result) { try self.recordRecentEntry(id) }
-        case "favorites":
-            result(self.favoriteIDs())
-        case "toggleFavorite":
-            guard let id = args["id"] as? String else {
-                result(FlutterError(code: "invalid", message: "条目无效", details: nil)); return
+            let selection = selectionID
+            let isCurrent = {
+                self.selectionID == selection && self.sourceID == sourceID &&
+                self.activeSession?.handle == handle && self.activeSession?.epoch == epoch &&
+                self.attachmentSessionIsCurrent(handle, epoch)
             }
-            work(result) { try self.toggleFavorite(id) }
-        case "setFavorites":
-            guard let ids = args["ids"] as? [String], let favorited = args["favorited"] as? Bool else {
-                result(FlutterError(code: "invalid", message: "条目无效", details: nil)); return
-            }
-            do { result(try setFavorites(ids, favorited: favorited)) }
-            catch { result(failure(error)) }
+            do {
+                let store = NativeEntryMetadataStore()
+                if call.method == "entryMetadata" { result(try store.read(source: sourceID, isCurrent: isCurrent)) }
+                else {
+                    let version = try NativeEntryMetadataStore.versionArgument(args["version"])
+                    guard let favorites = args["favorites"] as? [String], let recent = args["recent"] as? [String] else {
+                        throw NativeEntryMetadataFailure.invalid
+                    }
+                    result(try store.compareAndSet(source: sourceID, expected: version,
+                        favorites: favorites, recent: recent, isCurrent: isCurrent))
+                }
+            } catch NativeEntryMetadataFailure.conflict {
+                result(FlutterError(code: "metadata_conflict", message: "本地偏好已改变，请重试", details: nil))
+            } catch { result(FlutterError(code: "metadata_unavailable", message: "无法更新本地条目偏好，请重试", details: nil)) }
         case "backupList":
             work(result) { try self.backupListJSON() }
         case "backupVerify":

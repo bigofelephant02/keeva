@@ -1,0 +1,18 @@
+{
+  "build": "42",
+  "synthetic_only": true,
+  "favorite_toggle_changes_action_to_remove": true,
+  "legacy_two_recent_records_retained": true,
+  "recent_order_observed": true,
+  "helper_process_absent_before_cold_launch": true,
+  "cold_unlock_favorite_mark_retained": true,
+  "cold_favorite_filter_exact_one_entry": true,
+  "cold_filter_excludes_unfavorited_entry": true,
+  "lock_passed": true,
+  "fixture_ciphertext_unchanged": true,
+  "no_kdbx_save": true,
+  "helper_normal_quit_and_retired": true,
+  "raw_ids_values_bookmarks_not_recorded": true,
+  "real_user_vault_accessed": false,
+  "voiceover": "NOT TESTED"
+}

@@ -55,3 +55,5 @@
 - 2026-10-31 A-05ah：网址权威读取迁typed prepareEntryWebsite，一次性身份票据由Rust管理，CABI11 scoped consume直接交OS adapter；Swift fieldJSON/旧openURL与版本业务判断删除。候选40真实允许/拒绝/锁定和cipher不变通过，完整Foundation66/Flutter757+最终17通过；是否安装见current-application-installation.json。前文openURL待迁为历史状态，剩余六组见swift-boundary-audit.md，父A-05仍开放。
 
 - 2026-10-31 A-05ai：V1产品KeyFile/组合流程真实删除（Flutter状态/参数/入口与Swift密钥授权状态/四picker分支），旧CoreBridge snapshot/plural附件清理通道删除；typed附件清理/设置snapshot仍有用保留。内部4凭据ABI无变化，758+最终9/analyze及隔离41有限GUI通过；六组必需业务还待迁移，不关闭A-05。
+
+- 2026-11-01 A-05aj/ak：query_session_write_state原子读取dirty/recovery/permission reasons，删除旧页面writeStatus/editingState路由；收藏/最近规则移Flutter，Swift只保精确session/source绑定raw UserDefaults CAS，旧五业务case删除，实际跨库队列风险消除。Foundation68、Flutter769+最终13/analyze及隔离42持久化/lock/cipher不变通过；窗口标记/手动备份hasDirtyEdits等其余编排仍开放。详见两个合同文档。

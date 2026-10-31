@@ -1,0 +1,58 @@
+Legacy environment variables detected:
+  FVM_HOME → Consider using FVM_CACHE_PATH
+
+Resolving dependencies...
+Downloading packages...
+  material_color_utilities 0.13.0 (0.13.1 available)
+  test_api 0.7.12 (0.7.15 available)
+  vector_math 2.4.3 (2.4.4 available)
+  web 1.1.1 (1.1.2 available)
+Got dependencies!
+4 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+00:00 +0: loading /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/browsing_test.dart
+test/editing_test.dart:635:9: Error: The setter 'recentEntries' isn't defined for the type 'SyntheticCore'.
+ - 'SyntheticCore' is from 'test/editing_test.dart'.
+Try correcting the name to the name of an existing setter, or defining a setter or field named 'recentEntries'.
+        recentEntries = (args['recent'] as List).cast<String>().toList();
+        ^^^^^^^^^^^^^
+00:00 +0 -1: loading /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart [E]
+  Failed to load "/Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart":
+  Compilation failed for testPath=/Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: test/editing_test.dart:635:9: Error: The setter 'recentEntries' isn't defined for the type 'SyntheticCore'.
+   - 'SyntheticCore' is from 'test/editing_test.dart'.
+  Try correcting the name to the name of an existing setter, or defining a setter or field named 'recentEntries'.
+          recentEntries = (args['recent'] as List).cast<String>().toList();
+          ^^^^^^^^^^^^^
+  .
+00:00 +0 -2: loading /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/browsing_test.dart [E]
+  Error: The Dart compiler exited unexpectedly.
+  package:flutter_tools/src/base/common.dart 34:3  throwToolExit
+  package:flutter_tools/src/compile.dart 1024:11   DefaultResidentCompiler._compile.<fn>
+  dart:async/zone_root.dart 48:47                  _rootRunUnary
+  dart:async/zone.dart 816:35                      _CustomZone.runUnary
+  dart:async/future_impl.dart 948:45               Future._propagateToListeners.handleValueCallback
+  dart:async/future_impl.dart 977:13               Future._propagateToListeners
+  dart:async/future_impl.dart 862:9                Future._propagateToListeners
+  dart:async/future_impl.dart 720:5                Future._completeWithValue
+  dart:async/future_impl.dart 804:7                Future._asyncCompleteWithValue.<fn>
+  dart:async/zone_root.dart 35:13                  _rootRun
+  dart:async/zone.dart 810:35                      _CustomZone.run
+  dart:async/zone.dart 702:7                       _CustomZone.runGuarded
+  dart:async/zone.dart 743:23                      _CustomZone.bindCallbackGuarded.<fn>
+  dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+  dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+  dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+  dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+  
+00:00 +0 -2: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/browsing_test.dart: vault panes adapt without overflow at wide, medium and narrow widths
+00:01 +1 -2: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/browsing_test.dart: medium window keeps a selected entry visible
+00:01 +2 -2: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/browsing_test.dart: selected field is explicit and late secret is discarded after lock
+00:01 +3 -2: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/browsing_test.dart: search uses Core across pages and discards older search responses
+00:01 +4 -2: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/browsing_test.dart: copy reads the selected typed field and uses the sole native clipboard relay
+00:01 +5 -2: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/browsing_test.dart: each revealed field expires independently after thirty seconds
+00:01 +6 -2: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/browsing_test.dart: V1 unlock always sends a password and offers no keyfile mode
+00:02 +7 -2: Some tests failed.
+
+Failing tests:
+  /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/browsing_test.dart: loading /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/browsing_test.dart
+  /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: loading /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart

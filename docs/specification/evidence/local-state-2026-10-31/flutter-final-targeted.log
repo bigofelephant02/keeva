@@ -1,0 +1,27 @@
+Legacy environment variables detected:
+  FVM_HOME → Consider using FVM_CACHE_PATH
+
+Resolving dependencies...
+Downloading packages...
+  material_color_utilities 0.13.0 (0.13.1 available)
+  test_api 0.7.12 (0.7.15 available)
+  vector_math 2.4.3 (2.4.4 available)
+  web 1.1.1 (1.1.2 available)
+Got dependencies!
+4 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+00:00 +0: loading /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/local_entry_metadata_test.dart
+00:00 +0: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_state_test.dart: unlock state rejects malformed values
+00:00 +1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/local_entry_metadata_test.dart: maximum stored version remains readable
+00:00 +2: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/local_entry_metadata_test.dart: legacy metadata is normalized without writing or changing order
+00:00 +3: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/local_entry_metadata_test.dart: explicit CAS conflict reapplies a fixed toggle intent and preserves unrelated entries
+00:00 +4: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/local_entry_metadata_test.dart: ambiguous completion is never retried or toggled back
+00:00 +5: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/local_entry_metadata_test.dart: concurrent repositories preserve both favorites through CAS
+00:00 +6: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/local_entry_metadata_test.dart: revocation after read rejects actual writes and subsequent requests
+00:00 +7: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/local_entry_metadata_test.dart: recent move-to-front is bounded and does not change favorites
+00:00 +8: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/local_entry_metadata_test.dart: batch limits, malformed metadata and favorite capacity reject without writes
+00:00 +9: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/session_write_state_test.dart: read-only session reads typed dirty and permission reasons without a writer
+00:00 +10: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/session_write_state_test.dart: before and after request revocation refuses publication
+00:00 +11: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/session_write_state_test.dart: epoch mismatch and inconsistent save/restrictions refuse results
+00:00 +12: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/session_write_state_test.dart: transport and typed failures never expose exception details
+00:00 +13: All tests passed!

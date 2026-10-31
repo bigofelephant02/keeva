@@ -59,6 +59,7 @@ class SyntheticCore {
   bool failMutation = false;
   bool failGeneration = false;
   bool invalidGeneration = false;
+  int metadataVersion = 0;
   int historyTotal = 2, historyRevision = 0, historyReads = 0;
   Completer<Object?>? historyCompletion;
   int generations = 0;
@@ -618,29 +619,28 @@ class SyntheticCore {
               {'name': 'Synthetic empty', 'protected': false, 'empty': true},
           ],
         });
-      case 'recentEntries':
-        return recentEntries;
-      case 'recordRecentEntry':
-        final id = args['id'] as String;
-        recentEntries.remove(id);
-        recentEntries.insert(0, id);
-        if (recentEntries.length > 50)
-          recentEntries.removeRange(50, recentEntries.length);
-        return recentEntries;
-      case 'favorites':
-        return favorites.toList();
-      case 'toggleFavorite':
-        final id = args['id'] as String;
-        if (!favorites.remove(id)) favorites.add(id);
-        return favorites.toList();
-      case 'setFavorites':
-        final ids = (args['ids'] as List).cast<String>();
-        if (args['favorited'] == true) {
-          favorites.addAll(ids);
-        } else {
-          favorites.removeAll(ids);
+      case 'entryMetadata':
+        return {
+          'version': metadataVersion,
+          'favorites': favorites.toList(),
+          'recent': recentEntries,
+        };
+      case 'compareAndSetEntryMetadata':
+        if (args['version'] != metadataVersion) {
+          throw PlatformException(code: 'metadata_conflict');
         }
-        return favorites.toList();
+        favorites
+          ..clear()
+          ..addAll((args['favorites'] as List).cast<String>());
+        recentEntries
+          ..clear()
+          ..addAll((args['recent'] as List).cast<String>());
+        metadataVersion++;
+        return {
+          'version': metadataVersion,
+          'favorites': favorites.toList(),
+          'recent': recentEntries,
+        };
       case 'syntheticQueryEntryTotp':
         totpReads++;
         expectSync((args['id'] as String).isNotEmpty, isTrue);
