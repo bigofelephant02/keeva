@@ -1,6 +1,6 @@
 # 类型化条目工作区合同（集成验收中）
 
-本切片归入已有 A-05/B-07；正式应用仍为 Release28，Release30 尚无本切片。完整 V1/F2/实机/VoiceOver 不据本合同自动通过。
+本切片归入已有 A-05/B-07；正式应用已更新 Release31，来源9bd6318；此前 Release30 无本切片。完整 V1/F2/实机/VoiceOver 不据本合同自动通过。
 
 ## 所有权与请求
 
@@ -24,4 +24,4 @@ Rust 随机 32 字节 token 编为 64 字符，绑定精确注册和会话。暂
 
 Core117/KDBX129及默认/all-features严格Clippy；Native74默认并行测试包含工作配额撤销回归；独立 KeePass AES-AES/password 的 edit/create/add 三场景六份原始/独立重存快照完整Canonical及XC附件字节通过，未放宽比较器。该独立导出在追加工作副本配额之前生成；后续配额变更不改变序列化内容，Native最终回归另记。
 
-Swift6严格harness已实际执行四凭据平台导入/单个与全部释放/无效名称，以及原有恢复保存合同。Flutter全套613项，其后最后回执回归41项及analyze通过；Release31构建/签名通过，真实合成工作区标题+附件一次保存与独立附件一次保存，各两份独立完整比较/重存/XC字节通过。空主密码表单读取和取消不写盘；未提交新凭据。新建UI、完整故障矩阵及全部视觉/VoiceOver验收仍缺，冷启动与安装另记。原始日志与独立身份见 `evidence/typed-entry-workspace-2026-10-31/`。
+Swift6严格harness已实际执行四凭据平台导入/单个与全部释放/无效名称，以及原有恢复保存合同。Flutter全套613项，其后最后回执回归41项及analyze通过；Release31构建/签名通过，真实合成工作区标题+附件一次保存与独立附件一次保存，各两份独立完整比较/重存/XC字节通过。空主密码表单读取和取消不写盘；未提交新凭据。新建UI、完整故障矩阵及全部视觉/VoiceOver验收仍缺，冷启动解锁与3附件保持、密文不变已通过，正式31安装及副本退役见current-application-installation.json。原始日志与独立身份见 `evidence/typed-entry-workspace-2026-10-31/`。

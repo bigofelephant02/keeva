@@ -8,8 +8,8 @@
   "native_archive_sha256": "5ce53584dae04fdffa194d24a5947f5ca101b151f73dc08068ed29b9a85cdf64",
   "signature_verified": true,
   "development_fixture_markers_absent": true,
-  "gui_verified": false,
-  "installed": false,
+  "gui_verified": true,
+  "installed": true,
   "archive": {
     "product": "Keeplune",
     "version": "0.1.0",
@@ -22,5 +22,12 @@
     "signing": "ad-hoc",
     "sandbox": true,
     "created_utc": "2026-10-31T01:06:51Z"
-  }
+  },
+  "source_revision": "9bd63188d683d1ae0ce25d163006148198082c80",
+  "gui_scope": "atomic edit+attachment and independent add, cold reopen; not new-entry/fault/full accessibility",
+  "isolated_normal_quit_verified": true,
+  "isolated_app_retired": true,
+  "build_app_retired": true,
+  "cold_reopen_attachment_count": 3,
+  "cold_review_ciphertext_unchanged": true
 }

@@ -5,6 +5,12 @@
 
 
 
+## 2026-10-31：正式应用更新Release31
+
+- 来源9bd6318的候选完成真实合成工作区原子编辑/附件与独立附件保存、四份GUI独立完整比较/重存/XC字节及冷启动解锁/3附件保持；空主密码表单仅读取和取消，无新凭据提交。冷复查后密文与最后验证产物一致。
+- 核对正式28未运行，严格签名及source/helper Framework/main hash后覆盖~/Applications/Keeplune.app；旧正式28、隔离31与构建31均注销移入废纸篓，29此前已正常退役。仅应用包清理，合成库/密钥/数据容器保留；正式应用未对真实库启动验证。身份见current-application-installation.json及release31-identity.json。
+- 已交付主密码typed候选、工作区/独立附件typed路由及Rust暂存/在途预算。A-05ab仍缺新建UI/完整失败矩阵，主密码实际提交未确认；完整设置/VoiceOver/F2/P0与发布关卡仍开放。固定 **28/37 完成、9/37 未完成**。
+
 ## 2026-10-31：Flutter typed工作区接线与Release31有限实机通过
 
 - 工作区/新建/独立附件改调用真实typed FRB；打开时固定用户所见Clean revision，新建使用Core返回UUID；接受后清UI token所有权，保存失败仅重试同N，未知接受保留草稿且禁重复变更。删除Swift产品edit/createEntry/addAttachment分支、JSON字段编排及长期明文附件字典；文件读取在后台借Native授权，缓冲defer清零。
