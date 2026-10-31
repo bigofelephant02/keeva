@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-/* Foundation ABI v11. Not yet a stable public SDK. Earlier entrypoints remain available.
+/* Foundation ABI v12. Not yet a stable public SDK. Earlier entrypoints remain available.
  * Calls are synchronous: run crypto/queries on a background native queue.
  * Inputs are borrowed only for the call; caller owns/clears all input/output memory.
  * All pointers must be valid, aligned and nonoverlapping for their declared lengths.
@@ -104,7 +104,7 @@ uint32_t kl_totp_validate(const uint8_t *uri, size_t uri_len, uint8_t *buffer,
  * call/size probe generates a fresh ephemeral value; probes do not pin secrets.
  * Clear caller copies and reject late results after lock/revoke/UI cancellation.
  * entropyBits is a conservative policy-based lower bound, not a security guarantee.
- * Core rechecks epoch/revision after generation. ABI11 retains this earlier layout.
+ * Core rechecks epoch/revision after generation. ABI12 retains this earlier layout.
  */
 enum { KL_PASSWORD_UPPERCASE=1, KL_PASSWORD_LOWERCASE=2, KL_PASSWORD_DIGITS=4, KL_PASSWORD_SYMBOLS=8 };
 uint32_t kl_password_generate(uint64_t host, KlSessionToken token, uint32_t length,
@@ -297,7 +297,7 @@ uint32_t kl_entries_by_tag(uint64_t host, KlSessionToken token,
                            const uint8_t *tag, size_t tag_len, uint64_t offset, uint32_t limit,
                            uint8_t *buffer, size_t capacity, size_t *out_len);
 
-/* Optional formal local-product extension, ABI1. Main ABI is v11; this extension layout remains ABI1.
+/* Optional formal local-product extension, ABI1. Main ABI is v12; this extension layout remains ABI1.
  * kl_local_abi_version is always present: 0 means extension NOT LINKED; other
  * kl_local_* functions exist only with local-product. Never link a calling target
  * to a default reader archive. There are no fixture/stage/debug callbacks here.
@@ -434,7 +434,7 @@ uint32_t kl_backup_scope_verify(KlLocalScope directory, const uint8_t *vault_id,
 
 /* Legacy two-directory ABI: returns RECOVERY_REQUIRED without filesystem IO.
  * It cannot inspect/retire persisted drafts. Use the additive three-directory
- * API below. Existing symbols, local ABI1 and these layouts stay stable; main ABI is now 11. */
+ * API below. Existing symbols, local ABI1 and these layouts stay stable; main ABI is now 12. */
 uint32_t kl_local_restore_backup_scope(uint64_t host, uint64_t context,
     KlLocalScope vault, KlLocalScope backups, const uint8_t *vault_id,
     size_t vault_id_len, uint32_t limit, const uint8_t *name, size_t name_len,
@@ -640,6 +640,13 @@ uint32_t kl_group_entries_page(uint64_t host, KlSessionToken token, const uint8_
  * all namespace publication. out handle/phase are zeroed on error.
  */
 uint32_t kl_save_as_prepare(uint64_t host, KlSessionToken token, uint64_t revision,
+    KlLocalScope destination, const uint8_t *name, size_t name_len, uint64_t *out);
+/* Explicit manual backup, same output/scope contract and lifecycle as Save As.
+ * Core requires the observed session to remain clean through encoding, every
+ * publication fence and finish (including same-revision uncertainty/recovery).
+ * Ordinary save_as_prepare retains its dirty-copy behavior. A finished manual
+ * backup leaves the current session open and does not archive recovery state. */
+uint32_t kl_manual_backup_prepare(uint64_t host, KlSessionToken token, uint64_t revision,
     KlLocalScope destination, const uint8_t *name, size_t name_len, uint64_t *out);
 /* Fresh-authenticated encrypted recovery copy, even if original has changed.
  * No editing token or original write authority is created. Source epoch/global

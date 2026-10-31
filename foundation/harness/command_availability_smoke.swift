@@ -8,6 +8,13 @@ import Foundation
     let all = Dictionary(uniqueKeysWithValues: NativeCommandAvailability.names.map { ($0, true) })
     precondition(presentation.update(all, contextMatches: true))
     precondition(presentation.isEnabled("saveRequested"))
+    precondition(presentation.update(all, documentEdited: true, contextMatches: true))
+    precondition(presentation.documentEdited)
+    precondition(!presentation.update(all, documentEdited: true, contextMatches: false))
+    precondition(!presentation.documentEdited)
+    precondition(presentation.update(all, documentEdited: true, contextMatches: true))
+    presentation.clear()
+    precondition(!presentation.documentEdited)
     var guarded = all
     guarded["saveRequested"] = false
     guarded["newEntryRequested"] = false

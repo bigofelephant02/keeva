@@ -6,4 +6,4 @@ FRB query_session_write_state显式host/session/epoch；前后比较完整快照
 
 Core目标1项、Native真实fixture6项、Dart状态/会话目标5项通过，严格Clippy通过；组合Foundation68和Flutter769+最终13记录将在本地元数据收口一并汇总。实际Root组合42冷启动/筛选/锁定已验证，无KDBX保存。日志evidence/local-state-2026-10-31/，跨午夜完成。
 
-边界仍明确：CoreBridge hasDirtyEdits在窗口编辑标记及手动备份旧流程仍有旧phase计算，属于后续窗口投影/备份流程迁移，不宣称全部Swift状态推断已清空。A-05仍开放，固定30/37完成、7未完成。
+2026-11-01 A-05al后续：已删除CoreBridge hasDirtyEdits及两处手动备份dirty判断。窗口仅接收Flutter精确session/source绑定的documentEdited展示位，包含Rust dirty与尚未提交的表单修改，失配/清理时撤销，不能用于备份授权。Rust手动备份专用prepare及完成检查持有Clean策略，详见manual-backup-contract.md。A-05其他工作流仍开放，固定30/37完成、7未完成。

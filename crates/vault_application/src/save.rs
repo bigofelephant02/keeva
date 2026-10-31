@@ -169,6 +169,15 @@ impl Ledger {
             self.invalidate_session(handle);
         }
     }
+    #[cfg(feature = "local-write")]
+    pub(crate) fn session_is_clean(&self, token: SessionToken) -> bool {
+        self.bindings
+            .values()
+            .filter(|binding| binding.token == token)
+            .all(|binding| {
+                binding.phase == SavePhase::Clean && binding.revision == binding.saved_revision
+            })
+    }
     /// Session-level UI flags do not require a platform writer handle. A
     /// retained uncertain/reopen binding remains visible after authority loss.
     pub(crate) fn session_write_flags(&self, token: SessionToken) -> (bool, bool) {

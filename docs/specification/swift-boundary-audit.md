@@ -15,3 +15,7 @@ Flutter拥有内容、表单、导航、确认与错误交互；Rust拥有认证
 ## 候选42状态与本地元数据迁移
 
 CoreBridge1398行；页面writeStatus/editingState路由和phase helper、五个收藏/最近业务路由及其排序/数量/去重规则已删除。Rust提供原子会话状态；Flutter管理本地展示规则；新增61行Swift仅原始偏好IO/CAS与平台会话防护。旧v1数据实机保留、冷重开/筛选通过。窗口标记/手动备份hasDirtyEdits phase推断仍属于后续窗口投影/备份迁移，不能据此称六组全部清空。见session-write-state-contract.md、local-entry-metadata-contract.md。
+
+## 候选43手动备份策略与窗口标记
+
+删除CoreBridge.hasDirtyEdits和两处手动备份业务判断；Rust专用备份用途在prepare/发布/finish及重复完成检查Clean，Flutter冻结所见revision，Swift不在系统选址后升级版本。窗口只接收精确source/session绑定UI展示位并在清理时撤销，Flutter表单修改也能标记。平台文件选址/授权与copy transport仍保留；普通SaveAs/切换、打开/创建/恢复及备份管理剩余编排仍待迁移，不称六组全部完成。Foundation68、Flutter770/analyze、Release43合成备份/独立XC重开/lock/原cipher不变通过；窗口标记实机与VoiceOver未额外确认。

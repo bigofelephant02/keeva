@@ -1,0 +1,13 @@
+{
+  "apps/desktop/lib/main.dart": "4825a4ee41405d03ea22b9fd2e831e7fb984053526f991708243028d1b54be42",
+  "apps/desktop/pubspec.yaml": "845149ec6e76b52dbddd8ff61e2c82bf591929dbc81c9e1a42e9d7d4f46bfa7c",
+  "apps/desktop/macos/Runner/CoreBridge.swift": "6442c46a97f7757295101d198201213ae740b4180023f4979bd7a2f357131d72",
+  "apps/desktop/macos/Runner/MainFlutterWindow.swift": "48e4e164abbe7b695de7ab5f05d58d26fcaf08f0ad3317ae310aeeb4444a1134",
+  "apps/desktop/macos/Runner/CommandAvailability.swift": "76bd026fd43f18ed2a5df725bd841fd858ffdc34a9f842330eac545dd3b83c5f",
+  "native/apple/SaveAsBinding.swift": "bfc4464d20e1a07bcbd3e43a5fe79c74e7a9272ae7f4ce081f0fa4db873b877c",
+  "crates/vault_application/src/save.rs": "f50a662270f9ce0e5e21220b53fb597ccbd98e2f5fc55af56da7749c56c1291c",
+  "crates/vault_application/src/save_as.rs": "de5fc374a9c3780a204a807dd448e73d3b3edf05dd1fc6b8bbf7f539e51e422f",
+  "crates/vault_native/src/lib.rs": "1e43e83c1fd80847701c32aadccb9ac35e4fa2a144180b06eacaa4421a755e26",
+  "crates/vault_native/src/local/save_as.rs": "309c18d4314c8975722a0472181b80c68c4e9ac092525a3b6d0a8a1ff63978d3",
+  "crates/vault_native/include/keeplune.h": "5d6b51e3b5f1b30c6dbba42ddb56d90e0dc74e752c61a2bd18e6510f276a462c"
+}

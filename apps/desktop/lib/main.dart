@@ -4338,16 +4338,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     });
   }
 
+  bool get hasWorkspaceEdits =>
+      workspaceOpen &&
+      !workspaceLoading &&
+      (workspaceFields.any((field) => field.changed) ||
+          workspaceGroup != workspaceInitialGroup ||
+          !listEquals(workspaceTags, workspaceInitialTags) ||
+          workspaceAddedAttachments.isNotEmpty ||
+          workspaceRemovedAttachments.isNotEmpty);
+
   Future<void> closeEntryWorkspace() async {
     if (!workspaceOpen || workspaceSaving) return;
     final started = operation, instance = workspaceInstance;
-    if (!workspaceStaged &&
-        !workspaceSubmissionBlocked &&
-        (workspaceFields.any((field) => field.changed) ||
-            workspaceGroup != workspaceInitialGroup ||
-            !listEquals(workspaceTags, workspaceInitialTags) ||
-            workspaceAddedAttachments.isNotEmpty ||
-            workspaceRemovedAttachments.isNotEmpty)) {
+    if (!workspaceStaged && !workspaceSubmissionBlocked && hasWorkspaceEdits) {
       final discard = await showDialog<bool>(
         context: context,
         builder: (dialog) {
@@ -4749,30 +4752,33 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   Future<void> manualBackup() async {
-    final started = operation;
-    if (busy || editing || leaving || token == null) return;
+    final current = token, started = operation, selection = sourceSelection;
+    final session = BridgeUnlockState.parse(current);
+    if (busy || editing || leaving || session == null) return;
+    bool isCurrent() =>
+        mounted &&
+        started == operation &&
+        identical(current, token) &&
+        selection == sourceSelection;
     try {
-      await refreshEditingState();
+      final state = await state_bridge.readSessionWriteState(
+        session,
+        isCurrent: isCurrent,
+      );
+      if (!isCurrent() || busy || editing || leaving) return;
+      if (state.dirty || state.needsRecovery) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('请先保存或放弃当前修改，再创建备份')));
+        return;
+      }
+      await runSaveAs('manualBackup', {
+        ...current!,
+        'selection': selection,
+        'revision': state.revision.toInt(),
+      }, backup: true);
     } on PlatformException catch (e) {
-      if (mounted && started == operation) setState(() => failure(e));
-      return;
+      if (isCurrent()) setState(() => failure(e));
     }
-    if (!mounted ||
-        started != operation ||
-        busy ||
-        editing ||
-        leaving ||
-        token == null)
-      return;
-    if (dirty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('请先保存或放弃当前修改，再创建备份')));
-      return;
-    }
-    await runSaveAs('manualBackup', {
-      ...token!,
-      'selection': sourceSelection,
-    }, backup: true);
   }
 
   Future<void> saveAs({bool fromConflict = false}) async {
@@ -7320,21 +7326,30 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       for (final entry in nativeCommands.entries)
         entry.key: commands.isEnabled(entry.value),
     };
+    final presentationToken = token, presentationSelection = sourceSelection;
+    final presentationOperation = operation;
+    final documentEdited = token != null && (dirty || hasWorkspaceEdits);
     final interfaceState =
-        '$sourceSelection/${token?['handle']}/${token?['epoch']}/${busy || editing || leaving}/$draftSaveAvailable/${token == null}/${undoEnabled(false)}/${undoEnabled(true)}/${undoTitle(false)}/${undoTitle(true)}/${textUndoFocus || secureUndoFocus}/$selectionRequest/$canActivateEntrySelection/$canRecycleEntrySelection/$commandAvailability';
+        '$presentationOperation/$documentEdited/$sourceSelection/${token?['handle']}/${token?['epoch']}/${busy || editing || leaving}/$draftSaveAvailable/${token == null}/${undoEnabled(false)}/${undoEnabled(true)}/${undoTitle(false)}/${undoTitle(true)}/${textUndoFocus || secureUndoFocus}/$selectionRequest/$canActivateEntrySelection/$canRecycleEntrySelection/$commandAvailability';
     if (interfaceState != reportedInterfaceState) {
       reportedInterfaceState = interfaceState;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || reportedInterfaceState != interfaceState) return;
+        if (!mounted ||
+            reportedInterfaceState != interfaceState ||
+            !identical(presentationToken, token) ||
+            presentationSelection != sourceSelection ||
+            presentationOperation != operation)
+          return;
         unawaited(
           coreChannel
               .invokeMethod<void>('interfaceState', {
-                'selection': sourceSelection,
+                'selection': presentationSelection,
+                'documentEdited': documentEdited,
                 'commandAvailability': commandAvailability,
                 'blocked': busy || editing || leaving,
                 'draftSaveAvailable': draftSaveAvailable,
-                'handle': token?['handle'],
-                'epoch': token?['epoch'],
+                'handle': presentationToken?['handle'],
+                'epoch': presentationToken?['epoch'],
                 'entryActionStamp': selectionRequest,
                 'entryEditAvailable': commands.isEnabled(
                   AppCommand.entryEditSelection,

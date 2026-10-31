@@ -1,3 +1,9 @@
+## 2026-11-01：A-05al删除Swift备份与窗口dirty推断
+
+- CoreBridge.hasDirtyEdits和两处备份判断已删；Rust专用manual backup用途接管Clean策略，选址前所见revision不被Swift重采样，完成不关闭原会话、不改原库。窗口标记由Flutter展示投影驱动，不能授权写。普通SaveAs及其余打开/创建/恢复/备份管理编排仍待迁移。
+- Foundation首次cfg特性遗漏修正后68阶段通过；Flutter展示测试补pump后8项、最终全量770/analyze通过，Release43签名/部署检查通过。隔离43真实系统选址备份/原会话保留/lock/正常退出、独立KeePassXC重开/原cipher不变通过。窗口标记GUI和VoiceOver未另验。见manual-backup-contract.md；安装另记。
+- 固定 **30/37完成，7/37未完成**，本切片未关闭A-05，不增加顶层任务。
+
 ## 2026-11-01：正式应用更新Release42
 
 - 最终源码与667389d逐项hash匹配，正式41进程未运行，覆盖~/Applications/Keeplune.app；main/Framework hash和严格签名通过，未启动正式应用读取真实库。

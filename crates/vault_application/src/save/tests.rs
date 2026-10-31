@@ -1597,3 +1597,126 @@ fn session_write_state_preserves_same_revision_uncertainty_and_recovery_flags() 
     assert!(!reopen.dirty);
     assert!(reopen.needs_recovery);
 }
+
+#[cfg(feature = "local-write")]
+mod manual_backup_contract {
+    use super::*;
+    struct ManualCodec;
+    struct ManualDocument;
+    impl VaultCodec for ManualCodec {
+        fn unlock(&self, _: &[u8], _: &str) -> Result<Box<dyn VaultDocument>, CoreError> {
+            Ok(Box::new(ManualDocument))
+        }
+    }
+    impl VaultDocument for ManualDocument {
+        fn page(&self, _: u64, _: u32) -> Result<(u64, Vec<EntrySummary>), CoreError> {
+            Ok((0, Vec::new()))
+        }
+        fn supports_recovery_save(&self) -> bool {
+            true
+        }
+        fn encode_session(&self) -> Result<Vec<u8>, CoreError> {
+            Ok(b"synthetic manual ciphertext".to_vec())
+        }
+        fn edit_title(&mut self, _: &str, _: &str) -> Result<(), CoreError> {
+            Ok(())
+        }
+    }
+    fn fixture() -> (CoreHost, SessionToken, u64) {
+        let host = CoreHost::default();
+        let token = host
+            .unlock(&ManualCodec, b"synthetic", "synthetic")
+            .unwrap();
+        let binding = host
+            .save_attach(
+                token,
+                &EncryptedSnapshot {
+                    bytes: b"synthetic".to_vec(),
+                    version: StorageVersion(1),
+                },
+            )
+            .unwrap();
+        (host, token, binding)
+    }
+    #[test]
+    fn manual_backup_rejects_actual_dirty_but_ordinary_save_as_preserves_it() {
+        let (host, token, binding) = fixture();
+        host.edit_title(token, binding, "entry", "synthetic changed")
+            .unwrap();
+        assert_eq!(
+            host.prepare_manual_backup(token, 1).err(),
+            Some(CoreError::Conflict)
+        );
+        let ordinary = host.prepare_save_as(token, 1).unwrap();
+        assert!(!ordinary.is_manual_backup());
+        assert!(host.save_as_candidate(&ordinary).is_ok());
+        assert!(host.session_write_state(token).unwrap().dirty);
+    }
+    #[test]
+    fn manual_backup_checks_all_same_revision_phases_at_prepare_candidate_and_finish() {
+        for phase in [
+            SavePhase::Dirty,
+            SavePhase::Encoding,
+            SavePhase::Prepared,
+            SavePhase::Saving,
+            SavePhase::Conflict,
+            SavePhase::RecoveryRequired,
+            SavePhase::Uncertain,
+            SavePhase::ReopenRequired,
+        ] {
+            let (host, token, binding) = fixture();
+            let plan = host.prepare_manual_backup(token, 0).unwrap();
+            assert!(plan.is_manual_backup());
+            let publication = host.begin_save_as(&plan, 1).unwrap();
+            let snapshot = EncryptedSnapshot {
+                bytes: publication.encrypted().to_vec(),
+                version: StorageVersion(2),
+            };
+            publication.with_fence(|| ()).unwrap();
+            publication.complete(Some(snapshot)).unwrap();
+            let pending = host.prepare_manual_backup(token, 0).unwrap();
+            let pending_publication = host.begin_save_as(&pending, 2).unwrap();
+            host.state()
+                .unwrap()
+                .saves
+                .bindings
+                .get_mut(&binding)
+                .unwrap()
+                .phase = phase;
+            assert_eq!(host.session_revision(token).unwrap(), 0);
+            assert_eq!(
+                pending_publication.with_fence(|| ()),
+                Err(CoreError::Conflict)
+            );
+            drop(pending_publication);
+            assert_eq!(
+                host.prepare_manual_backup(token, 0).err(),
+                Some(CoreError::Conflict)
+            );
+            assert_eq!(
+                host.save_as_candidate(&plan).err(),
+                Some(CoreError::Conflict)
+            );
+            assert_eq!(host.finish_save_as(&plan).err(), Some(CoreError::Conflict));
+            // An idempotent completion still revalidates clean on every call,
+            // and unlike ordinary Save As it never closes the live session.
+            host.state()
+                .unwrap()
+                .saves
+                .bindings
+                .get_mut(&binding)
+                .unwrap()
+                .phase = SavePhase::Clean;
+            assert!(host.finish_save_as(&plan).unwrap().is_none());
+            assert!(host.page(token, 0, 1).is_ok());
+            host.state()
+                .unwrap()
+                .saves
+                .bindings
+                .get_mut(&binding)
+                .unwrap()
+                .phase = phase;
+            assert_eq!(host.finish_save_as(&plan).err(), Some(CoreError::Conflict));
+        }
+    }
+}

@@ -21,6 +21,7 @@ void main() {
       await tester.tap(find.text('保留并关闭'));
       await tester.pumpAndSettle();
       expect(core.dirty, true);
+      expect(core.reportedInterface!['documentEdited'], true);
       expect(
         (core.reportedInterface!['commandAvailability']
             as Map)['saveRequested'],
@@ -35,6 +36,7 @@ void main() {
       expect(core.mutations, 1);
       expect(core.saves, 2);
       expect(core.dirty, false);
+      expect(core.reportedInterface!['documentEdited'], false);
       expect(
         (core.reportedInterface!['commandAvailability']
             as Map)['saveRequested'],
@@ -57,6 +59,8 @@ void main() {
         find.byKey(const Key('workspace-Title')),
         'Synthetic uncertain draft',
       );
+      await tester.pumpAndSettle();
+      expect(core.reportedInterface!['documentEdited'], true);
       await tester.tap(find.byKey(const Key('workspace-save')));
       await tester.pumpAndSettle();
       expect(
@@ -73,6 +77,7 @@ void main() {
     final core = SyntheticCore();
     await prepare(tester, core);
     await menu(tester, core, 'lockRequested');
+    expect(core.reportedInterface!['documentEdited'], false);
     expect(
       (core.reportedInterface!['commandAvailability'] as Map)['lockRequested'],
       false,

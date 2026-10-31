@@ -46,7 +46,7 @@ class MainFlutterWindow: NSWindow, NSToolbarDelegate, NSToolbarItemValidation {
     // This is an application window; keep the selected file in CoreBridge only.
     if representedURL != nil { representedURL = nil }
     if title != desiredTitle { title = desiredTitle }
-    let dirty = core?.hasDirtyEdits ?? false
+    let dirty = core?.documentEdited ?? false
     if isDocumentEdited != dirty { isDocumentEdited = dirty }
     toolbar?.validateVisibleItems()
     platformPresentationChanged?()
@@ -56,7 +56,6 @@ class MainFlutterWindow: NSWindow, NSToolbarDelegate, NSToolbarItemValidation {
   var canSaveAs: Bool { core?.canSaveAs ?? false }
   var canSaveWorkspace: Bool { core?.canSaveWorkspace ?? false }
   var canCreateEntry: Bool { canUseCommands && canSaveAs }
-  var hasDirtyEdits: Bool { core?.hasDirtyEdits ?? false }
   var currentPreferences: NativeAppPreferences { core?.currentPreferences ?? NativePreferencesStore().load() }
   func updatePreferences(_ value: NativeAppPreferences) throws {
     guard let core else { throw PreferencesFailure.invalid }

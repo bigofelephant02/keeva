@@ -162,6 +162,7 @@ class SyntheticCore {
         return true;
       case 'manualBackup':
         manualBackups++;
+        expectSync(args['revision'], historyRevision);
         expectSync(args['selection'], expectedSource);
         expectSync(args.containsKey('password'), isFalse);
         if (manualBackupPending)
@@ -1210,6 +1211,7 @@ void main() {
     testWidgets('manual backup keeps source session: $mode', (tester) async {
       final core = SyntheticCore();
       await prepare(tester, core);
+      core.historyRevision = 7;
       core.manualBackupPending = mode == 'pending';
       if (mode == 'cancel') core.manualBackupResult = null;
       if (mode == 'invalid')

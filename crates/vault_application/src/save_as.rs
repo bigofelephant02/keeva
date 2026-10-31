@@ -9,6 +9,7 @@ use vault_domain::CoreError;
 /// No Clone/Debug/serialization and no public constructor.
 pub struct SaveAsPlan {
     origin: SaveAsOrigin,
+    purpose: SaveAsPurpose,
     host_stream: u64,
     generation: u64,
     revision: u64,
@@ -18,6 +19,11 @@ pub struct SaveAsPlan {
     _reservation: ByteReservation,
     publication: std::sync::Mutex<CopyPublicationState>,
     canceled: std::sync::atomic::AtomicBool,
+}
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SaveAsPurpose {
+    Copy,
+    ManualBackup,
 }
 enum SaveAsOrigin {
     Session(SessionToken),
@@ -58,6 +64,11 @@ impl CoreHost {
         let publication = plan.publication.lock().map_err(|_| CoreError::Internal)?;
         if publication.phase != SaveAsPhase::Created {
             return Err(CoreError::Conflict);
+        }
+        if plan.purpose == SaveAsPurpose::ManualBackup {
+            // Keep the original session live. Repeated completion checks must
+            // still enforce clean; explicit close releases/cancels this plan.
+            return Ok(None);
         }
         let proof = match &plan.origin {
             SaveAsOrigin::Session(token) => {
@@ -191,6 +202,7 @@ impl CoreHost {
             return Err(CoreError::ResourceLimit);
         }
         let mut plan = SaveAsPlan {
+            purpose: SaveAsPurpose::Copy,
             origin: {
                 let proof = CopiedRecovery {
                     source: id,
@@ -238,10 +250,49 @@ impl CoreHost {
         token: SessionToken,
         expected_revision: u64,
     ) -> Result<SaveAsPlan, CoreError> {
+        self.prepare_session_copy(token, expected_revision, SaveAsPurpose::Copy)
+    }
+    /// Explicit manual backup of a clean current vault. Does not need an
+    /// original-file writer grant and never closes/marks the source session.
+    pub fn prepare_manual_backup(
+        &self,
+        token: SessionToken,
+        observed_revision: u64,
+    ) -> Result<SaveAsPlan, CoreError> {
+        self.prepare_session_copy(token, observed_revision, SaveAsPurpose::ManualBackup)
+    }
+    fn check_manual_backup_clean(
+        state: &crate::HostState,
+        token: SessionToken,
+    ) -> Result<(), CoreError> {
+        let session = state
+            .sessions
+            .get(&token.handle)
+            .ok_or(CoreError::InvalidHandle)?;
+        if session.epoch != token.epoch {
+            return Err(CoreError::StaleEpoch);
+        }
+        if session.document.is_none() {
+            return Err(CoreError::Locked);
+        }
+        if session.revision != session.saved_revision || !state.saves.session_is_clean(token) {
+            return Err(CoreError::Conflict);
+        }
+        Ok(())
+    }
+    fn prepare_session_copy(
+        &self,
+        token: SessionToken,
+        expected_revision: u64,
+        purpose: SaveAsPurpose,
+    ) -> Result<SaveAsPlan, CoreError> {
         let document = self.document(token)?;
         let (generation, revision, source_epoch, reservation, host_stream) = {
             let mut state = self.state()?;
             Self::check_document(&state, token, &document)?;
+            if purpose == SaveAsPurpose::ManualBackup {
+                Self::check_manual_backup_clean(&state, token)?;
+            }
             if state.encoders_in_flight >= 4 {
                 return Err(CoreError::ResourceLimit);
             }
@@ -273,6 +324,7 @@ impl CoreHost {
         };
         let mut plan = SaveAsPlan {
             origin: SaveAsOrigin::Session(token),
+            purpose,
             host_stream,
             generation,
             revision,
@@ -303,6 +355,7 @@ impl CoreHost {
         {
             return Err(CoreError::StaleEpoch);
         }
+        self.save_as_check_locked(&state, &plan)?;
         Ok(plan)
     }
 
@@ -811,6 +864,9 @@ impl CoreHost {
         }
         match &plan.origin {
             SaveAsOrigin::Session(token) => {
+                if plan.purpose == SaveAsPurpose::ManualBackup {
+                    Self::check_manual_backup_clean(state, *token)?;
+                }
                 let session = state
                     .sessions
                     .get(&token.handle)
@@ -919,6 +975,10 @@ impl SaveAsPublication<'_> {
 }
 
 impl SaveAsPlan {
+    pub fn is_manual_backup(&self) -> bool {
+        self.purpose == SaveAsPurpose::ManualBackup
+    }
+
     /// The complete native accessor may reject authorization after the inner
     /// create returned. Preserve uncertainty without requiring a live session.
     /// Caller must own the exact destination and invoke only after accessor exit.

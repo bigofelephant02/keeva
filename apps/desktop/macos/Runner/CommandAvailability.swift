@@ -12,8 +12,9 @@ struct NativeCommandAvailability {
     "backupListRequested"
   ]
   private var enabled: Set<String> = []
-  mutating func clear() { enabled.removeAll(keepingCapacity: true) }
-  @discardableResult mutating func update(_ snapshot: Any?, contextMatches: Bool, allowsPendingRevocation: Bool = false) -> Bool {
+  private(set) var documentEdited = false
+  mutating func clear() { enabled.removeAll(keepingCapacity: true); documentEdited = false }
+  @discardableResult mutating func update(_ snapshot: Any?, documentEdited: Bool = false, contextMatches: Bool, allowsPendingRevocation: Bool = false) -> Bool {
     clear()
     guard let flags = snapshot as? [String: Bool],
           Set(flags.keys) == Self.names else { return false }
@@ -26,6 +27,7 @@ struct NativeCommandAvailability {
       }
       return false
     }
+    self.documentEdited = documentEdited
     enabled = Set(flags.compactMap { $0.value ? $0.key : nil })
     return true
   }

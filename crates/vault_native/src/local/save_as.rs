@@ -61,6 +61,56 @@ pub unsafe extern "C" fn kl_save_as_prepare(
     name_len: usize,
     out: *mut u64,
 ) -> u32 {
+    unsafe {
+        prepare_session_copy(
+            owner,
+            token,
+            revision,
+            destination,
+            name,
+            name_len,
+            out,
+            false,
+        )
+    }
+}
+/// # Safety
+/// Same borrowed destination and output contracts as kl_save_as_prepare. Core
+/// requires clean at preparation and every later publication/finish check.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_manual_backup_prepare(
+    owner: u64,
+    token: KlSessionToken,
+    revision: u64,
+    destination: KlLocalScope,
+    name: *const u8,
+    name_len: usize,
+    out: *mut u64,
+) -> u32 {
+    unsafe {
+        prepare_session_copy(
+            owner,
+            token,
+            revision,
+            destination,
+            name,
+            name_len,
+            out,
+            true,
+        )
+    }
+}
+#[allow(clippy::too_many_arguments)]
+unsafe fn prepare_session_copy(
+    owner: u64,
+    token: KlSessionToken,
+    revision: u64,
+    destination: KlLocalScope,
+    name: *const u8,
+    name_len: usize,
+    out: *mut u64,
+    manual: bool,
+) -> u32 {
     guard(|| unsafe {
         if out.is_null() {
             return Err(Status::InvalidArgument);
@@ -75,9 +125,12 @@ pub unsafe extern "C" fn kl_save_as_prepare(
             handle: token.handle,
             epoch: token.epoch,
         };
-        let plan = host
-            .prepare_save_as(token, revision)
-            .map_err(Status::from)?;
+        let plan = if manual {
+            host.prepare_manual_backup(token, revision)
+        } else {
+            host.prepare_save_as(token, revision)
+        }
+        .map_err(Status::from)?;
         fence.check().map_err(|_| Status::StaleEpoch)?;
         let handle = register_request(owner, host, plan, Some(destination))?;
         out.write(handle);
@@ -288,7 +341,7 @@ pub unsafe extern "C" fn kl_save_as_finish(owner: u64, handle: u64, recovery: Kl
         let (fd, fence) = unsafe { scope(recovery)? };
         fence.check().map_err(|_| Status::StaleEpoch)?;
         let mut finished = c.finished.lock().map_err(|_| Status::Internal)?;
-        if finished.is_none() {
+        if finished.is_none() || c.plan.is_manual_backup() {
             let proof = c.host.finish_save_as(&c.plan).map_err(Status::from)?;
             *finished = Some(FinishState {
                 recovery: proof,
@@ -428,6 +481,24 @@ mod tests {
                 0
             );
             assert_eq!(out, 0);
+            out = 91;
+            assert_ne!(
+                kl_manual_backup_prepare(
+                    0,
+                    KlSessionToken {
+                        handle: 1,
+                        epoch: 1
+                    },
+                    0,
+                    scope,
+                    b"synthetic.kdbx".as_ptr(),
+                    14,
+                    &mut out
+                ),
+                0
+            );
+            assert_eq!(out, 0);
+
             assert_ne!(kl_save_as_state(0, 1, &mut state), 0);
             assert_eq!(state, 0);
             assert_ne!(

@@ -111,6 +111,8 @@
 
 - [x] **A-05ak** 收藏/最近本地展示规则移Flutter，删除Swift五个旧业务入口，平台仅精确会话/source绑定raw读写CAS；v1原空间读取、v2联合写、固定intent冲突重放/不确定不重试，修复跨库写与迟到发布风险。Foundation68、全量Flutter769+最终13/analyze、Raw Store严格Swift harness、隔离42收藏/旧recent保留/冷重开精确筛选/lock/cipher不变通过；非跨进程durable CAS。CoreBridge净少75行（平台raw adapter61行），见local-entry-metadata-contract.md，不关闭A-05。
 
+- [x] **A-05al** 删除Swift hasDirtyEdits与两处手动备份dirty推断，Rust显式备份purpose持有Clean策略并覆盖发布/重复完成；Flutter冻结选址前revision，窗口仅精确会话UI展示位。普通dirty SaveAs保留。ABI12全链同步，Foundation68、Flutter770/analyze、Release43合成系统选址备份/原会话保留/lock/独立XC重开/原cipher不变通过。窗口标记仅widget/平台展示测试；其余六组编排未清空，父A-05开放，见manual-backup-contract.md。
+
 ### B — macOS 原生窗口与 Flutter Shell
 
 - [x] **B-01** 原生标题栏、菜单、Toolbar 与认证库名切片。证据：`progress.md` 阶段 B 记录；完整 WIN-01 仍待验收。

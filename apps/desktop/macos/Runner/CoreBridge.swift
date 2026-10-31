@@ -460,10 +460,7 @@ class CoreBridge {
         guard let token = editableToken else { return false }
         return attachmentSessionIsCurrent(token.handle, token.epoch)
     }
-    var hasDirtyEdits: Bool {
-        guard let state = try? local?.state() else { return false }
-        return state.revision != state.saved_revision || state.phase == 7
-    }
+    var documentEdited: Bool { commandAvailability.documentEdited }
     func requestEditingCommand(_ name: String) {
         channel?.invokeMethod("editingCommand", arguments: ["action": name, "context": clipboardContext])
     }
@@ -733,11 +730,9 @@ class CoreBridge {
             result(FlutterError(code: "stale", message: "请先解锁密码库，或完成当前另存操作", details: nil)); return
         }
         do {
-            if backup && hasDirtyEdits {
-                result(FlutterError(code: "dirty", message: "请先保存或放弃当前修改，再创建备份", details: nil)); return
-            }
+            let backupRevision = args["revision"] as? UInt64
+            if backup && backupRevision == nil { throw NativeCoreFailure(status: UInt32(KL_CONFLICT)) }
             guard let location = try chooseSaveAsLocation(backup: backup) else { result(nil); return }
-            if backup && hasDirtyEdits { location.access.shutdown(); throw NativeCoreFailure(status: UInt32(KL_CONFLICT)) }
             savingAsIsBackup = backup
             let writes = location.access, grant = location.capability
             saveAsLocation = location
@@ -755,10 +750,12 @@ class CoreBridge {
                 self.completeSaveAs(request, location: location, result)
                 return DeferredResult.pending
             }) {
-                var revision: UInt64 = 0
-                let code = kl_session_revision(self.host, KlSessionToken(handle: handle, epoch: epoch), &revision)
-                guard code == KL_OK else { throw NativeCoreFailure(status: code) }
-                return try NativeSaveAsBinding.prepare(host: self.host, token: KlSessionToken(handle: handle, epoch: epoch), revision: revision,
+                var revision = backupRevision ?? 0
+                if !backup {
+                    let code = kl_session_revision(self.host, KlSessionToken(handle: handle, epoch: epoch), &revision)
+                    guard code == KL_OK else { throw NativeCoreFailure(status: code) }
+                }
+                return try NativeSaveAsBinding.prepare(host: self.host, token: KlSessionToken(handle: handle, epoch: epoch), revision: revision, manualBackup: backup,
                     access: writes, capability: grant, name: location.url.lastPathComponent)
             }
         } catch { savingAsIsBackup = false; saveAsLocation?.access.shutdown(); saveAsLocation = nil; result(failure(error)) }
@@ -782,6 +779,7 @@ class CoreBridge {
     }
     private func completeSaveAs(_ request: NativeSaveAsBinding, location: NewLocation, _ result: @escaping FlutterResult) {
         if savingAsIsBackup {
+            guard let workspace else { result(FlutterError(code: "closed", message: "请重新打开密码库", details: nil)); return }
             let completion: FlutterResult = { payload in
                 if let error = payload as? FlutterError { result(self.pendingSaveAsFailure(error)) }
                 else { result(payload) }
@@ -794,6 +792,7 @@ class CoreBridge {
             }) {
                 if try request.state() == 0 { try request.create() }
                 guard try request.state() == 4 else { throw NativeCoreFailure(status: UInt32(KL_COMMIT_UNCERTAIN)) }
+                try request.finish(recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
                 return true
             }
             return
@@ -934,7 +933,7 @@ class CoreBridge {
     }
 
     private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
-        guard host != 0, kl_abi_version() == 11 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
+        guard host != 0, kl_abi_version() == 12 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
         let args = call.arguments as? [String: Any] ?? [:]
         switch call.method {
         case "systemAccent":
@@ -948,7 +947,7 @@ class CoreBridge {
             interfaceBlocked = blocked
             draftSaveAvailable = args["draftSaveAvailable"] as? Bool ?? false
             clearHistoryPresentation()
-            commandAvailability.update(args["commandAvailability"], contextMatches:
+            commandAvailability.update(args["commandAvailability"], documentEdited: activeSession != nil && args["documentEdited"] as? Bool == true, contextMatches:
                 args["handle"] as? UInt64 == activeSession?.handle &&
                 args["epoch"] as? UInt64 == activeSession?.epoch,
                 allowsPendingRevocation: blocked && args["handle"] as? UInt64 == nil && args["epoch"] as? UInt64 == nil)

@@ -57,3 +57,5 @@
 - 2026-10-31 A-05ai：V1产品KeyFile/组合流程真实删除（Flutter状态/参数/入口与Swift密钥授权状态/四picker分支），旧CoreBridge snapshot/plural附件清理通道删除；typed附件清理/设置snapshot仍有用保留。内部4凭据ABI无变化，758+最终9/analyze及隔离41有限GUI通过；六组必需业务还待迁移，不关闭A-05。
 
 - 2026-11-01 A-05aj/ak：query_session_write_state原子读取dirty/recovery/permission reasons，删除旧页面writeStatus/editingState路由；收藏/最近规则移Flutter，Swift只保精确session/source绑定raw UserDefaults CAS，旧五业务case删除，实际跨库队列风险消除。Foundation68、Flutter769+最终13/analyze及隔离42持久化/lock/cipher不变通过；窗口标记/手动备份hasDirtyEdits等其余编排仍开放。详见两个合同文档。
+
+- 2026-11-01 A-05al：Swift hasDirtyEdits和备份两处dirty规则删除；Rust main ABI12新增专用manual backup prepare并在发布/完成重复校验Clean，Flutter冻结typed所见revision。窗口仅UI位。Foundation68/Flutter770/analyze与隔离43备份/独立XC重开/原cipher不变通过，其他工作流编排仍开放。
