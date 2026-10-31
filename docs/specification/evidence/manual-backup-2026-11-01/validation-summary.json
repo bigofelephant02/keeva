@@ -1,0 +1,24 @@
+{
+  "source_commit": "1459cd8",
+  "main_abi": 12,
+  "local_abi": 1,
+  "foundation_stages_passed": 68,
+  "flutter_full_passed": 770,
+  "flutter_analyze": "passed",
+  "strict_release_signature": "passed",
+  "gui": "gui-result.json",
+  "full_v1_gate_complete": false,
+  "first_failures": [
+    "local-write feature cfg omission, fixed",
+    "UI assertion before pumping queued frame, fixed"
+  ],
+  "raw_log_sha256": {
+    "foundation.log": "fa9e0fcbc1f55e45ff02a386686ab296adf9296e100714c1f20ecd3406a713eb",
+    "foundation-fixed.log": "4f6bd7a4121c4d38cead8dcaa1fe63774280b85805e049486ae21bd0fe997ecd",
+    "flutter-commands.log": "56cbdc36c0048b23c782fcd496f191e719266d9cafe0c0ebf5c33f219aa5f473",
+    "flutter-commands-fixed.log": "88213ae1dc431b695c4ae98ecf8742653730bc7c43dc802c2ff9eba261aaa0de",
+    "flutter-full.log": "f3dd0ba7f6a2165eb7212f6ef9fa026334bfdb0835de48d330bf630bb282169c",
+    "analyze.log": "b530fe92fe96c0743e5b7a586d411e98ccf1edf9f145e9bbb674d1a007a98d71",
+    "release43.log": "2b5630e48794b66565a8a63ffbd3e31549084df1632270a15a84631a99ef8339"
+  }
+}

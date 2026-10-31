@@ -1,3 +1,8 @@
+## 2026-11-01：正式应用更新Release43
+
+- 已提交1459cd8的构建源码逐项hash匹配，正式42未运行，Release43覆盖~/Applications/Keeplune.app，严格签名及main/Framework hash记录通过。未启动正式应用访问真实库。
+- 旧正式42、隔离43与构建43应用包均在退出后注销移Trash，仅清应用包、不清库/密钥/数据容器。固定30/37完成、7/37未完成；剩余Swift工作流及V1完整视觉/VoiceOver/发布验收保持开放。
+
 ## 2026-11-01：A-05al删除Swift备份与窗口dirty推断
 
 - CoreBridge.hasDirtyEdits和两处备份判断已删；Rust专用manual backup用途接管Clean策略，选址前所见revision不被Swift重采样，完成不关闭原会话、不改原库。窗口标记由Flutter展示投影驱动，不能授权写。普通SaveAs及其余打开/创建/恢复/备份管理编排仍待迁移。
