@@ -1,3 +1,8 @@
+## 2026-11-01：安装已验收Release56
+
+- 来源1e79180逐项源码hash、主二进制/App.framework、严格签名与已验收候选一致；正式55确认未运行后，Release56覆盖 `~/Applications/Keeplune.app` 并注册。旧正式、隔离验证和源构建app均已正常退出、注销并移入废纸篓，仅保留最新正式app。
+- 未启动正式应用读取真实库，未删除库/密钥/数据容器。typed整库备份恢复随本版交付；顶层仍30/37完成、7项未完成，未宣称完整V1放行。
+
 ## 2026-11-01：A-05aq整库备份恢复迁typed Rust
 
 - 删除Swift backupRestore业务入口及restoreVerifiedBackup封装，恢复密码只进FRB/Rust；旧ABI14兼容harness保留。Rust同源reader/writer/原revision与票据门禁、强制高风险快照、所有scope返回后再撤销旧会话；Flutter按需授权不升级确认版本，成功通用reload，未知传输/重开失败关闭当前selection并提示核对，无旧路由回退。
