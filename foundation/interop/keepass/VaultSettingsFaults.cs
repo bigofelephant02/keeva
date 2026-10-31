@@ -11,11 +11,14 @@ partial class Program
     static string SettingsFaultCase(string work, string mode)
     {
         string root = Path.GetFullPath(Path.Combine(Environment.CurrentDirectory, "target/ui-acceptance/vault-settings-faults"));
-        string branch = mode == "limits" ? "prebackup" : mode == "name-only" ? "retry" : mode;
-        if (!new[] {"cancel", "prebackup", "retry", "conflict"}.Contains(branch) ||
+        string branch = mode == "limits" ? "prebackup" : mode == "name-only" ? "retry" : mode == "copy-limits" ? "ux-copy" : mode;
+        if (!new[] {"cancel", "prebackup", "retry", "conflict", "ux-copy"}.Contains(branch) ||
             Path.GetFullPath(work) != Path.Combine(root, branch) ||
             File.ReadAllText(Path.Combine(root, ".marker")) != SettingsFaultMarker)
             throw new ManagementFailure(280);
+        if (branch == "ux-copy" && (mode != "copy-limits" ||
+            File.ReadAllText(Path.Combine(work, ".copy-marker")) != "KEEPLUNE_SYNTHETIC_VAULT_SETTINGS_COPY_GUI_V1\n"))
+            throw new ManagementFailure(285);
         StructuralNoLinks(root);
         return branch;
     }
@@ -33,9 +36,9 @@ partial class Program
         var expected = Load(work, branch == "conflict" ? "external.kdbx" : "input.kdbx", "gui-password");
         string file = branch == "cancel" ? "working.kdbx" : branch == "conflict" ? "conflict-kept.kdbx" : "saved.kdbx";
         var actual = Load(work, (resaved ? "independent-" : "") + file, "gui-password");
-        if (mode == "limits" || mode == "name-only")
+        if (mode == "limits" || mode == "copy-limits" || mode == "name-only")
         {
-            string target = mode == "limits" ? "Synthetic Settings Limits" : "Synthetic Settings Retry";
+            string target = mode != "name-only" ? "Synthetic Settings Limits" : "Synthetic Settings Retry";
             if (expected.Name == target || actual.Name != target ||
                 actual.NameChanged < expected.NameChanged || actual.NameChanged > DateTime.UtcNow.AddMinutes(1) ||
                 actual.SettingsChanged < expected.SettingsChanged || actual.SettingsChanged != actual.NameChanged)
@@ -43,7 +46,7 @@ partial class Program
             expected.Name = target;
             expected.NameChanged = actual.NameChanged;
             expected.SettingsChanged = actual.SettingsChanged;
-            if (mode == "limits")
+            if (mode == "limits" || mode == "copy-limits")
             {
                 if (expected.HistoryMaxItems == 4 || expected.HistoryMaxSize == 1048576 ||
                     actual.HistoryMaxItems != 4 || actual.HistoryMaxSize != 1048576)
@@ -58,6 +61,17 @@ partial class Program
         {
             Console.Error.WriteLine("Vault settings comparison failed: " + Difference(Canonical(expected), Canonical(actual)));
             throw new ManagementFailure(284);
+        }
+    }
+    static void CompareVaultSettingsCopyInitial(string work)
+    {
+        SettingsFaultCase(work, "copy-limits");
+        var expected = Load(work, "input.kdbx", "gui-password");
+        var actual = Load(work, "copy-initial.kdbx", "gui-password");
+        if (!XNode.DeepEquals(Canonical(expected), Canonical(actual)))
+        {
+            Console.Error.WriteLine("Initial settings copy comparison failed: " + Difference(Canonical(expected), Canonical(actual)));
+            throw new ManagementFailure(286);
         }
     }
     static void ResaveVaultSettingsFaults(string work, string mode)

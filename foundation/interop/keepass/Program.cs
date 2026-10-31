@@ -992,6 +992,7 @@ partial class Program
                 if (args[0] == "create-history-attachments-gui") VerifyHistoryAttachmentsGui(work);
             }
             else if (args[0] == "prepare-vault-settings-external") PrepareSettingsExternal(work);
+            else if (args[0] == "compare-vault-settings-copy-initial") CompareVaultSettingsCopyInitial(work);
             else if (args[0] == "compare-vault-settings-faults") CompareVaultSettingsFaults(work, args[4], args.Length > 5 && args[5] == "resaved");
             else if (args[0] == "resave-vault-settings-faults") ResaveVaultSettingsFaults(work, args[4]);
             else if (args[0] == "workspace-targets") WorkspaceTargets(work);
