@@ -1,0 +1,16 @@
+{
+  "build": 46,
+  "synthetic_only": true,
+  "native_secure_text_field_label": "该备份的主密码",
+  "plaintext_absent_from_returned_ax": true,
+  "return_verification_succeeded": true,
+  "verification_summary_entry_count": 2,
+  "input_removed_after_submit": true,
+  "cancel_returns_to_list_without_result": true,
+  "lock_dismisses_prompt_and_only_main_unlock_input_remains": true,
+  "empty_prompt_visual": "passed",
+  "source_ciphertext_unchanged": true,
+  "normal_quit_process_absent": true,
+  "voiceover_reading": "not verified; enabled reader could not be selected or caption observed using computer tool",
+  "voiceover_restored_off": true
+}

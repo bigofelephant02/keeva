@@ -1,3 +1,9 @@
+## 2026-11-01：B-06aw备份主密码安全输入补漏
+
+- 本轮先按UI/UX手册检查真实辅助功能，发现备份校验密码仍走裸Flutter obscure代理。删除该遗漏路径，复用既有原生安全输入/明确名称，保Return/取消/锁定撤销，返回清controller；其余遮蔽输入已检查无同类漏用。Rust/Swift及ABI13归档不变，复用已通过68阶段基础验证。
+- 新3项mac输入专项、778全量/analyze、Release46签名/部署检查通过。合成实机命名安全文本框/AX不含输入值/Return校验2条目/取消/lock释放/空表单视觉/原cipher不变及正常退出通过；未记录输入内容。交付安装另记。
+- 旁白通过系统设置/Quickstart实际启动，但电脑工具未取得reader/caption可核验输出，不能冒称真实朗读通过；已恢复旁白关闭、其它偏好未改。普通字段Native命名与完整焦点/VoiceOver、逐屏视觉仍开放。固定 **30/37完成，7/37未完成**。见typed-backup-browser-contract.md、blocked-acceptance.md与evidence/accessibility-2026-11-01/。
+
 ## 2026-11-01：正式应用直接更新Release45
 
 - 44功能实测后补列表视觉清理，由45取代且44未单独安装。最终45源码逐项匹配b3cca72，main/Framework hash和严格签名通过；正式43未运行，覆盖~/Applications/Keeplune.app。未启动正式应用读取真实库。

@@ -1694,22 +1694,25 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       builder: (dialog) => AlertDialog(
         key: const Key('backup-password-dialog'),
         title: const Text('校验备份'),
-        content: TextField(
-          key: const Key('backup-password'),
-          controller: controller,
-          obscureText: true,
-          autofocus: true,
-          autofillHints: null,
-          enableIMEPersonalizedLearning: false,
-          enableSuggestions: false,
-          autocorrect: false,
-          smartDashesType: SmartDashesType.disabled,
-          smartQuotesType: SmartQuotesType.disabled,
-          decoration: const InputDecoration(
-            labelText: '该备份的主密码',
-            border: OutlineInputBorder(),
+        content: protectedTextField(
+          TextField(
+            key: const Key('backup-password'),
+            controller: controller,
+            obscureText: true,
+            autofocus: true,
+            autofillHints: null,
+            enableIMEPersonalizedLearning: false,
+            enableSuggestions: false,
+            autocorrect: false,
+            smartDashesType: SmartDashesType.disabled,
+            smartQuotesType: SmartQuotesType.disabled,
+            decoration: const InputDecoration(
+              labelText: '该备份的主密码',
+              border: OutlineInputBorder(),
+            ),
+            onSubmitted: (value) => Navigator.pop(dialog, value),
           ),
-          onSubmitted: (value) => Navigator.pop(dialog, value),
+          semanticLabel: '该备份的主密码',
         ),
         actions: [
           TextButton(
@@ -1724,6 +1727,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         ],
       ),
     );
+    controller.clear();
     Future<void>.delayed(const Duration(milliseconds: 400), controller.dispose);
     if (!mounted ||
         password == null ||

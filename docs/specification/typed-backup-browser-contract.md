@@ -25,3 +25,9 @@ Flutter全量775通过，最后列表视觉清理23项/analyze通过；首轮laz
 隔离Release44真实公开标题编辑保存→每日备份→typed列表/旧主密码校验→verified票据恢复通过。恢复密文与所选备份逐字节相同，恢复前高风险快照与已编辑密文相同，独立KeePassXC重开；原不可变fixture不变。恢复后锁定浏览两份及锁定校验通过，锁定时仅说明解锁后重验，不暴露可直接恢复按钮。正常退出进程消失。44截图发现毫秒/长自动名杂乱，最终45只改日期到分钟/类型/大小呈现；最终45冷启动锁定列表截图确认日期到分钟/类型/大小、无长自动名，Rust归档hash与44实测完全相同，正常退出进程消失。45冷态CUA AX未取得Flutter内容节点，改用实际截图核验，不能算VoiceOver通过；最终45已按b3cca72源码hash匹配后覆盖正式应用，安装记录见current-application-installation.json；44被45取代未单独交付。GUI使用合成库，无真实库/凭据访问。完整逐屏视觉、VoiceOver、全部GUI失败矩阵和V1发布不据此放行。
 
 固定顶层30/37完成、7未完成。证据见evidence/typed-backup-browser-2026-11-01/。
+
+## 2026-11-01：B-06aw备份主密码原生输入补漏
+
+辅助功能复核发现旧校验表单仅TextField(obscureText:true)，未复用项目既有NSSecureTextField；固定引擎的普通editable代理不能作为受保护输入。现使用protectedTextField及明确“该备份的主密码”label，保autofocus/Return/取消/锁定撤销，返回立即清controller，不再保留第二套输入实现。其余obscure控件已核对使用同一适配器。3项mac专项/全量778/analyze通过，Rust与Swift源码/归档均未变化，不重复无关Foundation68。
+
+隔离46实际AX为命名安全文本栏，输入既有合成密码后仅记录“AX不含明文”布尔，Return得到2条目校验摘要，输入退出原生树；取消返回列表不显示校验结果，输入时CmdL关闭prompt、只留主解锁安全框。空表单截图确认视觉，原cipher不变、正常退出。没有读取真实库/凭据，未录入新凭据。完整普通字段Native AX命名/显隐态、生成器返回焦点及真实VoiceOver仍待验，不能用此修复关掉B-06。
