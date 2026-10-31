@@ -1,0 +1,37 @@
+{
+  "build": "37",
+  "source_main_sha256": "ab76945b49e46dafa120aca03b41b8d9a4c3d3614abd514ff62e6c471aac9592",
+  "helper_main_sha256": "ffb9a907b6f5848d7e256034e3318d0f7ed1f594e3c2cf728ba9fa4d3f4b53ba",
+  "framework_sha256": "d9c939d3dba476aaddf485b14a19ecd0c3483c40c650226780817ffe29aa3a11",
+  "helper_framework_identical": true,
+  "native_archive_sha256": "1d73104dc65d63bddb1f037c6e526231c268033eb20d3dde076592baa4e8b454",
+  "native_archive_unchanged_from_qualified_release36": true,
+  "signature_verified": true,
+  "development_fixture_markers_absent": true,
+  "candidate_sources_sha256": {
+    "apps/desktop/lib/main.dart": "030909f0cc2a228085e3495a5ba4e32e4eefe3aafd0ae10f86ee8832136af3da",
+    "apps/desktop/lib/application/mutation_save.dart": "eeee429daa13f024ddf2a8cbeb76bbf7ba9b5b0579ad5b836f3f7d5801b29765",
+    "apps/desktop/lib/entry_workspace.dart": "58f6fb121ab51b5d511ffe2d01796ceb45f972e229b369334ae1c10a2a370d56",
+    "apps/desktop/lib/password_generator.dart": "5a7629e251d52a4e67478ea68b5d5bcc69852e3093bdd53f69a7646434148ec6",
+    "apps/desktop/lib/protected_clipboard.dart": "a888b859d26881258df35b944b95f1163de97820f0ded1f297bae8507e674db7",
+    "apps/desktop/pubspec.yaml": "5a043bfce83512858fbc2e705721461d34f81e6639793858572dce9de9d35f12",
+    "apps/desktop/pubspec.lock": "b97f851d41c74d1035095df0ed27862c263fbddb9df94f992eb0bc482536c813"
+  },
+  "readonly_fixture_sha256": "80d3e07582f24f2cce1a28b3d2538fcd71fbce253cf6cd91721ebf4f434150aa",
+  "archive": {
+    "product": "Keeplune",
+    "version": "0.1.0",
+    "build": "37",
+    "bundle_identifier": "dev.keeplune.desktop",
+    "archive": "target/release-artifacts/Keeplune-0.1.0-37.zip",
+    "archive_bytes": 15371776,
+    "sha256": "1031606d39facb07571e4c3acdbee8917e4369bee523583ec9d0f539c1e14926",
+    "signature_verified": true,
+    "signing": "ad-hoc",
+    "sandbox": true,
+    "created_utc": "2026-10-31T10:54:39Z"
+  },
+  "ax_gui_verified": true,
+  "mutation_retry_gui_verified": true,
+  "installed": false
+}

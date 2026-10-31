@@ -1,0 +1,187 @@
+Legacy environment variables detected:
+  FVM_HOME → Consider using FVM_CACHE_PATH
+
+Resolving dependencies...
+Downloading packages...
+  material_color_utilities 0.13.0 (0.13.1 available)
+  test_api 0.7.12 (0.7.15 available)
+  vector_math 2.4.3 (2.4.4 available)
+  web 1.1.1 (1.1.2 available)
+Got dependencies!
+4 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+00:00 +0: loading /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart
+lib/main.dart:2381:36: Error: Cannot invoke a non-'const' constructor where a const expression is expected.
+Try using a constructor or factory that is 'const'.
+        final result = await const MutationSaveCoordinator().run(
+                                   ^^^^^^^^^^^^^^^^^^^^^^^
+lib/main.dart:5334:44: Error: Cannot invoke a non-'const' constructor where a const expression is expected.
+Try using a constructor or factory that is 'const'.
+                final result = await const MutationSaveCoordinator().run(
+                                           ^^^^^^^^^^^^^^^^^^^^^^^
+lib/main.dart:5544:54: Error: Cannot invoke a non-'const' constructor where a const expression is expected.
+Try using a constructor or factory that is 'const'.
+                          final result = await const MutationSaveCoordinator()
+                                                     ^^^^^^^^^^^^^^^^^^^^^^^
+lib/main.dart:5831:56: Error: Cannot invoke a non-'const' constructor where a const expression is expected.
+Try using a constructor or factory that is 'const'.
+                            final result = await const MutationSaveCoordinator()
+                                                       ^^^^^^^^^^^^^^^^^^^^^^^
+lib/main.dart:5980:44: Error: Cannot invoke a non-'const' constructor where a const expression is expected.
+Try using a constructor or factory that is 'const'.
+                final result = await const MutationSaveCoordinator().run(
+                                           ^^^^^^^^^^^^^^^^^^^^^^^
+00:00 +0 -1: loading /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart [E]
+  Failed to load "/Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart":
+  Compilation failed for testPath=/Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: lib/main.dart:2381:36: Error: Cannot invoke a non-'const' constructor where a const expression is expected.
+  Try using a constructor or factory that is 'const'.
+          final result = await const MutationSaveCoordinator().run(
+                                     ^^^^^^^^^^^^^^^^^^^^^^^
+  lib/main.dart:5334:44: Error: Cannot invoke a non-'const' constructor where a const expression is expected.
+  Try using a constructor or factory that is 'const'.
+                  final result = await const MutationSaveCoordinator().run(
+                                             ^^^^^^^^^^^^^^^^^^^^^^^
+  lib/main.dart:5544:54: Error: Cannot invoke a non-'const' constructor where a const expression is expected.
+  Try using a constructor or factory that is 'const'.
+                            final result = await const MutationSaveCoordinator()
+                                                       ^^^^^^^^^^^^^^^^^^^^^^^
+  lib/main.dart:5831:56: Error: Cannot invoke a non-'const' constructor where a const expression is expected.
+  Try using a constructor or factory that is 'const'.
+                              final result = await const MutationSaveCoordinator()
+                                                         ^^^^^^^^^^^^^^^^^^^^^^^
+  lib/main.dart:5980:44: Error: Cannot invoke a non-'const' constructor where a const expression is expected.
+  Try using a constructor or factory that is 'const'.
+                  final result = await const MutationSaveCoordinator().run(
+                                             ^^^^^^^^^^^^^^^^^^^^^^^
+  .
+  Error: The Dart compiler exited unexpectedly.
+  package:flutter_tools/src/base/common.dart 34:3  throwToolExit
+  package:flutter_tools/src/compile.dart 1024:11   DefaultResidentCompiler._compile.<fn>
+  dart:async/zone_root.dart 48:47                  _rootRunUnary
+  dart:async/zone.dart 816:35                      _CustomZone.runUnary
+  dart:async/future_impl.dart 948:45               Future._propagateToListeners.handleValueCallback
+  dart:async/future_impl.dart 977:13               Future._propagateToListeners
+  dart:async/future_impl.dart 862:9                Future._propagateToListeners
+  dart:async/future_impl.dart 720:5                Future._completeWithValue
+  dart:async/future_impl.dart 804:7                Future._asyncCompleteWithValue.<fn>
+  dart:async/zone_root.dart 35:13                  _rootRun
+  dart:async/zone.dart 810:35                      _CustomZone.run
+  dart:async/zone.dart 702:7                       _CustomZone.runGuarded
+  dart:async/zone.dart 743:23                      _CustomZone.bindCallbackGuarded.<fn>
+  dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+  dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+  dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+  dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+
+lib/main.dart:2381:36: Error: Cannot invoke a non-'const' constructor where a const expression is expected.
+Try using a constructor or factory that is 'const'.
+        final result = await const MutationSaveCoordinator().run(
+                                   ^^^^^^^^^^^^^^^^^^^^^^^
+lib/main.dart:5334:44: Error: Cannot invoke a non-'const' constructor where a const expression is expected.
+Try using a constructor or factory that is 'const'.
+                final result = await const MutationSaveCoordinator().run(
+                                           ^^^^^^^^^^^^^^^^^^^^^^^
+lib/main.dart:5544:54: Error: Cannot invoke a non-'const' constructor where a const expression is expected.
+Try using a constructor or factory that is 'const'.
+                          final result = await const MutationSaveCoordinator()
+                                                     ^^^^^^^^^^^^^^^^^^^^^^^
+lib/main.dart:5831:56: Error: Cannot invoke a non-'const' constructor where a const expression is expected.
+Try using a constructor or factory that is 'const'.
+                            final result = await const MutationSaveCoordinator()
+                                                       ^^^^^^^^^^^^^^^^^^^^^^^
+lib/main.dart:5980:44: Error: Cannot invoke a non-'const' constructor where a const expression is expected.
+Try using a constructor or factory that is 'const'.
+                final result = await const MutationSaveCoordinator().run(
+                                           ^^^^^^^^^^^^^^^^^^^^^^^
+00:00 +0 -2: loading /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/secure_input_test.dart [E]
+  Failed to load "/Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/secure_input_test.dart":
+  Compilation failed for testPath=/Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/secure_input_test.dart: lib/main.dart:2381:36: Error: Cannot invoke a non-'const' constructor where a const expression is expected.
+  Try using a constructor or factory that is 'const'.
+          final result = await const MutationSaveCoordinator().run(
+                                     ^^^^^^^^^^^^^^^^^^^^^^^
+  lib/main.dart:5334:44: Error: Cannot invoke a non-'const' constructor where a const expression is expected.
+  Try using a constructor or factory that is 'const'.
+                  final result = await const MutationSaveCoordinator().run(
+                                             ^^^^^^^^^^^^^^^^^^^^^^^
+  lib/main.dart:5544:54: Error: Cannot invoke a non-'const' constructor where a const expression is expected.
+  Try using a constructor or factory that is 'const'.
+                            final result = await const MutationSaveCoordinator()
+                                                       ^^^^^^^^^^^^^^^^^^^^^^^
+  lib/main.dart:5831:56: Error: Cannot invoke a non-'const' constructor where a const expression is expected.
+  Try using a constructor or factory that is 'const'.
+                              final result = await const MutationSaveCoordinator()
+                                                         ^^^^^^^^^^^^^^^^^^^^^^^
+  lib/main.dart:5980:44: Error: Cannot invoke a non-'const' constructor where a const expression is expected.
+  Try using a constructor or factory that is 'const'.
+                  final result = await const MutationSaveCoordinator().run(
+                                             ^^^^^^^^^^^^^^^^^^^^^^^
+  .
+00:00 +0 -2: loading /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart [E]
+  Error: The Dart compiler exited unexpectedly.
+  package:flutter_tools/src/base/common.dart 34:3  throwToolExit
+  package:flutter_tools/src/compile.dart 1024:11   DefaultResidentCompiler._compile.<fn>
+  dart:async/zone_root.dart 48:47                  _rootRunUnary
+  dart:async/zone.dart 816:35                      _CustomZone.runUnary
+  dart:async/future_impl.dart 948:45               Future._propagateToListeners.handleValueCallback
+  dart:async/future_impl.dart 977:13               Future._propagateToListeners
+  dart:async/future_impl.dart 862:9                Future._propagateToListeners
+  dart:async/future_impl.dart 720:5                Future._completeWithValue
+  dart:async/future_impl.dart 804:7                Future._asyncCompleteWithValue.<fn>
+  dart:async/zone_root.dart 35:13                  _rootRun
+  dart:async/zone.dart 810:35                      _CustomZone.run
+  dart:async/zone.dart 702:7                       _CustomZone.runGuarded
+  dart:async/zone.dart 743:23                      _CustomZone.bindCallbackGuarded.<fn>
+  dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+  dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+  dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+  dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+
+lib/main.dart:2381:36: Error: Cannot invoke a non-'const' constructor where a const expression is expected.
+Try using a constructor or factory that is 'const'.
+        final result = await const MutationSaveCoordinator().run(
+                                   ^^^^^^^^^^^^^^^^^^^^^^^
+lib/main.dart:5334:44: Error: Cannot invoke a non-'const' constructor where a const expression is expected.
+Try using a constructor or factory that is 'const'.
+                final result = await const MutationSaveCoordinator().run(
+                                           ^^^^^^^^^^^^^^^^^^^^^^^
+lib/main.dart:5544:54: Error: Cannot invoke a non-'const' constructor where a const expression is expected.
+Try using a constructor or factory that is 'const'.
+                          final result = await const MutationSaveCoordinator()
+                                                     ^^^^^^^^^^^^^^^^^^^^^^^
+lib/main.dart:5831:56: Error: Cannot invoke a non-'const' constructor where a const expression is expected.
+Try using a constructor or factory that is 'const'.
+                            final result = await const MutationSaveCoordinator()
+                                                       ^^^^^^^^^^^^^^^^^^^^^^^
+lib/main.dart:5980:44: Error: Cannot invoke a non-'const' constructor where a const expression is expected.
+Try using a constructor or factory that is 'const'.
+                final result = await const MutationSaveCoordinator().run(
+                                           ^^^^^^^^^^^^^^^^^^^^^^^
+00:00 +0 -3: loading /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/accessibility_test.dart [E]
+  Failed to load "/Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/accessibility_test.dart":
+  Compilation failed for testPath=/Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/accessibility_test.dart: lib/main.dart:2381:36: Error: Cannot invoke a non-'const' constructor where a const expression is expected.
+  Try using a constructor or factory that is 'const'.
+          final result = await const MutationSaveCoordinator().run(
+                                     ^^^^^^^^^^^^^^^^^^^^^^^
+  lib/main.dart:5334:44: Error: Cannot invoke a non-'const' constructor where a const expression is expected.
+  Try using a constructor or factory that is 'const'.
+                  final result = await const MutationSaveCoordinator().run(
+                                             ^^^^^^^^^^^^^^^^^^^^^^^
+  lib/main.dart:5544:54: Error: Cannot invoke a non-'const' constructor where a const expression is expected.
+  Try using a constructor or factory that is 'const'.
+                            final result = await const MutationSaveCoordinator()
+                                                       ^^^^^^^^^^^^^^^^^^^^^^^
+  lib/main.dart:5831:56: Error: Cannot invoke a non-'const' constructor where a const expression is expected.
+  Try using a constructor or factory that is 'const'.
+                              final result = await const MutationSaveCoordinator()
+                                                         ^^^^^^^^^^^^^^^^^^^^^^^
+  lib/main.dart:5980:44: Error: Cannot invoke a non-'const' constructor where a const expression is expected.
+  Try using a constructor or factory that is 'const'.
+                  final result = await const MutationSaveCoordinator().run(
+                                             ^^^^^^^^^^^^^^^^^^^^^^^
+  .
+00:00 +0 -3: Some tests failed.
+
+Failing tests:
+  /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/accessibility_test.dart: loading /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/accessibility_test.dart
+  /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: loading /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart
+  /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/secure_input_test.dart: loading /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/secure_input_test.dart

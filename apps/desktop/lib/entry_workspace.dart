@@ -288,30 +288,38 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
         ),
       );
     }
-    final orderAction = PopupMenuButton<String>(
-      key: Key('workspace-order-${field.name}'),
-      tooltip: '${label(field.name)}操作',
-      enabled: canChange,
-      onSelected: (value) {
-        if (value == 'remove') {
-          setState(() => field.removed = true);
-          widget.onDraftChanged();
-          return;
-        }
-        final index = widget.fields.indexOf(field);
-        if (index >= 0) widget.onMoveField(index, value == 'up' ? -1 : 1);
-      },
-      itemBuilder: (_) => [
-        if (custom) ...[
-          const PopupMenuItem(value: 'up', child: Text('上移')),
-          const PopupMenuItem(value: 'down', child: Text('下移')),
-        ],
-        PopupMenuItem(
-          key: Key('workspace-remove-${field.name}'),
-          value: 'remove',
-          child: const Text('移除字段'),
+    final orderAction = Semantics(
+      container: true,
+      explicitChildNodes: true,
+      child: PopupMenuButton<String>(
+        key: Key('workspace-order-${field.name}'),
+        tooltip: '${label(field.name)}操作',
+        icon: Icon(
+          Icons.adaptive.more,
+          semanticLabel: '${label(field.name)}操作',
         ),
-      ],
+        enabled: canChange,
+        onSelected: (value) {
+          if (value == 'remove') {
+            setState(() => field.removed = true);
+            widget.onDraftChanged();
+            return;
+          }
+          final index = widget.fields.indexOf(field);
+          if (index >= 0) widget.onMoveField(index, value == 'up' ? -1 : 1);
+        },
+        itemBuilder: (_) => [
+          if (custom) ...[
+            const PopupMenuItem(value: 'up', child: Text('上移')),
+            const PopupMenuItem(value: 'down', child: Text('下移')),
+          ],
+          PopupMenuItem(
+            key: Key('workspace-remove-${field.name}'),
+            value: 'remove',
+            child: const Text('移除字段'),
+          ),
+        ],
+      ),
     );
     final sensitive = field.protected || field.name == 'otp';
     final hidden = sensitive && !field.visible;
@@ -332,7 +340,9 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
           )
         : null;
     final input = Semantics(
-      label: label(field.name),
+      label: sensitive ? null : label(field.name),
+      container: sensitive,
+      explicitChildNodes: sensitive,
       child: protectedTextField(
         TextField(
           key: Key('workspace-${field.name}'),
@@ -366,15 +376,23 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
           },
         ),
         visibilityControl: sensitive
-            ? IconButton(
-                tooltip: hidden
-                    ? '显示${label(field.name)}'
-                    : '隐藏${label(field.name)}',
-                onPressed: () => setState(() => field.visible = !field.visible),
-                icon: Icon(
-                  hidden
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
+            ? Semantics(
+                container: true,
+                explicitChildNodes: true,
+                child: IconButton(
+                  tooltip: hidden
+                      ? '显示${label(field.name)}'
+                      : '隐藏${label(field.name)}',
+                  onPressed: () =>
+                      setState(() => field.visible = !field.visible),
+                  icon: Icon(
+                    hidden
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                    semanticLabel: hidden
+                        ? '显示${label(field.name)}'
+                        : '隐藏${label(field.name)}',
+                  ),
                 ),
               )
             : null,

@@ -1,0 +1,34 @@
+Legacy environment variables detected:
+  FVM_HOME → Consider using FVM_CACHE_PATH
+
+Resolving dependencies...
+Downloading packages...
+  material_color_utilities 0.13.0 (0.13.1 available)
+  test_api 0.7.12 (0.7.15 available)
+  vector_math 2.4.3 (2.4.4 available)
+  web 1.1.1 (1.1.2 available)
+Got dependencies!
+4 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+00:00 +0: loading /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart
+00:00 +0: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/accessibility_test.dart: new vault names and credential fields stay identifiable and masked
+00:00 +1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/accessibility_test.dart: new vault names and credential fields stay identifiable and masked
+00:00 +2: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/accessibility_test.dart: new vault names and credential fields stay identifiable and masked
+00:00 +3: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/accessibility_test.dart: new vault names and credential fields stay identifiable and masked
+00:00 +4: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/accessibility_test.dart: new vault names and credential fields stay identifiable and masked
+00:00 +5: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/accessibility_test.dart: new vault names and credential fields stay identifiable and masked
+00:00 +6: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/accessibility_test.dart: new vault names and credential fields stay identifiable and masked
+00:00 +7: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/accessibility_test.dart: new vault names and credential fields stay identifiable and masked
+00:00 +8: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/accessibility_test.dart: new vault names and credential fields stay identifiable and masked
+00:00 +9: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/accessibility_test.dart: new vault names and credential fields stay identifiable and masked
+00:00 +10: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/accessibility_test.dart: new vault names and credential fields stay identifiable and masked
+00:01 +11: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:01 +12: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/accessibility_test.dart: new entry inputs identify their purpose without reading fields
+00:01 +13: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 700.0 (variant: TargetPlatform.macOS)
+00:01 +14: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/accessibility_test.dart: icon actions have task names and protected field names without fetching values
+00:02 +15: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: generator keyboard activation and Escape preserve the trigger focus (variant: TargetPlatform.macOS)
+00:02 +16: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/accessibility_test.dart: entry paging controls appear only when another page exists
+00:02 +17: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: staged editing disables action semantics and lock revokes retired nodes (variant: TargetPlatform.macOS)
+00:02 +18: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/accessibility_test.dart: field action name follows reveal and hide without retaining a hidden value
+00:02 +19: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/accessibility_test.dart: attachment controls expose export delete and paging actions by name
+00:02 +20: All tests passed!

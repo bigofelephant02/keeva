@@ -200,14 +200,14 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
       key: anchorKey,
       link: anchor,
       child: Semantics(
-        label: '生成密码',
-        button: true,
+        container: true,
+        explicitChildNodes: true,
         child: IconButton(
           key: const Key('open-password-generator'),
           focusNode: triggerFocus,
           tooltip: '生成密码',
           onPressed: widget.enabled ? openPreview : null,
-          icon: const Icon(Icons.casino_outlined),
+          icon: const Icon(Icons.casino_outlined, semanticLabel: '生成密码'),
         ),
       ),
     ),
