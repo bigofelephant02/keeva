@@ -33,5 +33,8 @@
   },
   "ax_gui_verified": true,
   "mutation_retry_gui_verified": true,
-  "installed": false
+  "installed": false,
+  "helper_retired": true,
+  "installation_waiting_for_formal_normal_quit": true,
+  "formal_application_was_running": true
 }
