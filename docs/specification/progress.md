@@ -1,3 +1,8 @@
+## 2026-11-01：正式应用更新Release42
+
+- 最终源码与667389d逐项hash匹配，正式41进程未运行，覆盖~/Applications/Keeplune.app；main/Framework hash和严格签名通过，未启动正式应用读取真实库。
+- 旧41、隔离42及构建42只应用包正常退出后注销移Trash，未清库/密钥/数据容器。身份见current-application-installation.json。固定30/37完成、7/37未完成；剩余业务迁移及完整V1发布不据此放行。
+
 ## 2026-11-01：A-05ak收藏/最近规则与跨会话保护
 
 - 删除五个Swift收藏/最近业务case及排序/去重/限额规则，移入Flutter本地展示repo；原队列动态sourceID跨库写风险改为同步Native raw CAS+确切host/selection/session/epoch绑定，前后UI操作代次阻断迟到发布。v1只读迁移种子保留，v2联合持久化，不确定回执不自动toggle重试。

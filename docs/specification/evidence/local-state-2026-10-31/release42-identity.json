@@ -40,5 +40,6 @@
   "signature_verified": true,
   "fixture_markers_absent": true,
   "gui_verified": true,
-  "installed": false
+  "installed": true,
+  "source_revision_at_install": "667389df4bea2c5ce386089f3e3a92b940641cea"
 }
