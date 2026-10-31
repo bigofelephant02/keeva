@@ -40,7 +40,8 @@
     "created_utc": "2026-10-31T15:03:16Z"
   },
   "gui_verified": true,
-  "installed": false,
+  "installed": true,
   "superseded_for_creation_form_spacing": false,
-  "product_keyfile_picker_and_fixture_markers_absent": true
+  "product_keyfile_picker_and_fixture_markers_absent": true,
+  "source_revision_at_install": "29ae27c5a1db9ecea776ffc6bc3a6ab6d78c7290"
 }
