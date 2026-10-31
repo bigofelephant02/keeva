@@ -1,3 +1,8 @@
+## 2026-11-01：正式应用直接更新Release45
+
+- 44功能实测后补列表视觉清理，由45取代且44未单独安装。最终45源码逐项匹配b3cca72，main/Framework hash和严格签名通过；正式43未运行，覆盖~/Applications/Keeplune.app。未启动正式应用读取真实库。
+- 旧正式43、首44/末45 helper及构建包仅应用包退出后注销移Trash，未清库/密钥/正式数据容器。45复用44相同Rust归档的真实恢复证据，最后23项视觉定向/analyze和实际截图补齐展示变化；完整AX/VO不据此放行。见current-application-installation.json，固定30/37完成、7/37未完成。
+
 ## 2026-11-01：A-05am备份浏览移Rust并收紧恢复身份
 
 - Swift两个备份JSON路由/helper、vaultID派生/专用错误分支已删，Flutter删JSON解码；Rust独立source-bound只读scope支持锁定浏览/校验，不需原文件writer，分页10份最新优先、SHA票据及目录代次阻断旧文件/旧目录。恢复C入口只接受verified票据+所见revision，Swift仅借权及书签重开；仍未全迁typed恢复及其余生命周期，不虚称全清Swift。
