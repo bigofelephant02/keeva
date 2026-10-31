@@ -8,6 +8,8 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/main.dart';
 
+import 'flutter_test_config.dart' show syntheticRustApi;
+
 class SyntheticCore {
   String unlockVaultName = 'Synthetic Vault',
       openedVaultName = 'synthetic.kdbx';
@@ -242,6 +244,8 @@ class SyntheticCore {
         historyRevision++;
         return {'dirty': true, 'authorized': true, 'revision': historyRevision};
       case 'stageAttachment':
+        expectSync(args, {'handle': 1, 'epoch': 1});
+        if (cancelAttachment) return null;
         if (stageAttachmentCompletion != null) {
           await stageAttachmentCompletion!.future;
         }
@@ -262,6 +266,9 @@ class SyntheticCore {
       case 'discardStagedAttachment':
         stagedAttachmentTokens.remove(args['token']);
         return null;
+      case 'syntheticDiscardStagedAttachments':
+        stagedAttachmentTokens.removeWhere((args['tokens'] as List).contains);
+        return null;
       case 'discardStagedAttachments':
         stagedAttachmentTokens.clear();
         return null;
@@ -277,11 +284,11 @@ class SyntheticCore {
         attachmentExports++;
         expectSync(args.containsKey('data'), isFalse);
         return true;
-      case 'addAttachment':
+      case 'syntheticAddEntryAttachment':
         attachmentAdds++;
         expectSync(args.containsKey('data'), isFalse);
         if (attachmentCompletion != null) return attachmentCompletion!.future;
-        if (cancelAttachment) return null;
+        expectSync(stagedAttachmentTokens.remove(args['token']), true);
         attachmentItems.add({'name': 'added.bin', 'bytes': 4});
         historyRevision++;
         historyTotal++;
@@ -391,7 +398,6 @@ class SyntheticCore {
           'total': groupItems.length,
           'groups': groupItems,
         });
-      case 'createEntry':
       case 'mutate':
         mutations++;
         if (failMutation)
@@ -450,12 +456,6 @@ class SyntheticCore {
           groupItems.firstWhere((g) => g['id'] == mutation['id'])['name'] =
               mutation['name'];
         if (mutation['kind'] == 'create_entry') {
-          if (call.method == 'createEntry') {
-            final tokens = (args['attachmentTokens'] as List).cast<String>();
-            expectSync(tokens.every(stagedAttachmentTokens.contains), isTrue);
-            createdAttachmentTokenBatches.add(List.of(tokens));
-            stagedAttachmentTokens.removeWhere(tokens.contains);
-          }
           final fields = mutation['fields'] as List;
           created.add({
             'id': 'created-entry',
@@ -642,7 +642,36 @@ class SyntheticCore {
               ? 'Synthetic title'
               : 'synthetic-secret',
         });
-      case 'edit':
+      case 'syntheticCommitEntryWorkspace':
+        if (args['id'] == null) {
+          mutations++;
+          if (failMutation) throw PlatformException(code: 'storage');
+          if (mutationCompletion != null) return mutationCompletion!.future;
+          final fields = jsonDecode(args['fields'] as String) as List;
+          final tokens = (args['attachmentTokens'] as List).cast<String>();
+          expectSync(tokens.every(stagedAttachmentTokens.contains), isTrue);
+          createdAttachmentTokenBatches.add(List.of(tokens));
+          stagedAttachmentTokens.removeWhere(tokens.contains);
+          lastMutation = {
+            'kind': 'create_entry',
+            'fields': fields,
+            'group': args['group'],
+            'tags': args['tags'] == null
+                ? []
+                : jsonDecode(args['tags'] as String),
+          };
+          created.add({
+            'id': 'created-entry',
+            'title': fields.firstWhere(
+              (f) => f['name'] == 'Title',
+              orElse: () => {'value': '条目'},
+            )['value'],
+            'username': 'Synthetic user',
+          });
+          historyRevision = (args['revision'] as int) + 1;
+          dirty = true;
+          return {'dirty': true, 'authorized': true};
+        }
         fieldEdits++;
         editedFields = args['fields'] as String;
         removedAttachments =
@@ -657,6 +686,7 @@ class SyntheticCore {
         expectSync(tokens.every(stagedAttachmentTokens.contains), isTrue);
         appliedAttachmentTokens.addAll(tokens);
         stagedAttachmentTokens.removeWhere(tokens.contains);
+        historyRevision = (args['revision'] as int) + 1;
         dirty = true;
         return {'dirty': true, 'authorized': true};
       case 'reload':
@@ -3638,13 +3668,10 @@ void main() {
     expect(core.fieldEdits, 0);
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
-    expect(core.lastMutation, {
-      'kind': 'move_entry',
-      'id': 'synthetic-id',
-      'group': 'work',
-    });
+    expect(core.editedGroup, 'work');
+    expect(jsonDecode(core.editedFields!), isEmpty);
     expect(core.saves, 1);
-    expect(core.fieldEdits, 0);
+    expect(core.fieldEdits, 1);
     await tester.pumpWidget(const SizedBox.shrink());
   });
   testWidgets(
@@ -4247,6 +4274,7 @@ void main() {
     tester,
   ) async {
     final core = SyntheticCore()..failSave = true;
+    final saveStart = syntheticRustApi.safeSaveExpectedRevisions.length;
     await prepare(tester, core);
     await tester.tap(find.byKey(const Key('edit-entry-workspace')));
     await tester.pumpAndSettle();
@@ -4263,6 +4291,10 @@ void main() {
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
     expect(core.saves, 2);
+    expect(syntheticRustApi.safeSaveExpectedRevisions.sublist(saveStart), [
+      BigInt.one,
+      BigInt.one,
+    ]);
     expect(core.fieldEdits, 1);
     expect(core.dirty, isFalse);
     expect(find.byKey(const Key('workspace-save')), findsNothing);
@@ -4363,7 +4395,7 @@ void main() {
     await prepare(tester, core);
     await startEdit(tester);
     await apply(tester);
-    expect(find.text('无法保留修改，请重试'), findsOneWidget);
+    expect(find.text('无法保存密码库，请检查空间与权限后重试'), findsOneWidget);
     expect(
       tester
               .widget<TextField>(find.byKey(const Key('workspace-Title')))

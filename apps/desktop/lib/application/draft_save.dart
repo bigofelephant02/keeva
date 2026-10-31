@@ -1,31 +1,23 @@
 import 'draft_submission.dart';
-import 'mutation_save.dart';
+import 'accepted_mutation_save.dart';
 
-enum DraftSaveResult {
-  saved,
-  revoked,
-  invalidTotp,
-  editUnconfirmed,
-  saveUnconfirmed,
-}
+enum DraftSaveResult { saved, revoked, invalidTotp }
 
-typedef DraftTransport = MutationTransport;
-
-/// Coordinates one submission; the window supplies its current session fence.
-/// A staged retry only writes the already accepted candidate to disk.
+/// Presentation submission checks plus the same accepted-revision lifecycle
+/// used by other mutations. This class never constructs a business command.
 class DraftSaveCoordinator {
   const DraftSaveCoordinator();
-
   Future<DraftSaveResult> run({
     required DraftSubmission submission,
-    required bool staged,
+    required AcceptedMutationSaveCoordinator receipt,
     required bool Function() isCurrent,
     required Future<bool> Function(String) validateTotp,
-    required DraftTransport invoke,
-    required void Function(bool dirty) onStaged,
+    required Future<int> Function(DraftSubmission) accept,
+    required Future<void> Function(int) save,
+    required void Function(int) onAccepted,
   }) async {
     if (!isCurrent()) return DraftSaveResult.revoked;
-    if (!staged) {
+    if (receipt.pendingRevision == null) {
       final otp = submission.draft.fields
           .where((field) => field.name == 'otp' && !field.removed)
           .firstOrNull;
@@ -35,21 +27,14 @@ class DraftSaveCoordinator {
         if (!valid) return DraftSaveResult.invalidTotp;
       }
     }
-    final mutation = submission.mutation;
-    final result = await const MutationSaveCoordinator().run(
-      staged: staged,
-      method: mutation.method,
-      arguments: mutation.arguments,
+    final saved = await receipt.run(
       isCurrent: isCurrent,
-      invoke: invoke,
-      onStaged: onStaged,
+      execute: () => accept(submission),
+      save: save,
+      onAccepted: onAccepted,
     );
-    if (!isCurrent()) return DraftSaveResult.revoked;
-    return switch (result) {
-      MutationSaveResult.saved => DraftSaveResult.saved,
-      MutationSaveResult.revoked => DraftSaveResult.revoked,
-      MutationSaveResult.editUnconfirmed => DraftSaveResult.editUnconfirmed,
-      MutationSaveResult.saveUnconfirmed => DraftSaveResult.saveUnconfirmed,
-    };
+    return saved && isCurrent()
+        ? DraftSaveResult.saved
+        : DraftSaveResult.revoked;
   }
 }

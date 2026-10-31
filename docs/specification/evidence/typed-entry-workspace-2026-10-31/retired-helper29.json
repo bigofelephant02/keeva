@@ -1,0 +1,9 @@
+{
+  "build": "29",
+  "normal_quit_observed": true,
+  "no_process_confirmed": true,
+  "unregistered": true,
+  "app_moved_to_trash": true,
+  "containers_vaults_keys_untouched": true,
+  "credential_submission_observed": false
+}

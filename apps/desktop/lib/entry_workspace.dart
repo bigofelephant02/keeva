@@ -39,6 +39,7 @@ class EntryWorkspace extends StatefulWidget {
     required this.creating,
     required this.saving,
     required this.staged,
+    this.submissionBlocked = false,
     required this.error,
     required this.onSave,
     required this.onCancel,
@@ -69,6 +70,7 @@ class EntryWorkspace extends StatefulWidget {
   final bool creating;
   final bool saving;
   final bool staged;
+  final bool submissionBlocked;
   final String? error;
   final VoidCallback onSave;
   final VoidCallback onCancel;
@@ -255,9 +257,11 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
     Future<void>.delayed(const Duration(milliseconds: 400), controller.dispose);
   }
 
+  bool get inputBlocked =>
+      widget.saving || widget.staged || widget.submissionBlocked;
   Widget fieldRow(EntryDraftField field, bool wide) {
     final custom = !standard.contains(field.name);
-    final canChange = !widget.saving && !widget.staged && !generating;
+    final canChange = !inputBlocked && !generating;
     if (field.removed) {
       return Padding(
         padding: const EdgeInsets.only(bottom: 12),
@@ -308,7 +312,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
     final generatorAction = field.name == 'Password'
         ? PasswordGenerator(
             generate: widget.generatePassword,
-            enabled: !widget.saving && !widget.staged,
+            enabled: !inputBlocked,
             onBusyChanged: (value) {
               if (mounted) setState(() => generating = value);
             },
@@ -327,7 +331,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
         TextField(
           key: Key('workspace-${field.name}'),
           controller: field.controller,
-          enabled: !widget.saving && !widget.staged && !generating,
+          enabled: !inputBlocked && !generating,
           obscureText: hidden,
           maxLines: hidden
               ? 1
@@ -443,23 +447,21 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
           message: widget.groupName,
           child: OutlinedButton.icon(
             key: const Key('workspace-group'),
-            onPressed: widget.saving || widget.staged
-                ? null
-                : widget.onChooseGroup,
+            onPressed: inputBlocked ? null : widget.onChooseGroup,
             icon: const Icon(Icons.folder_outlined),
             label: Text(widget.groupName, overflow: TextOverflow.ellipsis),
           ),
         );
         final tagsButton = OutlinedButton.icon(
           key: const Key('workspace-tags'),
-          onPressed: widget.saving || widget.staged ? null : editTags,
+          onPressed: inputBlocked ? null : editTags,
           icon: const Icon(Icons.label_outline),
           label: Text(widget.tags.isEmpty ? '标签' : '标签 ${widget.tags.length}'),
         );
         final templatePicker = DropdownButton<EntryTemplate>(
           key: const Key('workspace-template'),
           value: widget.template,
-          onChanged: widget.saving || widget.staged
+          onChanged: inputBlocked
               ? null
               : (choice) {
                   if (choice != null) widget.onTemplateSelected(choice);
@@ -487,8 +489,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                       IconButton(
                         key: const Key('workspace-undo'),
                         tooltip: '撤销草稿修改',
-                        onPressed:
-                            widget.canUndo && !widget.saving && !widget.staged
+                        onPressed: widget.canUndo && !inputBlocked
                             ? widget.onUndo
                             : null,
                         icon: const Icon(Icons.undo, semanticLabel: '撤销草稿修改'),
@@ -496,8 +497,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                       IconButton(
                         key: const Key('workspace-redo'),
                         tooltip: '重做草稿修改',
-                        onPressed:
-                            widget.canRedo && !widget.saving && !widget.staged
+                        onPressed: widget.canRedo && !inputBlocked
                             ? widget.onRedo
                             : null,
                         icon: const Icon(Icons.redo, semanticLabel: '重做草稿修改'),
@@ -505,12 +505,21 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                       TextButton(
                         key: const Key('workspace-cancel'),
                         onPressed: widget.saving ? null : widget.onCancel,
-                        child: Text(widget.staged ? '保留修改并关闭' : '取消'),
+                        child: Text(
+                          widget.submissionBlocked
+                              ? '关闭'
+                              : widget.staged
+                              ? '保留修改并关闭'
+                              : '取消',
+                        ),
                       ),
                       const SizedBox(width: 8),
                       FilledButton.icon(
                         key: const Key('workspace-save'),
-                        onPressed: widget.saving || generating
+                        onPressed:
+                            widget.saving ||
+                                widget.submissionBlocked ||
+                                generating
                             ? null
                             : widget.onSave,
                         icon: const Icon(Icons.save_outlined),
@@ -598,9 +607,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                           ))
                             TextButton.icon(
                               key: const Key('workspace-add-totp'),
-                              onPressed: widget.saving || widget.staged
-                                  ? null
-                                  : widget.onAddTotp,
+                              onPressed: inputBlocked ? null : widget.onAddTotp,
                               icon: const Icon(Icons.timer_outlined),
                               label: const Text('添加 TOTP'),
                             ),
@@ -613,7 +620,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                           key: const Key('workspace-new-field-name'),
                           controller: newFieldName,
                           autofocus: true,
-                          enabled: !widget.saving && !widget.staged,
+                          enabled: !inputBlocked,
                           autofillHints: null,
                           enableIMEPersonalizedLearning: false,
                           enableSuggestions: false,
@@ -631,7 +638,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                           contentPadding: EdgeInsets.zero,
                           title: const Text('保护此字段'),
                           value: protectNewField,
-                          onChanged: widget.saving || widget.staged
+                          onChanged: inputBlocked
                               ? null
                               : (value) => setState(
                                   () => protectNewField = value ?? true,
@@ -656,9 +663,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                             ),
                             FilledButton(
                               key: const Key('workspace-confirm-field'),
-                              onPressed: widget.saving || widget.staged
-                                  ? null
-                                  : addField,
+                              onPressed: inputBlocked ? null : addField,
                               child: const Text('添加字段'),
                             ),
                           ],
@@ -666,7 +671,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                       ] else
                         TextButton.icon(
                           key: const Key('workspace-add-field'),
-                          onPressed: widget.saving || widget.staged
+                          onPressed: inputBlocked
                               ? null
                               : () => setState(() => addingField = true),
                           icon: const Icon(Icons.add),
@@ -703,7 +708,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                                 selected: widget.removedAttachments.contains(
                                   attachment['name'],
                                 ),
-                                onSelected: widget.saving || widget.staged
+                                onSelected: inputBlocked
                                     ? null
                                     : (_) => widget.onToggleAttachmentRemoval(
                                         attachment['name'] as String,
@@ -726,7 +731,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                                   label: Text(
                                     '${attachment['name']} · ${attachment['bytes']} B',
                                   ),
-                                  onDeleted: widget.saving || widget.staged
+                                  onDeleted: inputBlocked
                                       ? null
                                       : () => widget.onRemoveAddedAttachment(
                                           attachment['token'] as String,
@@ -738,7 +743,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                         const SizedBox(height: 6),
                         OutlinedButton.icon(
                           key: const Key('workspace-add-attachment'),
-                          onPressed: widget.saving || widget.staged
+                          onPressed: inputBlocked
                               ? null
                               : widget.onAddAttachment,
                           icon: const Icon(Icons.attach_file),

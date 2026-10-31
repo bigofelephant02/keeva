@@ -39,10 +39,12 @@ void main() {
     expect(attachments.add(instance, item), isFalse);
     lifecycle.beginSave(instance);
     lifecycle.markStaged(instance);
+    attachments.accepted(instance);
     lifecycle.saveFailed(instance);
+    expect(container.read(draftAttachmentsProvider).added.single.token, isNull);
     expect(
-      container.read(draftAttachmentsProvider).added.single.token,
-      item.token,
+      container.read(draftAttachmentsProvider).added.single.name,
+      item.name,
     );
     expect(attachments.remove(instance, item.token!), isFalse);
     lifecycle.beginSave(instance);

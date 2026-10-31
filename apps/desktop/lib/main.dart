@@ -46,6 +46,7 @@ import 'bridge/structural_undo.dart';
 import 'application/structural_undo_save.dart';
 import 'application/accepted_mutation_save.dart';
 import 'bridge/master_password.dart';
+import 'bridge/entry_workspace.dart' as workspace_bridge;
 import 'src/rust/api.dart'
     hide
         executeStructuralHistory,
@@ -339,6 +340,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   bool get workspaceLoading => draftLifecycle.loading;
   bool get workspaceSaving => draftLifecycle.saving;
   bool get workspaceStaged => draftLifecycle.staged;
+  int? workspaceBaseRevision;
+  String? workspaceAcceptedEntryId;
+  bool workspaceSubmissionBlocked = false;
+  AcceptedMutationSaveCoordinator workspaceReceipt =
+      AcceptedMutationSaveCoordinator();
+  AcceptedMutationSaveCoordinator? pendingWorkspaceSave;
+  Map<String, dynamic>? pendingWorkspaceSession;
+
   bool get workspaceCreating => draftLifecycle.creating;
   List<String> selectedTags = [], selectedInheritedTags = [];
   DraftForm get draftForm => ref.read(draftFormProvider);
@@ -639,7 +648,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                     : BridgeStructuralHistoryDirection.undo,
                 isCurrent: valid,
               );
-              if (valid()) setState(() => dirty = true);
+              if (valid())
+                setState(() {
+                  pendingWorkspaceSave = null;
+                  pendingWorkspaceSession = null;
+                  pendingCredentialSave = null;
+                  pendingCredentialSession = null;
+                  dirty = true;
+                });
               return revision;
             },
             save: (revision) async {
@@ -752,6 +768,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 workspaceOpen &&
                 !workspaceSaving &&
                 !workspaceStaged &&
+                !workspaceSubmissionBlocked &&
                 ref.read(draftHistoryProvider).canUndo,
             execute: undoWorkspace,
           ),
@@ -760,6 +777,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 workspaceOpen &&
                 !workspaceSaving &&
                 !workspaceStaged &&
+                !workspaceSubmissionBlocked &&
                 ref.read(draftHistoryProvider).canRedo,
             execute: redoWorkspace,
           ),
@@ -1181,6 +1199,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     pendingStructuralUndo = null;
     pendingCredentialSave = null;
     pendingCredentialSession = null;
+    pendingWorkspaceSave = null;
+    pendingWorkspaceSession = null;
     structuralQuery++;
     retireWorkspace();
     protectedClipboard.invalidate();
@@ -2675,6 +2695,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     try {
       final value = await coreChannel.invokeMapMethod<String, dynamic>(
         'stageAttachment',
+        {'handle': current['handle'], 'epoch': current['epoch']},
       );
       if (value == null) return;
       if (!mounted ||
@@ -2719,9 +2740,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     if (workspaceSaving || workspaceStaged) return;
     final started = operation, instance = workspaceInstance;
     try {
-      await coreChannel.invokeMethod<void>('discardStagedAttachment', {
-        'token': attachmentToken,
-      });
+      final current = token;
+      final session = BridgeUnlockState.parse(current);
+      if (session == null) return;
+      await workspace_bridge.discardWorkspaceAttachmentTokens(
+        session,
+        [attachmentToken],
+        isCurrent: () =>
+            mounted &&
+            started == operation &&
+            identical(current, token) &&
+            draftLifecycleController.accepts(instance),
+      );
       if (!mounted ||
           started != operation ||
           !draftLifecycleController.accepts(instance))
@@ -3419,6 +3449,37 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     });
   }
 
+  Future<bool> prepareWorkspaceRevision(
+    Map<String, dynamic> current,
+    int started, {
+    int? observed,
+  }) async {
+    final session = BridgeUnlockState.parse(current);
+    if (session == null) return false;
+    bool valid() =>
+        mounted && started == operation && identical(current, token);
+    try {
+      final state = await readSaveState(session, isCurrent: valid);
+      if (!valid()) return false;
+      if (state.phase != BridgeSavePhase.clean ||
+          state.revision != state.savedRevision)
+        throw PlatformException(
+          code: 'dirty',
+          message: '请先保存或处理尚未写入的修改，再打开编辑器',
+        );
+      if (observed != null && state.revision != BigInt.from(observed))
+        throw PlatformException(code: 'core_10', message: '条目已改变，请重新选择条目后编辑');
+      workspaceBaseRevision = state.revision.toInt();
+      workspaceReceipt = AcceptedMutationSaveCoordinator();
+      workspaceAcceptedEntryId = null;
+      workspaceSubmissionBlocked = false;
+      return true;
+    } on PlatformException catch (error) {
+      if (valid()) setState(() => failure(error));
+      return false;
+    }
+  }
+
   Future<void> openEntryWorkspace() async {
     final current = token, id = selected, started = operation;
     if (current == null ||
@@ -3433,6 +3494,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       await authorize();
       if (!mounted || started != operation || !authorized) return;
     }
+    if (!await prepareWorkspaceRevision(
+      current,
+      started,
+      observed: detailRevision,
+    ))
+      return;
     final instance = draftLifecycleController.begin(creating: false);
     final metadata = List<Map<String, dynamic>>.from(fields);
     setState(() {
@@ -3520,7 +3587,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   Future<void> openCreateWorkspace() async {
-    final started = operation;
+    final started = operation, current = token;
     if (token?['editable'] != true ||
         busy ||
         editing ||
@@ -3531,6 +3598,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       await authorize();
       if (!mounted || started != operation || !authorized) return;
     }
+    if (current == null || !await prepareWorkspaceRevision(current, started))
+      return;
     final instance = draftLifecycleController.begin(creating: true);
     draftAttachmentsController.begin(instance);
     setState(() {
@@ -3823,11 +3892,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   void undoWorkspace() {
+    if (workspaceSubmissionBlocked) return;
     final draft = draftHistoryController.undo(_snapshotWorkspace());
     if (draft != null) _restoreWorkspaceDraft(draft);
   }
 
   void redoWorkspace() {
+    if (workspaceSubmissionBlocked) return;
     final draft = draftHistoryController.redo();
     if (draft != null) _restoreWorkspaceDraft(draft);
   }
@@ -3864,6 +3935,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     if (!workspaceOpen || workspaceSaving) return;
     final started = operation, instance = workspaceInstance;
     if (!workspaceStaged &&
+        !workspaceSubmissionBlocked &&
         (workspaceFields.any((field) => field.changed) ||
             workspaceGroup != workspaceInitialGroup ||
             !listEquals(workspaceTags, workspaceInitialTags) ||
@@ -3914,6 +3986,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         instance = workspaceInstance;
     if (!workspaceOpen ||
         workspaceSaving ||
+        workspaceSubmissionBlocked ||
         workspaceLoading ||
         current == null ||
         (!workspaceCreating && id == null))
@@ -3937,7 +4010,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               as String?,
       attachmentTokens: [
         for (final attachment in workspaceAddedAttachments)
-          attachment['token'] as String,
+          if (attachment['token'] is String) attachment['token'] as String,
       ],
       removedAttachments: workspaceRemovedAttachments.toList(),
     );
@@ -3955,20 +4028,47 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       workspaceError = null;
     });
     try {
+      final session = BridgeUnlockState.parse(current);
+      final expected = workspaceBaseRevision;
+      if (session == null || expected == null)
+        throw PlatformException(code: 'core_1', message: '编辑状态已失效，请重新打开编辑器');
+      bool valid() =>
+          mounted &&
+          started == operation &&
+          draftLifecycleController.accepts(instance) &&
+          identical(current, token);
       final result = await const DraftSaveCoordinator().run(
         submission: submission,
-        staged: workspaceStaged,
-        isCurrent: () =>
-            mounted &&
-            started == operation &&
-            draftLifecycleController.accepts(instance),
+        receipt: workspaceReceipt,
+        isCurrent: valid,
         validateTotp: _validateTotp,
-        invoke: (method, arguments) =>
-            invokeSessionCommand(current, method, arguments),
-        onStaged: (candidateDirty) => setState(() {
+        accept: (draft) async {
+          final accepted = await workspace_bridge.commitEntryWorkspace(
+            session,
+            expected,
+            draft,
+            isCurrent: valid,
+          );
+          workspaceAcceptedEntryId = accepted.entryId;
+          return accepted.revision;
+        },
+        onAccepted: (_) => setState(() {
+          pendingStructuralUndo = null;
+          pendingCredentialSave = null;
+          pendingCredentialSession = null;
+          pendingWorkspaceSave = workspaceReceipt;
+          pendingWorkspaceSession = current;
           draftLifecycleController.markStaged(instance);
-          dirty = candidateDirty;
+          draftAttachmentsController.accepted(instance);
+          dirty = true;
         }),
+        save: (revision) async {
+          await safeSaveVault(
+            session,
+            expectedRevision: revision,
+            isCurrent: valid,
+          );
+        },
       );
       // Awaiting the coordinator itself yields once more to platform events.
       if (!mounted ||
@@ -3984,17 +4084,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             workspaceError = '一次性密码 URI 无效，请粘贴标准 otpauth://totp/ 地址';
           });
           return;
-        case DraftSaveResult.editUnconfirmed:
-          throw PlatformException(code: 'edit_pending', message: '尚未确认修改，请重试');
-        case DraftSaveResult.saveUnconfirmed:
-          throw PlatformException(
-            code: 'save_pending',
-            message: '尚未确认写入磁盘，请重试保存',
-          );
         case DraftSaveResult.saved:
           break;
       }
-      final created = workspaceCreating;
+      final created = workspaceCreating, acceptedId = workspaceAcceptedEntryId;
+      pendingWorkspaceSave = null;
+      pendingWorkspaceSession = null;
       setState(() {
         draftAttachmentsController.saved(instance);
         retireWorkspace();
@@ -4004,13 +4099,22 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       });
       if (created) await loadGroups();
       await page(0);
-      if (!created && mounted && started == operation)
-        await selectRefreshedEntry(id);
+      if (mounted && started == operation)
+        await selectRefreshedEntry(acceptedId ?? id);
     } on PlatformException catch (e) {
       if (!mounted ||
           started != operation ||
           !draftLifecycleController.accepts(instance))
         return;
+      if (workspaceReceipt.pendingRevision == null &&
+          ['workspace_unconfirmed', 'core_14', 'core_15'].contains(e.code)) {
+        setState(() {
+          draftLifecycleController.saveFailed(instance);
+          workspaceSubmissionBlocked = true;
+          workspaceError = '无法确认提交结果，请关闭后重新打开密码库核对';
+        });
+        return;
+      }
       if (e.code == 'core_10' && workspaceStaged) {
         final created = workspaceCreating;
         setState(() {
@@ -4027,7 +4131,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         setState(() {
           draftLifecycleController.saveFailed(instance);
           workspaceError = workspaceStaged
-              ? '修改已保留，但尚未写入密码库。${e.message ?? '请重试保存'}'
+              ? ['core_15', 'save_unconfirmed'].contains(e.code)
+                    ? '修改已保留，但无法确认是否完成保存，请重试保存'
+                    : '修改已保留，但尚未写入密码库。${e.message ?? '请重试保存'}'
               : e.message ?? '无法保留修改，请重试';
         });
       }
@@ -4071,12 +4177,20 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       }
       if (decoded is! Map<String, dynamic>)
         throw PlatformException(code: 'core_1', message: '修改参数无效，请重新打开后重试');
-      return mutateVault(
+      final accepted = await mutateVault(
         session,
         decoded,
         isCurrent: () =>
             mounted && started == operation && identical(current, token),
       );
+      if (mounted && started == operation && identical(current, token)) {
+        pendingStructuralUndo = null;
+        pendingCredentialSave = null;
+        pendingCredentialSession = null;
+        pendingWorkspaceSave = null;
+        pendingWorkspaceSession = null;
+      }
+      return accepted;
     }
     return coreChannel.invokeMapMethod<String, dynamic>(method, {
       ...current,
@@ -4098,12 +4212,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           mounted && started == operation && identical(current, token),
       expectedRevision:
           expectedRevision ??
+          (identical(current, pendingWorkspaceSession)
+              ? pendingWorkspaceSave?.pendingRevision
+              : null) ??
           (identical(current, pendingCredentialSession)
               ? pendingCredentialSave?.pendingRevision
               : null) ??
           pendingStructuralUndo?.pendingRevision,
     );
     pendingStructuralUndo = null;
+    if (identical(current, pendingWorkspaceSession)) {
+      pendingWorkspaceSave = null;
+      pendingWorkspaceSession = null;
+    }
     if (identical(current, pendingCredentialSession)) {
       pendingCredentialSave = null;
       pendingCredentialSession = null;
@@ -5750,6 +5871,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                   onAccepted: (_) {
                     staged = true;
                     pendingStructuralUndo = null;
+                    pendingWorkspaceSave = null;
+                    pendingWorkspaceSession = null;
                     pendingCredentialSave = coordinator;
                     pendingCredentialSession = current;
                     proposed = '';
@@ -5840,6 +5963,155 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     if (valid() && conflict) await resolveSaveConflict(started);
   }
 
+  Future<Map<String, dynamic>?> addAttachmentAndSave(
+    Map<String, dynamic> current,
+    String id,
+    int revision,
+    bool Function() isCurrent,
+  ) async {
+    final session = BridgeUnlockState.parse(current);
+    if (session == null) return null;
+    String? ownedToken;
+    final receipt = AcceptedMutationSaveCoordinator();
+    try {
+      final state = await readSaveState(session, isCurrent: isCurrent);
+      if (!isCurrent()) return null;
+      if (state.phase != BridgeSavePhase.clean ||
+          state.revision != state.savedRevision)
+        throw PlatformException(code: 'dirty', message: '请先保存或处理尚未写入的修改，再添加附件');
+      if (state.revision != BigInt.from(revision))
+        throw PlatformException(code: 'core_10', message: '条目已改变，请刷新附件列表后重试');
+      Map<String, dynamic>? raw;
+      try {
+        raw = await coreChannel.invokeMapMethod<String, dynamic>(
+          'stageAttachment',
+          {'handle': session.handle, 'epoch': session.epoch},
+        );
+      } catch (_) {
+        throw PlatformException(
+          code: 'attachment_unavailable',
+          message: '无法读取所选附件，请重新选择文件后重试',
+        );
+      }
+      if (raw == null) return null;
+      final attachment = DraftAttachment.parse(raw, staged: true);
+      if (attachment == null)
+        throw PlatformException(
+          code: 'attachment_unavailable',
+          message: '无法读取附件信息，请重新选择文件',
+        );
+      ownedToken = attachment.token;
+      if (!isCurrent()) return null;
+      while (isCurrent()) {
+        try {
+          final saved = await receipt.run(
+            isCurrent: isCurrent,
+            execute: () => workspace_bridge.addEntryAttachment(
+              session,
+              revision,
+              id,
+              ownedToken!,
+              isCurrent: isCurrent,
+            ),
+            onAccepted: (_) {
+              ownedToken = null;
+              pendingStructuralUndo = null;
+              pendingCredentialSave = null;
+              pendingCredentialSession = null;
+              pendingWorkspaceSave = receipt;
+              pendingWorkspaceSession = current;
+              setState(() => dirty = true);
+            },
+            save: (accepted) async {
+              await safeSaveVault(
+                session,
+                expectedRevision: accepted,
+                isCurrent: isCurrent,
+              );
+            },
+          );
+          if (!saved || !isCurrent()) return null;
+          pendingWorkspaceSave = null;
+          pendingWorkspaceSession = null;
+          setState(() => dirty = false);
+          unawaited(refreshStructuralHistory());
+          return {'dirty': false, 'authorized': true};
+        } on PlatformException catch (error) {
+          if (!isCurrent()) return null;
+          if (['core_2', 'core_3', 'core_4', 'core_10'].contains(error.code) ||
+              (receipt.pendingRevision == null &&
+                  [
+                    'workspace_unconfirmed',
+                    'core_14',
+                    'core_15',
+                  ].contains(error.code))) {
+            rethrow;
+          }
+          final staged = receipt.pendingRevision != null;
+          final uncertain =
+              staged && ['core_15', 'save_unconfirmed'].contains(error.code);
+          final previous = editorContext;
+          BuildContext? retryContext;
+          final retry = await showDialog<bool>(
+            context: context,
+            barrierDismissible: false,
+            builder: (dialog) {
+              retryContext = dialog;
+              editorContext = dialog;
+              return AlertDialog(
+                title: Text(
+                  uncertain
+                      ? '尚未确认保存结果'
+                      : staged
+                      ? '尚未保存'
+                      : '尚未添加附件',
+                ),
+                content: Text(
+                  uncertain
+                      ? '附件修改已保留，但无法确认是否完成保存，请重试保存。'
+                      : staged
+                      ? '附件修改已保留，尚未写入密码库。请检查备份位置、磁盘连接、空间与权限后重试保存。'
+                      : '无法保留附件修改，请检查密码库与存储空间后重试。',
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialog, false),
+                    child: Text(staged ? '保留并关闭' : '取消'),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(dialog, true),
+                    child: Text(staged ? '重试保存' : '重试添加'),
+                  ),
+                ],
+              );
+            },
+          );
+          if (identical(editorContext, retryContext)) editorContext = previous;
+          if (!isCurrent() &&
+              previous != null &&
+              previous.mounted &&
+              (ModalRoute.of(previous)?.isCurrent ?? false))
+            Navigator.of(previous).pop();
+          if (!isCurrent() || retry != true) return null;
+        }
+      }
+    } finally {
+      final token = ownedToken;
+      if (token != null) {
+        if (isCurrent()) {
+          try {
+            await workspace_bridge.discardWorkspaceAttachmentTokens(session, [
+              token,
+            ], isCurrent: isCurrent);
+          } catch (_) {}
+        } else {
+          discardNativeAttachmentTokens([token]);
+        }
+      }
+    }
+    return null;
+  }
+
   Future<void> showAttachments() async {
     final current = token,
         id = selected,
@@ -5897,12 +6169,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               if (!valid() || !authorized) return false;
             }
             final result = method == 'addAttachment'
-                ? await saveConfirmedMutation(
+                ? await addAttachmentAndSave(
                     current,
-                    '',
-                    method: method,
-                    arguments: {'id': id, ...args},
-                    isCurrent: valid,
+                    id,
+                    args['revision'] as int,
+                    valid,
                   )
                 : await saveConfirmedMutation(
                     current,
@@ -6850,6 +7121,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                     creating: workspaceCreating,
                                     saving: workspaceSaving,
                                     staged: workspaceStaged,
+                                    submissionBlocked:
+                                        workspaceSubmissionBlocked,
                                     error: workspaceError,
                                     onSave: () => unawaited(
                                       commands.invoke(AppCommand.save),

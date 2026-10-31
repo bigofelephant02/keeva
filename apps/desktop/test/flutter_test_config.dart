@@ -576,6 +576,96 @@ class SyntheticRustApi implements RustLibApi {
     );
   }
 
+  Future<frb.BridgeSaveState> _workspaceCall(
+    String method,
+    frb.BridgeSafeSaveRequest request,
+    BigInt revision,
+    Map<String, dynamic> args,
+  ) async {
+    Map<String, dynamic>? raw;
+    try {
+      raw = await coreChannel.invokeMapMethod<String, dynamic>(method, {
+        'handle': request.sessionHandle.toInt(),
+        'epoch': request.epoch.toInt(),
+        'revision': revision.toInt(),
+        ...args,
+      });
+    } on PlatformException catch (e) {
+      throw switch (e.code) {
+        'core_4' => frb.BridgeSaveError.staleEpoch,
+        'core_10' => frb.BridgeSaveError.conflict,
+        'storage' || 'core_13' => frb.BridgeSaveError.storageUnavailable,
+        'core_15' => frb.BridgeSaveError.commitUncertain,
+        _ => frb.BridgeSaveError.internal,
+      };
+    }
+    return frb.BridgeSaveState(
+      epoch: request.epoch,
+      revision: revision + BigInt.one,
+      savedRevision: revision,
+      phase: raw?['dirty'] == true
+          ? frb.BridgeSavePhase.dirty
+          : frb.BridgeSavePhase.uncertain,
+    );
+  }
+
+  @override
+  Future<frb.BridgeEntryWorkspaceResult> crateApiCommitEntryWorkspace({
+    required frb.BridgeSafeSaveRequest request,
+    required BigInt expectedRevision,
+    required frb.BridgeEntryWorkspace workspace,
+  }) async {
+    final state = await _workspaceCall(
+      'syntheticCommitEntryWorkspace',
+      request,
+      expectedRevision,
+      {
+        'id': workspace.id,
+        'group': workspace.group,
+        'tags': workspace.tags == null ? null : jsonEncode(workspace.tags),
+        'fields': jsonEncode([
+          for (final f in workspace.fields)
+            {
+              'name': f.name,
+              'value': f.value,
+              'protected': f.protected,
+              if (f.remove) 'remove': true,
+            },
+        ]),
+        'removeAttachments': workspace.removeAttachments,
+        'attachmentTokens': workspace.attachmentTokens,
+      },
+    );
+    return frb.BridgeEntryWorkspaceResult(
+      state: state,
+      entryId: workspace.id ?? 'created-entry',
+    );
+  }
+
+  @override
+  Future<frb.BridgeSaveState> crateApiAddEntryAttachment({
+    required frb.BridgeSafeSaveRequest request,
+    required BigInt expectedRevision,
+    required String id,
+    required String attachmentToken,
+  }) => _workspaceCall(
+    'syntheticAddEntryAttachment',
+    request,
+    expectedRevision,
+    {'id': id, 'token': attachmentToken},
+  );
+  @override
+  Future<void> crateApiDiscardStagedAttachments({
+    required frb.BridgeSafeSaveRequest request,
+    required List<String> tokens,
+  }) async {
+    await coreChannel.invokeMethod<void>('syntheticDiscardStagedAttachments', {
+      'handle': request.sessionHandle.toInt(),
+      'epoch': request.epoch.toInt(),
+      'tokens': tokens,
+    });
+  }
+
   @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError(
     'No synthetic FRB implementation for this query',

@@ -46,3 +46,7 @@ F-03w新增NativeBackupLocationSelection仅保存系统授权选择与缓存的�
 ## 2026-10-31：主密码类型化候选
 
 30ea6d9 将主密码修改及其强制保护点迁至 Rust，删除 CoreBridge 产品 changeCredentials 分支。Flutter 负责双输入确认和已接受 revision 的保存重试；Swift 安全输入与目录授权仍是平台能力，内部四凭据 ABI 仅用于兼容性验证。Native67、Flutter595、独立四旧凭据迁移及 Release29 构建通过；实机新凭据提交未确认，正式仍28，不据此关闭 A-05/F-03。旧结构撤销保存回执的跨流程清理另补回归。
+
+## 2026-10-31：条目工作区候选接线
+
+Rust/平台合同3fd4e23之后，Flutter edit/create/独立add均接真实FRB，Swift产品旧三业务分支与明文暂存表删除；Native仅系统选择/后台借权读取/同步导入Rust。Rust保留token预算/消费/生命周期与原子候选，Flutter仅保留输入草稿及单一accepted revision回执。613 Flutter及最后41定向、Native74、独立六快照、Swift四凭据harness和Release31有限合成GUI保存通过；新建UI/完整故障/主密码实际提交与整体A-05/B-07仍待验。正式安装另记。

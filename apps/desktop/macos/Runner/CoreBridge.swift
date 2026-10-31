@@ -82,8 +82,6 @@ class CoreBridge {
     private var inactiveObserver: NSObjectProtocol?
     private var attachmentRead: NativeFileAccess?
     private var attachmentExportAccess: NativeWriteDirectoryAccess?
-    private struct StagedAttachment { let name: String; let data: Data }
-    private var stagedAttachments: [String: StagedAttachment] = [:]
     private var pending = 0
     private var keyfile: (access: NativeFileAccess, capability: FileCapability)?
     private let clipboard = NativeProtectedClipboard()
@@ -385,8 +383,6 @@ class CoreBridge {
         saveAsLocation?.access.shutdown(); saveAsLocation = nil; savedCopyBookmark = nil
         attachmentRead?.shutdown(); attachmentRead = nil
         attachmentExportAccess?.shutdown(); attachmentExportAccess = nil
-        for (_, staged) in stagedAttachments { var data = staged.data; data.resetBytes(in: 0..<data.count) }
-        stagedAttachments.removeAll()
         creatingRequest?.cancel(); creatingRequest = nil
         creationKeyfile?.access.shutdown(); creationKeyfile = nil
         creationLocation?.access.shutdown(); creationLocation = nil
@@ -418,8 +414,6 @@ class CoreBridge {
         saveAsLocation?.access.shutdown(); saveAsLocation = nil; savedCopyBookmark = nil
         attachmentRead?.shutdown(); attachmentRead = nil
         attachmentExportAccess?.shutdown(); attachmentExportAccess = nil
-        for (_, staged) in stagedAttachments { var data = staged.data; data.resetBytes(in: 0..<data.count) }
-        stagedAttachments.removeAll()
         creatingRequest?.cancel(); creatingRequest = nil
         creationKeyfile?.access.shutdown(); creationKeyfile = nil
         creationLocation?.access.shutdown(); creationLocation = nil
@@ -962,9 +956,12 @@ class CoreBridge {
         var status = KlSessionStatus()
         return kl_session_status(host, handle, &status) == KL_OK && status.unlocked == 1 && status.epoch == epoch
     }
-    private func stageAttachment(_ result: @escaping FlutterResult) {
-        guard stagedAttachments.count < 1024 else {
-            result(failure(FileAccessFailure.resourceLimit)); return
+    private func stageAttachment(_ args: [String: Any], _ result: @escaping FlutterResult) {
+        guard let local, let handle = args["handle"] as? UInt64,
+              let epoch = args["epoch"] as? UInt64,
+              local.acceptsSession(handle: handle, epoch: epoch),
+              attachmentSessionIsCurrent(handle, epoch) else {
+            result(FlutterError(code: "authorization", message: "请先授权编辑此密码库", details: nil)); return
         }
         let started = generation
         let panel = NSOpenPanel()
@@ -973,57 +970,24 @@ class CoreBridge {
         panel.allowsMultipleSelection = false
         panel.message = "选择要随本次编辑保存的文件。大附件会增加密码库体积和保存时间。"
         guard panel.runModal() == .OK, let url = panel.url else { result(nil); return }
-        guard started == generation else { result(nil); return }
-        let reads = NativeFileAccess()
-        defer { reads.shutdown() }
+        guard pending < 4 else { result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil)); return }
         do {
+            guard started == generation, attachmentSessionIsCurrent(handle, epoch), attachmentRead == nil else { throw FileAccessFailure.revoked }
+            let reads = NativeFileAccess()
             let grant = try reads.openBookmark(SecurityScopedBookmarks.bookmarkForReadSelection(url))
-            var data = try reads.read(grant).bytes
-            defer { data.resetBytes(in: 0..<data.count) }
-            guard started == generation else { throw FileAccessFailure.revoked }
-            // Share the platform snapshot envelope across all staged files;
-            // Rust separately admits the resulting model/payload/work charges.
-            let used = stagedAttachments.values.reduce(0) { $0 + $1.data.count }
-            guard used <= NativeFileAccess.maxSnapshotBytes,
-                  data.count <= NativeFileAccess.maxSnapshotBytes - used else { throw FileAccessFailure.resourceLimit }
-            let token = UUID().uuidString
-            stagedAttachments[token] = StagedAttachment(name: url.lastPathComponent, data: data)
-            result(["token": token, "name": url.lastPathComponent, "bytes": data.count])
-        } catch {
-            result(failure(error))
-        }
-    }
-
-    private func addAttachment(_ args: [String: Any], _ result: @escaping FlutterResult) {
-        guard let local, let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
-              local.acceptsSession(handle: handle, epoch: epoch), attachmentSessionIsCurrent(handle, epoch), let id = args["id"] as? String,
-              let revision = args["revision"] as? UInt64, attachmentRead == nil else {
-            result(FlutterError(code: "authorization", message: "请先授权编辑此密码库", details: nil)); return
-        }
-        let started = generation, panel = NSOpenPanel()
-        panel.title = "添加附件"; panel.canChooseDirectories = false; panel.allowsMultipleSelection = false
-        panel.message = "选择要保存在条目中的文件。大附件会增加密码库体积和保存时间。"
-        guard panel.runModal() == .OK, let url = panel.url else { result(nil); return }
-        do {
-            guard started == generation else { throw FileAccessFailure.revoked }
-            let reads = NativeFileAccess(), grant = try reads.openBookmark(SecurityScopedBookmarks.bookmarkForReadSelection(url))
             attachmentRead = reads
             let completion: FlutterResult = { payload in
                 if self.attachmentRead === reads { self.attachmentRead = nil }
-                if let error = payload as? FlutterError, error.code == "core_10" {
-                    result(FlutterError(code: error.code, message: "条目已改变，或已有同名附件。请刷新列表并为新文件换名。", details: nil))
-                } else if let error = payload as? FlutterError, error.code == "core_1" {
-                    result(FlutterError(code: error.code, message: "附件名称无法使用，请缩短名称并避免特殊字符。", details: nil))
-                } else { result(payload) }
+                result(payload)
             }
             work(completion) {
                 defer { reads.shutdown() }
-                var bytes = try reads.read(grant).bytes
-                defer { bytes.resetBytes(in: 0..<bytes.count) }
-                try local.addAttachment(entry: id, name: url.lastPathComponent, data: bytes, revision: revision)
-                return self.editingState(try local.state())
+                var data = try reads.read(grant).bytes
+                defer { data.resetBytes(in: 0..<data.count) }
+                let token = try local.stageAttachment(name: url.lastPathComponent, data: data)
+                return ["token": token, "name": url.lastPathComponent, "bytes": data.count]
             }
-        } catch { attachmentRead?.shutdown(); attachmentRead = nil; result(failure(error)) }
+        } catch { result(failure(error)) }
     }
     private func exportAttachment(_ args: [String: Any], _ result: @escaping FlutterResult) {
         guard let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
@@ -1492,89 +1456,18 @@ class CoreBridge {
             } else {
                 result(FlutterError(code: "invalid", message: "不支持的生成模式", details: nil))
             }
-        case "stageAttachment": stageAttachment(result)
+        case "stageAttachment": stageAttachment(args, result)
         case "discardStagedAttachment":
             guard let token = args["token"] as? String, !token.isEmpty else {
                 result(FlutterError(code: "invalid", message: "附件暂存标识无效", details: nil)); return
             }
-            if let staged = stagedAttachments.removeValue(forKey: token) {
-                var data = staged.data; data.resetBytes(in: 0..<data.count)
-            }
-            result(nil)
+            do { try local?.discardStagedAttachment(token); result(nil) }
+            catch { result(failure(error)) }
         case "discardStagedAttachments":
-            for (_, staged) in stagedAttachments { var data = staged.data; data.resetBytes(in: 0..<data.count) }
-            stagedAttachments.removeAll()
-            result(nil)
-        case "addAttachment": addAttachment(args, result)
+            do { try local?.discardStagedAttachments(); result(nil) }
+            catch { result(failure(error)) }
         case "exportAttachment": exportAttachment(args, result)
         case "authorizeEditing": authorizeEditing(args, result)
-        case "edit":
-            guard let local, let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
-                  local.acceptsSession(handle: handle, epoch: epoch),
-                  let entry = args["id"] as? String, let fields = args["fields"] as? String else { result(FlutterError(code: "authorization", message: "请先授权编辑此密码库", details: nil)); return }
-            guard fields.utf8.count <= 5 * 1024 * 1024 else { result(failure(NativeFieldInputFailure.valueTooLong)); return }
-            let group = args["group"] as? String
-            guard group.map({ !$0.isEmpty && $0.utf8.count <= 256 }) ?? true else {
-                result(FlutterError(code: "invalid", message: "请选择有效的目标分组", details: nil)); return
-            }
-            let tags = args["tags"] as? String
-            guard tags.map({ !$0.isEmpty && $0.utf8.count <= 4096 }) ?? true else {
-                result(FlutterError(code: "invalid", message: "标签内容无效", details: nil)); return
-            }
-            let removals = args["removeAttachments"] as? [String] ?? []
-            guard removals.count <= 1024,
-                  removals.allSatisfy({ !$0.isEmpty && $0.utf8.count <= 255 }) else {
-                result(FlutterError(code: "invalid", message: "附件名称无效", details: nil)); return
-            }
-            if let tokens = args["attachmentTokens"] as? [String] {
-                guard let revision = args["revision"] as? UInt64,
-                      attachmentSessionIsCurrent(handle, epoch), tokens.count <= 8,
-                      Set(tokens).count == tokens.count, tokens.allSatisfy({ stagedAttachments[$0] != nil }) else {
-                    result(FlutterError(code: "authorization", message: "附件选择已失效，请重新打开编辑器", details: nil)); return
-                }
-                let attachments = tokens.compactMap { token in stagedAttachments[token].map { NativeNewAttachment(name: $0.name, data: $0.data) } }
-                work(result, publish: { payload in
-                    for token in tokens { self.stagedAttachments.removeValue(forKey: token) }
-                    return payload
-                }) {
-                    let input = Data(fields.utf8)
-                    try NativeFieldInputLimits.validate(input)
-                    var edit: [String:Any] = ["id":entry, "revision":revision,
-                        "fields":try JSONSerialization.jsonObject(with:input), "remove_attachments":removals]
-                    if let group { edit["group"] = group }
-                    if let tags { edit["tags"] = try JSONSerialization.jsonObject(with:Data(tags.utf8)) }
-                    try local.editEntry(JSONSerialization.data(withJSONObject:edit), attachments:attachments)
-                    return self.editingState(try local.state())
-                }
-                return
-            }
-            work(result) {
-                let input = Data(fields.utf8)
-                try NativeFieldInputLimits.validate(input)
-                try local.edit(entry: entry, group: group,
-                               tags: tags.map { Data($0.utf8) },
-                               removals: removals, fields: input)
-                return self.editingState(try local.state())
-            }
-        case "createEntry":
-            guard let local, let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
-                  local.acceptsSession(handle: handle, epoch: epoch), attachmentSessionIsCurrent(handle, epoch),
-                  let json = args["mutation"] as? String,
-                  let tokens = args["attachmentTokens"] as? [String], tokens.count <= 8,
-                  Set(tokens).count == tokens.count, tokens.allSatisfy({ stagedAttachments[$0] != nil }) else {
-                result(FlutterError(code: "authorization", message: "附件选择已失效，请重新打开编辑器", details: nil)); return
-            }
-            guard json.utf8.count <= 5 * 1024 * 1024 else { result(failure(NativeFieldInputFailure.valueTooLong)); return }
-            let attachments = tokens.compactMap { token in stagedAttachments[token].map { NativeNewAttachment(name: $0.name, data: $0.data) } }
-            work(result, publish: { payload in
-                for token in tokens { self.stagedAttachments.removeValue(forKey: token) }
-                return payload
-            }) {
-                let input = Data(json.utf8)
-                try NativeFieldInputLimits.validateMutation(input)
-                try local.createEntry(input, attachments: attachments)
-                return self.editingState(try local.state())
-            }
         case "saveScopeIdentity":
             guard let local, let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
                   activeSession?.handle == handle, activeSession?.epoch == epoch,

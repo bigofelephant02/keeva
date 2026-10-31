@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/draft_history.dart';
 import 'package:keeplune/application/draft_save.dart';
+import 'package:keeplune/application/accepted_mutation_save.dart';
 import 'package:keeplune/application/draft_submission.dart';
 import 'package:keeplune/entry_templates.dart';
 
@@ -42,91 +43,96 @@ DraftSubmission submission({bool otp = false}) => DraftSubmission(
 );
 
 void main() {
-  test(
-    'revocation during validation prevents mutation and disk save',
-    () async {
-      var current = true;
-      final validation = Completer<bool>();
-      final calls = <String>[];
-      final pending = const DraftSaveCoordinator().run(
-        submission: submission(otp: true),
-        staged: false,
-        isCurrent: () => current,
-        validateTotp: (_) => validation.future,
-        invoke: (method, _) async {
-          calls.add(method);
-          return {'dirty': false};
-        },
-        onStaged: (_) => fail('revoked draft staged'),
-      );
-      current = false;
-      validation.complete(true);
-      expect(await pending, DraftSaveResult.revoked);
-      expect(calls, isEmpty);
-    },
-  );
-
-  test('revocation during mutation prevents staging and disk save', () async {
+  test('revocation during validation prevents acceptance and save', () async {
     var current = true;
-    final mutation = Completer<Map<String, dynamic>?>();
+    final validation = Completer<bool>();
     final calls = <String>[];
     final pending = const DraftSaveCoordinator().run(
-      submission: submission(),
-      staged: false,
+      submission: submission(otp: true),
+      receipt: AcceptedMutationSaveCoordinator(),
       isCurrent: () => current,
-      validateTotp: (_) async => true,
-      invoke: (method, _) {
-        calls.add(method);
-        return mutation.future;
+      validateTotp: (_) => validation.future,
+      accept: (_) async {
+        calls.add('accept');
+        return 2;
       },
-      onStaged: (_) => fail('revoked draft staged'),
+      save: (_) async {
+        calls.add('save');
+      },
+      onAccepted: (_) => fail('revoked'),
     );
     current = false;
-    mutation.complete({'dirty': true});
+    validation.complete(true);
     expect(await pending, DraftSaveResult.revoked);
-    expect(calls, ['edit']);
+    expect(calls, isEmpty);
   });
-
-  test(
-    'failed disk save can retry the staged candidate without another mutation',
-    () async {
-      var staged = false;
-      final calls = <String>[];
-      Future<DraftSaveResult> run(bool diskSucceeds) =>
-          const DraftSaveCoordinator().run(
-            submission: submission(),
-            staged: staged,
-            isCurrent: () => true,
-            validateTotp: (_) async => true,
-            invoke: (method, _) async {
-              calls.add(method);
-              return {'dirty': method != 'save' || !diskSucceeds};
-            },
-            onStaged: (_) => staged = true,
-          );
-      expect(await run(false), DraftSaveResult.saveUnconfirmed);
-      expect(staged, isTrue);
-      expect(await run(true), DraftSaveResult.saved);
-      expect(calls, ['edit', 'save', 'save']);
-    },
-  );
-
-  test('revoked disk completion cannot report a saved draft', () async {
+  test('revocation during acceptance rejects late publication', () async {
     var current = true;
-    final disk = Completer<Map<String, dynamic>?>();
+    final acceptance = Completer<int>();
+    final calls = <int>[];
     final pending = const DraftSaveCoordinator().run(
       submission: submission(),
-      staged: true,
+      receipt: AcceptedMutationSaveCoordinator(),
       isCurrent: () => current,
-      validateTotp: (_) => throw StateError('staged retry must not validate'),
-      invoke: (method, _) {
-        expect(method, 'save');
-        return disk.future;
+      validateTotp: (_) async => true,
+      accept: (_) => acceptance.future,
+      save: (n) async {
+        calls.add(n);
       },
-      onStaged: (_) => fail('staged retry must not edit'),
+      onAccepted: (_) => fail('revoked'),
     );
     current = false;
-    disk.complete({'dirty': false});
+    acceptance.complete(2);
+    expect(await pending, DraftSaveResult.revoked);
+    expect(calls, isEmpty);
+  });
+  test('failed save retries exact accepted revision without revalidation or acceptance', () async {
+    final receipt = AcceptedMutationSaveCoordinator();
+    var accepts = 0;
+    final saves = <int>[];
+    var failSave = true;
+    Future<DraftSaveResult> run() => const DraftSaveCoordinator().run(
+      submission: submission(),
+      receipt: receipt,
+      isCurrent: () => true,
+      validateTotp: (_) async => true,
+      accept: (_) async {
+        accepts++;
+        return 7;
+      },
+      save: (n) async {
+        saves.add(n);
+        if (failSave) throw StateError('disk');
+      },
+      onAccepted: (_) {},
+    );
+    await expectLater(run(), throwsStateError);
+    expect(receipt.pendingRevision, 7);
+    failSave = false;
+    expect(await run(), DraftSaveResult.saved);
+    expect(accepts, 1);
+    expect(saves, [7, 7]);
+  });
+  test('late saved completion cannot report success', () async {
+    var current = true;
+    final disk = Completer<void>();
+    final receipt = AcceptedMutationSaveCoordinator();
+    await receipt.run(
+      isCurrent: () => true,
+      execute: () async => 4,
+      save: (_) async {},
+    );
+    final pending = const DraftSaveCoordinator().run(
+      submission: submission(),
+      receipt: receipt,
+      isCurrent: () => current,
+      validateTotp: (_) => throw StateError('retry'),
+      accept: (_) => throw StateError('retry'),
+      save: (_) => disk.future,
+      onAccepted: (_) => fail('retry'),
+    );
+    current = false;
+    disk.complete();
     expect(await pending, DraftSaveResult.revoked);
   });
 }

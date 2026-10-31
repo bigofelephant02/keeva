@@ -5,6 +5,13 @@
 
 
 
+## 2026-10-31：Flutter typed工作区接线与Release31有限实机通过
+
+- 工作区/新建/独立附件改调用真实typed FRB；打开时固定用户所见Clean revision，新建使用Core返回UUID；接受后清UI token所有权，保存失败仅重试同N，未知接受保留草稿且禁重复变更。删除Swift产品edit/createEntry/addAttachment分支、JSON字段编排及长期明文附件字典；文件读取在后台借Native授权，缓冲defer清零。
+- Flutter完整613项通过，其后文案27及最后跨流程41项/analyze通过；删除最后清理实证[1,2,1]失败，恢复后[1,2,2,3,3]，不把定向结果冒称重跑全套。已知候选save回执丢失仍可只save N，未知候选不可重发。
+- Release31构建/严格签名/部署版本/fixture扫描通过；隔离真实NSOpenPanel授权、编辑标题+一次附件同草稿保存，以及详情独立附件一次保存均成功，各自2份独立完整Canonical/重存/XC附件字节通过，原input不变。空主密码表单typed状态读取与取消后密文不变；没有输入/提交新凭据，不据此认定主密码完整实机验收。
+- 正式仍28；31冷启动、退役隔离应用与正式安装后另记。A-05ab整体验收及A-05/B-07/F-03/全G仍开放，固定 **28/37 完成、9/37 未完成**。证据 evidence/typed-entry-workspace-2026-10-31/。
+
 ## 2026-10-31：typed 条目工作区 Rust/平台合同通过（UI 集成中）
 
 - Rust 接管零化附件暂存及精确注册/session/epoch身份，窄C导入/释放不接业务JSON；全局暂存32MiB与在途工作副本独立32MiB许可，撤销后副本清零才归还。编辑/创建/独立附件走同Core原子候选，消费token后只保存accepted N；纯移动保留结构Undo，混合修改仍一次条目历史。

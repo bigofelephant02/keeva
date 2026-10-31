@@ -18,7 +18,7 @@ class AttachmentsDialog extends StatefulWidget {
 class _AttachmentsDialogState extends State<AttachmentsDialog> {
   List<Map<String, dynamic>> items = [];
   int offset = 0, total = 0, revision = 0, request = 0;
-  bool loading = true, working = false;
+  bool loading = true, working = false, submissionBlocked = false;
   String? error, status, removing;
   @override
   void initState() {
@@ -57,6 +57,7 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
   }
 
   Future<void> perform(String method, [String? name]) async {
+    if (submissionBlocked && method != 'exportAttachment') return;
     final id = request;
     setState(() {
       working = true;
@@ -75,7 +76,21 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
         await load(0);
       }
     } catch (e) {
-      if (current(id)) setState(() => error = message(e));
+      if (current(id))
+        setState(() {
+          if (e is PlatformException &&
+              [
+                'workspace_unconfirmed',
+                'core_14',
+                'core_15',
+              ].contains(e.code)) {
+            submissionBlocked = true;
+            removing = null;
+            error = '无法确认提交结果，请关闭后重新打开密码库核对';
+          } else {
+            error = message(e);
+          }
+        });
     } finally {
       if (mounted) setState(() => working = false);
     }
@@ -130,7 +145,7 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
                               if (widget.editable)
                                 IconButton(
                                   tooltip: '删除附件',
-                                  onPressed: working
+                                  onPressed: working || submissionBlocked
                                       ? null
                                       : () => setState(() {
                                           removing = item['name'] as String;
@@ -151,7 +166,7 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
           if (removing != null)
             Column(
               children: [
-                const Text('删除此附件？历史记录中的附件会保留。应用后仍需保存密码库。'),
+                const Text('删除此附件并保存？历史记录中的附件会保留。'),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
@@ -204,12 +219,14 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
       if (widget.editable)
         TextButton.icon(
           key: const Key('add-attachment'),
-          onPressed: working || loading ? null : () => perform('addAttachment'),
+          onPressed: working || loading || submissionBlocked
+              ? null
+              : () => perform('addAttachment'),
           icon: const Icon(Icons.attach_file),
           label: const Text('添加附件…'),
         ),
       TextButton(
-        onPressed: working ? null : () => load(offset),
+        onPressed: working || submissionBlocked ? null : () => load(offset),
         child: const Text('刷新附件列表'),
       ),
       TextButton(

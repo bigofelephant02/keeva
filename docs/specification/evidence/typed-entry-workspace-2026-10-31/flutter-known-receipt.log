@@ -1,0 +1,48 @@
+Legacy environment variables detected:
+  FVM_HOME → Consider using FVM_CACHE_PATH
+
+Resolving dependencies...
+Downloading packages...
+  material_color_utilities 0.13.0 (0.13.1 available)
+  test_api 0.7.12 (0.7.15 available)
+  vector_math 2.4.3 (2.4.4 available)
+  web 1.1.1 (1.1.2 available)
+Got dependencies!
+4 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+00:00 +0: loading /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart
+00:00 +0: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/draft_attachments_test.dart: metadata projection is immutable and drops content bytes
+00:00 +1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/draft_attachments_test.dart: save failure retains metadata and saved candidates release token ownership
+00:00 +2: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/draft_attachments_test.dart: new instance releases exactly its prior tokens and rejects old results
+00:00 +3: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/draft_save_test.dart: revocation during validation prevents acceptance and save
+00:00 +4: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/draft_save_test.dart: revocation during acceptance rejects late publication
+00:00 +5: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/draft_save_test.dart: failed save retries exact accepted revision without revalidation or acceptance
+00:00 +6: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_bridge_test.dart: edit sends deltas and attachment tokens in one scoped typed operation
+00:00 +7: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_bridge_test.dart: edit sends deltas and attachment tokens in one scoped typed operation
+00:00 +8: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_bridge_test.dart: create sends whole unremoved fields and returns the actual new identity
+00:00 +9: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_bridge_test.dart: rejects unconfirmed epoch without fallback
+00:00 +10: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_bridge_test.dart: rejects unconfirmed revision without fallback
+00:00 +11: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_bridge_test.dart: rejects unconfirmed saved without fallback
+00:00 +12: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_bridge_test.dart: rejects unconfirmed phase without fallback
+00:00 +13: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_bridge_test.dart: edit cannot accept a different entry identity
+00:00 +14: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_bridge_test.dart: transport diagnostics are hidden and mutation is not replayed
+00:00 +15: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_bridge_test.dart: late acceptance is revoked
+00:00 +16: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_bridge_test.dart: standalone attachment acceptance is exact revision and scoped
+00:00 +17: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_bridge_test.dart: typed discard releases only explicit tokens
+00:00 +18: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_bridge_test.dart: retired session never prepares a fresh scope for old tokens
+00:00 +19: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: accepted workspace retries exact revision after a lost committed save acknowledgement
+00:01 +20: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: batch copy confirms persistence before reporting completion
+00:01 +21: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: accepted attachment retries exact revision after a lost committed save acknowledgement
+00:02 +22: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: failed batch save retries only save and preserves frozen selection
+00:02 +23: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: unknown workspace acceptance preserves visible draft and blocks resubmission
+00:02 +24: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: keeping failed batch does not claim saved or repeat copy
+00:02 +25: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: unknown attachment acceptance blocks further mutations until reopening
+00:02 +26: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: preexisting candidate is not silently saved by batch copy
+00:03 +27: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: definite attachment rejection retains token and retries without another picker
+00:03 +28: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: move save failure freezes destination and retries without another move
+00:03 +29: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: attachment import save retry never reopens picker or adds history twice
+00:03 +30: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: attachment picker cancellation never saves
+00:03 +31: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: removal save retry does not remove again or create duplicate history
+00:04 +32: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: lock while failed batch retry is visible closes the retry UI
+00:04 +33: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: lock closes both attachment page and nested save retry
+00:04 +34: All tests passed!

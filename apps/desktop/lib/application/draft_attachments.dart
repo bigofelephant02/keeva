@@ -141,6 +141,20 @@ class DraftAttachmentsController extends Notifier<DraftAttachments> {
     );
   }
 
+  void accepted(int instance) {
+    if (!_current(instance)) return;
+    _ownedTokens.clear();
+    state = DraftAttachments(
+      instance: instance,
+      existing: state.existing,
+      added: [
+        for (final item in state.added)
+          DraftAttachment(name: item.name, bytes: item.bytes),
+      ],
+      removed: state.removed,
+    );
+  }
+
   void saved(int instance) {
     if (!_current(instance)) return;
     _ownedTokens.clear();
