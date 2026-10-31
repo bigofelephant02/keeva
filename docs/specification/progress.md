@@ -5,6 +5,12 @@
 
 
 
+## 2026-10-31：正式应用更新Release35
+
+- 3e187c9候选经合成菜单/快捷键与独立四份完整保真验证后，确认正式34和隔离35均未运行，覆盖~/Applications/Keeplune.app。安装前后main/Framework hash与严格签名通过。
+- 旧正式34、隔离验证35与构建35仅应用包注销移入废纸篓；合成库、密钥及数据容器均保留。未启动正式应用读取真实库，身份见current-application-installation.json及release35-identity.json。
+- 固定 **28/37 完成、9/37 未完成**，完整B-07及V1/发布关卡仍开放。
+
 ## 2026-10-31：B-07q单选编辑与回收站快捷键通过
 
 - 对照PRD§11补Return激活单选编辑、⌘⌫移入回收站；原生编辑菜单新增对应入口，仅发布UI资格bool与selectionRequest戳，执行回到同一ActionRegistry并复查当前session/选中代次。Return限列表/Inspector背景焦点，按钮默认激活与输入快捷键保持；Native主窗口key window、modal/sheet/搜索/安全输入/NSTextView及Dart最终门禁共同防落穿。

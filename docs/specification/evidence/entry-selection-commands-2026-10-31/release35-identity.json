@@ -21,6 +21,7 @@
     "created_utc": "2026-10-31T09:34:47Z"
   },
   "gui_verified": true,
-  "installed": false,
-  "gui_scope": "Synthetic native menu/Return workspace; CmdBackspace trash and CmdZ Undo with strict independent preservation; disabled-bin refusal; input/settings/lock gates"
+  "installed": true,
+  "gui_scope": "Synthetic native menu/Return workspace; CmdBackspace trash and CmdZ Undo with strict independent preservation; disabled-bin refusal; input/settings/lock gates",
+  "app_copies_retired": true
 }
