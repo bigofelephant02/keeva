@@ -3,16 +3,16 @@
   "bundle_identifier": "dev.keeplune.desktop",
   "name": "Keeplune",
   "version": "0.1.0",
-  "build": "32",
-  "main_binary_sha256": "09a82223eb71b6a2d66a7cc4a4eebded2dcfbbfa6df8d9f147e86df95258905a",
-  "app_framework_sha256": "cfeb42e1e8624e09284126d0f372577e0e4f119cab6f7b86d64f708f9f806c87",
+  "build": "33",
+  "main_binary_sha256": "5951ccc6f8a24266686c8de9a0946eb964abe4d9e9f14262d570383f4704e53d",
+  "app_framework_sha256": "b2ac42c850b5aa5a4059d804054496e17e15aacf11d0b876e28e65a433c94451",
   "release_signature_verified": true,
   "old_application_was_not_running": true,
   "previous_app_moved_to_trash": true,
   "validation_and_build_app_copies_retired": true,
   "vaults_keys_and_data_containers_untouched": true,
-  "source_revision_at_install": "ee0158b78d952dc1c6f521b1bf6e7b9927c14abd",
-  "installed_at": "2026-10-31T03:18:45.430928+00:00",
+  "source_revision_at_install": "9d3ade79c33182d8e88bdff8cb1ecd7d6077e91e",
+  "installed_at": "2026-10-31T04:47:23.252201+00:00",
   "v1_release_gate_complete": false,
   "typed_master_password_included": true,
   "master_password_gui_submission_verified": true,
@@ -22,7 +22,7 @@
   "typed_totp_query_and_validation_included": true,
   "clipboard_write_validity_window_included": true,
   "launched_for_real_vault_validation": false,
-  "validation_note": "TOTP: Core118/Native78, strict default/all Clippy, Swift four-credential archive harness and private pasteboard real expiry/refusal; Flutter637 plus final53/analyze. Release32 synthetic GUI current/later/cold code matches independent public RFC reference, bounded countdown, copy feedback and lock withdrawal; no code/URI logged or user clipboard bytes read. Title-only separate copy exercises typed URI validation; full KeePass canonical/resave/XC attachment comparison passed, original readonly cipher unchanged. Earlier Release31 workspace/create and retry acceptance retained. Post-install user-submitted synthetic master-password change also passed full canonical/resave/attachment checks, new-key open/old-key refusal, exact high-risk backup and cold new-key unlock. Complete credential failure/conflict, VoiceOver/F2/P0/security/release gates remain open.",
+  "validation_note": "TOTP: Core118/Native78, strict default/all Clippy, Swift four-credential archive harness and private pasteboard real expiry/refusal; Flutter637 plus final53/analyze. Release32 synthetic GUI current/later/cold code matches independent public RFC reference, bounded countdown, copy feedback and lock withdrawal; no code/URI logged or user clipboard bytes read. Title-only separate copy exercises typed URI validation; full KeePass canonical/resave/XC attachment comparison passed, original readonly cipher unchanged. Earlier Release31 workspace/create and retry acceptance retained. Post-install user-submitted synthetic master-password change also passed full canonical/resave/attachment checks, new-key open/old-key refusal, exact high-risk backup and cold new-key unlock. Complete credential failure/conflict, VoiceOver/F2/P0/security/release gates remain open. Release33: Native82/Flutter665, typed history102/attachments103 GUI pages/detail/workspace append-cancel; original synthetic ciphertext unchanged. No cold/destructive/VoiceOver claim in this read slice. Formal app not launched against real vaults.",
   "master_password_post_install_validation": {
     "build": "32",
     "evidence": "evidence/typed-master-password-2026-10-31/release32-gui-state.json",
@@ -33,5 +33,7 @@
     "cold_unlock_new_key": true,
     "application_binaries_unchanged": true,
     "full_failure_conflict_matrix": "not claimed"
-  }
+  },
+  "typed_history_and_attachment_reads_included": true,
+  "credential_success_inspector_refresh_included": true
 }

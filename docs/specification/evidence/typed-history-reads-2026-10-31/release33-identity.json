@@ -8,7 +8,7 @@
   "signature_verified": true,
   "development_fixture_markers_absent": true,
   "gui_verified": true,
-  "installed": false,
+  "installed": true,
   "archive": {
     "product": "Keeplune",
     "version": "0.1.0",
@@ -22,5 +22,6 @@
     "sandbox": true,
     "created_utc": "2026-10-31T04:31:38Z"
   },
-  "gui_scope": "Read-only synthetic history/attachment pagination, detail and workspace append/cancel; no cold/destructive/VoiceOver claims"
+  "gui_scope": "Read-only synthetic history/attachment pagination, detail and workspace append/cancel; no cold/destructive/VoiceOver claims",
+  "app_copies_retired": true
 }
