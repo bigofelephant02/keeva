@@ -1,0 +1,16 @@
+{
+  "build": "38",
+  "source_revision": "559752b99dd372bdb86e4d3084eb83810b54c060",
+  "synthetic_only": true,
+  "native_tab_then_return_reveals": true,
+  "next_tab_then_return_opens_generator": true,
+  "generator_escape_then_tab_then_return_opens_field_menu": true,
+  "native_backtab_reaches_preceding_field_action": true,
+  "flutter_reverse_traversal": "NOT ACCEPTED: injected Shift-Tab advanced instead; cause not proven",
+  "physical_keyboard_reverse_traversal": "NOT TESTED",
+  "voiceover": "NOT TESTED",
+  "fixture_ciphertext_unchanged": true,
+  "no_new_credentials_entered_or_submitted": true,
+  "helper_normal_quit_and_retired": true,
+  "formal_application_untouched": true
+}

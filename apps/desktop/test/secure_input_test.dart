@@ -455,4 +455,80 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     controller.dispose();
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+  testWidgets(
+    'native traversal and Flutter reverse traversal preserve the input boundary',
+    (tester) async {
+      final host = InputHost()..install();
+      final controller = TextEditingController();
+      final native = FocusNode();
+      final visibility = FocusNode();
+      final generator = FocusNode();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                protectedTextField(
+                  TextField(
+                    controller: controller,
+                    focusNode: native,
+                    obscureText: true,
+                  ),
+                ),
+                TextButton(
+                  focusNode: visibility,
+                  onPressed: () {},
+                  child: const Text('显示密码'),
+                ),
+                TextButton(
+                  focusNode: generator,
+                  onPressed: () {},
+                  child: const Text('生成密码'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final slot = host.slots.single;
+      await host.event(slot, 'focus', true);
+      await tester.pumpAndSettle();
+      expect(native.hasPrimaryFocus, isTrue);
+      await host.event(slot, 'traverse', true);
+      await tester.pumpAndSettle();
+      expect(visibility.hasPrimaryFocus, isTrue);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+      expect(native.hasPrimaryFocus, isTrue);
+      await host.event(slot, 'traverse', true);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(generator.hasPrimaryFocus, isTrue);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+      expect(visibility.hasPrimaryFocus, isTrue);
+      // A revoked native callback must not move focus after lock.
+      await host.event(slot, 'revoked');
+      await tester.pumpAndSettle();
+      generator.requestFocus();
+      await tester.pumpAndSettle();
+      await host.event(slot, 'traverse', false);
+      await tester.pumpAndSettle();
+      expect(generator.hasPrimaryFocus, isTrue);
+      expect(controller.text, isEmpty);
+      await tester.pumpWidget(const SizedBox());
+      controller.dispose();
+      native.dispose();
+      visibility.dispose();
+      generator.dispose();
+      host.uninstall();
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
 }

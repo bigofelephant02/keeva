@@ -1,3 +1,9 @@
+## 2026-10-31：B-06av原生输入焦点边界回归
+
+- 新测试验证Native focus/traverse到显隐、Flutter真实Shift down/Tab/up回原输入、两个按钮反向，以及撤销后迟到traverse不移动新焦点；11项输入测试通过。只改内部测试，不修改产品，也不重新编译或替换正式38。
+- 从已安装38复制隔离bundle，空合成草稿实机Native Tab→显隐→生成→字段菜单可键盘激活；Native直接Backtab到前字段操作亦通过。Flutter按钮间注入ShiftTab反而前进，现有源代码方向和新增Widget验证正常；未判定产品bug，也未添加绕过。物理键盘/真实VoiceOver未证明，B-06仍开放。记录NOT ACCEPTED而非PASS；helper正常退出注销移Trash，原cipher不变，正式应用未动。
+- 固定 **29/37完成、8/37未完成**，本项只增加B-06部分证据，不增加完成总数。证据evidence/native-focus-traversal-2026-10-31/。
+
 ## 2026-10-31：正式应用更新Release38
 
 - 最终候选已验证且源码hash与已提交版本逐项一致；正式37进程已不在运行，覆盖~/Applications/Keeplune.app。主程序/Framework hash、严格签名通过，未启动正式应用访问真实库。
