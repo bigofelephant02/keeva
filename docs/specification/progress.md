@@ -1,3 +1,8 @@
+## 2026-10-31：B-07 Registry共同结果边界
+
+- ActionRegistry统一返回handled/completed/cancelled/disabled/failed；旧void处理仅标记handled，不伪称保存完成。异常只映射固定failure枚举，不包含异常、参数或敏感内容；窗口上下文失效不发布迟到错误。availability与结果sink异常均封闭处理。
+- 新结果测试随最终全套748项通过，analyze无问题；证据evidence/command-availability-2026-10-31/。此提交仅结果合同，父项待合并availability与实机证据，固定28/37完成、9/37未完成。
+
 # Keelune V1 实施记录
 
 基线：`Keelune_V1_SPEC.md`、`AGENT_HANDOFF.md`。以下只记录本轮重新核对的事实；旧版验收记录可作线索，不能自动证明 V1 通过。
