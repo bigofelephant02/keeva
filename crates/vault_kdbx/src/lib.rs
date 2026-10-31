@@ -450,6 +450,14 @@ impl VaultDocument for KdbxDocument {
         structure::page(self, group, offset, limit)
     }
     #[cfg(feature = "local-write")]
+    fn stage_create_entry(
+        &self,
+        mutation: vault_domain::VaultMutation<'_>,
+    ) -> Result<(vault_application::StagedEdit, String), CoreError> {
+        structure::stage_create_entry(self, mutation)
+    }
+
+    #[cfg(feature = "local-write")]
     fn stage_mutation(
         &self,
         mutation: vault_domain::VaultMutation<'_>,

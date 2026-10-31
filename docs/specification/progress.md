@@ -5,6 +5,12 @@
 
 
 
+## 2026-10-31：新建条目权威 UUID 合同通过
+
+- 新增 VaultDocument 的窄 stage_create_entry 与 Core create_entry_recoverable_revision；adapter 在原有同一次创建/预算/编码中捕获新 UUID，仅在同一次持久恢复候选接受后返回。默认 adapter 明确拒绝，不以分页差集或第二次修改猜身份。创建仍是结构撤销 barrier。
+- Core117、KDBX129项通过，新增恢复持久化失败无候选、旧revision拒绝、接受恰+1、锁定撤销及带附件加密重开同UUID/无伪历史；默认与all-features严格Clippy通过。证据 evidence/typed-entry-workspace-2026-10-31/core-kdbx*.log。
+- Native暂存/typed workspace与Flutter提交正在接线，此条仅关闭Core合同小步，不宣称产品迁移/独立互操作/实机完成。正式28、已构建候选30；固定 **28/37 完成、9/37 未完成**。
+
 ## 2026-10-31：Release30 候选构建通过（未安装）
 
 - 529f1ee 源码加 build30 包含主密码 typed 迁移及旧结构撤销回执清理。构建退出0，Rust release归档缓存命中耗时0.23秒；严格签名、Sandbox配置、macOS12部署版本与指定开发fixture标记扫描通过。ZIP hash与manifest一致，仅保留29/30 ZIP，正式28的已安装应用保留。

@@ -374,6 +374,45 @@ impl CoreHost {
             Some(expected_revision),
         )
     }
+    /// The new identity is returned only after the same candidate has passed
+    /// revision/lifecycle admission and durable recovery acceptance.
+    #[cfg(feature = "local-write")]
+    #[allow(clippy::too_many_arguments)]
+    pub fn create_entry_recoverable_revision(
+        &self,
+        token: SessionToken,
+        id: u64,
+        mutation: vault_domain::VaultMutation<'_>,
+        source: RecoveryId,
+        store: &dyn RecoveryStore,
+        expected_revision: u64,
+    ) -> Result<(SavePlan, String), CoreError> {
+        if !matches!(&mutation, vault_domain::VaultMutation::CreateEntry { .. }) {
+            return Err(CoreError::InvalidArgument);
+        }
+        let mut created = None;
+        let plan = self.prepare_using_revision(
+            token,
+            id,
+            true,
+            Some(RecoveryTarget { id: source, store }),
+            Some(expected_revision),
+            |model| {
+                let (staged, identity) = model.stage_create_entry(mutation)?;
+                if identity.is_empty() || identity.len() > 256 {
+                    return Err(CoreError::Internal);
+                }
+                created = Some(identity);
+                Ok(EncodedCandidate {
+                    encrypted: staged.encrypted,
+                    replacement: Some(staged.document),
+                    history: HistoryCandidate::Barrier,
+                })
+            },
+        )?;
+        Ok((plan, created.ok_or(CoreError::Internal)?))
+    }
+
     #[cfg(feature = "local-write")]
     fn mutate_recoverable_expected(
         &self,

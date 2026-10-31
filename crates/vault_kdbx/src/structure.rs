@@ -142,6 +142,33 @@ pub(super) fn stage_model(
     document: &KdbxDocument,
     mutation: vault_domain::VaultMutation<'_>,
 ) -> Result<KdbxDocument, CoreError> {
+    stage_model_capturing_creation(document, mutation, &mut None)
+}
+#[cfg(feature = "local-write")]
+pub(super) fn stage_create_entry(
+    document: &KdbxDocument,
+    mutation: vault_domain::VaultMutation<'_>,
+) -> Result<(vault_application::StagedEdit, String), CoreError> {
+    if !matches!(&mutation, vault_domain::VaultMutation::CreateEntry { .. }) {
+        return Err(CoreError::InvalidArgument);
+    }
+    let mut created = None;
+    let staged = stage_model_capturing_creation(document, mutation, &mut created)?;
+    let encrypted = session_codec::encode(&staged)?;
+    Ok((
+        vault_application::StagedEdit {
+            document: Box::new(staged),
+            encrypted,
+        },
+        created.ok_or(CoreError::Internal)?,
+    ))
+}
+#[cfg(feature = "local-write")]
+fn stage_model_capturing_creation(
+    document: &KdbxDocument,
+    mutation: vault_domain::VaultMutation<'_>,
+    created: &mut Option<String>,
+) -> Result<KdbxDocument, CoreError> {
     use vault_domain::VaultMutation;
     if document.session_key.is_none() {
         return Err(CoreError::UnsupportedFormat);
@@ -778,6 +805,7 @@ pub(super) fn stage_model(
                 .group_mut(target)
                 .ok_or(CoreError::NotFound)?;
             let mut entry = g.add_entry();
+            *created = Some(entry.id().uuid().to_string());
             for change in changes {
                 let protected = change.name == fields::PASSWORD
                     || change.protected.unwrap_or(match change.name.as_str() {
@@ -1004,6 +1032,71 @@ mod tests {
                 .contains_key("CustomSecret")
         );
     }
+    #[test]
+    fn creation_returns_exact_candidate_identity_through_encrypted_reopen() {
+        let document = document();
+        let attachments = [vault_domain::NewAttachment {
+            name: "synthetic.bin",
+            data: &[0, 9, 255],
+        }];
+        let (staged, identity) = stage_create_entry(
+            &document,
+            VaultMutation::CreateEntry {
+                group: None,
+                fields: &[],
+                tags: &[],
+                attachments: &attachments,
+            },
+        )
+        .unwrap();
+        assert!(document.order.is_empty());
+        assert_eq!(staged.document.page(0, 1).unwrap().1[0].id, identity);
+        let reopened = document
+            .session_key
+            .as_ref()
+            .unwrap()
+            .decode(&staged.encrypted)
+            .unwrap();
+        let entry = reopened.selected_entry(&identity).unwrap();
+        assert_eq!(entry.parent().id(), reopened.database.root().id());
+        assert_eq!(
+            entry
+                .history
+                .as_ref()
+                .map(|h| h.get_entries().len())
+                .unwrap_or(0),
+            0
+        );
+        assert_eq!(
+            reopened
+                .attachment_bytes(&identity, "synthetic.bin")
+                .unwrap(),
+            &[0, 9, 255]
+        );
+        assert!(matches!(
+            stage_create_entry(
+                &document,
+                VaultMutation::CreateGroup {
+                    parent: None,
+                    name: "not an entry"
+                }
+            ),
+            Err(CoreError::InvalidArgument)
+        ));
+        let (another, other_id) = stage_create_entry(
+            &document,
+            VaultMutation::CreateEntry {
+                group: None,
+                fields: &[],
+                tags: &[],
+                attachments: &[],
+            },
+        )
+        .unwrap();
+        assert_ne!(identity, other_id);
+        assert_eq!(another.document.page(0, 1).unwrap().1[0].id, other_id);
+    }
+
     #[test]
     fn creation_is_private_protected_by_policy_and_has_no_fake_history() {
         let document = document();

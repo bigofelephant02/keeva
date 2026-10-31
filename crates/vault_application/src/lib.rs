@@ -113,6 +113,16 @@ pub trait VaultDocument: Send {
     ) -> Result<(u64, Vec<EntrySummary>), CoreError> {
         Err(CoreError::UnsupportedFormat)
     }
+    /// Create exactly one entry and return its adapter-assigned identity from
+    /// the same private candidate. No projection diff or second mutation.
+    #[cfg(feature = "local-write")]
+    fn stage_create_entry(
+        &self,
+        _mutation: vault_domain::VaultMutation<'_>,
+    ) -> Result<(StagedEdit, String), CoreError> {
+        Err(CoreError::UnsupportedFormat)
+    }
+
     #[cfg(feature = "local-write")]
     fn stage_mutation(
         &self,

@@ -1474,3 +1474,103 @@ fn normal_save_scope_publication_is_revoked_by_every_binding_lifecycle() {
         assert_eq!(calls.load(Ordering::SeqCst), 1, "{operation}");
     }
 }
+
+#[cfg(feature = "local-write")]
+#[test]
+fn created_identity_is_returned_only_after_durable_revision_acceptance() {
+    struct CreationModel(bool);
+    impl VaultDocument for CreationModel {
+        fn page(&self, _: u64, _: u32) -> Result<(u64, Vec<EntrySummary>), CoreError> {
+            Ok((
+                u64::from(self.0),
+                if self.0 {
+                    vec![EntrySummary {
+                        id: "adapter-created-id".into(),
+                        title: None,
+                        username: None,
+                    }]
+                } else {
+                    vec![]
+                },
+            ))
+        }
+        fn stage_create_entry(
+            &self,
+            _: vault_domain::VaultMutation<'_>,
+        ) -> Result<(crate::StagedEdit, String), CoreError> {
+            Ok((
+                crate::StagedEdit {
+                    document: Box::new(CreationModel(true)),
+                    encrypted: b"created".to_vec(),
+                },
+                "adapter-created-id".into(),
+            ))
+        }
+    }
+    struct CreationCodec;
+    impl VaultCodec for CreationCodec {
+        fn unlock(&self, _: &[u8], _: &str) -> Result<Box<dyn VaultDocument>, CoreError> {
+            Ok(Box::new(CreationModel(false)))
+        }
+    }
+    struct Store(bool);
+    impl RecoveryStore for Store {
+        fn persist(
+            &self,
+            _: RecoveryDraft<'_>,
+            publication: &RecoveryPublication<'_>,
+        ) -> Result<(), StorageError> {
+            if self.0 {
+                return Err(StorageError::Unavailable);
+            }
+            publication
+                .publish(|| ())
+                .map_err(|_| StorageError::Unavailable)
+        }
+    }
+    let host = isolated_host();
+    let token = host.unlock(&CreationCodec, b"old", "synthetic").unwrap();
+    let binding = host
+        .save_attach(
+            token,
+            &EncryptedSnapshot {
+                bytes: b"old".to_vec(),
+                version: StorageVersion(100),
+            },
+        )
+        .unwrap();
+    let source = RecoveryId::new([46; 32]).unwrap();
+    let command = || vault_domain::VaultMutation::CreateEntry {
+        group: None,
+        fields: &[],
+        tags: &[],
+        attachments: &[],
+    };
+    assert!(matches!(
+        host.create_entry_recoverable_revision(token, binding, command(), source, &Store(false), 1),
+        Err(CoreError::Conflict)
+    ));
+    assert!(
+        host.create_entry_recoverable_revision(token, binding, command(), source, &Store(true), 0)
+            .is_err()
+    );
+    assert_eq!(host.page(token, 0, 1).unwrap().revision, 0);
+    assert!(host.page(token, 0, 1).unwrap().entries.is_empty());
+    let (plan, identity) = host
+        .create_entry_recoverable_revision(token, binding, command(), source, &Store(false), 0)
+        .unwrap();
+    assert_eq!(identity, "adapter-created-id");
+    assert_eq!(plan.encrypted(), b"created");
+    let page = host.page(token, 0, 1).unwrap();
+    assert_eq!(page.revision, 1);
+    assert_eq!(page.entries[0].id, identity);
+    assert!(matches!(
+        host.create_entry_recoverable_revision(token, binding, command(), source, &Store(false), 0),
+        Err(CoreError::Conflict)
+    ));
+    host.lock(token.handle).unwrap();
+    assert!(
+        host.create_entry_recoverable_revision(token, binding, command(), source, &Store(false), 1)
+            .is_err()
+    );
+}
