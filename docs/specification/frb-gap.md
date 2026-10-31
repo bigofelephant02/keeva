@@ -37,3 +37,5 @@
 - 2026-10-31 主密码迁移候选30ea6d9：query_save_state/change_master_password 已走 typed FRB，CoreBridge 的 changeCredentials 产品分支删除，Rust 负责强制保护点与原 revision 准入。595 Flutter/67 Native及独立凭据迁移通过，Release29实机提交仍待确认；正式28，完整 A-05/F-03 未关闭。前述主密码旧路径记录是历史状态。
 
 - 2026-10-31 条目工作区迁移候选：commit_entry_workspace/add_entry_attachment/discard_staged_attachments接真实FRB；Rust持有零化暂存，Swift旧edit/createEntry/addAttachment业务路由删除。Native74/Flutter613+后续41定向及Release31有限合成GUI保存通过；普通unlock/create-vault、字段值、另存/恢复/备份等业务MethodChannel仍待清理。完整新建UI与故障矩阵另验，不关闭A-05。
+
+- 2026-10-31 A-05ab关闭：Release31新建安全笔记与附件的真实备份失败保留/仅保存重试、自动选中新UUID、独立完整比较/重存及冷重开补齐；此前“新建UI待验”为历史状态。仅关闭条目工作区迁移，剩余unlock/create-vault/秘密字段读取/另存/恢复/备份等业务接口和全部父级关卡仍缺。

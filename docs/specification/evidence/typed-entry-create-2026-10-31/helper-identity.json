@@ -1,0 +1,11 @@
+{
+  "build": "31",
+  "source_revision": "9bd63188d683d1ae0ce25d163006148198082c80",
+  "formal_main_sha256": "766b8ca9f14ceef4a9ea364fd3482213dc8e14dee5816a88bdf2b9f25b0876b1",
+  "helper_main_sha256": "ac4ad7c1d1af6335e972a9f2d984676b98ed62f38b406b0b5f4098dbd1c49692",
+  "framework_identical": true,
+  "signature_verified": true,
+  "gui_verified": true,
+  "normal_quit_verified": true,
+  "retired": true
+}

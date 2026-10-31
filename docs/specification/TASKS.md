@@ -15,7 +15,7 @@
 | 批次 | 已验证的小任务 | 阶段出口 | 下一项优先任务 |
 | --- | --- | --- | --- |
 | A 核心可靠性 | A-03 互操作矩阵、合成故障、FRB HostState 与默认列表分页切片 | **未通过**：真实 Sandbox/F2 故障恢复及完整类型化 FRB 合同仍缺 | A-04 / A-05 |
-| B macOS 窗口与 Shell | 原生窗口、三布局、紧凑欢迎/解锁、深浅色/全屏 | **未通过**：PRD 逐屏视觉、真实 VoiceOver/焦点链和状态层重构仍缺 | B-06 / B-07 |
+| B macOS 窗口与 Shell | 原生窗口、稳定主窗口尺寸与三布局、居中欢迎/解锁、深浅色/全屏 | **未通过**：PRD 逐屏视觉、真实 VoiceOver/焦点链和状态层重构仍缺 | B-06 / B-07 |
 | C 单条目闭环 | 新建与既有条目字段/附件、模板及草稿；C-07历史恢复/删除/双上限有限闭环已验证 | **本阶段有限闭环通过**；全局P0/Sandbox/发布关卡仍归G | G-01 / G-02 |
 | D 内容组织 | 分组、标签、收藏/最近、多选批量、回收站及持久化结构逆向事务已验证 | **D范围通过**：完整P0与辅助功能仍归G/B | 其余顶层缺口，见当前队列 |
 | E 备份与冲突 | 自动备份、恢复与外部修改冲突均有实现与合成验证 | **未通过发布验收**：真实 Sandbox/故障时序和 GUI 恢复矩阵仍缺 | A-04 / G-01 |
@@ -93,7 +93,7 @@
 - [x] **A-05y** 普通安全保存完整迁至typed FRB/Rust：7处Dart调用、ABI2按需借scope、Rust每日备份/原子expected revision/安全提交、稳定错误和代次撤销；删除Swift产品save及daily编排，无fallback，书签只保留窄系统route。149项Rust、471项Flutter、默认/all-features Clippy及严格Swift/harness通过；Release23真实Sandbox off/on、故障阻断/只save重试、精确快照、独立完整比较/重存/附件与冷重开通过。其余修改/另存/恢复业务接口仍缺，不关闭A-05。见typed-safe-save-contract.md。
 - [x] **A-05z** 通用修改强类型及高风险策略迁至Rust源码切片：组织/回收/元数据/历史/独立附件移除五入口，原子expected revision与本次accepted回包；永久删除/批量破坏/历史限额强制备份，不受daily开关影响。Swift产品mutate及风险分类删除；批量/移动/独立附件一次保存、失败仅save重试。159项Rust、511项Flutter、默认/all-features Clippy、analyze及严格Swift真实harness通过。Release24实际GUI与独立比较另记，不代表完整迁移或发布；见typed-mutations-contract.md。
 - [x] **A-05aa** 新建条目权威UUID合同：adapter在同一次候选创建/预算/编码捕获UUID，Core只在精确revision持久恢复接受成功后返回；不分页推断、不二次提交。9908f0a；Core117/KDBX129及默认/all-features严格Clippy通过。仅Core合同，未宣称产品typed工作区迁移完成。
-- [ ] **A-05ab** 条目工作区完整typed迁移：编辑/新建/独立添加附件均经Rust原子候选，Rust零化暂存token并绑定注册/会话/epoch，Flutter固定接受revision重试保存，Swift只负责文件选择与授权读取。Core合同已通过，Native74及真实FRB生成通过（Drop冲突已修）；独立三场景六快照完整比较、Swift6四凭据平台harness通过。Flutter完整613项+最后跨流程41项及analyze通过；Release31真实合成编辑+附件原子保存与独立添加附件、各2份独立完整比较通过。新建UI/故障矩阵与完整产品实机仍待验证，不把有限成功路径当整体完成。归入既有A-05，不增加顶层37项。
+- [x] **A-05ab** 条目工作区完整typed迁移：编辑/新建/独立添加附件均经Rust原子候选，Rust零化暂存token绑定注册/会话/epoch及独立在途预算，Flutter固定接受revision重试保存，Swift只负责文件选择与授权读取。Native74、Core117/KDBX129、真实FRB、Flutter613+最后41/analyze、Swift6四凭据harness及三场景六份独立完整比较通过。Release31真实合成编辑+附件/独立add各两份完整比较；安全笔记新建+附件在备份故障时不改原库，恢复后只save重试、唯一新UUID/history0、自动选中新条目及冷重开1附件通过，原始/重存两份完整Canonical/XC字节通过。主密码实际提交、全F2/全部算法凭据与完整视觉/VoiceOver归父项和G；见typed-entry-workspace-contract.md、evidence/typed-entry-create-2026-10-31/。
 - [ ] **A-05** 完成规格指定的类型化 FRB 合同：把 HostState 及至少一个会话绑定的真实业务命令改为强类型请求/结果/错误，验证 lock/shutdown 后在途结果撤销；业务状态仍由同一个 Rust HostRegistry 持有。HostState 与全部/搜索/分组/标签等统一列表查询已有类型化 FRB 请求/响应与稳定错误，四查询的 Rust 在途 lock/shutdown 撤销已验证；HostState 异常回退已移除；旧 HostState JSON已删除，普通安全保存已由A-05y迁移；字段值/解锁/修改/历史/附件/另存为/恢复等其余MethodChannel业务接口仍待清理。差距见 [frb-gap.md](frb-gap.md)。
 
 ### B — macOS 原生窗口与 Flutter Shell
