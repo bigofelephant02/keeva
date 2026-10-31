@@ -970,7 +970,10 @@ class CoreBridge {
                     access: workspace.recoveryAccess, capability: workspace.recovery).disposition
             }
         case "reload":
-            guard args["selection"] as? String == selectionID, local == nil, let url = vaultURL, let bookmark = readBookmark else {
+            // Flutter confirms abandoning form intent against typed Rust state.
+            // Reload is a same-selection file capability operation; resetting
+            // the reader never retires any durable recovery record.
+            guard args["selection"] as? String == selectionID, let url = vaultURL, let bookmark = readBookmark else {
                 result(FlutterError(code: "stale", message: "密码库已切换，请重新打开文件", details: nil)); return
             }
             if let writes = writeAccess, let grant = writeCapability {
@@ -991,6 +994,24 @@ class CoreBridge {
                         }
                         return fresh
                     } }
+                }
+            } else if let workspace, let sourceID {
+                // A failed writer bind revokes the temporary live grant, but
+                // the explicitly selected directory bookmark remains valid.
+                // Reacquire only that same authority to read the replacement.
+                work(result, publish: { payload in
+                    guard let fresh = payload as? Data else { throw FileAccessFailure.unavailable }
+                    self.openLocation(url: url, bookmark: fresh, result: result)
+                    return DeferredResult.pending
+                }) {
+                    guard let stored = try workspace.location(sourceID: sourceID)?.location.writeDirectoryBookmark else {
+                        return bookmark
+                    }
+                    let selected = try DirectoryWriteBookmark.restore(stored).currentReadSelection(filename: url.lastPathComponent)
+                    guard selected.url.standardizedFileURL == url.standardizedFileURL else {
+                        throw FileAccessFailure.invalidGrant
+                    }
+                    return selected.bookmark
                 }
             } else {
                 openLocation(url: url, bookmark: bookmark, result: result)

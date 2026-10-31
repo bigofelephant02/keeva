@@ -16,7 +16,28 @@ class VaultSettingsSaveResult {
 
 enum VaultSettingsExit { close, credentials }
 
-enum _LimitMode { unchanged, limited, unlimited }
+enum VaultSettingsLimitMode { unchanged, limited, unlimited }
+
+/// Non-secret form intent only: never retains a revision, accepted mutation,
+/// credentials or a prior history-pruning confirmation.
+class VaultSettingsLimitDraft {
+  const VaultSettingsLimitDraft(this.mode, this.text, this.unit);
+  final VaultSettingsLimitMode mode;
+  final String text;
+  final int unit;
+}
+
+class VaultSettingsDraft {
+  const VaultSettingsDraft({
+    this.name,
+    this.items,
+    this.size,
+    this.recycleEnabled,
+  });
+  final String? name;
+  final VaultSettingsLimitDraft? items, size;
+  final bool? recycleEnabled;
+}
 
 /// Form state only. Rust validates and owns the metadata and saved revision.
 class VaultSettingsDialog extends StatefulWidget {
@@ -29,8 +50,12 @@ class VaultSettingsDialog extends StatefulWidget {
     required this.readOnly,
     required this.unsaved,
     required this.apply,
+    this.initialDraft,
+    this.onDraftCaptured,
   });
   final VaultSettingsSnapshot snapshot;
+  final VaultSettingsDraft? initialDraft;
+  final ValueChanged<VaultSettingsDraft>? onDraftCaptured;
   final TextEditingController name, items, size;
   final bool readOnly, unsaved;
   final Future<VaultSettingsSaveResult> Function(Map<String, dynamic>) apply;
@@ -40,7 +65,7 @@ class VaultSettingsDialog extends StatefulWidget {
 }
 
 class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
-  late _LimitMode itemsMode, sizeMode;
+  late VaultSettingsLimitMode itemsMode, sizeMode;
   bool? recycleEnabled;
   int sizeUnit = 1;
   bool working = false, staged = false, confirmed = false, discarding = false;
@@ -63,23 +88,35 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
       sizeUnit = 1048576;
       widget.size.text = (bytes ~/ BigInt.from(sizeUnit)).toString();
     }
+    final draft = widget.initialDraft;
+    if (draft?.name != null) widget.name.text = draft!.name!;
+    if (draft?.items case final value?) {
+      itemsMode = value.mode;
+      widget.items.text = value.text;
+    }
+    if (draft?.size case final value?) {
+      sizeMode = value.mode;
+      sizeUnit = value.unit;
+      widget.size.text = value.text;
+    }
+    if (draft?.recycleEnabled != null) recycleEnabled = draft!.recycleEnabled;
   }
 
-  _LimitMode mode(BigInt? value) => value == null
-      ? _LimitMode.unchanged
+  VaultSettingsLimitMode mode(BigInt? value) => value == null
+      ? VaultSettingsLimitMode.unchanged
       : value == -BigInt.one
-      ? _LimitMode.unlimited
-      : _LimitMode.limited;
+      ? VaultSettingsLimitMode.unlimited
+      : VaultSettingsLimitMode.limited;
 
   BigInt? limit(
-    _LimitMode mode,
+    VaultSettingsLimitMode mode,
     TextEditingController controller,
     int unit,
     BigInt? original,
   ) => switch (mode) {
-    _LimitMode.unchanged => original,
-    _LimitMode.unlimited => -BigInt.one,
-    _LimitMode.limited =>
+    VaultSettingsLimitMode.unchanged => original,
+    VaultSettingsLimitMode.unlimited => -BigInt.one,
+    VaultSettingsLimitMode.limited =>
       BigInt.tryParse(controller.text.trim()) == null
           ? null
           : BigInt.parse(controller.text.trim()) * BigInt.from(unit),
@@ -94,9 +131,9 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
       widget.name.text != (widget.snapshot.name ?? '') ||
       historyChanged ||
       recycleEnabled != widget.snapshot.recycleBinEnabled ||
-      (itemsMode == _LimitMode.limited &&
+      (itemsMode == VaultSettingsLimitMode.limited &&
           BigInt.tryParse(widget.items.text.trim()) == null) ||
-      (sizeMode == _LimitMode.limited &&
+      (sizeMode == VaultSettingsLimitMode.limited &&
           BigInt.tryParse(widget.size.text.trim()) == null);
 
   void changedInput() => setState(() {
@@ -126,9 +163,9 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
               (name.trim().isEmpty ||
                   utf8.encode(name).length > 4096 ||
                   RegExp(r'[\x00-\x1f\x7f]').hasMatch(name))) ||
-          (itemsMode == _LimitMode.limited &&
+          (itemsMode == VaultSettingsLimitMode.limited &&
               (items == null || items < BigInt.zero || items > maximum)) ||
-          (sizeMode == _LimitMode.limited &&
+          (sizeMode == VaultSettingsLimitMode.limited &&
               (size == null || size < BigInt.zero || size > maximum))) {
         setState(() => error = '请输入有效的库名称和非负整数上限；上限过大时请使用“不限”');
         return;
@@ -151,6 +188,37 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
           'recycle_bin_enabled': recycleEnabled,
       };
     }
+    if (!staged)
+      widget.onDraftCaptured?.call(
+        VaultSettingsDraft(
+          name: widget.name.text != (widget.snapshot.name ?? '')
+              ? widget.name.text
+              : null,
+          items:
+              limit(
+                    itemsMode,
+                    widget.items,
+                    1,
+                    widget.snapshot.historyMaxItems,
+                  ) !=
+                  widget.snapshot.historyMaxItems
+              ? VaultSettingsLimitDraft(itemsMode, widget.items.text, 1)
+              : null,
+          size:
+              limit(
+                    sizeMode,
+                    widget.size,
+                    sizeUnit,
+                    widget.snapshot.historyMaxSize,
+                  ) !=
+                  widget.snapshot.historyMaxSize
+              ? VaultSettingsLimitDraft(sizeMode, widget.size.text, sizeUnit)
+              : null,
+          recycleEnabled: recycleEnabled != widget.snapshot.recycleBinEnabled
+              ? recycleEnabled
+              : null,
+        ),
+      );
     setState(() {
       working = true;
       error = null;
@@ -172,9 +240,9 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
   Widget historyLimit({
     required String label,
     required String keyName,
-    required _LimitMode value,
+    required VaultSettingsLimitMode value,
     required TextEditingController controller,
-    required ValueChanged<_LimitMode> onMode,
+    required ValueChanged<VaultSettingsLimitMode> onMode,
     bool bytes = false,
   }) => Padding(
     padding: const EdgeInsets.only(top: 16),
@@ -188,20 +256,20 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
           runSpacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            DropdownButton<_LimitMode>(
+            DropdownButton<VaultSettingsLimitMode>(
               key: Key('$keyName-mode'),
               value: value,
               items: [
                 const DropdownMenuItem(
-                  value: _LimitMode.unchanged,
+                  value: VaultSettingsLimitMode.unchanged,
                   child: Text('保留库内值'),
                 ),
                 const DropdownMenuItem(
-                  value: _LimitMode.limited,
+                  value: VaultSettingsLimitMode.limited,
                   child: Text('限制为'),
                 ),
                 const DropdownMenuItem(
-                  value: _LimitMode.unlimited,
+                  value: VaultSettingsLimitMode.unlimited,
                   child: Text('不限'),
                 ),
               ],
@@ -212,7 +280,7 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
                     }
                   : null,
             ),
-            if (value == _LimitMode.limited) ...[
+            if (value == VaultSettingsLimitMode.limited) ...[
               SizedBox(
                 width: 150,
                 child: Semantics(

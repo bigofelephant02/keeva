@@ -321,6 +321,8 @@
 
 - [x] **F-03x** 当前库设置四分支有限数据安全验收：Release46真实授权取消、必要备份失败不接受/保表单、接受后保存失败固定N重试、外部有效KDBX原子替换拒覆；4分支8原/独立重存产物完整Canonical、XC重开/3当前附件、0/3历史及5历史附件/保护/图标/删除对象保真，唯一高风险点匹配before，normalizer不变。发现接受前冲突无三选的UX缺口，另修不冒称完整F-03通过；见current-vault-settings-ui.md及evidence/vault-settings-faults-2026-11-01/。
 
+- [x] **F-03y** 设置接受前冲突三选：取消保输入，确认重载处理无记录/旧已保存回执及外替书签，另存后仅确切副本续输入/重读revision/重确认。33定向、791全量Flutter/analyze、Release51签名；49另存3产物完整独立保真、51已授权保存后冲突重载/正常再解锁且external cipher保留。旧恢复传输仍归A-05，VoiceOver等父F-03未通过。见current-vault-settings-ui.md与release51-verification.json。
+
 - [ ] **F-04b** 解决规格 §3.3 与当前禁用决策的差距：设计并验证可选择开启的安全快速解锁，或由产品需求明确批准调整 V1 范围；不得仅凭“设备支持生物识别”就存储主密码或声称已启用。
 
 ### G — V1 发布门槛

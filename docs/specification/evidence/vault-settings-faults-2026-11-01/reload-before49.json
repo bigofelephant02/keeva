@@ -1,0 +1,9 @@
+{
+  "synthetic_only": true,
+  "release48_reload": "failed_stale_file_bookmark_after_revoked_writer_grant",
+  "external_cipher_preserved": true,
+  "fix_candidate": 49,
+  "full_flutter_tests": 790,
+  "flutter_analyze": "passed",
+  "targeted_tests": 32
+}

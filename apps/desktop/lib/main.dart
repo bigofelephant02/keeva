@@ -1422,7 +1422,41 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     detailRevision = null;
   }
 
+  ({String selection, VaultSettingsDraft draft})? pendingVaultSettingsDraft;
+  final settingsDialogRoutes = <Route<dynamic>>{};
+
+  Future<T?> showSettingsSubdialog<T>(WidgetBuilder builder) async {
+    final route = DialogRoute<T>(
+      context: context,
+      barrierDismissible: false,
+      builder: builder,
+    );
+    settingsDialogRoutes.add(route);
+    try {
+      final value = await Navigator.of(context).push(route);
+      await route.completed;
+      return value;
+    } finally {
+      settingsDialogRoutes.remove(route);
+    }
+  }
+
+  void dismissSettingsDialogs() {
+    final routes = settingsDialogRoutes.toList().reversed.toList();
+    settingsDialogRoutes.clear();
+    final editor = editorContext;
+    if (editor != null &&
+        editor.mounted &&
+        routes.contains(ModalRoute.of(editor))) {
+      editorContext = null;
+    }
+    for (final route in routes) {
+      if (route.isActive) route.navigator?.removeRoute(route);
+    }
+  }
+
   void clearView() {
+    pendingVaultSettingsDraft = null;
     mutationBlockedSession = null;
     releaseUndoTextFocus();
     structuralHistory = null;
@@ -2342,6 +2376,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         setState(() {
           busy = false;
         });
+    }
+    final retained = pendingVaultSettingsDraft;
+    if (mounted &&
+        started == operation &&
+        token != null &&
+        retained != null &&
+        retained.selection == sourceSelection &&
+        token?['selection'] == retained.selection) {
+      pendingVaultSettingsDraft = null;
+      await showVaultSettings(initialDraft: retained.draft);
     }
   }
 
@@ -3803,6 +3847,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   void dismissEditor() {
+    dismissSettingsDialogs();
     releaseUndoTextFocus();
     dismissBackupDialogs();
     retireWorkspace();
@@ -3811,7 +3856,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
     editing = false;
     final dialog = editorContext;
-    if (dialog != null && dialog.mounted) Navigator.of(dialog).pop();
+    if (dialog != null &&
+        dialog.mounted &&
+        (ModalRoute.of(dialog)?.isActive ?? false))
+      Navigator.of(dialog).pop();
     editorContext = null;
   }
 
@@ -4832,6 +4880,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     String initialMethod,
     Map<String, dynamic> arguments, {
     bool backup = false,
+    void Function(String selection)? onCopied,
   }) async {
     final started = operation;
     setState(() {
@@ -4861,6 +4910,20 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               ).showSnackBar(const SnackBar(content: Text('备份已保存，当前密码库保持打开。')));
               return;
             }
+            final copiedSelection = result['selection'];
+            if (onCopied != null &&
+                (copiedSelection is! String ||
+                    copiedSelection.isEmpty ||
+                    copiedSelection == arguments['selection'] ||
+                    result['name'] is! String ||
+                    (result['name'] as String).isEmpty ||
+                    (sourceSelection != arguments['selection'] &&
+                        sourceSelection != copiedSelection))) {
+              throw PlatformException(
+                code: 'invalid',
+                message: '无法确认副本位置，请重新打开密码库核对',
+              );
+            }
             setState(() {
               clearView();
               name = result['name'] as String?;
@@ -4868,6 +4931,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               recovery = result['recovery'] as int? ?? 0;
               sourceNotice = result['readOnlyNotice'] as String?;
             });
+            if (onCopied != null &&
+                copiedSelection is String &&
+                sourceSelection == copiedSelection)
+              onCopied(copiedSelection);
             ScaffoldMessenger.of(context)
                 .showSnackBar(const SnackBar(content: Text('副本已保存，请解锁后继续使用。')));
             return;
@@ -4891,32 +4958,28 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           if (e.code == 'save_as_saved') savedCopyAvailable = true;
           message = e.message ?? '无法完成另存，请检查文件权限与可用空间。';
         }
-        final choice = await showDialog<String>(
-          context: context,
-          barrierDismissible: false,
-          builder: (context) {
-            editorContext = context;
-            return AlertDialog(
-              title: Text(backup ? '检查备份结果' : '检查另存结果'),
-              content: Text('$message\n取消不会删除已经保存的文件。'),
-              actions: [
+        final choice = await showSettingsSubdialog<String>((context) {
+          editorContext = context;
+          return AlertDialog(
+            title: Text(backup ? '检查备份结果' : '检查另存结果'),
+            content: Text('$message\n取消不会删除已经保存的文件。'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, 'cancel'),
+                child: Text(backup ? '结束备份' : '取消另存'),
+              ),
+              if (savedCopyAvailable)
                 TextButton(
-                  onPressed: () => Navigator.pop(context, 'cancel'),
-                  child: Text(backup ? '结束备份' : '取消另存'),
+                  onPressed: () => Navigator.pop(context, 'open'),
+                  child: const Text('打开已保存副本'),
                 ),
-                if (savedCopyAvailable)
-                  TextButton(
-                    onPressed: () => Navigator.pop(context, 'open'),
-                    child: const Text('打开已保存副本'),
-                  ),
-                FilledButton(
-                  onPressed: () => Navigator.pop(context, 'check'),
-                  child: const Text('检查保存结果'),
-                ),
-              ],
-            );
-          },
-        );
+              FilledButton(
+                onPressed: () => Navigator.pop(context, 'check'),
+                child: const Text('检查保存结果'),
+              ),
+            ],
+          );
+        });
         editorContext = null;
         if (!mounted || started != operation) return;
         if (choice == 'open') {
@@ -6069,7 +6132,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     if (valid() && conflict) await resolveSaveConflict(started);
   }
 
-  Future<void> showVaultSettings() async {
+  Future<void> showVaultSettings({VaultSettingsDraft? initialDraft}) async {
     if (mutationBlocked) {
       setState(() => error = '无法确认上次修改结果，请关闭后重新打开密码库核对');
       return;
@@ -6082,6 +6145,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     final coordinator = mutationCoordinator(current, started);
     bool staged = false, conflict = false;
     VaultSettingsExit? exit;
+    bool reloadRequested = false;
+    String? reloadRetirementTicket;
+    final originalSelection = sourceSelection;
+    VaultSettingsDraft? capturedDraft = initialDraft;
     TextEditingController? nameController, itemsController, sizeController;
     try {
       await refreshEditingState();
@@ -6097,13 +6164,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         text: snapshot.historyMaxSize?.toString() ?? '',
       );
       structureControllers = [nameController, itemsController, sizeController];
-      final route = DialogRoute<VaultSettingsExit>(
+      late final DialogRoute<VaultSettingsExit> route;
+      route = DialogRoute<VaultSettingsExit>(
         context: context,
         barrierDismissible: false,
         builder: (dialog) {
           editorContext = dialog;
           return VaultSettingsDialog(
             snapshot: snapshot,
+            initialDraft: initialDraft,
+            onDraftCaptured: (value) => capturedDraft = value,
             name: nameController!,
             items: itemsController!,
             size: sizeController!,
@@ -6175,6 +6245,147 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               } on PlatformException catch (e) {
                 if (valid() &&
                     dialog.mounted &&
+                    !staged &&
+                    e.code == 'core_10') {
+                  final choice = await showSettingsSubdialog<String>(
+                    (prompt) => AlertDialog(
+                      key: const Key('settings-preaccept-conflict'),
+                      title: const Text('密码库文件已改变'),
+                      content: const Text(
+                        '这些设置尚未应用。取消会保留表单输入；重新载入会放弃本次输入。另存只复制当前已加载内容，解锁副本后可继续编辑这些设置并明确保存。',
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(prompt, 'cancel'),
+                          child: const Text('取消'),
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.pop(prompt, 'reload'),
+                          child: const Text('重新载入'),
+                        ),
+                        FilledButton(
+                          onPressed: () => Navigator.pop(prompt, 'copy'),
+                          child: const Text('另存副本后继续'),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (!valid() || !dialog.mounted)
+                    return const VaultSettingsSaveResult(
+                      saved: false,
+                      staged: false,
+                    );
+                  if (choice == 'reload') {
+                    final discard = await showSettingsSubdialog<bool>(
+                      (prompt) => AlertDialog(
+                        key: const Key('settings-reload-confirm'),
+                        title: const Text('放弃这些设置输入？'),
+                        content: const Text('尚未应用的设置输入将被丢弃，然后重新载入磁盘上的密码库。'),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(prompt, false),
+                            child: const Text('继续编辑'),
+                          ),
+                          FilledButton(
+                            onPressed: () => Navigator.pop(prompt, true),
+                            child: const Text('放弃并重新载入'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (!valid() || !dialog.mounted)
+                      return const VaultSettingsSaveResult(
+                        saved: false,
+                        staged: false,
+                      );
+                    if (discard == true) {
+                      try {
+                        final state = await state_bridge.readSessionWriteState(
+                          session,
+                          isCurrent: valid,
+                        );
+                        if (!valid() || !dialog.mounted)
+                          return const VaultSettingsSaveResult(
+                            saved: false,
+                            staged: false,
+                          );
+                        if (state.dirty ||
+                            state.revision != BigInt.from(snapshot.revision)) {
+                          return const VaultSettingsSaveResult(
+                            saved: false,
+                            staged: false,
+                            error: '密码库中出现了其他未保存的修改，请先处理这些修改。设置输入已保留。',
+                          );
+                        }
+                        // A prior successful save may still have a receipt.
+                        // Observe its exact fingerprint before the confirmed
+                        // reload; no record is an ordinary clean-reader case.
+                        try {
+                          reloadRetirementTicket = await coreChannel
+                              .invokeMethod<String>('prepareDiscard', {
+                                'selection': originalSelection,
+                              });
+                          if (reloadRetirementTicket == null)
+                            throw PlatformException(code: 'state');
+                        } on PlatformException catch (failure) {
+                          if (failure.code != 'core_11') rethrow;
+                          reloadRetirementTicket = null;
+                        }
+                        if (!valid() || !dialog.mounted)
+                          return const VaultSettingsSaveResult(
+                            saved: false,
+                            staged: false,
+                          );
+                        final rechecked = await state_bridge
+                            .readSessionWriteState(session, isCurrent: valid);
+                        if (!valid() ||
+                            !dialog.mounted ||
+                            rechecked.dirty ||
+                            rechecked.revision != state.revision)
+                          return const VaultSettingsSaveResult(
+                            saved: false,
+                            staged: false,
+                            error: '密码库状态已改变，设置输入已保留。请重试。',
+                          );
+                        reloadRequested = true;
+                        Navigator.pop(dialog, VaultSettingsExit.close);
+                      } on PlatformException {
+                        return const VaultSettingsSaveResult(
+                          saved: false,
+                          staged: false,
+                          error: '无法确认重新载入，请保留输入并重试',
+                        );
+                      }
+                    }
+                  } else if (choice == 'copy' && capturedDraft != null) {
+                    final draft = capturedDraft!;
+                    await runSaveAs(
+                      'saveAs',
+                      {...current!, 'selection': originalSelection},
+                      onCopied: (selection) {
+                        // Only this successful, operation-bound copy may carry the
+                        // non-secret intent to its exact new selection.
+                        if (!mounted ||
+                            started != operation ||
+                            sourceSelection != selection)
+                          return;
+                        pendingVaultSettingsDraft = (
+                          selection: selection,
+                          draft: draft,
+                        );
+                        if (route.isActive) route.navigator?.removeRoute(route);
+                      },
+                    );
+                  }
+                  if (valid() && dialog.mounted) editorContext = dialog;
+                  return const VaultSettingsSaveResult(
+                    saved: false,
+                    staged: false,
+                    error: '设置尚未应用，表单输入已保留',
+                  );
+                }
+                if (valid() &&
+                    dialog.mounted &&
                     staged &&
                     e.code == 'core_10') {
                   conflict = true;
@@ -6196,8 +6407,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           );
         },
       );
-      exit = await Navigator.of(context).push(route);
-      await route.completed;
+      settingsDialogRoutes.add(route);
+      try {
+        exit = await Navigator.of(context).push(route);
+        await route.completed;
+      } finally {
+        settingsDialogRoutes.remove(route);
+      }
       if (valid() && staged) {
         await loadGroups();
         if (valid()) await page(offset);
@@ -6219,6 +6435,43 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         setState(() => editing = false);
       } else {
         editing = false;
+      }
+    }
+    if (mounted &&
+        started == operation &&
+        sourceSelection == originalSelection &&
+        identical(token, current) &&
+        reloadRequested) {
+      try {
+        if (reloadRetirementTicket != null) {
+          final retired = await coreChannel.invokeMethod<bool>('discard', {
+            'selection': originalSelection,
+            'ticket': reloadRetirementTicket,
+          });
+          if (retired != true)
+            throw PlatformException(
+              code: 'state',
+              message: '无法确认恢复记录已归档，请重新打开密码库核对',
+            );
+          if (!mounted ||
+              started != operation ||
+              sourceSelection != originalSelection)
+            return;
+        }
+        final reopened = await coreChannel.invokeMapMethod<String, dynamic>(
+          'reload',
+          {'selection': originalSelection},
+        );
+        if (!mounted || started != operation || reopened == null) return;
+        setState(() {
+          clearView();
+          name = reopened['name'] as String?;
+          sourceSelection = reopened['selection'] as String?;
+          recovery = reopened['recovery'] as int? ?? 0;
+          sourceNotice = reopened['readOnlyNotice'] as String?;
+        });
+      } on PlatformException catch (e) {
+        if (mounted && started == operation) setState(() => failure(e));
       }
     }
     if (valid() && conflict) await resolveSaveConflict(started);

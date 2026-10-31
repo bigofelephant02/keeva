@@ -1,0 +1,10 @@
+{
+  "synthetic_only": true,
+  "release": 49,
+  "reload_confirmed": true,
+  "returned_to_unlock": true,
+  "external_cipher_preserved": true,
+  "reopened_original_name_and_history_limits": true,
+  "old_form_intent_discarded": true,
+  "field_values_verified_by": "nonsecret metadata screenshot; no plaintext projection logged"
+}

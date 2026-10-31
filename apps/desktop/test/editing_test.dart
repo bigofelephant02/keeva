@@ -29,6 +29,7 @@ class SyntheticCore {
   bool failRecoveryAuthentication = false;
   Completer<Object?>? recoveryPreparationCompletion;
   int opens = 0, saves = 0, discards = 0, reloads = 0;
+  int reloadExpectedDiscards = 1;
   bool conflictSave = false, denyDiscardInspection = false, failDiscard = false;
   final List<Map<String, String>> recents = [];
   String? recentID;
@@ -715,7 +716,7 @@ class SyntheticCore {
         dirty = true;
         return {'dirty': true, 'authorized': true};
       case 'reload':
-        expectSync(discards, 1);
+        expectSync(discards, reloadExpectedDiscards);
         reloads++;
         expectedSource = 'reloaded-source';
         await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
