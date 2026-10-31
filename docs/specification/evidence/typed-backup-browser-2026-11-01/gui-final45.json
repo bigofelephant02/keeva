@@ -1,0 +1,12 @@
+{
+  "build": 45,
+  "final_backup_list_visual": "passed",
+  "shows_date_to_minute_type_size_only": true,
+  "long_generated_filename_and_milliseconds_removed": true,
+  "cold_locked_list_visually_contains_two_backups": true,
+  "rust_archive_identical_to_build44_actual_restore": true,
+  "normal_quit_process_absent": true,
+  "cold_locked_cua_ax_content": "not retrieved; screenshot used, VoiceOver unproven",
+  "screenshot": "release45-locked-backup-list.png",
+  "full_v1_gate_complete": false
+}

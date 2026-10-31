@@ -1,0 +1,31 @@
+{
+  "main_abi": 13,
+  "read_scope_abi": 1,
+  "local_abi": 1,
+  "save_scope_abi": 2,
+  "rust_new_fixture_tests_passed": 9,
+  "foundation_stages_passed": 68,
+  "flutter_full_passed": 775,
+  "final_visual_targeted_passed": 23,
+  "flutter_analyze": "passed",
+  "final_build": 45,
+  "actual_restore_build": 44,
+  "final_rust_archive_matches_actual_restore": true,
+  "actual_restore_result": "gui-restored.json",
+  "final_visual_result": "gui-final45.json",
+  "v1_complete": false,
+  "raw_logs_sha256": {
+    "rust-first.log": "ab8c50cef7d3a40309286510ad5d6eebf21def5403c980726cf5907b0858a147",
+    "rust-final.log": "74ebc7863b9fdd8c61eba778cc997c4fc405f6e654a8ac17f827604d39ed6156",
+    "foundation.log": "7840b4ee0dcff19043c899cdb523196b96fff8a3edf1c6ac97296adc1f46dee8",
+    "foundation-fixed.log": "bbdcae1e8f1e329de5d70134b3018c08ec0dee62c0cc16ba4219910dc82ca6d2",
+    "clippy.log": "6f8ef03d557511a2b74b4d0711113c08a26c0b1145a991c4abc1510358e22795",
+    "codegen.log": "eef3c35576858aad5366faffa2162a7a069324b253506d776bfb04933e21dca3",
+    "flutter-first.log": "db76e5e42228b50983f350db00ff1b4c1823ba27288283e51ec66249cfe381e1",
+    "flutter-full.log": "f9b45be0815e30d4ca5aab7e01230d05b79244bdddc4b12d0703dfa97ed8da29",
+    "flutter-visual-final.log": "92ec9d41e60be6c93ad9ee52ff60bef3959be2832a24b0cd33c50ec55fdd706a",
+    "analyze-visual-final.log": "00354311b576625ea3be99840d648f41eb0356fdd521d95973b324ba926210ac",
+    "release44.log": "e13d3dab4751d74d8e0d9e089971df822053ab92a2ee25b10ebdd34ca974573f",
+    "release45.log": "8a2ecd8afe1772966425a902133461e7cfcdb69e7c69ab1829ab9c9ba2edbde0"
+  }
+}

@@ -2,6 +2,11 @@
 use super::*;
 mod attachments;
 mod backup;
+mod backup_read;
+pub(super) use backup_read::{query_backup_list_typed, verify_backup_typed};
+pub(super) fn clear_backup_read_host(owner: Option<u64>) {
+    backup_read::clear(owner);
+}
 #[cfg(feature = "copy-product")]
 mod copy;
 mod creation;
@@ -74,6 +79,7 @@ struct Context {
 }
 static CONTEXTS: Mutex<BTreeMap<u64, Arc<Context>>> = Mutex::new(BTreeMap::new());
 pub(super) fn drain() {
+    backup_read::clear(None);
     creation::drain();
     save_as::drain();
     #[cfg(feature = "copy-product")]
@@ -82,6 +88,7 @@ pub(super) fn drain() {
     platform_save_port::drain(None);
 }
 pub(super) fn remove_host(host: u64) {
+    backup_read::clear(Some(host));
     creation::remove_host(host);
     save_as::remove_host(host);
     #[cfg(feature = "copy-product")]
@@ -1135,6 +1142,16 @@ impl RestoreOperation {
             finished: false,
         })
     }
+    fn new_expected(c: &Context, revision: u64) -> Result<Self, Status> {
+        Ok(Self {
+            host: c.host.clone(),
+            ticket: c
+                .host
+                .backup_restore_ticket_at_revision(c.token, c.binding, revision)
+                .map_err(Status::from)?,
+            finished: false,
+        })
+    }
     fn complete(mut self, result: Result<(), Status>) -> Result<(), Status> {
         let close = result.is_ok() || matches!(result, Err(Status::CommitUncertain));
         let finished = self.host.backup_restore_finish(self.ticket, close);
@@ -1196,21 +1213,36 @@ pub unsafe extern "C" fn kl_local_restore_backup(
     })
 }
 
+struct RestoreBackupSelection<'a> {
+    name: &'a str,
+    password: &'a str,
+    expected: Option<[u8; 32]>,
+}
 unsafe fn restore_backup(
     c: &Context,
     ticket: BackupRestoreTicket,
     vault: KlLocalScope,
     recovery: KlLocalScope,
     workspace: &vault_storage::backup::BackupWorkspace<'_>,
-    name: &str,
-    password: &str,
+    selected: RestoreBackupSelection<'_>,
 ) -> Result<(), Status> {
+    let RestoreBackupSelection {
+        name,
+        password,
+        expected,
+    } = selected;
     let backup = workspace.read_snapshot(name).map_err(backup_status)?;
-    let verifier = CoreHost::default();
-    let verification = verifier.unlock(&KdbxCodec, &backup, password);
-    if let Ok(token) = &verification {
-        let _ = verifier.lock(token.handle);
+    if expected.is_some_and(|hash| vault_storage::backup::ciphertext_fingerprint(&backup) != hash) {
+        return Err(Status::Conflict);
     }
+    let verification = c.host.verify_backup_snapshot(
+        &KdbxCodec,
+        &backup,
+        UnlockCredentials {
+            password: Some(password),
+            keyfile: None,
+        },
+    );
     // A KDF result (including an authentication error) must not outlive the
     // source/session/authority snapshot that requested it.
     c.host

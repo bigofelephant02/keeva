@@ -10,6 +10,66 @@ import 'package:keeplune/src/rust/frb_generated.dart';
 class SyntheticRustApi implements RustLibApi {
   final safeSaveExpectedRevisions = <BigInt>[];
   @override
+  Future<frb.BridgeBackupList> crateApiQueryBackupList({
+    required frb.BridgeBackupReadRequest request,
+    required BigInt offset,
+    required int limit,
+  }) async {
+    final raw = await coreChannel.invokeMethod<String>('syntheticBackupList', {
+      'registration': request.registration.toInt(),
+      'offset': offset.toInt(),
+      'limit': limit,
+    });
+    final all = (jsonDecode(raw!) as List).cast<Map<String, dynamic>>();
+    return frb.BridgeBackupList(
+      registration: request.registration,
+      sourceEpoch: request.sourceEpoch,
+      total: BigInt.from(all.length),
+      offset: offset,
+      items: [
+        for (
+          var i = offset.toInt();
+          i < all.length && i < offset.toInt() + limit;
+          i++
+        )
+          frb.BridgeBackupItem(
+            name: all[i]['name'] as String,
+            bytes: BigInt.from(all[i]['bytes'] as int),
+            unixSeconds: BigInt.from(all[i]['unixSeconds'] as int),
+            kind: all[i]['kind'] == 'highRisk'
+                ? frb.BridgeBackupKind.highRisk
+                : frb.BridgeBackupKind.automatic,
+            entryToken: BigInt.from(i + 1),
+          ),
+      ],
+    );
+  }
+
+  @override
+  Future<frb.BridgeBackupVerification> crateApiVerifyBackup({
+    required frb.BridgeBackupReadRequest request,
+    required BigInt entryToken,
+    required String password,
+  }) async {
+    final raw = await coreChannel.invokeMethod<String>(
+      'syntheticBackupVerify',
+      {
+        'registration': request.registration.toInt(),
+        'entryToken': entryToken.toInt(),
+        'password': password,
+      },
+    );
+    final value = jsonDecode(raw!) as Map;
+    return frb.BridgeBackupVerification(
+      registration: request.registration,
+      sourceEpoch: request.sourceEpoch,
+      name: value['name'] as String?,
+      total: BigInt.from(value['total'] as int),
+      verifiedToken: BigInt.from(13),
+    );
+  }
+
+  @override
   Future<frb.BridgeHostState> crateApiHostStateTyped({
     required BigInt hostHandle,
   }) async {

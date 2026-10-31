@@ -59,3 +59,5 @@
 - 2026-11-01 A-05aj/ak：query_session_write_state原子读取dirty/recovery/permission reasons，删除旧页面writeStatus/editingState路由；收藏/最近规则移Flutter，Swift只保精确session/source绑定raw UserDefaults CAS，旧五业务case删除，实际跨库队列风险消除。Foundation68、Flutter769+最终13/analyze及隔离42持久化/lock/cipher不变通过；窗口标记/手动备份hasDirtyEdits等其余编排仍开放。详见两个合同文档。
 
 - 2026-11-01 A-05al：Swift hasDirtyEdits和备份两处dirty规则删除；Rust main ABI12新增专用manual backup prepare并在发布/完成重复校验Clean，Flutter冻结typed所见revision。窗口仅UI位。Foundation68/Flutter770/analyze与隔离43备份/独立XC重开/原cipher不变通过，其他工作流编排仍开放。
+
+- 2026-11-01 A-05am：query_backup_list/verify_backup走独立只读source-bound scope+typed DTO，不要求writer。删Swift两个JSON业务路由/helper与namespace派生；恢复使用已校验SHA/目录身份/revision票据C入口，薄C传输及Native重开仍未全迁FRB，其他库生命周期/草稿/文件切换债务保留。Foundation68、775+最后23/analyze、隔离44真实编辑→自动备份→校验→恢复/独立XC及45最终视觉通过，main ABI13。

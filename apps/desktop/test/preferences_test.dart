@@ -56,11 +56,21 @@ class PreferencesBackend {
         return vaultName == null
             ? null
             : {'name': vaultName, 'selection': vaultCore.expectedSource};
-      case 'backupVerify':
+      case 'backupReadScopeIdentity':
+        return {'host': 2, 'source': 1, 'sourceEpoch': 1, 'registration': 9};
+      case 'closeBackupReadScope':
+        return true;
+      case 'syntheticBackupVerify':
         if (pendingVerification != null) return pendingVerification!.future;
         return jsonEncode({'name': 'Synthetic backup', 'total': 2});
       case 'backupRestore':
         restoreCalls++;
+        final args = call.arguments as Map;
+        expect(args['selection'], vaultCore.expectedSource);
+        expect(args['registration'], 9);
+        expect(args['verifiedToken'], 13);
+        expect(args['revision'], vaultCore.historyRevision);
+        expect(args.containsKey('name'), false);
         if (restoreUncertain) {
           resetAfterUncertain = true;
           vaultCore.snapshotUnlocked = false;
@@ -75,7 +85,7 @@ class PreferencesBackend {
           'selection': 'restored-source',
           'recovery': 0,
         };
-      case 'backupList':
+      case 'syntheticBackupList':
         backupReads++;
         return jsonEncode([
           {
@@ -393,6 +403,8 @@ void main() {
     expect(find.textContaining('高风险操作前'), findsOneWidget);
     expect(find.textContaining('每日自动'), findsOneWidget);
     expect(find.textContaining('2.0 KB'), findsOneWidget);
+    expect(find.textContaining('keeplune-backup-'), findsNothing);
+    expect(find.textContaining('.000'), findsNothing);
     await tester.tap(find.text('关闭'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('backup-list-dialog')), findsNothing);

@@ -4,7 +4,6 @@ import KeepluneNative
 
 // Platform transport only. Rust owns source, sessions, epochs and lifecycle state.
 // Main thread owns the channel/capability mapping; crypto and file IO run off it.
-private enum BackupFailure: Error { case failed }
 
 class CoreBridge {
     private let host: UInt64
@@ -17,6 +16,7 @@ class CoreBridge {
     private var workspace: NativeRecoveryWorkspace?
     private var detachedRecoveryName: String?
     private var recoveryListing: [Data: String] = [:]
+    private var backupReadScope: NativeBackupReadScopeRegistration?
     private var sourceID: Data?
     private var selectionID: String?
     private var vaultURL: URL?
@@ -123,6 +123,7 @@ class CoreBridge {
         if let terminationObserver { NotificationCenter.default.removeObserver(terminationObserver) }
         if let inactiveObserver { NSWorkspace.shared.notificationCenter.removeObserver(inactiveObserver) }
         clearClipboard()
+        backupReadScope?.close()
         attachmentRead?.shutdown(); attachmentExportAccess?.shutdown()
         pendingRecoveryCopy?.cancel()
         savingAs?.cancel(); saveAsLocation?.access.shutdown()
@@ -185,68 +186,9 @@ class CoreBridge {
         return bookmark
     }
 
-    private func backupVaultID() -> String? {
-        guard let sourceID, sourceID.count >= 8 else { return nil }
-        return sourceID.prefix(8).map { String(format: "%02x", $0) }.joined()
-    }
-
-    private func backupVerifyJSON(name: String, password: String) throws -> String {
-        guard let vault = backupVaultID() else { throw BackupFailure.failed }
-        let vaultBytes = Array(vault.utf8)
-        let nameBytes = Array(name.utf8)
-        var passwordData = Data(password.utf8)
-        defer { passwordData.resetBytes(in: 0..<passwordData.count) }
-        let outcome: Result<String, Error> = try NativeBackupDirectory.withSelectedDirectory { access, capability in
-            try access.withDirectory(capability) { lease in
-                try withLocalDirectoryScope(lease) { scope in
-                    Result {
-                        try self.json(capacity: 2048) { out, capacity, length in
-                            vaultBytes.withUnsafeBufferPointer { identity in
-                                nameBytes.withUnsafeBufferPointer { entry in
-                                    passwordData.withUnsafeBytes { secret in
-                                        kl_backup_scope_verify(scope, identity.baseAddress, identity.count,
-                                            UInt32(preferences.backupLimit), entry.baseAddress, entry.count,
-                                            secret.bindMemory(to: UInt8.self).baseAddress,
-                                            secret.count, out, capacity, length)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        // Keep Rust business errors out of the directory coordinator's error
-        // conversion; platform grant failures still throw while scopes unwind.
-        return try outcome.get()
-    }
-
-    private func backupListJSON() throws -> String {
-        guard let vault = backupVaultID() else { return "[]" }
-        let vaultBytes = Array(vault.utf8)
-        let outcome: Result<String, Error> = try NativeBackupDirectory.withSelectedDirectory { access, capability in
-            try access.withDirectory(capability) { lease in
-                try withLocalDirectoryScope(lease) { scope in
-                    Result {
-                        try self.json(capacity: 64 * 1024) { out, capacity, length in
-                            vaultBytes.withUnsafeBufferPointer { identity in
-                                kl_backup_scope_list(scope, identity.baseAddress, identity.count,
-                                    UInt32(preferences.backupLimit), out, capacity, length)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        return try outcome.get()
-    }
-
     private func systemLock() { sessionLock(); channel?.invokeMethod("locked", arguments: nil) }
 
     private func failure(_ error: Error) -> FlutterError {
-        if error is BackupFailure {
-            return FlutterError(code: "backup", message: "无法创建安全备份，操作已取消。请检查备份位置的权限和磁盘空间后重试", details: nil)
-        }
         if let error = error as? NativeFieldInputFailure {
             let message: String
             switch error {
@@ -275,7 +217,8 @@ class CoreBridge {
                 7: "暂不支持此数据库格式", 9: "数据库超过当前资源限制", 10: "文件状态已改变，请重新打开",
                 11: "未找到数据库", 12: "密钥文件无效",
                 13: "无法写入文件，请检查存储空间与权限", 14: "发现未完成的文件操作，请重新打开并恢复",
-                15: "文件可能已更新，请重新授权并检查保存结果"]
+                15: "文件可能已更新，请重新授权并检查保存结果",
+                16: "无法创建安全备份，操作未继续。请检查备份位置与磁盘空间后重试"]
             return FlutterError(code: "core_\(e.status)", message: messages[e.status] ?? "无法完成操作", details: nil)
         }
         if let e = error as? FileAccessFailure {
@@ -295,6 +238,7 @@ class CoreBridge {
     }
 
     private func reset() {
+        backupReadScope?.close(); backupReadScope = nil
         generation += 1
         clipboardContext = UUID().uuidString
         revokeInputs()
@@ -324,6 +268,7 @@ class CoreBridge {
     // and write authorization available for a same-file
     // unlock. Closing the library uses reset() instead.
     private func sessionLock() {
+        backupReadScope?.close(); backupReadScope = nil
         generation += 1
         clipboardContext = UUID().uuidString
         revokeInputs()
@@ -933,7 +878,7 @@ class CoreBridge {
     }
 
     private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
-        guard host != 0, kl_abi_version() == 12 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
+        guard host != 0, kl_abi_version() == 13 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
         let args = call.arguments as? [String: Any] ?? [:]
         switch call.method {
         case "systemAccent":
@@ -1088,20 +1033,34 @@ class CoreBridge {
             } catch NativeEntryMetadataFailure.conflict {
                 result(FlutterError(code: "metadata_conflict", message: "本地偏好已改变，请重试", details: nil))
             } catch { result(FlutterError(code: "metadata_unavailable", message: "无法更新本地条目偏好，请重试", details: nil)) }
-        case "backupList":
-            work(result) { try self.backupListJSON() }
-        case "backupVerify":
-            guard let name = args["name"] as? String, !name.isEmpty,
-                  let password = args["password"] as? String else {
-                result(FlutterError(code: "invalid", message: "请输入备份密码", details: nil)); return
+        case "backupReadScopeIdentity":
+            guard args["selection"] as? String == selectionID,
+                  args["handle"] as? UInt64 == activeSession?.handle,
+                  args["epoch"] as? UInt64 == activeSession?.epoch else {
+                result(FlutterError(code: "stale", message: "密码库已改变，请重新浏览备份", details: nil)); return
             }
-            work(result) { try self.backupVerifyJSON(name: name, password: password) }
+            backupReadScope?.close(); backupReadScope = nil
+            guard let binding, let sourceID else { result(nil); return }
+            do {
+                let registration = try NativeBackupReadScopeRegistration(host: host, source: binding.source,
+                    session: activeSession, sourceID: sourceID)
+                backupReadScope = registration
+                result(registration.transport)
+            } catch { result(failure(error)) }
+        case "closeBackupReadScope":
+            guard let value = args["registration"] as? UInt64,
+                  backupReadScope?.registration == value else { result(false); return }
+            backupReadScope?.close(); backupReadScope = nil; result(true)
         case "backupRestore":
-            guard let local, self.sourceID != nil, let vault = backupVaultID(),
-                  let name = args["name"] as? String, !name.isEmpty,
+            guard let local, let readScope = backupReadScope,
+                  args["selection"] as? String == selectionID,
+                  args["handle"] as? UInt64 == activeSession?.handle,
+                  args["epoch"] as? UInt64 == activeSession?.epoch,
+                  args["registration"] as? UInt64 == readScope.registration,
+                  let verifiedToken = args["verifiedToken"] as? UInt64,
+                  let revision = args["revision"] as? UInt64,
                   let password = args["password"] as? String else {
-                let message = self.sourceID == nil ? "密码库已关闭，请重新解锁" : "请输入备份密码"
-                result(FlutterError(code: "invalid", message: message, details: nil)); return
+                result(FlutterError(code: "stale", message: "备份选择已改变，请重新浏览并校验备份", details: nil)); return
             }
             guard let url = vaultURL else {
                 result(FlutterError(code: "backup", message: "无法访问备份目录", details: nil)); return
@@ -1133,19 +1092,9 @@ class CoreBridge {
                 // Data in the outer handler would erase it before this runs.
                 var secret = Data(password.utf8)
                 defer { secret.resetBytes(in: 0..<secret.count) }
-                var restored = false
-                do {
-                    try NativeBackupDirectory.withSelectedDirectory { backupAccess, backup in
-                        try local.restoreBackup(backupAccess: backupAccess, backup: backup,
-                            vaultID: vault, limit: limit, name: name, password: secret)
-                        restored = true
-                    }
-                } catch {
-                    // Retain the completed-write witness if an outer platform
-                    // capability fails after the three-scope restore succeeds.
-                    if restored { throw NativeCoreFailure(status: UInt32(KL_COMMIT_UNCERTAIN)) }
-                    throw error
-                }
+                try local.restoreVerifiedBackup(registration: readScope.registration,
+                    verifiedToken: verifiedToken, revision: revision,
+                    locationGeneration: readScope.locationGeneration, limit: limit, password: secret)
                 return true
             }
         case "recentVaults":

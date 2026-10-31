@@ -19,3 +19,7 @@ CoreBridge1398行；页面writeStatus/editingState路由和phase helper、五个
 ## 候选43手动备份策略与窗口标记
 
 删除CoreBridge.hasDirtyEdits和两处手动备份业务判断；Rust专用备份用途在prepare/发布/finish及重复完成检查Clean，Flutter冻结所见revision，Swift不在系统选址后升级版本。窗口只接收精确source/session绑定UI展示位并在清理时撤销，Flutter表单修改也能标记。平台文件选址/授权与copy transport仍保留；普通SaveAs/切换、打开/创建/恢复及备份管理剩余编排仍待迁移，不称六组全部完成。Foundation68、Flutter770/analyze、Release43合成备份/独立XC重开/lock/原cipher不变通过；窗口标记实机与VoiceOver未额外确认。
+
+## 候选45备份浏览与所见恢复保护
+
+backupListJSON/backupVerifyJSON/backupVaultID/BackupFailure及两个旧业务case实删，Flutter删旧JSON列表/校验解析；Rust独立只读scope、命名空间/目录身份、分页SHA票据与瞬时认证接管浏览/校验。恢复产品不再收任意name/vaultID，所见verified票据+确认revision经Rust三scope核验。Swift仅代次固定目录provider、薄C借权与重开/书签适配；恢复尚有C传输/重开编排债务，其余打开/创建/草稿/另存继续开放。Foundation68/775+最终23/analyze、隔离44完整真实备份恢复与独立XC，最终45同Rust归档与列表视觉通过；AX/VO不冒称通过。见typed-backup-browser-contract.md。

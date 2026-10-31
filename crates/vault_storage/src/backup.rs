@@ -21,6 +21,12 @@ use crate::fd_directory::{
 };
 use rustix::fs::{self as fd_fs, AtFlags, FileType, Mode, OFlags};
 
+/// Ciphertext identity only; never hashes or returns plaintext credentials.
+pub fn ciphertext_fingerprint(bytes: &[u8]) -> [u8; 32] {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(bytes).into()
+}
+
 const MAX_BACKUP_BYTES: usize = 32 * 1024 * 1024;
 const LEGACY_INDEX_NAME: &str = "index.json";
 const MAX_WORKSPACE_LOCKS: usize = 256;
@@ -125,6 +131,23 @@ impl<'a> BackupWorkspace<'a> {
         vault_id: &str,
         limit: usize,
     ) -> Result<Self, BackupError> {
+        Self::bind_mode(descriptor, fence, vault_id, limit, true)
+    }
+    /// Browsing/verification must never create an index or rotate snapshots.
+    pub fn bind_read_only(
+        descriptor: BorrowedFd<'a>,
+        fence: &'a dyn NamespaceFence,
+        vault_id: &str,
+    ) -> Result<Self, BackupError> {
+        Self::bind_mode(descriptor, fence, vault_id, 100, false)
+    }
+    fn bind_mode(
+        descriptor: BorrowedFd<'a>,
+        fence: &'a dyn NamespaceFence,
+        vault_id: &str,
+        limit: usize,
+        initialize: bool,
+    ) -> Result<Self, BackupError> {
         let index = BackupIndex::new(vault_id, limit).map_err(|_| BackupError::Invalid)?;
         fence.check().map_err(|error| {
             fence.observe_io_error(&error);
@@ -143,7 +166,9 @@ impl<'a> BackupWorkspace<'a> {
             limit,
             operation_lock,
         };
-        workspace.initialize()?;
+        if initialize {
+            workspace.initialize()?;
+        }
         Ok(workspace)
     }
     fn initialize(&self) -> Result<(), BackupError> {

@@ -79,7 +79,7 @@ platform/
 
 `Keelune_V1_SPEC.md` 第 15 节中所有 **P0** 测试通过，KDBX 往返测试与保存故障注入有可复现报告，macOS 原生窗口和完整流程能在实机稳定运行；其余风险已在 Release Notes 中披露。否则只称为阶段性实现或技术预览。
 
-## 当前交接快照（2026-10-29）
+## 当前交接快照（2026-11-01）
 
 ### 已验证完成
 
@@ -96,10 +96,10 @@ platform/
 ### 仍未完成
 
 - **A-04已于2026-10-31通过有限关卡**：四模式×8阶段32例、当前ABI10资格、独立保真/未知拒写、ENOSPC/外改/备份失败及pre/post主GUI组合，见A04-write-recovery-acceptance.md。不要重复旧泛化缺口或新增算法×阶段×GUI笛卡尔积；完整G关仍开放。
-- **A-05**：单静态库 FRB 已使用显式 host 的类型化 HostState 和统一列表查询；旧 JSON/任意 host API 已删除，FRB 协议为 2。分组树分页也已迁移；详情/字段、会话命令与写入迁移仍缺（见 `frb-gap.md`）；
+- **A-05**：单静态库FRB已接HostState、列表/分组、详情/字段、历史/附件/TOTP/生成器、修改/普通保存/主密码及条目工作区等合同；旧详情/字段待迁说法已过期。main ABI13，备份浏览/校验typed、所见文件/目录/revision恢复保护见typed-backup-browser-contract.md。打开/解锁/创建、草稿/另存/文件切换及恢复C传输与重开编排仍待收敛；Swift平台能力保留。具体以frb-gap.md与最新进度为准，父项未关闭；
 - **B-06**：PRD逐屏视觉与旧入口清理、真实VoiceOver/完整焦点链仍缺；B-07于2026-10-31完成Riverpod/ActionRegistry有限闭环，见command-registry-acceptance.md；
 - **D-06** 已补齐：收藏/最近使用逐页读取全库摘要；真实 GUI/Sandbox 验收仍归 G 阶段；
-- **F-03/F-04b**：设置辅助功能实测，以及规格 §3.3 的可选择快速解锁与当前禁用决策之间的差距；
+- **F-03/F-04b**：设置功能入口已实现，仍缺当前库设置/主密码有限GUI故障闭环、持久化联合复核及真实辅助功能；快速解锁仍有规格§3.3可选择实现与当前禁用决策的差距。不要把旧“设置未实现”重新列为开发任务；
 - **G-01/G-02**：全部 P0、人工 GUI、真实 Sandbox、完整安全/性能审计、Developer ID 签名/公证与正式安装。
 
 需要人工/系统授权的步骤见 `blocked-acceptance.md`。
@@ -110,7 +110,7 @@ platform/
 python3 scripts/verify_release.py --full
 ```
 
-历史完整运行结果：通过（fmt、workspace tests、Flutter analyze/test、12 张证据、clippy all-features、Foundation）；随后源码已有新的 FRB/HostRegistry 提交，不能把该历史结果当作当前 HEAD 的全量验收。最近 HostState 切片记录为 204 项 Flutter 测试与 Release 构建通过。
+历史完整运行结果：通过（fmt、workspace tests、Flutter analyze/test、12 张证据、clippy all-features、Foundation）；随后源码已有新的 FRB/HostRegistry 提交，不能把该历史结果当作当前 HEAD 的全量验收。最新备份切片为全量775项Flutter、最后23项视觉定向/analyze和Foundation68通过；真实恢复及最终列表视觉见typed-backup-browser-contract.md。上述仍不是完整V1验收。
 
 ### 环境注意
 

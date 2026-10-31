@@ -283,8 +283,11 @@ pub unsafe extern "C" fn kl_local_restore_backup_recovery(
                         vault,
                         recovery,
                         &workspace,
-                        name,
-                        password,
+                        RestoreBackupSelection {
+                            name,
+                            password,
+                            expected: None,
+                        },
                     )
                 }
             })()

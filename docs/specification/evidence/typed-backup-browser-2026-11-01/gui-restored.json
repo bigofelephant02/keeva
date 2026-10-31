@@ -1,0 +1,18 @@
+{
+  "synthetic_only": true,
+  "actual_typed_backup_list": true,
+  "actual_typed_verification_summary": true,
+  "actual_verified_ticket_restore": true,
+  "source_restored_exact_observed_backup_bytes": true,
+  "mandatory_pre_restore_backup_matches_edited_ciphertext": true,
+  "automatic_backup_count": 2,
+  "independent_keepassxc_reopen": true,
+  "application_locked_after_restore": true,
+  "immutable_source_unchanged": true,
+  "locked_selected_source_browsing_passed": true,
+  "locked_verification_passed": true,
+  "locked_restore_requires_fresh_unlocked_verification": true,
+  "normal_quit_process_absent": true,
+  "validated_build": 44,
+  "validated_rust_archive_sha256": "85318d53b1a128c2a04bbdcc12b7cdff5a2945f5169b49304b7611829afcf6f5"
+}

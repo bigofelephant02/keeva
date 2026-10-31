@@ -243,6 +243,88 @@ pub fn generate_passphrase(
 ) -> Result<BridgeGeneratedPassword, BridgeReadError> {
     super::typed_generator::phrase(host_handle, session_handle, epoch, words)
 }
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BridgeBackupReadError {
+    InvalidArgument,
+    InvalidHandle,
+    Locked,
+    StaleEpoch,
+    Conflict,
+    NotFound,
+    ResourceLimit,
+    StorageUnavailable,
+    CorruptBackup,
+    AuthenticationFailed,
+    UnsupportedFormat,
+    InvalidDatabase,
+    InvalidKeyFile,
+    Internal,
+}
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum BridgeBackupKind {
+    Automatic,
+    HighRisk,
+}
+pub struct BridgeBackupReadRequest {
+    pub host_handle: u64,
+    pub source_handle: u64,
+    pub source_epoch: u64,
+    pub session_handle: Option<u64>,
+    pub epoch: Option<u64>,
+    pub registration: u64,
+}
+pub struct BridgeBackupItem {
+    pub name: String,
+    pub bytes: u64,
+    pub unix_seconds: u64,
+    pub kind: BridgeBackupKind,
+    pub entry_token: u64,
+}
+pub struct BridgeBackupList {
+    pub registration: u64,
+    pub source_epoch: u64,
+    pub total: u64,
+    pub offset: u64,
+    pub items: Vec<BridgeBackupItem>,
+}
+pub struct BridgeBackupVerification {
+    pub registration: u64,
+    pub source_epoch: u64,
+    pub name: Option<String>,
+    pub total: u64,
+    pub verified_token: u64,
+}
+pub fn query_backup_list(
+    request: BridgeBackupReadRequest,
+    offset: u64,
+    limit: u32,
+) -> Result<BridgeBackupList, BridgeBackupReadError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        super::local::query_backup_list_typed(&request, offset, limit)
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (request, offset, limit);
+        Err(BridgeBackupReadError::UnsupportedFormat)
+    }
+}
+pub fn verify_backup(
+    request: BridgeBackupReadRequest,
+    entry_token: u64,
+    password: String,
+) -> Result<BridgeBackupVerification, BridgeBackupReadError> {
+    let password = zeroize::Zeroizing::new(password);
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        super::local::verify_backup_typed(&request, entry_token, &password)
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (request, entry_token, password);
+        Err(BridgeBackupReadError::UnsupportedFormat)
+    }
+}
 /// Non-sensitive restrictions from the authoritative Core session.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum BridgeReadOnlyReason {

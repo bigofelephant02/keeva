@@ -1,3 +1,10 @@
+## 2026-11-01：A-05am备份浏览移Rust并收紧恢复身份
+
+- Swift两个备份JSON路由/helper、vaultID派生/专用错误分支已删，Flutter删JSON解码；Rust独立source-bound只读scope支持锁定浏览/校验，不需原文件writer，分页10份最新优先、SHA票据及目录代次阻断旧文件/旧目录。恢复C入口只接受verified票据+所见revision，Swift仅借权及书签重开；仍未全迁typed恢复及其余生命周期，不虚称全清Swift。
+- Rust9实际fixture与严格Clippy通过；首轮fixture0700与新增参数Clippy遗漏均修正留证，Foundation68完整通过，新provider严格Swift6编译。Flutter全量775及最终视觉23/analyze通过；44真实编辑保存→每日备份→typed校验→verified恢复、精确cipher恢复/恢复前保护点/独立XC/原fixture不变，锁定浏览/校验与正常退出通过。
+- 44实机发现毫秒/长文件名杂乱，最终45改日期分钟+类型+大小，截图确认；Rust归档与44实测完全相同。45冷态CUA AX未取得Flutter内容节点，视觉用截图确认，VoiceOver不冒称通过。45交付安装另记。B-06/F-03当前队列更新为有限视觉/焦点/VO及设置故障验收，不重复旧未实现说法，不新增顶层任务。
+- 固定 **30/37完成，7/37未完成**。证据typed-backup-browser-contract.md及evidence/typed-backup-browser-2026-11-01/。
+
 ## 2026-11-01：正式应用更新Release43
 
 - 已提交1459cd8的构建源码逐项hash匹配，正式42未运行，Release43覆盖~/Applications/Keeplune.app，严格签名及main/Framework hash记录通过。未启动正式应用访问真实库。

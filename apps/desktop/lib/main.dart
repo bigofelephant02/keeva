@@ -10,6 +10,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'bridge/group_queries.dart';
+import 'bridge/backup_browser.dart';
+import 'backup_browser_dialog.dart';
 import 'application/action_registry.dart';
 import 'application/entry_shortcuts.dart';
 import 'application/window_navigation.dart';
@@ -1592,74 +1594,65 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     if (busy || editing || leaving) return;
     final started = operation, selection = sourceSelection;
     final session = token;
+    BackupReadScope? scope;
+    bool isCurrent() =>
+        mounted &&
+        started == operation &&
+        selection == sourceSelection &&
+        identical(session, token);
     setState(() => editing = true);
     try {
-      final raw = await coreChannel.invokeMethod<String>('backupList');
-      if (!mounted ||
-          started != operation ||
-          selection != sourceSelection ||
-          !identical(session, token))
-        return;
-      final items = raw == null
-          ? <Map<String, dynamic>>[]
-          : (jsonDecode(raw) as List).cast<Map<String, dynamic>>();
+      final identity = await coreChannel.invokeMapMethod<String, dynamic>(
+        'backupReadScopeIdentity',
+        {
+          'selection': selection,
+          'handle': session?['handle'],
+          'epoch': session?['epoch'],
+        },
+      );
+      scope = BackupReadScope.parse(identity, session);
+      if (!isCurrent()) return;
+      final currentScope = scope;
+      final first = currentScope == null
+          ? BridgeBackupList(
+              registration: BigInt.zero,
+              sourceEpoch: BigInt.zero,
+              total: BigInt.zero,
+              offset: BigInt.zero,
+              items: const [],
+            )
+          : await currentScope.page(0);
+      if (!isCurrent()) return;
       await showBackupDialog<void>(
         context: context,
-        builder: (dialog) => AlertDialog(
-          key: const Key('backup-list-dialog'),
-          title: const Text('密码库备份'),
-          content: SizedBox(
-            width: 520,
-            height: 300,
-            child: items.isEmpty
-                ? const Center(child: Text('还没有自动备份。'))
-                : ListView(
-                    children: [
-                      for (final item in items)
-                        ListTile(
-                          key: ValueKey('backup-${item['name']}'),
-                          leading: const Icon(Icons.inventory_2_outlined),
-                          title: Text(
-                            DateTime.fromMillisecondsSinceEpoch(
-                              (item['unixSeconds'] as num).toInt() * 1000,
-                            ).toLocal().toString(),
-                          ),
-                          subtitle: Text(
-                            '${item['kind'] == 'highRisk' ? '高风险操作前' : '每日自动'} · '
-                            '${_backupSize(item['bytes'])} · ${item['name']}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          onTap: () => verifyBackup(item),
-                        ),
-                    ],
-                  ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialog),
-              child: const Text('关闭'),
-            ),
-          ],
+        builder: (dialog) => BackupBrowserDialog(
+          initial: first,
+          loadPage: (offset) async {
+            if (!isCurrent() || currentScope == null)
+              throw PlatformException(code: 'stale', message: '密码库已改变，请重新浏览备份');
+            final next = await currentScope.page(offset);
+            if (!isCurrent())
+              throw PlatformException(code: 'stale', message: '密码库已改变，请重新浏览备份');
+            return next;
+          },
+          onOpen: (item) {
+            if (isCurrent() && currentScope != null)
+              unawaited(verifyBackup(currentScope, item));
+          },
         ),
       );
     } on PlatformException catch (e) {
-      if (mounted &&
-          started == operation &&
-          selection == sourceSelection &&
-          identical(session, token))
-        setState(() => failure(e));
+      if (isCurrent()) setState(() => failure(e));
     } finally {
+      if (scope != null) {
+        try {
+          await coreChannel.invokeMethod<void>('closeBackupReadScope', {
+            'registration': scope.request.registration.toInt(),
+          });
+        } catch (_) {}
+      }
       if (mounted && started == operation) setState(() => editing = false);
     }
-  }
-
-  String _backupSize(Object? value) {
-    final bytes = value is num ? value.toInt() : 0;
-    if (bytes >= 1024 * 1024)
-      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
-    if (bytes >= 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
-    return '$bytes 字节';
   }
 
   Future<T?> showBackupDialog<T>({
@@ -1689,7 +1682,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
-  Future<void> verifyBackup(Map<String, dynamic> item) async {
+  Future<void> verifyBackup(
+    BackupReadScope scope,
+    BridgeBackupItem item,
+  ) async {
     final request = operation, selection = sourceSelection;
     final session = token;
     final controller = TextEditingController();
@@ -1736,40 +1732,38 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         !identical(session, token))
       return;
     try {
-      final raw = await coreChannel.invokeMethod<String>('backupVerify', {
-        'name': item['name'],
-        'password': password,
-      });
+      final value = await scope.verify(item, password);
       if (!mounted ||
-          raw == null ||
           request != operation ||
           selection != sourceSelection ||
           !identical(session, token))
         return;
-      final value = jsonDecode(raw) as Map<String, dynamic>;
       final restore = await showBackupDialog<bool>(
         context: context,
         builder: (dialog) => AlertDialog(
           key: const Key('backup-verify-result'),
           title: const Text('备份可用'),
           content: Text(
-            '库名：${(value['name'] as String?)?.trim().isNotEmpty == true ? value['name'] : '未命名'}\n'
-            '条目数：${value['total']}',
+            '库名：${value.name?.trim().isNotEmpty == true ? value.name : '未命名'}\n'
+            '条目数：${value.total}'
+            '${token == null ? '\n解锁当前密码库后，可重新浏览并恢复备份。' : ''}',
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialog, false),
               child: const Text('关闭'),
             ),
-            FilledButton(
-              key: const Key('backup-restore'),
-              onPressed: () => Navigator.pop(dialog, true),
-              child: const Text('恢复此备份…'),
-            ),
+            if (token != null)
+              FilledButton(
+                key: const Key('backup-restore'),
+                onPressed: () => Navigator.pop(dialog, true),
+                child: const Text('恢复此备份…'),
+              ),
           ],
         ),
       );
-      if (restore == true && mounted) await restoreBackup(item, password);
+      if (restore == true && mounted)
+        await restoreBackup(scope, value, password);
     } on PlatformException catch (e) {
       if (!mounted ||
           request != operation ||
@@ -1792,7 +1786,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
-  Future<void> restoreBackup(Map<String, dynamic> item, String password) async {
+  Future<void> restoreBackup(
+    BackupReadScope scope,
+    BridgeBackupVerification verification,
+    String password,
+  ) async {
     if (mutationBlocked) {
       setState(() => error = '无法确认上次修改结果，请关闭后重新打开密码库核对');
       return;
@@ -1802,7 +1800,31 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           .showSnackBar(const SnackBar(content: Text('请先保存或放弃当前修改，再恢复备份')));
       return;
     }
-    final request = operation, selection = sourceSelection;
+    final request = operation, selection = sourceSelection, session = token;
+    final unlocked = BridgeUnlockState.parse(session);
+    if (unlocked == null) return;
+    bool isCurrent() =>
+        mounted &&
+        request == operation &&
+        selection == sourceSelection &&
+        identical(session, token);
+    BigInt observedRevision;
+    try {
+      final state = await state_bridge.readSessionWriteState(
+        unlocked,
+        isCurrent: isCurrent,
+      );
+      if (!isCurrent()) return;
+      if (state.dirty || state.needsRecovery) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('请先保存或放弃当前修改，再恢复备份')));
+        return;
+      }
+      observedRevision = state.revision;
+    } on PlatformException catch (e) {
+      if (isCurrent()) setState(() => failure(e));
+      return;
+    }
     final confirmed = await showBackupDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
@@ -1833,7 +1855,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     try {
       final result = await coreChannel.invokeMapMethod<String, dynamic>(
         'backupRestore',
-        {'name': item['name'], 'password': password},
+        {
+          'selection': selection,
+          ...session!,
+          'registration': scope.request.registration.toInt(),
+          'verifiedToken': verification.verifiedToken.toInt(),
+          'revision': observedRevision.toInt(),
+          'password': password,
+        },
       );
       if (!mounted || request != operation || result?['name'] == null) return;
       dismissBackupDialogs();

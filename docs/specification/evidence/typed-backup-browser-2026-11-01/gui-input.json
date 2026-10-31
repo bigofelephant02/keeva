@@ -1,0 +1,6 @@
+{
+  "synthetic_only": true,
+  "source_copy": "target/ui-acceptance/typed-backup-browser/Synthetic Backup Browser.kdbx",
+  "pristine_ciphertext_sha256": "4c3c5e785a02991333671f4e88e60e8db40d4022b9473b02f088752cbdb26953",
+  "immutable_input_sha256": "4c3c5e785a02991333671f4e88e60e8db40d4022b9473b02f088752cbdb26953"
+}

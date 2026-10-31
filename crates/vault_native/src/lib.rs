@@ -180,7 +180,7 @@ pub struct KlSessionStatus {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_abi_version() -> u32 {
-    12
+    13
 }
 
 /// # Safety
@@ -455,6 +455,7 @@ pub extern "C" fn kl_host_lock_all(handle: u64) -> u32 {
             local::attachment_lifecycle(|| {
                 let result = host(handle)?.lock_all().map_err(Status::from);
                 local::clear_staged_host(Some(handle));
+                local::clear_backup_read_host(Some(handle));
                 typed_website::clear_host(Some(handle));
                 result
             })
@@ -478,6 +479,7 @@ pub extern "C" fn kl_host_lock_sessions(handle: u64) -> u32 {
             local::attachment_lifecycle(|| {
                 let result = host(handle)?.lock_sessions().map_err(Status::from);
                 local::clear_staged_host(Some(handle));
+                local::clear_backup_read_host(Some(handle));
                 typed_website::clear_host(Some(handle));
                 result
             })
@@ -602,6 +604,7 @@ pub extern "C" fn kl_source_revoke(host_handle: u64, source: u64) -> u32 {
                     .source_revoke(source)
                     .map_err(Status::from);
                 local::clear_staged_host(Some(host_handle));
+                local::clear_backup_read_host(Some(host_handle));
                 typed_website::clear_host(Some(host_handle));
                 result
             })
@@ -864,6 +867,7 @@ pub unsafe extern "C" fn kl_session_lock(
         let status = local::attachment_lifecycle(|| {
             let result = host(host_handle)?.lock(session).map_err(Status::from);
             local::clear_staged_session(host_handle, session);
+            local::clear_backup_read_host(Some(host_handle));
             result
         })?;
         #[cfg(not(all(unix, feature = "local-product")))]
@@ -889,6 +893,7 @@ pub extern "C" fn kl_session_close(host_handle: u64, session: u64) -> u32 {
             local::attachment_lifecycle(|| {
                 let result = host(host_handle)?.close(session).map_err(Status::from);
                 local::clear_staged_session(host_handle, session);
+                local::clear_backup_read_host(Some(host_handle));
                 typed_website::clear_session(host_handle, session);
                 result
             })
@@ -1722,7 +1727,7 @@ mod tests {
                 Status::InvalidArgument as u32
             );
             assert_eq!(token.handle, 0);
-            assert_eq!(kl_abi_version(), 12);
+            assert_eq!(kl_abi_version(), 13);
             let mut lifecycle_len = 99;
             assert_eq!(
                 kl_session_write_status(handle, token, std::ptr::null_mut(), 1, &mut lifecycle_len),

@@ -109,9 +109,26 @@ impl CoreHost {
         token: SessionToken,
         id: u64,
     ) -> Result<BackupRestoreTicket, CoreError> {
+        self.backup_restore_ticket_observed(token, id, None)
+    }
+    pub fn backup_restore_ticket_at_revision(
+        &self,
+        token: SessionToken,
+        id: u64,
+        revision: u64,
+    ) -> Result<BackupRestoreTicket, CoreError> {
+        self.backup_restore_ticket_observed(token, id, Some(revision))
+    }
+    fn backup_restore_ticket_observed(
+        &self,
+        token: SessionToken,
+        id: u64,
+        expected: Option<u64>,
+    ) -> Result<BackupRestoreTicket, CoreError> {
         let mut state = self.state()?;
         let b = binding(&state, id, token)?;
-        if b.phase != SavePhase::Clean
+        if expected.is_some_and(|revision| revision != b.revision)
+            || b.phase != SavePhase::Clean
             || b.revision != b.saved_revision
             || b.attempt.is_some()
             || other_dirty_source_model(&state, token)?

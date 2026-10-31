@@ -34,6 +34,10 @@ enum NativeBackupDirectory {
     static func chooseLocation(_ url: URL) throws { try selected.choose(url) }
     static func useDefaultLocation() throws { try selected.useDefault() }
     static func refreshLocationAvailability() { selected.refreshAvailability() }
+    static var currentGeneration: UInt64 { selected.currentGeneration }
+    static func withSelectedDirectory<T>(expectedGeneration: UInt64, _ action: (NativeWriteDirectoryAccess, WriteDirectoryCapability) throws -> T) throws -> T {
+        try selected.withSelectedDirectory(expectedGeneration: expectedGeneration, action)
+    }
     static func withSelectedDirectory<T>(_ action: (NativeWriteDirectoryAccess, WriteDirectoryCapability) throws -> T) throws -> T {
         try selected.withSelectedDirectory(action)
     }
@@ -150,6 +154,14 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
         case let .external(_, path): return NativeBackupLocationSnapshot(isDefault: false, path: path, available: available)
         }
     }
+    var currentGeneration: UInt64 {
+        mutex.lock(); defer { mutex.unlock() }
+        return generation
+    }
+    private func checkGeneration(_ expected: UInt64) throws {
+        mutex.lock(); defer { mutex.unlock() }
+        guard !changing, generation == expected else { throw FileAccessFailure.revoked }
+    }
     private func beginChange() throws -> UInt64 {
         mutex.lock(); defer { mutex.unlock() }
         guard !changing, active == 0 else { throw FileAccessFailure.conflict }
@@ -199,10 +211,16 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
     }
     private enum AvailabilityProbeSkipped: Error { case busy }
     func withSelectedDirectory<T>(_ action: (NativeWriteDirectoryAccess, WriteDirectoryCapability) throws -> T) throws -> T {
-        try withSelectedDirectory(onlyWhenIdle: false, action)
+        try withSelectedDirectory(onlyWhenIdle: false, expectedGeneration: nil, action)
     }
-    private func withSelectedDirectory<T>(onlyWhenIdle: Bool, _ action: (NativeWriteDirectoryAccess, WriteDirectoryCapability) throws -> T) throws -> T {
+    func withSelectedDirectory<T>(expectedGeneration: UInt64, _ action: (NativeWriteDirectoryAccess, WriteDirectoryCapability) throws -> T) throws -> T {
+        try withSelectedDirectory(onlyWhenIdle: false, expectedGeneration: expectedGeneration, action)
+    }
+    private func withSelectedDirectory<T>(onlyWhenIdle: Bool, expectedGeneration: UInt64?, _ action: (NativeWriteDirectoryAccess, WriteDirectoryCapability) throws -> T) throws -> T {
         mutex.lock()
+        if let expectedGeneration, expectedGeneration != generation {
+            mutex.unlock(); throw FileAccessFailure.revoked
+        }
         guard !changing && (!onlyWhenIdle || active == 0) else {
             mutex.unlock()
             if onlyWhenIdle { throw AvailabilityProbeSkipped.busy }
@@ -214,6 +232,7 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
         mutex.unlock()
         let pair: (NativeWriteDirectoryAccess, WriteDirectoryCapability)
         do {
+            try checkGeneration(started)
             switch selected {
             case .appDefault: pair = try backend.openDefault()
             case let .external(bookmark, _):
@@ -224,7 +243,9 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
         var outcomeAvailable: Bool? = nil
         defer { pair.0.shutdown(); finishLease(started, availability: outcomeAvailable) }
         do {
+            try checkGeneration(started)
             let result = try action(pair.0, pair.1)
+            try checkGeneration(started)
             guard pair.0.isCurrent(pair.1) else { throw FileAccessFailure.revoked }
             outcomeAvailable = true
             return result
@@ -239,7 +260,7 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
 
     func refreshAvailability() {
         mutex.lock(); let started = generation; mutex.unlock()
-        do { try withSelectedDirectory(onlyWhenIdle: true) { access, capability in
+        do { try withSelectedDirectory(onlyWhenIdle: true, expectedGeneration: nil) { access, capability in
             try access.withDirectory(capability) { lease in try lease.withDescriptor { _ in () } }
         } } catch AvailabilityProbeSkipped.busy { return }
         catch {
@@ -741,6 +762,37 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
             throw error
         }
     }
+    // Exact Rust verification ticket; platform code only borrows capabilities
+    // and preserves a completed-write witness across outer coordinator failure.
+    func restoreVerifiedBackup(registration: UInt64, verifiedToken: UInt64, revision: UInt64,
+                               locationGeneration: UInt64, limit: UInt32, password: Data) throws {
+        var secret = password
+        defer { secret.resetBytes(in: 0..<secret.count) }
+        var attempted = false, code = UInt32(KL_STORAGE_UNAVAILABLE)
+        do {
+            try NativeBackupDirectory.withSelectedDirectory(expectedGeneration: locationGeneration) { backupAccess, backup in
+                try Self.scopes(vaultAccess, vault, backupAccess, backup) { v, b in
+                    try recoveryAccess.withDirectory(recovery) { lease in
+                        try withLocalDirectoryScope(lease) { r in
+                            attempted = true
+                            code = secret.withUnsafeBytes { payload in
+                                kl_local_restore_backup_verified(owner.host, owner.context, v, b, r,
+                                    registration, verifiedToken, revision, limit,
+                                    payload.bindMemory(to: UInt8.self).baseAddress, payload.count)
+                            }
+                        }
+                    }
+                }
+            }
+            guard code == KL_OK else { throw NativeCoreFailure(status: code) }
+        } catch {
+            if attempted && (code == KL_OK || code == KL_COMMIT_UNCERTAIN) {
+                throw NativeCoreFailure(status: UInt32(KL_COMMIT_UNCERTAIN))
+            }
+            throw error
+        }
+    }
+
     func restoreBackup(root: String, vaultID: String, limit: UInt32,
                        name: String, password: Data) throws {
         // This root is the app-owned backup workspace, never an external grant.

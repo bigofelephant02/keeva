@@ -97,6 +97,52 @@ struct BackupLocationSmoke {
             try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)
         }
         phase("fixtures-ready")
+        // Generation is an opaque in-process authority, not display metadata.
+        // Even reselecting the same directory/default revokes old tickets.
+        do {
+            let generationStore = MemoryStore(), generationBackend = Backend(defaultURL)
+            let selection = NativeBackupLocationSelection(store: generationStore, backend: generationBackend)
+            let initial = selection.currentGeneration
+            try selection.withSelectedDirectory(expectedGeneration: initial) { access, capability in
+                try access.withDirectory(capability) { lease in try lease.withDescriptor { _ in () } }
+                try refuses(.conflict) { try selection.choose(external) }
+                try refuses(.conflict) { try selection.useDefault() }
+                try check(selection.currentGeneration == initial)
+            }
+            try selection.choose(external)
+            let externalGeneration = selection.currentGeneration
+            try check(externalGeneration != initial)
+            var called = false
+            let beforeStale = generationBackend.counts
+            try refuses(.revoked) {
+                try selection.withSelectedDirectory(expectedGeneration: initial) { _, _ in called = true }
+            }
+            try check(!called && generationBackend.counts == beforeStale)
+            try selection.choose(external)
+            try check(selection.currentGeneration != externalGeneration)
+            try refuses(.revoked) {
+                try selection.withSelectedDirectory(expectedGeneration: externalGeneration) { _, _ in called = true }
+            }
+            let beforeFailure = selection.currentGeneration
+            generationStore.fail(true)
+            try refuses(.unavailable) { try selection.choose(alternate) }
+            try check(selection.currentGeneration == beforeFailure)
+            generationStore.fail(false)
+            try selection.useDefault()
+            let firstDefault = selection.currentGeneration
+            try check(firstDefault != beforeFailure)
+            try selection.useDefault()
+            try check(selection.currentGeneration != firstDefault)
+            try refuses(.revoked) {
+                try selection.withSelectedDirectory(expectedGeneration: firstDefault) { _, _ in called = true }
+            }
+            let current = selection.currentGeneration
+            try refuses(.revoked) {
+                try selection.withSelectedDirectory(expectedGeneration: current) { access, _ in access.shutdown() }
+            }
+            try check(selection.currentGeneration == current && generationBackend.balanced)
+        }
+        phase("generation-capabilities-checked")
         let store = MemoryStore(), backend = Backend(defaultURL)
         let manager = NativeBackupLocationSelection(store: store, backend: backend)
         let start = backend.counts
