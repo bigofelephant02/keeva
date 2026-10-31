@@ -99,7 +99,7 @@
 - [x] **A-05ad** 历史page/detail/field与附件list读迁至typed Rust，删除Swift对应产品路由；revision/epoch撤销、原始历史index和8KiB显式字段读取，历史变更失败只重试同一已接受revision。编辑附件支持100项后追加；修改主密码成功后刷新旧Inspector。Native82、Flutter665/analyze、严格Clippy/Swift归档与Release33合成102历史/103附件实机分页通过，查看及取消后原密文不变。未据此关闭父项、全故障/VoiceOver/发布关卡。见typed-history-reads-contract.md。
 - [x] **A-05ae** 普通字段显式读迁typed Rust：Inspector显示/复制、非Protected网址显示及工作区按所见revision读取；复制前捕获旧clipboard context/revision并拒绝跨锁定和迟到手势，成功仅依Native bool，30秒隐藏独立。删除Swift产品field/copyField，openURL内部权威读取暂留并列明。Native83、Flutter683/analyze、严格all-targets/all-features Clippy、真实生成/Swift归档；Release34合成显示/隐藏/复制反馈/编辑加载取消/lock撤销通过，密文未变。见typed-entry-field-contract.md，不关闭父项。
 - [x] **A-05af** 密码生成器迁typed Rust：random/phrase分离入口复用原Core CSPRNG/词表/随机性下界，同HostRegistry前后epoch/revision撤销；Flutter严格当前草稿instance/base/不可变phase身份，预览与使用只草稿不改UI策略。删除Swift生成路由及已无产品调用的5个分页/搜索旧case。Native87、默认及all-features严格all-targets Clippy、Flutter721/analyze、代码生成及四凭据归档通过；Release36真实random/重生成/六词短语预览、提示/取消/锁定通过，原cipher不变。GUI未点击使用/复制候选，未提交新凭据，不冒称完整辅助功能。见typed-generator-contract.md。
-- [ ] **A-05** 完成规格指定的类型化 FRB 合同：把 HostState 及至少一个会话绑定的真实业务命令改为强类型请求/结果/错误，验证 lock/shutdown 后在途结果撤销；业务状态仍由同一个 Rust HostRegistry 持有。HostState 与全部/搜索/分组/标签等统一列表查询已有类型化 FRB 请求/响应与稳定错误，四查询的 Rust 在途 lock/shutdown 撤销已验证；HostState 异常回退已移除；旧 HostState JSON已删除，普通安全保存已由A-05y迁移；普通字段及历史/附件读取现均已typed；普通解锁与网址权威读取已typed；恢复解锁、创建库、草稿/另存/文件切换与备份恢复的剩余MethodChannel编排仍待清理。差距见 [frb-gap.md](frb-gap.md)。
+- [ ] **A-05** 完成规格指定的类型化 FRB 合同：把 HostState 及至少一个会话绑定的真实业务命令改为强类型请求/结果/错误，验证 lock/shutdown 后在途结果撤销；业务状态仍由同一个 Rust HostRegistry 持有。HostState 与全部/搜索/分组/标签等统一列表查询已有类型化 FRB 请求/响应与稳定错误，四查询的 Rust 在途 lock/shutdown 撤销已验证；HostState 异常回退已移除；旧 HostState JSON已删除，普通安全保存已由A-05y迁移；普通字段及历史/附件读取现均已typed；普通解锁与网址权威读取已typed；恢复解锁已由A-05ap迁移；创建库、私有恢复副本、恢复记录管理/另存/文件切换与备份恢复的剩余MethodChannel编排仍待清理。差距见 [frb-gap.md](frb-gap.md)。
 
 - [x] **A-05ag** 网址打开绑定Inspector所见revision：Flutter冻结expectedRevision，Native权威读取后exact比较并保留原末端generation/session/epoch/revision门禁，拒绝跳到未展示的新地址。旧代码红测、最终Flutter750/analyze及严格Swift网址矩阵通过；仅一致性修复，Native JSON/URL规则仍待Rust迁移，父A-05开放。见website-observed-revision.md。
 
@@ -118,6 +118,8 @@
 - [x] **A-05an** 删除已无产品调用的Swift字段校验及失效错误映射，同步删除专属旧harness、工程引用与Foundation两步骤，共110行。macOS Release编译、引用核对及Foundation完整66阶段通过；Flutter/Rust现有校验保留，父A-05继续开放。
 
 - [x] **A-05ao** 普通解锁迁typed Rust：主密码不再传Swift、删除旧普通unlock产品分支；同HostRegistry的codec/fallback、Zeroizing、源/host/session撤销与epoch精确清理。Swift仅文件能力/ticket与平台接纳，恢复解锁独立保留。Rust5+5/Application77/strictClippy/Foundation66、Flutter802及最终清理13定向/analyze，Release52合成wrong/correct/lock重开与最终53cold/lock、cipher不变通过。恢复/创建/草稿/另存等未迁，父A-05不关闭；见typed-unlock-contract.md。
+
+- [x] **A-05ap** 恢复草稿解锁迁typed Rust：删除Swift旧restoreUnlock及密码/恢复编排，ABI14新增双目录owned能力口，源/host/session撤销、late lease/重复回调及writer/token精确清理；保四凭据内部C合同。Native36/113、strictClippy/Foundation66、Flutter812及最终24/analyze、隔离54备份失败→lock→恢复→save→cold，2产物完整独立保真；最终55同Rust/Native资格及认证提示/重开通过。创建/私有恢复副本/另存/记录/恢复重开仍缺，父A-05开放；见typed-recovery-unlock-contract.md。
 
 ### B — macOS 原生窗口与 Flutter Shell
 
@@ -351,8 +353,8 @@
 每完成并提交一个小任务，向用户报告固定总验收项的剩余数量，以及尚未通过的关键 V1 发布关卡；子项只说明推进了哪个总项，不换算成产品完成百分比。
 
 1. **B-06 / F-03 联合验收**：按当前源码复核，§12设置入口已实现，旧“这些设置尚未实现/写命令未迁”只作历史，不再重复开发。用同一正式候选完成逐屏入口/按钮/品牌与中性色、三种布局及关键对话框截图；真实系统高对比/大文本、主窗口与两类设置的实际Tab/Shift-Tab/VoiceOver朗读及错误/锁定清除。AX节点存在或进程启动不能替代实际朗读。
-2. **F-03 有限故障验收**：合成当前库设置授权取消、必要备份失败不接受、已接受N的保存重试、外部冲突拒覆盖；主密码补保护点失败/已接受后保存失败/锁定撤销（复用Release32成功及独立新开旧拒）；设置冷重开与跨窗口持久化联合复核。已有独立保真与备份目录离线证据可复用，不扩成所有设置同时提交的新需求。
-3. **A-05 / F-04b**：普通解锁已由A-05ao迁移；剩余打开/恢复解锁/创建、草稿和另存/文件切换等编排继续迁Rust/typed合同后实删Swift旧路径；快速解锁仍须填补§3.3的条件性实现差距。备份浏览迁移的当前精确边界以最新合同/进度为准，不能因原生选址适配存在而重复认定业务还在Swift。
+2. **F-03 有限故障验收**：当前库设置上述四类有限故障及接受前冲突三选已由F-03x/y通过，不再重复；主密码补保护点失败/已接受后保存失败/锁定撤销（复用Release32成功及独立新开旧拒）；设置冷重开与跨窗口持久化联合复核。已有独立保真与备份目录离线证据可复用，不扩成所有设置同时提交的新需求。
+3. **A-05 / F-04b**：普通及恢复解锁已由A-05ao/ap迁移；剩余打开/创建、私有恢复副本/恢复记录与另存/文件切换等编排继续迁Rust/typed合同后实删Swift旧路径；快速解锁仍须填补§3.3的条件性实现差距。备份浏览迁移的当前精确边界以最新合同/进度为准，不能因原生选址适配存在而重复认定业务还在Swift。
 4. **G-01 / G-02 / G-03**：补全部P0产品验收、安全/性能与签名公证；A-04有限关已通过，避免重复其32阶段矩阵，边界见A04-write-recovery-acceptance.md。B/F不额外承担完整F2/公证父项的关闭条件。
 
 工作树可能存在其他 Agent 的未提交改动；接手者先确认其归属，不要混入自己的任务提交。正式应用可能正在运行，不要强制退出；实机验证只用隔离 Release + 合成库。

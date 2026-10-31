@@ -1947,3 +1947,66 @@ mod tests {
         }
     }
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BridgeRecoveryUnlockError {
+    InvalidArgument,
+    InvalidHandle,
+    Locked,
+    StaleEpoch,
+    AuthenticationFailed,
+    InvalidDatabase,
+    InvalidKeyFile,
+    UnsupportedFormat,
+    Conflict,
+    NotFound,
+    ResourceLimit,
+    StorageUnavailable,
+    RecoveryRequired,
+    CommitUncertain,
+    Internal,
+}
+pub struct BridgeRecoveryUnlock {
+    pub host: u64,
+    pub source: u64,
+    pub session_handle: u64,
+    pub epoch: u64,
+    pub vault_name: Option<String>,
+    pub writer: u64,
+    pub authority: u64,
+    pub registration: u64,
+}
+pub fn restore_vault(
+    host_handle: u64,
+    source_handle: u64,
+    registration: u64,
+    password: String,
+) -> Result<BridgeRecoveryUnlock, BridgeRecoveryUnlockError> {
+    let password = zeroize::Zeroizing::new(password);
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        super::local::restore_vault_typed(host_handle, source_handle, registration, &password)
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (host_handle, source_handle, registration, password);
+        Err(BridgeRecoveryUnlockError::UnsupportedFormat)
+    }
+}
+/// Exact cleanup only when platform adoption failed or caller intent expired.
+pub fn abandon_recovery_unlock(
+    host_handle: u64,
+    session_handle: u64,
+    epoch: u64,
+    writer: u64,
+) -> Result<(), BridgeRecoveryUnlockError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        super::local::abandon_recovery_unlock_typed(host_handle, session_handle, epoch, writer)
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (host_handle, session_handle, epoch, writer);
+        Err(BridgeRecoveryUnlockError::UnsupportedFormat)
+    }
+}

@@ -6,7 +6,7 @@
 
 - `flutter_rust_bridge` 2.13 已在 Flutter/Rust 依赖中；生成绑定在 `apps/desktop/lib/src/rust/` 和 `crates/vault_native/src/frb_generated.rs`。
 - FRB API 已并入 `vault_native` 的**同一静态库**；Native C ABI 和 FRB 读取同一个 `vault_host::HostRegistry`，避免两个业务状态源。
-- `apps/desktop/lib/main.dart` 的 `synchronize()` 优先调用 `hostStateTyped(hostHandle)`，从生成的 `BridgeHostState` 直接校验会话；类型化读取失败时不再回退 MethodChannel 的 `snapshot`，按锁定类/连接类错误撤销当前 UI 会话。HostState 与默认列表的 FRB 业务错误已是稳定 `BridgeReadError` 枚举。旧 JSON HostState、任意 host 读取及冗余 All 分页包装已删除，只保留显式 host 的类型化入口；FRB 协议版本为 2，Native C ABI 现为 13。
+- `apps/desktop/lib/main.dart` 的 `synchronize()` 优先调用 `hostStateTyped(hostHandle)`，从生成的 `BridgeHostState` 直接校验会话；类型化读取失败时不再回退 MethodChannel 的 `snapshot`，按锁定类/连接类错误撤销当前 UI 会话。HostState 与默认列表的 FRB 业务错误已是稳定 `BridgeReadError` 枚举。旧 JSON HostState、任意 host 读取及冗余 All 分页包装已删除，只保留显式 host 的类型化入口；FRB 协议版本为 2，Native C ABI 现为 14。
 - 启动必须完成 FRB 初始化与协议版本检查才挂载密码库界面；失败不再静默进入旧桥接路径，显示不含内部细节的重试状态，重试前清理失败初始化。
 - Swift 解锁结果传入实际 Rust host 句柄，FRB 按该句柄从同一 HostRegistry 查询。条目列表的全部/搜索/分组/标签分页已通过统一 BridgeEntryQuery 走会话绑定 FRB；收藏/最近的库内扫描也复用该接口。分组树分页也已迁移 query_group_page，保留层级、标签、回收站/回收状态和条目数；本地收藏/最近元数据、详情字段元信息已由A-05v迁移；普通安全保存已由A-05y迁至typed safe_save，Swift只借scope和刷新书签；字段值、unlock/recovery/另存为等仍经过旧业务路径；条目工作区/主密码/TOTP已分别迁移，见下文。
 - 当前库设置增加 `query_vault_settings` 类型化只读查询，复用同一 HostRegistry；完整 host/handle/epoch 绑定、revision、原始 nullable i64 历史上限及回收站投影直接生成 Dart/Rust 绑定。Rust 在途锁定/关闭撤销及 Dart 缺省/无限制/大整数/错误脱敏已覆盖；已接产品当前库设置读取，修改仍是旧Native命令加typed普通保存，不据此关闭 A-05/F-03。见 [vault-settings-frb-contract.md](vault-settings-frb-contract.md)。
@@ -63,3 +63,5 @@
 - 2026-11-01 A-05am：query_backup_list/verify_backup走独立只读source-bound scope+typed DTO，不要求writer。删Swift两个JSON业务路由/helper与namespace派生；恢复使用已校验SHA/目录身份/revision票据C入口，薄C传输及Native重开仍未全迁FRB，其他库生命周期/草稿/文件切换债务保留。Foundation68、775+最后23/analyze、隔离44真实编辑→自动备份→校验→恢复/独立XC及45最终视觉通过，main ABI13。
 
 - 2026-11-01 A-05ao：普通主密码解锁经typed unlock_vault，删除Swift普通unlock及codec/fallback路径；Swift仅prepare/activate文件和窗口能力，密码不经过普通MethodChannel。恢复草稿为独立restoreUnlock，仍待迁；详情/字段/历史/TOTP/生成器/库元数据修改等此前typed进展不应重复列为旧路径。Rust5+5/Application77/Foundation66、Flutter802及最终13/analyze、Release53cold/lock实机通过，见typed-unlock-contract.md。
+
+- 2026-11-01 A-05ap：恢复解锁亦接typed restore_vault与owned双目录能力口（ABI14），删除Swift产品restoreUnlock和密码/恢复编排；创建、私有恢复副本、恢复记录管理/另存/文件切换及备份恢复重开仍缺。Native36/113/Foundation66、Flutter812及最终24/analyze、54真实恢复保存/独立2产物完整比较及最终55同Rust资格通过；见typed-recovery-unlock-contract.md。

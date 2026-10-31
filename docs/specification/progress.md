@@ -1,3 +1,9 @@
+## 2026-11-01：A-05ap恢复草稿解锁迁Rust
+
+- 主密码不再经过Swift恢复解锁通道，旧restoreUnlock及file-recover/认证/writer编排删除；ABI14只增双目录owned能力注册。Rust复用旧内核、Zeroizing、源/host/session门禁及精确清理，observer失败已释放writer时仍独立关精确token；Swift仅借权/接纳。普通认证错误不再武断等同密码错误，说明V1密钥文件凭据限制。
+- Native默认36/产品113（串行）、strictClippy/Foundation66、Swift6类型检查、Flutter812及最后文字修订24定向/analyze通过；54真实备份失败原cipher不变→lock→typed恢复→save/cold，2独立完整Canonical/重存/XC附件历史/参数保真；最终55同Rust归档/Native源码，认证提示及打开恢复结果通过。注入目录已恢复，未访问真实库或更改凭据。
+- 固定30/37完成、7项仍开；A-05剩余创建、私有恢复副本、记录管理/另存/文件切换和备份恢复重开等，B/F/G完整验收仍缺。正式安装另记，详见typed-recovery-unlock-contract.md。
+
 ## 2026-11-01：安装已验收Release53
 
 - 确认正式51及隔离53均未运行后，来源da26727的Release53覆盖 `~/Applications/Keeplune.app`；严格签名、主二进制/App.framework与源构建SHA逐项一致，ABI13。旧正式、隔离和源构建应用包均注销并移入废纸篓，新正式重新注册。

@@ -120,7 +120,7 @@ fn requested(request: &BridgeBackupReadRequest) -> Result<Arc<Registration>, Sta
     }
     Ok(reg)
 }
-fn raw_status(value: u32) -> Result<(), Status> {
+pub(super) fn raw_status(value: u32) -> Result<(), Status> {
     match value {
         0 => Ok(()),
         1 => Err(Status::InvalidArgument),

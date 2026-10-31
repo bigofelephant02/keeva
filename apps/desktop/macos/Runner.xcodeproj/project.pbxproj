@@ -22,6 +22,7 @@
 
 /* Begin PBXBuildFile section */
 		A044B1300000000000000001 /* BackupReadScopeBinding.swift in Sources */ = {isa = PBXBuildFile; fileRef = A044B1300000000000000002 /* BackupReadScopeBinding.swift */; };
+		A054B1400000000000000001 /* RestoreScopeBinding.swift in Sources */ = {isa = PBXBuildFile; fileRef = A054B1400000000000000002 /* RestoreScopeBinding.swift */; };
 		A042B1200000000000000001 /* EntryMetadataStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A042B1200000000000000002 /* EntryMetadataStore.swift */; };
 		A040B1100000000000000001 /* WebsiteLaunchBinding.swift in Sources */ = {isa = PBXBuildFile; fileRef = A040B1100000000000000002 /* WebsiteLaunchBinding.swift */; };
 		AD0000000000000000000009 /* AppPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000009 /* AppPreferences.swift */; };
@@ -74,6 +75,7 @@
 
 /* Begin PBXFileReference section */
 		A044B1300000000000000002 /* BackupReadScopeBinding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BackupReadScopeBinding.swift; path = "../../../native/apple/BackupReadScopeBinding.swift"; sourceTree = SOURCE_ROOT; };
+		A054B1400000000000000002 /* RestoreScopeBinding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RestoreScopeBinding.swift; path = "../../../native/apple/RestoreScopeBinding.swift"; sourceTree = SOURCE_ROOT; };
 		A042B1200000000000000002 /* EntryMetadataStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = EntryMetadataStore.swift; path = "../../../native/apple/EntryMetadataStore.swift"; sourceTree = SOURCE_ROOT; };
 		A040B1100000000000000002 /* WebsiteLaunchBinding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WebsiteLaunchBinding.swift; path = "../../../native/apple/WebsiteLaunchBinding.swift"; sourceTree = SOURCE_ROOT; };
 		AC0000000000000000000009 /* AppPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppPreferences.swift; path = "../../../native/apple/AppPreferences.swift"; sourceTree = SOURCE_ROOT; };
@@ -342,6 +344,7 @@
 				AD0000000000000000000006 /* NewVaultBinding.swift in Sources */,
 				AD0000000000000000000008 /* SaveAsBinding.swift in Sources */,
 				A044B1300000000000000001 /* BackupReadScopeBinding.swift in Sources */,
+				A054B1400000000000000001 /* RestoreScopeBinding.swift in Sources */,
 				AD0000000000000000000009 /* AppPreferences.swift in Sources */,
 				AD000000000000000000000A /* ProtectedClipboard.swift in Sources */,
 				AD000000000000000000000B /* SystemLockEvents.swift in Sources */,

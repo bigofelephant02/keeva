@@ -996,3 +996,6 @@ fn genuinely_uncertain_save_cannot_use_clean_confirmation_or_advance_history() {
     assert_eq!(f.query().cursor, before.cursor);
     assert!(f.query().pending);
 }
+
+#[path = "restore_unlock_tests.rs"]
+mod restore_unlock_tests;

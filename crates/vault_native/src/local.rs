@@ -3,9 +3,14 @@ use super::*;
 mod attachments;
 mod backup;
 mod backup_read;
+mod restore_unlock;
 pub(super) use backup_read::{query_backup_list_typed, verify_backup_typed};
+pub(super) use restore_unlock::{
+    abandon_typed as abandon_recovery_unlock_typed, restore as restore_vault_typed,
+};
 pub(super) fn clear_backup_read_host(owner: Option<u64>) {
     backup_read::clear(owner);
+    restore_unlock::clear(owner);
 }
 #[cfg(feature = "copy-product")]
 mod copy;
@@ -80,6 +85,7 @@ struct Context {
 static CONTEXTS: Mutex<BTreeMap<u64, Arc<Context>>> = Mutex::new(BTreeMap::new());
 pub(super) fn drain() {
     backup_read::clear(None);
+    restore_unlock::clear(None);
     creation::drain();
     save_as::drain();
     #[cfg(feature = "copy-product")]
@@ -89,6 +95,7 @@ pub(super) fn drain() {
 }
 pub(super) fn remove_host(host: u64) {
     backup_read::clear(Some(host));
+    restore_unlock::clear(Some(host));
     creation::remove_host(host);
     save_as::remove_host(host);
     #[cfg(feature = "copy-product")]
@@ -1580,7 +1587,7 @@ pub unsafe extern "C" fn kl_local_restore(
                 authority.write(cookie);
             },
             Err(error) => {
-                let _ = host.close(token.handle);
+                let _ = host.close_token(token);
                 let _ = host.save_revoke(binding);
                 let _ = host.save_abandon(binding);
                 return Err(error);

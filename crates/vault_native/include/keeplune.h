@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-/* Foundation ABI v13. Not yet a stable public SDK. Earlier entrypoints remain available.
+/* Foundation ABI v14. Not yet a stable public SDK. Earlier entrypoints remain available.
  * Calls are synchronous: run crypto/queries on a background native queue.
  * Inputs are borrowed only for the call; caller owns/clears all input/output memory.
  * All pointers must be valid, aligned and nonoverlapping for their declared lengths.
@@ -616,6 +616,23 @@ uint32_t kl_local_recovery_inspect(KlLocalScope recovery, const uint8_t *source_
  */
 uint32_t kl_local_recovery_retire(KlLocalScope recovery, const uint8_t *source_id32,
     const uint8_t *expected_fingerprint32);
+/* Owned synchronous scoped recovery provider. ABI version 1; reserved zero.
+ * retain/release thread-safe. with_scopes calls action exactly once synchronously
+ * on its calling thread while both leases remain valid, propagates its status,
+ * never stores action/context, and fails if directory selection changes.
+ * Registration is source/epoch/host-generation bound. unregister revokes inflight
+ * results; lock/shutdown also revoke. No passwords cross this capability ABI. */
+typedef uint32_t (*KlRestoreScopeAction)(void *, KlLocalScope, KlLocalScope);
+typedef struct {
+    uint32_t abi_version; uint32_t reserved; void *context;
+    void (*retain)(void *); void (*release)(void *);
+    uint32_t (*with_scopes)(void *, KlRestoreScopeAction, void *);
+} KlRestoreScopePort;
+uint32_t kl_restore_scope_register(uint64_t host, uint64_t source,
+    const uint8_t *id32, const uint8_t *name, size_t name_len,
+    KlRestoreScopePort port, uint64_t *out_registration);
+uint32_t kl_restore_scope_unregister(uint64_t host, uint64_t registration);
+
 uint32_t kl_local_restore(uint64_t host, uint64_t source, KlLocalScope vault,
     KlLocalScope recovery, const uint8_t *name, size_t name_len, const uint8_t *source_id32,
     const uint8_t *password, size_t password_len, const uint8_t *keyfile, size_t keyfile_len,

@@ -2341,22 +2341,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         await runSaveAs('saveRecoveryCopy', {'selection': sourceSelection});
         return;
       }
-      final result = restore
-          ? await coreChannel.invokeMapMethod<String, dynamic>(
-              'restoreUnlock',
-              {
-                'password': secret,
-                'restore': true,
-                'selection': sourceSelection,
-              },
-            )
-          : await unlockSelectedVault(
-              channel: coreChannel,
-              selection: sourceSelection,
-              password: secret,
-              isCurrent: () => mounted && started == operation,
-            );
-      if (!mounted || started != operation || result == null) return;
+      final result = await unlockSelectedVault(
+        channel: coreChannel,
+        selection: sourceSelection,
+        password: secret,
+        restore: restore,
+        isCurrent: () => mounted && started == operation,
+      );
+      if (!mounted || started != operation) return;
       if (BridgeUnlockState.parse(result) == null) {
         throw PlatformException(code: 'invalid', message: '解锁结果无效，请重试');
       }

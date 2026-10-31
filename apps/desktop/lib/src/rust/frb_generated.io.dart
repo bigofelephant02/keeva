@@ -221,6 +221,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeReadOnlyReason dco_decode_bridge_read_only_reason(dynamic raw);
 
   @protected
+  BridgeRecoveryUnlock dco_decode_bridge_recovery_unlock(dynamic raw);
+
+  @protected
+  BridgeRecoveryUnlockError dco_decode_bridge_recovery_unlock_error(
+    dynamic raw,
+  );
+
+  @protected
   BridgeSafeSavePolicy dco_decode_bridge_safe_save_policy(dynamic raw);
 
   @protected
@@ -644,6 +652,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeReadOnlyReason sse_decode_bridge_read_only_reason(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeRecoveryUnlock sse_decode_bridge_recovery_unlock(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeRecoveryUnlockError sse_decode_bridge_recovery_unlock_error(
     SseDeserializer deserializer,
   );
 
@@ -1185,6 +1203,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_read_only_reason(
     BridgeReadOnlyReason self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_recovery_unlock(
+    BridgeRecoveryUnlock self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_recovery_unlock_error(
+    BridgeRecoveryUnlockError self,
     SseSerializer serializer,
   );
 

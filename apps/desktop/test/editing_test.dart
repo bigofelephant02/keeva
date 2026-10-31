@@ -334,6 +334,16 @@ class SyntheticCore {
         };
       case 'testUnlockSelection':
         return {'selection': expectedSource};
+      case 'prepareRestoreUnlock':
+        expectSync(args['selection'], expectedSource);
+        return {
+          'host': 2,
+          'source': 1,
+          'selection': expectedSource,
+          'requestEditable': true,
+          'ticket': 'synthetic-unlock-ticket',
+          'registration': 55,
+        };
       case 'prepareUnlock':
         expectSync(args['selection'], expectedSource);
         return {
@@ -350,11 +360,10 @@ class SyntheticCore {
       case 'revokeUnlocked':
         revokedUnlocks++;
         return true;
+      case 'abandonRecoveryUnlock':
       case 'abandonUnlock':
         abandonedUnlocks++;
         return null;
-      case 'restoreUnlock':
-        return handle(MethodCall('unlock', call.arguments));
       case 'unlock':
         unlocks++;
         unlockArguments = args;

@@ -10,6 +10,7 @@
     <Compile Include="../../../target/interop-tools/keepass-source/KeePassLib/**/*.cs" Exclude="../../../target/interop-tools/keepass-source/KeePassLib/Properties/AssemblyInfo.cs;../../../target/interop-tools/keepass-source/KeePassLib/Translation/**/*.cs;../../../target/interop-tools/keepass-source/KeePassLib/Utility/MessageService.cs;../../../target/interop-tools/keepass-source/KeePassLib/Utility/MonoWorkarounds.cs;../../../target/interop-tools/keepass-source/KeePassLib/Serialization/FileTransactionEx.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="VaultSettingsFaults.cs" />
+    <Compile Include="TypedRecovery.cs" />
     <Compile Include="StructuralUndo.cs" />
     <Compile Include="TypedEntryWorkspace.cs" />
     <Compile Include="TotpGuiFixture.cs" />

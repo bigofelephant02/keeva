@@ -36,6 +36,7 @@ class CoreBridge {
         applyAppearance()
         channel?.invokeMethod("preferencesChanged", arguments: value.transport)
     }
+    private var restoreUnlockScope: NativeRestoreScopeRegistration?
     private var unlockPublication: (ticket: String, selection: String, source: UInt64)?
     private var activeSession: KlSessionToken?
     private var idlePolicy = NativeIdleLockPolicy(now: ProcessInfo.processInfo.systemUptime)
@@ -232,6 +233,7 @@ class CoreBridge {
         backupReadScope?.close(); backupReadScope = nil
         generation += 1
         unlockPublication = nil
+        restoreUnlockScope?.close(); restoreUnlockScope = nil
         clipboardContext = UUID().uuidString
         revokeInputs()
         channel?.invokeMethod("clipboardContextChanged", arguments: nil)
@@ -264,6 +266,7 @@ class CoreBridge {
         if invalidatePending {
             generation += 1
             unlockPublication = nil
+            restoreUnlockScope?.close(); restoreUnlockScope = nil
         }
         clipboardContext = UUID().uuidString
         revokeInputs()
@@ -323,12 +326,6 @@ class CoreBridge {
         guard code == KL_OK else { throw NativeCoreFailure(status: code) }
         return String(decoding: bytes.prefix(length), as: UTF8.self)
     }
-    private func unlockPayload(_ token: KlSessionToken, editable: Bool, local: NativeLocalWriteBinding?) -> UnlockPayload {
-        let encoded = try? json(capacity: 32768) { kl_session_vault_name(host, token, $0, $1, $2) }
-        let name = encoded.flatMap { try? JSONDecoder().decode(String?.self, from: Data($0.utf8)) } ?? nil
-        return UnlockPayload(token: token, editable: editable, local: local, vaultName: name)
-    }
-
     private func publishUnlocked(_ value: UnlockPayload) throws {
         guard attachmentSessionIsCurrent(value.token.handle, value.token.epoch) else { throw FileAccessFailure.revoked }
         local = value.local
@@ -885,7 +882,7 @@ class CoreBridge {
     }
 
     private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
-        guard host != 0, kl_abi_version() == 13 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
+        guard host != 0, kl_abi_version() == 14 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
         let args = call.arguments as? [String: Any] ?? [:]
         switch call.method {
         case "systemAccent":
@@ -1317,7 +1314,8 @@ class CoreBridge {
                 result(FlutterError(code: "stale", message: "确认已失效，请重新检查修改", details: nil)); return
             }
             generation += 1
-        unlockPublication = nil
+            unlockPublication = nil
+            restoreUnlockScope?.close(); restoreUnlockScope = nil
             clipboardContext = UUID().uuidString
             revokeInputs()
             channel?.invokeMethod("clipboardContextChanged", arguments: nil)
@@ -1336,10 +1334,29 @@ class CoreBridge {
             // do not lock other sessions that may have been created meanwhile.
             revokeSessionPresentation(invalidatePending: false)
             result(true)
+        case "prepareRestoreUnlock":
+            guard args["selection"] as? String == selectionID, let selectionID,
+                  let source = binding, let recovery = workspace, let id = sourceID,
+                  let url = vaultURL, let writes = writeAccess, let write = writeCapability else {
+                result(FlutterError(code: "stale", message: "请重新打开密码库并确认恢复权限", details: nil)); return
+            }
+            do {
+                restoreUnlockScope?.close(); restoreUnlockScope = nil
+                unlockPublication = nil
+                let scope = try NativeRestoreScopeRegistration(host: host, source: source.source, sourceID: id,
+                    name: url.lastPathComponent, vaultAccess: writes, vault: write,
+                    recoveryAccess: recovery.recoveryAccess, recovery: recovery.recovery)
+                let ticket = UUID().uuidString
+                restoreUnlockScope = scope
+                unlockPublication = (ticket, selectionID, source.source)
+                result(["host": host, "source": source.source, "selection": selectionID,
+                    "requestEditable": true, "ticket": ticket, "registration": scope.registration])
+            } catch { result(failure(error)) }
         case "prepareUnlock":
             guard args["selection"] as? String == selectionID, let selectionID, let source = binding else {
                 result(FlutterError(code: "stale", message: "密码库已切换，请重新打开", details: nil)); return
             }
+            restoreUnlockScope?.close(); restoreUnlockScope = nil
             let ticket = UUID().uuidString
             unlockPublication = (ticket, selectionID, source.source)
             result(["host": host, "source": source.source, "selection": selectionID,
@@ -1355,6 +1372,20 @@ class CoreBridge {
                 result(FlutterError(code: "stale", message: "解锁操作已失效，请重试", details: nil)); return
             }
             unlockPublication = nil
+            let restoreScope = restoreUnlockScope
+            var restoredWriter: UInt64 = 0, restoredAuthority: UInt64 = 0
+            if let restoreScope {
+                guard args["registration"] as? UInt64 == restoreScope.registration,
+                      restoreScope.host == host, restoreScope.source == publication.source, editable,
+                      let writer = args["writer"] as? UInt64, writer != 0,
+                      let authority = args["authority"] as? UInt64, authority != 0 else {
+                    result(FlutterError(code: "stale", message: "恢复操作已失效，请重试", details: nil)); return
+                }
+                restoredWriter = writer; restoredAuthority = authority
+            } else if args["registration"] != nil || args["writer"] != nil || args["authority"] != nil {
+                result(FlutterError(code: "stale", message: "恢复操作已失效，请重试", details: nil)); return
+            }
+            let writer = restoredWriter, authority = restoredAuthority
             let token = KlSessionToken(handle: handle, epoch: epoch)
             let recovery = workspace, id = sourceID, url = vaultURL
             let writes = writeAccess, write = writeCapability
@@ -1362,34 +1393,22 @@ class CoreBridge {
             work(result, publish: { payload in
                 guard let value = payload as? UnlockPayload else { throw FileAccessFailure.unavailable }
                 try self.publishUnlocked(value)
+                if let restoreScope {
+                    restoreScope.close()
+                    if self.restoreUnlockScope === restoreScope { self.restoreUnlockScope = nil }
+                }
                 return true
             }) {
                 guard self.attachmentSessionIsCurrent(token.handle, token.epoch) else { throw FileAccessFailure.revoked }
                 var local: NativeLocalWriteBinding?
-                if editable, let recovery, let id, let url, let writes, let write {
+                if let restoreScope {
+                    local = try restoreScope.adopt(token: token, writer: writer, authority: authority)
+                } else if editable, let recovery, let id, let url, let writes, let write {
                     local = try NativeLocalWriteBinding(host: self.host, token: token, name: url.lastPathComponent,
                         sourceID: id, vaultAccess: writes, vault: write, recoveryAccess: recovery.recoveryAccess, recovery: recovery.recovery)
                 }
                 guard self.attachmentSessionIsCurrent(token.handle, token.epoch) else { throw FileAccessFailure.revoked }
                 return UnlockPayload(token: token, editable: editable, local: local, vaultName: vaultName)
-            }
-        case "restoreUnlock":
-            guard args["selection"] as? String == selectionID,
-                  let source = binding, let recovery = workspace, let id = sourceID,
-                  let url = vaultURL, let write = writeCapability, let writes = writeAccess else {
-                result(FlutterError(code: "stale", message: "请重新打开密码库并确认恢复权限", details: nil)); return
-            }
-            work(result, publish: { payload in
-                guard let value = payload as? UnlockPayload else { throw FileAccessFailure.unavailable }
-                try self.publishUnlocked(value)
-                return ["host": self.host, "handle": value.token.handle, "epoch": value.token.epoch, "editable": value.editable, "selection": self.selectionID ?? "", "vaultName": self.representedVaultName ?? "密码库"]
-            }) {
-                var secret = (args["password"] as? String).map { Data($0.utf8) }
-                defer { if secret != nil { secret!.resetBytes(in: 0..<secret!.count) } }
-                let (local, token) = try NativeLocalWriteBinding.restore(host: self.host, source: source.source, name: url.lastPathComponent,
-                    sourceID: id, password: secret, keyfile: nil, vaultAccess: writes, vault: write,
-                    recoveryAccess: recovery.recoveryAccess, recovery: recovery.recovery)
-                return self.unlockPayload(token, editable: true, local: local)
             }
         default: result(FlutterMethodNotImplemented)
         }

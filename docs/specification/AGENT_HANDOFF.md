@@ -96,10 +96,10 @@ platform/
 ### 仍未完成
 
 - **A-04已于2026-10-31通过有限关卡**：四模式×8阶段32例、当前ABI10资格、独立保真/未知拒写、ENOSPC/外改/备份失败及pre/post主GUI组合，见A04-write-recovery-acceptance.md。不要重复旧泛化缺口或新增算法×阶段×GUI笛卡尔积；完整G关仍开放。
-- **A-05**：单静态库FRB已接HostState、列表/分组、详情/字段、历史/附件/TOTP/生成器、修改/普通保存/主密码及条目工作区等合同；旧详情/字段待迁说法已过期。main ABI13，备份浏览/校验typed、所见文件/目录/revision恢复保护见typed-backup-browser-contract.md。打开/解锁/创建、草稿/另存/文件切换及恢复C传输与重开编排仍待收敛；Swift平台能力保留。具体以frb-gap.md与最新进度为准，父项未关闭；
+- **A-05**：单静态库FRB已接HostState、列表/分组、详情/字段、历史/附件/TOTP/生成器、修改/普通保存/主密码及条目工作区等合同；旧详情/字段待迁说法已过期。main ABI14，备份浏览/校验typed、所见文件/目录/revision恢复保护见typed-backup-browser-contract.md。普通/恢复解锁已由A-05ao/ap迁typed；打开/创建、私有恢复副本/记录管理/另存/文件切换及备份恢复C传输与重开编排仍待收敛；Swift平台能力保留。具体以frb-gap.md与最新进度为准，父项未关闭；
 - **B-06**：PRD逐屏视觉与旧入口清理、真实VoiceOver/完整焦点链仍缺；B-07于2026-10-31完成Riverpod/ActionRegistry有限闭环，见command-registry-acceptance.md；
 - **D-06** 已补齐：收藏/最近使用逐页读取全库摘要；真实 GUI/Sandbox 验收仍归 G 阶段；
-- **F-03/F-04b**：设置功能入口已实现，仍缺当前库设置/主密码有限GUI故障闭环、持久化联合复核及真实辅助功能；快速解锁仍有规格§3.3可选择实现与当前禁用决策的差距。不要把旧“设置未实现”重新列为开发任务；
+- **F-03/F-04b**：设置功能入口已实现，当前库设置四类有限故障/接受前冲突已由F-03x/y完成；仍缺主密码GUI完整失败/冲突、设置持久化联合复核及真实辅助功能；快速解锁仍有规格§3.3可选择实现与当前禁用决策的差距。不要把旧“设置未实现”重新列为开发任务；
 - **G-01/G-02**：全部 P0、人工 GUI、真实 Sandbox、完整安全/性能审计、Developer ID 签名/公证与正式安装。
 
 需要人工/系统授权的步骤见 `blocked-acceptance.md`。
@@ -117,3 +117,7 @@ python3 scripts/verify_release.py --full
 - 正式应用 `~/Applications/Keeplune.app` 可能正在运行；不要强制退出或修改其数据。
 - 所有实机验证使用隔离 Release + 合成库；隔离 `.app` 用后终止、注销、删除。
 - 不提交构建产物、真实库、密钥或凭据。
+
+### 2026-11-01接续更新（候选55）
+
+普通和恢复解锁都已typed，勿重写旧Swift unlock/restoreUnlock。ABI14、Native36/113/Foundation66、Flutter812及最终24/analyze；54真实恢复保存/独立完整比较与55相同Rust/Native资格，见typed-recovery-unlock-contract.md。继续A-05打开/创建、私有恢复副本/记录管理、另存/文件切换及备份恢复重开；B/F辅助功能和完整G关仍开。固定30/37、7项剩余，正式安装版本以current-application-installation.json为准。

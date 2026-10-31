@@ -1,6 +1,6 @@
 # 普通解锁的类型化合同
 
-2026-11-01，A-05ao，Release53。普通主密码解锁由Flutter→FRB `unlock_vault`→同一Rust HostRegistry完成；Swift旧普通 `unlock` 产品分支已删除，不再收到普通解锁密码，也不再选择可编辑/只读codec。恢复草稿独立保留 `restoreUnlock`，仍属A-05后续迁移，不能称全部凭据流程已离开Swift。
+2026-11-01，A-05ao，Release53。普通主密码解锁由Flutter→FRB `unlock_vault`→同一Rust HostRegistry完成；Swift旧普通 `unlock` 产品分支已删除，不再收到普通解锁密码，也不再选择可编辑/只读codec。恢复草稿在本切片初版独立保留；现已由A-05ap迁移并删除restoreUnlock，见typed-recovery-unlock-contract.md。创建及私有恢复副本等其余凭据流程仍未全部离开Swift。
 
 ## 职责与身份
 

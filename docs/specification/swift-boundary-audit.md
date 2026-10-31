@@ -31,3 +31,7 @@ backupListJSON/backupVerifyJSON/backupVaultID/BackupFailure及两个旧业务cas
 ## Release53普通解锁
 
 Swift旧普通unlock入口、普通密码Data及codec/fallback编排删除；Rust通过typed unlock拥有认证结果。新增Swift仅scope/ticket/平台接纳和精确展示撤销，不接收普通密码；新增平台防护使本轮Swift净行数没有减少，不以行数声称迁移完成。restoreUnlock仍保留恢复密码和现有C恢复路径；打开/创建、草稿/另存/文件切换及恢复重开继续A-05。Rust5+5/Application77/Foundation66、Flutter802及最终13/analyze、最终53冷解锁/lock和原cipher不变通过，见typed-unlock-contract.md。
+
+## Release55恢复解锁
+
+旧restoreUnlock分支、恢复密码Data、事务恢复/认证/writer创建编排及unlockPayload库名JSON helper已删除；普通与恢复解锁均直达Rust typed API。新增RestoreScopeBinding只实现双目录lease、owned注册/注销和现有writer平台绑定，属于必要系统能力；不以Swift净行数判断业务是否迁完。旧四凭据C/内部harness保留，不作产品fallback。当前待迁集中于打开/创建、私有恢复副本、恢复记录检查/归档、另存/文件切换及备份恢复C传输/重开；不重新列已完成的条目/TOTP/生成器/备份浏览等。验证见typed-recovery-unlock-contract.md。

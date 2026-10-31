@@ -18,11 +18,17 @@ class SyntheticRustApi implements RustLibApi {
     final scope = await coreChannel.invokeMapMethod<String, dynamic>(
       'testUnlockSelection',
     );
-    final raw = await coreChannel.invokeMapMethod<String, dynamic>('unlock', {
-      'selection': scope?['selection'] ?? 'synthetic',
-      'password': password,
-      'restore': false,
-    });
+    Map<String, dynamic>? raw;
+    try {
+      raw = await coreChannel.invokeMapMethod<String, dynamic>('unlock', {
+        'selection': scope?['selection'] ?? 'synthetic',
+        'password': password,
+        'restore': false,
+      });
+    } on PlatformException catch (e) {
+      if (e.code == 'core_5') throw frb.BridgeUnlockError.authenticationFailed;
+      rethrow;
+    }
     if (raw == null) throw frb.BridgeUnlockError.invalidDatabase;
     return frb.BridgeVaultUnlock(
       host: BigInt.from(raw['host'] as int),
@@ -44,6 +50,62 @@ class SyntheticRustApi implements RustLibApi {
       'host': hostHandle.toInt(),
       'handle': sessionHandle.toInt(),
       'epoch': epoch.toInt(),
+    });
+  }
+
+  @override
+  Future<frb.BridgeRecoveryUnlock> crateApiRestoreVault({
+    required BigInt hostHandle,
+    required BigInt sourceHandle,
+    required BigInt registration,
+    required String password,
+  }) async {
+    final scope = await coreChannel.invokeMapMethod<String, dynamic>(
+      'testUnlockSelection',
+    );
+    Map<String, dynamic>? raw;
+    try {
+      raw = await coreChannel.invokeMapMethod<String, dynamic>('unlock', {
+        'selection': scope?['selection'] ?? 'synthetic',
+        'password': password,
+        'restore': true,
+      });
+    } on PlatformException catch (e) {
+      if (e.code == 'core_5')
+        throw frb.BridgeRecoveryUnlockError.authenticationFailed;
+      if (e.code == 'core_13')
+        throw frb.BridgeRecoveryUnlockError.storageUnavailable;
+      if (e.code == 'core_15')
+        throw frb.BridgeRecoveryUnlockError.commitUncertain;
+      rethrow;
+    }
+    if (raw == null) throw frb.BridgeRecoveryUnlockError.invalidDatabase;
+    return frb.BridgeRecoveryUnlock(
+      host: BigInt.from(raw['host'] as int),
+      source: sourceHandle,
+      sessionHandle: BigInt.from(raw['handle'] as int),
+      epoch: BigInt.from(raw['epoch'] as int),
+      vaultName: raw['vaultName'] as String?,
+      writer: BigInt.from(raw['writer'] as int? ?? 19),
+      authority: BigInt.from(raw['authority'] as int? ?? 23),
+      registration: BigInt.from(
+        raw['registration'] as int? ?? registration.toInt(),
+      ),
+    );
+  }
+
+  @override
+  Future<void> crateApiAbandonRecoveryUnlock({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt writer,
+  }) async {
+    await coreChannel.invokeMethod<void>('abandonRecoveryUnlock', {
+      'host': hostHandle.toInt(),
+      'handle': sessionHandle.toInt(),
+      'epoch': epoch.toInt(),
+      'writer': writer.toInt(),
     });
   }
 

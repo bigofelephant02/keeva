@@ -449,6 +449,19 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
         try self.init(owner: LocalHandle(host: host, context: context, token: token), authority: authority,
                       vaultAccess: vaultAccess, vault: vault, recoveryAccess: recoveryAccess, recovery: recovery)
     }
+    static func adoptRestored(host: UInt64, token: KlSessionToken, context: UInt64, authority: UInt64,
+                              vaultAccess: NativeWriteDirectoryAccess, vault: WriteDirectoryCapability,
+                              recoveryAccess: NativeWriteDirectoryAccess, recovery: WriteDirectoryCapability) throws -> NativeLocalWriteBinding {
+        guard context != 0, authority != 0 else { throw FileAccessFailure.invalidGrant }
+        var state = KlLocalState(), session = KlSessionStatus()
+        let status = kl_local_state(host, context, &state)
+        guard status == KL_OK else { throw NativeCoreFailure(status: status) }
+        guard state.authority == authority,
+              kl_session_status(host, token.handle, &session) == KL_OK,
+              session.unlocked == 1, session.epoch == token.epoch else { throw FileAccessFailure.revoked }
+        return try Self(owner: LocalHandle(host: host, context: context, token: token), authority: authority,
+                        vaultAccess: vaultAccess, vault: vault, recoveryAccess: recoveryAccess, recovery: recovery)
+    }
     deinit {
         vaultAccess.removeRevocationObserver(vaultObserver)
         recoveryAccess.removeRevocationObserver(recoveryObserver)

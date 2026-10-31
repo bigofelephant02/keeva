@@ -21,6 +21,7 @@ void main() {
     'platform-refused',
     'invalid-database',
     'transport-shape',
+    'authentication',
   ]) {
     test(
       'typed unlock $mode keeps capability and session publication separate',
@@ -49,6 +50,11 @@ void main() {
                     (call.arguments as Map)['password'],
                     mode == 'empty-password' ? '' : 'synthetic-only',
                   );
+                  if (mode == 'authentication')
+                    throw PlatformException(
+                      code: 'core_5',
+                      message: 'internal decoder detail',
+                    );
                   if (mode == 'late-rust') current = false;
                   if (mode == 'invalid-database') return null;
                   return {
@@ -98,7 +104,11 @@ void main() {
               isA<PlatformException>().having(
                 (error) => error.message,
                 'safe message',
-                mode == 'transport-shape' ? equals('无法解锁密码库，请重试') : isNotNull,
+                mode == 'transport-shape'
+                    ? equals('无法解锁密码库，请重试')
+                    : mode == 'authentication'
+                    ? equals('无法验证主密码。请检查密码；当前版本暂不支持需要密钥文件的密码库。')
+                    : isNotNull,
               ),
             ),
           );
