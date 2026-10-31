@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -649,7 +650,7 @@ class SyntheticCore {
       case 'syntheticQueryEntryTotp':
         totpReads++;
         expectSync((args['id'] as String).isNotEmpty, isTrue);
-        final sampled = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+        final sampled = clock.now().millisecondsSinceEpoch ~/ 1000;
         return jsonEncode({
           'epoch': 1,
           'revision': historyRevision,
@@ -5408,23 +5409,24 @@ void main() {
 
   testWidgets(
     'TOTP panel shows a generated code, countdown, copies, and clears on lock',
-    (tester) async {
-      final core = SyntheticCore()..totpField = true;
-      await prepare(tester, core);
-      expect(core.totpReads, greaterThanOrEqualTo(1));
-      expect(find.byKey(const Key('totp-panel')), findsOneWidget);
-      expect(find.text('94287082'), findsOneWidget);
-      expect(find.text('otp'), findsNothing);
-      expect(find.textContaining('秒后更新'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('copy-totp')));
-      await tester.pumpAndSettle();
-      expect(find.text('已复制验证码，将自动清除'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('lock')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('totp-panel')), findsNothing);
-      expect(find.text('94287082'), findsNothing);
-      await tester.pumpWidget(const SizedBox.shrink());
-    },
+    (tester) =>
+        withClock(Clock.fixed(DateTime.utc(2026, 1, 1, 0, 0, 5)), () async {
+          final core = SyntheticCore()..totpField = true;
+          await prepare(tester, core);
+          expect(core.totpReads, greaterThanOrEqualTo(1));
+          expect(find.byKey(const Key('totp-panel')), findsOneWidget);
+          expect(find.text('94287082'), findsOneWidget);
+          expect(find.text('otp'), findsNothing);
+          expect(find.textContaining('秒后更新'), findsOneWidget);
+          await tester.tap(find.byKey(const Key('copy-totp')));
+          await tester.pumpAndSettle();
+          expect(find.text('已复制验证码，将自动清除'), findsOneWidget);
+          await tester.tap(find.byKey(const Key('lock')));
+          await tester.pumpAndSettle();
+          expect(find.byKey(const Key('totp-panel')), findsNothing);
+          expect(find.text('94287082'), findsNothing);
+          await tester.pumpWidget(const SizedBox.shrink());
+        }),
   );
 
   testWidgets('favorites persist as local metadata and filter the page', (

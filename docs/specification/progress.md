@@ -1,3 +1,9 @@
+## 2026-10-31：G-02j旧编辑页TOTP验证时钟固定
+
+- V1无用入口清理的首次定向274通过/1失败，唯一旧TOTP页面用例在真实30秒边界取不到有效投影。此前时钟整改未覆盖这条遗留用例，不能单纯重跑忽略。
+- SyntheticCore使用默认真实clock.now，单项测试withClock固定周期内时间，使采样和UI/clipboard使用同一时钟。产品校验/Native最终期限完全不改；定向1项通过。仅暂存这个测试修复，产品入口清理另提交。
+- 证据v1-password-only-2026-10-31/flutter-targeted.log及totp-clock-green.log。固定30/37完成、7/37未完成。
+
 ## 2026-10-31：A-05ah网址权威读取移除Swift旧业务
 
 - typed prepare返回一次性身份票据，不把URL交Dart；Rust消费时精确epoch/revision重读，借用回调后零化，不持锁跨平台调用，生命周期清理/替换/replay拒绝。删除Swift fieldJSON/旧openURL/WebsitePayload及所见版本判断，保留平台浏览器安全规则与立即revision核对。ABI11全链同步。
