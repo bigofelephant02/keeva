@@ -17,6 +17,22 @@ pub(crate) use typed_mutations::{
 mod master_password;
 pub(crate) use master_password::{change_master_password_typed, query_save_state_typed};
 
+#[path = "local/attachment_staging.rs"]
+mod attachment_staging;
+#[path = "local/entry_workspace.rs"]
+mod entry_workspace;
+pub(crate) use entry_workspace::{
+    add_entry_attachment_typed, commit_entry_workspace_typed, discard_staged_attachments_typed,
+};
+pub(crate) fn attachment_lifecycle<T>(action: impl FnOnce() -> T) -> T {
+    attachment_staging::lifecycle(action)
+}
+pub(crate) fn clear_staged_host(host: Option<u64>) {
+    attachment_staging::clear_host(host);
+}
+pub(crate) fn clear_staged_session(host: u64, session: u64) {
+    attachment_staging::clear_session(host, session);
+}
 type ScopeAction =
     unsafe extern "C" fn(*mut c_void, KlLocalScope, KlLocalScope, KlLocalScope) -> u32;
 #[repr(C)]
@@ -60,6 +76,9 @@ fn withdraw(registration: &Registration) {
         .active
         .lock()
         .unwrap_or_else(|p| p.into_inner()) = false;
+    attachment_staging::lifecycle(|| {
+        attachment_staging::clear_registration(registration.writer, registration.id)
+    });
 }
 pub(super) fn remove_writer(writer: u64) {
     let removed = PORTS
@@ -1633,3 +1652,11 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "local/entry_workspace_tests.rs"]
+mod entry_workspace_tests;
+
+#[cfg(test)]
+#[path = "local/entry_workspace_export_tests.rs"]
+mod entry_workspace_export_tests;

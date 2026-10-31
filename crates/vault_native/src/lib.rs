@@ -408,13 +408,39 @@ fn backup_status(error: vault_storage::backup::BackupError) -> Status {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_host_lock_all(handle: u64) -> u32 {
-    guard(|| host(handle)?.lock_all().map_err(Status::from))
+    guard(|| {
+        #[cfg(all(unix, feature = "local-product"))]
+        {
+            local::attachment_lifecycle(|| {
+                let result = host(handle)?.lock_all().map_err(Status::from);
+                local::clear_staged_host(Some(handle));
+                result
+            })
+        }
+        #[cfg(not(all(unix, feature = "local-product")))]
+        {
+            host(handle)?.lock_all().map_err(Status::from)
+        }
+    })
 }
 
 /// Lock sessions while retaining source handles for a same-file unlock.
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_host_lock_sessions(handle: u64) -> u32 {
-    guard(|| host(handle)?.lock_sessions().map_err(Status::from))
+    guard(|| {
+        #[cfg(all(unix, feature = "local-product"))]
+        {
+            local::attachment_lifecycle(|| {
+                let result = host(handle)?.lock_sessions().map_err(Status::from);
+                local::clear_staged_host(Some(handle));
+                result
+            })
+        }
+        #[cfg(not(all(unix, feature = "local-product")))]
+        {
+            host(handle)?.lock_sessions().map_err(Status::from)
+        }
+    })
 }
 
 #[repr(C)]
@@ -520,9 +546,22 @@ pub unsafe extern "C" fn kl_source_read_publish(
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_source_revoke(host_handle: u64, source: u64) -> u32 {
     guard(|| {
-        host(host_handle)?
-            .source_revoke(source)
-            .map_err(Status::from)
+        #[cfg(all(unix, feature = "local-product"))]
+        {
+            local::attachment_lifecycle(|| {
+                let result = host(host_handle)?
+                    .source_revoke(source)
+                    .map_err(Status::from);
+                local::clear_staged_host(Some(host_handle));
+                result
+            })
+        }
+        #[cfg(not(all(unix, feature = "local-product")))]
+        {
+            host(host_handle)?
+                .source_revoke(source)
+                .map_err(Status::from)
+        }
     })
 }
 
@@ -768,6 +807,13 @@ pub unsafe extern "C" fn kl_session_lock(
         unsafe {
             out_status.write(KlSessionStatus::default());
         }
+        #[cfg(all(unix, feature = "local-product"))]
+        let status = local::attachment_lifecycle(|| {
+            let result = host(host_handle)?.lock(session).map_err(Status::from);
+            local::clear_staged_session(host_handle, session);
+            result
+        })?;
+        #[cfg(not(all(unix, feature = "local-product")))]
         let status = host(host_handle)?.lock(session).map_err(Status::from)?;
         unsafe {
             out_status.write(KlSessionStatus {
@@ -782,7 +828,20 @@ pub unsafe extern "C" fn kl_session_lock(
 
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_session_close(host_handle: u64, session: u64) -> u32 {
-    guard(|| host(host_handle)?.close(session).map_err(Status::from))
+    guard(|| {
+        #[cfg(all(unix, feature = "local-product"))]
+        {
+            local::attachment_lifecycle(|| {
+                let result = host(host_handle)?.close(session).map_err(Status::from);
+                local::clear_staged_session(host_handle, session);
+                result
+            })
+        }
+        #[cfg(not(all(unix, feature = "local-product")))]
+        {
+            host(host_handle)?.close(session).map_err(Status::from)
+        }
+    })
 }
 
 /// # Safety

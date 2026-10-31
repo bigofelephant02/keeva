@@ -544,6 +544,42 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
     func acceptsSession(handle: UInt64, epoch: UInt64) -> Bool {
         owner.token.handle == handle && owner.token.epoch == epoch
     }
+    // Platform transfer only. Rust owns staged bytes, limits and token lifetime.
+    func stageAttachment(name: String, data: Data) throws -> String {
+        let identity = try prepareSaveScopePort().scopeIdentity
+        let name = Array(name.utf8)
+        var token = [UInt8](repeating: 0, count: 65)
+        let status = name.withUnsafeBufferPointer { name in
+            data.withUnsafeBytes { bytes in
+                token.withUnsafeMutableBufferPointer { output in
+                    kl_local_stage_attachment(identity.host, identity.writer, identity.handle,
+                        identity.epoch, identity.registration, name.baseAddress, name.count,
+                        bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count,
+                        output.baseAddress, output.count)
+                }
+            }
+        }
+        guard status == KL_OK else { throw NativeCoreFailure(status: status) }
+        guard token[64] == 0, token.prefix(64).allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }) else {
+            throw NativeCoreFailure(status: UInt32(KL_INTERNAL))
+        }
+        return String(decoding: token.prefix(64), as: UTF8.self)
+    }
+    func discardStagedAttachment(_ token: String) throws {
+        let identity = try prepareSaveScopePort().scopeIdentity
+        let token = Array(token.utf8)
+        let status = token.withUnsafeBufferPointer {
+            kl_local_discard_staged_attachment(identity.host, identity.writer, identity.handle,
+                identity.epoch, identity.registration, $0.baseAddress, $0.count)
+        }
+        guard status == KL_OK else { throw NativeCoreFailure(status: status) }
+    }
+    func discardStagedAttachments() throws {
+        let identity = try prepareSaveScopePort().scopeIdentity
+        let status = kl_local_discard_all_staged_attachments(identity.host, identity.writer,
+            identity.handle, identity.epoch, identity.registration)
+        guard status == KL_OK else { throw NativeCoreFailure(status: status) }
+    }
     func state() throws -> KlLocalState {
         var state = KlLocalState()
         let code = kl_local_state(owner.host, owner.context, &state)

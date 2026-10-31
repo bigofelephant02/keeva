@@ -1,0 +1,93 @@
+{
+  "synthetic_only": true,
+  "profile": "aes-aes",
+  "credentials": "password",
+  "engine": {
+    "assembly_sha256": "f1954cbb4e4b01feaa71743557826272bf64479c0d4dacffd1d142e89d32c0a7",
+    "sources": {
+      "foundation/interop/keepass/Headless.cs": "ce0e6be8b64778dcfdfafe05dca848b110225ccc478c92cab1ec83826ea89379",
+      "foundation/interop/keepass/Program.cs": "ba9e16e807d6b5cc11d3a5bc8840d827c63944e3184d72a25b9055448458b98e",
+      "foundation/interop/keepass/StructuralUndo.cs": "8e986da49a58586d246efb32dc352f6ec28ce4f65e95f8527546fa3591ae9f90",
+      "foundation/interop/keepass/TypedEntryWorkspace.cs": "c6dce84170ba64b4fdb8be412e5fba3862f7a22b9277080927f73a6d072ed44b",
+      "foundation/interop/keepass/EngineProbe.csproj": "f1bcc392805e186e2ca5cedafaf88271715beb50222d01198b1cd5b225f1d5da"
+    }
+  },
+  "native_exporter_executed": true,
+  "cases": [
+    {
+      "case": "edit",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "file": "result.kdbx",
+          "sha256": "25a6717a2fbc456df26dfa012d05356df18f266a9fd884a5061fb0524ae3bfa8",
+          "keepass_full_canonical": "passed",
+          "xc_reopen": "passed",
+          "xc_current_attachment_bytes": "passed",
+          "xc_current_attachment_exports": 3
+        },
+        {
+          "file": "independent-result.kdbx",
+          "sha256": "130fd646074d00d345120c61ef826ad9f768ebf35c4cc35926abe74eb30a2ceb",
+          "keepass_full_canonical": "passed",
+          "xc_reopen": "passed",
+          "xc_current_attachment_bytes": "passed",
+          "xc_current_attachment_exports": 3
+        }
+      ]
+    },
+    {
+      "case": "create",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "file": "result.kdbx",
+          "sha256": "7f45013b7c07eae41aa899fbb92231f7df2510f659d0f3b36727b0fe1d606eb3",
+          "keepass_full_canonical": "passed",
+          "xc_reopen": "passed",
+          "xc_current_attachment_bytes": "passed",
+          "xc_current_attachment_exports": 4
+        },
+        {
+          "file": "independent-result.kdbx",
+          "sha256": "8e66dd34a0c33cdb57b2ccdf348da40bb0f4e76c4c66a6674834a626063b1923",
+          "keepass_full_canonical": "passed",
+          "xc_reopen": "passed",
+          "xc_current_attachment_bytes": "passed",
+          "xc_current_attachment_exports": 4
+        }
+      ]
+    },
+    {
+      "case": "add",
+      "source_unchanged": true,
+      "snapshots": [
+        {
+          "file": "result.kdbx",
+          "sha256": "be672fd9b625b226511d116687875174f5b34b8a0d4fc72d0da061fd111d79db",
+          "keepass_full_canonical": "passed",
+          "xc_reopen": "passed",
+          "xc_current_attachment_bytes": "passed",
+          "xc_current_attachment_exports": 3
+        },
+        {
+          "file": "independent-result.kdbx",
+          "sha256": "ee78364a887aedff5341508971c6e519b66dabc1ad336df03607c72c033c2454",
+          "keepass_full_canonical": "passed",
+          "xc_reopen": "passed",
+          "xc_current_attachment_bytes": "passed",
+          "xc_current_attachment_exports": 3
+        }
+      ]
+    }
+  ],
+  "case_count": 3,
+  "snapshot_count_including_independent_resaves": 6,
+  "normalizer_changed": false,
+  "gui_verified": false,
+  "limits": [
+    "One AES/AES password-only profile; not the complete F2 credential/algorithm matrix",
+    "Actual GUI and App Sandbox are separate; Native exporter uses synthetic platform callbacks",
+    "KeePass full Canonical proves historical attachment bytes; XC exports current attachment bytes"
+  ]
+}

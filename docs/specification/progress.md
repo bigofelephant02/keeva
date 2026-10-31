@@ -5,6 +5,14 @@
 
 
 
+## 2026-10-31：typed 条目工作区 Rust/平台合同通过（UI 集成中）
+
+- Rust 接管零化附件暂存及精确注册/session/epoch身份，窄C导入/释放不接业务JSON；全局暂存32MiB与在途工作副本独立32MiB许可，撤销后副本清零才归还。编辑/创建/独立附件走同Core原子候选，消费token后只保存accepted N；纯移动保留结构Undo，混合修改仍一次条目历史。
+- 最终Native74默认并行、默认及all-features严格Clippy、真实FRB生成通过；修复首轮可见性、FRB编码与Drop冲突及两项lint，失败日志保留。零化守卫位于API入口而非手改生成绑定。
+- 官方KeePass源码hash与引擎探测通过；AES-AES/password三场景共六快照完整Canonical/独立重存/再比较及XC当前附件字节通过，不放宽normalizer，原密文不变。此为明确有限矩阵，非完整F2。
+- 最终Swift6四凭据严格harness覆盖新stage/幂等单个与全部discard/非法名称及旧恢复保存合同，归档hash5ce53584dae04fdffa194d24a5947f5ca101b151f73dc08068ed29b9a85cdf64。Flutter产品接线及最后跨流程回执回归仍在单独收尾，尚无本切片Release/实机证据；正式28。
+- 证据 typed-entry-workspace-contract.md 与 evidence/typed-entry-workspace-2026-10-31/。A-05ab保持开放，固定 **28/37 完成、9/37 未完成**。
+
 ## 2026-10-31：新建条目权威 UUID 合同通过
 
 - 新增 VaultDocument 的窄 stage_create_entry 与 Core create_entry_recoverable_revision；adapter 在原有同一次创建/预算/编码中捕获新 UUID，仅在同一次持久恢复候选接受后返回。默认 adapter 明确拒绝，不以分页差集或第二次修改猜身份。创建仍是结构撤销 barrier。

@@ -124,6 +124,18 @@ private func roundtrip(_ original: Data, _ mode: Int) throws {
     let samePort = try binding!.prepareSaveScopePort()
     try check(preparedPort.scopeIdentity.registration == samePort.scopeIdentity.registration)
     try check(preparedPort.scopeIdentity.handle == token.handle && preparedPort.scopeIdentity.epoch == token.epoch)
+    let stagedToken = try binding!.stageAttachment(name: "synthetic-stage.bin", data: Data([9, 0, 253]))
+    try check(stagedToken.utf8.count == 64)
+    try binding!.discardStagedAttachment(stagedToken)
+    // Discard is idempotent and never changes the vault candidate/revision.
+    try binding!.discardStagedAttachment(stagedToken)
+    _ = try binding!.stageAttachment(name: "synthetic-empty.bin", data: Data())
+    try binding!.discardStagedAttachments()
+    try check(binding!.state().phase == 0 && binding!.state().revision == 0)
+    do {
+        _ = try binding!.stageAttachment(name: "../invalid.bin", data: Data())
+        throw Failed.invariant(#line)
+    } catch let failure as NativeCoreFailure { try check(failure.status == KL_INVALID_ARGUMENT) }
     try preparedPort.unregister()
     do { try preparedPort.unregister(); throw Failed.invariant(#line) }
     catch let failure as NativeCoreFailure { try check(failure.status == KL_INVALID_HANDLE) }

@@ -44,6 +44,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeEntryQuery dco_decode_box_autoadd_bridge_entry_query(dynamic raw);
 
   @protected
+  BridgeEntryWorkspace dco_decode_box_autoadd_bridge_entry_workspace(
+    dynamic raw,
+  );
+
+  @protected
   BridgeGroupMutation dco_decode_box_autoadd_bridge_group_mutation(dynamic raw);
 
   @protected
@@ -90,6 +95,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeEntryField dco_decode_bridge_entry_field(dynamic raw);
 
   @protected
+  BridgeEntryFieldInput dco_decode_bridge_entry_field_input(dynamic raw);
+
+  @protected
   BridgeEntryIcon dco_decode_bridge_entry_icon(dynamic raw);
 
   @protected
@@ -115,6 +123,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeEntrySummary dco_decode_bridge_entry_summary(dynamic raw);
+
+  @protected
+  BridgeEntryWorkspace dco_decode_bridge_entry_workspace(dynamic raw);
+
+  @protected
+  BridgeEntryWorkspaceResult dco_decode_bridge_entry_workspace_result(
+    dynamic raw,
+  );
 
   @protected
   BridgeGroupMutation dco_decode_bridge_group_mutation(dynamic raw);
@@ -188,6 +204,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<BridgeEntryField> dco_decode_list_bridge_entry_field(dynamic raw);
+
+  @protected
+  List<BridgeEntryFieldInput> dco_decode_list_bridge_entry_field_input(
+    dynamic raw,
+  );
 
   @protected
   List<BridgeEntryMutation> dco_decode_list_bridge_entry_mutation(dynamic raw);
@@ -277,6 +298,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeEntryWorkspace sse_decode_box_autoadd_bridge_entry_workspace(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeGroupMutation sse_decode_box_autoadd_bridge_group_mutation(
     SseDeserializer deserializer,
   );
@@ -331,6 +357,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeEntryField sse_decode_bridge_entry_field(SseDeserializer deserializer);
 
   @protected
+  BridgeEntryFieldInput sse_decode_bridge_entry_field_input(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeEntryIcon sse_decode_bridge_entry_icon(SseDeserializer deserializer);
 
   @protected
@@ -366,6 +397,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeEntrySummary sse_decode_bridge_entry_summary(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeEntryWorkspace sse_decode_bridge_entry_workspace(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeEntryWorkspaceResult sse_decode_bridge_entry_workspace_result(
     SseDeserializer deserializer,
   );
 
@@ -457,6 +498,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<BridgeEntryField> sse_decode_list_bridge_entry_field(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<BridgeEntryFieldInput> sse_decode_list_bridge_entry_field_input(
     SseDeserializer deserializer,
   );
 
@@ -563,6 +609,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_bridge_entry_workspace(
+    BridgeEntryWorkspace self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_bridge_group_mutation(
     BridgeGroupMutation self,
     SseSerializer serializer,
@@ -629,6 +681,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_bridge_entry_field_input(
+    BridgeEntryFieldInput self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bridge_entry_icon(
     BridgeEntryIcon self,
     SseSerializer serializer,
@@ -679,6 +737,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_entry_summary(
     BridgeEntrySummary self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_entry_workspace(
+    BridgeEntryWorkspace self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_entry_workspace_result(
+    BridgeEntryWorkspaceResult self,
     SseSerializer serializer,
   );
 
@@ -802,6 +872,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_bridge_entry_field(
     List<BridgeEntryField> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_bridge_entry_field_input(
+    List<BridgeEntryFieldInput> self,
     SseSerializer serializer,
   );
 

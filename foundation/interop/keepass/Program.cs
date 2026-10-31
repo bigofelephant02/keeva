@@ -982,6 +982,9 @@ partial class Program
                 }
                 SaveNew(db, Path.Combine(work, "input.kdbx"), args[0] == "create-four-zero" ? 0x00040000U : 0U);
             }
+            else if (args[0] == "workspace-targets") WorkspaceTargets(work);
+            else if (args[0] == "compare-workspace") CompareWorkspace(work, args[4], args.Length > 5 && args[5] == "resaved");
+            else if (args[0] == "resave-workspace") SaveNew(Load(work, "result.kdbx", "password"), Path.Combine(work, "independent-result.kdbx"));
             else if (args[0] == "compare-save-as") CompareSaveAs(work, mode, args[4], args.Length > 5 && args[5] == "resaved");
             else if (args[0] == "resave-save-as") { string file = args[4] == "detached" ? "detached-copy.kdbx" : args[4] == "recovery" ? "recovered-copy.kdbx" : args[4] == "continued" ? "continued.kdbx" : args[4] == "conflict" ? "conflict-kept.kdbx" : "saved-copy.kdbx"; SaveNew(Load(work, file, mode), Path.Combine(work, "independent-" + file)); }
             else if (args[0] == "compare-typed-save") CompareTypedSave(work, int.Parse(args[4]), args.Length > 5 && args[5] == "resaved");

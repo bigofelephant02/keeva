@@ -1,0 +1,63 @@
+    Checking vault_application v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_application)
+    Checking vault_storage v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_storage)
+    Checking vault_kdbx v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_kdbx)
+    Checking vault_host v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_host)
+    Checking vault_native v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_native)
+error[E0509]: cannot move out of type `api::BridgeEntryFieldInput`, which implements the `Drop` trait
+    --> crates/vault_native/src/frb_generated.rs:1776:13
+     |
+1776 |             self.name.into_into_dart().into_dart(),
+     |             ^^^^^^^^^
+     |             |
+     |             cannot move out of here
+     |             move occurs because `self.name` has type `std::string::String`, which does not implement the `Copy` trait
+     |
+help: consider cloning the value if the performance cost is acceptable
+     |
+1776 |             self.name.clone().into_into_dart().into_dart(),
+     |                      ++++++++
+
+error[E0509]: cannot move out of type `api::BridgeEntryFieldInput`, which implements the `Drop` trait
+    --> crates/vault_native/src/frb_generated.rs:1777:13
+     |
+1777 |             self.value.into_into_dart().into_dart(),
+     |             ^^^^^^^^^^
+     |             |
+     |             cannot move out of here
+     |             move occurs because `self.value` has type `std::string::String`, which does not implement the `Copy` trait
+     |
+help: consider cloning the value if the performance cost is acceptable
+     |
+1777 |             self.value.clone().into_into_dart().into_dart(),
+     |                       ++++++++
+
+error[E0509]: cannot move out of type `api::BridgeEntryFieldInput`, which implements the `Drop` trait
+    --> crates/vault_native/src/frb_generated.rs:2542:30
+     |
+2542 |         <String>::sse_encode(self.name, serializer);
+     |                              ^^^^^^^^^
+     |                              |
+     |                              cannot move out of here
+     |                              move occurs because `self.name` has type `std::string::String`, which does not implement the `Copy` trait
+     |
+help: consider cloning the value if the performance cost is acceptable
+     |
+2542 |         <String>::sse_encode(self.name.clone(), serializer);
+     |                                       ++++++++
+
+error[E0509]: cannot move out of type `api::BridgeEntryFieldInput`, which implements the `Drop` trait
+    --> crates/vault_native/src/frb_generated.rs:2543:30
+     |
+2543 |         <String>::sse_encode(self.value, serializer);
+     |                              ^^^^^^^^^^
+     |                              |
+     |                              cannot move out of here
+     |                              move occurs because `self.value` has type `std::string::String`, which does not implement the `Copy` trait
+     |
+help: consider cloning the value if the performance cost is acceptable
+     |
+2543 |         <String>::sse_encode(self.value.clone(), serializer);
+     |                                        ++++++++
+
+For more information about this error, try `rustc --explain E0509`.
+error: could not compile `vault_native` (lib) due to 4 previous errors

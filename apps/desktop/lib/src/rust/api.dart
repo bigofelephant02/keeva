@@ -8,10 +8,38 @@ import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `project_host_state`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `zeroize`, `zeroize`
 
-/// Normal safe save, including Rust-owned daily backup admission. High-risk
-/// mutations keep their separate mandatory snapshot transaction.
+Future<BridgeEntryWorkspaceResult> commitEntryWorkspace({
+  required BridgeSafeSaveRequest request,
+  required BigInt expectedRevision,
+  required BridgeEntryWorkspace workspace,
+}) => RustLib.instance.api.crateApiCommitEntryWorkspace(
+  request: request,
+  expectedRevision: expectedRevision,
+  workspace: workspace,
+);
+
+Future<BridgeSaveState> addEntryAttachment({
+  required BridgeSafeSaveRequest request,
+  required BigInt expectedRevision,
+  required String id,
+  required String attachmentToken,
+}) => RustLib.instance.api.crateApiAddEntryAttachment(
+  request: request,
+  expectedRevision: expectedRevision,
+  id: id,
+  attachmentToken: attachmentToken,
+);
+
+Future<void> discardStagedAttachments({
+  required BridgeSafeSaveRequest request,
+  required List<String> tokens,
+}) => RustLib.instance.api.crateApiDiscardStagedAttachments(
+  request: request,
+  tokens: tokens,
+);
+
 /// Current save metadata from the exact existing writer; performs no FD IO.
 Future<BridgeSaveState> querySaveState({
   required BridgeSafeSaveRequest request,
@@ -31,6 +59,8 @@ Future<BridgeSaveState> changeMasterPassword({
   policy: policy,
 );
 
+/// Normal safe save, including Rust-owned daily backup admission. High-risk
+/// mutations keep their separate mandatory snapshot transaction.
 Future<BridgeSaveState> safeSave({
   required BridgeSafeSaveRequest request,
   required BridgeSafeSavePolicy policy,
@@ -279,6 +309,35 @@ class BridgeEntryField {
           empty == other.empty;
 }
 
+/// A field delta. None protection retains the existing protection setting.
+class BridgeEntryFieldInput {
+  final String name;
+  final String value;
+  final bool? protected;
+  final bool remove;
+
+  const BridgeEntryFieldInput({
+    required this.name,
+    required this.value,
+    this.protected,
+    required this.remove,
+  });
+
+  @override
+  int get hashCode =>
+      name.hashCode ^ value.hashCode ^ protected.hashCode ^ remove.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeEntryFieldInput &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          value == other.value &&
+          protected == other.protected &&
+          remove == other.remove;
+}
+
 class BridgeEntryIcon {
   final BridgeEntryIconKind kind;
   final int? index;
@@ -436,6 +495,66 @@ class BridgeEntrySummary {
           id == other.id &&
           title == other.title &&
           username == other.username;
+}
+
+class BridgeEntryWorkspace {
+  final String? id;
+  final String? group;
+  final List<String>? tags;
+  final List<BridgeEntryFieldInput> fields;
+  final List<String> removeAttachments;
+  final List<String> attachmentTokens;
+
+  const BridgeEntryWorkspace({
+    this.id,
+    this.group,
+    this.tags,
+    required this.fields,
+    required this.removeAttachments,
+    required this.attachmentTokens,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      group.hashCode ^
+      tags.hashCode ^
+      fields.hashCode ^
+      removeAttachments.hashCode ^
+      attachmentTokens.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeEntryWorkspace &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          group == other.group &&
+          tags == other.tags &&
+          fields == other.fields &&
+          removeAttachments == other.removeAttachments &&
+          attachmentTokens == other.attachmentTokens;
+}
+
+class BridgeEntryWorkspaceResult {
+  final BridgeSaveState state;
+  final String entryId;
+
+  const BridgeEntryWorkspaceResult({
+    required this.state,
+    required this.entryId,
+  });
+
+  @override
+  int get hashCode => state.hashCode ^ entryId.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeEntryWorkspaceResult &&
+          runtimeType == other.runtimeType &&
+          state == other.state &&
+          entryId == other.entryId;
 }
 
 class BridgeGroupMutation {

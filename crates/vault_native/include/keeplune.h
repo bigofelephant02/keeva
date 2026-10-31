@@ -364,6 +364,28 @@ uint32_t kl_local_save_port_register(uint64_t host, uint64_t writer,
 uint32_t kl_local_save_port_unregister(uint64_t host, uint64_t writer,
     KlSessionToken token, uint64_t registration);
 
+/* Platform-only bounded attachment import. Exact owned save-port identity is
+ * mandatory. UTF-8 name and bytes are borrowed synchronously; Rust stores a
+ * zeroizing copy, returning a random 64-character token plus trailing NUL.
+ * out_token_capacity >=65. No pointer/FD/path is retained. Total staging <=32MiB,
+ * <=1024 files, <=8 tokens per atomic workspace. Independent global working-copy
+ * budget <=32MiB remains charged through in-flight zeroizing buffer destruction,
+ * even when lifecycle revocation clears the staging registry.
+ * Failed admission retains tokens;
+ * durable candidate acceptance consumes them even if outer transport fails.
+ * Tokens are registration/session/epoch bound; revoke, close, lock and shutdown
+ * clear staging. In-flight copies are publication-revoked and zeroized on exit.
+ * Discard while an action owns a token returns Conflict (cannot cancel a
+ * transaction by freeing its input concurrently). No business JSON is accepted.
+ */
+uint32_t kl_local_stage_attachment(uint64_t host,uint64_t writer,uint64_t session,
+    uint64_t epoch,uint64_t registration,const uint8_t *name,size_t name_len,
+    const uint8_t *data,size_t data_len,uint8_t *out_token,size_t out_token_capacity);
+uint32_t kl_local_discard_staged_attachment(uint64_t host,uint64_t writer,uint64_t session,
+    uint64_t epoch,uint64_t registration,const uint8_t *token,size_t token_len);
+uint32_t kl_local_discard_all_staged_attachments(uint64_t host,uint64_t writer,
+    uint64_t session,uint64_t epoch,uint64_t registration);
+
 /* Additive scoped automatic-backup operations, local-product only. Same live
  * borrowed scope/callback/namespace-fence and no-retention contract as local IO.
  * FD is not authority. Native supplies the user-selected write grant throughout

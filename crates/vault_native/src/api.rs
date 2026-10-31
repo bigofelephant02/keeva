@@ -203,6 +203,106 @@ impl std::fmt::Display for BridgeSaveError {
     }
 }
 impl std::error::Error for BridgeSaveError {}
+/// A field delta. None protection retains the existing protection setting.
+pub struct BridgeEntryFieldInput {
+    pub name: String,
+    pub value: String,
+    pub protected: Option<bool>,
+    pub remove: bool,
+}
+impl zeroize::Zeroize for BridgeEntryFieldInput {
+    fn zeroize(&mut self) {
+        zeroize::Zeroize::zeroize(&mut self.value);
+    }
+}
+pub struct BridgeEntryWorkspace {
+    pub id: Option<String>,
+    pub group: Option<String>,
+    pub tags: Option<Vec<String>>,
+    pub fields: Vec<BridgeEntryFieldInput>,
+    pub remove_attachments: Vec<String>,
+    pub attachment_tokens: Vec<String>,
+}
+impl zeroize::Zeroize for BridgeEntryWorkspace {
+    fn zeroize(&mut self) {
+        for field in &mut self.fields {
+            field.zeroize();
+        }
+    }
+}
+pub struct BridgeEntryWorkspaceResult {
+    pub state: BridgeSaveState,
+    pub entry_id: String,
+}
+pub fn commit_entry_workspace(
+    request: BridgeSafeSaveRequest,
+    expected_revision: u64,
+    workspace: BridgeEntryWorkspace,
+) -> Result<BridgeEntryWorkspaceResult, BridgeSaveError> {
+    let workspace = zeroize::Zeroizing::new(workspace);
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        let mut entry_id = None;
+        let state = run_save_state(request.epoch, || {
+            let (state, id) =
+                super::local::commit_entry_workspace_typed(&request, expected_revision, workspace)?;
+            entry_id = Some(id);
+            Ok(state)
+        })?;
+        Ok(BridgeEntryWorkspaceResult {
+            state,
+            entry_id: entry_id.ok_or(BridgeSaveError::Internal)?,
+        })
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (request, expected_revision, workspace);
+        Err(BridgeSaveError::UnsupportedFormat)
+    }
+}
+pub fn add_entry_attachment(
+    request: BridgeSafeSaveRequest,
+    expected_revision: u64,
+    id: String,
+    attachment_token: String,
+) -> Result<BridgeSaveState, BridgeSaveError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        run_save_state(request.epoch, || {
+            super::local::add_entry_attachment_typed(
+                &request,
+                expected_revision,
+                &id,
+                attachment_token,
+            )
+        })
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (request, expected_revision, id, attachment_token);
+        Err(BridgeSaveError::UnsupportedFormat)
+    }
+}
+pub fn discard_staged_attachments(
+    request: BridgeSafeSaveRequest,
+    tokens: Vec<String>,
+) -> Result<(), BridgeSaveError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        let code =
+            super::guard(|| super::local::discard_staged_attachments_typed(&request, &tokens));
+        if code == 0 {
+            Ok(())
+        } else {
+            Err(save_error_from_code(code))
+        }
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (request, tokens);
+        Err(BridgeSaveError::UnsupportedFormat)
+    }
+}
 /// Current save metadata from the exact existing writer; performs no FD IO.
 pub fn query_save_state(
     request: BridgeSafeSaveRequest,
