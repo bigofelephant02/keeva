@@ -34,6 +34,17 @@ struct WebsiteLinkSmoke {
                           String(repeating: "x", count: 8193)] {
                 try refuses { _ = try NativeWebsiteLink.parse(value) }
             }
+            // Both directions refuse before a value can reach the OS.
+            for (observed, actual) in [(UInt64(7), UInt64(8)), (8, 7)] {
+                try refuses {
+                    _ = try NativeWebsiteLink.parseObserved("https://example.com",
+                        observedRevision: observed, actualRevision: actual)
+                }
+            }
+            _ = try NativeWebsiteLink.parseObserved("https://example.com",
+                observedRevision: 0, actualRevision: 0)
+            _ = try NativeWebsiteLink.parseObserved("https://example.com",
+                observedRevision: UInt64.max, actualRevision: UInt64.max)
             var calls = 0
             let url = try NativeWebsiteLink.parse("https://example.com")
             try refuses {
@@ -49,7 +60,7 @@ struct WebsiteLinkSmoke {
                 try NativeWebsiteLink.open(url, isCurrent: { true }, launch: { _ in calls += 1; return false })
             }
             try check(calls == 1)
-            print("PASS: bounded website schemes, credentials, current-session guard and launch failure")
+            print("PASS: bounded website schemes, observed revision, current-session guard and launch failure")
         } catch {
             // Invariant locations only; never output addresses or field values.
             fputs("Website link invariant failed\n", stderr)

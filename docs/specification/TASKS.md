@@ -100,6 +100,8 @@
 - [x] **A-05af** 密码生成器迁typed Rust：random/phrase分离入口复用原Core CSPRNG/词表/随机性下界，同HostRegistry前后epoch/revision撤销；Flutter严格当前草稿instance/base/不可变phase身份，预览与使用只草稿不改UI策略。删除Swift生成路由及已无产品调用的5个分页/搜索旧case。Native87、默认及all-features严格all-targets Clippy、Flutter721/analyze、代码生成及四凭据归档通过；Release36真实random/重生成/六词短语预览、提示/取消/锁定通过，原cipher不变。GUI未点击使用/复制候选，未提交新凭据，不冒称完整辅助功能。见typed-generator-contract.md。
 - [ ] **A-05** 完成规格指定的类型化 FRB 合同：把 HostState 及至少一个会话绑定的真实业务命令改为强类型请求/结果/错误，验证 lock/shutdown 后在途结果撤销；业务状态仍由同一个 Rust HostRegistry 持有。HostState 与全部/搜索/分组/标签等统一列表查询已有类型化 FRB 请求/响应与稳定错误，四查询的 Rust 在途 lock/shutdown 撤销已验证；HostState 异常回退已移除；旧 HostState JSON已删除，普通安全保存已由A-05y迁移；普通字段及历史/附件读取现均已typed；解锁/创建库、openURL内部权威字段读取、另存为/恢复/备份等其余MethodChannel业务接口仍待清理。差距见 [frb-gap.md](frb-gap.md)。
 
+- [x] **A-05ag** 网址打开绑定Inspector所见revision：Flutter冻结expectedRevision，Native权威读取后exact比较并保留原末端generation/session/epoch/revision门禁，拒绝跳到未展示的新地址。旧代码红测、最终Flutter750/analyze及严格Swift网址矩阵通过；仅一致性修复，Native JSON/URL规则仍待Rust迁移，父A-05开放。见website-observed-revision.md。
+
 ### B — macOS 原生窗口与 Flutter Shell
 
 - [x] **B-01** 原生标题栏、菜单、Toolbar 与认证库名切片。证据：`progress.md` 阶段 B 记录；完整 WIN-01 仍待验收。

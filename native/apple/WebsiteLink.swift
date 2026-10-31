@@ -22,6 +22,15 @@ enum NativeWebsiteLink {
         return url
     }
 
+    // Reject a newer authoritative value rather than launching an address
+    // the user has not observed in the inspector. The final open gate still
+    // checks that this same revision remains current.
+    static func parseObserved(_ value: String, observedRevision: UInt64,
+                              actualRevision: UInt64) throws -> URL {
+        guard observedRevision == actualRevision else { throw NativeWebsiteFailure.stale }
+        return try parse(value)
+    }
+
     // The caller revalidates the Rust session and exact read revision here, on
     // the UI thread, immediately before handing the explicit user action to OS.
     static func open(_ url: URL, isCurrent: () throws -> Bool,

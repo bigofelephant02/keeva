@@ -19,9 +19,9 @@
 1. HostState 的结构化响应、显式 host 句柄及稳定错误枚举已落地；HostState 的 MethodChannel 异常回退已移除，并区分锁定类/连接类错误；旧 JSON API 已移除，尚未迁移的 MethodChannel 查询/命令仍待处理。
 2. 统一条目列表查询已迁移：全部/搜索/分组/标签及收藏最近扫描都使用 host + handle + epoch + offset + BridgeEntryQuery，返回强类型分页和稳定错误，不存在列表异常回退。Rust 四类查询的 lock/shutdown 在途撤销矩阵与参数路由已覆盖；分组树分页已迁移，详情元信息已迁移，字段值等其余读取仍待迁移。
 3. 写入路径迁移时保留 macOS 原生文件能力、安全事务、错误分类和现有故障注入结果。FRB 与 MethodChannel 并存期间不得建立第二套 Rust 状态源。
-4. 把菜单、Toolbar、快捷键与 Flutter 操作收敛到统一 ActionRegistry，并以 Riverpod 显式管理会话/导航/草稿；继续清理尚未迁移的查询/命令路径。
+4. Riverpod与菜单/Toolbar/快捷键ActionRegistry有限范围已于B-07验收；继续清理尚未迁移的Rust查询/命令，见command-registry-acceptance.md。
 
-以上工作对应 `TASKS.md` 的 A-05 与 B-07，**尚未完成**。A-05k–r 覆盖 HostState、统一列表查询、启动门控、显式 host 路由、稳定错误和在途撤销；其余读取/写入路径及状态/动作层仍未达到完整合同。
+以上剩余业务合同对应 `TASKS.md` 的 A-05，**尚未完成**；B-07已独立验收。A-05k–r 覆盖 HostState、统一列表查询、启动门控、显式 host 路由、稳定错误和在途撤销；其余读取/写入路径及状态/动作层仍未达到完整合同。
 
 - A-05v已将Inspector字段元信息和批量标签计数迁至query_entry_detail；保留字段名/保护位/空值、标签、分组、图标及revision，删除Swift产品detail路由。真实wire/合并工作树验证见frb-entry-detail-evidence.json。当时保存/恢复/备份编排尚未迁移；普通save现由A-05y完成，其余业务仍不可宣称Swift已完全收敛。
 
@@ -49,3 +49,5 @@
 - 2026-10-31 A-05ae关闭：query_entry_field承载Inspector显式显示/复制、非Protected网址显示与工作区读取；删除Swift field/copyField产品路由。复制绑定读取前clipboard context/revision、最后手势与所见库revision，Native83/Flutter683及Release34合成GUI验证通过。前文普通字段待迁移为历史状态；openURL仍有内部fieldJSON权威读取/最终revision安全核验，不宣称该平台入口业务已收敛。见typed-entry-field-contract.md。
 
 - 2026-10-31 A-05af关闭：generate_password/generate_passphrase走真实typed FRB，复用Core生成及entropy规则，绑定workspace base/instance/phase；Native87/Flutter721与Release36预览/取消/原cipher不变通过。Swift旧生成及五个无产品调用分页/搜索case删除。openURL权威字段读取、库生命周期、备份/另存/恢复和残余旧状态通道仍需逐项清理，A-05未完成；辅助功能观察另归B-06。见typed-generator-contract.md。
+
+- 2026-10-31 A-05ag：openURL额外要求Inspector所见expectedRevision，后台权威读取后exact比较，主线程原有revision/session/epoch/generation末端门禁保留，拒绝打开未展示的新版本地址。只修版本一致性；Native fieldJSON与URL规则仍待完整Rust typed授权迁移，不能将本项视为openURL迁移完成。见website-observed-revision.md。

@@ -3625,9 +3625,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   Future<void> openWebsite() async {
-    final current = token, id = selected;
+    final current = token, id = selected, revision = detailRevision;
     if (current == null ||
         id == null ||
+        revision == null ||
         busy ||
         editing ||
         leaving ||
@@ -3636,7 +3637,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     final started = operation, request = selectionRequest;
     setState(() => openingURL = true);
     try {
-      await coreChannel.invokeMethod<bool>('openURL', {...current, 'id': id});
+      await coreChannel.invokeMethod<bool>('openURL', {
+        ...current,
+        'id': id,
+        'expectedRevision': revision,
+      });
     } on PlatformException catch (e) {
       if (mounted && started == operation && request == selectionRequest)
         setState(() => failure(e));

@@ -39,8 +39,14 @@ class WebsiteCore extends SyntheticCore {
       });
     }
     if (call.method == 'openURL') {
-      launches++;
       launchArguments = call.arguments as Map;
+      if (launchArguments?['expectedRevision'] != historyRevision) {
+        throw PlatformException(
+          code: 'website',
+          message: '密码库已锁定或条目已改变，请重新打开条目',
+        );
+      }
+      launches++;
       if (rejectAddress) {
         throw PlatformException(
           code: 'website',
@@ -183,12 +189,29 @@ void main() {
     expect(core.launches, 1);
     expect(core.launchArguments?['handle'], 1);
     expect(core.launchArguments?['epoch'], 1);
+    expect(core.launchArguments?['expectedRevision'], core.historyRevision);
     expect(core.launchArguments?['id'], isNotEmpty);
     for (final key in ['url', 'value', 'field']) {
       expect(core.launchArguments!.containsKey(key), isFalse);
     }
     expect(core.fieldReads, 0);
   });
+
+  testWidgets(
+    'website action refuses a revision not observed in the inspector',
+    (tester) async {
+      final core = WebsiteCore();
+      await prepare(tester, core);
+      final observed = core.historyRevision;
+      core.historyRevision++;
+      await tester.tap(find.byKey(const Key('open-entry-url')));
+      await tester.pumpAndSettle();
+      expect(core.launchArguments?['expectedRevision'], observed);
+      expect(core.launches, 0);
+      expect(core.fieldReads, 0);
+      expect(find.text('密码库已锁定或条目已改变，请重新打开条目'), findsOneWidget);
+    },
+  );
 
   testWidgets(
     'in-flight website action prevents duplicate launch and recovers',

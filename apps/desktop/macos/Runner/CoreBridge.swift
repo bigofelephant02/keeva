@@ -1351,7 +1351,8 @@ class CoreBridge {
         case "clearKeyfile": keyfile?.access.shutdown(); keyfile = nil; result(nil)
         case "openURL":
             guard let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
-                  let id = args["id"] as? String, !id.isEmpty, id.utf8.count <= 256 else {
+                  let id = args["id"] as? String, !id.isEmpty, id.utf8.count <= 256,
+                  let expectedRevision = args["expectedRevision"] as? UInt64 else {
                 result(failure(NativeWebsiteFailure.stale)); return
             }
             let token = KlSessionToken(handle: handle, epoch: epoch)
@@ -1373,7 +1374,8 @@ class CoreBridge {
                 guard let object = try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any],
                       object["epoch"] as? UInt64 == epoch, let revision = object["revision"] as? UInt64,
                       let value = object["value"] as? String else { throw NativeWebsiteFailure.stale }
-                return WebsitePayload(url: try NativeWebsiteLink.parse(value), revision: revision)
+                return WebsitePayload(url: try NativeWebsiteLink.parseObserved(value,
+                    observedRevision: expectedRevision, actualRevision: revision), revision: revision)
             }
         case "stageAttachment": stageAttachment(args, result)
         case "discardStagedAttachment":

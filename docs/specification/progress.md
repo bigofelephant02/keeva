@@ -1,3 +1,9 @@
+## 2026-10-31：A-05ag网址打开所见版本一致性
+
+- 发现旧点击只带ID，Native可能读并打开比Inspector更新的地址。现要求detailRevision，读取权威URL后先exact匹配再解析，原打开前generation/session/epoch/revision门禁保留；不把URL值搬入Dart请求。
+- 旧实现新增断言失败；修复定向8通过，再补Core变化而Inspector旧版负向。最终Flutter750/analyze、Swift6严格网址harness通过，独立只读审查无新增阻塞。只修版本一致性；没有完整typed授权、实机浏览器导航或新增写盘/独立客户端证据，不关闭A-05。
+- 证据evidence/website-observed-revision-2026-10-31/及website-observed-revision.md。固定 **29/37完成、8/37未完成**。
+
 ## 2026-10-31：B-06av原生输入焦点边界回归
 
 - 新测试验证Native focus/traverse到显隐、Flutter真实Shift down/Tab/up回原输入、两个按钮反向，以及撤销后迟到traverse不移动新焦点；11项输入测试通过。只改内部测试，不修改产品，也不重新编译或替换正式38。
