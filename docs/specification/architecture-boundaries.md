@@ -50,3 +50,7 @@ F-03w新增NativeBackupLocationSelection仅保存系统授权选择与缓存的�
 ## 2026-10-31：条目工作区候选接线
 
 Rust/平台合同3fd4e23之后，Flutter edit/create/独立add均接真实FRB，Swift产品旧三业务分支与明文暂存表删除；Native仅系统选择/后台借权读取/同步导入Rust。Rust保留token预算/消费/生命周期与原子候选，Flutter仅保留输入草稿及单一accepted revision回执。613 Flutter及最后41定向、Native74、独立六快照、Swift四凭据harness和Release31有限合成GUI保存通过；新建UI/完整故障/主密码实际提交与整体A-05/B-07仍待验。正式安装另记。
+
+## 2026-10-31：主密码typed实际提交完成
+
+Release32由用户亲自提交合成新主密码后，官方完整比较/独立重存与附件保真、新密码可开旧密码拒绝、原cipher高风险备份及冷重开均通过。无代理代输入新凭据，实际成功路径不再待验；完整GUI失败/冲突及全产品迁移仍归既有开放项。证据evidence/typed-master-password-2026-10-31/release32-gui-state.json。

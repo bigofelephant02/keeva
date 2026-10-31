@@ -41,3 +41,5 @@
 - 2026-10-31 A-05ab关闭：Release31新建安全笔记与附件的真实备份失败保留/仅保存重试、自动选中新UUID、独立完整比较/重存及冷重开补齐；此前“新建UI待验”为历史状态。仅关闭条目工作区迁移，剩余unlock/create-vault/秘密字段读取/另存/恢复/备份等业务接口和全部父级关卡仍缺。
 
 - 2026-10-31 A-05ac关闭：query_entry_totp/validate_totp_uri接真实FRB并删除Swift产品两个业务case；Core118/Native78、Flutter637+后53及Release32真实合成读取/复制/lock/cold、仅标题保存触发URI校验通过。Native clipboard仅通用写入有效期，不持TOTP业务状态。字段值/历史/附件列表和库生命周期/备份/另存/恢复仍待typed迁移，不关闭A-05。
+
+- 2026-10-31 主密码typed成功路径实机已补齐：Release32隔离库由用户亲自输入/确认/提交；新旧密码认证探测、完整Canonical/重存/附件、精确原cipher高风险点及冷重开通过。此前Release29待提交是历史状态，不再作为当前阻断；完整失败/冲突矩阵及其它未迁移接口仍开放。

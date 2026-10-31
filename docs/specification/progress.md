@@ -5,6 +5,13 @@
 
 
 
+## 2026-10-31：Release32主密码typed实际提交验收通过
+
+- 用户要求重新打开后，以正式32同源隔离副本打开原标记Synthetic Typed Master Password工作库，确认原cipher未改；实际显示两个空输入框后，由用户亲自输入、确认并提交新合成主密码，代理未代输入新凭据。
+- 提交后原始密文变化，官方KeePass完整Canonical比较仅允许MasterKeyChanged更新，其余字段/历史/附件/配置全部保持；独立重存再比较与XC当前附件字节通过。新密码两份均可重开，旧密码在同一已验证cipher上明确认证拒绝，probe前后hash不变。原input不变，-h-高风险备份精确匹配操作前完整密文。
+- 正常退出、冷启动使用已保存的新密码成功解锁1条条目，无多余恢复提示；查看后密文hash不变。隔离副本正常退出、注销移入废纸篓，正式32二进制及库/密钥/数据容器未动。证据 evidence/typed-master-password-2026-10-31/release32-gui-state.json及release32-gui-independent.log。
+- 更新F-03m主密码typed成功路径状态与正式安装receipt，不把成功路径当成完整失败/冲突GUI矩阵；F-03/A-05及完整发布验收仍开放。固定 **28/37 完成、9/37 未完成**。
+
 ## 2026-10-31：正式应用更新Release32
 
 - 来源ee0158b候选通过当前/跨周期/锁定/冷重开TOTP实机与标题修改实际typed URI校验；独立完整Canonical/重存/XC字节核对通过。核对正式31未运行、source/helper主程序及Framework身份和严格签名后覆盖~/Applications/Keeplune.app。

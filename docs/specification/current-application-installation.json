@@ -15,12 +15,23 @@
   "installed_at": "2026-10-31T03:18:45.430928+00:00",
   "v1_release_gate_complete": false,
   "typed_master_password_included": true,
-  "master_password_gui_submission_verified": false,
+  "master_password_gui_submission_verified": true,
   "typed_entry_workspace_included": true,
   "rust_owned_zeroizing_attachment_staging": true,
   "persistent_external_backup_location_included": true,
   "typed_totp_query_and_validation_included": true,
   "clipboard_write_validity_window_included": true,
   "launched_for_real_vault_validation": false,
-  "validation_note": "TOTP: Core118/Native78, strict default/all Clippy, Swift four-credential archive harness and private pasteboard real expiry/refusal; Flutter637 plus final53/analyze. Release32 synthetic GUI current/later/cold code matches independent public RFC reference, bounded countdown, copy feedback and lock withdrawal; no code/URI logged or user clipboard bytes read. Title-only separate copy exercises typed URI validation; full KeePass canonical/resave/XC attachment comparison passed, original readonly cipher unchanged. Earlier Release31 workspace/create and retry acceptance retained. Actual master-password submission, complete VoiceOver/F2/P0/security/release gates remain open."
+  "validation_note": "TOTP: Core118/Native78, strict default/all Clippy, Swift four-credential archive harness and private pasteboard real expiry/refusal; Flutter637 plus final53/analyze. Release32 synthetic GUI current/later/cold code matches independent public RFC reference, bounded countdown, copy feedback and lock withdrawal; no code/URI logged or user clipboard bytes read. Title-only separate copy exercises typed URI validation; full KeePass canonical/resave/XC attachment comparison passed, original readonly cipher unchanged. Earlier Release31 workspace/create and retry acceptance retained. Post-install user-submitted synthetic master-password change also passed full canonical/resave/attachment checks, new-key open/old-key refusal, exact high-risk backup and cold new-key unlock. Complete credential failure/conflict, VoiceOver/F2/P0/security/release gates remain open.",
+  "master_password_post_install_validation": {
+    "build": "32",
+    "evidence": "evidence/typed-master-password-2026-10-31/release32-gui-state.json",
+    "human_entered_confirmed_submitted": true,
+    "independent_new_key_and_old_key_refusal": true,
+    "full_canonical_resave_attachment_preservation": true,
+    "mandatory_original_ciphertext_high_risk_backup": true,
+    "cold_unlock_new_key": true,
+    "application_binaries_unchanged": true,
+    "full_failure_conflict_matrix": "not claimed"
+  }
 }
