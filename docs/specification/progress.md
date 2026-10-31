@@ -1,3 +1,9 @@
+## 2026-11-01：F-03x当前库设置有限故障数据验收
+
+- 隔离46以全新XC4.1富内容四分支实测：取消授权cipher不变；4/1MiB历史设置强制备份失败阻接受、表单保留，恢复后保存且原cipher保护点恰1；name-only接受后备份失败冻结，仅点重试保存成功；有效独立重存KDBX原子外替后拒覆。没有实际删历史，原fixture不变，故障目录均恢复。固定N由GUI观察与既有wire回归组合，不伪称GUI计数callback。
+- 4分支8原/独立重存产物完整Canonical、XC重开及当前附件字节/全部历史保真通过；固定源/marker/权限及头配置校验，不改normalizer。内部脚本与C#比较器单独提交，不打包进用户应用。
+- 实测暴露接受前core10只有普通错误、缺三选，47修复正在验收，不能把数据安全通过当UI完整通过；F-03/VoiceOver/其余V1关仍开。固定30/37完成、7/37未完成。见current-vault-settings-ui.md及evidence/vault-settings-faults-2026-11-01/。
+
 ## 2026-11-01：正式应用更新Release46
 
 - 最终源码按01c73a5及45未变基线逐项hash匹配，正式45未运行，Release46覆盖~/Applications/Keeplune.app；main/Framework hash与严格签名验证通过，未启动正式应用读取真实库。

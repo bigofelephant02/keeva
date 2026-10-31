@@ -1,0 +1,105 @@
+{
+  "synthetic_only": true,
+  "engine": {
+    "assembly_sha256": "5442256ffc0a076a2a9780d500f93808f5d7a1691ffdc52fb907eb445a4a89e7",
+    "sources": {
+      "foundation/interop/keepass/Headless.cs": "ce0e6be8b64778dcfdfafe05dca848b110225ccc478c92cab1ec83826ea89379",
+      "foundation/interop/keepass/HistoryAttachmentsGuiFixture.cs": "90aa74a402567e5834df853edcb27d528c48d49d2139495cd9b9b59eb999f443",
+      "foundation/interop/keepass/Program.cs": "cc609d8eeace1af6221383aa22b85afab5e191f6a78d4d1ffa6914b963935a8e",
+      "foundation/interop/keepass/StructuralUndo.cs": "13c1b09019a95ba0ae938aa64ea838e32fb00240f4d4c5eead47130ffcbe7727",
+      "foundation/interop/keepass/TotpGuiFixture.cs": "af50b08ebe85a59953e9b5a19a0360019c8a26480ca8de1fc77f627aaca60afd",
+      "foundation/interop/keepass/TypedEntryWorkspace.cs": "6a52d837a9e630cc28c7886f5c629f1b671382d0cd34cddc7a6579fb2c57153b",
+      "foundation/interop/keepass/VaultSettingsFaults.cs": "609d41f116972bf5d97658bda9c6b5cc8ef8e73e4705c40e64715e19ad8bd67b",
+      "foundation/interop/keepass/EngineProbe.csproj": "b071883ab7d81e25de7d58fa88cf7afc99398b508bafae8741ae007277d5008b"
+    }
+  },
+  "source": "target/ui-acceptance/history-delete/input.kdbx",
+  "source_sha256": "bf4fdf728f382ce9a5690231034f609221c45b29d67522205e30fcf7c5a6f06c",
+  "source_counts": {
+    "groups": 3,
+    "current_entries": 2,
+    "history_versions": 3,
+    "per_entry_history_counts": [
+      0,
+      3
+    ],
+    "current_fields": 14,
+    "historical_fields": 21,
+    "current_attachments": 3,
+    "historical_attachments": 5,
+    "protected_current_and_history_fields": 10,
+    "custom_icons": 1,
+    "deleted_objects": 1,
+    "metadata_element_counts": {
+      "CustomData/Item": 3,
+      "CustomIcons/Icon": 1,
+      "Binaries/Binary": 0,
+      "MemoryProtection": 1,
+      "HistoryMaxItems": 1,
+      "HistoryMaxSize": 1
+    }
+  },
+  "source_history_limits": {
+    "HistoryMaxItems": 10,
+    "HistoryMaxSize": 6291456
+  },
+  "source_kdbx_version_hex": "0x40001",
+  "normalizer_changed": false,
+  "prepared_at_utc": "2026-10-31T18:36:07.838694+00:00",
+  "cases": {
+    "cancel": {
+      "input_sha256": "bf4fdf728f382ce9a5690231034f609221c45b29d67522205e30fcf7c5a6f06c",
+      "working_sha256_before": "bf4fdf728f382ce9a5690231034f609221c45b29d67522205e30fcf7c5a6f06c",
+      "mode": "cancel",
+      "gui_verified": false
+    },
+    "prebackup": {
+      "input_sha256": "bf4fdf728f382ce9a5690231034f609221c45b29d67522205e30fcf7c5a6f06c",
+      "working_sha256_before": "bf4fdf728f382ce9a5690231034f609221c45b29d67522205e30fcf7c5a6f06c",
+      "mode": "limits",
+      "gui_verified": false
+    },
+    "retry": {
+      "input_sha256": "bf4fdf728f382ce9a5690231034f609221c45b29d67522205e30fcf7c5a6f06c",
+      "working_sha256_before": "bf4fdf728f382ce9a5690231034f609221c45b29d67522205e30fcf7c5a6f06c",
+      "mode": "name-only",
+      "gui_verified": false
+    },
+    "conflict": {
+      "input_sha256": "bf4fdf728f382ce9a5690231034f609221c45b29d67522205e30fcf7c5a6f06c",
+      "working_sha256_before": "bf4fdf728f382ce9a5690231034f609221c45b29d67522205e30fcf7c5a6f06c",
+      "mode": "conflict",
+      "gui_verified": false,
+      "external_sha256": "b21f801715280df3d85eae27578f474a38d3aae4402b911e17f915ffb3c7d675"
+    }
+  },
+  "gui": {
+    "cancel": {
+      "authorization_cancelled": true
+    },
+    "prebackup": {
+      "backup_failure_blocked": true,
+      "input_retained": true,
+      "backup_directory_restored": true,
+      "high_risk_points": [
+        "protection/keeplune-backup-37312080888e263e-1793473057-h-1.kdbx"
+      ]
+    },
+    "retry": {
+      "candidate_accepted_before_save_failure": true,
+      "failure_kept_original_cipher": true,
+      "retry_saved_without_restaging": true
+    },
+    "conflict": {
+      "external_replacement_observed": true,
+      "conflict_refused": true
+    }
+  },
+  "injection": {
+    "backup_root": "/Users/taicheng/Library/Containers/dev.keeplune.settings.faults.acceptance/Data/Library/Application Support/Keeplune/Backups",
+    "retained": "/Users/taicheng/Library/Containers/dev.keeplune.settings.faults.acceptance/Data/Library/Application Support/Keeplune/Backups.settings-fault-retained",
+    "active": false
+  },
+  "gui_retry_evidence_scope": "Actual frozen form and only Retry Save click; fixed accepted revision/no repeat mutation additionally proved by existing settings wire tests, not callback instrumentation in GUI",
+  "legacy_preaccept_conflict_ui_missing_actions": true
+}

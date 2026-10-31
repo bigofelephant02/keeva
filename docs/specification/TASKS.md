@@ -317,6 +317,8 @@
 - [x] **F-04** 仅在平台能力与安全门槛满足时接入生物识别；不满足时如实说明条件性功能状态。V1 决策为**不启用**：缺少 Keychain/Secure Enclave 主密钥包装、锁定/降级/撤销与独立安全评审；设置仅显示设备能力与“未启用”说明，不调用 evaluatePolicy、不存生物识别密钥。证据：`biometric-decision.md`、`AppDelegate.swift`。
 - [x] **F-03w** 自动备份外部位置：Flutter选择/默认恢复/取消与失效状态，Native持久目录授权、同操作租约与同目录协调，全部备份入口复用Rust scoped规则。578项Flutter、严格Swift capability、四凭据ABI/scoped backup/20 restore回归通过；Release28合成APFS卷冷启动、离线拒绝/重试、两库隔离、精确快照/恢复、auto-off强制保护及浅深色/键盘通过。F-03整体与完整VoiceOver仍开放；见backup-location-acceptance.md。
 
+- [x] **F-03x** 当前库设置四分支有限数据安全验收：Release46真实授权取消、必要备份失败不接受/保表单、接受后保存失败固定N重试、外部有效KDBX原子替换拒覆；4分支8原/独立重存产物完整Canonical、XC重开/3当前附件、0/3历史及5历史附件/保护/图标/删除对象保真，唯一高风险点匹配before，normalizer不变。发现接受前冲突无三选的UX缺口，另修不冒称完整F-03通过；见current-vault-settings-ui.md及evidence/vault-settings-faults-2026-11-01/。
+
 - [ ] **F-04b** 解决规格 §3.3 与当前禁用决策的差距：设计并验证可选择开启的安全快速解锁，或由产品需求明确批准调整 V1 范围；不得仅凭“设备支持生物识别”就存储主密码或声称已启用。
 
 ### G — V1 发布门槛
