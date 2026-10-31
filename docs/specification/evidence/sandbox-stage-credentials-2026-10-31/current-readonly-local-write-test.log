@@ -1,0 +1,10 @@
+   Compiling vault_application v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_application)
+   Compiling vault_kdbx v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_kdbx)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.98s
+     Running unittests src/lib.rs (target/debug/deps/vault_kdbx-51cb47b013a09f96)
+
+running 1 test
+test session_codec::tests::ordinary_reader_stays_read_only_and_four_zero_requires_explicit_upgrade ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 119 filtered out; finished in 0.01s
+

@@ -1,0 +1,226 @@
+{
+  "source_report_sha256": "3aec1d2e8e9f7e1b384c68e3bf5b58e8ad01aeda8ef9ecdbbb18ea88e696855a",
+  "cases": [
+    {
+      "profile": "aes-aes",
+      "credentials": "password",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "aes-aes",
+      "credentials": "combo",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "aes-aes",
+      "credentials": "keyfile",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "aes-aes",
+      "credentials": "empty-combo",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "aes-chacha",
+      "credentials": "password",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "aes-chacha",
+      "credentials": "combo",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "aes-chacha",
+      "credentials": "keyfile",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "aes-chacha",
+      "credentials": "empty-combo",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "argon2d-aes",
+      "credentials": "password",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "argon2d-aes",
+      "credentials": "combo",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "argon2d-aes",
+      "credentials": "keyfile",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "argon2d-aes",
+      "credentials": "empty-combo",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "argon2d-chacha",
+      "credentials": "password",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "argon2d-chacha",
+      "credentials": "combo",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "argon2d-chacha",
+      "credentials": "keyfile",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "argon2d-chacha",
+      "credentials": "empty-combo",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "argon2id-aes",
+      "credentials": "password",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "argon2id-aes",
+      "credentials": "combo",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "argon2id-aes",
+      "credentials": "keyfile",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "argon2id-aes",
+      "credentials": "empty-combo",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "argon2id-chacha",
+      "credentials": "password",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "argon2id-chacha",
+      "credentials": "combo",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "argon2id-chacha",
+      "credentials": "keyfile",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    },
+    {
+      "profile": "argon2id-chacha",
+      "credentials": "empty-combo",
+      "core_edit_fd_commit_backup": "passed",
+      "keepass_exact_edit_and_chronological_history_bytes": "passed",
+      "keepass_resave_core_bounded_reopen": "passed",
+      "keepassxc_edit_semantics_and_current_attachment_bytes": "passed",
+      "source_unchanged": true
+    }
+  ],
+  "case_count": 24,
+  "candidate_fault_points": 48,
+  "recovery_envelope_fault_points": 48,
+  "scope": "historical Core/formal directory adapter and Native qualification composition; not Sandbox rich-profile Cartesian matrix",
+  "historical_main_abi": 6
+}

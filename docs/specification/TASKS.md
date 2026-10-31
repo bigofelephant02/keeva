@@ -4,7 +4,7 @@
 
 ## 更新规则
 
-- 对用户报告“距离 V1 目标”时，只统计任务编号恰为 `A-01`、`B-06` 这种格式及特例 `F-04b` 的**顶层验收项**：固定总数 37 项。当前（2026-10-31）**29/37 已完成、8/37 未完成**，未完成的是 A-04、A-05、B-06、F-03、F-04b、G-01、G-02、G-03。C-07已补手动历史删除、修复实机暴露的图标回退保真问题，并经Release26真实删除/容量独立触发/冷重开、严格独立比较后关闭，见entry-history-acceptance.md。历史计数：2026-10-30因C-07/D-05过度勾选，由28/9更正为26/11；这两项是原规格未完成范围，不是增加需求。C-07与D-05现均有实际通过证据，已依次重新关闭；D-05见structural-undo-acceptance.md。此前“142/10”“143/10”混用了累计子任务和顶层剩余数，不能表示V1完成率。新增子任务只补所属顶层证据，不改变分母；只有顶层验收通过，完成数加一、剩余数减一。
+- 对用户报告“距离 V1 目标”时，只统计任务编号恰为 `A-01`、`B-06` 这种格式及特例 `F-04b` 的**顶层验收项**：固定总数 37 项。当前（2026-10-31）**30/37 已完成、7/37 未完成**，未完成的是 A-05、B-06、F-03、F-04b、G-01、G-02、G-03。C-07已补手动历史删除、修复实机暴露的图标回退保真问题，并经Release26真实删除/容量独立触发/冷重开、严格独立比较后关闭，见entry-history-acceptance.md。历史计数：2026-10-30因C-07/D-05过度勾选，由28/9更正为26/11；这两项是原规格未完成范围，不是增加需求。C-07与D-05现均有实际通过证据，已依次重新关闭；D-05见structural-undo-acceptance.md。此前“142/10”“143/10”混用了累计子任务和顶层剩余数，不能表示V1完成率。新增子任务只补所属顶层证据，不改变分母；只有顶层验收通过，完成数加一、剩余数减一。
 - 每个复选框是一项可独立验证、独立提交的小任务。完成适用测试、记录证据和局限、更新本表后，**只提交这一项并推送私有 origin**。后续 Agent 不要把数项无关工作攒成一个提交。
 - `[x]` 只表示该行限定的切片已验证；阶段出口和第 15 节 P0 验收必须另行通过。未通过的项目保持 `[ ]`，已有部分代码在括号中注明。
 - 只用合成数据库和合成凭据验证。用户于2026-10-30明确要求覆盖以查看当前界面，已将当前Release更新到 `~/Applications/Keeplune.app`（见current-application-installation.json），这不表示V1发布验收通过。正式应用可能随时有用户会话，更新前确认正常退出，不得强退或读取真实库验证。隔离验证应用用后正常退出、注销并移入废纸篓，不接触真实用户库。
@@ -14,11 +14,11 @@
 
 | 批次 | 已验证的小任务 | 阶段出口 | 下一项优先任务 |
 | --- | --- | --- | --- |
-| A 核心可靠性 | A-03 互操作矩阵、合成故障、FRB HostState 与默认列表分页切片 | **未通过**：真实 Sandbox/F2 故障恢复及完整类型化 FRB 合同仍缺 | A-04 / A-05 |
+| A 核心可靠性 | A-03 互操作矩阵、合成故障、FRB HostState 与默认列表分页切片 | **未通过**：A-04有限写入/故障关已通过；完整类型化FRB仍缺 | A-05 |
 | B macOS 窗口与 Shell | 原生窗口、稳定主窗口尺寸与三布局、居中欢迎/解锁、深浅色/全屏 | **未通过**：B-07状态/动作统一通过；PRD逐屏视觉、真实VoiceOver/焦点链仍缺 | B-06 |
 | C 单条目闭环 | 新建与既有条目字段/附件、模板及草稿；C-07历史恢复/删除/双上限有限闭环已验证 | **本阶段有限闭环通过**；全局P0/Sandbox/发布关卡仍归G | G-01 / G-02 |
 | D 内容组织 | 分组、标签、收藏/最近、多选批量、回收站及持久化结构逆向事务已验证 | **D范围通过**：完整P0与辅助功能仍归G/B | 其余顶层缺口，见当前队列 |
-| E 备份与冲突 | 自动备份、恢复与外部修改冲突均有实现与合成验证 | **未通过发布验收**：真实 Sandbox/故障时序和 GUI 恢复矩阵仍缺 | A-04 / G-01 |
+| E 备份与冲突 | 自动备份、恢复与外部修改冲突均有实现与合成验证 | **未通过发布验收**：有限Sandbox/故障及pre/post GUI由A-04通过；完整P0/发布仍缺 | G-01 |
 | F 工具与设置 | 密码生成器、TOTP、独立设置窗口与生物识别禁用决策 | **未通过**：设置完整性/辅助功能及规格要求的条件性快速解锁仍缺 | F-03 / F-04b |
 | G 发布验收 | 尚无完整 P0 证据集 | **未通过**：第 15 节全部 P0 与 Release Gate | G-01 |
 
@@ -66,7 +66,7 @@
 - [x] **A-04p** 主界面已保存恢复记录的明确清理：独立提示“上次修改已保存”，取消不变，确认绑定确切恢复指纹与库哈希；锁定后恢复事务并退役记录，库密文不重写。真实 Published 中断→冷启动→取消/确认→错误凭据拒绝→正确认证→再冷启动不重复提示通过，事务意图清理、KeePassXC 独立核对通过。317 项 Flutter、analyze、Release、27 项 Python 通过；Foundation 全量见 progress.md。仅单密码发布后路径，非全部故障/凭据/算法或 F2 放行。见 saved-recovery-gui-evidence.json。
 - [x] **A-04q** 修复发布前中断后主界面“恢复修改”被残留事务阻断：正式 Swift restore 仅在明确恢复及有效目录授权内先 file_recover，再强制草稿认证。真实 stage4 中断经正常 Release 取消/错误密码/正确恢复 dirty/显式保存/KeePassXC 重开通过；取消及保存前原密文不变，错误密码保留草稿。28 项脚本、Release 与 Foundation 见 progress.md；其余故障/凭据/算法及完整 F2 不据此通过。见 prepublish-recovery-gui-evidence.json。
 - [x] **A-04r** 补齐真实Sandbox保存阶段其余三凭据：combo/keyfile-only/empty-combo各8阶段共24新例，原password8例重新独立校验，共32/32。每例授权前EPERM、确切checkpoint/PID/完整argv后SIGKILL、冷恢复错凭据拒绝；发布前原cipher不变并显式保存，发布后认证/退役不重写；KeePassXC全部重开核值通过。5项收集器回归通过，helper退出注销移Trash，仅开发AES KDF fixture；非物理掉电、非所有算法笛卡尔积。见evidence/sandbox-stage-credentials-2026-10-31/。父项待当前证据总表审核。
-- [ ] **A-04** 完成 KDBX 4.1 写入准入、F2 独立客户端互操作和故障恢复门槛；未达到前不增加真实用户库覆盖写入路径。涵盖权限、空间不足、崩溃/掉电模拟与未知元数据。真实本地 ENOSPC 和内部 Sandbox harness 的选择授权/冷恢复已有证据；正式 Native 正常/冷恢复 Sandbox 切片也已通过；Sandbox ENOSPC 切片也已通过；持久草稿 SIGKILL 四凭据也已通过；单密码真实 Sandbox 八保存阶段中断已通过（A-04n）；其余凭据/算法组合、其余故障时序的主 GUI 草稿恢复与完整 F2 放行仍待补齐。
+- [x] **A-04** 受支持本地KDBX4.1写入准入、独立客户端互操作和故障恢复有限关卡通过。24组保真/独立重存、未知17类共享门禁拒写；当前ABI10四凭据资格、实际Sandbox四模式×8阶段32例、ENOSPC/权限/外改/备份失败及pre/post产品GUI证据组合完成。首次0项筛选不计通过，正确feature只读/未知各1项通过。不是所有算法×阶段×GUI、物理掉电或完整V1发布通过；不新增真实库写路径。详见[A04-write-recovery-acceptance.md](A04-write-recovery-acceptance.md)和机器manifest。
 - [x] **A-05a** 类型化只读 HostState 切片：新增 `BridgeHostState`/`BridgeHostSession`，严格校验 generation/sessions/handle/epoch/unlocked，`synchronize` 用它判断会话是否仍解锁；畸形投影拒绝。仍走 MethodChannel，不是 FRB。证据：`bridge/host_state.dart`、`host_state_test.dart`。
 - [x] **A-05b** 类型化解锁/编辑态：`BridgeUnlockState` 严格校验 handle/epoch/editable/selection，`BridgeEditingState` 校验 dirty/authorized；解锁与 refreshEditingState 使用解析结果，畸形结果拒绝。仍走 MethodChannel，不是 FRB。证据：`bridge/editing_state.dart`、`host_state_test.dart`、`editing_state_test.dart`。
 - [x] **A-05c** 类型化打开结果：`BridgeOpenResult` 严格校验 name/selection/recovery/readOnlyNotice，open/openRecent 使用解析结果；畸形结果拒绝。仍走 MethodChannel，不是 FRB。证据：`bridge/open_result.dart`、`open_result_test.dart`。
@@ -329,6 +329,6 @@
 
 1. **B-06**：对照 PRD 与 UI/UX skill 逐屏清点产品入口、按钮和视觉层次；先修复用户能直接看到的偏差，再做真实 macOS 焦点链/VoiceOver 验收。
 2. **A-05 / F-03 / F-04b**：类型化 FRB 会话合同、设置辅助功能与条件性快速解锁差距。
-3. **A-04 / G-01 / G-02**：用有实际负向拒绝证据的隔离应用验证正式 Native 保存路径及真实故障时序；内部 harness 已通过，剩余范围见 [blocked-acceptance.md](blocked-acceptance.md)。
+3. **G-01 / G-02 / G-03**：补全部P0产品验收、安全/性能与签名公证；A-04有限关已通过，避免重复其32阶段矩阵，边界见A04-write-recovery-acceptance.md。
 
 工作树可能存在其他 Agent 的未提交改动；接手者先确认其归属，不要混入自己的任务提交。正式应用可能正在运行，不要强制退出；实机验证只用隔离 Release + 合成库。

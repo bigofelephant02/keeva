@@ -1,6 +1,6 @@
 # 需要人工/系统授权的验收项
 
-更新：2026-10-30。各节分别记录已解除的阻断与仍缺证据，不能把旧阻断当作当前事实，也不能用单元测试替代实际平台验收。
+更新：2026-10-31。A-04有限写入/故障恢复关卡已通过，当前状态以[A04-write-recovery-acceptance.md](A04-write-recovery-acceptance.md)为准；下方单次记录保留历史范围，后续增量已解决的限制不再作为当前阻断。仍需实际VoiceOver、完整P0/安全性能、签名公证，不用单元测试替代平台验收。
 
 ## 1. 真实 App Sandbox 保存授权
 
@@ -90,7 +90,7 @@ python3 scripts/verify_mac_native_enospc.py cleanup
 
 ## 4. KeePassXC 来源的 4.1 KDF/凭据矩阵
 
-已验证 KeePassXC CLI 的 `db-create` 默认生成 KDBX 3.1；**富 XML `import` 可生成 4.1**。`verify_keepassxc_credentials.py` 已覆盖 KeePassXC 导入的 4.1 四种凭据，并由产品 staged edit 后让 KeePassXC 重开。另有 18 组 SDK 生成的 KDF/cipher/凭据组合经 KeePassXC `db-edit` 重存再由产品编辑验证。CLI 没有直接选择全部 KDF/cipher 的入口，故“全部 24 组均由 KeePassXC 原生生成”的来源证据仍缺；此项不能否定已通过的矩阵，也不能替代 A-04 的真实 Sandbox/F2 放行。
+已验证 KeePassXC CLI 的 `db-create` 默认生成 KDBX 3.1；**富 XML `import` 可生成 4.1**。`verify_keepassxc_credentials.py` 已覆盖 KeePassXC 导入的 4.1 四种凭据，并由产品 staged edit 后让 KeePassXC 重开。另有 18 组 SDK 生成的 KDF/cipher/凭据组合经 KeePassXC `db-edit` 重存再由产品编辑验证。CLI没有直接选择全部KDF/cipher入口，已明确区分SDK生成→XC独立重存与XC原生import两类来源；规格不要求24组全部XC原生生成，不把这一额外要求继续当阻断。A-04结合真实Sandbox与其它证据的有限放行见当前总表。
 
 ## 5. 签名、公证与正式安装
 
@@ -121,3 +121,7 @@ stage5 首轮验证暴露替换前文件书签失效。本 harness 使用仍有�
 ## 发布前主界面恢复与事务协调（A-04q）
 
 实际 stage4 中断复现“恢复修改”在认证前被残留事务拒绝，仅提示重新打开。正式 Swift restore 现于明确恢复操作及有效目录授权内先调用已有 file_recover，再执行强制认证的 kl_local_restore；普通打开/取消不执行恢复。验收 helper 的发布前路径不再预先清理 namespace，以证明正式函数负责协调。错误凭据后原库不变、正确恢复为 dirty、明确保存及 KeePassXC 重开已通过，见 [prepublish-recovery-gui-evidence.json](prepublish-recovery-gui-evidence.json)。只覆盖单密码 stage4 主界面路径，不代替其余阶段/凭据/算法与全部 F2。
+
+## 2026-10-31：A-04有限关关闭
+
+其余三凭据24例已补，原8例重新独立验证，总32/32；当前ABI10资格/外改及正确feature未知/只读回归通过，pre/post GUI与旧书签后续证据组合完成。见A04-write-recovery-acceptance.md，旧单次receipt不改写。A-04不再是当前未通过项，完整V1/G与辅助功能依然开放。

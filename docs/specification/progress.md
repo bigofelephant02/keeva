@@ -1,3 +1,9 @@
+## 2026-10-31：A-04有限写入兼容与故障关验收
+
+- 完成规范§7/§15对应证据总表A04-write-recovery-acceptance.md与机器manifest。24组独立保真/重存、17类共享未知拒写、当前ABI10资格和外改拒绝、真实Sandbox32阶段及ENOSPC/备份失败/离线/pre-post GUI组合证明有限要求；实际字段/解密模型不写入新摘要。
+- 当前verify_local_product与verify_conflict通过；未知结构测试运行1项通过。第一次只读筛选缺feature运行0项不计，正确local-write feature实际1项通过；旧ABI6与当前ABI10、Core探针与真实Sandbox范围分开列明，不扩大声称。源码/归档/原证据hash已冻结，原单次历史限制由后续证据补齐而非覆写。
+- 关闭A-04，不新增写入路径，不扩大格式/文件系统/凭据产品支持，不声称物理掉电或完整V1发布。固定 **30/37完成、7/37未完成**：A-05、B-06、F-03、F-04b、G-01、G-02、G-03。正式应用仍39，未触真实库。
+
 ## 2026-10-31：A-04r真实Sandbox四凭据八阶段矩阵完成
 
 - 当前正式Native/Swift内部观察器归档，新增combo/keyfile-only/empty-combo各8阶段，共24例；password原8例重新执行collector独立重开与cipher核对，总32/32。每例实际授权前EPERM→精确stage/PID/argv SIGKILL→进程消失→冷恢复；prepublish原cipher不变，postpublish认证已保存内容并退役记录不重写。
