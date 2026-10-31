@@ -1,3 +1,8 @@
+## 2026-11-01：安装已验收Release53
+
+- 确认正式51及隔离53均未运行后，来源da26727的Release53覆盖 `~/Applications/Keeplune.app`；严格签名、主二进制/App.framework与源构建SHA逐项一致，ABI13。旧正式、隔离和源构建应用包均注销并移入废纸篓，新正式重新注册。
+- 未启动正式应用读取真实库，未操作库/密钥/数据容器。普通解锁typed迁移已随本版交付；恢复解锁等A-05剩余及完整V1验收不变，仍30/37完成、7项未完成。
+
 ## 2026-11-01：A-05ao普通解锁迁Rust
 
 - 普通解锁密码只进入FRB/Rust，Swift旧ordinary unlock分支与codec选择删除；平台只提供file-scope/ticket和epoch复核后的窗口接纳，恢复草稿仍独立旧路径。Rust共享HostRegistry/源代次，Zeroizing、仅Unsupported fallback，精确epoch close；接纳失败/迟到/首次状态读失败同步清Rust与匹配平台视图，不全host锁。
