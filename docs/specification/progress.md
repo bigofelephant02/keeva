@@ -1,3 +1,8 @@
+## 2026-10-31：正式应用更新Release39
+
+- 5f746ce对应候选源码hash逐项一致，正式38进程未运行，直接覆盖~/Applications/Keeplune.app；main/Framework hash和严格签名通过。未启动正式应用读取真实库，未声称实际浏览器导航验收。
+- 旧38与构建39仅应用包注销移入废纸篓，不清理库/密钥/容器。身份见current-application-installation.json。固定29/37完成、8/37未完成。
+
 ## 2026-10-31：A-05ag网址打开所见版本一致性
 
 - 发现旧点击只带ID，Native可能读并打开比Inspector更新的地址。现要求detailRevision，读取权威URL后先exact匹配再解析，原打开前generation/session/epoch/revision门禁保留；不把URL值搬入Dart请求。

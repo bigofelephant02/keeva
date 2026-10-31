@@ -28,5 +28,6 @@
   "flutter_analyze": "PASS",
   "swift_strict_website_harness": "PASS",
   "browser_gui_navigation": "NOT TESTED",
-  "installed": false
+  "installed": true,
+  "source_revision_at_install": "5f746cec1fc37aafc7c248e534edbdb07ac3bbb3"
 }
