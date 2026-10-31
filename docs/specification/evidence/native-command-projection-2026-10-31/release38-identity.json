@@ -37,8 +37,9 @@
     "created_utc": "2026-10-31T12:58:03Z"
   },
   "gui_verified": true,
-  "installed": false,
+  "installed": true,
   "superseded_for_clean_save_qualification": false,
   "first_gui_routes_verified": false,
-  "final_gui_evidence": "gui-final-routes.json"
+  "final_gui_evidence": "gui-final-routes.json",
+  "installed_source_revision": "559752b99dd372bdb86e4d3084eb83810b54c060"
 }

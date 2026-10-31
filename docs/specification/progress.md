@@ -1,3 +1,8 @@
+## 2026-10-31：正式应用更新Release38
+
+- 最终候选已验证且源码hash与已提交版本逐项一致；正式37进程已不在运行，覆盖~/Applications/Keeplune.app。主程序/Framework hash、严格签名通过，未启动正式应用访问真实库。
+- 旧正式37、隔离38及构建38仅应用包正常退出后注销移入废纸篓，未清理库/密钥/容器。安装身份见current-application-installation.json。固定29/37完成、8/37未完成，完整V1发布未通过。
+
 ## 2026-10-31：B-07可用性与原生命令实机闭环
 
 - 精确18键UI快照统一原生菜单/Toolbar与Flutter命令资格；右键/分组/紧凑入口共用Registry；help/recovery/授权补齐，设置显示与命令分离。Native只投影UI，不增加保存业务权威。
