@@ -5749,6 +5749,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                   ),
                   onAccepted: (_) {
                     staged = true;
+                    pendingStructuralUndo = null;
                     pendingCredentialSave = coordinator;
                     pendingCredentialSession = current;
                     proposed = '';

@@ -16,7 +16,7 @@
 
 - 应用设置内容已迁至 Flutter SettingsWindowApp；AppDelegate/SettingsWindowHost仅承载独立原生窗口、系统菜单与平台能力。F-03仍有完整辅助功能/设置能力验收缺口，不能把内容迁移等同完整设置验收。
 - 普通save及每日备份已由A-05y迁至typed Rust，CoreBridge对应业务分支删除，只留scope identity及书签刷新。unlock/edit/高风险修改分类/另存为/recovery等其余编排仍须迁移至同一Rust HostRegistry/Application。
-- 通用mutation的Swift风险分类已由A-05z删除并迁至Rust；剩余条目提交/主密码等旧入口的操作前保护编排仍是迁移债务，不能再在Swift增加业务分类。
+- 通用mutation的Swift风险分类已由A-05z删除并迁至Rust；剩余条目提交等旧入口的操作前保护编排仍是迁移债务，不能再在Swift增加业务分类。
 - Flutter 侧已有类型化 HostState、列表、分组及设置读取；其他查询/写入仍有 MethodChannel 路径。界面改成 Flutter 不等于 FRB 迁移已完成。
 
 上述债务分别归入既有 A-05、B-07、F-03；应用设置内容迁移在 F-03r 明确跟踪。B-04 既有证据只证明独立窗口/密度等限定行为，不能用于声称 SwiftUI 内容已迁至 Flutter。固定顶层计数仍为 37 项，迁移没有完成前保持对应顶层项目未勾选。
@@ -42,3 +42,7 @@
 ## 2026-10-31：备份位置平台能力
 
 F-03w新增NativeBackupLocationSelection仅保存系统授权选择与缓存的展示元数据，按同步操作借目录能力；不保存backup due、轮换索引、密码库模型或业务游标。所有产品备份入口使用既有Rust scoped ABI，旧backupList/verify/restore业务MethodChannel仍待A-05迁移。每outer独立coordination purpose与nested同步继承用于平台防自等，不降低授权、目录见证和发布栅栏。见backup-location-acceptance.md。
+
+## 2026-10-31：主密码类型化候选
+
+30ea6d9 将主密码修改及其强制保护点迁至 Rust，删除 CoreBridge 产品 changeCredentials 分支。Flutter 负责双输入确认和已接受 revision 的保存重试；Swift 安全输入与目录授权仍是平台能力，内部四凭据 ABI 仅用于兼容性验证。Native67、Flutter595、独立四旧凭据迁移及 Release29 构建通过；实机新凭据提交未确认，正式仍28，不据此关闭 A-05/F-03。旧结构撤销保存回执的跨流程清理另补回归。

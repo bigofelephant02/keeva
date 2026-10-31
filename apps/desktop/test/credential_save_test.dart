@@ -8,6 +8,7 @@ import 'package:keeplune/main.dart' show coreChannel;
 
 import 'flutter_test_config.dart' show syntheticRustApi;
 
+import 'structural_undo_ui_test.dart' show UndoCore, undoMenu;
 import 'editing_test.dart' show SyntheticCore, prepare, openCredentials;
 
 class CredentialCore extends SyntheticCore {
@@ -42,6 +43,20 @@ class CredentialCore extends SyntheticCore {
         code: saveError!,
         message: 'PRIVATE_DIAGNOSTIC_DO_NOT_SHOW',
       );
+    }
+    return super.handle(call);
+  }
+}
+
+/// The file is already committed, but the UI never received that clean receipt.
+class CleanReceiptLostUndoCore extends UndoCore {
+  bool loseFirstSaveReceipt = true;
+  @override
+  Future<Object?> handle(MethodCall call) async {
+    if (call.method == 'save' && loseFirstSaveReceipt) {
+      loseFirstSaveReceipt = false;
+      await super.handle(call);
+      throw PlatformException(code: 'core_15', message: 'PRIVATE_LOST_RECEIPT');
     }
     return super.handle(call);
   }
@@ -483,6 +498,53 @@ void main() {
         isNull,
       );
       expect(find.textContaining('保存结果需要检查'), findsOneWidget);
+      await finish(tester);
+    },
+  );
+  testWidgets(
+    'accepted master password clears an older committed undo receipt before later save retry',
+    (tester) async {
+      final core = CleanReceiptLostUndoCore();
+      final before = syntheticRustApi.safeSaveExpectedRevisions.length;
+      await prepare(tester, core);
+      await undoMenu(tester);
+      expect(core.executions, 1);
+      expect(core.saves, 1);
+      expect(core.dirty, false);
+      expect(core.historyRevision, 1);
+      await openCredentials(tester);
+      await fillCredentials(tester);
+      await submit(tester);
+      expect(core.credentialChanges, 1);
+      expect(core.saves, 2);
+      expect(core.dirty, false);
+      expect(core.historyRevision, 2);
+      core.failSave = true;
+      await tester.tap(find.byTooltip('附件'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('add-attachment')));
+      // The attachment page remains busy beneath its save-retry confirmation.
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(core.attachmentAdds, 1);
+      expect(core.saves, 3);
+      expect(core.historyRevision, 3);
+      expect(find.text('重试保存'), findsOneWidget);
+      core.failSave = false;
+      await tester.tap(find.text('重试保存'));
+      await tester.pumpAndSettle();
+      expect(core.executions, 1);
+      expect(core.credentialChanges, 1);
+      expect(core.attachmentAdds, 1);
+      expect(core.saves, 4);
+      expect(core.dirty, false);
+      expect(syntheticRustApi.safeSaveExpectedRevisions.skip(before).toList(), [
+        BigInt.one,
+        BigInt.from(2),
+        BigInt.from(3),
+        BigInt.from(3),
+      ]);
       await finish(tester);
     },
   );

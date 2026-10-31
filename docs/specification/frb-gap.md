@@ -33,3 +33,5 @@
 
 - 2026-10-31 D-05已完成query_structural_history与execute_structural_history强类型命令、Rust有界记录与逆向安全事务，safe_save显式expected_revision且已Clean回执失败可幂等核验；旧C ABI不新增业务入口。Release27/28已交付，不再将持久化Undo列为待实现。
 - 2026-10-31 F-03w外部备份位置已交付Release28：settings-window仅窄平台选址/书签，全部备份IO使用既有Rust scoped ABI。backupList/backupVerify/backupRestore的业务MethodChannel、条目编辑/创建、主密码、另存及恢复等仍待typed迁移；本次没有把旧Swift编排搬成第二套Dart业务状态机。
+
+- 2026-10-31 主密码迁移候选30ea6d9：query_save_state/change_master_password 已走 typed FRB，CoreBridge 的 changeCredentials 产品分支删除，Rust 负责强制保护点与原 revision 准入。595 Flutter/67 Native及独立凭据迁移通过，Release29实机提交仍待确认；正式28，完整 A-05/F-03 未关闭。前述主密码旧路径记录是历史状态。
