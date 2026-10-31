@@ -5,6 +5,12 @@
 
 
 
+## 2026-10-31：Release30 候选构建通过（未安装）
+
+- 529f1ee 源码加 build30 包含主密码 typed 迁移及旧结构撤销回执清理。构建退出0，Rust release归档缓存命中耗时0.23秒；严格签名、Sandbox配置、macOS12部署版本与指定开发fixture标记扫描通过。ZIP hash与manifest一致，仅保留29/30 ZIP，正式28的已安装应用保留。
+- 身份见 evidence/typed-master-password-2026-10-31/release30-identity.json，日志 release30-build.log。未把Native/Widget/构建当成主密码实际提交验收；当前隔离29仍锁定，合成工作库密文与原始一致，新凭据提交未确认。正式应用保持28，下一步以30继续隔离实机验收再更新。
+- 固定 **28/37 完成、9/37 未完成**，完整V1及发布门槛未通过。
+
 ## 2026-10-31：主密码接受后清理旧结构撤销保存回执
 
 - 当结构撤销实际落盘但 Clean 回执丢失时，UI 曾保留旧 revision；随后主密码成功接受再添加附件，失败重试错误使用旧 revision。主密码候选接受时清理旧结构撤销 pending，仅保留当前凭据保存回执。Rust 已要求 Clean/精确 revision，未削弱业务校验。
