@@ -1,3 +1,8 @@
+## 2026-11-01：安装已验收Release57
+
+- 来源bafe661逐项源码与已验收候选hash一致，严格签名及主二进制/App.framework匹配；正式56确认未运行后，Release57覆盖 `~/Applications/Keeplune.app` 并注册。
+- 旧正式、隔离验证及源构建app均正常退出、注销并移入废纸篓，只保留最新正式app；未读真实库、未删密码库/密钥/数据容器。typed已保存恢复记录清理已交付，顶层仍30/37完成、7项未完成，完整V1关卡未放行。
+
 ## 2026-11-01：A-05ar已保存恢复记录清理迁typed Rust
 
 - 删除Swift cleanupSavedRecovery业务分支，旧retireSavedRecovery迁出产品源码至内部harness；平台只恢复既有同目录授权并借owned scope。Rust决定AlreadySaved、精确fingerprint、原文件事务/全文核对与归档；Core独占源ticket阻止普通/恢复KDF迟到接受，取消推进源epoch，耗尽保gate，缓存落后拒绝归档。Flutter无凭据清理后只在当前selection继续普通typed解锁。
