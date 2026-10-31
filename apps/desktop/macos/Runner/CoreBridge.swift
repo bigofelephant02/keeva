@@ -36,6 +36,15 @@ class CoreBridge {
         applyAppearance()
         channel?.invokeMethod("preferencesChanged", arguments: value.transport)
     }
+    private final class RecoveryCleanupCapability: @unchecked Sendable {
+        let scope: NativeRestoreScopeRegistration
+        let access: NativeWriteDirectoryAccess
+        init(scope: NativeRestoreScopeRegistration, access: NativeWriteDirectoryAccess) {
+            self.scope = scope; self.access = access
+        }
+        deinit { scope.close(); access.shutdown() }
+    }
+    private var recoveryCleanupCapability: RecoveryCleanupCapability?
     private var restoreUnlockScope: NativeRestoreScopeRegistration?
     private var unlockPublication: (ticket: String, selection: String, source: UInt64)?
     private var activeSession: KlSessionToken?
@@ -125,6 +134,7 @@ class CoreBridge {
         if let terminationObserver { NotificationCenter.default.removeObserver(terminationObserver) }
         if let inactiveObserver { NSWorkspace.shared.notificationCenter.removeObserver(inactiveObserver) }
         clearClipboard()
+        recoveryCleanupCapability = nil
         backupReadScope?.close()
         attachmentRead?.shutdown(); attachmentExportAccess?.shutdown()
         pendingRecoveryCopy?.cancel()
@@ -230,6 +240,7 @@ class CoreBridge {
     }
 
     private func reset() {
+        recoveryCleanupCapability = nil
         backupReadScope?.close(); backupReadScope = nil
         generation += 1
         unlockPublication = nil
@@ -262,6 +273,7 @@ class CoreBridge {
     // and write authorization available for a same-file
     // unlock. Closing the library uses reset() instead.
     private func revokeSessionPresentation(invalidatePending: Bool = true) {
+        recoveryCleanupCapability = nil
         backupReadScope?.close(); backupReadScope = nil
         if invalidatePending {
             generation += 1
@@ -1229,33 +1241,42 @@ class CoreBridge {
                 _ = try Self.savedLocationState(local, host: host, handle: handle, epoch: epoch, revision: revision)
                 return SavedLocationPresentation(bookmark: bookmark, vaultName: name)
             }
-        case "cleanupSavedRecovery":
-            guard args["selection"] as? String == selectionID, activeSession == nil, local == nil,
-                  let workspace, let sourceID, let reads = access, let read = readCapability,
-                  let url = vaultURL, let source = binding else {
+        case "prepareCleanupRecoveryScope":
+            guard args["selection"] as? String == selectionID, let selectionID,
+                  activeSession == nil, local == nil,
+                  let workspace, let sourceID, let url = vaultURL, let source = binding else {
                 result(FlutterError(code: "stale", message: "请重新打开密码库后重试", details: nil)); return
             }
-            // Rust's AlreadySaved witness and the existing file/fence checks
-            // decide eligibility. This endpoint neither receives credentials nor
-            // revokes the authentication field.
-            work(result) {
+            recoveryCleanupCapability = nil
+            work(result, publish: { payload in
+                guard let capability = payload as? RecoveryCleanupCapability else { throw FileAccessFailure.unavailable }
+                self.recoveryCleanupCapability = capability
+                return ["host": self.host, "source": source.source, "selection": selectionID,
+                        "registration": capability.scope.registration]
+            }) {
+                // Restore only the existing same-directory grant. Rust owns the
+                // record classification, exact file witnesses and retirement.
                 guard let stored = try workspace.location(sourceID: sourceID)?.location.writeDirectoryBookmark else {
                     throw FileAccessFailure.invalidGrant
                 }
                 let bookmark = try DirectoryWriteBookmark.restore(stored)
                 let selected = try bookmark.currentReadSelection(filename: url.lastPathComponent)
                 guard selected.url.standardizedFileURL == url.standardizedFileURL else { throw FileAccessFailure.conflict }
-                let writes = NativeWriteDirectoryAccess(); defer { writes.shutdown() }
-                let vault = try writes.openBookmark(bookmark)
-                let observed = try reads.read(read)
-                let observation = try NativeLocalWriteBinding.savedRecoveryObservation(sourceID: sourceID, observed: observed.bytes,
-                    access: workspace.recoveryAccess, capability: workspace.recovery)
-                try NativeLocalWriteBinding.retireSavedRecovery(observation, expectedHash: observed.observation.sha256,
-                    name: url.lastPathComponent, reads: reads, read: read, writes: writes, vault: vault,
-                    recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
-                try source.refresh()
-                return true
+                let writes = NativeWriteDirectoryAccess()
+                do {
+                    let vault = try writes.openBookmark(bookmark)
+                    let scope = try NativeRestoreScopeRegistration(host: self.host, source: source.source, sourceID: sourceID,
+                        name: url.lastPathComponent, vaultAccess: writes, vault: vault,
+                        recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
+                    return RecoveryCleanupCapability(scope: scope, access: writes)
+                } catch { writes.shutdown(); throw error }
             }
+        case "closeCleanupRecoveryScope":
+            guard args["registration"] as? UInt64 == recoveryCleanupCapability?.scope.registration else {
+                result(false); return
+            }
+            recoveryCleanupCapability = nil
+            result(true)
         case "prepareDiscard":
             guard args["selection"] as? String == selectionID else { result(FlutterError(code: "stale", message: "密码库已切换，请重新检查修改", details: nil)); return }
             guard let workspace, let sourceID else { result(FlutterError(code: "closed", message: "请重新打开密码库", details: nil)); return }

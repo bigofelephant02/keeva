@@ -67,3 +67,5 @@
 - 2026-11-01 A-05ap：恢复解锁亦接typed restore_vault与owned双目录能力口（ABI14），删除Swift产品restoreUnlock和密码/恢复编排；创建、私有恢复副本、恢复记录管理/另存/文件切换及备份恢复重开仍缺。Native36/113/Foundation66、Flutter812及最终24/analyze、54真实恢复保存/独立2产物完整比较及最终55同Rust资格通过；见typed-recovery-unlock-contract.md。
 
 - 2026-11-01 A-05aq：整库备份恢复接typed restore_verified_backup，Swift backupRestore及密码/恢复封装已实删；Rust独占验证/原revision/必须保护点/提交撤销，平台只借目录与通用reload。Native117/Foundation66/strictClippy、Flutter828及最终preferences22/analyze，56冷解锁后授权恢复与最终冷开、exactcipher/保护点及2产物完整独立比较通过；创建/私有恢复副本/记录管理/另存/文件切换仍开放，见typed-backup-restore-contract.md。
+
+- 2026-11-01 A-05ar：已保存恢复记录清理接typed cleanup_saved_recovery与Core源独占ticket；Swift旧业务分支/retireSavedRecovery产品实现删除，历史C合同helper只编译进harness。原文件/缓存全文核对、AlreadySaved精确归档、并行KDF/epoch耗尽/迟到撤销均由Rust，Native124/Application78/Foundation66、Flutter840/analyze、57自然残留冷开清理/最终冷开及2独立完整比较通过；其余创建/另存/私有恢复副本/丢弃/记录管理仍待迁。见typed-recovery-cleanup-contract.md。

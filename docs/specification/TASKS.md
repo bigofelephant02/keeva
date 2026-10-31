@@ -99,7 +99,7 @@
 - [x] **A-05ad** 历史page/detail/field与附件list读迁至typed Rust，删除Swift对应产品路由；revision/epoch撤销、原始历史index和8KiB显式字段读取，历史变更失败只重试同一已接受revision。编辑附件支持100项后追加；修改主密码成功后刷新旧Inspector。Native82、Flutter665/analyze、严格Clippy/Swift归档与Release33合成102历史/103附件实机分页通过，查看及取消后原密文不变。未据此关闭父项、全故障/VoiceOver/发布关卡。见typed-history-reads-contract.md。
 - [x] **A-05ae** 普通字段显式读迁typed Rust：Inspector显示/复制、非Protected网址显示及工作区按所见revision读取；复制前捕获旧clipboard context/revision并拒绝跨锁定和迟到手势，成功仅依Native bool，30秒隐藏独立。删除Swift产品field/copyField，openURL内部权威读取暂留并列明。Native83、Flutter683/analyze、严格all-targets/all-features Clippy、真实生成/Swift归档；Release34合成显示/隐藏/复制反馈/编辑加载取消/lock撤销通过，密文未变。见typed-entry-field-contract.md，不关闭父项。
 - [x] **A-05af** 密码生成器迁typed Rust：random/phrase分离入口复用原Core CSPRNG/词表/随机性下界，同HostRegistry前后epoch/revision撤销；Flutter严格当前草稿instance/base/不可变phase身份，预览与使用只草稿不改UI策略。删除Swift生成路由及已无产品调用的5个分页/搜索旧case。Native87、默认及all-features严格all-targets Clippy、Flutter721/analyze、代码生成及四凭据归档通过；Release36真实random/重生成/六词短语预览、提示/取消/锁定通过，原cipher不变。GUI未点击使用/复制候选，未提交新凭据，不冒称完整辅助功能。见typed-generator-contract.md。
-- [ ] **A-05** 完成规格指定的类型化 FRB 合同：把 HostState 及至少一个会话绑定的真实业务命令改为强类型请求/结果/错误，验证 lock/shutdown 后在途结果撤销；业务状态仍由同一个 Rust HostRegistry 持有。HostState 与全部/搜索/分组/标签等统一列表查询已有类型化 FRB 请求/响应与稳定错误，四查询的 Rust 在途 lock/shutdown 撤销已验证；HostState 异常回退已移除；旧 HostState JSON已删除，普通安全保存已由A-05y迁移；普通字段及历史/附件读取现均已typed；普通解锁与网址权威读取已typed；恢复解锁已由A-05ap迁移；备份恢复已由A-05aq迁移；创建库、私有恢复副本、恢复记录管理/另存/文件切换的剩余MethodChannel编排仍待清理。差距见 [frb-gap.md](frb-gap.md)。
+- [ ] **A-05** 完成规格指定的类型化 FRB 合同：把 HostState 及至少一个会话绑定的真实业务命令改为强类型请求/结果/错误，验证 lock/shutdown 后在途结果撤销；业务状态仍由同一个 Rust HostRegistry 持有。HostState 与全部/搜索/分组/标签等统一列表查询已有类型化 FRB 请求/响应与稳定错误，四查询的 Rust 在途 lock/shutdown 撤销已验证；HostState 异常回退已移除；旧 HostState JSON已删除，普通安全保存已由A-05y迁移；普通字段及历史/附件读取现均已typed；普通解锁与网址权威读取已typed；恢复解锁已由A-05ap迁移；备份恢复与已保存恢复记录清理已由A-05aq/ar迁移；创建库、私有恢复副本、恢复记录管理/另存/文件切换的剩余MethodChannel编排仍待清理。差距见 [frb-gap.md](frb-gap.md)。
 
 - [x] **A-05ag** 网址打开绑定Inspector所见revision：Flutter冻结expectedRevision，Native权威读取后exact比较并保留原末端generation/session/epoch/revision门禁，拒绝跳到未展示的新地址。旧代码红测、最终Flutter750/analyze及严格Swift网址矩阵通过；仅一致性修复，Native JSON/URL规则仍待Rust迁移，父A-05开放。见website-observed-revision.md。
 
@@ -121,6 +121,7 @@
 
 - [x] **A-05ap** 恢复草稿解锁迁typed Rust：删除Swift旧restoreUnlock及密码/恢复编排，ABI14新增双目录owned能力口，源/host/session撤销、late lease/重复回调及writer/token精确清理；保四凭据内部C合同。Native36/113、strictClippy/Foundation66、Flutter812及最终24/analyze、隔离54备份失败→lock→恢复→save→cold，2产物完整独立保真；最终55同Rust/Native资格及认证提示/重开通过。创建/私有恢复副本/另存/记录/恢复重开仍缺，父A-05开放；见typed-recovery-unlock-contract.md。
 - [x] **A-05aq** 整库备份恢复迁typed Rust并实删Swift旧密码/恢复入口：原revision、reader/writer源/epoch、校验票据、强制高风险快照与scope尾部门禁；Flutter新授权/重开失败关闭当前selection。Native117/Foundation66/strictClippy、Flutter828及最终preferences22/analyze、隔离56冷解锁后授权恢复与最终冷开，exact恢复cipher与保护点、2完整独立保真通过。父A-05开放，详见typed-backup-restore-contract.md。
+- [x] **A-05ar** 已保存恢复记录清理迁typed Rust：源独占ticket/普通与恢复KDF门禁、原文件与Core缓存全文核对、精确归档及scope迟到不确定；删除Swift产品业务路由/清理实现，平台只借既有授权。Native124/Application78/Foundation66/strictClippy、Flutter235/840/analyze、57自然冗余记录冷开自动清理/直接解锁/最终冷开、exact归档/原cipher不变及2完整独立保真通过。父A-05开放，见typed-recovery-cleanup-contract.md。
 
 ### B — macOS 原生窗口与 Flutter Shell
 

@@ -25,6 +25,9 @@ unsafe extern "C" fn restore_scopes(
     context: *mut c_void,
 ) -> u32 {
     let p = unsafe { &*raw.cast::<RestoreLease>() };
+    if p.fault.load(Ordering::SeqCst) == 10 {
+        return Status::StorageUnavailable as u32;
+    }
     let result = unsafe {
         action(
             context,
@@ -75,6 +78,9 @@ unsafe extern "C" fn restore_scopes(
     }
 }
 fn prepared() -> (Fixture, u64, Arc<RestoreLease>, u64) {
+    prepared_mode(false)
+}
+fn prepared_mode(saved: bool) -> (Fixture, u64, Arc<RestoreLease>, u64) {
     let mut db = keepass::db::Database::new();
     db.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
     db.root_mut()
@@ -102,11 +108,16 @@ fn prepared() -> (Fixture, u64, Arc<RestoreLease>, u64) {
     )
     .unwrap();
     assert!(f.recovery_blob().is_ok());
+    if saved {
+        let revision = crate::api::query_save_state(f.request()).unwrap().revision;
+        crate::api::safe_save(f.request(), policy(), revision).unwrap();
+    }
+    let source_bytes = if saved { f.bytes() } else { bytes };
     let host = f.owner().host.clone();
     host.lock(f.request.session_handle).unwrap();
     let source = host.source_create().unwrap();
     let read = host.source_read_begin(source).unwrap();
-    host.source_read_publish(read, &bytes).unwrap();
+    host.source_read_publish(read, &source_bytes).unwrap();
     let p = Arc::new(RestoreLease {
         provider: f.provider.clone(),
         after: Mutex::new(None),
@@ -116,10 +127,14 @@ fn prepared() -> (Fixture, u64, Arc<RestoreLease>, u64) {
         original_writer: f.request.writer,
         minted: Mutex::new(Vec::new()),
     });
+    let reg = register_restore(&f, source, &p);
+    (f, source, p, reg)
+}
+fn register_restore(f: &Fixture, source: u64, p: &Arc<RestoreLease>) -> u64 {
     let port = KlRestoreScopePort {
         abi_version: 1,
         reserved: 0,
-        context: Arc::as_ptr(&p).cast_mut().cast(),
+        context: Arc::as_ptr(p).cast_mut().cast(),
         retain: Some(keep),
         release: Some(release_restore),
         with_scopes: Some(restore_scopes),
@@ -139,7 +154,7 @@ fn prepared() -> (Fixture, u64, Arc<RestoreLease>, u64) {
         },
         0
     );
-    (f, source, p, reg)
+    reg
 }
 fn recover(
     f: &Fixture,
@@ -300,4 +315,271 @@ fn typed_recovery_registration_owner_and_source_fences() {
     ));
     assert_eq!(kl_restore_scope_unregister(f.request.host_handle, reg), 0);
     assert!(recover(&f, source, reg, PASSWORD).is_err());
+}
+
+#[test]
+fn typed_saved_recovery_cleanup_exact_archive_source_epoch_and_retry() {
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    let (f, source, p, reg) = prepared_mode(true);
+    let before = f.bytes();
+    let blob = f.recovery_blob().unwrap();
+    let encoded = blob.encoded().to_vec();
+    let result = crate::api::cleanup_saved_recovery(f.request.host_handle, source, reg).unwrap();
+    assert!(result.source_epoch > 0);
+    assert!(f.bytes() == before);
+    assert!(matches!(f.recovery_blob(), Err(StorageError::NotFound)));
+    let archived = std::fs::read_dir(f.root.path().join("recovery"))
+        .unwrap()
+        .filter_map(|e| {
+            let path = e.ok()?.path();
+            if path.is_file() {
+                Some(std::fs::read(path).ok()?)
+            } else {
+                None
+            }
+        })
+        .filter(|data| *data == encoded)
+        .count();
+    assert_eq!(archived, 1);
+    let _ = kl_restore_scope_unregister(f.request.host_handle, reg);
+    let retry = register_restore(&f, source, &p);
+    crate::api::cleanup_saved_recovery(f.request.host_handle, source, retry).unwrap();
+    assert!(f.bytes() == before);
+    let _ = kl_restore_scope_unregister(f.request.host_handle, retry);
+}
+#[test]
+fn typed_saved_recovery_cleanup_refuses_unsaved_and_live_session() {
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    let (f, source, _p, reg) = prepared();
+    let before = f.bytes();
+    let blob = f.recovery_blob().unwrap().encoded().to_vec();
+    assert!(matches!(
+        crate::api::cleanup_saved_recovery(f.request.host_handle, source, reg),
+        Err(BridgeRecoveryCleanupError::Conflict)
+    ));
+    assert!(f.bytes() == before);
+    assert!(f.recovery_blob().unwrap().encoded() == blob);
+    let _ = kl_restore_scope_unregister(f.request.host_handle, reg);
+    let (f, source, _p, reg) = prepared_mode(true);
+    let live = f
+        .owner()
+        .host
+        .unlock_source(
+            &vault_kdbx::EditableKdbxCodec,
+            source,
+            UnlockCredentials {
+                password: Some(PASSWORD),
+                keyfile: None,
+            },
+        )
+        .unwrap();
+    assert!(matches!(
+        crate::api::cleanup_saved_recovery(f.request.host_handle, source, reg),
+        Err(BridgeRecoveryCleanupError::Conflict)
+    ));
+    assert!(f.owner().host.status(live.handle).unwrap().unlocked);
+    let _ = kl_restore_scope_unregister(f.request.host_handle, reg);
+}
+#[test]
+fn typed_saved_recovery_cleanup_outer_failure_and_late_revoke_are_uncertain() {
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    for fault in [1, 2, 3] {
+        let (f, source, p, reg) = prepared_mode(true);
+        let before = f.bytes();
+        let owner = f.request.host_handle;
+        match fault {
+            1 | 2 => p.fault.store(fault, Ordering::SeqCst),
+            _ => {
+                *p.after.lock().unwrap() = Some(Box::new(move || {
+                    if kl_restore_scope_unregister(owner, reg) == 0 {
+                        Ok(())
+                    } else {
+                        Err(Status::Internal)
+                    }
+                }))
+            }
+        }
+        assert!(matches!(
+            crate::api::cleanup_saved_recovery(owner, source, reg),
+            Err(BridgeRecoveryCleanupError::CommitUncertain)
+        ));
+        assert!(f.bytes() == before);
+        assert!(matches!(f.recovery_blob(), Err(StorageError::NotFound)));
+        let _ = kl_restore_scope_unregister(owner, reg);
+    }
+}
+
+#[test]
+fn recovery_retirement_core_gate_blocks_inflight_unlock_even_after_cancel() {
+    use vault_application::recovery_retirement::RecoveryRetirementTicket;
+    use vault_application::{VaultCodec, VaultDocument};
+    struct GateCodec {
+        host: Arc<CoreHost>,
+        source: u64,
+        finish: bool,
+        ticket: Mutex<Option<RecoveryRetirementTicket>>,
+    }
+    impl VaultCodec for GateCodec {
+        fn unlock(
+            &self,
+            encrypted: &[u8],
+            password: &str,
+        ) -> Result<Box<dyn VaultDocument>, vault_domain::CoreError> {
+            let document = VaultCodec::unlock(&vault_kdbx::KdbxCodec, encrypted, password)?;
+            let state = self.host.host_snapshot()?;
+            let epoch = state
+                .sources
+                .iter()
+                .find(|s| s.handle == self.source)
+                .ok_or(vault_domain::CoreError::InvalidHandle)?
+                .epoch;
+            let ticket =
+                self.host
+                    .prepare_recovery_retirement(self.source, epoch, state.generation)?;
+            if self.finish {
+                self.host.finish_recovery_retirement(ticket)?;
+            } else {
+                *self
+                    .ticket
+                    .lock()
+                    .map_err(|_| vault_domain::CoreError::Internal)? = Some(ticket);
+            }
+            Ok(document)
+        }
+    }
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    for finish in [false, true] {
+        let (f, source, _p, reg) = prepared_mode(true);
+        let host = f.owner().host.clone();
+        let codec = GateCodec {
+            host: host.clone(),
+            source,
+            finish,
+            ticket: Mutex::new(None),
+        };
+        assert!(matches!(
+            host.unlock_source(
+                &codec,
+                source,
+                UnlockCredentials {
+                    password: Some(PASSWORD),
+                    keyfile: None
+                }
+            ),
+            Err(vault_domain::CoreError::StaleEpoch)
+        ));
+        if let Some(ticket) = codec.ticket.lock().unwrap().take() {
+            assert!(matches!(
+                host.unlock_source(
+                    &vault_kdbx::KdbxCodec,
+                    source,
+                    UnlockCredentials {
+                        password: Some(PASSWORD),
+                        keyfile: None
+                    }
+                ),
+                Err(vault_domain::CoreError::Conflict)
+            ));
+            host.finish_recovery_retirement(ticket).unwrap();
+        }
+        let live = host
+            .unlock_source(
+                &vault_kdbx::KdbxCodec,
+                source,
+                UnlockCredentials {
+                    password: Some(PASSWORD),
+                    keyfile: None,
+                },
+            )
+            .unwrap();
+        assert!(host.status(live.handle).unwrap().unlocked);
+        let _ = kl_restore_scope_unregister(f.request.host_handle, reg);
+    }
+}
+#[test]
+fn recovery_retirement_core_gate_publication_rejects_source_refresh_and_lock() {
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    for lock in [false, true] {
+        let (f, source, _p, reg) = prepared_mode(true);
+        let host = f.owner().host.clone();
+        let state = host.host_snapshot().unwrap();
+        let epoch = state
+            .sources
+            .iter()
+            .find(|s| s.handle == source)
+            .unwrap()
+            .epoch;
+        let ticket = host
+            .prepare_recovery_retirement(source, epoch, state.generation)
+            .unwrap();
+        if lock {
+            host.lock_sessions().unwrap();
+        } else {
+            let read = host.source_read_begin(source).unwrap();
+            host.source_read_publish(read, &f.bytes()).unwrap();
+        }
+        let called = std::sync::atomic::AtomicBool::new(false);
+        assert!(
+            host.publish_recovery_retirement(ticket, || called.store(true, Ordering::SeqCst))
+                .is_err()
+        );
+        assert!(!called.load(Ordering::SeqCst));
+        let _ = host.finish_recovery_retirement(ticket);
+        let _ = kl_restore_scope_unregister(f.request.host_handle, reg);
+    }
+}
+
+#[test]
+fn typed_saved_recovery_cleanup_rejects_stale_core_ciphertext_cache() {
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    let (f, source, p, reg) = prepared_mode(true);
+    let before = f.bytes();
+    let blob = f.recovery_blob().unwrap().encoded().to_vec();
+    let _ = kl_restore_scope_unregister(f.request.host_handle, reg);
+    let host = f.owner().host.clone();
+    let read = host.source_read_begin(source).unwrap();
+    host.source_read_publish(read, &f_bytes()).unwrap();
+    let reg = register_restore(&f, source, &p);
+    assert!(matches!(
+        crate::api::cleanup_saved_recovery(f.request.host_handle, source, reg),
+        Err(BridgeRecoveryCleanupError::Conflict)
+    ));
+    assert!(f.bytes() == before);
+    assert!(f.recovery_blob().unwrap().encoded() == blob);
+    let _ = kl_restore_scope_unregister(f.request.host_handle, reg);
+}
+
+#[test]
+fn typed_saved_recovery_cleanup_outer_failure_before_action_preserves_draft_and_cancels_gate() {
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    let (f, source, p, reg) = prepared_mode(true);
+    let before = f.bytes();
+    let encoded = f.recovery_blob().unwrap().encoded().to_vec();
+    p.fault.store(10, Ordering::SeqCst);
+    assert!(matches!(
+        crate::api::cleanup_saved_recovery(f.request.host_handle, source, reg),
+        Err(BridgeRecoveryCleanupError::StorageUnavailable)
+    ));
+    assert!(f.bytes() == before);
+    assert!(f.recovery_blob().unwrap().encoded() == encoded);
+    let _ = kl_restore_scope_unregister(f.request.host_handle, reg);
+    p.fault.store(0, Ordering::SeqCst);
+    let retry = register_restore(&f, source, &p);
+    crate::api::cleanup_saved_recovery(f.request.host_handle, source, retry).unwrap();
+    assert!(matches!(f.recovery_blob(), Err(StorageError::NotFound)));
+    let _ = kl_restore_scope_unregister(f.request.host_handle, retry);
 }

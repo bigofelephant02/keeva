@@ -95,6 +95,30 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  Future<frb.BridgeRecoveryCleanupResult> crateApiCleanupSavedRecovery({
+    required BigInt hostHandle,
+    required BigInt sourceHandle,
+    required BigInt registration,
+  }) async {
+    try {
+      await coreChannel.invokeMethod<void>('syntheticTypedRecoveryCleanup', {
+        'host': hostHandle.toInt(),
+        'source': sourceHandle.toInt(),
+        'registration': registration.toInt(),
+      });
+    } on PlatformException catch (e) {
+      if (e.code == 'core_10') throw frb.BridgeRecoveryCleanupError.conflict;
+      rethrow;
+    }
+    return frb.BridgeRecoveryCleanupResult(
+      host: hostHandle,
+      source: sourceHandle,
+      registration: registration,
+      sourceEpoch: BigInt.from(2),
+    );
+  }
+
+  @override
   Future<void> crateApiAbandonRecoveryUnlock({
     required BigInt hostHandle,
     required BigInt sessionHandle,

@@ -808,10 +808,20 @@ class SyntheticCore {
           'authorized': true,
           'revision': historyRevision,
         };
-      case 'cleanupSavedRecovery':
+      case 'prepareCleanupRecoveryScope':
+        expectSync(args, {'selection': expectedSource});
+        return {
+          'host': 2,
+          'source': 1,
+          'registration': 57,
+          'selection': expectedSource,
+        };
+      case 'closeCleanupRecoveryScope':
+        expectSync(args, {'registration': 57});
+        return true;
+      case 'syntheticTypedRecoveryCleanup':
         savedCleanupCalls++;
-        expectSync(args.keys.toSet(), {'selection'});
-        expectSync(args['selection'], expectedSource);
+        expectSync(args, {'host': 2, 'source': 1, 'registration': 57});
         if (savedCleanupCompletion != null)
           await savedCleanupCompletion!.future;
         if (failSavedCleanup) throw PlatformException(code: 'core_10');

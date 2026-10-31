@@ -378,3 +378,7 @@ pub(crate) fn abandon_typed(
 ) -> Result<(), BridgeRecoveryUnlockError> {
     abandon(owner, session, epoch, writer).map_err(bridge)
 }
+
+#[path = "recovery_cleanup.rs"]
+mod recovery_cleanup;
+pub(crate) use recovery_cleanup::cleanup as cleanup_saved_recovery_typed;

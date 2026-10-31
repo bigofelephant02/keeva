@@ -1,0 +1,64 @@
+{
+  "synthetic_only": true,
+  "source_sha256": "bf4fdf728f382ce9a5690231034f609221c45b29d67522205e30fcf7c5a6f06c",
+  "source_counts": {
+    "groups": 3,
+    "current_entries": 2,
+    "history_versions": 3,
+    "per_entry_history_counts": [
+      0,
+      3
+    ],
+    "current_fields": 14,
+    "historical_fields": 21,
+    "current_attachments": 3,
+    "historical_attachments": 5,
+    "protected_current_and_history_fields": 10,
+    "custom_icons": 1,
+    "deleted_objects": 1,
+    "metadata_element_counts": {
+      "CustomData/Item": 3,
+      "CustomIcons/Icon": 1,
+      "Binaries/Binary": 0,
+      "MemoryProtection": 1,
+      "HistoryMaxItems": 1,
+      "HistoryMaxSize": 1
+    }
+  },
+  "engine": {
+    "assembly_sha256": "79c76e05116a3f18d71b732fece396abf36b50c6764d38ddc8e0ea777e166d5e",
+    "sources": {
+      "foundation/interop/keepass/Headless.cs": "ce0e6be8b64778dcfdfafe05dca848b110225ccc478c92cab1ec83826ea89379",
+      "foundation/interop/keepass/HistoryAttachmentsGuiFixture.cs": "90aa74a402567e5834df853edcb27d528c48d49d2139495cd9b9b59eb999f443",
+      "foundation/interop/keepass/Program.cs": "aef1abe7bb3a6d58e8faac79e7700fa98ece74737cb04d404292bf95e46f7723",
+      "foundation/interop/keepass/StructuralUndo.cs": "13c1b09019a95ba0ae938aa64ea838e32fb00240f4d4c5eead47130ffcbe7727",
+      "foundation/interop/keepass/TotpGuiFixture.cs": "af50b08ebe85a59953e9b5a19a0360019c8a26480ca8de1fc77f627aaca60afd",
+      "foundation/interop/keepass/TypedBackupRestore.cs": "844063827a6ef7bba245dc0f84f6a1f960253bb6106a7ef6b97696b82862101b",
+      "foundation/interop/keepass/TypedEntryWorkspace.cs": "6a52d837a9e630cc28c7886f5c629f1b671382d0cd34cddc7a6579fb2c57153b",
+      "foundation/interop/keepass/TypedRecovery.cs": "82820c97681a4b21098412e79e68bdf7abb4d55dea837857694b93eb688b7b29",
+      "foundation/interop/keepass/TypedRecoveryCleanup.cs": "b13914d390fa98b8d0163a8a54e0f8de3cb579b4101ccb4e07ca7d8868319e59",
+      "foundation/interop/keepass/VaultSettingsFaults.cs": "716b1a5f8fc337c867bb97d1f900819eb9f410705d8ea8de5e4c5454cd6ff03c",
+      "foundation/interop/keepass/EngineProbe.csproj": "7fbe6721b7aa68ab13f82a1d6297f572be55999b4fd9ceb77b7d41516dfdd335"
+    }
+  },
+  "normalizer_changed": false,
+  "gui": {
+    "edited_vault_saved": true,
+    "cold_unlock_cleaned_record": true,
+    "ordinary_unlock_completed": true,
+    "saved_name_observed": true,
+    "final_cold_reopen_unchanged": true,
+    "redundant_encrypted_record_observed": true
+  },
+  "prepared_at_utc": "2026-10-31T22:38:42.560384+00:00",
+  "record_observation": {
+    "synthetic_container": "/Users/taicheng/Library/Containers/dev.keeplune.recovery.cleanup.typed.acceptance/Data/Library/Application Support/dev.keeplune.recovery.cleanup.typed.acceptance/Recovery",
+    "active_name": "recovery-cb48c40145024d524aaf14424f44e72657517e8ea2417f8b5c2780199843019a.klr",
+    "record_sha256": "fc5da4d2f6300ec8ba63727a5f8a2874652baaed6fc4e9f01c2f7cc0fc40c31f",
+    "before_cipher_sha256": "6b2a98cbf9bb80bc646263a8390091aa02f5f96033bd4a2c003b216c30946018",
+    "observed_at_utc": "2026-10-31T22:47:35.956420+00:00",
+    "injection_performed": false
+  },
+  "active_record_absent_after_cleanup": true,
+  "archive_name": ".keeplune-retired-5e14ab154287a7415de78bdfd0fd295a3f883b7b5a67a32c3903d24655d5551f-fc5da4d2f6300ec8ba63727a5f8a2874652baaed6fc4e9f01c2f7cc0fc40c31f.klr"
+}

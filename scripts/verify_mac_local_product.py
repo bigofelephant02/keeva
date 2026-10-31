@@ -39,7 +39,8 @@ def prepare(credential_mode="password", *, stage_probe=False):
     run(['swiftc', *swift_flags, '-swift-version', '6', '-warnings-as-errors', '-parse-as-library',
          ROOT/'native/apple/FileAccess.swift', ROOT/'native/apple/WriteDirectoryAccess.swift',
          ROOT/'native/apple/ReadSourceBinding.swift', ROOT/'native/apple/LocalWriteBinding.swift',
-         ROOT/'native/apple/RecoveryWorkspace.swift', ROOT/'foundation/harness/local_product_grant_app.swift',
+         ROOT/'native/apple/RecoveryWorkspace.swift', ROOT/'foundation/harness/legacy_saved_recovery_cleanup.swift',
+         ROOT/'foundation/harness/local_product_grant_app.swift',
          '-I', ROOT/'crates/vault_native/include', ROOT/target/'release/libvault_native.a', '-o', executable])
     (APP/'Contents/Info.plist').write_bytes(plistlib.dumps({'CFBundleIdentifier': BUNDLE_ID, 'CFBundleName': 'Keeplune Local Product Harness',
         'CFBundleExecutable': 'LocalProductHarness', 'CFBundlePackageType': 'APPL', 'CFBundleVersion': '1', 'CFBundleShortVersionString': '0.1'}))

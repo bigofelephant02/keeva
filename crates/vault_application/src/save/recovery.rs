@@ -334,7 +334,10 @@ impl CoreHost {
         let (epoch, provider) = {
             let state = self.state()?;
             let current = state.sources.get(&source).ok_or(CoreError::InvalidHandle)?;
-            if !current.has_snapshot || current.pending.is_some() {
+            if !current.has_snapshot
+                || current.pending.is_some()
+                || state.recovery_retirements.contains_key(&source)
+            {
                 return Err(CoreError::Conflict);
             }
             (current.epoch, current.provider.clone())
@@ -353,6 +356,7 @@ impl CoreHost {
         let current = state.sources.get(&source).ok_or(CoreError::StaleEpoch)?;
         if state.generation != permit.generation
             || current.epoch != epoch
+            || state.recovery_retirements.contains_key(&source)
             || !current.has_snapshot
             || current.pending.is_some()
         {

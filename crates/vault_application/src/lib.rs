@@ -19,6 +19,7 @@ mod byte_budget;
 mod cache_budget;
 pub mod events;
 pub mod password;
+pub mod recovery_retirement;
 pub mod source;
 pub mod storage;
 pub mod totp;
@@ -368,6 +369,7 @@ struct HostState {
     sessions: BTreeMap<u64, Session>,
     sources: BTreeMap<u64, RegisteredSource>,
     source_bytes: usize,
+    recovery_retirements: BTreeMap<u64, u64>,
     unlocks_in_flight: usize,
     journal: events::Journal,
     #[cfg(any(test, feature = "dev-fixtures", feature = "local-write"))]
@@ -383,6 +385,7 @@ impl HostState {
             // mutation already happened; no partially observed host is reused.
             self.closed = true;
             self.sessions.clear();
+            self.recovery_retirements.clear();
             self.sources.clear();
             self.source_bytes = 0;
             return Err(error);
@@ -647,6 +650,7 @@ impl CoreHost {
     pub fn source_revoke(&self, id: u64) -> Result<(), CoreError> {
         let mut state = self.state()?;
         let source = state.sources.remove(&id).ok_or(CoreError::InvalidHandle)?;
+        state.recovery_retirements.remove(&id);
         state.source_bytes -= source.bytes;
         #[cfg(any(test, feature = "dev-fixtures", feature = "local-write"))]
         {
@@ -680,7 +684,7 @@ impl CoreHost {
                 return Err(CoreError::StaleEpoch);
             }
             let registered = state.sources.get(&source).ok_or(CoreError::InvalidHandle)?;
-            if registered.pending.is_some() {
+            if registered.pending.is_some() || state.recovery_retirements.contains_key(&source) {
                 return Err(CoreError::Conflict);
             }
             (
@@ -707,6 +711,7 @@ impl CoreHost {
         let current = state.sources.get(&source).ok_or(CoreError::StaleEpoch)?;
         if generation != state.generation
             || current.epoch != source_epoch
+            || state.recovery_retirements.contains_key(&source)
             || current.pending.is_some()
             || !current.has_snapshot
         {
@@ -1279,6 +1284,7 @@ impl CoreHost {
         #[cfg(any(test, feature = "dev-fixtures", feature = "local-write"))]
         state.saves.invalidate_all();
         state.sessions.clear();
+        state.recovery_retirements.clear();
         state.changed()?;
         Ok(())
     }
@@ -1293,6 +1299,7 @@ impl CoreHost {
         #[cfg(any(test, feature = "dev-fixtures", feature = "local-write"))]
         state.saves.invalidate_all();
         state.sessions.clear();
+        state.recovery_retirements.clear();
         state.sources.clear();
         state.source_bytes = 0;
         state.changed()?;
@@ -1341,6 +1348,7 @@ impl CoreHost {
         #[cfg(any(test, feature = "dev-fixtures", feature = "local-write"))]
         state.saves.invalidate_all();
         state.sessions.clear();
+        state.recovery_retirements.clear();
         state.sources.clear();
         state.source_bytes = 0;
     }

@@ -2071,3 +2071,39 @@ pub fn restore_verified_backup(
         Err(BridgeBackupRestoreError::UnsupportedFormat)
     }
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BridgeRecoveryCleanupError {
+    InvalidArgument,
+    InvalidHandle,
+    Locked,
+    StaleEpoch,
+    Conflict,
+    NotFound,
+    ResourceLimit,
+    StorageUnavailable,
+    RecoveryRequired,
+    CommitUncertain,
+    Internal,
+}
+pub struct BridgeRecoveryCleanupResult {
+    pub host: u64,
+    pub source: u64,
+    pub registration: u64,
+    pub source_epoch: u64,
+}
+pub fn cleanup_saved_recovery(
+    host_handle: u64,
+    source_handle: u64,
+    registration: u64,
+) -> Result<BridgeRecoveryCleanupResult, BridgeRecoveryCleanupError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        super::local::cleanup_saved_recovery_typed(host_handle, source_handle, registration)
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (host_handle, source_handle, registration);
+        Err(BridgeRecoveryCleanupError::InvalidHandle)
+    }
+}

@@ -1,3 +1,9 @@
+## 2026-11-01：A-05ar已保存恢复记录清理迁typed Rust
+
+- 删除Swift cleanupSavedRecovery业务分支，旧retireSavedRecovery迁出产品源码至内部harness；平台只恢复既有同目录授权并借owned scope。Rust决定AlreadySaved、精确fingerprint、原文件事务/全文核对与归档；Core独占源ticket阻止普通/恢复KDF迟到接受，取消推进源epoch，耗尽保gate，缓存落后拒绝归档。Flutter无凭据清理后只在当前selection继续普通typed解锁。
+- Native124（7组新增）、Application78、strictClippy/Foundation66、Flutter235定向/840全量/analyze及Release57签名通过。57实际修改保存自然产生冗余记录，正常退出冷开→自动清理→直接解锁，再冷开；活动记录无、加密归档exact、原cipher不变。2产物完整独立Canonical/重存/XC附件历史参数比较通过。没有真实库/新凭据或实际GUI故障注入，内部helper已正常退出退休。
+- 固定30/37完成、7项未完成；A-05创建/另存/私有恢复副本/丢弃与记录管理等继续，B/F/G完整验收仍缺。正式安装另记，见typed-recovery-cleanup-contract.md。
+
 ## 2026-11-01：安装已验收Release56
 
 - 来源1e79180逐项源码hash、主二进制/App.framework、严格签名与已验收候选一致；正式55确认未运行后，Release56覆盖 `~/Applications/Keeplune.app` 并注册。旧正式、隔离验证和源构建app均已正常退出、注销并移入废纸篓，仅保留最新正式app。

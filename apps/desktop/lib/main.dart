@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'bridge/group_queries.dart';
 import 'bridge/backup_browser.dart';
 import 'bridge/backup_restore.dart' as backup_restore;
+import 'bridge/recovery_cleanup.dart' as recovery_cleanup;
 import 'backup_browser_dialog.dart';
 import 'application/action_registry.dart';
 import 'application/entry_shortcuts.dart';
@@ -2271,16 +2272,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         error = null;
       });
       try {
-        final cleaned = await coreChannel.invokeMethod<bool>(
-          'cleanupSavedRecovery',
-          {'selection': cleanupSelection},
+        await recovery_cleanup.cleanupSavedRecovery(
+          selection: cleanupSelection,
+          isCurrent: () =>
+              mounted &&
+              opened == operation &&
+              sourceSelection == cleanupSelection,
         );
         if (!mounted ||
             opened != operation ||
             sourceSelection != cleanupSelection)
           return;
-        if (cleaned != true)
-          throw PlatformException(code: 'recovery_unconfirmed');
         setState(() => recovery = 0);
       } on PlatformException {
         if (mounted &&
