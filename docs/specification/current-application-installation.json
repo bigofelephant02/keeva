@@ -3,16 +3,16 @@
   "bundle_identifier": "dev.keeplune.desktop",
   "name": "Keeplune",
   "version": "0.1.0",
-  "build": "33",
-  "main_binary_sha256": "5951ccc6f8a24266686c8de9a0946eb964abe4d9e9f14262d570383f4704e53d",
-  "app_framework_sha256": "b2ac42c850b5aa5a4059d804054496e17e15aacf11d0b876e28e65a433c94451",
+  "build": "34",
+  "main_binary_sha256": "fb60a27ece7b66ec879eec6f33f4f17f99a9db5a9cefb5bf565408ac451a7255",
+  "app_framework_sha256": "6cd5f96baf787b77e35587cf2394754129fd38b6570aa684495c4568df3dcf26",
   "release_signature_verified": true,
   "old_application_was_not_running": true,
   "previous_app_moved_to_trash": true,
   "validation_and_build_app_copies_retired": true,
   "vaults_keys_and_data_containers_untouched": true,
-  "source_revision_at_install": "9d3ade79c33182d8e88bdff8cb1ecd7d6077e91e",
-  "installed_at": "2026-10-31T04:47:23.252201+00:00",
+  "source_revision_at_install": "ebcfbfad4002379a21a33b6a0a4a87c1d5cf8989",
+  "installed_at": "2026-10-31T09:13:58.721434+00:00",
   "v1_release_gate_complete": false,
   "typed_master_password_included": true,
   "master_password_gui_submission_verified": true,
@@ -22,7 +22,7 @@
   "typed_totp_query_and_validation_included": true,
   "clipboard_write_validity_window_included": true,
   "launched_for_real_vault_validation": false,
-  "validation_note": "TOTP: Core118/Native78, strict default/all Clippy, Swift four-credential archive harness and private pasteboard real expiry/refusal; Flutter637 plus final53/analyze. Release32 synthetic GUI current/later/cold code matches independent public RFC reference, bounded countdown, copy feedback and lock withdrawal; no code/URI logged or user clipboard bytes read. Title-only separate copy exercises typed URI validation; full KeePass canonical/resave/XC attachment comparison passed, original readonly cipher unchanged. Earlier Release31 workspace/create and retry acceptance retained. Post-install user-submitted synthetic master-password change also passed full canonical/resave/attachment checks, new-key open/old-key refusal, exact high-risk backup and cold new-key unlock. Complete credential failure/conflict, VoiceOver/F2/P0/security/release gates remain open. Release33: Native82/Flutter665, typed history102/attachments103 GUI pages/detail/workspace append-cancel; original synthetic ciphertext unchanged. No cold/destructive/VoiceOver claim in this read slice. Formal app not launched against real vaults.",
+  "validation_note": "TOTP: Core118/Native78, strict default/all Clippy, Swift four-credential archive harness and private pasteboard real expiry/refusal; Flutter637 plus final53/analyze. Release32 synthetic GUI current/later/cold code matches independent public RFC reference, bounded countdown, copy feedback and lock withdrawal; no code/URI logged or user clipboard bytes read. Title-only separate copy exercises typed URI validation; full KeePass canonical/resave/XC attachment comparison passed, original readonly cipher unchanged. Earlier Release31 workspace/create and retry acceptance retained. Post-install user-submitted synthetic master-password change also passed full canonical/resave/attachment checks, new-key open/old-key refusal, exact high-risk backup and cold new-key unlock. Complete credential failure/conflict, VoiceOver/F2/P0/security/release gates remain open. Release33: Native82/Flutter665, typed history102/attachments103 GUI pages/detail/workspace append-cancel; original synthetic ciphertext unchanged. No cold/destructive/VoiceOver claim in this read slice. Formal app not launched against real vaults. Release34: Native83/Flutter683, strict all-targets/all-features Clippy, protected field reveal/hide/copy feedback, typed workspace load/cancel and lock withdrawal in synthetic GUI; cipher unchanged. URL authority read remains Native debt; full gates remain open.",
   "master_password_post_install_validation": {
     "build": "32",
     "evidence": "evidence/typed-master-password-2026-10-31/release32-gui-state.json",
@@ -35,5 +35,6 @@
     "full_failure_conflict_matrix": "not claimed"
   },
   "typed_history_and_attachment_reads_included": true,
-  "credential_success_inspector_refresh_included": true
+  "credential_success_inspector_refresh_included": true,
+  "typed_entry_field_reads_included": true
 }

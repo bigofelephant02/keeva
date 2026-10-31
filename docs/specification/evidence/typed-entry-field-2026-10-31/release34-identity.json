@@ -22,6 +22,7 @@
     "created_utc": "2026-10-31T09:05:28Z"
   },
   "gui_verified": true,
-  "installed": false,
-  "gui_scope": "Synthetic read-only protected reveal/hide/copy feedback, workspace load/cancel, lock; no cold/VoiceOver claim"
+  "installed": true,
+  "gui_scope": "Synthetic read-only protected reveal/hide/copy feedback, workspace load/cancel, lock; no cold/VoiceOver claim",
+  "app_copies_retired": true
 }

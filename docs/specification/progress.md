@@ -5,6 +5,12 @@
 
 
 
+## 2026-10-31：正式应用更新Release34
+
+- ebcfbfa候选通过合成字段读取实机与密文未改验收。确认正式33及隔离34均未运行后覆盖~/Applications/Keeplune.app；安装前后主程序/Framework hash及严格签名通过，正式应用未启动读取真实库。
+- 旧正式33、验证34、构建34仅应用包注销移入废纸篓；合成库、密钥和数据容器保留。身份见current-application-installation.json和release34-identity.json。
+- 固定 **28/37 完成、9/37 未完成**，完整V1/发布门槛继续开放。
+
 ## 2026-10-31：A-05ae普通字段typed读取通过
 
 - Inspector显式显示/复制、非Protected网址显示与工作区加载直接走query_entry_field，Rust同HostRegistry精确host/session/epoch及前后revision校验。保留空字段名和8KiB值界限，失败内部零化；Swift产品field/copyField删除。openURL内部权威字段读取与最终系统launch校验本轮保留，避免移除既有URL安全门禁，不谎报Swift业务已全清。
