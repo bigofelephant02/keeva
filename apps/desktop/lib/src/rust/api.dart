@@ -8,7 +8,31 @@ import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `project_host_state`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
+
+Future<BridgeGeneratedPassword> generatePassword({
+  required BigInt hostHandle,
+  required BigInt sessionHandle,
+  required BigInt epoch,
+  required BridgePasswordOptions options,
+}) => RustLib.instance.api.crateApiGeneratePassword(
+  hostHandle: hostHandle,
+  sessionHandle: sessionHandle,
+  epoch: epoch,
+  options: options,
+);
+
+Future<BridgeGeneratedPassword> generatePassphrase({
+  required BigInt hostHandle,
+  required BigInt sessionHandle,
+  required BigInt epoch,
+  required int words,
+}) => RustLib.instance.api.crateApiGeneratePassphrase(
+  hostHandle: hostHandle,
+  sessionHandle: sessionHandle,
+  epoch: epoch,
+  words: words,
+);
 
 Future<BridgeEntryFieldValue> queryEntryField({
   required BigInt hostHandle,
@@ -790,6 +814,38 @@ class BridgeEntryWorkspaceResult {
           entryId == other.entryId;
 }
 
+/// Ephemeral success payload. Never Debug/cache/log generated values.
+class BridgeGeneratedPassword {
+  final BigInt epoch;
+  final BigInt revision;
+  final String value;
+  final int entropyBits;
+
+  const BridgeGeneratedPassword({
+    required this.epoch,
+    required this.revision,
+    required this.value,
+    required this.entropyBits,
+  });
+
+  @override
+  int get hashCode =>
+      epoch.hashCode ^
+      revision.hashCode ^
+      value.hashCode ^
+      entropyBits.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeGeneratedPassword &&
+          runtimeType == other.runtimeType &&
+          epoch == other.epoch &&
+          revision == other.revision &&
+          value == other.value &&
+          entropyBits == other.entropyBits;
+}
+
 class BridgeGroupMutation {
   final BridgeGroupMutationKind kind;
   final String? id;
@@ -1075,6 +1131,37 @@ class BridgeHostState {
           runtimeType == other.runtimeType &&
           generation == other.generation &&
           sessions == other.sessions;
+}
+
+class BridgePasswordOptions {
+  final int length;
+  final int classes;
+  final bool excludeSimilar;
+  final String excluded;
+
+  const BridgePasswordOptions({
+    required this.length,
+    required this.classes,
+    required this.excludeSimilar,
+    required this.excluded,
+  });
+
+  @override
+  int get hashCode =>
+      length.hashCode ^
+      classes.hashCode ^
+      excludeSimilar.hashCode ^
+      excluded.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgePasswordOptions &&
+          runtimeType == other.runtimeType &&
+          length == other.length &&
+          classes == other.classes &&
+          excludeSimilar == other.excludeSimilar &&
+          excluded == other.excluded;
 }
 
 enum BridgeReadError {

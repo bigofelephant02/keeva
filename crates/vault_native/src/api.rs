@@ -203,6 +203,46 @@ impl std::fmt::Display for BridgeSaveError {
     }
 }
 impl std::error::Error for BridgeSaveError {}
+pub struct BridgePasswordOptions {
+    pub length: u32,
+    pub classes: u32,
+    pub exclude_similar: bool,
+    pub excluded: String,
+}
+impl zeroize::Zeroize for BridgePasswordOptions {
+    fn zeroize(&mut self) {
+        zeroize::Zeroize::zeroize(&mut self.excluded);
+    }
+}
+/// Ephemeral success payload. Never Debug/cache/log generated values.
+pub struct BridgeGeneratedPassword {
+    pub epoch: u64,
+    pub revision: u64,
+    pub value: String,
+    pub entropy_bits: u32,
+}
+impl zeroize::Zeroize for BridgeGeneratedPassword {
+    fn zeroize(&mut self) {
+        zeroize::Zeroize::zeroize(&mut self.value);
+    }
+}
+pub fn generate_password(
+    host_handle: u64,
+    session_handle: u64,
+    epoch: u64,
+    options: BridgePasswordOptions,
+) -> Result<BridgeGeneratedPassword, BridgeReadError> {
+    let options = zeroize::Zeroizing::new(options);
+    super::typed_generator::random(host_handle, session_handle, epoch, &options)
+}
+pub fn generate_passphrase(
+    host_handle: u64,
+    session_handle: u64,
+    epoch: u64,
+    words: u32,
+) -> Result<BridgeGeneratedPassword, BridgeReadError> {
+    super::typed_generator::phrase(host_handle, session_handle, epoch, words)
+}
 /// Explicit single-value disclosure; never a full entry projection.
 pub struct BridgeEntryFieldValue {
     pub epoch: u64,

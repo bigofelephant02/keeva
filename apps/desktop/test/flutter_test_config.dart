@@ -929,6 +929,62 @@ class SyntheticRustApi implements RustLibApi {
     );
   }
 
+  Future<frb.BridgeGeneratedPassword> _generateDraft(
+    String method,
+    BigInt host,
+    BigInt handle,
+    BigInt epoch,
+    Map<String, dynamic> options,
+  ) async {
+    if (host != BigInt.two || handle != BigInt.one || epoch != BigInt.one)
+      throw frb.BridgeReadError.invalidArgument;
+    final raw = await _historyRead(method, {
+      'host': host.toInt(),
+      'handle': handle.toInt(),
+      'epoch': epoch.toInt(),
+      ...options,
+    });
+    return frb.BridgeGeneratedPassword(
+      epoch: BigInt.from(raw['epoch'] as int),
+      revision: BigInt.from((raw['revision'] as int?) ?? 0),
+      value: raw['value'] as String,
+      entropyBits: raw['entropyBits'] as int,
+    );
+  }
+
+  @override
+  Future<frb.BridgeGeneratedPassword> crateApiGeneratePassword({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required frb.BridgePasswordOptions options,
+  }) => _generateDraft(
+    'syntheticGeneratePassword',
+    hostHandle,
+    sessionHandle,
+    epoch,
+    {
+      'mode': 'random',
+      'length': options.length,
+      'classes': options.classes,
+      'excludeSimilar': options.excludeSimilar,
+      'excluded': options.excluded,
+    },
+  );
+  @override
+  Future<frb.BridgeGeneratedPassword> crateApiGeneratePassphrase({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required int words,
+  }) => _generateDraft(
+    'syntheticGeneratePassphrase',
+    hostHandle,
+    sessionHandle,
+    epoch,
+    {'mode': 'phrase', 'words': words},
+  );
+
   @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError(
     'No synthetic FRB implementation for this query',

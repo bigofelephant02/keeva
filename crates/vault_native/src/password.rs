@@ -1,7 +1,7 @@
 use super::*;
 use vault_application::password::{PasswordEntropy, phrase_entropy_floor, random_entropy_floor};
 
-struct SystemEntropy;
+pub(super) struct SystemEntropy;
 impl PasswordEntropy for SystemEntropy {
     fn fill(&self, bytes: &mut [u8]) -> Result<(), CoreError> {
         getrandom::fill(bytes).map_err(|_| CoreError::Internal)

@@ -527,7 +527,8 @@ class SyntheticCore {
               },
           ],
         });
-      case 'generatePassword':
+      case 'syntheticGeneratePassword':
+      case 'syntheticGeneratePassphrase':
         generations++;
         generationOptions = args;
         if (generationCompletion != null) return generationCompletion!.future;
@@ -535,6 +536,7 @@ class SyntheticCore {
         if (failGeneration) throw PlatformException(code: 'core_255');
         return jsonEncode({
           'epoch': 1,
+          'revision': historyRevision,
           'entropyBits': args['mode'] == 'phrase' ? 77 : generatedEntropyBits,
           'value': args['mode'] == 'phrase'
               ? List.filled(args['words'] as int, 'synthetic').join(' ')

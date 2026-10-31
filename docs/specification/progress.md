@@ -5,6 +5,15 @@
 
 
 
+## 2026-10-31：A-05af生成器typed迁移通过
+
+- Random/phrase独立typed FRB入口复用Core现CSPRNG、固定词表、排除/类别及entropy floor规则，无第二套生成算法；同HostRegistry读前/后session/epoch/revision复核，内部失败值Zeroizing清理。成功传输和Dart不可变String物理擦除仍未审计，不作保证。
+- Flutter绑定当前草稿base revision、instance及不可变lifecycle对象；同帧saving→editing回跳也撤销旧结果。去掉identity的反证测试明确失败，恢复后全套通过；反证日志候选文本已脱敏，后续断言使用bool防秘密进入失败日志。预览/复制/使用仅草稿与随机性提示UI不变。
+- Swift产品generatePassword及5个已无Dart产品调用的page/tagPage/search/groups/groupPage分支删除，内部C ABI和测试fake保留，不构成产品fallback。Native87、代码生成、默认和all-features严格all-targets Clippy、Flutter全套721/定向30/新增19/analyze、Swift解析与四凭据归档harness通过；Release36最终归档hash与harness匹配，沙箱/签名/部署目标通过。
+- 同Framework隔离36实际打开random预览、重新生成、默认六词短语及随机性提示，取消候选与未改编辑器后无需放弃确认；锁定后无生成器。未点击使用/复制候选或提交新凭据，未输出候选/拍候选截图。正常退出后原合成完整cipher相同，UI工具kernel重置。本轮无GUI使用保存、冷重开或VoiceOver证明。
+- 另记录真实AX观察：生成器入口在macOS AX中和密码行合为单一按钮，坐标可正常打开；其独立辅助功能动作仍缺证据，归既有B-06继续处理，未据Widget语义勾选整体验收。证据evidence/typed-generator-2026-10-31/。
+- 固定 **28/37 完成、9/37 未完成**，A-05其它业务通道及UI/安全/发布关卡继续开放。
+
 ## 2026-10-31：正式应用更新Release35
 
 - 3e187c9候选经合成菜单/快捷键与独立四份完整保真验证后，确认正式34和隔离35均未运行，覆盖~/Applications/Keeplune.app。安装前后main/Framework hash与严格签名通过。

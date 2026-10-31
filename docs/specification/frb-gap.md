@@ -47,3 +47,5 @@
 - 2026-10-31 A-05ad已关闭：历史page/detail/field与附件列表经typed FRB，删除Swift对应产品case；Release33的102历史/103附件分页、详情及编辑追加/取消验证通过。前文将这些读取列为待迁移是历史状态，具体证据见typed-history-reads-contract.md。普通字段读取迁移另记A-05ae，不据此关闭全部A-05。
 
 - 2026-10-31 A-05ae关闭：query_entry_field承载Inspector显式显示/复制、非Protected网址显示与工作区读取；删除Swift field/copyField产品路由。复制绑定读取前clipboard context/revision、最后手势与所见库revision，Native83/Flutter683及Release34合成GUI验证通过。前文普通字段待迁移为历史状态；openURL仍有内部fieldJSON权威读取/最终revision安全核验，不宣称该平台入口业务已收敛。见typed-entry-field-contract.md。
+
+- 2026-10-31 A-05af关闭：generate_password/generate_passphrase走真实typed FRB，复用Core生成及entropy规则，绑定workspace base/instance/phase；Native87/Flutter721与Release36预览/取消/原cipher不变通过。Swift旧生成及五个无产品调用分页/搜索case删除。openURL权威字段读取、库生命周期、备份/另存/恢复和残余旧状态通道仍需逐项清理，A-05未完成；辅助功能观察另归B-06。见typed-generator-contract.md。

@@ -52,6 +52,7 @@ import 'bridge/totp.dart' as totp_bridge;
 import 'bridge/history.dart' as history_bridge;
 import 'bridge/attachments.dart' as attachment_bridge;
 import 'bridge/entry_field.dart' as field_bridge;
+import 'bridge/password_generation.dart' as generator_bridge;
 import 'src/rust/api.dart'
     hide
         executeStructuralHistory,
@@ -4802,29 +4803,35 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   Future<GeneratedPassword?> generatePassword(
     Map<String, dynamic> options,
   ) async {
-    final current = token, started = operation;
-    if (current == null) return null;
-    final raw = await coreChannel.invokeMethod<String>('generatePassword', {
-      ...current,
-      ...options,
-    });
-    if (!mounted || started != operation || token != current || raw == null)
+    final current = token,
+        started = operation,
+        lifecycle = draftLifecycle,
+        revision = workspaceBaseRevision;
+    final session = BridgeUnlockState.parse(current);
+    if (session == null ||
+        revision == null ||
+        lifecycle.phase != DraftPhase.editing ||
+        workspaceSubmissionBlocked)
       return null;
-    final result = jsonDecode(raw) as Map;
-    if (result['epoch'] != current['epoch']) return null;
-    final value = result['value'];
-    final entropyBits = result['entropyBits'];
-    if (value is! String ||
-        entropyBits is! int ||
-        entropyBits < 0 ||
-        entropyBits > 1000 ||
-        value.length > 128 ||
-        (options['mode'] == 'phrase'
-            ? value.split(' ').length != options['words']
-            : value.length != options['length'])) {
-      throw PlatformException(code: 'unavailable');
+    bool valid() =>
+        mounted &&
+        started == operation &&
+        identical(current, token) &&
+        draftLifecycleController.accepts(lifecycle.instance) &&
+        identical(lifecycle, draftLifecycle) &&
+        workspaceBaseRevision == revision &&
+        !workspaceSubmissionBlocked;
+    try {
+      return await generator_bridge.generateDraftPassword(
+        session,
+        revision,
+        options,
+        isCurrent: valid,
+      );
+    } on PlatformException {
+      if (!valid()) return null;
+      rethrow;
     }
-    return GeneratedPassword(value, entropyBits);
   }
 
   Future<void> newVault() async {

@@ -1371,56 +1371,6 @@ class CoreBridge {
                       let value = object["value"] as? String else { throw NativeWebsiteFailure.stale }
                 return WebsitePayload(url: try NativeWebsiteLink.parse(value), revision: revision)
             }
-        case "search", "groups", "groupPage":
-            guard let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64 else {
-                result(FlutterError(code: "closed", message: "请先解锁密码库", details: nil)); return
-            }
-            let token = KlSessionToken(handle: handle, epoch: epoch)
-            work(result) {
-                if call.method == "groups" { return try self.json { kl_groups_page(self.host, token, args["offset"] as? UInt64 ?? 0, 100, $0, $1, $2) } }
-                if call.method == "groupPage" {
-                    let group = Array((args["group"] as? String ?? "").utf8)
-                    return try group.withUnsafeBufferPointer { g in try self.json { kl_group_entries_page(self.host, token, g.baseAddress, g.count, args["offset"] as? UInt64 ?? 0, 100, $0, $1, $2) } }
-                }
-                if call.method == "search" {
-                    let query = Array((args["query"] as? String ?? "").utf8)
-                    return try query.withUnsafeBufferPointer { input in
-                        try self.json { kl_entries_search(self.host, token, input.baseAddress, input.count, args["offset"] as? UInt64 ?? 0, 100, $0, $1, $2) }
-                    }
-                }
-                throw NativeCoreFailure(status: UInt32(KL_INVALID_ARGUMENT))
-            }
-        case "generatePassword":
-            guard let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
-                  let mode = args["mode"] as? String else {
-                result(FlutterError(code: "invalid", message: "请选择生成模式", details: nil)); return
-            }
-            if mode == "phrase" {
-                guard let words = args["words"] as? UInt32 else {
-                    result(FlutterError(code: "invalid", message: "请选择单词数量", details: nil)); return
-                }
-                work(result) {
-                    try self.json(capacity: 1024) {
-                        kl_password_phrase_generate(self.host, KlSessionToken(handle: handle, epoch: epoch), words, $0, $1, $2)
-                    }
-                }
-            } else if mode == "random" {
-                guard let length = args["length"] as? UInt32, let classes = args["classes"] as? UInt32,
-                      let exclude = args["excludeSimilar"] as? Bool,
-                      let excluded = args["excluded"] as? String else {
-                    result(FlutterError(code: "invalid", message: "请选择密码长度和字符类型", details: nil)); return
-                }
-                let excludedBytes = Array(excluded.utf8)
-                work(result) {
-                    try excludedBytes.withUnsafeBufferPointer { input in
-                        try self.json(capacity: 1024) {
-                            kl_password_generate_ex(self.host, KlSessionToken(handle: handle, epoch: epoch), length, classes, exclude ? 1 : 0, input.baseAddress, input.count, $0, $1, $2)
-                        }
-                    }
-                }
-            } else {
-                result(FlutterError(code: "invalid", message: "不支持的生成模式", details: nil))
-            }
         case "stageAttachment": stageAttachment(args, result)
         case "discardStagedAttachment":
             guard let token = args["token"] as? String, !token.isEmpty else {
@@ -1576,30 +1526,6 @@ class CoreBridge {
                     return self.unlockPayload(token, editable: true, local: nil)
                 } catch let failure as NativeCoreFailure where failure.status == KL_UNSUPPORTED_FORMAT {
                     return self.unlockPayload(try source.unlock(password: secret, keyfile: keyData), editable: false, local: nil)
-                }
-            }
-        case "page":
-            guard let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
-                  let offset = args["offset"] as? UInt64 else {
-                result(FlutterError(code: "invalid", message: "参数无效", details: nil)); return
-            }
-            work(result) {
-                try self.json { kl_entries_search(self.host, KlSessionToken(handle: handle, epoch: epoch), nil, 0, offset, 100, $0, $1, $2) }
-            }
-        case "tagPage":
-            guard let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
-                  let offset = args["offset"] as? UInt64, let tag = args["tag"] as? String,
-                  !tag.isEmpty, tag.utf8.count <= 128 else {
-                result(FlutterError(code: "invalid", message: "标签筛选无效", details: nil)); return
-            }
-            let tagBytes = Array(tag.utf8)
-            work(result) {
-                try self.json { out, capacity, length in
-                    tagBytes.withUnsafeBufferPointer { value in
-                        kl_entries_by_tag(self.host, KlSessionToken(handle: handle, epoch: epoch),
-                                          value.baseAddress, value.count, offset, 100,
-                                          out, capacity, length)
-                    }
                 }
             }
         case "writeStatus":

@@ -1,0 +1,22 @@
+{
+  "build": 36,
+  "synthetic_only": true,
+  "random_preview_ready": true,
+  "regenerate_preview_ready": true,
+  "phrase_six_words_preview_ready": true,
+  "randomness_hint_present": true,
+  "preview_cancelled": true,
+  "workspace_cancel_without_discard_prompt": true,
+  "new_credentials_not_entered_or_submitted": true,
+  "candidate_values_not_logged": true,
+  "no_candidate_screenshot": true,
+  "candidate_clipboard_not_tested": true,
+  "use_candidate_gui_not_tested": true,
+  "locked_form_without_generator": true,
+  "ciphertext_unchanged": true,
+  "ciphertext_sha256": "80d3e07582f24f2cce1a28b3d2538fcd71fbce253cf6cd91721ebf4f434150aa",
+  "normal_quit_process_absent": true,
+  "ui_automation_kernel_reset": true,
+  "voiceover_this_slice": false,
+  "cold_reopen_this_slice": false
+}

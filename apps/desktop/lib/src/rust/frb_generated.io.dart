@@ -55,6 +55,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeGroupMutation dco_decode_box_autoadd_bridge_group_mutation(dynamic raw);
 
   @protected
+  BridgePasswordOptions dco_decode_box_autoadd_bridge_password_options(
+    dynamic raw,
+  );
+
+  @protected
   BridgeSafeSavePolicy dco_decode_box_autoadd_bridge_safe_save_policy(
     dynamic raw,
   );
@@ -151,6 +156,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeGeneratedPassword dco_decode_bridge_generated_password(dynamic raw);
+
+  @protected
   BridgeGroupMutation dco_decode_bridge_group_mutation(dynamic raw);
 
   @protected
@@ -179,6 +187,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeHostState dco_decode_bridge_host_state(dynamic raw);
+
+  @protected
+  BridgePasswordOptions dco_decode_bridge_password_options(dynamic raw);
 
   @protected
   BridgeReadError dco_decode_bridge_read_error(dynamic raw);
@@ -367,6 +378,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgePasswordOptions sse_decode_box_autoadd_bridge_password_options(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeSafeSavePolicy sse_decode_box_autoadd_bridge_safe_save_policy(
     SseDeserializer deserializer,
   );
@@ -493,6 +509,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeGeneratedPassword sse_decode_bridge_generated_password(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeGroupMutation sse_decode_bridge_group_mutation(
     SseDeserializer deserializer,
   );
@@ -537,6 +558,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeHostState sse_decode_bridge_host_state(SseDeserializer deserializer);
+
+  @protected
+  BridgePasswordOptions sse_decode_bridge_password_options(
+    SseDeserializer deserializer,
+  );
 
   @protected
   BridgeReadError sse_decode_bridge_read_error(SseDeserializer deserializer);
@@ -759,6 +785,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_bridge_password_options(
+    BridgePasswordOptions self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_bridge_safe_save_policy(
     BridgeSafeSavePolicy self,
     SseSerializer serializer,
@@ -921,6 +953,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_bridge_generated_password(
+    BridgeGeneratedPassword self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bridge_group_mutation(
     BridgeGroupMutation self,
     SseSerializer serializer,
@@ -977,6 +1015,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_host_state(
     BridgeHostState self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_password_options(
+    BridgePasswordOptions self,
     SseSerializer serializer,
   );
 
