@@ -20,5 +20,13 @@
   "rust_owned_zeroizing_attachment_staging": true,
   "persistent_external_backup_location_included": true,
   "launched_for_real_vault_validation": false,
-  "validation_note": "Native74, Core117/KDBX129, strict Clippy, Swift four-credential platform harness, Flutter613 plus final41 regression/analyze, independent3cases6snapshots. Release31 isolated actual workspace title+attachment and independent add, four GUI full canonical/resave/XC snapshots, cold reopen3 attachments, empty password form read/cancel only. New-entry GUI/fault matrices, actual credential submission, complete VoiceOver/F2/P0/release gates remain open."
+  "validation_note": "Native74, Core117/KDBX129, strict Clippy, Swift four-credential platform harness, Flutter613 plus final41 regression/analyze, independent3cases6snapshots. Release31 isolated actual workspace title+attachment and independent add, four GUI full canonical/resave/XC snapshots, cold reopen3 attachments, empty password form read/cancel only. Post-install synthetic secure-note creation+attachment GUI passed reversible backup failure, unchanged original, same-candidate retry with exactly one new entry/history0, two independent canonical/resave/XC snapshots and cold reopen. Actual credential submission and complete fault/VoiceOver/F2/P0/release gates remain open.",
+  "post_install_validation": {
+    "entry_workspace_creation_and_same_candidate_save_retry": "passed",
+    "evidence": "evidence/typed-entry-create-2026-10-31/independent-state.json",
+    "evidence_commit": "4f7642f",
+    "application_binaries_unchanged": true,
+    "new_entry_and_attachment_cold_reopen": "passed",
+    "complete_f2_p0_voiceover_release_gates": "not passed"
+  }
 }
