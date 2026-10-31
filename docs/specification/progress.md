@@ -1,3 +1,8 @@
+## 2026-11-01：安装已验收Release58
+
+- 来源ab0f797逐项源码hash与已验收候选一致，严格签名和主二进制/App.framework匹配；正式57确认未运行后，Release58覆盖 `~/Applications/Keeplune.app` 并重新注册，主ABI15、OutputScopePort1。
+- 旧正式、隔离验证、源构建app均正常退出、注销并移入废纸篓，仅保留最新正式app；未访问真实库、未删除密码库/密钥/数据容器。typed附件导出随本版交付；固定30/37完成、7项未完成，完整V1关卡仍未通过。
+
 ## 2026-11-01：A-05as附件导出迁typed Rust
 
 - Swift旧exportAttachment业务入口及产品导出函数删除，Native只保保存面板/目标目录能力，历史C包装移至harness。主ABI15+OutputScopePort1/有界一次性registration绑host/session/epoch/basename，readonly无需writer；Rust复用Core版本gate/Storage0600 create-only，并修正共享helper已落地后Core尾检覆盖结果的分类，outer迟到失败均uncertain。
