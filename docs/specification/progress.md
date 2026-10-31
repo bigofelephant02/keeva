@@ -1,3 +1,8 @@
+## 2026-11-01：安装已验收Release55
+
+- 确认正式53及隔离55未运行后，来源4ce9e76的Release55覆盖 `~/Applications/Keeplune.app`；ABI14、严格签名及主二进制/App.framework与源构建SHA逐项一致。旧正式、隔离验证与源构建应用包均注销并移入废纸篓，新正式重新注册。
+- 未启动正式应用读取真实库，未操作真实库/密钥/数据容器。普通及恢复解锁typed路径均已交付；剩余创建/另存/私有恢复副本及记录管理等继续，顶层仍30/37完成、7项未完成。
+
 ## 2026-11-01：A-05ap恢复草稿解锁迁Rust
 
 - 主密码不再经过Swift恢复解锁通道，旧restoreUnlock及file-recover/认证/writer编排删除；ABI14只增双目录owned能力注册。Rust复用旧内核、Zeroizing、源/host/session门禁及精确清理，observer失败已释放writer时仍独立关精确token；Swift仅借权/接纳。普通认证错误不再武断等同密码错误，说明V1密钥文件凭据限制。
