@@ -66,6 +66,8 @@ class MainFlutterWindow: NSWindow, NSToolbarDelegate, NSToolbarItemValidation {
   func historyMenuEnabled(redo: Bool) -> Bool { core?.historyMenuEnabled(redo: redo) ?? false }
   func historyMenuTitle(redo: Bool) -> String { core?.historyMenuTitle(redo: redo) ?? (redo ? "重做" : "撤销") }
   func requestHistoryCommand(redo: Bool) { core?.requestHistoryCommand(redo: redo) }
+  func entryMenuEnabled(recycle: Bool) -> Bool { core?.entryMenuEnabled(recycle: recycle) ?? false }
+  func requestEntryCommand(recycle: Bool) { core?.requestEntryCommand(recycle: recycle) }
   func requestAction(_ name: String) { core?.requestAction(name) }
   func focusNativeSearch() -> Bool {
     guard canUseCommands, canSearch else { return false }

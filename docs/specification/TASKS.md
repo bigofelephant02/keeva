@@ -173,6 +173,7 @@
 - [x] **B-07n** 批量事务协调抽离：请求在授权前冻结，application 层统一检查选中 ID 唯一性、可见性和授权往返；修改返回及窗口续执行检查会话/页面与选择，拒绝迟到结果污染新会话或新选择。验证见 progress；其他命令/对话框编排与整体复核仍缺，B-07 不勾选。
 - [x] **B-07o** 分组编辑表单组件抽离并拒绝空暂存响应：名称/标签/状态/错误布局独立，桥接未确认修改时保留输入且不写盘；新增先失败后通过回归，完整验证见 progress。分组暂存/写盘已与条目共用 application 协调器，窗口只保留对应冲突交互与展示；隔离 Release 实际编辑/撤销/重做/原生菜单保存、新建/重命名/分组标签及 XC 独立核对通过（b07-runtime-evidence.json）；其他对话框/命令编排及整体复核仍缺，B-07 不勾选。
 - [x] **B-07p** 活动窗口⌘W：modal/key/main目标选择与目标关闭资格；设置关闭保留主窗口/草稿，Native主窗口关闭先走工作区确认再走持久化修改决策。三项先失败后通过，Flutter343/analyze/当前Release与实机设置关闭、继续编辑、明确放弃退出均通过，合成密文未改；见active-window-close-evidence.json。完整在途保存/modal组合与VoiceOver另验收。
+- [x] **B-07q** Return单选编辑及⌘⌫仅移入回收站：原生编辑菜单/快捷键/Flutter统一ActionRegistry，session+selectionRequest四stamp拒绝旧菜单；输入、按钮默认激活、modal、设置前台、只读、回收站及锁定有门禁。回收站关闭拒绝，不升级永久删除。全套701（最后窄修前）/最终19定向/analyze；取消选择竞态红绿修复；Swift/ibtool/Release35及实际Return/菜单编辑、⌘⌫保存/⌘Z逆向保存、禁用库不写、搜索/设置/lock通过；4份完整独立Canonical/重存/XC字节通过。见entry-selection-commands-contract.md，父项仍开放。
 - [ ] **B-07** 用 Riverpod 管理会话/导航/草稿状态和 ActionRegistry，替换 `main.dart` 集中编排；分别验证菜单、Toolbar、快捷键触发同一动作。 按2026-10-30确认的architecture-boundaries.md收敛Flutter交互与Rust业务边界，不把Swift编排整块搬入Dart当作迁移完成。
 
 ### C — 单条目闭环

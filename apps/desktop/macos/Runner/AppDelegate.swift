@@ -7,6 +7,18 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
   private var settingsHost: SettingsWindowHost?
   override func applicationWillFinishLaunching(_ notification: Notification) {
     super.applicationWillFinishLaunching(notification)
+    // AppKit uses NSBackspaceCharacter for this menu equivalent (not the
+    // character emitted by keyDown). XML 1.0 cannot encode that control value.
+    func configureEntryKeys(_ menu: NSMenu?) {
+      for item in menu?.items ?? [] {
+        if item.action == #selector(recycleSelection(_:)) {
+          item.keyEquivalent = "\u{8}"
+          item.keyEquivalentModifierMask = [.command]
+        }
+        configureEntryKeys(item.submenu)
+      }
+    }
+    configureEntryKeys(NSApp.mainMenu)
     // Register both Flutter engines before AppKit enables accessibility for the
     // application. A lazily created engine misses that initial activation.
     if let vaultWindow { settingsHost = SettingsWindowHost(vaultWindow: vaultWindow) }
@@ -21,6 +33,15 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
   @objc private func findVault(_ sender: Any?) {
     if vaultWindow?.focusNativeSearch() != true { vaultWindow?.requestAction("findRequested") }
   }
+  private func entryCommandWindow() -> MainFlutterWindow? {
+    guard let window = NSApp.keyWindow as? MainFlutterWindow,
+          NSApp.modalWindow == nil, window.attachedSheet == nil,
+          window.secureInputEditor == nil, window.searchInputEditor == nil,
+          !(window.firstResponder is NSTextView) else { return nil }
+    return window
+  }
+  @objc private func editSelectedEntry(_ sender: Any?) { entryCommandWindow()?.requestEntryCommand(recycle: false) }
+  @objc private func recycleSelection(_ sender: Any?) { entryCommandWindow()?.requestEntryCommand(recycle: true) }
   @objc private func newVault(_ sender: Any?) { vaultWindow?.requestAction("newRequested") }
   @objc private func newEntry(_ sender: Any?) { vaultWindow?.requestAction("newEntryRequested") }
   @objc private func recoverDrafts(_ sender: Any?) { vaultWindow?.requestAction("recoveryRequested") }
@@ -71,6 +92,9 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
   @objc private func undoEditing(_ sender: Any?) { routeHistory(redo: false, sender: sender) }
   @objc private func redoEditing(_ sender: Any?) { routeHistory(redo: true, sender: sender) }
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+    if menuItem.action == #selector(editSelectedEntry(_:)) || menuItem.action == #selector(recycleSelection(_:)) {
+      return entryCommandWindow()?.entryMenuEnabled(recycle: menuItem.action == #selector(recycleSelection(_:))) == true
+    }
     if menuItem.action == #selector(undoEditing(_:)) || menuItem.action == #selector(redoEditing(_:)) {
       let redo = menuItem.action == #selector(redoEditing(_:))
       menuItem.title = redo ? "重做" : "撤销"

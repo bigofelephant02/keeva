@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'bridge/group_queries.dart';
 import 'application/action_registry.dart';
+import 'application/entry_shortcuts.dart';
 import 'application/window_navigation.dart';
 import 'application/window_session.dart';
 import 'application/draft_history.dart';
@@ -253,6 +254,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   final password = TextEditingController(), filter = TextEditingController();
   final searchFocus = FocusNode();
   final entryListFocus = FocusNode();
+  final inspectorActionFocus = FocusNode();
   Timer? timer, searchTimer;
   final Map<String, Timer> revealTimers = {};
   final Map<String, int> fieldRequests = {};
@@ -426,6 +428,52 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       !leaving &&
       batchIDs.every((id) => entries.any((entry) => entry['id'] == id));
   bool get canMutateBatch => canActOnBatch && token?['editable'] == true;
+
+  bool entrySelectionShortcutContext({bool activation = false}) {
+    if (!mounted ||
+        token == null ||
+        busy ||
+        editing ||
+        leaving ||
+        workspaceOpen ||
+        focusSnapshotPending ||
+        textUndoFocus ||
+        secureUndoFocus ||
+        searchFocus.hasFocus ||
+        ModalRoute.of(context)?.isCurrent == false)
+      return false;
+    final focused = FocusManager.instance.primaryFocus?.context;
+    try {
+      if (focused != null &&
+          (!focused.mounted ||
+              focused.widget is EditableText ||
+              focused.findAncestorStateOfType<EditableTextState>() != null ||
+              nativeSecureInputHasFocus(focused)))
+        return false;
+    } on FlutterError {
+      return false;
+    }
+    return activation
+        ? (entryListFocus.hasPrimaryFocus ||
+              inspectorActionFocus.hasPrimaryFocus)
+        : (entryListFocus.hasFocus || inspectorActionFocus.hasFocus);
+  }
+
+  bool get canActivateEntrySelection =>
+      entrySelectionShortcutContext(activation: true) &&
+      canEditEntry &&
+      !loadingDetail &&
+      detailRevision != null &&
+      !selectedRecycled;
+  bool get canRecycleEntrySelection =>
+      entrySelectionShortcutContext() &&
+      !recycledGroup &&
+      (batchSelecting
+          ? canMutateBatch
+          : canEditEntry &&
+                !loadingDetail &&
+                detailRevision != null &&
+                !selectedRecycled);
 
   VoidCallback? commandHandler(AppCommand command) =>
       commands.isEnabled(command)
@@ -797,6 +845,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             enabled: () => undoEnabled(true),
             execute: () => dispatchUndoRedo(true),
           ),
+          AppCommand.entryEditSelection: CommandBinding(
+            enabled: () => canActivateEntrySelection,
+            execute: () => commands.invoke(AppCommand.editEntry),
+          ),
+          AppCommand.recycleSelection: CommandBinding(
+            enabled: () => canRecycleEntrySelection,
+            execute: () => batchSelecting
+                ? batchRecycle('trash_entry', trashOnly: true)
+                : changeRecycle('trash_entry', trashOnly: true),
+          ),
           AppCommand.editEntry: CommandBinding(
             enabled: () => canEditEntry && !selectedRecycled,
             execute: openEntryWorkspace,
@@ -1083,6 +1141,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         await showHelp();
         return null;
       }
+      if (call.method == 'entryEditRequested' ||
+          call.method == 'recycleSelectionRequested') {
+        final stamp = call.arguments;
+        if (token == null ||
+            stamp is! Map ||
+            stamp['selection'] != sourceSelection ||
+            stamp['handle'] != token?['handle'] ||
+            stamp['epoch'] != token?['epoch'] ||
+            stamp['entryActionStamp'] != selectionRequest)
+          return null;
+      }
       if (call.method == 'undoRequested' || call.method == 'redoRequested') {
         final stamp = call.arguments;
         if (stamp is! Map ||
@@ -1093,6 +1162,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         if (!textUndoFocus && !secureUndoFocus && token == null) return null;
       }
       final nativeCommand = switch (call.method) {
+        'entryEditRequested' => AppCommand.entryEditSelection,
+        'recycleSelectionRequested' => AppCommand.recycleSelection,
         'undoRequested' => AppCommand.undo,
         'redoRequested' => AppCommand.redo,
         'findRequested' => AppCommand.find,
@@ -1151,6 +1222,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     filter.dispose();
     searchFocus.dispose();
     entryListFocus.dispose();
+    inspectorActionFocus.dispose();
     super.dispose();
   }
 
@@ -2111,6 +2183,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
 
   void toggleBatchSelection(String id) {
     setState(() {
+      selectionRequest++;
       if (!batchIDs.remove(id)) batchIDs.add(id);
       if (batchIDs.isEmpty) batchAnchorID = null;
     });
@@ -2192,6 +2265,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           batchIDs.add(id);
         }
         batchAnchorID = id;
+        selectionRequest++;
       });
       return;
     }
@@ -2444,9 +2518,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
-  Future<void> batchRecycle(String kind) async {
+  Future<void> batchRecycle(String kind, {bool trashOnly = false}) async {
     if (batchIDs.isEmpty) return;
-    await changeRecycle(kind, batch: List<String>.unmodifiable(batchIDs));
+    await changeRecycle(
+      kind,
+      batch: List<String>.unmodifiable(batchIDs),
+      trashOnly: trashOnly,
+    );
   }
 
   Future<void> batchCopy() async {
@@ -5558,15 +5636,27 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     String kind, {
     Map<String, dynamic>? group,
     List<String>? batch,
+    bool trashOnly = false,
   }) async {
+    if (trashOnly &&
+        (kind != 'trash_entry' ||
+            group != null ||
+            selectedRecycled ||
+            recycledGroup))
+      return;
     if (busy || editing || leaving || token?['editable'] != true) return;
     final started = operation, current = token;
     final session = BridgeUnlockState.parse(current);
     if (session == null) return;
     final id = group?['id'] as String? ?? selected;
     if (batch == null && kind != 'empty_recycle_bin' && id == null) return;
+    final selectionStamp = selectionRequest;
     bool staged = false, conflict = false;
-    bool valid() => mounted && started == operation && token == current;
+    bool sameSession() =>
+        mounted && started == operation && identical(token, current);
+    bool valid() =>
+        sameSession() &&
+        (!trashOnly || staged || selectionStamp == selectionRequest);
     bool matchesSelection() =>
         staged ||
         (batch == null
@@ -5594,6 +5684,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         if (!valid() || !settings.matches(session) || !matchesSelection())
           return;
         disabled = settings.recycleBinEnabled == false;
+        if (disabled && trashOnly)
+          throw PlatformException(
+            code: 'recycle_disabled',
+            message: '回收站已关闭，无法移入回收站。请先在当前密码库设置中启用回收站。',
+          );
         if (disabled)
           kind = kind == 'trash_group' ? 'delete_group' : 'delete_entry';
       }
@@ -5713,6 +5808,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                             dialogError = null;
                           });
                           try {
+                            if (trashOnly && !staged) {
+                              final settings = await readVaultSettings(session);
+                              if (!valid() ||
+                                  !dialog.mounted ||
+                                  !matchesSelection() ||
+                                  !settings.matches(session))
+                                return;
+                              if (settings.recycleBinEnabled == false)
+                                throw PlatformException(
+                                  code: 'recycle_disabled',
+                                  message: '回收站已关闭，无法移入回收站。请先在当前密码库设置中启用回收站。',
+                                );
+                            }
                             final result = await const MutationSaveCoordinator()
                                 .run(
                                   staged: staged,
@@ -5793,7 +5901,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     } on PlatformException catch (e) {
       if (valid()) setState(() => failure(e));
     } finally {
-      if (valid()) {
+      if (sameSession()) {
         editorContext = null;
         setState(() => editing = false);
       } else if (!mounted) {
@@ -7052,7 +7160,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     final draftSaveAvailable =
         workspaceOpen && commands.isEnabled(AppCommand.save);
     final interfaceState =
-        '$sourceSelection/${token?['handle']}/${token?['epoch']}/${busy || editing || leaving}/$draftSaveAvailable/${token == null}/${undoEnabled(false)}/${undoEnabled(true)}/${undoTitle(false)}/${undoTitle(true)}/${textUndoFocus || secureUndoFocus}';
+        '$sourceSelection/${token?['handle']}/${token?['epoch']}/${busy || editing || leaving}/$draftSaveAvailable/${token == null}/${undoEnabled(false)}/${undoEnabled(true)}/${undoTitle(false)}/${undoTitle(true)}/${textUndoFocus || secureUndoFocus}/$selectionRequest/$canActivateEntrySelection/$canRecycleEntrySelection';
     if (interfaceState != reportedInterfaceState) {
       reportedInterfaceState = interfaceState;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -7065,6 +7173,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 'draftSaveAvailable': draftSaveAvailable,
                 'handle': token?['handle'],
                 'epoch': token?['epoch'],
+                'entryActionStamp': selectionRequest,
+                'entryEditAvailable': canActivateEntrySelection,
+                'recycleSelectionAvailable': canRecycleEntrySelection,
                 'undoAvailable': undoEnabled(false),
                 'redoAvailable': undoEnabled(true),
                 'undoTitle': undoTitle(false),
@@ -7085,6 +7196,22 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     final compactWindow = MediaQuery.sizeOf(context).width < 820;
     return CallbackShortcuts(
       bindings: {
+        EntrySelectionActivator(
+          LogicalKeyboardKey.enter,
+          enabled: () => canActivateEntrySelection,
+        ): () =>
+            unawaited(commands.invoke(AppCommand.entryEditSelection)),
+        EntrySelectionActivator(
+          LogicalKeyboardKey.numpadEnter,
+          enabled: () => canActivateEntrySelection,
+        ): () =>
+            unawaited(commands.invoke(AppCommand.entryEditSelection)),
+        EntrySelectionActivator(
+          LogicalKeyboardKey.backspace,
+          meta: true,
+          enabled: () => canRecycleEntrySelection,
+        ): () =>
+            unawaited(commands.invoke(AppCommand.recycleSelection)),
         const SingleActivator(LogicalKeyboardKey.keyZ, meta: true): () =>
             unawaited(commands.invoke(AppCommand.undo)),
         const SingleActivator(
@@ -8003,6 +8130,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                               false;
                                                           batchIDs.clear();
                                                           batchAnchorID = null;
+                                                          selectionRequest++;
                                                         }),
                                                   child: const Text('取消'),
                                                 ),
@@ -8243,7 +8371,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                               label: const Text('条目'),
                                             ),
                                           ),
-                                        Expanded(child: detailPanel()),
+                                        Expanded(
+                                          child: Focus(
+                                            focusNode: inspectorActionFocus,
+                                            child: GestureDetector(
+                                              behavior:
+                                                  HitTestBehavior.translucent,
+                                              onTap: () => inspectorActionFocus
+                                                  .requestFocus(),
+                                              child: detailPanel(),
+                                            ),
+                                          ),
+                                        ),
                                       ],
                                     ),
                                   ),

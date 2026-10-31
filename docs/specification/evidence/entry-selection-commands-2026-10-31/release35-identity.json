@@ -1,0 +1,26 @@
+{
+  "build": "35",
+  "source_main_sha256": "95b6fae034ecd318c6450b50d7b055a95f9fb1fe8d362532a3ee0e86daa7ca81",
+  "helper_main_sha256": "1ca3ac52000cac915d47a4e923602f7facc1a090da80f8547908d47ddec1b182",
+  "framework_sha256": "8b2890ee5f29145eeecd8ca26e74bf5095b7ba1654efd94b0b21607eb5069640",
+  "helper_framework_identical": true,
+  "native_archive_sha256": "fad4f18512f5fc37a7b1db10aadbc239f129be0704d133a2ca262102d6a45256",
+  "signature_verified": true,
+  "development_fixture_markers_absent": true,
+  "archive": {
+    "product": "Keeplune",
+    "version": "0.1.0",
+    "build": "35",
+    "bundle_identifier": "dev.keeplune.desktop",
+    "archive": "target/release-artifacts/Keeplune-0.1.0-35.zip",
+    "archive_bytes": 15363832,
+    "sha256": "2a2b241a2b6a842770a0b9fcb0310a9028917e86c510be4698bab5ed82e26813",
+    "signature_verified": true,
+    "signing": "ad-hoc",
+    "sandbox": true,
+    "created_utc": "2026-10-31T09:34:47Z"
+  },
+  "gui_verified": true,
+  "installed": false,
+  "gui_scope": "Synthetic native menu/Return workspace; CmdBackspace trash and CmdZ Undo with strict independent preservation; disabled-bin refusal; input/settings/lock gates"
+}

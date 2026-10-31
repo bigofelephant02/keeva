@@ -5,6 +5,15 @@
 
 
 
+## 2026-10-31：B-07q单选编辑与回收站快捷键通过
+
+- 对照PRD§11补Return激活单选编辑、⌘⌫移入回收站；原生编辑菜单新增对应入口，仅发布UI资格bool与selectionRequest戳，执行回到同一ActionRegistry并复查当前session/选中代次。Return限列表/Inspector背景焦点，按钮默认激活与输入快捷键保持；Native主窗口key window、modal/sheet/搜索/安全输入/NSTextView及Dart最终门禁共同防落穿。
+- 新快捷键只发trash候选。实际回收站关闭时typed settings拒绝并说明，确认前再次核对；并发配置变更由既有Rust Trash原子规则拒绝，不进入永久删除流程。原显式右键策略未改。批选基于可见UUID并撤销旧stamp。
+- 新18项及全套701通过后，复核发现selection改变取消时finally复用过严valid会留下editing。新增真实延迟回归先失败后通过；同session独立清理与接受准入分离，最新19定向及analyze通过。701是该窄修之前的全套，不冒称最新全套702。Swift解析、ibtool、最终Release35严格签名/沙箱/部署目标通过。
+- 同Framework隔离35实机：Return和原生菜单均进入编辑并可取消；⌘⌫弹可恢复确认、保存一次，⌘Z真实逆向保存。原生搜索输入的Return/⌘⌫不触条目命令，设置前台及锁定后菜单均禁用。另库关闭回收站时明确拒绝，无永久删除弹窗，cipher原样。工具曾残留原生menu tracking，按其Cancel action清理后继续，未据观察状态误判产品丢窗口。
+- 官方独立引擎完整Canonical比较forward/undo及各自重存四份，XC全部当前附件字节核对通过，原input/disabled源不变；不放宽normalizer。正常退出隔离进程，未接触真实库。本轮不声称VoiceOver/冷重开/全部凭据故障矩阵。证据entry-selection-commands-2026-10-31/和entry-shortcuts-2026-10-31/。
+- 固定 **28/37 完成、9/37 未完成**，B-07集中编排与全部入口复核、其它顶层关卡继续开放。
+
 ## 2026-10-31：正式应用更新Release34
 
 - ebcfbfa候选通过合成字段读取实机与密文未改验收。确认正式33及隔离34均未运行后覆盖~/Applications/Keeplune.app；安装前后主程序/Framework hash及严格签名通过，正式应用未启动读取真实库。

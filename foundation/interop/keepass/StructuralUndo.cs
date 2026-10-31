@@ -242,14 +242,19 @@ partial class Program
         StructuralCheck(args.Length>=4&&args[3]=="password",231);
         string work=Path.GetFullPath(args[1]);string allowed=Path.GetFullPath(Path.Combine(Environment.CurrentDirectory,"target/structural-undo-interop"));
         string gui=Path.GetFullPath(Path.Combine(Environment.CurrentDirectory,"target/ui-acceptance/structural-undo"));
-        StructuralCheck((work==allowed||work==gui)&&Directory.Exists(work),232);
+        string shortcuts=Path.GetFullPath(Path.Combine(Environment.CurrentDirectory,"target/ui-acceptance/entry-shortcuts"));
+        StructuralCheck((work==allowed||work==gui||work==shortcuts)&&Directory.Exists(work),232);
+        if(work==shortcuts) {
+            StructuralCheck(args[2]=="aes-aes",239);
+            if(args[0]!="structural-seed") StructuralCheck(args.Length>=6&&args[4]=="entry_trash"&&new[]{"forward","undo"}.Contains(args[5]),239);
+        }
         StructuralNoLinks(work);
         if(work==gui)StructuralCheck(args[0]!="structural-seed"&&args.Length>=6&&new[]{"entry_move","entry_tags_add","group_rename"}.Contains(args[4]),236);
         if(args[0]=="structural-compare"||args[0]=="structural-resave") {
             StructuralCheck(args.Length==6||(args[0]=="structural-compare"&&args.Length==7&&args[6]=="resaved"),237);
             StructuralCheck(new[]{"forward","undo","redo","forward-1","forward-2","forward-3","undo-1","undo-2","undo-3","redo-1","redo-2","redo-3"}.Contains(args[5]),238);
         }
-        StructuralCheck(File.ReadAllText(Path.Combine(work,".marker"))==StructuralMarker,233);
+        StructuralCheck(File.ReadAllText(Path.Combine(work,".marker"))==(work==shortcuts?"KEEPLUNE_SYNTHETIC_ENTRY_SHORTCUTS_GUI_V1\n":StructuralMarker),233);
         switch(args[0]) {
             case "structural-seed":StructuralSeed(work,args[2]);break;
             case "structural-compare":StructuralCompare(work,args[4],args[5],args.Length>6&&args[6]=="resaved");break;

@@ -1,0 +1,14 @@
+structural-seed
+PASS: independent synthetic structural operation
+structural-compare entry_trash forward
+PASS: independent synthetic structural operation
+structural-resave entry_trash forward
+PASS: independent synthetic structural operation
+structural-compare entry_trash forward resaved
+PASS: independent synthetic structural operation
+structural-compare entry_trash undo
+PASS: independent synthetic structural operation
+structural-resave entry_trash undo
+PASS: independent synthetic structural operation
+structural-compare entry_trash undo resaved
+PASS: independent synthetic structural operation

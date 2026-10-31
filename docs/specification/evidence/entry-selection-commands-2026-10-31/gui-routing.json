@@ -1,0 +1,21 @@
+{
+  "build": 35,
+  "synthetic_only": true,
+  "return_opens_workspace": true,
+  "native_menu_opens_same_workspace": true,
+  "cancel_does_not_save": true,
+  "command_backspace_trash_confirmation": true,
+  "single_forward_saved": true,
+  "command_z_inverse_saved": true,
+  "native_search_return_and_backspace_did_not_activate_entries": true,
+  "settings_foreground_entry_menu_disabled": true,
+  "locked_entry_menu_disabled": true,
+  "disabled_bin_explanation": true,
+  "disabled_bin_no_permanent_prompt": true,
+  "disabled_cipher_unchanged": true,
+  "independent_full_canonical_and_resave_snapshots": 4,
+  "xc_all_current_attachment_bytes_verified": true,
+  "normal_quit_process_absent": true,
+  "voiceover_this_slice": false,
+  "cold_reopen_this_slice": false
+}

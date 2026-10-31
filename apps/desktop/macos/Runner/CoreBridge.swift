@@ -52,6 +52,9 @@ class CoreBridge {
     private var historyUndoTitle = "撤销"
     private var historyRedoTitle = "重做"
     private var historyMenuContext = "blocked"
+    private var entryEditAvailable = false
+    private var recycleSelectionAvailable = false
+    private var entryActionStamp: UInt64?
     private var creationKeyfile: (access: NativeFileAccess, capability: FileCapability, name: String, url: URL)?
     private var creatingRequest: NativeNewVaultRequest?
     private struct NewLocation { let url: URL; let access: NativeWriteDirectoryAccess; let capability: WriteDirectoryCapability; let bookmark: DirectoryWriteBookmark }
@@ -550,6 +553,8 @@ class CoreBridge {
         historyUndoAvailable = false; historyRedoAvailable = false
         historyUndoTitle = "撤销"; historyRedoTitle = "重做"
         historyMenuContext = "blocked"
+        entryEditAvailable = false; recycleSelectionAvailable = false
+        entryActionStamp = nil
     }
     func historyMenuEnabled(redo: Bool) -> Bool {
         historyMenuContext != "blocked" && (redo ? historyRedoAvailable : historyUndoAvailable)
@@ -561,6 +566,20 @@ class CoreBridge {
         if let selectionID { stamp["selection"] = selectionID }
         if let activeSession { stamp["handle"] = activeSession.handle; stamp["epoch"] = activeSession.epoch }
         channel?.invokeMethod(redo ? "redoRequested" : "undoRequested", arguments: stamp)
+    }
+    func entryMenuEnabled(recycle: Bool) -> Bool {
+        guard !interfaceBlocked, entryActionStamp != nil,
+              let token = activeSession,
+              attachmentSessionIsCurrent(token.handle, token.epoch) else { return false }
+        return recycle ? recycleSelectionAvailable : entryEditAvailable
+    }
+    func requestEntryCommand(recycle: Bool) {
+        guard entryMenuEnabled(recycle: recycle), let stamp = entryActionStamp,
+              let activeSession, let selectionID else { return }
+        channel?.invokeMethod(recycle ? "recycleSelectionRequested" : "entryEditRequested", arguments: [
+            "selection": selectionID, "handle": activeSession.handle,
+            "epoch": activeSession.epoch, "entryActionStamp": stamp
+        ])
     }
     func requestAction(_ name: String) { channel?.invokeMethod(name, arguments: nil) }
     func lockNow() { systemLock() }
@@ -1049,6 +1068,14 @@ class CoreBridge {
                    title.utf8.count <= 96, !title.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) {
                     historyRedoTitle = title
                 }
+            }
+            if !blocked, activeSession != nil,
+               args["handle"] as? UInt64 == activeSession?.handle,
+               args["epoch"] as? UInt64 == activeSession?.epoch,
+               let stamp = args["entryActionStamp"] as? UInt64 {
+                entryActionStamp = stamp
+                entryEditAvailable = args["entryEditAvailable"] as? Bool ?? false
+                recycleSelectionAvailable = args["recycleSelectionAvailable"] as? Bool ?? false
             }
             result(true)
         case "pointerModifiers":

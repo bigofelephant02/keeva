@@ -1,0 +1,44 @@
+Legacy environment variables detected:
+  FVM_HOME → Consider using FVM_CACHE_PATH
+
+Resolving dependencies...
+Downloading packages...
+  material_color_utilities 0.13.0 (0.13.1 available)
+  test_api 0.7.12 (0.7.15 available)
+  vector_math 2.4.3 (2.4.4 available)
+  web 1.1.1 (1.1.2 available)
+Got dependencies!
+4 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+00:00 +0: loading /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_selection_shortcut_test.dart
+lib/application/entry_shortcuts.dart:6:7: Error: The non-abstract class 'EntrySelectionActivator' is missing implementations for these members:
+ - ShortcutActivator.debugDescribeKeys
+Try to either
+ - provide an implementation,
+ - inherit an implementation from a superclass or mixin,
+ - mark the class as abstract, or
+ - provide a 'noSuchMethod' implementation.
+class EntrySelectionActivator extends ShortcutActivator {
+      ^^^^^^^^^^^^^^^^^^^^^^^
+../../../../../../fvm/versions/3.47.7/packages/flutter/lib/src/widgets/shortcuts.dart:254:10: Context: 'ShortcutActivator.debugDescribeKeys' is defined here.
+  String debugDescribeKeys();
+         ^^^^^^^^^^^^^^^^^
+00:00 +0 -1: loading /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_selection_shortcut_test.dart [E]
+  Failed to load "/Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_selection_shortcut_test.dart":
+  Compilation failed for testPath=/Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_selection_shortcut_test.dart: lib/application/entry_shortcuts.dart:6:7: Error: The non-abstract class 'EntrySelectionActivator' is missing implementations for these members:
+   - ShortcutActivator.debugDescribeKeys
+  Try to either
+   - provide an implementation,
+   - inherit an implementation from a superclass or mixin,
+   - mark the class as abstract, or
+   - provide a 'noSuchMethod' implementation.
+  class EntrySelectionActivator extends ShortcutActivator {
+        ^^^^^^^^^^^^^^^^^^^^^^^
+  ../../../../../../fvm/versions/3.47.7/packages/flutter/lib/src/widgets/shortcuts.dart:254:10: Context: 'ShortcutActivator.debugDescribeKeys' is defined here.
+    String debugDescribeKeys();
+           ^^^^^^^^^^^^^^^^^
+  .
+00:00 +0 -1: Some tests failed.
+
+Failing tests:
+  /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_selection_shortcut_test.dart: loading /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_selection_shortcut_test.dart

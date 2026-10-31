@@ -21,6 +21,8 @@ enum AppCommand {
   lock,
   toggleSidebar,
   editEntry,
+  entryEditSelection,
+  recycleSelection,
   favoriteEntry,
   moveEntry,
   trashEntry,

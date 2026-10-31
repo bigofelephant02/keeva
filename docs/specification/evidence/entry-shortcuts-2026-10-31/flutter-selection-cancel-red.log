@@ -1,0 +1,43 @@
+Legacy environment variables detected:
+  FVM_HOME → Consider using FVM_CACHE_PATH
+
+Resolving dependencies...
+Downloading packages...
+  material_color_utilities 0.13.0 (0.13.1 available)
+  test_api 0.7.12 (0.7.15 available)
+  vector_math 2.4.3 (2.4.4 available)
+  web 1.1.1 (1.1.2 available)
+Got dependencies!
+4 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+00:00 +0: loading /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_selection_shortcut_test.dart
+00:00 +0: selection changing during recycle settings read cancels intent and releases only its session UI lock
+══╡ EXCEPTION CAUGHT BY FLUTTER TEST FRAMEWORK ╞════════════════════════════════════════════════════
+The following TestFailure was thrown running a test:
+Expected: <false>
+  Actual: <true>
+
+When the exception was thrown, this was the stack:
+#4      main.<anonymous closure> (file:///Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_selection_shortcut_test.dart:98:7)
+<asynchronous suspension>
+#5      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)
+<asynchronous suspension>
+#6      TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1953:5)
+<asynchronous suspension>
+<asynchronous suspension>
+(elided one frame from package:stack_trace)
+
+This was caught by the test expectation on the following line:
+  file:///Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_selection_shortcut_test.dart line 98
+The test description was:
+  selection changing during recycle settings read cancels intent and releases only its session UI
+  lock
+════════════════════════════════════════════════════════════════════════════════════════════════════
+00:01 +0 -1: selection changing during recycle settings read cancels intent and releases only its session UI lock [E]
+  Test failed. See exception logs above.
+  The test description was: selection changing during recycle settings read cancels intent and releases only its session UI lock
+
+00:01 +0 -1: Some tests failed.
+
+Failing tests:
+  /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_selection_shortcut_test.dart: selection changing during recycle settings read cancels intent and releases only its session UI lock

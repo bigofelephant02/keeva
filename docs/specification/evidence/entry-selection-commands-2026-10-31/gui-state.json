@@ -1,0 +1,28 @@
+{
+  "synthetic_only": true,
+  "profile": "aes-aes",
+  "credentials": "password",
+  "engine": {
+    "assembly_sha256": "6da548fc52c6f2eaf5e4dddab2520b3b08118c9ad434451a2a1b20ad0a3db40f",
+    "sources": {
+      "foundation/interop/keepass/Headless.cs": "ce0e6be8b64778dcfdfafe05dca848b110225ccc478c92cab1ec83826ea89379",
+      "foundation/interop/keepass/HistoryAttachmentsGuiFixture.cs": "90aa74a402567e5834df853edcb27d528c48d49d2139495cd9b9b59eb999f443",
+      "foundation/interop/keepass/Program.cs": "dfa2268647f817c05c62a5135f3d2978b7fec91c48964623f3e3345ebdd06a46",
+      "foundation/interop/keepass/StructuralUndo.cs": "dc491da14c6d01f2c685347588261cadb40175c05529d35ecf58e193b31d1535",
+      "foundation/interop/keepass/TotpGuiFixture.cs": "af50b08ebe85a59953e9b5a19a0360019c8a26480ca8de1fc77f627aaca60afd",
+      "foundation/interop/keepass/TypedEntryWorkspace.cs": "6a52d837a9e630cc28c7886f5c629f1b671382d0cd34cddc7a6579fb2c57153b",
+      "foundation/interop/keepass/EngineProbe.csproj": "ca18b6a6e8f3c1a0d8260fd3dc9095dc8bb7a540be602568a570aea6e6a10f60"
+    }
+  },
+  "source_sha256": {
+    "input.kdbx": "473c8820757d988c85bf9f48d7dcfba7256ee421c6014a2d30b1a9f7138ddaf3",
+    "disabled-bin.kdbx": "02f02161ba1292acf36c0b972475c9cba4dcef7bafcb36f366b3099e05d1ae77",
+    "first-bin.kdbx": "7c6e6aeeaf4b2d36de10de9b282f4acc3c69fabd02ee6c29270795a08da9b9e3",
+    "targets.json": "8d1c768993093bdedabf24076a7b70627ba15479754d576424de7dd355757e76"
+  },
+  "gui_verified": false,
+  "enabled_gui_trash": true,
+  "enabled_gui_undo": true,
+  "disabled_shortcut_rejected": true,
+  "disabled_no_permanent_delete_prompt": true
+}
