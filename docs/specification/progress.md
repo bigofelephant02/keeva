@@ -1,3 +1,9 @@
+## 2026-10-31：G-02i修复vendor补丁重建记录
+
+- Foundation首步实际失败：旧keeplune.patch停在e66dfbf，未包含后来已提交的a8a4b4b历史删除、7550227图标fallback和f870b0c结构逆事务；不是仅新增文件清单漏一行。保留首轮失败日志于typed-website证据，不跳过校验。
+- 临时树逆三项已知增量再逆旧patch，58/58上游hash全部匹配后生成完整diff；verify_vendor对显式3新增和所有旧文件验证reverse/apply后集合与字节精确一致。root正例及隔离unknown/missing/tampered三个负例、恢复基线均通过。只改补丁/验证器/说明，不改任何vendor源或上游fingerprint。
+- 证据evidence/vendor-patch-2026-10-31/。固定30/37完成、7/37未完成，G-02和完整Foundation尚待后续运行结果，不据本项勾选。
+
 ## 2026-10-31：A-04有限写入兼容与故障关验收
 
 - 完成规范§7/§15对应证据总表A04-write-recovery-acceptance.md与机器manifest。24组独立保真/重存、17类共享未知拒写、当前ABI10资格和外改拒绝、真实Sandbox32阶段及ENOSPC/备份失败/离线/pre-post GUI组合证明有限要求；实际字段/解密模型不写入新摘要。

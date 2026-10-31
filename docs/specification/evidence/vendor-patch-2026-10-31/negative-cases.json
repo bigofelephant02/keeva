@@ -1,0 +1,20 @@
+{
+  "synthetic_code_copy_only": true,
+  "negative_cases": [
+    {
+      "probe": "unexpected_source",
+      "rejected": true
+    },
+    {
+      "probe": "missing_structural",
+      "rejected": true
+    },
+    {
+      "probe": "changed_reviewed_source",
+      "rejected": true
+    }
+  ],
+  "restored_baseline_passed": true,
+  "upstream_files": 58,
+  "source_code_changes": false
+}

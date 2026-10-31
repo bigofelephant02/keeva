@@ -113,3 +113,23 @@ The complete patch and upstream checksums remain independently reversible.
   preserved shared current/history binaries and removal of newly orphaned data.
   It reads actual attachment references rather than relying on derived indexes;
   callers prepay bounded traversal and map growth. Existing remove APIs are unchanged.
+
+## Patch refresh: 2026-10-31
+
+The reviewed patch now includes the previously committed history deletion
+(`a8a4b4b`), custom-icon built-in fallback preservation (`7550227`), and bounded
+structural inverse primitives (`f870b0c`). The latter adds
+`src/db/types/structural.rs` and its module declaration; it preserves exact
+placement, identity and owned tombstone witnesses used by the adapter. The
+history deletion and inverse helpers are opt-in APIs; the icon correction
+preserves the original fallback during serialization instead of discarding it.
+
+To refresh this diff, the known increments since the preceding patch revision
+`e66dfbf` were reversed in a temporary source copy, then the old patch was
+reversed. All 58 original files matched the unchanged `UPSTREAM.json` SHA-256
+fingerprints before generating a fresh diff against the current reviewed source.
+The new patch was applied and reversed again, checking all original bytes and
+all three explicitly enumerated added files. No codec source or upstream
+fingerprint was changed by this refresh. `verify_vendor.py` rejects unknown or
+missing files both in this directory and after reverse/replay; adding one path
+to the reviewed additions list does not exempt any other path.

@@ -189,6 +189,32 @@
 +        assert!(NoCompression.decompress_limited(&source, source.len() - 1).is_err());
 +    }
 +}
+--- a/src/db/merge.rs
++++ b/src/db/merge.rs
+@@ -183,6 +183,7 @@
+             dest_group.notes = source.notes.clone();
+             dest_group.tags = source.tags.clone();
+             dest_group.icon = source.icon.clone();
++            dest_group.custom_icon_fallback = source.custom_icon_fallback;
+             dest_group.custom_data = source.custom_data.clone();
+             dest_group.is_expanded = source.is_expanded;
+             dest_group.default_autotype_sequence = source.default_autotype_sequence.clone();
+@@ -343,6 +344,7 @@
+         dest.notes = source.notes.clone();
+         dest.tags = source.tags.clone();
+         dest.icon = source.icon.clone();
++        dest.custom_icon_fallback = source.custom_icon_fallback;
+         dest.custom_data = source.custom_data.clone();
+         dest.times.last_modification = source.times.last_modification.or(dest.times.last_modification);
+         dest.times.expiry = source.times.expiry;
+@@ -573,6 +575,7 @@
+             dest_entry.tags = source_entry.tags.clone();
+             dest_entry.custom_data = source_entry.custom_data.clone();
+             dest_entry.icon = source_entry.icon.clone();
++            dest_entry.custom_icon_fallback = source_entry.custom_icon_fallback;
+             dest_entry.foreground_color = source_entry.foreground_color.clone();
+             dest_entry.background_color = source_entry.background_color.clone();
+             dest_entry.override_url = source_entry.override_url.clone();
 --- a/src/db/mod.rs
 +++ b/src/db/mod.rs
 @@ -60,10 +60,10 @@
@@ -361,6 +387,190 @@
 +        db.save(&mut Vec::new(), key()).unwrap();
 +    }
 +}
+--- a/src/db/types/entry.rs
++++ b/src/db/types/entry.rs
+@@ -73,6 +73,10 @@
+     pub custom_data: HashMap<String, CustomDataItem>,
+ 
+     pub(crate) icon: Option<Icon>,
++    // KDBX stores IconID alongside CustomIconUUID. Keep its optional fallback
++    // independently: dropping it changes other clients' default icon semantics.
++    #[cfg_attr(feature = "serialization", serde(skip))]
++    pub(crate) custom_icon_fallback: Option<usize>,
+ 
+     /// foreground color for this entry
+     pub foreground_color: Option<Color>,
+@@ -97,6 +101,8 @@
+ }
+ 
+ impl Entry {
++    /// Number of attachment references in this exact current/history snapshot.
++    pub fn historical_attachment_count(&self) -> u64 { self.attachments.len() as u64 }
+     pub(crate) fn new(parent: GroupId) -> Self {
+         Entry::with_id(EntryId::new(), parent)
+     }
+@@ -111,6 +117,7 @@
+             times: Times::new(),
+             custom_data: HashMap::new(),
+             icon: None,
++            custom_icon_fallback: None,
+             foreground_color: None,
+             background_color: None,
+             override_url: None,
+@@ -190,7 +197,13 @@
+     history_index: Option<usize>,
+ }
+ 
+-impl EntryRef<'_> {
++impl<'a> EntryRef<'a> {
++    /// Borrow attachment bytes from the owning database, without a buffer copy.
++    pub fn attachment_data_by_name(&self, name: &str) -> Option<&'a Value<Vec<u8>>> {
++        let id = self.attachments.get(name)?;
++        self.database.attachments.get(id).map(|attachment| &attachment.data)
++    }
++
+     pub(crate) fn new(database: &Database, id: EntryId) -> EntryRef<'_> {
+         EntryRef {
+             database,
+@@ -224,7 +237,7 @@
+     }
+ 
+     /// Gets an [EntryRef] to a historical version of the [Entry], if it exists
+-    pub fn historical(&self, index: usize) -> Option<EntryRef<'_>> {
++    pub fn historical(&self, index: usize) -> Option<EntryRef<'a>> {
+         if let Some(h) = &self.history {
+             if index < h.entries.len() {
+                 Some(EntryRef {
+@@ -511,6 +524,7 @@
+         }
+ 
+         self.icon = None;
++        self.custom_icon_fallback = None;
+     }
+ 
+     /// Set a built-in icon for this entry by its ID, removing any existing icon.
+@@ -521,6 +535,8 @@
+ 
+     /// Set a custom icon for this entry by its ID, removing any existing icon.
+     pub fn set_icon_custom(&mut self, custom_icon_id: CustomIconId) -> Result<(), CustomIconNotFoundError> {
++        let fallback = match self.icon { Some(Icon::BuiltIn(i)) => Some(i),
++            Some(Icon::Custom(_)) => self.custom_icon_fallback, None => None };
+         self.set_icon_none();
+ 
+         let id = self.id;
+@@ -534,6 +550,7 @@
+         custom_icon.entries.insert((id, history_index));
+ 
+         self.icon = Some(Icon::Custom(custom_icon_id));
++        self.custom_icon_fallback = fallback;
+ 
+         Ok(())
+     }
+@@ -541,6 +558,8 @@
+     /// Set a custom icon for this entry by providing the raw data, removing any existing icon.
+     /// Returns a mutable reference to the newly created custom icon.
+     pub fn set_icon_custom_new(&mut self, data: Vec<u8>) -> CustomIconMut<'_> {
++        let fallback = match self.icon { Some(Icon::BuiltIn(i)) => Some(i),
++            Some(Icon::Custom(_)) => self.custom_icon_fallback, None => None };
+         self.set_icon_none();
+ 
+         let custom_icon_id = CustomIconId::new();
+@@ -561,6 +580,7 @@
+         );
+ 
+         self.icon = Some(Icon::Custom(custom_icon_id));
++        self.custom_icon_fallback = fallback;
+ 
+         CustomIconMut::new(self.database, custom_icon_id)
+     }
+@@ -799,6 +819,8 @@
+ 
+     /// Set a custom icon for this entry by providing the raw data, tracking changes. Returns a mutable reference to the newly created custom icon.
+     pub fn set_icon_custom_new(&mut self, data: Vec<u8>) -> CustomIconMut<'_> {
++        let fallback = match self.icon { Some(Icon::BuiltIn(i)) => Some(i),
++            Some(Icon::Custom(_)) => self.custom_icon_fallback, None => None };
+         self.set_icon_none();
+ 
+         let custom_icon_id = CustomIconId::new();
+@@ -819,6 +841,7 @@
+         );
+ 
+         self.icon = Some(Icon::Custom(custom_icon_id));
++        self.custom_icon_fallback = fallback;
+ 
+         CustomIconMut::new(self.database, custom_icon_id)
+     }
+--- a/src/db/types/group.rs
++++ b/src/db/types/group.rs
+@@ -74,6 +74,10 @@
+ 
+     /// Icon for the group
+     pub(crate) icon: Option<Icon>,
++    // KDBX stores IconID alongside CustomIconUUID. Keep its optional fallback
++    // independently: dropping it changes other clients' default icon semantics.
++    #[cfg_attr(feature = "serialization", serde(skip))]
++    pub(crate) custom_icon_fallback: Option<usize>,
+ 
+     /// The list of child group identifiers
+     pub(crate) groups: IndexSet<GroupId>,
+@@ -119,6 +123,7 @@
+             notes: None,
+             tags: Vec::new(),
+             icon: None,
++            custom_icon_fallback: None,
+             groups: IndexSet::new(),
+             entries: IndexSet::new(),
+             times: Times::new(),
+@@ -140,6 +145,7 @@
+             notes: None,
+             tags: Vec::new(),
+             icon: None,
++            custom_icon_fallback: None,
+             groups: IndexSet::new(),
+             entries: IndexSet::new(),
+             times: Times::new(),
+@@ -486,6 +492,7 @@
+         }
+ 
+         self.icon = None;
++        self.custom_icon_fallback = None;
+     }
+ 
+     /// Set a built-in icon for this group by its ID, removing any existing icon.
+@@ -496,6 +503,8 @@
+ 
+     /// Set a custom icon for this group by its ID, removing any existing icon.
+     pub fn set_icon_custom(&mut self, custom_icon_id: CustomIconId) -> Result<(), CustomIconNotFoundError> {
++        let fallback = match self.icon { Some(Icon::BuiltIn(i)) => Some(i),
++            Some(Icon::Custom(_)) => self.custom_icon_fallback, None => None };
+         self.set_icon_none();
+ 
+         let id = self.id;
+@@ -508,6 +517,7 @@
+         custom_icon.groups.insert(id);
+ 
+         self.icon = Some(Icon::Custom(custom_icon_id));
++        self.custom_icon_fallback = fallback;
+ 
+         Ok(())
+     }
+@@ -515,6 +525,8 @@
+     /// Set a custom icon for this group by providing the raw data, removing any existing icon.
+     /// Returns a mutable reference to the newly created custom icon.
+     pub fn set_icon_custom_new(&mut self, data: Vec<u8>) -> CustomIconMut<'_> {
++        let fallback = match self.icon { Some(Icon::BuiltIn(i)) => Some(i),
++            Some(Icon::Custom(_)) => self.custom_icon_fallback, None => None };
+         self.set_icon_none();
+ 
+         let custom_icon_id = CustomIconId::new();
+@@ -534,6 +546,7 @@
+         );
+ 
+         self.icon = Some(Icon::Custom(custom_icon_id));
++        self.custom_icon_fallback = fallback;
+ 
+         CustomIconMut::new(self.database, custom_icon_id)
+     }
 --- a/src/db/types/history.rs
 +++ b/src/db/types/history.rs
 @@ -20,8 +20,61 @@
@@ -425,6 +635,24 @@
 +        assert!(history.get_entries()[0].get_title() == Some("first"));
 +    }
 +}
+--- a/src/db/types/icon.rs
++++ b/src/db/types/icon.rs
+@@ -210,6 +210,7 @@
+             |mut entry| {
+                 if entry.icon == Some(Icon::Custom(id)) {
+                     entry.icon = None;
++                    entry.custom_icon_fallback = None;
+                 }
+             },
+             true,
+@@ -218,6 +219,7 @@
+         self.foreach_group_mut(|mut group| {
+             if group.icon == Some(Icon::Custom(id)) {
+                 group.icon = None;
++                group.custom_icon_fallback = None;
+             }
+         });
+ 
 --- a/src/db/types/meta.rs
 +++ b/src/db/types/meta.rs
 @@ -44,6 +44,9 @@
@@ -439,20 +667,20 @@
      pub memory_protection: Option<MemoryProtection>,
 --- a/src/db/types/mod.rs
 +++ b/src/db/types/mod.rs
-@@ -7,6 +7,7 @@
+@@ -7,6 +7,9 @@
  pub(crate) mod history;
  pub(crate) mod icon;
  pub(crate) mod meta;
 +mod resource_charge;
++#[cfg(feature = "save_kdbx4")]
++mod structural;
  pub(crate) mod times;
  pub(crate) mod value;
  
-@@ -360,5 +361,449 @@
-         self.groups
-             .contains_key(&id)
+@@ -362,3 +365,489 @@
              .then(move || GroupMut::new(self, id))
-+    }
-+}
+     }
+ }
 +
 +#[cfg(all(test, feature = "save_kdbx4"))]
 +mod keeplune_history_prune_tests {
@@ -498,6 +726,37 @@
 +        assert!(db.attachment(orphan).is_none());
 +        assert!(db.attachment(binary).is_some());
 +    }
++    #[test]
++    fn deleting_one_history_preserves_other_versions_and_unknown_resource_pool() {
++        let mut db = Database::new();
++        let id = db.root_mut().add_entry().id();
++        let orphan = db.entry_mut(id).unwrap().add_attachment("orphan", Value::unprotected(vec![1])).id();
++        let shared = db.entry_mut(id).unwrap().add_attachment("shared", Value::unprotected(vec![2])).id();
++        let removed = db.entries[&id].clone();
++        db.entries.get_mut(&id).unwrap().attachments.remove("orphan");
++        let kept = db.entries[&id].clone();
++        let history = db.entries.get_mut(&id).unwrap().history.get_or_insert_default();
++        history.append_entry(kept.clone()); history.append_entry(removed); history.append_entry(kept);
++        let other = db.root_mut().add_entry().id();
++        db.entries.get_mut(&other).unwrap().attachments.insert("shared".into(), shared);
++        let unknown = db.entry_mut(other).unwrap().add_attachment("unknown", Value::unprotected(vec![3])).id();
++        db.entries.get_mut(&other).unwrap().attachments.remove("unknown");
++        for attachment in db.attachments.values_mut() { attachment.entries.clear(); }
++        let fields = db.entries[&id].fields.clone(); let times = db.entries[&id].times.clone();
++        assert!(!db.remove_entry_history(id, usize::MAX));
++        assert!(!db.remove_entry_history(id, 3));
++        assert_eq!(db.entries[&id].history.as_ref().unwrap().get_entries().len(), 3);
++        assert!(db.remove_entry_history(id, 1));
++        assert_eq!(db.entries[&id].history.as_ref().unwrap().get_entries().len(), 2);
++        assert!(db.entries[&id].fields == fields, "current fields changed"); assert!(db.entries[&id].times == times, "current times changed");
++        assert!(db.attachment(orphan).is_none());
++        assert!(db.attachment(unknown).is_some());
++        assert!(db.attachments[&shared].entries.contains(&(id, None)));
++        assert!(db.attachments[&shared].entries.contains(&(id, Some(0))));
++        assert!(db.attachments[&shared].entries.contains(&(id, Some(1))));
++        assert!(db.attachments[&shared].entries.contains(&(other, None)));
++    }
++
 +}
 +
 +impl Database {
@@ -633,8 +892,8 @@
 +        if removed(self.meta.last_top_visible_group) {
 +            self.meta.last_top_visible_group = None;
 +        }
-     }
- }
++    }
++}
 +
 +#[cfg(test)]
 +mod keeplune_deletion_tests {
@@ -801,13 +1060,24 @@
 +    /// Rebuild derived references and remove only binaries orphaned by this trim.
 +    #[cfg(feature = "save_kdbx4")]
 +    pub fn prune_entry_history_oldest(&mut self, id: EntryId, count: usize) -> bool {
++        self.remove_entry_history_range(id, 0..count)
++    }
++    /// Remove exactly one history version. Adds no current snapshot, does not
++    /// prune other history, and preserves unknown/unreferenced resource pools.
++    #[cfg(feature = "save_kdbx4")]
++    pub fn remove_entry_history(&mut self, id: EntryId, index: usize) -> bool {
++        let Some(end) = index.checked_add(1) else { return false };
++        self.remove_entry_history_range(id, index..end)
++    }
++    #[cfg(feature = "save_kdbx4")]
++    fn remove_entry_history_range(&mut self, id: EntryId, range: std::ops::Range<usize>) -> bool {
 +        let Some(entry) = self.entries.get_mut(&id) else { return false };
-+        let Some(history) = entry.history.as_mut() else { return count == 0 };
-+        if count > history.entries.len() { return false; }
-+        if count == 0 { return true; }
-+        let affected: std::collections::HashSet<AttachmentId> = history.entries[..count]
++        let Some(history) = entry.history.as_mut() else { return range.is_empty() && range.start == 0 };
++        if range.start > range.end || range.end > history.entries.len() { return false; }
++        if range.is_empty() { return true; }
++        let affected: std::collections::HashSet<AttachmentId> = history.entries[range.clone()]
 +            .iter().flat_map(|entry| entry.attachments.values().copied()).collect();
-+        history.entries.drain(..count);
++        history.entries.drain(range);
 +        self.rebuild_entry_resource_references(id);
 +        for binary in &affected {
 +            if let Some(value) = self.attachments.get_mut(binary) { value.entries.clear(); }
@@ -897,847 +1167,9 @@
 +        true
 +    }
 +}
---- a/src/format/hmac_block_stream.rs
-+++ b/src/format/hmac_block_stream.rs
-@@ -2,6 +2,8 @@
- use hex_literal::hex;
- use hybrid_array::{typenum::U64, Array as GenericArray};
- use thiserror::Error;
-+#[cfg(feature = "save_kdbx4")]
-+use std::convert::TryFrom;
- 
- pub const HMAC_KEY_END: [u8; 1] = hex!("01");
- 
-@@ -101,6 +103,119 @@
-     out.extend_from_slice(&size_bytes);
- 
-     out
-+}
-+
-+/// Emit the same single data block and authenticated terminator as the legacy
-+/// writer, borrowing ciphertext instead of constructing a complete framed Vec.
-+#[cfg(feature = "save_kdbx4")]
-+pub(crate) fn write_hmac_block_stream_to(
-+    data: &[u8],
-+    key: &GenericArray<u8, U64>,
-+    writer: &mut dyn std::io::Write,
-+) -> std::io::Result<()> {
-+    fn emit(
-+        block: &[u8],
-+        index: u64,
-+        key: &GenericArray<u8, U64>,
-+        writer: &mut dyn std::io::Write,
-+    ) -> std::io::Result<()> {
-+        let size = u32::try_from(block.len())
-+            .map_err(|_| std::io::Error::from(std::io::ErrorKind::FileTooLarge))?
-+            .to_le_bytes();
-+        let index_bytes = index.to_le_bytes();
-+        let block_key = get_hmac_block_key(index, key);
-+        #[allow(clippy::expect_used)] // Same fixed-size HMAC key as legacy writer.
-+        let hmac = crate::crypt::calculate_hmac(&[&index_bytes, &size, block], &block_key)
-+            .expect("Block stream key always correctly sized");
-+        writer.write_all(&hmac)?;
-+        writer.write_all(&size)?;
-+        // Chunking only bounds writes; it does not change the on-disk block.
-+        for chunk in block.chunks(64 * 1024) {
-+            writer.write_all(chunk)?;
-+        }
-+        Ok(())
-+    }
-+    let terminal_index = if data.is_empty() {
-+        0
-+    } else {
-+        emit(data, 0, key, writer)?;
-+        1
-+    };
-+    emit(&[], terminal_index, key, writer)
-+}
-+
-+#[cfg(all(test, feature = "save_kdbx4"))]
-+mod keeplune_tests {
-+    use super::*;
-+    use std::io::{self, Write};
-+
-+    #[test]
-+    fn keeplune_streamed_hmac_matches_legacy_bytes_and_reader_across_write_chunks() {
-+        let key = GenericArray::from([7; 64]);
-+        for length in [0, 1, 15, 16, 65535, 65536, 65537, 2 * 1024 * 1024 + 17] {
-+            let data: Vec<u8> = (0..length).map(|index| (index % 251) as u8).collect();
-+            let expected = write_hmac_block_stream(&data, &key);
-+            let mut actual = Vec::new();
-+            write_hmac_block_stream_to(&data, &key, &mut actual).unwrap();
-+            assert_eq!(actual, expected);
-+            assert_eq!(read_hmac_block_stream(&actual, &key).unwrap(), data);
-+        }
-+        struct Discard { total: usize, largest_write: usize }
-+        impl Write for Discard {
-+            fn write(&mut self, input: &[u8]) -> io::Result<usize> {
-+                self.total += input.len();
-+                self.largest_write = self.largest_write.max(input.len());
-+                Ok(input.len())
-+            }
-+            fn flush(&mut self) -> io::Result<()> { Ok(()) }
-+        }
-+        let data = vec![7; 4 * 1024 * 1024];
-+        let mut sink = Discard { total: 0, largest_write: 0 };
-+        write_hmac_block_stream_to(&data, &key, &mut sink).unwrap();
-+        assert_eq!(sink.total, data.len() + 72);
-+        assert_eq!(sink.largest_write, 64 * 1024);
-+    }
-+
-+    #[test]
-+    fn keeplune_streamed_hmac_handles_short_interrupted_zero_and_failed_writes() {
-+        struct Sink {
-+            bytes: Vec<u8>,
-+            fail_at: usize,
-+            interrupted: bool,
-+            zero: bool,
-+        }
-+        impl Write for Sink {
-+            fn write(&mut self, input: &[u8]) -> io::Result<usize> {
-+                if self.interrupted {
-+                    self.interrupted = false;
-+                    return Err(io::ErrorKind::Interrupted.into());
-+                }
-+                if self.zero { return Ok(0); }
-+                if self.bytes.len() == self.fail_at {
-+                    return Err(io::ErrorKind::PermissionDenied.into());
-+                }
-+                let count = input.len().min(7).min(self.fail_at - self.bytes.len());
-+                self.bytes.extend_from_slice(&input[..count]);
-+                Ok(count)
-+            }
-+            fn flush(&mut self) -> io::Result<()> { Ok(()) }
-+        }
-+        let key = GenericArray::from([7; 64]);
-+        let data = vec![19; 65537];
-+        let expected = write_hmac_block_stream(&data, &key);
-+        // Both data/terminal tags and lengths, plus a payload chunk boundary.
-+        for fail_at in [0, 1, 31, 32, 35, 36, 37, 65571, 65572, 65573, 65574, 65604, 65608] {
-+            let mut sink = Sink { bytes: Vec::new(), fail_at, interrupted: true, zero: false };
-+            let error = write_hmac_block_stream_to(&data, &key, &mut sink).unwrap_err();
-+            assert_eq!(error.kind(), io::ErrorKind::PermissionDenied);
-+            assert_eq!(sink.bytes, expected[..fail_at]);
-+        }
-+        let mut sink = Sink { bytes: Vec::new(), fail_at: usize::MAX, interrupted: true, zero: false };
-+        write_hmac_block_stream_to(&data, &key, &mut sink).unwrap();
-+        assert_eq!(sink.bytes, expected);
-+        sink.zero = true;
-+        assert_eq!(write_hmac_block_stream_to(&data, &key, &mut sink).unwrap_err().kind(), io::ErrorKind::WriteZero);
-+    }
- }
- 
- pub(crate) fn get_hmac_block_key(block_index: u64, key: &GenericArray<u8, U64>) -> GenericArray<u8, U64> {
---- a/src/format/kdbx4/dump.rs
-+++ b/src/format/kdbx4/dump.rs
-@@ -28,6 +28,15 @@
-     db_key: &DatabaseKey,
-     writer: &mut dyn Write,
- ) -> Result<(), DatabaseSaveError> {
-+    dump_kdbx4_limited(db, db_key, writer, None)
-+}
-+
-+pub(crate) fn dump_kdbx4_limited(
-+    db: &Database,
-+    db_key: &DatabaseKey,
-+    writer: &mut dyn Write,
-+    limits: Option<crate::db::Kdbx4SaveLimits>,
-+) -> Result<(), DatabaseSaveError> {
-     if !matches!(db.config.version, DatabaseVersion::KDB4(1)) {
-         return Err(DatabaseSaveError::UnsupportedVersion);
-     }
-@@ -93,32 +102,52 @@
-         .get_cipher(&inner_random_stream_key)?;
- 
-     // convert database to XML and header attachments
--    let (xml, attachments) = crate::format::xml_db::to_xml(db, &mut *inner_cipher)?;
-+    let mut owned_attachments = Vec::new();
-+    let (xml, attachments) = match limits {
-+        Some(limits) => crate::format::xml_db::to_xml_borrowed_limited(db, &mut *inner_cipher, limits.xml_bytes)?,
-+        None => {
-+            let (xml, attachments) = crate::format::xml_db::to_xml(db, &mut *inner_cipher)?;
-+            owned_attachments = attachments;
-+            (xml, owned_attachments.iter().collect())
-+        }
-+    };
- 
-     // dump inner header into buffer
--    let mut payload = Vec::new();
-+    let mut payload = crate::compression::LimitedBuffer::new(
-+        limits.map_or(usize::MAX, |limits| limits.payload_bytes),
-+    );
-     KDBX4InnerHeader {
-         inner_random_stream: db.config.inner_cipher_config.clone(),
-         inner_random_stream_key,
-     }
-     .dump(&attachments, &mut payload)?;
- 
--    payload.extend(xml);
--
--    let payload_compressed = db
--        .config
--        .compression_config
--        .get_compression()
--        .compress(&payload)?;
-+    payload.write_all(&xml)?;
-+    drop(xml);
-+    drop(attachments);
-+    drop(owned_attachments);
-+    let payload = payload.into_vec();
-+
-+    let compression = db.config.compression_config.get_compression();
-+    let payload_compressed = match limits {
-+        Some(limits) => compression.compress_limited(&payload, limits.compressed_bytes)?,
-+        None => compression.compress(&payload)?,
-+    };
-+    drop(payload);
- 
-     let payload_encrypted = db
-         .config
-         .outer_cipher_config
-         .get_cipher(&master_key, &outer_iv)?
-         .encrypt(&payload_compressed)?;
--
--    let payload_hmac = hmac_block_stream::write_hmac_block_stream(&payload_encrypted, &hmac_key);
--    writer.write_all(&payload_hmac)?;
-+    drop(payload_compressed);
-+
-+    if limits.is_some() {
-+        hmac_block_stream::write_hmac_block_stream_to(&payload_encrypted, &hmac_key, writer)?;
-+    } else {
-+        let payload_hmac = hmac_block_stream::write_hmac_block_stream(&payload_encrypted, &hmac_key);
-+        writer.write_all(&payload_hmac)?;
-+    }
- 
-     Ok(())
- }
-@@ -162,7 +191,7 @@
- impl KDBX4InnerHeader {
-     fn dump(
-         &self,
--        header_attachments: &[Value<Vec<u8>>],
-+        header_attachments: &[&Value<Vec<u8>>],
-         writer: &mut dyn Write,
-     ) -> Result<(), DatabaseSaveError> {
-         writer.write_all(&[INNER_HEADER_RANDOM_STREAM_ID])?;
---- a/src/format/kdbx4/mod.rs
-+++ b/src/format/kdbx4/mod.rs
-@@ -8,8 +8,8 @@
- };
- 
- #[cfg(feature = "save_kdbx4")]
--pub(crate) use crate::format::kdbx4::dump::dump_kdbx4;
--pub(crate) use crate::format::kdbx4::parse::{decrypt_kdbx4, parse_kdbx4};
-+pub(crate) use crate::format::kdbx4::dump::{dump_kdbx4, dump_kdbx4_limited};
-+pub(crate) use crate::format::kdbx4::parse::{decrypt_kdbx4, parse_kdbx4, parse_kdbx4_limited};
- 
- pub use crate::format::kdbx4::parse::{Kdbx4InnerHeaderError, Kdbx4OpenError, Kdbx4OuterHeaderError};
- 
---- a/src/format/kdbx4/parse.rs
-+++ b/src/format/kdbx4/parse.rs
-@@ -24,6 +24,27 @@
- };
- 
- use super::KDBX4InnerHeader;
-+use crate::db::Kdbx4ReadLimits;
-+
-+pub(crate) fn parse_kdbx4_limited(
-+    data: &[u8],
-+    db_key: &DatabaseKey,
-+    limits: &Kdbx4ReadLimits<'_>,
-+) -> Result<Database, DatabaseOpenError> {
-+    let (config, attachments, mut decryptor, xml) = decrypt_kdbx4_impl(data, db_key, Some(limits))?;
-+    let mut db = crate::format::xml_db::parse_xml_limited(
-+        &xml, &attachments, &mut *decryptor, Some(limits.binary_bytes),
-+    ).map_err(|error| {
-+        use crate::format::xml_db::{ParseXmlError, entry::UnprotectError};
-+        if matches!(&error, ParseXmlError::Unprotect(UnprotectError::Io(io)) if io.kind() == std::io::ErrorKind::FileTooLarge) {
-+            DatabaseOpenError::ResourceLimit
-+        } else {
-+            DatabaseOpenError::Format(DatabaseFormatError::Kdbx4(Kdbx4OpenError::Xml(error)))
-+        }
-+    })?;
-+    db.config = config;
-+    Ok(db)
-+}
- 
- /// Open, decrypt and parse a KeePass database from a source and key elements
- pub(crate) fn parse_kdbx4(data: &[u8], db_key: &DatabaseKey) -> Result<Database, DatabaseOpenError> {
-@@ -42,6 +63,15 @@
- pub(crate) fn decrypt_kdbx4(
-     data: &[u8],
-     db_key: &DatabaseKey,
-+) -> Result<(DatabaseConfig, Vec<Value<Vec<u8>>>, Box<dyn Cipher>, Vec<u8>), DatabaseOpenError> {
-+    decrypt_kdbx4_impl(data, db_key, None)
-+}
-+
-+#[allow(clippy::type_complexity)]
-+fn decrypt_kdbx4_impl(
-+    data: &[u8],
-+    db_key: &DatabaseKey,
-+    limits: Option<&Kdbx4ReadLimits<'_>>,
- ) -> Result<(DatabaseConfig, Vec<Value<Vec<u8>>>, Box<dyn Cipher>, Vec<u8>), DatabaseOpenError> {
-     let version = DatabaseVersion::parse(data)?;
- 
-@@ -115,11 +145,22 @@
-         .outer_cipher_config
-         .get_cipher(&master_key, &outer_header.outer_iv)?
-         .decrypt(&payload_encrypted)?;
--
--    let payload = outer_header
--        .compression_config
--        .get_compression()
--        .decompress(&payload_compressed)?;
-+    drop(payload_encrypted);
-+
-+    let compression = outer_header.compression_config.get_compression();
-+    let payload = if let Some(limits) = limits {
-+        let payload = compression.decompress_limited(&payload_compressed, limits.payload_bytes)
-+            .map_err(|error| if error.kind() == std::io::ErrorKind::FileTooLarge {
-+                DatabaseOpenError::ResourceLimit
-+            } else { DatabaseOpenError::Io(error) })?;
-+        payload
-+    } else {
-+        compression.decompress(&payload_compressed)?
-+    };
-+    drop(payload_compressed);
-+    if let Some(limits) = limits {
-+        (limits.validate_payload)(&payload)?;
-+    }
- 
-     // KDBX4 has inner header, too - parse it
-     let (header_attachments, inner_header, body_start) = parse_inner_header(&payload)
---- a/src/format/xml_db/meta.rs
-+++ b/src/format/xml_db/meta.rs
-@@ -63,6 +63,9 @@
- 
-     #[serde(default, with = "cs_opt_fromstr", skip_serializing_if = "Option::is_none")]
-     master_key_change_force: Option<isize>,
-+
-+    #[serde(default, with = "cs_opt_bool", skip_serializing_if = "Option::is_none")]
-+    master_key_change_force_once: Option<bool>,
- 
-     #[serde(default, skip_serializing_if = "Option::is_none")]
-     memory_protection: Option<MemoryProtection>,
-@@ -129,6 +132,7 @@
-             master_key_changed: val.master_key_changed.map(|t| t.time),
-             master_key_change_rec: val.master_key_change_rec,
-             master_key_change_force: val.master_key_change_force,
-+            master_key_change_force_once: val.master_key_change_force_once,
-             memory_protection: val.memory_protection.map(|mp| mp.into()),
-             recyclebin_enabled: val.recycle_bin_enabled,
-             recyclebin_uuid: val.recycle_bin_uuid.map(|u| u.0),
-@@ -164,6 +168,7 @@
-             master_key_changed: db.master_key_changed.as_ref().map(|t| (*t).into()),
-             master_key_change_rec: db.master_key_change_rec,
-             master_key_change_force: db.master_key_change_force,
-+            master_key_change_force_once: db.master_key_change_force_once,
-             memory_protection: db.memory_protection.as_ref().map(|mp| mp.clone().into()),
-             custom_icons: None, // Handled separately
-             recycle_bin_enabled: db.recyclebin_enabled,
-@@ -214,9 +219,10 @@
- }
- 
- impl Binary {
--    pub(crate) fn xml_to_db(
-+    pub(crate) fn xml_to_db_limited(
-         self,
-         inner_decryptor: &mut dyn crate::crypt::ciphers::Cipher,
-+        limit: Option<usize>,
-     ) -> Result<crate::db::Value<Vec<u8>>, UnprotectError> {
-         let mut data = base64_engine::STANDARD.decode(self.value)?;
-         let protected = self.protected.unwrap_or(false);
-@@ -227,7 +233,14 @@
- 
-         // A self-closing element carries no gzip stream even when marked Compressed.
-         if self.compressed.unwrap_or(false) && !data.is_empty() {
--            data = crate::compression::GZipCompression.decompress(&data)?;
-+            data = if let Some(limit) = limit {
-+                crate::compression::GZipCompression.decompress_limited(&data, limit)?
-+            } else {
-+                crate::compression::GZipCompression.decompress(&data)?
-+            };
-+        }
-+        if limit.is_some_and(|limit| data.len() > limit) {
-+            return Err(std::io::Error::from(std::io::ErrorKind::FileTooLarge).into());
-         }
- 
-         let data = if protected {
-@@ -502,6 +515,22 @@
-     use uuid::Uuid;
- 
-     use super::*;
-+
-+    #[test]
-+    fn keeplune_preserves_master_key_change_force_once() {
-+        for value in ["True", "False"] {
-+            let xml = format!("<Meta><MasterKeyChangeForceOnce>{value}</MasterKeyChangeForceOnce></Meta>");
-+            let parsed: Meta = quick_xml::de::from_str(&xml).unwrap();
-+            let model: crate::db::Meta = parsed.into();
-+            assert_eq!(model.master_key_change_force_once, Some(value == "True"));
-+            let exported: Meta = model.into();
-+            let encoded = quick_xml::se::to_string(&exported).unwrap();
-+            assert!(encoded.contains(&format!("<MasterKeyChangeForceOnce>{value}</MasterKeyChangeForceOnce>")));
-+        }
-+        let parsed: Meta = quick_xml::de::from_str("<Meta/>").unwrap();
-+        let model: crate::db::Meta = parsed.into();
-+        assert_eq!(model.master_key_change_force_once, None);
-+    }
- 
-     #[test]
-     fn test_serialize_custom_data() {
-@@ -641,6 +670,7 @@
-             )),
-             master_key_change_rec: Some(-1),
-             master_key_change_force: Some(42),
-+            master_key_change_force_once: Some(true),
-             memory_protection: Some(MemoryProtection {
-                 protect_title: Some(true),
-                 protect_username: Some(false),
---- a/src/format/xml_db/mod.rs
-+++ b/src/format/xml_db/mod.rs
-@@ -12,6 +12,8 @@
- pub mod tags;
- pub mod times;
- pub mod timestamp;
-+#[cfg(feature = "save_kdbx4")]
-+mod allocation_charge;
- 
- use serde::{Deserialize, Serialize, Serializer};
- 
-@@ -35,8 +37,35 @@
-     header_attachments: &[Value<Vec<u8>>],
-     inner_decryptor: &mut dyn Cipher,
- ) -> Result<crate::db::Database, ParseXmlError> {
-+    parse_xml_limited(data, header_attachments, inner_decryptor, None)
-+}
-+
-+impl crate::db::Database {
-+    /// Prospective pinned XML-deserialization/model-conversion capacity charge.
-+    /// Callers must first validate XML/structural/binary bounds. Node allowances
-+    /// cover DTO/model containers and growth; text covers decoding/copy overlap.
-+    /// This is not allocator RSS, KDF or pre-decompression buffer accounting.
-+    pub fn xml_read_allocation_charge(xml_bytes: usize, nodes: usize, binary_bytes: usize) -> Option<usize> {
-+        use std::mem::size_of;
-+        let node = size_of::<group::GroupOrEntry>()
-+            .max(size_of::<crate::db::Entry>())
-+            .max(size_of::<crate::db::Group>());
-+        let per_node = node.checked_mul(4)?.checked_add(1024)?;
-+        nodes.checked_mul(per_node)?
-+            .checked_add(xml_bytes.checked_mul(8)?)?
-+            .checked_add(binary_bytes.checked_mul(4)?)?
-+            .checked_add(64 * 1024)
-+    }
-+}
-+
-+pub(crate) fn parse_xml_limited(
-+    data: &[u8],
-+    header_attachments: &[Value<Vec<u8>>],
-+    inner_decryptor: &mut dyn Cipher,
-+    binary_limit: Option<usize>,
-+) -> Result<crate::db::Database, ParseXmlError> {
-     let kdbx: KeePassFile = quick_xml::de::from_reader(data)?;
--    Ok(kdbx.xml_to_db(inner_decryptor, header_attachments)?)
-+    Ok(kdbx.xml_to_db(inner_decryptor, header_attachments, binary_limit)?)
- }
- 
- /// Errors that can occur during parsing of the inner XML database of a KDBX file
-@@ -58,6 +87,16 @@
- pub fn to_xml(
-     db: &crate::db::Database,
-     inner_encryptor: &mut dyn Cipher,
-+) -> Result<(Vec<u8>, Vec<crate::db::Value<Vec<u8>>>), DatabaseSaveError> {
-+    to_xml_limited(db, inner_encryptor, None)
-+}
-+
-+#[cfg(feature = "save_kdbx4")]
-+#[allow(clippy::type_complexity)]
-+pub(crate) fn to_xml_limited(
-+    db: &crate::db::Database,
-+    inner_encryptor: &mut dyn Cipher,
-+    limit: Option<usize>,
- ) -> Result<(Vec<u8>, Vec<crate::db::Value<Vec<u8>>>), DatabaseSaveError> {
-     // The file refers to attachments by their position in the inner header,
-     // so the IDs must run 0..n; removing an attachment leaves a gap.
-@@ -69,9 +108,9 @@
-         &renumbered
-     };
-     let kdbx = KeePassFile::db_to_xml(db, inner_encryptor)?;
--    let xml = quick_xml::se::to_string_with_root("KeePassFile", &kdbx)?
--        .as_bytes()
--        .to_vec();
-+    let xml = serialize_xml(&kdbx, limit)?;
-+
-+    drop(kdbx);
- 
-     let mut attachments: Vec<(usize, Value<Vec<u8>>)> = db
-         .attachments
-@@ -84,6 +123,67 @@
-     let attachments = attachments.into_iter().map(|(_, data)| data).collect();
- 
-     Ok((xml, attachments))
-+}
-+
-+#[cfg(feature = "save_kdbx4")]
-+fn serialize_xml(kdbx: &KeePassFile, limit: Option<usize>) -> Result<Vec<u8>, DatabaseSaveError> {
-+    let xml = if let Some(limit) = limit {
-+        let mut buffer = crate::compression::LimitedBuffer::new(limit);
-+        let result = quick_xml::se::to_writer_with_root(&mut buffer, "KeePassFile", kdbx);
-+        if buffer.limit_hit { return Err(DatabaseSaveError::ResourceLimit); }
-+        result?;
-+        buffer.into_vec()
-+    } else {
-+        quick_xml::se::to_string_with_root("KeePassFile", kdbx)?.as_bytes().to_vec()
-+    };
-+
-+    Ok(xml)
-+}
-+
-+/// Limited-save attachment bytes remain borrowed from the source database.
-+/// Remap only the output DTO's references, never clone/renumber the model.
-+#[cfg(feature = "save_kdbx4")]
-+#[allow(clippy::type_complexity)]
-+pub(crate) fn to_xml_borrowed_limited<'db>(
-+    db: &'db crate::db::Database,
-+    inner_encryptor: &mut dyn Cipher,
-+    limit: usize,
-+) -> Result<(Vec<u8>, Vec<&'db Value<Vec<u8>>>), DatabaseSaveError> {
-+    let mut attachments: Vec<_> = db.attachments.iter()
-+        .map(|(id, attachment)| (id.id(), &attachment.data))
-+        .collect();
-+    attachments.sort_by_key(|(id, _)| *id);
-+    let mut kdbx = KeePassFile::db_to_xml(db, inner_encryptor)?;
-+    fn remap_entry(
-+        entry: &mut entry::Entry,
-+        attachments: &[(usize, &Value<Vec<u8>>)],
-+    ) -> Result<(), DatabaseSaveError> {
-+        for field in &mut entry.binary_fields {
-+            field.value.value_ref = attachments.binary_search_by_key(&field.value.value_ref, |(id, _)| *id)
-+                .map_err(|_| std::io::Error::new(std::io::ErrorKind::InvalidData, "Invalid attachment reference"))?;
-+        }
-+        if let Some(history) = &mut entry.history {
-+            for entry in &mut history.entries {
-+                remap_entry(entry, attachments)?;
-+            }
-+        }
-+        Ok(())
-+    }
-+    fn remap_group(
-+        group: &mut Group,
-+        attachments: &[(usize, &Value<Vec<u8>>)],
-+    ) -> Result<(), DatabaseSaveError> {
-+        for child in &mut group.children {
-+            match child {
-+                group::GroupOrEntry::Group(group) => remap_group(group, attachments)?,
-+                group::GroupOrEntry::Entry(entry) => remap_entry(entry, attachments)?,
-+            }
-+        }
-+        Ok(())
-+    }
-+    remap_group(&mut kdbx.root.group, &attachments)?;
-+    let xml = serialize_xml(&kdbx, Some(limit))?;
-+    Ok((xml, attachments.into_iter().map(|(_, data)| data).collect()))
- }
- 
- #[derive(Debug, Serialize, Deserialize)]
-@@ -99,6 +199,7 @@
-         mut self,
-         inner_decryptor: &mut dyn Cipher,
-         header_attachments: &[Value<Vec<u8>>],
-+        mut binary_limit: Option<usize>,
-     ) -> Result<crate::db::Database, UnprotectError> {
-         let mut db = crate::db::Database::new_with_root_id(GroupId::from_uuid(self.root.group.uuid.0));
- 
-@@ -106,6 +207,10 @@
- 
-         // convert header attachments (KDBX4-style) to database attachments
-         for (i, header_attachment) in header_attachments.iter().enumerate() {
-+            if let Some(remaining) = &mut binary_limit {
-+                *remaining = remaining.checked_sub(header_attachment.len())
-+                    .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::FileTooLarge))?;
-+            }
-             let attachment = crate::db::Attachment {
-                 id: crate::db::AttachmentId::new(i),
-                 entries: HashSet::new(),
-@@ -120,7 +225,11 @@
-                 // Entries point at the pool by the ID attribute (`<Value Ref="N"/>`),
-                 // so the attachment has to keep that ID.
-                 let id = crate::db::AttachmentId::new(binary.id);
--                let data = binary.xml_to_db(inner_decryptor)?;
-+                let data = binary.xml_to_db_limited(inner_decryptor, binary_limit)?;
-+                if let Some(remaining) = &mut binary_limit {
-+                    *remaining = remaining.checked_sub(data.len())
-+                        .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::FileTooLarge))?;
-+                }
- 
-                 attachments.insert(
-                     id,
-@@ -319,8 +428,96 @@
- 
-     use super::*;
- 
-+    #[cfg(feature = "save_kdbx4")]
-+    #[test]
-+    fn keeplune_legacy_xml_gzip_binaries_share_total_budget() {
-+        use crate::compression::{Compression, GZipCompression};
-+        let compressed = GZipCompression.compress(&vec![0; 1024]).unwrap();
-+        let encoded = base64_engine::STANDARD.encode(compressed);
-+        let source = format!(
-+            "<KeePassFile><Meta><Binaries><Binary ID=\"0\" Compressed=\"True\">{encoded}</Binary><Binary ID=\"1\" Compressed=\"True\">{encoded}</Binary></Binaries></Meta><Root><Group><UUID>AAAAAAAAAAAAAAAAAAAAAA==</UUID><Name>Synthetic</Name></Group></Root></KeePassFile>"
-+        );
-+        for limit in [0, 1023, 2047] {
-+            let mut cipher = crate::config::InnerCipherConfig::Plain.get_cipher(&[]).unwrap();
-+            assert!(matches!(parse_xml_limited(source.as_bytes(), &[], &mut *cipher, Some(limit)),
-+                Err(ParseXmlError::Unprotect(UnprotectError::Io(error))) if error.kind() == std::io::ErrorKind::FileTooLarge));
-+        }
-+        let mut cipher = crate::config::InnerCipherConfig::Plain.get_cipher(&[]).unwrap();
-+        assert!(parse_xml_limited(source.as_bytes(), &[], &mut *cipher, Some(2048)).is_ok());
-+    }
-+
-     #[derive(Serialize, Deserialize)]
-     struct Test<T>(T);
-+
-+    #[test]
-+    fn keeplune_parse_charge_checks_layout_growth_and_overflow() {
-+        use crate::db::Database;
-+        let base = Database::xml_read_allocation_charge(0, 0, 0).unwrap();
-+        assert_eq!(Database::xml_read_allocation_charge(4096, 0, 0).unwrap() - base, 4096 * 8);
-+        assert_eq!(Database::xml_read_allocation_charge(0, 0, 4096).unwrap() - base, 4096 * 4);
-+        assert!(Database::xml_read_allocation_charge(0, 1, 0).unwrap() > base + std::mem::size_of::<crate::db::Entry>());
-+        for (xml, nodes, binaries) in [(usize::MAX, 0, 0), (0, usize::MAX, 0), (0, 0, usize::MAX)] {
-+            assert!(Database::xml_read_allocation_charge(xml, nodes, binaries).is_none());
-+        }
-+    }
-+
-+    #[cfg(feature = "save_kdbx4")]
-+    #[test]
-+    fn keeplune_borrowed_sparse_attachments_preserve_current_history_and_source() {
-+        use crate::db::{Database, DatabaseSaveError, Kdbx4SaveLimits, AttachmentId};
-+        let mut db = Database::new();
-+        db.config.kdf_config = crate::config::KdfConfig::Aes { rounds: 10 };
-+        let id = {
-+            let mut root = db.root_mut();
-+            let mut entry = root.add_entry();
-+            entry.set_protected("Title", "synthetic");
-+            entry.add_attachment("discard", Value::unprotected(vec![0]));
-+            entry.add_attachment("history-only", Value::protected(vec![1; 4096]));
-+            entry.add_attachment("current", Value::unprotected(vec![2; 8192]));
-+            entry.add_attachment("shared", Value::protected(vec![3; 1024]));
-+            let mut previous = (*entry).clone();
-+            previous.attachments.remove("discard");
-+            previous.attachments.remove("current");
-+            entry.attachments.remove("discard");
-+            entry.attachments.remove("history-only");
-+            entry.history.get_or_insert_default().append_entry(previous);
-+            entry.id()
-+        };
-+        assert_eq!(db.remove_unused_attachments(), 1);
-+        assert!(!db.has_dense_attachment_ids());
-+        let before_charge = db.heap_allocation_charge().unwrap();
-+        let inner_key = vec![7; db.config.inner_cipher_config.get_key_size()];
-+        let cipher = || db.config.inner_cipher_config.get_cipher(&inner_key).unwrap();
-+        let legacy = to_xml_limited(&db, &mut *cipher(), Some(1 << 20)).unwrap();
-+        let (xml, attachments) = to_xml_borrowed_limited(&db, &mut *cipher(), 1 << 20).unwrap();
-+        assert!(xml == legacy.0);
-+        assert_eq!(attachments.len(), 3);
-+        for (index, data) in attachments.iter().enumerate() {
-+            let original = &db.attachments[&AttachmentId::new(index + 1)].data;
-+            assert!(std::ptr::eq(*data, original));
-+            assert!(data.get() == legacy.1[index].get());
-+            assert_eq!(data.is_protected(), legacy.1[index].is_protected());
-+        }
-+        assert_eq!(db.heap_allocation_charge().unwrap(), before_charge);
-+        assert_eq!(db.entry(id).unwrap().attachments["current"].id(), 2);
-+        assert_eq!(db.entry(id).unwrap().historical(0).unwrap().attachments["history-only"].id(), 1);
-+        assert!(matches!(to_xml_borrowed_limited(&db, &mut *cipher(), 1), Err(DatabaseSaveError::ResourceLimit)));
-+        drop(attachments);
-+        let mut output = Vec::new();
-+        db.save_kdbx4_limited(&mut output, crate::DatabaseKey::new().with_password("synthetic-only"),
-+            Kdbx4SaveLimits { conversion_bytes: 1 << 20, xml_bytes: 1 << 20, payload_bytes: 1 << 20, compressed_bytes: 1 << 20 }).unwrap();
-+        let reopened = Database::parse(&output, crate::DatabaseKey::new().with_password("synthetic-only")).unwrap();
-+        let current = reopened.entry(id).unwrap();
-+        assert!(current.attachment_by_name("current").unwrap().data.get() == &vec![2; 8192]);
-+        let history = current.historical(0).unwrap();
-+        assert!(history.attachment_by_name("history-only").unwrap().data.get() == &vec![1; 4096]);
-+        assert_eq!(reopened.num_attachments(), 3);
-+        assert_eq!(current.attachments["shared"], history.attachments["shared"]);
-+        db.entry_mut(id).unwrap().attachments.insert("dangling".to_string(), AttachmentId::new(99));
-+        let mut cipher = db.config.inner_cipher_config.get_cipher(&inner_key).unwrap();
-+        assert!(matches!(to_xml_borrowed_limited(&db, &mut *cipher, 1 << 20),
-+            Err(DatabaseSaveError::Io(error)) if error.kind() == std::io::ErrorKind::InvalidData));
-+    }
- 
-     #[test]
-     fn test_deserialize_uuid() {
---- a/src/key/mod.rs
-+++ b/src/key/mod.rs
-@@ -129,9 +129,10 @@
- }
- 
- /// A KeePass key, which might consist of a password and/or a keyfile
--#[derive(Debug, Clone, Default, PartialEq, Zeroize, ZeroizeOnDrop)]
-+#[derive(Clone, Default, PartialEq, Zeroize, ZeroizeOnDrop)]
- pub struct DatabaseKey {
-     password: Option<String>,
-+    password_digest: Option<[u8; 32]>,
-     keyfile: Option<Vec<u8>>,
-     #[cfg(feature = "challenge_response")]
-     challenge_response_key: Option<ChallengeResponseKey>,
-@@ -139,16 +140,40 @@
-     challenge_response_result: Option<KeyElement>,
- }
- 
-+impl std::fmt::Debug for DatabaseKey {
-+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-+        f.write_str("DatabaseKey(REDACTED)")
-+    }
-+}
- impl DatabaseKey {
-+    /// Keeplune: accept exactly the standard SHA-256 password key element.
-+    /// This is key-equivalent secret material, not a new KDF or encryption mode.
-+    /// Callers may retain it only for an unlocked session and must zeroize it.
-+    pub fn with_password_digest(mut self, digest: [u8; 32]) -> Self {
-+        self.password.zeroize();
-+        self.password = None;
-+        self.password_digest.zeroize();
-+        self.password_digest = Some(digest);
-+        self
-+    }
-+
-     /// Modify the database key to include a password
-     pub fn with_password(mut self, password: &str) -> Self {
-+        self.password_digest.zeroize();
-+        self.password_digest = None;
-+        self.password.zeroize();
-         self.password = Some(password.to_string());
-         self
-     }
- 
-     /// Modify the database key to include a password, which is read from a prompt
-     #[cfg(feature = "utilities")]
--    pub fn with_password_from_prompt(mut self, prompt_message: &str) -> Result<Self, std::io::Error> {
-+    pub fn with_password_from_prompt(
-+        mut self,
-+        prompt_message: &str,
-+    ) -> Result<Self, std::io::Error> {
-+        self.password_digest.zeroize();
-+        self.password_digest = None;
-         self.password = Some(rpassword::prompt_password(prompt_message)?);
-         Ok(self)
-     }
-@@ -156,10 +181,13 @@
-     /// Modify the database key to include a challenge-response key, where the secret is read from
-     /// a prompt
-     #[cfg(all(feature = "challenge_response", feature = "utilities"))]
--    pub fn with_hmac_sha1_secret_from_prompt(mut self, prompt_message: &str) -> Result<Self, std::io::Error> {
--        self.challenge_response_key = Some(ChallengeResponseKey::LocalChallenge(rpassword::prompt_password(
--            prompt_message,
--        )?));
-+    pub fn with_hmac_sha1_secret_from_prompt(
-+        mut self,
-+        prompt_message: &str,
-+    ) -> Result<Self, std::io::Error> {
-+        self.challenge_response_key = Some(ChallengeResponseKey::LocalChallenge(
-+            rpassword::prompt_password(prompt_message)?,
-+        ));
-         Ok(self)
-     }
- 
-@@ -172,6 +200,7 @@
-         let mut buf = Vec::new();
-         keyfile.read_to_end(&mut buf)?;
- 
-+        self.keyfile.zeroize();
-         self.keyfile = Some(buf);
- 
-         Ok(self)
-@@ -179,7 +208,10 @@
- 
-     /// Modify the database key to include a challenge-response key
-     #[cfg(feature = "challenge_response")]
--    pub fn with_challenge_response_key(mut self, challenge_response_key: ChallengeResponseKey) -> Self {
-+    pub fn with_challenge_response_key(
-+        mut self,
-+        challenge_response_key: ChallengeResponseKey,
-+    ) -> Self {
-         self.challenge_response_key = Some(challenge_response_key);
-         self
-     }
-@@ -204,7 +236,9 @@
-     pub(crate) fn get_key_elements(&self) -> Result<KeyElements, DatabaseKeyError> {
-         let mut out = Vec::new();
- 
--        if let Some(p) = &self.password {
-+        if let Some(digest) = &self.password_digest {
-+            out.push(digest.to_vec());
-+        } else if let Some(p) = &self.password {
-             out.push(calculate_sha256(&[p.as_bytes()]).to_vec());
-         }
- 
-@@ -230,7 +264,7 @@
- 
-     /// Returns true if the database key is not associated with any key component.
-     pub fn is_empty(&self) -> bool {
--        if self.password.is_some() || self.keyfile.is_some() {
-+        if self.password.is_some() || self.password_digest.is_some() || self.keyfile.is_some() {
-             return false;
-         }
-         #[cfg(feature = "challenge_response")]
-@@ -278,7 +312,9 @@
- 
-     #[test]
-     fn test_key() -> Result<(), DatabaseKeyError> {
--        let ke = DatabaseKey::new().with_password("asdf").get_key_elements()?;
-+        let ke = DatabaseKey::new()
-+            .with_password("asdf")
-+            .get_key_elements()?;
-         assert_eq!(ke.len(), 1);
- 
-         let ke = DatabaseKey::new()
-@@ -299,7 +335,8 @@
- 
-         let ke = DatabaseKey::new()
-             .with_keyfile(
--                &mut "<KeyFile><Key><Data>0!23456789ABCDEF0123456789ABCDEF</Data></Key></KeyFile>".as_bytes(),
-+                &mut "<KeyFile><Key><Data>0!23456789ABCDEF0123456789ABCDEF</Data></Key></KeyFile>"
-+                    .as_bytes(),
-             )?
-             .get_key_elements()?;
-         assert_eq!(ke.len(), 1);
-@@ -340,6 +377,7 @@
- 
-         assert!(DatabaseKey {
-             password: None,
-+            password_digest: None,
-             keyfile: None,
-             #[cfg(feature = "challenge_response")]
-             challenge_response_key: None,
-@@ -352,3 +390,22 @@
-         Ok(())
-     }
- }
-+
-+#[cfg(test)]
-+mod keeplune_session_key_tests {
-+    use super::*;
-+    #[test]
-+    fn keeplune_password_digest_matches_key_elements_and_is_redacted() {
-+        for password in ["", "synthetic-session", "合成🗝️"] {
-+            let digest = calculate_sha256(&[password.as_bytes()]);
-+            let plain = DatabaseKey::new().with_password(password);
-+            let normalized = DatabaseKey::new().with_password_digest(digest.into());
-+            assert!(plain.get_key_elements().unwrap() == normalized.get_key_elements().unwrap());
-+            assert!(!normalized.is_empty());
-+            assert!(normalized.password.is_none());
-+            assert_eq!(format!("{normalized:?}"), "DatabaseKey(REDACTED)");
-+            let changed = normalized.with_password("synthetic-replacement");
-+            assert!(changed.password_digest.is_none());
-+        }
-+    }
-+}
 --- /dev/null
 +++ b/src/db/types/resource_charge.rs
-@@ -0,0 +1,498 @@
+@@ -0,0 +1,500 @@
 +//! Opt-in allocation charging for the pinned model layout. Not allocator RSS.
 +//! Strings/vectors charge capacity; hash/index containers include conservative
 +//! bucket/control/alignment allowance. No field contents are copied or emitted.
@@ -1792,6 +1224,7 @@
 +        times: _,
 +        custom_data,
 +        icon: _,
++        custom_icon_fallback: _,
 +        foreground_color: _,
 +        background_color: _,
 +        override_url,
@@ -1876,6 +1309,7 @@
 +                notes,
 +                tags: labels,
 +                icon: _,
++                custom_icon_fallback: _,
 +                groups,
 +                entries,
 +                times: _,
@@ -2237,6 +1671,850 @@
 +    }
 +}
 --- /dev/null
++++ b/src/db/types/structural.rs
+@@ -0,0 +1,531 @@
++//! Narrow structural primitives used by the adapter's witnessed inverse commands.
++//! No undo stack, transport policy, or saved database snapshots live here.
++use super::*;
++use sha2::{Digest, Sha256};
++use std::collections::HashSet;
++
++struct Fingerprint(Sha256);
++impl Fingerprint {
++    fn new(domain: &[u8]) -> Self {
++        let mut result = Self(Sha256::new());
++        result.bytes(domain);
++        result
++    }
++    fn bytes(&mut self, value: &[u8]) {
++        self.0.update((value.len() as u64).to_le_bytes());
++        self.0.update(value);
++    }
++    fn text(&mut self, value: &str) {
++        self.bytes(value.as_bytes());
++    }
++    fn optional_text(&mut self, value: Option<&str>) {
++        self.bytes(&[u8::from(value.is_some())]);
++        if let Some(value) = value {
++            self.text(value);
++        }
++    }
++    fn boolean(&mut self, value: Option<bool>) {
++        self.bytes(&[match value {
++            None => 0,
++            Some(false) => 1,
++            Some(true) => 2,
++        }]);
++    }
++    fn date(&mut self, value: Option<chrono::NaiveDateTime>) {
++        self.bytes(&[u8::from(value.is_some())]);
++        if let Some(value) = value {
++            self.bytes(&value.and_utc().timestamp().to_le_bytes());
++        }
++    }
++    fn tags(&mut self, values: &[String]) {
++        self.bytes(&(values.len() as u64).to_le_bytes());
++        for value in values {
++            self.text(value);
++        }
++    }
++    fn custom(&mut self, values: &HashMap<String, CustomDataItem>) {
++        let mut keys: Vec<_> = values.keys().collect();
++        keys.sort_unstable();
++        self.bytes(&(keys.len() as u64).to_le_bytes());
++        for key in keys {
++            self.text(key);
++            let item = &values[key];
++            self.date(item.last_modification_time);
++            match &item.value {
++                None => self.bytes(&[0]),
++                Some(CustomDataValue::String(value)) => {
++                    self.bytes(&[1]);
++                    self.text(value);
++                }
++                Some(CustomDataValue::Binary(value)) => {
++                    self.bytes(&[2]);
++                    self.bytes(value);
++                }
++            }
++        }
++    }
++    fn icon(&mut self, db: &Database, value: Option<&Icon>, fallback: Option<usize>) -> Option<()> {
++        match value {
++            None => self.bytes(&[0]),
++            Some(Icon::BuiltIn(index)) => {
++                self.bytes(&[1]);
++                self.bytes(&(*index as u64).to_le_bytes());
++            }
++            Some(Icon::Custom(id)) => {
++                self.bytes(&[2]);
++                self.bytes(id.uuid().as_bytes());
++                let icon = db.custom_icons.get(id)?;
++                self.optional_text(icon.name.as_deref());
++                self.date(icon.last_modification_time);
++                self.bytes(&icon.data);
++            }
++        }
++        self.bytes(&[u8::from(fallback.is_some())]);
++        if let Some(value) = fallback {
++            self.bytes(&(value as u64).to_le_bytes());
++        }
++        Some(())
++    }
++    fn color(&mut self, value: Option<&Color>) {
++        self.bytes(&[u8::from(value.is_some())]);
++        if let Some(value) = value {
++            self.bytes(&[value.r, value.g, value.b]);
++        }
++    }
++    fn finish(self) -> [u8; 32] {
++        self.0.finalize().into()
++    }
++}
++
++impl Database {
++    /// Digest only the exact current copyable payload. History, identity,
++    /// parent/previous-parent and volatile audit times deliberately do not enter
++    /// the receipt; expiry policy, private icon fallback and resource bytes do.
++    pub fn current_entry_payload_digest(&self, id: EntryId) -> Option<[u8; 32]> {
++        let entry = self.entries.get(&id)?;
++        let mut out = Fingerprint::new(b"keeplune-current-entry-v1");
++        let mut keys: Vec<_> = entry.fields.keys().collect();
++        keys.sort_unstable();
++        out.bytes(&(keys.len() as u64).to_le_bytes());
++        for key in keys {
++            let value = &entry.fields[key];
++            out.text(key);
++            out.boolean(Some(value.is_protected()));
++            out.text(value.get());
++        }
++        out.tags(&entry.tags);
++        out.custom(&entry.custom_data);
++        out.icon(self, entry.icon.as_ref(), entry.custom_icon_fallback)?;
++        out.color(entry.foreground_color.as_ref());
++        out.color(entry.background_color.as_ref());
++        out.optional_text(entry.override_url.as_deref());
++        out.boolean(Some(entry.quality_check));
++        out.date(Some(entry.times.expiry));
++        out.boolean(entry.times.expires);
++        out.boolean(Some(entry.autotype.is_some()));
++        if let Some(autotype) = &entry.autotype {
++            out.boolean(Some(autotype.enabled));
++            out.optional_text(autotype.default_sequence.as_deref());
++            out.bytes(&[match &autotype.data_transfer_obfuscation {
++                DataTransferObfuscation::None => 0,
++                DataTransferObfuscation::UseClipboard => 1,
++            }]);
++            out.bytes(&(autotype.associations.len() as u64).to_le_bytes());
++            for association in &autotype.associations {
++                out.text(&association.window);
++                out.text(&association.sequence);
++            }
++        }
++        let mut names: Vec<_> = entry.attachments.keys().collect();
++        names.sort_unstable();
++        out.bytes(&(names.len() as u64).to_le_bytes());
++        for name in names {
++            let attachment = self.attachments.get(&entry.attachments[name])?;
++            out.text(name);
++            out.boolean(Some(attachment.data.is_protected()));
++            out.bytes(attachment.data.get());
++        }
++        Some(out.finish())
++    }
++
++    /// An empty created group's payload witness excludes audit/position and
++    /// children. Callers must independently require that both child sets are empty.
++    pub fn current_group_payload_digest(&self, id: GroupId) -> Option<[u8; 32]> {
++        let group = self.groups.get(&id)?;
++        let mut out = Fingerprint::new(b"keeplune-current-group-v1");
++        out.text(&group.name);
++        out.optional_text(group.notes.as_deref());
++        out.tags(&group.tags);
++        out.custom(&group.custom_data);
++        out.icon(self, group.icon.as_ref(), group.custom_icon_fallback)?;
++        out.date(Some(group.times.expiry));
++        out.boolean(group.times.expires);
++        out.boolean(Some(group.is_expanded));
++        out.optional_text(group.default_autotype_sequence.as_deref());
++        out.boolean(group.enable_autotype);
++        out.boolean(group.enable_searching);
++        out.bytes(&[u8::from(group.last_top_visible_entry.is_some())]);
++        if let Some(entry) = group.last_top_visible_entry {
++            out.bytes(entry.uuid().as_bytes());
++        }
++        Some(out.finish())
++    }
++
++    /// Precisely clone current content without transiently cloning secret history.
++    /// The exhaustive Entry pattern makes future fields an explicit copy decision.
++    /// Caller supplies a globally fresh UUID and prepays allocations.
++    pub fn copy_current_entry_with_id(
++        &mut self,
++        source: EntryId,
++        parent: GroupId,
++        id: EntryId,
++    ) -> bool {
++        if self.entries.contains_key(&id)
++            || self.groups.contains_key(&GroupId::from_uuid(id.uuid()))
++            || self.deleted_objects.contains_key(&id.uuid())
++            || !self.groups.contains_key(&parent)
++        {
++            return false;
++        }
++        let Some(source) = self.entries.get(&source) else {
++            return false;
++        };
++        let Entry {
++            id: _,
++            parent: _,
++            fields,
++            autotype,
++            tags,
++            times,
++            custom_data,
++            icon,
++            custom_icon_fallback,
++            foreground_color,
++            background_color,
++            override_url,
++            quality_check,
++            attachments,
++            previous_parent_group: _,
++            history: _,
++        } = source;
++        let mut fresh = Times::new();
++        fresh.expiry = times.expiry;
++        fresh.expires = times.expires;
++        let copy = Entry {
++            id,
++            parent,
++            fields: fields.clone(),
++            autotype: autotype.clone(),
++            tags: tags.clone(),
++            times: fresh,
++            custom_data: custom_data.clone(),
++            icon: icon.clone(),
++            custom_icon_fallback: *custom_icon_fallback,
++            foreground_color: foreground_color.clone(),
++            background_color: background_color.clone(),
++            override_url: override_url.clone(),
++            quality_check: *quality_check,
++            attachments: attachments.clone(),
++            previous_parent_group: None,
++            history: None,
++        };
++        self.entries.insert(id, copy);
++        if let Some(group) = self.groups.get_mut(&parent) {
++            group.entries.insert(id);
++        }
++        self.rebuild_entry_resource_references(id);
++        true
++    }
++
++    /// Relocate a set atomically after validating every parent/slot. Slots are
++    /// absolute entry indexes; all targets are detached before ascending insertion.
++    pub fn place_entries_exact(
++        &mut self,
++        placements: &[(EntryId, GroupId, usize)],
++        newly_created: &[EntryId],
++    ) -> bool {
++        let mut targets = HashSet::new();
++        for &(id, parent, _) in placements {
++            if !targets.insert(id)
++                || !self.entries.contains_key(&id)
++                || !self.groups.contains_key(&parent)
++            {
++                return false;
++            }
++        }
++        let mut ordered = placements.to_vec();
++        ordered.sort_by_key(|&(id, parent, slot)| (parent.uuid(), slot, id.uuid()));
++        if ordered
++            .windows(2)
++            .any(|w| w[0].1 == w[1].1 && w[0].2 == w[1].2)
++        {
++            return false;
++        }
++        let mut inserted = std::collections::HashMap::new();
++        for &(_, parent, slot) in &ordered {
++            let Some(group) = self.groups.get(&parent) else {
++                return false;
++            };
++            let remaining = group
++                .entries
++                .iter()
++                .filter(|id| !targets.contains(id))
++                .count();
++            let count = inserted.entry(parent).or_insert(0usize);
++            if slot > remaining + *count {
++                return false;
++            }
++            *count += 1;
++        }
++        for &(id, _, _) in &ordered {
++            let Some(entry) = self.entries.get(&id) else {
++                return false;
++            };
++            if let Some(group) = self.groups.get_mut(&entry.parent) {
++                group.entries.shift_remove(&id);
++            }
++        }
++        for (id, parent, slot) in ordered {
++            let Some(entry) = self.entries.get_mut(&id) else {
++                return false;
++            };
++            if !newly_created.contains(&id) {
++                entry.previous_parent_group = Some(entry.parent);
++                entry.times.location_changed = Some(Times::now());
++            }
++            entry.parent = parent;
++            if let Some(group) = self.groups.get_mut(&parent) {
++                group.entries.shift_insert(slot, id);
++            }
++        }
++        true
++    }
++
++    /// Group counterpart. The effective recycle bin is excluded from logical
++    /// positions; cycle checks use the final simultaneous parent graph.
++    pub fn place_groups_exact(
++        &mut self,
++        placements: &[(GroupId, GroupId, usize)],
++        excluded: Option<GroupId>,
++        newly_created: &[GroupId],
++    ) -> bool {
++        let mut targets = HashSet::new();
++        for &(id, parent, _) in placements {
++            if id == self.root
++                || Some(id) == excluded
++                || !targets.insert(id)
++                || !self.groups.contains_key(&id)
++                || !self.groups.contains_key(&parent)
++            {
++                return false;
++            }
++        }
++        for &(id, parent, _) in placements {
++            let mut current = Some(parent);
++            let mut count = 0;
++            while let Some(next) = current {
++                if next == id || count >= self.groups.len() {
++                    return false;
++                }
++                count += 1;
++                current = placements
++                    .iter()
++                    .find(|p| p.0 == next)
++                    .map(|p| p.1)
++                    .or_else(|| self.groups.get(&next).and_then(|g| g.parent));
++            }
++        }
++        let mut ordered = placements.to_vec();
++        ordered.sort_by_key(|&(id, parent, slot)| (parent.uuid(), slot, id.uuid()));
++        if ordered
++            .windows(2)
++            .any(|w| w[0].1 == w[1].1 && w[0].2 == w[1].2)
++        {
++            return false;
++        }
++        let mut inserted = std::collections::HashMap::new();
++        for &(_, parent, slot) in &ordered {
++            let Some(group) = self.groups.get(&parent) else {
++                return false;
++            };
++            let remaining = group
++                .groups
++                .iter()
++                .filter(|id| !targets.contains(id) && Some(**id) != excluded)
++                .count();
++            let count = inserted.entry(parent).or_insert(0usize);
++            if slot > remaining + *count {
++                return false;
++            }
++            *count += 1;
++        }
++        for &(id, _, _) in &ordered {
++            let old = self.groups.get(&id).and_then(|g| g.parent);
++            if let Some(old) = old.and_then(|p| self.groups.get_mut(&p)) {
++                old.groups.shift_remove(&id);
++            }
++        }
++        for (id, parent, slot) in ordered {
++            let Some(group) = self.groups.get_mut(&id) else {
++                return false;
++            };
++            if !newly_created.contains(&id) {
++                group.previous_parent_group = group.parent;
++                group.times.location_changed = Some(Times::now());
++            }
++            group.parent = Some(parent);
++            let Some(parent) = self.groups.get_mut(&parent) else {
++                return false;
++            };
++            let physical = parent
++                .groups
++                .iter()
++                .enumerate()
++                .filter(|(_, id)| Some(**id) != excluded)
++                .nth(slot)
++                .map_or(parent.groups.len(), |(index, _)| index);
++            parent.groups.shift_insert(physical, id);
++        }
++        true
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    #[test]
++    fn keeplune_exact_current_copy_preserves_private_icon_fallback_and_shared_history_resources() {
++        let mut db = Database::new();
++        let root = db.root;
++        let source = db.root_mut().add_entry().id();
++        let icon = db
++            .entry_mut(source)
++            .unwrap()
++            .set_icon_custom_new(vec![1, 2, 3])
++            .id();
++        db.entries.get_mut(&source).unwrap().custom_icon_fallback = Some(23);
++        let binary = db
++            .entry_mut(source)
++            .unwrap()
++            .add_attachment("shared", Value::protected(vec![1, 0, 255]))
++            .id();
++        db.entry_mut(source)
++            .unwrap()
++            .set_protected("secret", "synthetic-only");
++        let snapshot = db.entries[&source].clone();
++        db.entries
++            .get_mut(&source)
++            .unwrap()
++            .history
++            .get_or_insert_default()
++            .append_entry(snapshot);
++        let target = EntryId::new();
++        assert!(db.copy_current_entry_with_id(source, root, target));
++        assert!(db.entries[&target].icon == Some(Icon::Custom(icon)));
++        assert!(db.entries[&target].custom_icon_fallback == Some(23));
++        assert!(db.entries[&target].history.is_none());
++        assert!(db.current_entry_payload_digest(source) == db.current_entry_payload_digest(target));
++        assert!(db.attachments[&binary].entries.contains(&(target, None)));
++        // A removed copy may own audit-history-only resources; drop only its
++        // newly orphaned payload, keeping shared source and unknown pool data.
++        let unique = db
++            .entry_mut(target)
++            .unwrap()
++            .add_attachment("unique", Value::unprotected(vec![42]))
++            .id();
++        let audit = db.entries[&target].clone();
++        db.entries
++            .get_mut(&target)
++            .unwrap()
++            .history
++            .get_or_insert_default()
++            .append_entry(audit);
++        db.entries
++            .get_mut(&target)
++            .unwrap()
++            .attachments
++            .remove("unique");
++        let unknown = db
++            .entry_mut(source)
++            .unwrap()
++            .add_attachment("unknown", Value::unprotected(vec![77]))
++            .id();
++        db.entries
++            .get_mut(&source)
++            .unwrap()
++            .attachments
++            .remove("unknown");
++        assert!(db.delete_entry_permanently(target));
++        assert!(db.attachments.contains_key(&binary));
++        assert!(!db.attachments.contains_key(&unique));
++        assert!(db.attachments.contains_key(&unknown));
++        assert!(
++            db.entries[&source]
++                .history
++                .as_ref()
++                .unwrap()
++                .get_entries()
++                .len()
++                == 1
++        );
++        assert!(db.current_entry_payload_digest(source).is_some());
++    }
++    #[test]
++    fn keeplune_exact_placements_preflight_slots_cycles_and_leave_failure_unchanged() {
++        let mut db = Database::new();
++        let root = db.root;
++        let left = db.root_mut().add_group().id();
++        let right = db.root_mut().add_group().id();
++        let child = db.group_mut(left).unwrap().add_group().id();
++        let one = db.group_mut(left).unwrap().add_entry().id();
++        let two = db.group_mut(left).unwrap().add_entry().id();
++        let three = db.group_mut(left).unwrap().add_entry().id();
++        let before = db.clone();
++        assert!(!db.place_entries_exact(&[(one, right, 1)], &[]));
++        assert!(db == before);
++        assert!(!db.place_groups_exact(&[(left, child, 0)], None, &[]));
++        assert!(db == before);
++        assert!(!db.place_entries_exact(&[(one, right, 0), (three, right, 0)], &[]));
++        assert!(db == before);
++        assert!(db.place_entries_exact(&[(one, right, 0), (three, right, 1)], &[]));
++        assert!(db.place_entries_exact(&[(three, left, 2), (one, left, 0)], &[]));
++        assert!(db.groups[&left].entry_ids().collect::<Vec<_>>() == [one, two, three]);
++        assert!(db.entries[&one].previous_parent_group == Some(right));
++        let copy = EntryId::new();
++        assert!(db.copy_current_entry_with_id(one, left, copy));
++        assert!(db.place_entries_exact(&[(copy, left, 1)], &[copy]));
++        assert!(db.entries[&copy].previous_parent_group.is_none());
++        assert!(db.groups[&root].group_ids().collect::<Vec<_>>() == [left, right]);
++    }
++    #[test]
++    fn keeplune_payload_witness_excludes_audit_history_but_checks_protection_expiry_and_binary_bytes()
++     {
++        let mut db = Database::new();
++        let id = db.root_mut().add_entry().id();
++        db.entry_mut(id)
++            .unwrap()
++            .set_protected("secret", "synthetic-only");
++        let initial = db.current_entry_payload_digest(id).unwrap();
++        let snapshot = db.entries[&id].clone();
++        let entry = db.entries.get_mut(&id).unwrap();
++        entry.history.get_or_insert_default().append_entry(snapshot);
++        entry.times.last_modification = Some(Times::epoch());
++        entry.times.location_changed = Some(Times::epoch());
++        assert!(db.current_entry_payload_digest(id) == Some(initial));
++        db.entries.get_mut(&id).unwrap().times.expires = Some(true);
++        assert!(db.current_entry_payload_digest(id) != Some(initial));
++        db.entries.get_mut(&id).unwrap().times.expires = Some(false);
++        db.entry_mut(id)
++            .unwrap()
++            .set_unprotected("secret", "synthetic-only");
++        assert!(db.current_entry_payload_digest(id) != Some(initial));
++        db.entry_mut(id)
++            .unwrap()
++            .set_protected("secret", "synthetic-only");
++        assert!(db.current_entry_payload_digest(id) == Some(initial));
++        db.entry_mut(id)
++            .unwrap()
++            .add_attachment("new", Value::unprotected(vec![2]));
++        assert!(db.current_entry_payload_digest(id) != Some(initial));
++    }
++}
+--- a/src/format/hmac_block_stream.rs
++++ b/src/format/hmac_block_stream.rs
+@@ -2,6 +2,8 @@
+ use hex_literal::hex;
+ use hybrid_array::{typenum::U64, Array as GenericArray};
+ use thiserror::Error;
++#[cfg(feature = "save_kdbx4")]
++use std::convert::TryFrom;
+ 
+ pub const HMAC_KEY_END: [u8; 1] = hex!("01");
+ 
+@@ -101,6 +103,119 @@
+     out.extend_from_slice(&size_bytes);
+ 
+     out
++}
++
++/// Emit the same single data block and authenticated terminator as the legacy
++/// writer, borrowing ciphertext instead of constructing a complete framed Vec.
++#[cfg(feature = "save_kdbx4")]
++pub(crate) fn write_hmac_block_stream_to(
++    data: &[u8],
++    key: &GenericArray<u8, U64>,
++    writer: &mut dyn std::io::Write,
++) -> std::io::Result<()> {
++    fn emit(
++        block: &[u8],
++        index: u64,
++        key: &GenericArray<u8, U64>,
++        writer: &mut dyn std::io::Write,
++    ) -> std::io::Result<()> {
++        let size = u32::try_from(block.len())
++            .map_err(|_| std::io::Error::from(std::io::ErrorKind::FileTooLarge))?
++            .to_le_bytes();
++        let index_bytes = index.to_le_bytes();
++        let block_key = get_hmac_block_key(index, key);
++        #[allow(clippy::expect_used)] // Same fixed-size HMAC key as legacy writer.
++        let hmac = crate::crypt::calculate_hmac(&[&index_bytes, &size, block], &block_key)
++            .expect("Block stream key always correctly sized");
++        writer.write_all(&hmac)?;
++        writer.write_all(&size)?;
++        // Chunking only bounds writes; it does not change the on-disk block.
++        for chunk in block.chunks(64 * 1024) {
++            writer.write_all(chunk)?;
++        }
++        Ok(())
++    }
++    let terminal_index = if data.is_empty() {
++        0
++    } else {
++        emit(data, 0, key, writer)?;
++        1
++    };
++    emit(&[], terminal_index, key, writer)
++}
++
++#[cfg(all(test, feature = "save_kdbx4"))]
++mod keeplune_tests {
++    use super::*;
++    use std::io::{self, Write};
++
++    #[test]
++    fn keeplune_streamed_hmac_matches_legacy_bytes_and_reader_across_write_chunks() {
++        let key = GenericArray::from([7; 64]);
++        for length in [0, 1, 15, 16, 65535, 65536, 65537, 2 * 1024 * 1024 + 17] {
++            let data: Vec<u8> = (0..length).map(|index| (index % 251) as u8).collect();
++            let expected = write_hmac_block_stream(&data, &key);
++            let mut actual = Vec::new();
++            write_hmac_block_stream_to(&data, &key, &mut actual).unwrap();
++            assert_eq!(actual, expected);
++            assert_eq!(read_hmac_block_stream(&actual, &key).unwrap(), data);
++        }
++        struct Discard { total: usize, largest_write: usize }
++        impl Write for Discard {
++            fn write(&mut self, input: &[u8]) -> io::Result<usize> {
++                self.total += input.len();
++                self.largest_write = self.largest_write.max(input.len());
++                Ok(input.len())
++            }
++            fn flush(&mut self) -> io::Result<()> { Ok(()) }
++        }
++        let data = vec![7; 4 * 1024 * 1024];
++        let mut sink = Discard { total: 0, largest_write: 0 };
++        write_hmac_block_stream_to(&data, &key, &mut sink).unwrap();
++        assert_eq!(sink.total, data.len() + 72);
++        assert_eq!(sink.largest_write, 64 * 1024);
++    }
++
++    #[test]
++    fn keeplune_streamed_hmac_handles_short_interrupted_zero_and_failed_writes() {
++        struct Sink {
++            bytes: Vec<u8>,
++            fail_at: usize,
++            interrupted: bool,
++            zero: bool,
++        }
++        impl Write for Sink {
++            fn write(&mut self, input: &[u8]) -> io::Result<usize> {
++                if self.interrupted {
++                    self.interrupted = false;
++                    return Err(io::ErrorKind::Interrupted.into());
++                }
++                if self.zero { return Ok(0); }
++                if self.bytes.len() == self.fail_at {
++                    return Err(io::ErrorKind::PermissionDenied.into());
++                }
++                let count = input.len().min(7).min(self.fail_at - self.bytes.len());
++                self.bytes.extend_from_slice(&input[..count]);
++                Ok(count)
++            }
++            fn flush(&mut self) -> io::Result<()> { Ok(()) }
++        }
++        let key = GenericArray::from([7; 64]);
++        let data = vec![19; 65537];
++        let expected = write_hmac_block_stream(&data, &key);
++        // Both data/terminal tags and lengths, plus a payload chunk boundary.
++        for fail_at in [0, 1, 31, 32, 35, 36, 37, 65571, 65572, 65573, 65574, 65604, 65608] {
++            let mut sink = Sink { bytes: Vec::new(), fail_at, interrupted: true, zero: false };
++            let error = write_hmac_block_stream_to(&data, &key, &mut sink).unwrap_err();
++            assert_eq!(error.kind(), io::ErrorKind::PermissionDenied);
++            assert_eq!(sink.bytes, expected[..fail_at]);
++        }
++        let mut sink = Sink { bytes: Vec::new(), fail_at: usize::MAX, interrupted: true, zero: false };
++        write_hmac_block_stream_to(&data, &key, &mut sink).unwrap();
++        assert_eq!(sink.bytes, expected);
++        sink.zero = true;
++        assert_eq!(write_hmac_block_stream_to(&data, &key, &mut sink).unwrap_err().kind(), io::ErrorKind::WriteZero);
++    }
+ }
+ 
+ pub(crate) fn get_hmac_block_key(block_index: u64, key: &GenericArray<u8, U64>) -> GenericArray<u8, U64> {
+--- a/src/format/kdbx4/dump.rs
++++ b/src/format/kdbx4/dump.rs
+@@ -28,6 +28,15 @@
+     db_key: &DatabaseKey,
+     writer: &mut dyn Write,
+ ) -> Result<(), DatabaseSaveError> {
++    dump_kdbx4_limited(db, db_key, writer, None)
++}
++
++pub(crate) fn dump_kdbx4_limited(
++    db: &Database,
++    db_key: &DatabaseKey,
++    writer: &mut dyn Write,
++    limits: Option<crate::db::Kdbx4SaveLimits>,
++) -> Result<(), DatabaseSaveError> {
+     if !matches!(db.config.version, DatabaseVersion::KDB4(1)) {
+         return Err(DatabaseSaveError::UnsupportedVersion);
+     }
+@@ -93,32 +102,52 @@
+         .get_cipher(&inner_random_stream_key)?;
+ 
+     // convert database to XML and header attachments
+-    let (xml, attachments) = crate::format::xml_db::to_xml(db, &mut *inner_cipher)?;
++    let mut owned_attachments = Vec::new();
++    let (xml, attachments) = match limits {
++        Some(limits) => crate::format::xml_db::to_xml_borrowed_limited(db, &mut *inner_cipher, limits.xml_bytes)?,
++        None => {
++            let (xml, attachments) = crate::format::xml_db::to_xml(db, &mut *inner_cipher)?;
++            owned_attachments = attachments;
++            (xml, owned_attachments.iter().collect())
++        }
++    };
+ 
+     // dump inner header into buffer
+-    let mut payload = Vec::new();
++    let mut payload = crate::compression::LimitedBuffer::new(
++        limits.map_or(usize::MAX, |limits| limits.payload_bytes),
++    );
+     KDBX4InnerHeader {
+         inner_random_stream: db.config.inner_cipher_config.clone(),
+         inner_random_stream_key,
+     }
+     .dump(&attachments, &mut payload)?;
+ 
+-    payload.extend(xml);
+-
+-    let payload_compressed = db
+-        .config
+-        .compression_config
+-        .get_compression()
+-        .compress(&payload)?;
++    payload.write_all(&xml)?;
++    drop(xml);
++    drop(attachments);
++    drop(owned_attachments);
++    let payload = payload.into_vec();
++
++    let compression = db.config.compression_config.get_compression();
++    let payload_compressed = match limits {
++        Some(limits) => compression.compress_limited(&payload, limits.compressed_bytes)?,
++        None => compression.compress(&payload)?,
++    };
++    drop(payload);
+ 
+     let payload_encrypted = db
+         .config
+         .outer_cipher_config
+         .get_cipher(&master_key, &outer_iv)?
+         .encrypt(&payload_compressed)?;
+-
+-    let payload_hmac = hmac_block_stream::write_hmac_block_stream(&payload_encrypted, &hmac_key);
+-    writer.write_all(&payload_hmac)?;
++    drop(payload_compressed);
++
++    if limits.is_some() {
++        hmac_block_stream::write_hmac_block_stream_to(&payload_encrypted, &hmac_key, writer)?;
++    } else {
++        let payload_hmac = hmac_block_stream::write_hmac_block_stream(&payload_encrypted, &hmac_key);
++        writer.write_all(&payload_hmac)?;
++    }
+ 
+     Ok(())
+ }
+@@ -162,7 +191,7 @@
+ impl KDBX4InnerHeader {
+     fn dump(
+         &self,
+-        header_attachments: &[Value<Vec<u8>>],
++        header_attachments: &[&Value<Vec<u8>>],
+         writer: &mut dyn Write,
+     ) -> Result<(), DatabaseSaveError> {
+         writer.write_all(&[INNER_HEADER_RANDOM_STREAM_ID])?;
+--- a/src/format/kdbx4/mod.rs
++++ b/src/format/kdbx4/mod.rs
+@@ -8,8 +8,8 @@
+ };
+ 
+ #[cfg(feature = "save_kdbx4")]
+-pub(crate) use crate::format::kdbx4::dump::dump_kdbx4;
+-pub(crate) use crate::format::kdbx4::parse::{decrypt_kdbx4, parse_kdbx4};
++pub(crate) use crate::format::kdbx4::dump::{dump_kdbx4, dump_kdbx4_limited};
++pub(crate) use crate::format::kdbx4::parse::{decrypt_kdbx4, parse_kdbx4, parse_kdbx4_limited};
+ 
+ pub use crate::format::kdbx4::parse::{Kdbx4InnerHeaderError, Kdbx4OpenError, Kdbx4OuterHeaderError};
+ 
+--- a/src/format/kdbx4/parse.rs
++++ b/src/format/kdbx4/parse.rs
+@@ -24,6 +24,27 @@
+ };
+ 
+ use super::KDBX4InnerHeader;
++use crate::db::Kdbx4ReadLimits;
++
++pub(crate) fn parse_kdbx4_limited(
++    data: &[u8],
++    db_key: &DatabaseKey,
++    limits: &Kdbx4ReadLimits<'_>,
++) -> Result<Database, DatabaseOpenError> {
++    let (config, attachments, mut decryptor, xml) = decrypt_kdbx4_impl(data, db_key, Some(limits))?;
++    let mut db = crate::format::xml_db::parse_xml_limited(
++        &xml, &attachments, &mut *decryptor, Some(limits.binary_bytes),
++    ).map_err(|error| {
++        use crate::format::xml_db::{ParseXmlError, entry::UnprotectError};
++        if matches!(&error, ParseXmlError::Unprotect(UnprotectError::Io(io)) if io.kind() == std::io::ErrorKind::FileTooLarge) {
++            DatabaseOpenError::ResourceLimit
++        } else {
++            DatabaseOpenError::Format(DatabaseFormatError::Kdbx4(Kdbx4OpenError::Xml(error)))
++        }
++    })?;
++    db.config = config;
++    Ok(db)
++}
+ 
+ /// Open, decrypt and parse a KeePass database from a source and key elements
+ pub(crate) fn parse_kdbx4(data: &[u8], db_key: &DatabaseKey) -> Result<Database, DatabaseOpenError> {
+@@ -42,6 +63,15 @@
+ pub(crate) fn decrypt_kdbx4(
+     data: &[u8],
+     db_key: &DatabaseKey,
++) -> Result<(DatabaseConfig, Vec<Value<Vec<u8>>>, Box<dyn Cipher>, Vec<u8>), DatabaseOpenError> {
++    decrypt_kdbx4_impl(data, db_key, None)
++}
++
++#[allow(clippy::type_complexity)]
++fn decrypt_kdbx4_impl(
++    data: &[u8],
++    db_key: &DatabaseKey,
++    limits: Option<&Kdbx4ReadLimits<'_>>,
+ ) -> Result<(DatabaseConfig, Vec<Value<Vec<u8>>>, Box<dyn Cipher>, Vec<u8>), DatabaseOpenError> {
+     let version = DatabaseVersion::parse(data)?;
+ 
+@@ -115,11 +145,22 @@
+         .outer_cipher_config
+         .get_cipher(&master_key, &outer_header.outer_iv)?
+         .decrypt(&payload_encrypted)?;
+-
+-    let payload = outer_header
+-        .compression_config
+-        .get_compression()
+-        .decompress(&payload_compressed)?;
++    drop(payload_encrypted);
++
++    let compression = outer_header.compression_config.get_compression();
++    let payload = if let Some(limits) = limits {
++        let payload = compression.decompress_limited(&payload_compressed, limits.payload_bytes)
++            .map_err(|error| if error.kind() == std::io::ErrorKind::FileTooLarge {
++                DatabaseOpenError::ResourceLimit
++            } else { DatabaseOpenError::Io(error) })?;
++        payload
++    } else {
++        compression.decompress(&payload_compressed)?
++    };
++    drop(payload_compressed);
++    if let Some(limits) = limits {
++        (limits.validate_payload)(&payload)?;
++    }
+ 
+     // KDBX4 has inner header, too - parse it
+     let (header_attachments, inner_header, body_start) = parse_inner_header(&payload)
+--- /dev/null
 +++ b/src/format/xml_db/allocation_charge.rs
 @@ -0,0 +1,160 @@
 +//! Prospective charges for the pinned save DTO conversion. Counts capacities
@@ -2399,20 +2677,639 @@
 +        assert!(after > before && after - before < 4096);
 +    }
 +}
---- a/src/db/types/entry.rs
-+++ b/src/db/types/entry.rs
-@@ -99,0 +100,2 @@
-+    /// Number of attachment references in this exact current/history snapshot.
-+    pub fn historical_attachment_count(&self) -> u64 { self.attachments.len() as u64 }
-@@ -193 +195,7 @@
--impl EntryRef<'_> {
-+impl<'a> EntryRef<'a> {
-+    /// Borrow attachment bytes from the owning database, without a buffer copy.
-+    pub fn attachment_data_by_name(&self, name: &str) -> Option<&'a Value<Vec<u8>>> {
-+        let id = self.attachments.get(name)?;
-+        self.database.attachments.get(id).map(|attachment| &attachment.data)
+--- a/src/format/xml_db/entry.rs
++++ b/src/format/xml_db/entry.rs
+@@ -86,10 +86,12 @@
+         custom_icons: &HashMap<crate::db::CustomIconId, crate::db::CustomIcon>,
+         inner_decryptor: &mut dyn Cipher,
+     ) -> Result<(), UnprotectError> {
++        target.custom_icon_fallback = None;
+         target.icon = if let Some(ci) = self.custom_icon_uuid.and_then(|ci| {
+             let icon_id = crate::db::CustomIconId::from_uuid(ci.0);
+             custom_icons.contains_key(&icon_id).then_some(icon_id)
+         }) {
++            target.custom_icon_fallback = self.icon_id;
+             Some(crate::db::Icon::Custom(ci))
+         } else {
+             self.icon_id.map(crate::db::Icon::BuiltIn)
+@@ -160,7 +162,7 @@
+         inner_encryptor: &mut dyn Cipher,
+     ) -> Result<Self, CryptographyError> {
+         let (icon_id, custom_icon_uuid) = match db.icon {
+-            Some(crate::db::Icon::Custom(cid)) => (None, Some(UUID(cid.uuid()))),
++            Some(crate::db::Icon::Custom(cid)) => (db.custom_icon_fallback, Some(UUID(cid.uuid()))),
+             Some(crate::db::Icon::BuiltIn(i)) => (Some(i), None),
+             _ => (None, None),
+         };
+--- a/src/format/xml_db/group.rs
++++ b/src/format/xml_db/group.rs
+@@ -89,10 +89,12 @@
+         target.notes = self.notes;
+         target.tags = self.tags.as_deref().map(split_tags).unwrap_or_default();
+ 
++        target.custom_icon_fallback = None;
+         target.icon = if let Some(ci) = self.custom_icon_uuid.and_then(|ci| {
+             let icon_id = crate::db::CustomIconId::from_uuid(ci.0);
+             custom_icons.contains_key(&icon_id).then_some(icon_id)
+         }) {
++            target.custom_icon_fallback = self.icon_id;
+             Some(crate::db::Icon::Custom(ci))
+         } else {
+             self.icon_id.map(crate::db::Icon::BuiltIn)
+@@ -149,7 +151,7 @@
+         };
+ 
+         let (icon_id, custom_icon_uuid) = match source.icon {
+-            Some(crate::db::Icon::Custom(cid)) => (None, Some(UUID(cid.uuid()))),
++            Some(crate::db::Icon::Custom(cid)) => (source.custom_icon_fallback, Some(UUID(cid.uuid()))),
+             Some(crate::db::Icon::BuiltIn(i)) => (Some(i), None),
+             _ => (None, None),
+         };
+--- a/src/format/xml_db/meta.rs
++++ b/src/format/xml_db/meta.rs
+@@ -63,6 +63,9 @@
+ 
+     #[serde(default, with = "cs_opt_fromstr", skip_serializing_if = "Option::is_none")]
+     master_key_change_force: Option<isize>,
++
++    #[serde(default, with = "cs_opt_bool", skip_serializing_if = "Option::is_none")]
++    master_key_change_force_once: Option<bool>,
+ 
+     #[serde(default, skip_serializing_if = "Option::is_none")]
+     memory_protection: Option<MemoryProtection>,
+@@ -129,6 +132,7 @@
+             master_key_changed: val.master_key_changed.map(|t| t.time),
+             master_key_change_rec: val.master_key_change_rec,
+             master_key_change_force: val.master_key_change_force,
++            master_key_change_force_once: val.master_key_change_force_once,
+             memory_protection: val.memory_protection.map(|mp| mp.into()),
+             recyclebin_enabled: val.recycle_bin_enabled,
+             recyclebin_uuid: val.recycle_bin_uuid.map(|u| u.0),
+@@ -164,6 +168,7 @@
+             master_key_changed: db.master_key_changed.as_ref().map(|t| (*t).into()),
+             master_key_change_rec: db.master_key_change_rec,
+             master_key_change_force: db.master_key_change_force,
++            master_key_change_force_once: db.master_key_change_force_once,
+             memory_protection: db.memory_protection.as_ref().map(|mp| mp.clone().into()),
+             custom_icons: None, // Handled separately
+             recycle_bin_enabled: db.recyclebin_enabled,
+@@ -214,9 +219,10 @@
+ }
+ 
+ impl Binary {
+-    pub(crate) fn xml_to_db(
++    pub(crate) fn xml_to_db_limited(
+         self,
+         inner_decryptor: &mut dyn crate::crypt::ciphers::Cipher,
++        limit: Option<usize>,
+     ) -> Result<crate::db::Value<Vec<u8>>, UnprotectError> {
+         let mut data = base64_engine::STANDARD.decode(self.value)?;
+         let protected = self.protected.unwrap_or(false);
+@@ -227,7 +233,14 @@
+ 
+         // A self-closing element carries no gzip stream even when marked Compressed.
+         if self.compressed.unwrap_or(false) && !data.is_empty() {
+-            data = crate::compression::GZipCompression.decompress(&data)?;
++            data = if let Some(limit) = limit {
++                crate::compression::GZipCompression.decompress_limited(&data, limit)?
++            } else {
++                crate::compression::GZipCompression.decompress(&data)?
++            };
++        }
++        if limit.is_some_and(|limit| data.len() > limit) {
++            return Err(std::io::Error::from(std::io::ErrorKind::FileTooLarge).into());
+         }
+ 
+         let data = if protected {
+@@ -502,6 +515,22 @@
+     use uuid::Uuid;
+ 
+     use super::*;
++
++    #[test]
++    fn keeplune_preserves_master_key_change_force_once() {
++        for value in ["True", "False"] {
++            let xml = format!("<Meta><MasterKeyChangeForceOnce>{value}</MasterKeyChangeForceOnce></Meta>");
++            let parsed: Meta = quick_xml::de::from_str(&xml).unwrap();
++            let model: crate::db::Meta = parsed.into();
++            assert_eq!(model.master_key_change_force_once, Some(value == "True"));
++            let exported: Meta = model.into();
++            let encoded = quick_xml::se::to_string(&exported).unwrap();
++            assert!(encoded.contains(&format!("<MasterKeyChangeForceOnce>{value}</MasterKeyChangeForceOnce>")));
++        }
++        let parsed: Meta = quick_xml::de::from_str("<Meta/>").unwrap();
++        let model: crate::db::Meta = parsed.into();
++        assert_eq!(model.master_key_change_force_once, None);
++    }
+ 
+     #[test]
+     fn test_serialize_custom_data() {
+@@ -641,6 +670,7 @@
+             )),
+             master_key_change_rec: Some(-1),
+             master_key_change_force: Some(42),
++            master_key_change_force_once: Some(true),
+             memory_protection: Some(MemoryProtection {
+                 protect_title: Some(true),
+                 protect_username: Some(false),
+--- a/src/format/xml_db/mod.rs
++++ b/src/format/xml_db/mod.rs
+@@ -12,6 +12,8 @@
+ pub mod tags;
+ pub mod times;
+ pub mod timestamp;
++#[cfg(feature = "save_kdbx4")]
++mod allocation_charge;
+ 
+ use serde::{Deserialize, Serialize, Serializer};
+ 
+@@ -35,8 +37,35 @@
+     header_attachments: &[Value<Vec<u8>>],
+     inner_decryptor: &mut dyn Cipher,
+ ) -> Result<crate::db::Database, ParseXmlError> {
++    parse_xml_limited(data, header_attachments, inner_decryptor, None)
++}
++
++impl crate::db::Database {
++    /// Prospective pinned XML-deserialization/model-conversion capacity charge.
++    /// Callers must first validate XML/structural/binary bounds. Node allowances
++    /// cover DTO/model containers and growth; text covers decoding/copy overlap.
++    /// This is not allocator RSS, KDF or pre-decompression buffer accounting.
++    pub fn xml_read_allocation_charge(xml_bytes: usize, nodes: usize, binary_bytes: usize) -> Option<usize> {
++        use std::mem::size_of;
++        let node = size_of::<group::GroupOrEntry>()
++            .max(size_of::<crate::db::Entry>())
++            .max(size_of::<crate::db::Group>());
++        let per_node = node.checked_mul(4)?.checked_add(1024)?;
++        nodes.checked_mul(per_node)?
++            .checked_add(xml_bytes.checked_mul(8)?)?
++            .checked_add(binary_bytes.checked_mul(4)?)?
++            .checked_add(64 * 1024)
++    }
++}
++
++pub(crate) fn parse_xml_limited(
++    data: &[u8],
++    header_attachments: &[Value<Vec<u8>>],
++    inner_decryptor: &mut dyn Cipher,
++    binary_limit: Option<usize>,
++) -> Result<crate::db::Database, ParseXmlError> {
+     let kdbx: KeePassFile = quick_xml::de::from_reader(data)?;
+-    Ok(kdbx.xml_to_db(inner_decryptor, header_attachments)?)
++    Ok(kdbx.xml_to_db(inner_decryptor, header_attachments, binary_limit)?)
+ }
+ 
+ /// Errors that can occur during parsing of the inner XML database of a KDBX file
+@@ -58,6 +87,16 @@
+ pub fn to_xml(
+     db: &crate::db::Database,
+     inner_encryptor: &mut dyn Cipher,
++) -> Result<(Vec<u8>, Vec<crate::db::Value<Vec<u8>>>), DatabaseSaveError> {
++    to_xml_limited(db, inner_encryptor, None)
++}
++
++#[cfg(feature = "save_kdbx4")]
++#[allow(clippy::type_complexity)]
++pub(crate) fn to_xml_limited(
++    db: &crate::db::Database,
++    inner_encryptor: &mut dyn Cipher,
++    limit: Option<usize>,
+ ) -> Result<(Vec<u8>, Vec<crate::db::Value<Vec<u8>>>), DatabaseSaveError> {
+     // The file refers to attachments by their position in the inner header,
+     // so the IDs must run 0..n; removing an attachment leaves a gap.
+@@ -69,9 +108,9 @@
+         &renumbered
+     };
+     let kdbx = KeePassFile::db_to_xml(db, inner_encryptor)?;
+-    let xml = quick_xml::se::to_string_with_root("KeePassFile", &kdbx)?
+-        .as_bytes()
+-        .to_vec();
++    let xml = serialize_xml(&kdbx, limit)?;
++
++    drop(kdbx);
+ 
+     let mut attachments: Vec<(usize, Value<Vec<u8>>)> = db
+         .attachments
+@@ -84,6 +123,67 @@
+     let attachments = attachments.into_iter().map(|(_, data)| data).collect();
+ 
+     Ok((xml, attachments))
++}
++
++#[cfg(feature = "save_kdbx4")]
++fn serialize_xml(kdbx: &KeePassFile, limit: Option<usize>) -> Result<Vec<u8>, DatabaseSaveError> {
++    let xml = if let Some(limit) = limit {
++        let mut buffer = crate::compression::LimitedBuffer::new(limit);
++        let result = quick_xml::se::to_writer_with_root(&mut buffer, "KeePassFile", kdbx);
++        if buffer.limit_hit { return Err(DatabaseSaveError::ResourceLimit); }
++        result?;
++        buffer.into_vec()
++    } else {
++        quick_xml::se::to_string_with_root("KeePassFile", kdbx)?.as_bytes().to_vec()
++    };
++
++    Ok(xml)
++}
++
++/// Limited-save attachment bytes remain borrowed from the source database.
++/// Remap only the output DTO's references, never clone/renumber the model.
++#[cfg(feature = "save_kdbx4")]
++#[allow(clippy::type_complexity)]
++pub(crate) fn to_xml_borrowed_limited<'db>(
++    db: &'db crate::db::Database,
++    inner_encryptor: &mut dyn Cipher,
++    limit: usize,
++) -> Result<(Vec<u8>, Vec<&'db Value<Vec<u8>>>), DatabaseSaveError> {
++    let mut attachments: Vec<_> = db.attachments.iter()
++        .map(|(id, attachment)| (id.id(), &attachment.data))
++        .collect();
++    attachments.sort_by_key(|(id, _)| *id);
++    let mut kdbx = KeePassFile::db_to_xml(db, inner_encryptor)?;
++    fn remap_entry(
++        entry: &mut entry::Entry,
++        attachments: &[(usize, &Value<Vec<u8>>)],
++    ) -> Result<(), DatabaseSaveError> {
++        for field in &mut entry.binary_fields {
++            field.value.value_ref = attachments.binary_search_by_key(&field.value.value_ref, |(id, _)| *id)
++                .map_err(|_| std::io::Error::new(std::io::ErrorKind::InvalidData, "Invalid attachment reference"))?;
++        }
++        if let Some(history) = &mut entry.history {
++            for entry in &mut history.entries {
++                remap_entry(entry, attachments)?;
++            }
++        }
++        Ok(())
++    }
++    fn remap_group(
++        group: &mut Group,
++        attachments: &[(usize, &Value<Vec<u8>>)],
++    ) -> Result<(), DatabaseSaveError> {
++        for child in &mut group.children {
++            match child {
++                group::GroupOrEntry::Group(group) => remap_group(group, attachments)?,
++                group::GroupOrEntry::Entry(entry) => remap_entry(entry, attachments)?,
++            }
++        }
++        Ok(())
++    }
++    remap_group(&mut kdbx.root.group, &attachments)?;
++    let xml = serialize_xml(&kdbx, Some(limit))?;
++    Ok((xml, attachments.into_iter().map(|(_, data)| data).collect()))
+ }
+ 
+ #[derive(Debug, Serialize, Deserialize)]
+@@ -99,6 +199,7 @@
+         mut self,
+         inner_decryptor: &mut dyn Cipher,
+         header_attachments: &[Value<Vec<u8>>],
++        mut binary_limit: Option<usize>,
+     ) -> Result<crate::db::Database, UnprotectError> {
+         let mut db = crate::db::Database::new_with_root_id(GroupId::from_uuid(self.root.group.uuid.0));
+ 
+@@ -106,6 +207,10 @@
+ 
+         // convert header attachments (KDBX4-style) to database attachments
+         for (i, header_attachment) in header_attachments.iter().enumerate() {
++            if let Some(remaining) = &mut binary_limit {
++                *remaining = remaining.checked_sub(header_attachment.len())
++                    .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::FileTooLarge))?;
++            }
+             let attachment = crate::db::Attachment {
+                 id: crate::db::AttachmentId::new(i),
+                 entries: HashSet::new(),
+@@ -120,7 +225,11 @@
+                 // Entries point at the pool by the ID attribute (`<Value Ref="N"/>`),
+                 // so the attachment has to keep that ID.
+                 let id = crate::db::AttachmentId::new(binary.id);
+-                let data = binary.xml_to_db(inner_decryptor)?;
++                let data = binary.xml_to_db_limited(inner_decryptor, binary_limit)?;
++                if let Some(remaining) = &mut binary_limit {
++                    *remaining = remaining.checked_sub(data.len())
++                        .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::FileTooLarge))?;
++                }
+ 
+                 attachments.insert(
+                     id,
+@@ -319,8 +428,156 @@
+ 
+     use super::*;
+ 
++    #[cfg(feature = "save_kdbx4")]
++    #[test]
++    fn keeplune_legacy_xml_gzip_binaries_share_total_budget() {
++        use crate::compression::{Compression, GZipCompression};
++        let compressed = GZipCompression.compress(&vec![0; 1024]).unwrap();
++        let encoded = base64_engine::STANDARD.encode(compressed);
++        let source = format!(
++            "<KeePassFile><Meta><Binaries><Binary ID=\"0\" Compressed=\"True\">{encoded}</Binary><Binary ID=\"1\" Compressed=\"True\">{encoded}</Binary></Binaries></Meta><Root><Group><UUID>AAAAAAAAAAAAAAAAAAAAAA==</UUID><Name>Synthetic</Name></Group></Root></KeePassFile>"
++        );
++        for limit in [0, 1023, 2047] {
++            let mut cipher = crate::config::InnerCipherConfig::Plain.get_cipher(&[]).unwrap();
++            assert!(matches!(parse_xml_limited(source.as_bytes(), &[], &mut *cipher, Some(limit)),
++                Err(ParseXmlError::Unprotect(UnprotectError::Io(error))) if error.kind() == std::io::ErrorKind::FileTooLarge));
++        }
++        let mut cipher = crate::config::InnerCipherConfig::Plain.get_cipher(&[]).unwrap();
++        assert!(parse_xml_limited(source.as_bytes(), &[], &mut *cipher, Some(2048)).is_ok());
 +    }
 +
-@@ -227 +235 @@
--    pub fn historical(&self, index: usize) -> Option<EntryRef<'_>> {
-+    pub fn historical(&self, index: usize) -> Option<EntryRef<'a>> {
+     #[derive(Serialize, Deserialize)]
+     struct Test<T>(T);
++
++    #[test]
++    fn keeplune_parse_charge_checks_layout_growth_and_overflow() {
++        use crate::db::Database;
++        let base = Database::xml_read_allocation_charge(0, 0, 0).unwrap();
++        assert_eq!(Database::xml_read_allocation_charge(4096, 0, 0).unwrap() - base, 4096 * 8);
++        assert_eq!(Database::xml_read_allocation_charge(0, 0, 4096).unwrap() - base, 4096 * 4);
++        assert!(Database::xml_read_allocation_charge(0, 1, 0).unwrap() > base + std::mem::size_of::<crate::db::Entry>());
++        for (xml, nodes, binaries) in [(usize::MAX, 0, 0), (0, usize::MAX, 0), (0, 0, usize::MAX)] {
++            assert!(Database::xml_read_allocation_charge(xml, nodes, binaries).is_none());
++        }
++    }
++
++    #[cfg(feature = "save_kdbx4")]
++    #[test]
++    fn keeplune_borrowed_sparse_attachments_preserve_current_history_and_source() {
++        use crate::db::{Database, DatabaseSaveError, Kdbx4SaveLimits, AttachmentId};
++        let mut db = Database::new();
++        db.config.kdf_config = crate::config::KdfConfig::Aes { rounds: 10 };
++        let id = {
++            let mut root = db.root_mut();
++            let mut entry = root.add_entry();
++            entry.set_protected("Title", "synthetic");
++            entry.add_attachment("discard", Value::unprotected(vec![0]));
++            entry.add_attachment("history-only", Value::protected(vec![1; 4096]));
++            entry.add_attachment("current", Value::unprotected(vec![2; 8192]));
++            entry.add_attachment("shared", Value::protected(vec![3; 1024]));
++            let mut previous = (*entry).clone();
++            previous.attachments.remove("discard");
++            previous.attachments.remove("current");
++            entry.attachments.remove("discard");
++            entry.attachments.remove("history-only");
++            entry.history.get_or_insert_default().append_entry(previous);
++            entry.id()
++        };
++        assert_eq!(db.remove_unused_attachments(), 1);
++        assert!(!db.has_dense_attachment_ids());
++        let before_charge = db.heap_allocation_charge().unwrap();
++        let inner_key = vec![7; db.config.inner_cipher_config.get_key_size()];
++        let cipher = || db.config.inner_cipher_config.get_cipher(&inner_key).unwrap();
++        let legacy = to_xml_limited(&db, &mut *cipher(), Some(1 << 20)).unwrap();
++        let (xml, attachments) = to_xml_borrowed_limited(&db, &mut *cipher(), 1 << 20).unwrap();
++        assert!(xml == legacy.0);
++        assert_eq!(attachments.len(), 3);
++        for (index, data) in attachments.iter().enumerate() {
++            let original = &db.attachments[&AttachmentId::new(index + 1)].data;
++            assert!(std::ptr::eq(*data, original));
++            assert!(data.get() == legacy.1[index].get());
++            assert_eq!(data.is_protected(), legacy.1[index].is_protected());
++        }
++        assert_eq!(db.heap_allocation_charge().unwrap(), before_charge);
++        assert_eq!(db.entry(id).unwrap().attachments["current"].id(), 2);
++        assert_eq!(db.entry(id).unwrap().historical(0).unwrap().attachments["history-only"].id(), 1);
++        assert!(matches!(to_xml_borrowed_limited(&db, &mut *cipher(), 1), Err(DatabaseSaveError::ResourceLimit)));
++        drop(attachments);
++        let mut output = Vec::new();
++        db.save_kdbx4_limited(&mut output, crate::DatabaseKey::new().with_password("synthetic-only"),
++            Kdbx4SaveLimits { conversion_bytes: 1 << 20, xml_bytes: 1 << 20, payload_bytes: 1 << 20, compressed_bytes: 1 << 20 }).unwrap();
++        let reopened = Database::parse(&output, crate::DatabaseKey::new().with_password("synthetic-only")).unwrap();
++        let current = reopened.entry(id).unwrap();
++        assert!(current.attachment_by_name("current").unwrap().data.get() == &vec![2; 8192]);
++        let history = current.historical(0).unwrap();
++        assert!(history.attachment_by_name("history-only").unwrap().data.get() == &vec![1; 4096]);
++        assert_eq!(reopened.num_attachments(), 3);
++        assert_eq!(current.attachments["shared"], history.attachments["shared"]);
++        db.entry_mut(id).unwrap().attachments.insert("dangling".to_string(), AttachmentId::new(99));
++        let mut cipher = db.config.inner_cipher_config.get_cipher(&inner_key).unwrap();
++        assert!(matches!(to_xml_borrowed_limited(&db, &mut *cipher, 1 << 20),
++            Err(DatabaseSaveError::Io(error)) if error.kind() == std::io::ErrorKind::InvalidData));
++    }
++
++    #[cfg(feature = "save_kdbx4")]
++    #[test]
++    fn custom_icon_fallback_roundtrips_group_entry_and_history_without_inventing_defaults() {
++        use crate::db::Database;
++        for fallback in [None, Some(0), Some(23)] {
++            let mut db = Database::new();
++            let group_id = db.root_mut().add_group().id();
++            let custom_id = {
++                let mut group = db.group_mut(group_id).unwrap();
++                if let Some(i) = fallback { group.set_icon_builtin(i); }
++                group.set_icon_custom_new(vec![1, 2, 3]).id()
++            };
++            let entry_id = {
++                let mut group = db.group_mut(group_id).unwrap();
++                let mut entry = group.add_entry();
++                if let Some(i) = fallback { entry.set_icon_builtin(i); }
++                entry.set_icon_custom(custom_id).unwrap();
++                let previous = (*entry).clone();
++                entry.history.get_or_insert_default().append_entry(previous);
++                entry.id()
++            };
++            let cipher = || crate::config::InnerCipherConfig::Plain.get_cipher(&[]).unwrap();
++            let before = KeePassFile::db_to_xml(&db, &mut *cipher()).unwrap();
++            fn verify(group: &Group, fallback: Option<usize>) {
++                assert_eq!(group.icon_id, fallback);
++                assert!(group.custom_icon_uuid.is_some(), "custom group icon was lost");
++                let entry = group.children.iter().find_map(|child| match child {
++                    group::GroupOrEntry::Entry(entry) => Some(entry), _ => None }).unwrap();
++                assert_eq!(entry.icon_id, fallback);
++                assert!(entry.custom_icon_uuid.is_some(), "custom entry icon was lost");
++                let history = &entry.history.as_ref().unwrap().entries[0];
++                assert_eq!(history.icon_id, fallback);
++                assert!(history.custom_icon_uuid.is_some(), "custom history icon was lost");
++            }
++            let child = before.root.group.children.iter().find_map(|child| match child {
++                group::GroupOrEntry::Group(group) => Some(group), _ => None }).unwrap();
++            verify(child, fallback);
++            let xml = serialize_xml(&before, None).unwrap();
++            let parsed = parse_xml(&xml, &[], &mut *cipher()).unwrap();
++            assert_eq!(parsed.group(group_id).unwrap().custom_icon_fallback, fallback);
++            assert_eq!(parsed.entry(entry_id).unwrap().custom_icon_fallback, fallback);
++            let after = KeePassFile::db_to_xml(&parsed, &mut *cipher()).unwrap();
++            let child = after.root.group.children.iter().find_map(|child| match child {
++                group::GroupOrEntry::Group(group) => Some(group), _ => None }).unwrap();
++            verify(child, fallback);
++            // Explicit built-ins remain built-ins; removing custom icons does
++            // not leave hidden stale fallback values for future icon changes.
++            let mut parsed = parsed;
++            parsed.group_mut(group_id).unwrap().set_icon_builtin(48);
++            parsed.entry_mut(entry_id).unwrap().set_icon_none();
++            assert_eq!(parsed.group(group_id).unwrap().custom_icon_fallback, None);
++            assert_eq!(parsed.entry(entry_id).unwrap().custom_icon_fallback, None);
++            let normalized = KeePassFile::db_to_xml(&parsed, &mut *cipher()).unwrap();
++            let child = normalized.root.group.children.iter().find_map(|child| match child {
++                group::GroupOrEntry::Group(group) => Some(group), _ => None }).unwrap();
++            assert_eq!(child.icon_id, Some(48));
++            assert!(child.custom_icon_uuid.is_none());
++        }
++    }
+ 
+     #[test]
+     fn test_deserialize_uuid() {
+--- a/src/key/mod.rs
++++ b/src/key/mod.rs
+@@ -129,9 +129,10 @@
+ }
+ 
+ /// A KeePass key, which might consist of a password and/or a keyfile
+-#[derive(Debug, Clone, Default, PartialEq, Zeroize, ZeroizeOnDrop)]
++#[derive(Clone, Default, PartialEq, Zeroize, ZeroizeOnDrop)]
+ pub struct DatabaseKey {
+     password: Option<String>,
++    password_digest: Option<[u8; 32]>,
+     keyfile: Option<Vec<u8>>,
+     #[cfg(feature = "challenge_response")]
+     challenge_response_key: Option<ChallengeResponseKey>,
+@@ -139,16 +140,40 @@
+     challenge_response_result: Option<KeyElement>,
+ }
+ 
++impl std::fmt::Debug for DatabaseKey {
++    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
++        f.write_str("DatabaseKey(REDACTED)")
++    }
++}
+ impl DatabaseKey {
++    /// Keeplune: accept exactly the standard SHA-256 password key element.
++    /// This is key-equivalent secret material, not a new KDF or encryption mode.
++    /// Callers may retain it only for an unlocked session and must zeroize it.
++    pub fn with_password_digest(mut self, digest: [u8; 32]) -> Self {
++        self.password.zeroize();
++        self.password = None;
++        self.password_digest.zeroize();
++        self.password_digest = Some(digest);
++        self
++    }
++
+     /// Modify the database key to include a password
+     pub fn with_password(mut self, password: &str) -> Self {
++        self.password_digest.zeroize();
++        self.password_digest = None;
++        self.password.zeroize();
+         self.password = Some(password.to_string());
+         self
+     }
+ 
+     /// Modify the database key to include a password, which is read from a prompt
+     #[cfg(feature = "utilities")]
+-    pub fn with_password_from_prompt(mut self, prompt_message: &str) -> Result<Self, std::io::Error> {
++    pub fn with_password_from_prompt(
++        mut self,
++        prompt_message: &str,
++    ) -> Result<Self, std::io::Error> {
++        self.password_digest.zeroize();
++        self.password_digest = None;
+         self.password = Some(rpassword::prompt_password(prompt_message)?);
+         Ok(self)
+     }
+@@ -156,10 +181,13 @@
+     /// Modify the database key to include a challenge-response key, where the secret is read from
+     /// a prompt
+     #[cfg(all(feature = "challenge_response", feature = "utilities"))]
+-    pub fn with_hmac_sha1_secret_from_prompt(mut self, prompt_message: &str) -> Result<Self, std::io::Error> {
+-        self.challenge_response_key = Some(ChallengeResponseKey::LocalChallenge(rpassword::prompt_password(
+-            prompt_message,
+-        )?));
++    pub fn with_hmac_sha1_secret_from_prompt(
++        mut self,
++        prompt_message: &str,
++    ) -> Result<Self, std::io::Error> {
++        self.challenge_response_key = Some(ChallengeResponseKey::LocalChallenge(
++            rpassword::prompt_password(prompt_message)?,
++        ));
+         Ok(self)
+     }
+ 
+@@ -172,6 +200,7 @@
+         let mut buf = Vec::new();
+         keyfile.read_to_end(&mut buf)?;
+ 
++        self.keyfile.zeroize();
+         self.keyfile = Some(buf);
+ 
+         Ok(self)
+@@ -179,7 +208,10 @@
+ 
+     /// Modify the database key to include a challenge-response key
+     #[cfg(feature = "challenge_response")]
+-    pub fn with_challenge_response_key(mut self, challenge_response_key: ChallengeResponseKey) -> Self {
++    pub fn with_challenge_response_key(
++        mut self,
++        challenge_response_key: ChallengeResponseKey,
++    ) -> Self {
+         self.challenge_response_key = Some(challenge_response_key);
+         self
+     }
+@@ -204,7 +236,9 @@
+     pub(crate) fn get_key_elements(&self) -> Result<KeyElements, DatabaseKeyError> {
+         let mut out = Vec::new();
+ 
+-        if let Some(p) = &self.password {
++        if let Some(digest) = &self.password_digest {
++            out.push(digest.to_vec());
++        } else if let Some(p) = &self.password {
+             out.push(calculate_sha256(&[p.as_bytes()]).to_vec());
+         }
+ 
+@@ -230,7 +264,7 @@
+ 
+     /// Returns true if the database key is not associated with any key component.
+     pub fn is_empty(&self) -> bool {
+-        if self.password.is_some() || self.keyfile.is_some() {
++        if self.password.is_some() || self.password_digest.is_some() || self.keyfile.is_some() {
+             return false;
+         }
+         #[cfg(feature = "challenge_response")]
+@@ -278,7 +312,9 @@
+ 
+     #[test]
+     fn test_key() -> Result<(), DatabaseKeyError> {
+-        let ke = DatabaseKey::new().with_password("asdf").get_key_elements()?;
++        let ke = DatabaseKey::new()
++            .with_password("asdf")
++            .get_key_elements()?;
+         assert_eq!(ke.len(), 1);
+ 
+         let ke = DatabaseKey::new()
+@@ -299,7 +335,8 @@
+ 
+         let ke = DatabaseKey::new()
+             .with_keyfile(
+-                &mut "<KeyFile><Key><Data>0!23456789ABCDEF0123456789ABCDEF</Data></Key></KeyFile>".as_bytes(),
++                &mut "<KeyFile><Key><Data>0!23456789ABCDEF0123456789ABCDEF</Data></Key></KeyFile>"
++                    .as_bytes(),
+             )?
+             .get_key_elements()?;
+         assert_eq!(ke.len(), 1);
+@@ -340,6 +377,7 @@
+ 
+         assert!(DatabaseKey {
+             password: None,
++            password_digest: None,
+             keyfile: None,
+             #[cfg(feature = "challenge_response")]
+             challenge_response_key: None,
+@@ -352,3 +390,22 @@
+         Ok(())
+     }
+ }
++
++#[cfg(test)]
++mod keeplune_session_key_tests {
++    use super::*;
++    #[test]
++    fn keeplune_password_digest_matches_key_elements_and_is_redacted() {
++        for password in ["", "synthetic-session", "合成🗝️"] {
++            let digest = calculate_sha256(&[password.as_bytes()]);
++            let plain = DatabaseKey::new().with_password(password);
++            let normalized = DatabaseKey::new().with_password_digest(digest.into());
++            assert!(plain.get_key_elements().unwrap() == normalized.get_key_elements().unwrap());
++            assert!(!normalized.is_empty());
++            assert!(normalized.password.is_none());
++            assert_eq!(format!("{normalized:?}"), "DatabaseKey(REDACTED)");
++            let changed = normalized.with_password("synthetic-replacement");
++            assert!(changed.password_digest.is_none());
++        }
++    }
++}
