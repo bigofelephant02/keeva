@@ -2981,23 +2981,20 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   ) async {
     final started = operation, pageRequest = searchRequest;
     final current = token;
-    if (current?['editable'] != true) return;
+    if (busy || editing || leaving || current?['editable'] != true) return;
     final submission = BatchMutation(operations);
     bool isCurrent() =>
-        mounted && started == operation && pageRequest == searchRequest;
+        mounted &&
+        started == operation &&
+        identical(token, current) &&
+        pageRequest == searchRequest;
     bool matchesSelection() => submission.matches(
       selecting: batchSelecting,
       selected: batchIDs,
       visible: entries.map((entry) => entry['id'] as String),
     );
     try {
-      await refreshEditingState();
-      if (!isCurrent() || !matchesSelection()) return;
-      if (dirty)
-        throw PlatformException(
-          code: 'unsaved_changes',
-          message: '请先保存或处理尚未写入的修改，再批量修改条目',
-        );
+      if (!await mayLeave() || !isCurrent() || !matchesSelection()) return;
       final accepted = await const BatchMutationCoordinator().run(
         isCurrent: isCurrent,
         matchesSelection: matchesSelection,
@@ -6251,22 +6248,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     final started = operation, current = token;
     final id = group?['id'] as String? ?? selected;
     if (id == null || (group != null && group['parent'] == null)) return;
-    await refreshEditingState();
-    if (!mounted || started != operation) return;
-    if (dirty) {
-      setState(
-        () => failure(
-          PlatformException(
-            code: 'unsaved_changes',
-            message: '请先保存或处理尚未写入的修改，再移动内容',
-          ),
-        ),
-      );
-      return;
-    }
+    final selectionStamp = selectionRequest;
+    bool valid() =>
+        mounted &&
+        started == operation &&
+        identical(token, current) &&
+        (group != null ||
+            (selected == id && selectionStamp == selectionRequest));
+    if (!await mayLeave() || !valid()) return;
     if (!authorized) {
       await authorize();
-      if (!mounted || started != operation || !authorized) return;
+      if (!valid() || !authorized) return;
     }
     editing = true;
     final coordinator = mutationCoordinator(current, started);
@@ -6498,16 +6490,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 selected: batchIDs,
                 visible: entries.map((entry) => entry['id'] as String),
               ));
+    if (!await mayLeave() || !valid() || !matchesSelection()) return;
     setState(() => editing = true);
     try {
-      await refreshEditingState();
-      if (!valid() || !matchesSelection()) return;
-      if (dirty) {
-        throw PlatformException(
-          code: 'unsaved_changes',
-          message: '请先保存已保留的修改，再执行此操作。',
-        );
-      }
       bool disabled = false;
       if (kind.startsWith('trash_')) {
         final settings = await readVaultSettings(session);

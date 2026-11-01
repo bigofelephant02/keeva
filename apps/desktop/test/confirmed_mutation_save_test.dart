@@ -62,18 +62,20 @@ void main() {
     expect(core.dirty, true);
     expect(find.text('已复制 2 个条目'), findsNothing);
   });
-  testWidgets('preexisting candidate is not silently saved by batch copy', (
-    tester,
-  ) async {
-    final core = SyntheticCore();
-    await selectBatch(tester, core);
-    core.dirty = true;
-    await tester.tap(find.byKey(const Key('batch-copy')));
-    await tester.pumpAndSettle();
-    expect(core.mutations, 0);
-    expect(core.saves, 0);
-    expect(find.textContaining('请先保存或处理'), findsWidgets);
-  });
+  testWidgets(
+    'batch copy automatically saves the previously submitted candidate',
+    (tester) async {
+      final core = SyntheticCore();
+      await selectBatch(tester, core);
+      core.dirty = true;
+      await tester.tap(find.byKey(const Key('batch-copy')));
+      await tester.pumpAndSettle();
+      expect(core.mutations, 1);
+      expect(core.saves, 2);
+      expect(core.dirty, isFalse);
+      expect(find.textContaining('请先保存或处理'), findsNothing);
+    },
+  );
   testWidgets(
     'move save failure freezes destination and retries without another move',
     (tester) async {

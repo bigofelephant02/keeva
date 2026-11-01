@@ -58,18 +58,17 @@ Future<void> finish(WidgetTester tester) async {
 
 void main() {
   testWidgets(
-    'pending model changes block another recycle operation before confirmation',
+    'recycle automatically saves submitted changes before confirmation',
     (tester) async {
       final core = SettingsCore();
       await prepare(tester, core);
       core.dirty = true;
       await tester.tap(find.byTooltip('移入回收站'));
       await tester.pumpAndSettle();
-      expect(find.text('请先保存已保留的修改，再执行此操作。'), findsOneWidget);
-      expect(find.byKey(const Key('confirm-recycle')), findsNothing);
-      expect(core.settingsReads, 0);
+      expect(find.byKey(const Key('confirm-recycle')), findsOneWidget);
+      expect(core.settingsReads, 3);
       expect(core.mutations, 0);
-      expect(core.saves, 0);
+      expect(core.saves, 1);
       await finish(tester);
     },
   );
