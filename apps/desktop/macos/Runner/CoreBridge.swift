@@ -808,6 +808,7 @@ class CoreBridge {
     private func saveAs(_ args: [String: Any], _ result: @escaping FlutterResult) {
         guard args["selection"] as? String == selectionID, savingAs == nil,
               let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
+              let revision = args["expectedRevision"] as? UInt64,
               attachmentSessionIsCurrent(handle, epoch), vaultURL != nil, pendingRecoveryCopy == nil else {
             result(FlutterError(code: "stale", message: "请先解锁密码库，或完成当前另存操作", details: nil)); return
         }
@@ -828,9 +829,6 @@ class CoreBridge {
                 self.completeSaveAs(request, location: location, result)
                 return DeferredResult.pending
             }) {
-                var revision: UInt64 = 0
-                let code = kl_session_revision(self.host, KlSessionToken(handle: handle, epoch: epoch), &revision)
-                guard code == KL_OK else { throw NativeCoreFailure(status: code) }
                 return try NativeSaveAsBinding.prepare(host: self.host, token: KlSessionToken(handle: handle, epoch: epoch), revision: revision,
                     access: writes, capability: grant, name: location.url.lastPathComponent)
             }

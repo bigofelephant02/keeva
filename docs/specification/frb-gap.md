@@ -82,3 +82,5 @@
 - 2026-11-01 A-05au：原文件打开/锁定后恢复状态迁query_recovery_state与ABI16/RecoveryReadScopePort1；Swift旧检查/投影和生产inspect helper删除，失败不KDF、只读降级也先刷新原文件。Native141/Application115/Foundation66/strictClippy、Flutter887/analyze、61真实四状态/损坏阻断/恢复保存/清理/冷开与2完整独立比较通过。未迁放弃票据、恢复列表、detached副本等仍开放，见typed-recovery-state-contract.md。
 
 - 2026-11-01 A-05av：手动备份typed prepare/confirm/run/cancel复用同一Coreplan，OutputScope1持未确认候选、确认后可精确同目标重授；ReadyToCreate等待用户明确重试。删除Swift旧manualBackup/状态分支和Flutter旧共用备份分支，平台仅选址/能力/opaque owner。Native148/Foundation66/strictClippy、Flutter905+最终19/analyze、62真实取消/正常与权限失败检查重试/冷开、原cipher/自动存储不变及4完整独立保真通过；普通另存、私有恢复副本及其它A-05仍开放。见typed-manual-backup-contract.md。
+
+- 2026-11-01 A-05aw：普通另存固定typed所见revision，删除Swift面板后重新采样；Rust普通Session Copy身份隔离与锁后精确释放已补，锁后进度查询合同保留。仅前置边界切片，不宣称saveAs/check/finish/openSavedCopy已typed；见save-as-request-boundary.md。

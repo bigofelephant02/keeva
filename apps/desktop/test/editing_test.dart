@@ -53,6 +53,7 @@ class SyntheticCore {
   int manualBackups = 0;
   bool manualBackupPending = false;
   int saveAsCalls = 0, saveAsChecks = 0, saveAsCancels = 0, savedCopyOpens = 0;
+  final List<int?> observedCopyRevisions = [];
   bool savedCopyHandoffFailed = false, failSavedCopyOpen = false;
   bool uncertainSaveAs = false, cancelSaveAsPanel = false;
   Completer<Object?>? saveAsCompletion;
@@ -212,10 +213,12 @@ class SyntheticCore {
       case 'checkSaveAs':
         expectSync(args['selection'], expectedSource);
         expectSync(args.containsKey('password'), isFalse);
+        observedCopyRevisions.add(args['expectedRevision'] as int?);
         if (call.method == 'saveAs') {
           saveAsCalls++;
           expectSync(args['handle'], 1);
           expectSync(args['epoch'], 1);
+          expectSync(args['expectedRevision'], historyRevision);
           if (saveAsCompletion != null) return saveAsCompletion!.future;
           if (cancelSaveAsPanel) return null;
           if (savedCopyHandoffFailed) {
@@ -2196,6 +2199,35 @@ void main() {
       expect(find.byKey(const Key('save')), findsNothing);
     },
   );
+  testWidgets('Save As checks keep the revision frozen before the picker', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..uncertainSaveAs = true;
+    await prepare(tester, core);
+    await stageGroup(tester, core);
+    final confirmedRevision = core.historyRevision;
+    await chooseSaveAs(tester);
+    expect(find.text('检查另存结果'), findsOneWidget);
+    core.historyRevision++;
+    await tester.tap(find.text('检查保存结果'));
+    await tester.pumpAndSettle();
+    expect(core.observedCopyRevisions, [confirmedRevision, confirmedRevision]);
+    expect(core.saveAsChecks, 1);
+  });
+
+  testWidgets('Save As state-read failure never opens the destination picker', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    await stageGroup(tester, core);
+    core.failEditingStateRead = true;
+    await chooseSaveAs(tester);
+    expect(core.saveAsCalls, 0);
+    expect(core.dirty, isTrue);
+    expect(find.textContaining('无法读取密码库状态'), findsWidgets);
+  });
+
   testWidgets(
     'canceling Save As selection keeps the original and its unsaved changes',
     (tester) async {

@@ -5054,6 +5054,25 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     var method = initialMethod;
     var savedCopyAvailable = false;
     try {
+      if (initialMethod == 'saveAs') {
+        final session = BridgeUnlockState.parse(arguments);
+        bool isCurrent() =>
+            mounted &&
+            started == operation &&
+            sourceSelection == arguments['selection'] &&
+            token?['handle'] == session?.handle &&
+            token?['epoch'] == session?.epoch;
+        if (session == null || !isCurrent())
+          throw PlatformException(code: 'core_4', message: '密码库状态已改变，请重新打开');
+        final state = await state_bridge.readSessionWriteState(
+          session,
+          isCurrent: isCurrent,
+        );
+        if (!isCurrent()) return;
+        // Freeze before the system picker. Checks and retries retain this exact
+        // revision; only Rust may accept the candidate or reject a later edit.
+        arguments = {...arguments, 'expectedRevision': state.revision.toInt()};
+      }
       while (mounted && started == operation) {
         String? message;
         try {

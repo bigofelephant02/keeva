@@ -737,6 +737,8 @@ uint32_t kl_save_as_set_destination(uint64_t host, uint64_t request, KlLocalScop
     const uint8_t *name, size_t name_len);
 uint32_t kl_save_as_create(uint64_t host, uint64_t request, KlLocalScope destination);
 uint32_t kl_save_as_reconcile(uint64_t host, uint64_t request, KlLocalScope destination);
+/* Progress remains observable after lock; this does not authorize candidate
+ * access or namespace publication. Invalid requests clear out. */
 uint32_t kl_save_as_state(uint64_t host, uint64_t request, uint32_t *out);
 uint32_t kl_save_as_scope_failed(uint64_t host, uint64_t request);
 /* After verified creation only: atomically close old editing session, then
@@ -744,6 +746,8 @@ uint32_t kl_save_as_scope_failed(uint64_t host, uint64_t request);
  * Retry same request/private recovery scope on uncertain accessor completion;
  * newer/different drafts are retained and refused. No output or credentials. */
 uint32_t kl_save_as_finish(uint64_t host, uint64_t request, KlLocalScope recovery);
+/* Closing an ordinary session-copy releases its exact native request even
+ * after lock revoked the Core plan. A different owner cannot close it. */
 uint32_t kl_save_as_close(uint64_t host, uint64_t request);
 /* Change credentials as a recoverable unsaved modification, exact revision.
  * flags1=password (including explicit empty),2=keyfile,3=both; zero refused.

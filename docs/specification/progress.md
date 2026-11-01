@@ -1,5 +1,12 @@
 ## 2026-11-01：安装已验收Release62
 
+## 2026-11-01：A-05aw 普通另存候选版本与锁后请求释放
+
+- Flutter在系统面板前读取typed Rust版本并绑定原selection/session/epoch/operation，检查和重试沿用同一版本；删除Swift面板后kl_session_revision采样。Rust普通Session Copy身份严格排除备份和恢复来源，注册后复核精确请求，锁后关闭仍释放Native请求；保留锁后只查进度、不能访问候选的合同。ABI16布局不变，header补生命周期说明。
+- Native149、Core开启local-write的身份矩阵1项、严格全特性Clippy和完整Foundation66（360.410s）通过；Flutter239定向/908全量/analyze、CoreBridge Swift语法检查通过。首次Core命令未启用local-write只匹配0项，已纠正且不计证据；审查发现的进度查询额外live门禁已删除并回归。证据见evidence/save-as-request-boundary-2026-11-01/，合同见save-as-request-boundary.md。
+- 仅前置边界与生命周期切片，普通saveAs/check/finish/openSavedCopy完整typed迁移及真实另存故障GUI仍未完成。没有构建或交付新.app，正式仍Release62；未读真实库，未触及应用数据或无关文档删除。固定30/37完成、7项未完成，A-05父项保持开放。
+
+
 - 来源3ad5cab逐项code hash、主二进制/App.framework、主ABI16与严格签名匹配；正式61确认未运行，Release62覆盖 `~/Applications/Keeplune.app` 并注册。最新归档按策略仅保当前与上一份，旧正式61及源构建包注销移Trash；隔离62已正常退出退休。
 - typed手动备份执行/检查/明确重试随本版交付。没有启动正式应用读取真实库，没有删库/密钥/容器。固定30/37完成、7项未完成；普通SaveAs及其余A-05/B/F/G完整关卡仍开放。
 

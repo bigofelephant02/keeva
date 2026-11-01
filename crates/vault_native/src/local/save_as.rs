@@ -133,6 +133,10 @@ unsafe fn prepare_session_copy(
         .map_err(Status::from)?;
         fence.check().map_err(|_| Status::StaleEpoch)?;
         let handle = register_request(owner, host, plan, Some(destination))?;
+        if !manual && let Err(error) = session_copy_check(owner, handle, token, revision) {
+            let _ = session_copy_cancel(owner, handle);
+            return Err(error);
+        }
         out.write(handle);
         Ok(())
     })
@@ -437,6 +441,9 @@ pub extern "C" fn kl_save_as_scope_failed(owner: u64, handle: u64) -> u32 {
 pub extern "C" fn kl_save_as_close(owner: u64, handle: u64) -> u32 {
     guard(|| {
         let c = get(owner, handle)?;
+        if c.plan.session_copy_identity().is_some() {
+            return session_copy_cancel(owner, handle);
+        }
         c.host.cancel_save_as(&c.plan).map_err(Status::from)?;
         SAVES_AS
             .lock()
@@ -444,6 +451,41 @@ pub extern "C" fn kl_save_as_close(owner: u64, handle: u64) -> u32 {
             .remove(&handle);
         Ok(())
     })
+}
+
+// Ordinary session-copy admission is deliberately distinct from every backup
+// and recovery plan. The existing plan remains the only lifecycle authority.
+pub(super) fn session_copy_check(
+    owner: u64,
+    request: u64,
+    token: SessionToken,
+    revision: u64,
+) -> Result<(), Status> {
+    let c = get(owner, request)?;
+    if c.plan.session_copy_identity() != Some((token, revision)) {
+        return Err(Status::StaleEpoch);
+    }
+    if !Arc::ptr_eq(&hosts().get(owner).map_err(Status::from)?, &c.host) {
+        return Err(Status::InvalidHandle);
+    }
+    c.host.save_as_candidate(&c.plan).map_err(Status::from)?;
+    Ok(())
+}
+pub(super) fn session_copy_cancel(owner: u64, request: u64) -> Result<(), Status> {
+    let c = {
+        let mut requests = SAVES_AS.lock().map_err(|_| Status::Internal)?;
+        let Some(c) = requests.get(&request) else {
+            return Ok(());
+        };
+        if c.owner != owner || c.plan.session_copy_identity().is_none() {
+            return Err(Status::InvalidHandle);
+        }
+        requests.remove(&request).ok_or(Status::Internal)?
+    };
+    // Exact removal precedes best-effort cancellation, so lock/shutdown cannot
+    // strand ciphertext quota or make cancellation touch a newer request.
+    let _ = c.host.cancel_save_as(&c.plan);
+    Ok(())
 }
 
 // Narrow typed manual-backup access: the existing SaveAsPlan remains the only
@@ -500,6 +542,102 @@ pub(super) fn manual_name_matches(owner: u64, request: u64, name: &str) -> Resul
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn session_copy_fixture() -> (u64, Arc<CoreHost>, SessionToken) {
+        let mut db = keepass::db::Database::new();
+        db.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
+        let mut bytes = Vec::new();
+        db.save(
+            &mut bytes,
+            keepass::DatabaseKey::new().with_password("fixture-only"),
+        )
+        .unwrap();
+        let owner = hosts().create().unwrap();
+        let host = hosts().get(owner).unwrap();
+        let source = host.source_create().unwrap();
+        let read = host.source_read_begin(source).unwrap();
+        host.source_read_publish(read, &bytes).unwrap();
+        let token = host
+            .unlock_source(
+                &vault_kdbx::EditableKdbxCodec,
+                source,
+                UnlockCredentials {
+                    password: Some("fixture-only"),
+                    keyfile: None,
+                },
+            )
+            .unwrap();
+        (owner, host, token)
+    }
+    #[test]
+    fn ordinary_session_copy_exact_identity_and_idempotent_late_cancel() {
+        let _gate = ABI_TEST_GATE.lock().unwrap_or_else(|e| e.into_inner());
+        let (owner, host, token) = session_copy_fixture();
+        let request = register_request(
+            owner,
+            host.clone(),
+            host.prepare_save_as(token, 0).unwrap(),
+            None,
+        )
+        .unwrap();
+        session_copy_check(owner, request, token, 0).unwrap();
+        assert!(session_copy_check(owner + 1, request, token, 0).is_err());
+        assert!(
+            session_copy_check(
+                owner,
+                request,
+                SessionToken {
+                    epoch: token.epoch + 1,
+                    ..token
+                },
+                0
+            )
+            .is_err()
+        );
+        assert!(
+            session_copy_check(
+                owner,
+                request,
+                SessionToken {
+                    handle: token.handle + 1,
+                    ..token
+                },
+                0
+            )
+            .is_err()
+        );
+        assert!(session_copy_check(owner, request, token, 1).is_err());
+        assert!(session_copy_cancel(owner + 1, request).is_err());
+        session_copy_check(owner, request, token, 0).unwrap();
+        let backup = register_request(
+            owner,
+            host.clone(),
+            host.prepare_manual_backup(token, 0).unwrap(),
+            None,
+        )
+        .unwrap();
+        assert!(session_copy_check(owner, backup, token, 0).is_err());
+        assert!(session_copy_cancel(owner, backup).is_err());
+        manual_check(owner, backup, token, 0).unwrap();
+        // Core lock invalidates the plan but does not remove the native request;
+        // exact cancellation must still release it and leave another plan alone.
+        host.lock_all().unwrap();
+        assert!(session_copy_check(owner, request, token, 0).is_err());
+        let mut phase = u32::MAX;
+        assert_eq!(unsafe { kl_save_as_state(owner, request, &mut phase) }, 0);
+        assert_eq!(phase, 0); // Progress only; the revoked candidate remains inaccessible.
+        assert!(
+            host.save_as_candidate(&get(owner, request).unwrap().plan)
+                .is_err()
+        );
+        assert_eq!(kl_save_as_close(owner, request), 0);
+        session_copy_cancel(owner, request).unwrap();
+        assert!(get(owner, request).is_err());
+        assert_ne!(unsafe { kl_save_as_state(owner, request, &mut phase) }, 0);
+        assert_eq!(phase, 0);
+        assert!(get(owner, backup).is_ok());
+        manual_cancel(owner, backup).unwrap();
+        crate::kl_host_destroy(owner);
+    }
     #[test]
     fn failed_requests_clear_outputs_and_cannot_use_foreign_or_closed_handles() {
         let _gate = ABI_TEST_GATE.lock().unwrap_or_else(|e| e.into_inner());

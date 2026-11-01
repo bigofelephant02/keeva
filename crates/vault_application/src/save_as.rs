@@ -443,6 +443,25 @@ mod tests {
         }
     }
     #[test]
+    fn ordinary_copy_identity_never_accepts_backup_or_recovery_origins() {
+        let host = CoreHost::default();
+        let token = host.unlock(&codec(), b"synthetic", "synthetic").unwrap();
+        let mut plan = host.prepare_save_as(token, 0).unwrap();
+        assert_eq!(plan.session_copy_identity(), Some((token, 0)));
+        plan.purpose = SaveAsPurpose::ManualBackup;
+        assert!(plan.session_copy_identity().is_none());
+        plan.purpose = SaveAsPurpose::Copy;
+        let proof = || CopiedRecovery {
+            source: save::RecoveryId::new([7; 32]).unwrap(),
+            candidate: save::EncryptedIdentity::of(b"synthetic"),
+            revision: 0,
+        };
+        plan.origin = SaveAsOrigin::Recovery(proof());
+        assert!(plan.session_copy_identity().is_none());
+        plan.origin = SaveAsOrigin::DetachedRecovery(proof());
+        assert!(plan.session_copy_identity().is_none());
+    }
+    #[test]
     fn cancel_only_revokes_this_request_and_keeps_the_source_session_open() {
         let host = CoreHost::default();
         let token = host.unlock(&codec(), b"synthetic", "synthetic").unwrap();
@@ -975,6 +994,17 @@ impl SaveAsPublication<'_> {
 }
 
 impl SaveAsPlan {
+    /// Exact ordinary session-copy identity, excluding both recovery origins
+    /// and manual backup. This reveals no candidate bytes or mutable state.
+    pub fn session_copy_identity(&self) -> Option<(SessionToken, u64)> {
+        match self.origin {
+            SaveAsOrigin::Session(token) if self.purpose == SaveAsPurpose::Copy => {
+                Some((token, self.revision))
+            }
+            _ => None,
+        }
+    }
+
     /// Opaque identity for exact manual-backup transport admission.
     pub fn manual_backup_identity(&self) -> Option<(SessionToken, u64)> {
         match self.origin {
