@@ -1,3 +1,8 @@
+## 2026-11-01：安装已验收Release65
+
+- 已验收e23f2d8覆盖用户Applications/Keeplune.app，主ABI18/RecoveryCopyScope1。源与正式主二进制、Flutter框架hash及严格签名一致；正式64和helper均确认未运行，旧正式/helper/源构建应用包注销并移Trash。归档保留65/64。未启动正式应用读取真实库，未删除库/密钥/数据容器。
+- Swift待迁3组11入口；V1仍30/37完成、7项未完成。
+
 ## 2026-11-01：A-05ba 恢复副本认证迁移完成
 
 - prepare/confirm/cancel改用typed Rust，密码不再通过Swift恢复副本业务入口。删除旧产品认证包装，历史C兼容仅内部harness。ABI18/RecoveryCopyScope1；scope仅借私有目录与Rust产生的原见证。
