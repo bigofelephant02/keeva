@@ -1,3 +1,10 @@
+## 2026-11-02：真实Rust/Swift平台接线、跨进程门与Release90
+
+- 新C vtable、source私有workspace与真实Swift provider接通，ABI27/FRB2；Swift只做FD/钥匙串/LAContext取消，Rust唯一登记/验证/配置与会话源。App在primary认证前接能力，不新增业务状态或工程按钮，仍未typed UI启用。
+- 真实Rust→Swift memory backend→真实KDBX联合链路通过，覆盖锁定重开、取消/不可用/framing错误、KDF期间C取消、wrong factor实际认证失败自动禁用及主密码fallback、取消后精确cleanup。新增真实双进程热缓存Disabled最终拒发，旧session/journal/OS债务保留；修复后只允许持磁盘exact-current锁进入最终门。provider弱引用host避免清理责任循环持有Core。
+- 最终Native247/4 ignored（3个child由父实际运行，1个joint由Foundation显式运行）、Core36、严格Clippy、Foundation **70阶段/347.463s**通过；修复前70/357.156s绿测与静态检查失败也保留，不能冒充最终安全证明。Release90编译+本地签名/Sandbox通过，未运行GUI或系统生物/真实Keychain；见quick-unlock-platform-integration.md及evidence/quick-unlock-platform-2026-11-02/。
+- Build90未启动或安装，输出app已注销并移Trash，zip保留；正式65不覆盖，库/密钥/容器未动。下一步typed状态/开启/关闭/取消及普通attempt复用，再接现设置和锁定页面；正确profile/硬件/GUI及冷协调仍待，固定 **30/37完成、7未完成**。
+
 ## 2026-11-02：配置后的Core快速认证与最终磁盘资格门
 
 Core真实source认证复用原快照/KDF预算/epoch/session发布；只接受durable Enabled+唯一Committed journal，冷开不依赖旧进程token。Quick来源不得再次登记、readonly不升writer；只有实际认证失败撤销配置，平台取消/资源/格式不误撤，撤销落盘失败quarantine而不假称OS删除。补provider-only KDF期间取消delivery门，以及磁盘exact-current文件锁门，修复热缓存跨进程禁用后仍可认证的问题。

@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-/* Foundation ABI v20. Not yet a stable public SDK. Earlier entrypoints remain available.
+/* Foundation ABI v27. Not yet a stable public SDK. Earlier entrypoints remain available.
  * Calls are synchronous: run crypto/queries on a background native queue.
  * Inputs are borrowed only for the call; caller owns/clears all input/output memory.
  * All pointers must be valid, aligned and nonoverlapping for their declared lengths.
@@ -996,6 +996,47 @@ uint32_t kl_copy_scope_failed(uint64_t host, uint64_t context);
  * also invalidate late results and namespace actions; close twice is invalid.
  */
 uint32_t kl_copy_close(uint64_t host, uint64_t context);
+
+/* Trusted platform-only protected store, callback version 1. Never pass through
+ * Dart/FRB DTOs. context is non-NULL and thread-safe; all callbacks are required.
+ * Register copies this table and takes one context retain; unregister/host destroy
+ * releases it after in-flight operations and owned cleanup no longer reference it.
+ * source must belong to host. Duplicate registration is refused, never replaced.
+ * operation_create returns a retained isolated cancellation capability. cancel may
+ * race synchronous add/read; operation_release waits until its Rust owner is gone.
+ * locator=64 and ownership=32 public bytes, payload=144 protected bytes exactly.
+ * read calls visitor synchronously once on its calling thread, before returning;
+ * no pointer may escape a callback. Raw OSStatus: 0 success, -128 cancel,
+ * -25299 duplicate, -25300 not found; other statuses fail closed.
+ * delete_owned uses one atomic locator+ownership conditional OS delete, and a fresh
+ * noninteractive context independent of any canceled interactive operation.
+ * No callback may unwind, reenter Core during publication, or retain secret bytes.
+ * A late callback cannot authorize publication: Core source/config and operation
+ * cancellation fences remain mandatory. Cancel is not proof an add never happened.
+ */
+typedef void (*KlQuickBorrowVisitor)(void *, const uint8_t *, uint64_t);
+typedef struct {
+    uint32_t version, reserved;
+    void *context;
+    void (*retain)(void *);
+    void (*release)(void *);
+    void *(*operation_create)(void *);
+    void (*operation_cancel)(void *, void *);
+    void (*operation_release)(void *, void *);
+    int32_t (*add)(void *, void *, const uint8_t *, uint64_t, const uint8_t *, uint64_t, const uint8_t *, uint64_t);
+    int32_t (*read)(void *, void *, const uint8_t *, uint64_t, const uint8_t *, uint64_t, void *, KlQuickBorrowVisitor);
+    int32_t (*delete_owned)(void *, const uint8_t *, uint64_t, const uint8_t *, uint64_t);
+} KlProtectedKeychainCallbacks;
+/* Local-product only: stable points to exactly 32 nonsecret source identity
+ * bytes; both descriptors are borrowed private 0700 app-container directories.
+ * Rust duplicates them and owns durable metadata; this must precede unlock.
+ * Failure never grants configured status or permission to overwrite a vault. */
+uint32_t kl_quick_source_attach(uint64_t host, uint64_t source, const uint8_t *stable,
+    int32_t journal_fd, int32_t configuration_fd);
+uint32_t kl_quick_platform_register(uint64_t host, uint64_t source, const KlProtectedKeychainCallbacks *callbacks);
+/* Cancel/unregister are idempotent exact-scope cleanup, including stale owners. */
+uint32_t kl_quick_platform_unregister(uint64_t host, uint64_t source);
+uint32_t kl_quick_platform_cancel(uint64_t host, uint64_t source);
 
 #ifdef __cplusplus
 }

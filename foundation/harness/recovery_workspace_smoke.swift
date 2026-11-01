@@ -37,6 +37,29 @@ struct RecoveryWorkspaceSmoke {
             let vault = root.appendingPathComponent("合成 密码🌙.kdbx")
             let store = try workspace(root), identity = try store.sourceIdentity(forVaultAt: vault)
             try check(identity.count == 32)
+            // Pure app-private quick metadata capabilities are sibling
+            // directories, never entries in the recovery/source catalogues.
+            var borrowedJournal: Int32 = -1, borrowedConfiguration: Int32 = -1
+            try store.withQuickUnlockDirectories { journal, configuration in
+                borrowedJournal = journal; borrowedConfiguration = configuration
+                var j = stat(), c = stat()
+                try check(fstat(journal, &j) == 0 && fstat(configuration, &c) == 0)
+                try check(j.st_mode & 0o7777 == 0o700 && c.st_mode & 0o7777 == 0o700)
+                try check(j.st_uid == getuid() && c.st_uid == getuid() && j.st_ino != c.st_ino)
+            }
+            try check(fcntl(borrowedJournal, F_GETFD) == -1 && errno == EBADF)
+            try check(fcntl(borrowedConfiguration, F_GETFD) == -1 && errno == EBADF)
+            let quick = root.appendingPathComponent(appID + "/QuickUnlockJournal")
+            let heldQuick = root.appendingPathComponent(appID + "/HeldQuickUnlockJournal")
+            try check(chmod(quick.path, 0o755) == 0)
+            try refuses { try store.withQuickUnlockDirectories { _, _ in () } }
+            try check(chmod(quick.path, 0o700) == 0)
+            try FileManager.default.moveItem(at: quick, to: heldQuick)
+            try FileManager.default.createSymbolicLink(at: quick, withDestinationURL: heldQuick)
+            try refuses { try store.withQuickUnlockDirectories { _, _ in () } }
+            try FileManager.default.removeItem(at: quick)
+            try FileManager.default.moveItem(at: heldQuick, to: quick)
+            try check(FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent(appID + "/Recovery").path).isEmpty)
             try check(store.sourceIdentity(forVaultAt: root.appendingPathComponent("sub/../合成 密码🌙.kdbx")) == identity)
             let other = try store.sourceIdentity(forVaultAt: root.appendingPathComponent("different.kdbx"))
             try check(other != identity)

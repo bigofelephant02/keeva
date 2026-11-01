@@ -103,6 +103,9 @@ fn guard(action: impl FnOnce() -> Result<(), Status>) -> u32 {
         Err(_) => {
             // Do not continue using possibly inconsistent state after an unwind.
             let drained = hosts().drain();
+            protected_keychain::registration::clear(None, None, true);
+            #[cfg(all(unix, feature = "local-product"))]
+            protected_keychain::workspace::clear(None, None);
             typed_unlock::attempts::clear(None);
             typed_website::clear_host(None);
             #[cfg(all(unix, feature = "local-product"))]
@@ -185,7 +188,7 @@ pub struct KlSessionStatus {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_abi_version() -> u32 {
-    26
+    27
 }
 
 /// # Safety
@@ -212,6 +215,9 @@ pub unsafe extern "C" fn kl_host_create(out_host: *mut u64) -> u32 {
 pub extern "C" fn kl_host_destroy(handle: u64) -> u32 {
     guard(|| {
         let host = hosts().remove(handle).map_err(Status::from)?;
+        protected_keychain::registration::clear(Some(handle), None, true);
+        #[cfg(all(unix, feature = "local-product"))]
+        protected_keychain::workspace::clear(Some(handle), None);
         typed_website::clear_host(Some(handle));
         typed_unlock::attempts::clear(Some(handle));
         #[cfg(all(unix, feature = "local-product"))]
@@ -455,6 +461,9 @@ fn backup_status(error: vault_storage::backup::BackupError) -> Status {
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_host_lock_all(handle: u64) -> u32 {
     guard(|| {
+        protected_keychain::registration::clear(Some(handle), None, true);
+        #[cfg(all(unix, feature = "local-product"))]
+        protected_keychain::workspace::clear(Some(handle), None);
         typed_website::clear_host(Some(handle));
         typed_unlock::attempts::clear(Some(handle));
         #[cfg(all(unix, feature = "local-product"))]
@@ -482,6 +491,7 @@ pub extern "C" fn kl_host_lock_all(handle: u64) -> u32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_host_lock_sessions(handle: u64) -> u32 {
     guard(|| {
+        protected_keychain::registration::clear(Some(handle), None, false);
         typed_website::clear_host(Some(handle));
         typed_unlock::attempts::clear(Some(handle));
         #[cfg(all(unix, feature = "local-product"))]
@@ -557,6 +567,7 @@ pub unsafe extern "C" fn kl_source_read_begin(
         let ticket = host(host_handle)?
             .source_read_begin(source)
             .map_err(Status::from)?;
+        protected_keychain::registration::clear(Some(host_handle), Some(source), false);
         typed_unlock::attempts::clear_source(host_handle, source);
         unsafe {
             out_ticket.write(KlSourceReadTicket {
@@ -609,6 +620,9 @@ pub unsafe extern "C" fn kl_source_read_publish(
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_source_revoke(host_handle: u64, source: u64) -> u32 {
     guard(|| {
+        protected_keychain::registration::clear(Some(host_handle), Some(source), true);
+        #[cfg(all(unix, feature = "local-product"))]
+        protected_keychain::workspace::clear(Some(host_handle), Some(source));
         typed_website::clear_host(Some(host_handle));
         typed_unlock::attempts::clear_source(host_handle, source);
         #[cfg(all(unix, feature = "local-product"))]
@@ -1771,7 +1785,7 @@ mod tests {
                 Status::InvalidArgument as u32
             );
             assert_eq!(token.handle, 0);
-            assert_eq!(kl_abi_version(), 26);
+            assert_eq!(kl_abi_version(), 27);
             let mut lifecycle_len = 99;
             assert_eq!(
                 kl_session_write_status(handle, token, std::ptr::null_mut(), 1, &mut lifecycle_len),

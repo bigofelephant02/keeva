@@ -10,13 +10,18 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
     let recovery: WriteDirectoryCapability
     private let sourceAccess: NativeWriteDirectoryAccess
     private let sources: WriteDirectoryCapability
+    private let applicationRoot: URL
+    private let applicationRootDevice: dev_t
+    private let applicationRootInode: ino_t
     private static let magic = Data("KLSRC001".utf8)
     private static let recordBytes = 104
 
     private init(recoveryAccess: NativeWriteDirectoryAccess, recovery: WriteDirectoryCapability,
-                 sourceAccess: NativeWriteDirectoryAccess, sources: WriteDirectoryCapability) {
+                 sourceAccess: NativeWriteDirectoryAccess, sources: WriteDirectoryCapability,
+                 applicationRoot: URL, rootDevice: dev_t, rootInode: ino_t) {
         self.recoveryAccess = recoveryAccess; self.recovery = recovery
         self.sourceAccess = sourceAccess; self.sources = sources
+        self.applicationRoot = applicationRoot; applicationRootDevice = rootDevice; applicationRootInode = rootInode
     }
     deinit { recoveryAccess.shutdown(); sourceAccess.shutdown() }
 
@@ -53,6 +58,8 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
         let source = try privateDirectory(parent: app, name: "Sources")
         defer { Darwin.close(source) }
         let root = applicationSupport.appendingPathComponent(applicationIdentifier, isDirectory: true)
+        var rootInfo = stat()
+        guard fstat(app, &rootInfo) == 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
         let (draftAccess, draftCapability) = try NativeWriteDirectoryAccess.forPrivateContainerDirectory(root.appendingPathComponent("Recovery", isDirectory: true))
         do {
             let (sourceAccess, sourceCapability) = try NativeWriteDirectoryAccess.forPrivateContainerDirectory(root.appendingPathComponent("Sources", isDirectory: true))
@@ -60,9 +67,35 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
                 try requireSameDirectory(draft, access: draftAccess, capability: draftCapability)
                 try requireSameDirectory(source, access: sourceAccess, capability: sourceCapability)
                 return NativeRecoveryWorkspace(recoveryAccess: draftAccess, recovery: draftCapability,
-                                               sourceAccess: sourceAccess, sources: sourceCapability)
+                                               sourceAccess: sourceAccess, sources: sourceCapability, applicationRoot: root,
+                                               rootDevice: rootInfo.st_dev, rootInode: rootInfo.st_ino)
             } catch { sourceAccess.shutdown(); throw error }
         } catch { draftAccess.shutdown(); throw error }
+    }
+
+    // Private app metadata capabilities only. These siblings are deliberately
+    // outside Recovery/Sources catalog scans. FDs are borrowed synchronously;
+    // Rust must duplicate any directory it owns beyond this closure.
+    func withQuickUnlockDirectories<T>(_ action: (Int32, Int32) throws -> T) throws -> T {
+        let root = applicationRoot.withUnsafeFileSystemRepresentation { path in
+            path.map { Darwin.open($0, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC) } ?? -1
+        }
+        guard root >= 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
+        defer { Darwin.close(root) }
+        var info = stat()
+        guard fstat(root, &info) == 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
+        guard info.st_mode & S_IFMT == S_IFDIR, info.st_uid == getuid(), info.st_mode & 0o7777 == 0o700,
+              info.st_dev == applicationRootDevice, info.st_ino == applicationRootInode else { throw FileAccessFailure.invalidGrant }
+        let journal = try Self.privateDirectory(parent: root, name: "QuickUnlockJournal")
+        defer { Darwin.close(journal) }
+        let configuration = try Self.privateDirectory(parent: root, name: "QuickUnlockConfiguration")
+        defer { Darwin.close(configuration) }
+        for descriptor in [journal, configuration] {
+            var metadata = stat()
+            guard fstat(descriptor, &metadata) == 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
+            guard metadata.st_mode & 0o7777 == 0o700 else { throw FileAccessFailure.invalidGrant }
+        }
+        return try action(journal, configuration)
     }
 
     // The normalized absolute file location identifies a logical vault across

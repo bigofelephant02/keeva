@@ -676,6 +676,19 @@ struct ConfigurationDisk {
     fail_next: AtomicBool,
 }
 impl EnrollmentConfigurationStore for ConfigurationDisk {
+    fn with_exact_current(
+        &self,
+        expected: EnrollmentConfigurationRecord,
+        publication: &QuickUnlockConfigurationPublication<'_>,
+    ) -> Result<vault_application::SessionToken, CoreError> {
+        vault_storage::quick_unlock::configuration::FileEnrollmentConfiguration::with_namespace(
+            self.file.as_fd(),
+            &self.fence,
+            &MacEnrollmentNamespace,
+        )?
+        .with_exact_current(expected, publication)
+    }
+
     fn load(&self) -> Result<Vec<EnrollmentConfigurationRecord>, CoreError> {
         vault_storage::quick_unlock::configuration::FileEnrollmentConfiguration::with_namespace(
             self.file.as_fd(),
@@ -1045,4 +1058,273 @@ fn mac_configuration_cross_process_exit_preserves_final_state_without_authorizat
             );
         }
     }
+}
+
+#[test]
+#[ignore = "invoked only by the cached-configuration interprocess parent"]
+fn synthetic_cached_configuration_disable_child() {
+    assert_eq!(
+        std::env::var("KEEPLUNE_CACHED_CONFIG_SYNTHETIC_MARKER").as_deref(),
+        Ok("cached-enabled-cross-process-v1")
+    );
+    let root =
+        std::path::PathBuf::from(std::env::var_os("KEEPLUNE_CACHED_CONFIG_SYNTHETIC_DIR").unwrap());
+    assert!(
+        root.file_name()
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .starts_with("keeplune-cached-config-")
+    );
+    let disk = Arc::new(ConfigurationDisk {
+        file: File::open(root.join("configuration")).unwrap(),
+        fence: Fence(AtomicBool::new(false)),
+        fail_next: AtomicBool::new(false),
+        calls: std::sync::atomic::AtomicUsize::new(0),
+    });
+    let rows = disk.load().unwrap();
+    assert_eq!(rows.len(), 1);
+    let old = rows[0];
+    assert!(old.phase() == EnrollmentConfigurationPhase::Enabled);
+    let owner = EnrollmentConfigurationOwner::load(disk.clone()).unwrap();
+    let host = CoreHost::default();
+    let source = host.source_create().unwrap();
+    let read = host.source_read_begin(source).unwrap();
+    host.source_read_publish(read, &std::fs::read(root.join("synthetic.kdbx")).unwrap())
+        .unwrap();
+    host.attach_enrollment_configuration(source, old.source(), owner.clone())
+        .unwrap();
+    let token = host
+        .unlock_source(
+            &vault_kdbx::KdbxCodec,
+            source,
+            UnlockCredentials {
+                password: Some("synthetic-cached-only"),
+                keyfile: None,
+            },
+        )
+        .unwrap();
+    host.bind_enrollment_configuration(source, token, old.source(), owner)
+        .unwrap();
+    let disabled = host.configuration_disable(source, token).unwrap();
+    assert!(disabled.phase() == EnrollmentConfigurationPhase::Disabled);
+    assert!(disabled.credential_version() > old.credential_version());
+    assert!(disk.load().unwrap() == vec![disabled]);
+    // No provider is attached in this process. The parent's synthetic OS item
+    // and committed journal deliberately remain an outstanding cleanup debt.
+    std::process::exit(0);
+}
+
+#[test]
+fn mac_cached_enabled_is_rechecked_under_same_file_lock_after_cross_process_disable() {
+    use crate::protected_keychain::{
+        KeychainAdd, KeychainDelete, KeychainRead, ProtectedKeychain, ProtectedKeychainProvider,
+    };
+    use std::sync::{Mutex, atomic::AtomicUsize};
+    type Item = ([u8; 64], [u8; 32], zeroize::Zeroizing<Vec<u8>>);
+    struct MemoryOs {
+        item: Mutex<Option<Item>>,
+        reads: AtomicUsize,
+        cleanup: AtomicBool,
+    }
+    impl ProtectedKeychain for MemoryOs {
+        fn add(&self, locator: &[u8; 64], owner: &[u8; 32], payload: &[u8]) -> KeychainAdd {
+            let mut item = self.item.lock().unwrap();
+            if item.is_some() {
+                return KeychainAdd::Exists;
+            }
+            *item = Some((*locator, *owner, zeroize::Zeroizing::new(payload.to_vec())));
+            KeychainAdd::Created
+        }
+        fn with_value(
+            &self,
+            locator: &[u8; 64],
+            owner: &[u8; 32],
+            visitor: &mut dyn FnMut(&[u8]),
+        ) -> KeychainRead {
+            self.reads.fetch_add(1, Ordering::SeqCst);
+            let item = self.item.lock().unwrap();
+            let Some((l, o, p)) = item.as_ref() else {
+                return KeychainRead::Missing;
+            };
+            if l != locator || o != owner {
+                return KeychainRead::Missing;
+            }
+            visitor(p);
+            KeychainRead::Delivered
+        }
+        fn delete_owned(&self, locator: &[u8; 64], owner: &[u8; 32]) -> KeychainDelete {
+            if !self.cleanup.load(Ordering::SeqCst) {
+                return KeychainDelete::Uncertain;
+            }
+            let mut item = self.item.lock().unwrap();
+            if item
+                .as_ref()
+                .is_some_and(|(l, o, _)| l == locator && o == owner)
+            {
+                *item = None;
+                KeychainDelete::Removed
+            } else {
+                KeychainDelete::Missing
+            }
+        }
+    }
+    struct DisableAfterKdf {
+        root: std::path::PathBuf,
+        called: AtomicBool,
+    }
+    impl VaultCodec for DisableAfterKdf {
+        fn unlock(&self, _: &[u8], _: &str) -> Result<Box<dyn VaultDocument>, CoreError> {
+            Err(CoreError::UnsupportedFormat)
+        }
+        fn unlock_with_password_digest(
+            &self,
+            input: &[u8],
+            digest: &[u8],
+        ) -> Result<Box<dyn VaultDocument>, CoreError> {
+            let document = vault_kdbx::KdbxCodec.unlock_with_password_digest(input, digest)?;
+            assert!(!self.called.swap(true, Ordering::SeqCst));
+            let output = std::process::Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "enrollment_namespace::tests::synthetic_cached_configuration_disable_child",
+                    "--ignored",
+                    "--nocapture",
+                ])
+                .env(
+                    "KEEPLUNE_CACHED_CONFIG_SYNTHETIC_MARKER",
+                    "cached-enabled-cross-process-v1",
+                )
+                .env("KEEPLUNE_CACHED_CONFIG_SYNTHETIC_DIR", &self.root)
+                .output()
+                .unwrap();
+            assert!(
+                output.status.success(),
+                "synthetic child disable failed: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            Ok(document)
+        }
+    }
+    let root = tempfile::Builder::new()
+        .prefix("keeplune-cached-config-")
+        .tempdir()
+        .unwrap();
+    for name in ["configuration", "journal"] {
+        std::fs::create_dir(root.path().join(name)).unwrap();
+        std::fs::set_permissions(
+            root.path().join(name),
+            std::fs::Permissions::from_mode(0o700),
+        )
+        .unwrap();
+    }
+    let mut db = keepass::db::Database::new();
+    db.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 }; // Explicit synthetic fixture only.
+    let mut cipher = vec![];
+    db.save(
+        &mut cipher,
+        keepass::DatabaseKey::new().with_password("synthetic-cached-only"),
+    )
+    .unwrap();
+    std::fs::write(root.path().join("synthetic.kdbx"), &cipher).unwrap();
+    let disk = Arc::new(ConfigurationDisk {
+        file: File::open(root.path().join("configuration")).unwrap(),
+        fence: Fence(AtomicBool::new(false)),
+        fail_next: AtomicBool::new(false),
+        calls: AtomicUsize::new(0),
+    });
+    let owner = EnrollmentConfigurationOwner::load(disk.clone()).unwrap();
+    let mut id = [0; 32];
+    getrandom::fill(&mut id).unwrap();
+    let stable = EnrollmentSourceIdentity::new(id).unwrap();
+    let host = CoreHost::default();
+    let source = host.source_create().unwrap();
+    let read = host.source_read_begin(source).unwrap();
+    host.source_read_publish(read, &cipher).unwrap();
+    host.attach_enrollment_configuration(source, stable, owner.clone())
+        .unwrap();
+    let token = host
+        .unlock_source(
+            &vault_kdbx::KdbxCodec,
+            source,
+            UnlockCredentials {
+                password: Some("synthetic-cached-only"),
+                keyfile: None,
+            },
+        )
+        .unwrap();
+    host.bind_enrollment_configuration(source, token, stable, owner.clone())
+        .unwrap();
+    let journal = Arc::new(Journal {
+        file: File::open(root.path().join("journal")).unwrap(),
+        fence: Fence(AtomicBool::new(false)),
+        fail_commit: AtomicBool::new(false),
+    });
+    let request = host
+        .enrollment_prepare_persistent(
+            EnrollmentBinding {
+                source,
+                token,
+                revision: 0,
+            },
+            stable,
+            1,
+            &Entropy,
+            journal.clone(),
+        )
+        .unwrap();
+    let os = Arc::new(MemoryOs {
+        item: Mutex::new(None),
+        reads: AtomicUsize::new(0),
+        cleanup: AtomicBool::new(false),
+    });
+    host.enrollment_dispatch(
+        request,
+        Arc::new(ProtectedKeychainProvider::new(os.clone())),
+    )
+    .unwrap();
+    let receipt = host.enrollment_finish(request).unwrap();
+    let enabled = host.configuration_enable(request).unwrap();
+    assert!(owner.is_enabled(stable).unwrap());
+    let successful = host
+        .unlock_source_quick(
+            &vault_kdbx::KdbxCodec,
+            source,
+            journal.as_ref(),
+            &ProtectedKeychainProvider::new(os.clone()),
+        )
+        .unwrap();
+    host.close_token(successful).unwrap();
+    assert_eq!(host.host_snapshot().unwrap().sessions.len(), 1);
+    let journal_before = journal.load().unwrap()[0].encode();
+    let count = os.reads.load(Ordering::SeqCst);
+    let codec = DisableAfterKdf {
+        root: root.path().to_owned(),
+        called: AtomicBool::new(false),
+    };
+    let result = host.unlock_source_quick(
+        &codec,
+        source,
+        journal.as_ref(),
+        &ProtectedKeychainProvider::new(os.clone()),
+    );
+    assert!(result.is_err());
+    assert!(codec.called.load(Ordering::SeqCst));
+    assert!(os.reads.load(Ordering::SeqCst) > count);
+    // The old process genuinely has a hot Enabled cache and a usable OS factor,
+    // while the child durably changed the exact same directory's configuration.
+    assert!(owner.current(stable).unwrap() == Some(enabled));
+    assert!(owner.is_enabled(stable).unwrap());
+    assert!(disk.load().unwrap()[0].phase() == EnrollmentConfigurationPhase::Disabled);
+    assert_eq!(host.host_snapshot().unwrap().sessions.len(), 1); // Existing primary session survives.
+    assert_eq!(journal.load().unwrap()[0].encode(), journal_before);
+    assert!(os.item.lock().unwrap().is_some());
+    os.cleanup.store(true, Ordering::SeqCst);
+    host.enrollment_retire(&receipt).unwrap();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    while host.enrollment_progress(request).unwrap() != EnrollmentProgress::Removed {
+        assert!(std::time::Instant::now() < deadline);
+        std::thread::yield_now();
+    }
+    assert!(os.item.lock().unwrap().is_none());
 }

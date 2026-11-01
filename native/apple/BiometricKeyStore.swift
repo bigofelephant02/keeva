@@ -55,6 +55,42 @@ struct NativeSystemBiometricKeyStoreCalls: NativeBiometricKeyStoreCalls {
     func authenticationContext() -> LAContext { LAContext() }
 }
 
+// One Rust-owned in-flight OS operation. Cancellation can precede context
+// creation and permanently prevents this operation from starting another query.
+// No secret or business identity is stored here.
+final class NativeBiometricOperation: @unchecked Sendable {
+    private let lock = NSLock()
+    private var canceled = false
+    private var contexts: [ObjectIdentifier: LAContext] = [:]
+    func check() throws {
+        lock.lock(); defer { lock.unlock() }
+        if canceled { throw NativeBiometricKeyStoreFailure(status: errSecUserCanceled) }
+    }
+    func attach(_ context: LAContext) throws {
+        lock.lock()
+        if canceled {
+            lock.unlock()
+            context.invalidate()
+            throw NativeBiometricKeyStoreFailure(status: errSecUserCanceled)
+        }
+        contexts[ObjectIdentifier(context)] = context
+        lock.unlock()
+    }
+    func detach(_ context: LAContext) {
+        lock.lock(); defer { lock.unlock() }
+        contexts.removeValue(forKey: ObjectIdentifier(context))
+    }
+    func cancel() {
+        lock.lock()
+        canceled = true
+        let active = Array(contexts.values)
+        lock.unlock()
+        // invalidate can release a blocked Security query. Never hold this lock
+        // across an OS call, a Rust visitor, or context invalidation.
+        for context in active { context.invalidate() }
+    }
+}
+
 final class NativeBiometricKeyStore {
     private static let service = "dev.keeplune.biometric-key.v1"
     private static let maximumRecordBytes = 128
@@ -96,7 +132,7 @@ final class NativeBiometricKeyStore {
     // returned material before treating biometric configuration as complete.
     // The provider never performs that business verification automatically.
     @discardableResult
-    func store(record: Data, material: UnsafeRawBufferPointer, ownership: Data) throws -> OSStatus {
+    func store(record: Data, material: UnsafeRawBufferPointer, ownership: Data, operation: NativeBiometricOperation? = nil) throws -> OSStatus {
         var query = try locator(record, ownership: ownership)
         guard !material.isEmpty, material.count <= Self.maximumMaterialBytes,
               let bytes = material.baseAddress?.assumingMemoryBound(to: UInt8.self) else {
@@ -108,11 +144,13 @@ final class NativeBiometricKeyStore {
         let control = try calls.accessControl(accessibility: kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly,
                                               flags: .biometryCurrentSet)
         let context = context(reason: "", interactive: false)
-        defer { context.invalidate() }
+        try operation?.attach(context)
+        defer { operation?.detach(context); context.invalidate() }
         query[kSecAttrAccessControl as String] = control
         query[kSecUseAuthenticationContext as String] = context
         query[kSecValueData as String] = borrowed
         let status = calls.add(query as CFDictionary)
+        try operation?.check()
         try check(status)
         return status
     }
@@ -120,20 +158,23 @@ final class NativeBiometricKeyStore {
     // The Security-owned CFData is borrowed synchronously and released on every
     // path. No Swift Data/String result or plaintext cache crosses this API.
     // The consumer must not retain the pointer beyond this closure.
-    func withMaterial<T>(record: Data, reason: String, ownership: Data, interactive: Bool = true,
+    func withMaterial<T>(record: Data, reason: String, ownership: Data, interactive: Bool = true, operation: NativeBiometricOperation? = nil,
                          _ consume: (UnsafeRawBufferPointer) throws -> T) throws -> T {
         var query = try locator(record, ownership: ownership)
         guard (!interactive || !reason.isEmpty), reason.utf8.count <= 512 else {
             throw NativeBiometricKeyStoreFailure(status: errSecParam)
         }
         let context = context(reason: reason, interactive: interactive)
-        defer { context.invalidate() }
+        try operation?.attach(context)
+        defer { operation?.detach(context); context.invalidate() }
         query[kSecUseAuthenticationContext as String] = context
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: CFTypeRef?
         defer { result = nil }
-        try check(calls.copyMatching(query as CFDictionary, result: &result))
+        let status = calls.copyMatching(query as CFDictionary, result: &result)
+        try operation?.check()
+        try check(status)
         guard let result, CFGetTypeID(result) == CFDataGetTypeID() else {
             throw NativeBiometricKeyStoreFailure(status: errSecDecode)
         }
@@ -142,18 +183,21 @@ final class NativeBiometricKeyStore {
         guard count > 0, count <= Self.maximumMaterialBytes, let bytes = CFDataGetBytePtr(data) else {
             throw NativeBiometricKeyStoreFailure(status: errSecDecode)
         }
+        try operation?.check()
         return try consume(UnsafeRawBufferPointer(start: bytes, count: count))
     }
 
     // A single OS conditional delete: no prior material read and no fallback to
     // an account-only delete if the opaque, non-secret ownership tag differs.
     @discardableResult
-    func deleteOwned(record: Data, ownership: Data) throws -> OSStatus {
+    func deleteOwned(record: Data, ownership: Data, operation: NativeBiometricOperation? = nil) throws -> OSStatus {
         var query = try locator(record, ownership: ownership)
         let context = context(reason: "", interactive: false)
-        defer { context.invalidate() }
+        try operation?.attach(context)
+        defer { operation?.detach(context); context.invalidate() }
         query[kSecUseAuthenticationContext as String] = context
         let status = calls.delete(query as CFDictionary)
+        try operation?.check()
         try check(status)
         return status
     }

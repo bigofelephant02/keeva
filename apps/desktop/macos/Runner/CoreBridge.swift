@@ -510,6 +510,7 @@ class CoreBridge {
                     let previous = try workspace.location(sourceID: id)
                     try workspace.rememberSelection(.init(sourceID: id, filename: url.lastPathComponent, readBookmark: bookmark,
                         writeDirectoryBookmark: selectedWrites?.bookmark.storedData() ?? previous?.location.writeDirectoryBookmark, lastOpened: Date()), replacing: previous?.version)
+                    try NativeQuickPlatformBinding.attach(host: source.host, source: source.source, identity: id, workspace: workspace)
                     return OpenPayload(workspace: workspace, id: id)
                 } catch {
                     // A recent-item identity check must never be bypassed.
@@ -767,6 +768,7 @@ class CoreBridge {
                 let previous = try workspace.location(sourceID: identity)
                 try workspace.rememberSelection(.init(sourceID: identity, filename: location.url.lastPathComponent,
                     readBookmark: bookmark, writeDirectoryBookmark: location.bookmark.storedData(), lastOpened: Date()), replacing: previous?.version)
+                try NativeQuickPlatformBinding.attach(host: source.host, source: source.source, identity: identity, workspace: workspace)
                 return OpenPayload(workspace: workspace, id: identity)
             }
         } catch { result(FlutterError(code: "created_not_opened", message: "密码库已创建，请使用“打开密码库”重新打开它", details: nil)) }
@@ -1223,7 +1225,7 @@ class CoreBridge {
     }
 
     private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
-        guard host != 0, kl_abi_version() == 26 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
+        guard host != 0, kl_abi_version() == 27 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
         let args = call.arguments as? [String: Any] ?? [:]
         switch call.method {
         case "systemAccent":

@@ -21,6 +21,9 @@
 /* End PBXAggregateTarget section */
 
 /* Begin PBXBuildFile section */
+		A071B2700000000000000031 /* NativeQuickPlatformBinding.swift in Sources */ = {isa = PBXBuildFile; fileRef = A071B2700000000000000032 /* NativeQuickPlatformBinding.swift */; };
+		A071B2700000000000000021 /* BiometricKeyStoreBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A071B2700000000000000022 /* BiometricKeyStoreBridge.swift */; };
+		A071B2700000000000000011 /* BiometricKeyStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A071B2700000000000000012 /* BiometricKeyStore.swift */; };
 		A061B1600000000000000001 /* RecoveryReadScopeBinding.swift in Sources */ = {isa = PBXBuildFile; fileRef = A061B1600000000000000002 /* RecoveryReadScopeBinding.swift */; };
 		A063B1700000000000000001 /* RecoveryMutationScopeBinding.swift in Sources */ = {isa = PBXBuildFile; fileRef = A063B1700000000000000002 /* RecoveryMutationScopeBinding.swift */; };
 		A065B1800000000000000001 /* RecoveryCopyScopeBinding.swift in Sources */ = {isa = PBXBuildFile; fileRef = A065B1800000000000000002 /* RecoveryCopyScopeBinding.swift */; };
@@ -80,6 +83,9 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		A071B2700000000000000032 /* NativeQuickPlatformBinding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NativeQuickPlatformBinding.swift; path = "../../../native/apple/NativeQuickPlatformBinding.swift"; sourceTree = SOURCE_ROOT; };
+		A071B2700000000000000022 /* BiometricKeyStoreBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BiometricKeyStoreBridge.swift; path = "../../../native/apple/BiometricKeyStoreBridge.swift"; sourceTree = SOURCE_ROOT; };
+		A071B2700000000000000012 /* BiometricKeyStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BiometricKeyStore.swift; path = "../../../native/apple/BiometricKeyStore.swift"; sourceTree = SOURCE_ROOT; };
 		A061B1600000000000000002 /* RecoveryReadScopeBinding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RecoveryReadScopeBinding.swift; path = "../../../native/apple/RecoveryReadScopeBinding.swift"; sourceTree = SOURCE_ROOT; };
 		A063B1700000000000000002 /* RecoveryMutationScopeBinding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RecoveryMutationScopeBinding.swift; path = "../../../native/apple/RecoveryMutationScopeBinding.swift"; sourceTree = SOURCE_ROOT; };
 		A065B1800000000000000002 /* RecoveryCopyScopeBinding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RecoveryCopyScopeBinding.swift; path = "../../../native/apple/RecoveryCopyScopeBinding.swift"; sourceTree = SOURCE_ROOT; };
@@ -352,6 +358,9 @@
 				33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */,
 				AD0000000000000000000003 /* WriteDirectoryAccess.swift in Sources */,
 				AD0000000000000000000004 /* RecoveryWorkspace.swift in Sources */,
+				A071B2700000000000000031 /* NativeQuickPlatformBinding.swift in Sources */,
+				A071B2700000000000000021 /* BiometricKeyStoreBridge.swift in Sources */,
+				A071B2700000000000000011 /* BiometricKeyStore.swift in Sources */,
 				AD0000000000000000000005 /* LocalWriteBinding.swift in Sources */,
 				AD0000000000000000000006 /* NewVaultBinding.swift in Sources */,
 				AD0000000000000000000008 /* SaveAsBinding.swift in Sources */,

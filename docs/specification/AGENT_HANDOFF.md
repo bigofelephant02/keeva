@@ -1,3 +1,11 @@
+## 2026-11-02 最新：平台真实接线已验证，下一步typed UI
+
+以quick-unlock-platform-integration.md为最新合同。当前源ABI27/FRB2，Release90编译/本地签名通过但未启动或安装，app已注销移Trash；正式仍65。Core36、Native247/4 ignored、严格Clippy、最终Foundation70/347.463s通过，三个child由父运行、joint由Foundation显式运行。旧357.156s绿测随后发现跨process缓存漏洞，不当最终证据。
+
+Native C workspace/FD+callback已实际接在CoreBridge primary认证前；系统桥通过真实Swift内存backend与Rust/真实KDBX联合验证，未真实Keychain/biometric。最终认证必须经过Store exact-current磁盘锁→Core host/config→provider delivery门，不准退回缓存；host弱引用避免cleanup持有循环。详证据目录quick-unlock-platform-2026-11-02。
+
+直接下一步：Rust typed query/enable/disable/quick/cancel组合现workspace和registration::operation，快速结果先挂普通unlock attempt owner再FRB返回，复用原writer准入/activateUnlocked与lostACK回收；认证材料不出Rust。设置preferences_dialog.dart现quick区接真实当前库状态，quickUnlockAvailable目前只有LAContext能力不是Enabled；settings引擎不建第二host，Swift只转发。锁定页有真实配置才加Touch ID动作，主密码始终可用，取消/失败不反复弹框、不暴露cleanup。补冷启动精确协调/外部改密及正确profile真机验收，固定30/37、7未完成。不要重复开发本轮Core/平台port，也不把ad-hoc构建当真实系统许可。
+
 ## 2026-11-02 Core快速source认证已验证
 
 Core36定向与严格Clippy通过，见quick-unlock-source-authentication.md。普通source流程已提公共预算/快照/发布；快速认证要求Enabled+Committed，KDF后必须走Store exact-current磁盘租约再进host→config→provider delivery门，不能用缓存或仅认证前load授权。provider-only取消与所有错误回执均精确拒/回收新token，普通主密码fallback仍可。平台实际接线、70阶段Foundation/Release90共同候选证据在后续平台记录，不用本Core小项关闭F-04b；固定30/37、7未完成。

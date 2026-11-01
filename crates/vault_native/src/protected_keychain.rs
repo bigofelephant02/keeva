@@ -1,5 +1,11 @@
 //! Raw OS adapter protocol. No material/packet is exported through C or FRB here.
 //! The eventual OS bridge must honor atomic owner-conditioned deletion.
+pub mod callbacks;
+#[cfg(all(test, target_os = "macos", feature = "local-product"))]
+mod joint_tests;
+pub mod registration;
+#[cfg(all(unix, feature = "local-product"))]
+pub mod workspace;
 use ctutils::CtEq;
 use sha2::{Digest, Sha256};
 use std::sync::Arc;
@@ -25,6 +31,7 @@ pub enum KeychainAdd {
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum KeychainRead {
+    Unavailable,
     Delivered,
     Missing,
     Cancelled,
@@ -44,6 +51,15 @@ pub enum KeychainDelete {
 /// `delete_owned` must match locator AND ownership in one OS deletion operation;
 /// a read followed by an unconditional delete does not satisfy this contract.
 pub trait ProtectedKeychain: Send + Sync {
+    /// Core calls this only under its source/config gates for bounded session
+    /// insertion. No OS calls or Core reentry are permitted here.
+    fn publish_if_current(
+        &self,
+        publish: &mut dyn FnMut()
+            -> Result<vault_application::SessionToken, vault_domain::CoreError>,
+    ) -> Result<vault_application::SessionToken, vault_domain::CoreError> {
+        publish()
+    }
     fn add(
         &self,
         locator: &[u8; LOCATOR_BYTES],
@@ -155,6 +171,52 @@ impl<P: ProtectedKeychain> EnrollmentProvider for ProtectedKeychainProvider<P> {
             // a foreign account at the same locator is deliberately untouched.
             KeychainDelete::Removed | KeychainDelete::Missing => EnrollmentCleanupOutcome::Removed,
             KeychainDelete::Uncertain => EnrollmentCleanupOutcome::Uncertain,
+        }
+    }
+}
+
+impl<P: ProtectedKeychain> vault_application::quick_unlock::QuickUnlockReadProvider
+    for ProtectedKeychainProvider<P>
+{
+    fn publish_if_current(
+        &self,
+        publish: &mut dyn FnMut()
+            -> Result<vault_application::SessionToken, vault_domain::CoreError>,
+    ) -> Result<vault_application::SessionToken, vault_domain::CoreError> {
+        self.0.publish_if_current(publish)
+    }
+    fn read_protected(
+        &self,
+        intent: EnrollmentIntent,
+        receive: &mut dyn FnMut(&[u8]) -> Result<(), vault_domain::CoreError>,
+    ) -> vault_application::quick_unlock::QuickUnlockReadOutcome {
+        use vault_application::quick_unlock::QuickUnlockReadOutcome as Outcome;
+        let mut reads = 0usize;
+        let mut valid = false;
+        let mut factor = Zeroizing::new([0; 32]);
+        let outcome = self
+            .0
+            .with_value(&locator(intent), &ownership(intent), &mut |bytes| {
+                reads = reads.saturating_add(1);
+                valid =
+                    bytes.len() == PAYLOAD_BYTES && bytes[..112].ct_eq(&metadata(intent)).to_bool();
+                if valid {
+                    factor.copy_from_slice(&bytes[112..]);
+                }
+            });
+        match outcome {
+            KeychainRead::Delivered if reads == 1 && valid => {
+                if receive(factor.as_ref()).is_ok() {
+                    Outcome::Delivered
+                } else {
+                    Outcome::Uncertain
+                }
+            }
+            KeychainRead::Delivered if reads == 1 => Outcome::Foreign,
+            KeychainRead::Missing => Outcome::Foreign,
+            KeychainRead::Cancelled => Outcome::Cancelled,
+            KeychainRead::Unavailable => Outcome::Unavailable,
+            _ => Outcome::Uncertain,
         }
     }
 }
@@ -368,7 +430,7 @@ mod tests {
             Ok(self.0.lock().unwrap().clone())
         }
     }
-    struct Entropy;
+    pub(super) struct Entropy;
     impl vault_application::password::PasswordEntropy for Entropy {
         fn fill(&self, bytes: &mut [u8]) -> Result<(), CoreError> {
             getrandom::fill(bytes).map_err(|_| CoreError::Internal)
@@ -445,6 +507,22 @@ mod tests {
         fail_pending: AtomicUsize,
     }
     impl vault_application::quick_unlock::EnrollmentConfigurationStore for ConfigurationStore {
+        fn with_exact_current(
+            &self,
+            expected: vault_application::quick_unlock::EnrollmentConfigurationRecord,
+            publication: &vault_application::quick_unlock::QuickUnlockConfigurationPublication<'_>,
+        ) -> Result<vault_application::SessionToken, CoreError> {
+            let rows = self.rows.lock().map_err(|_| CoreError::Internal)?;
+            if rows
+                .iter()
+                .find(|row| row.source() == expected.source())
+                .copied()
+                != Some(expected)
+            {
+                return Err(CoreError::Conflict);
+            }
+            publication.publish()
+        }
         fn load(
             &self,
         ) -> Result<Vec<vault_application::quick_unlock::EnrollmentConfigurationRecord>, CoreError>
@@ -466,11 +544,15 @@ mod tests {
             if failure == 1 {
                 return Err(CoreError::Internal);
             }
+            let mut rows = self.rows.lock().map_err(|_| CoreError::Internal)?;
+            let current = rows
+                .iter()
+                .find(|row| row.source() == next.source())
+                .copied();
+            if current != expected && current != Some(next) {
+                return Err(CoreError::Conflict);
+            }
             publication.publish(|| {
-                let mut rows = self.rows.lock().unwrap();
-                if rows.iter().find(|r| r.source() == next.source()).copied() != expected {
-                    return Err(CoreError::Conflict);
-                }
                 rows.retain(|r| r.source() != next.source());
                 rows.push(next);
                 Ok(())
