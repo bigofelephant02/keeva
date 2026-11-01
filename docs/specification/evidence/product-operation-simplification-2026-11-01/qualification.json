@@ -1,0 +1,29 @@
+{
+  "release": 79,
+  "abi": 26,
+  "frb": 2,
+  "signatures": "strict passed",
+  "helper_source_equivalent": [
+    {
+      "main_text": "23ab431ee4f10ce471db80af12f8ef40d5d80afc7f38151dacaba1b25225502a",
+      "flutter": "818fdf7caf9968986d5ceb3fae69858d99a6a466c0c199d1d62c30ac5dfe073a"
+    },
+    {
+      "main_text": "23ab431ee4f10ce471db80af12f8ef40d5d80afc7f38151dacaba1b25225502a",
+      "flutter": "818fdf7caf9968986d5ceb3fae69858d99a6a466c0c199d1d62c30ac5dfe073a"
+    }
+  ],
+  "probe_excluded": true,
+  "gui": [
+    "accepted metadata edit save blocked by actual backup obstruction; original unchanged",
+    "fix backup location and invoke manual backup directly",
+    "manual backup auto saves accepted exact revision then one output panel",
+    "normal save-as one panel and direct switch",
+    "copy unlock and cold reopen editable with no new grant panel"
+  ],
+  "native_check_scope_fault_gui": "not injected this slice; valid/bookmark restoration branch implemented, compilation/Foundation passed, complete fault matrix remains open",
+  "filename_input": "backup used observed default filename; copy name set through native accessibility and verified in AX before save; keyboard input automation did not change accessory value, no product typing claim",
+  "independent_snapshots": 6,
+  "formal_app": "unchanged Release65",
+  "cleanup": "both app bundles normally quit, unregistered, moved to Trash; fixtures and data containers retained"
+}

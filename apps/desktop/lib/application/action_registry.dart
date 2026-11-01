@@ -5,7 +5,6 @@ import 'dart:async';
 enum AppCommand {
   help,
   recoveries,
-  authorizeEditing,
   undo,
   redo,
   undoDraft,

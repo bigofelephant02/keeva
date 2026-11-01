@@ -63,12 +63,13 @@ class SyntheticCore {
   Map<String, dynamic>? manualBackupResult = {'backedUp': true};
   bool failEditingStateRead = false;
   int manualBackups = 0;
-  bool manualBackupPending = false;
+  bool manualBackupPending = false, backupNeedsRecovery = false;
   bool automaticCheckSucceeds = false, invalidAutomaticCheck = false;
   int automaticOutputChecks = 0;
   int saveAsCalls = 0, saveAsChecks = 0, saveAsCancels = 0, savedCopyOpens = 0;
   final List<int?> observedCopyRevisions = [];
   bool savedCopyHandoffFailed = false, failSavedCopyOpen = false;
+  bool persistentCopyFinishFailure = false;
   bool uncertainSaveAs = false, cancelSaveAsPanel = false;
   Completer<Object?>? saveAsCompletion;
   Completer<void>? sessionCopyPrepareCompletion;
@@ -451,7 +452,8 @@ class SyntheticCore {
         expectSync(args['registration'], 72);
         expectSync(args['revision'], sessionCopyRevision);
         expectSync(sessionCopyCreated, isTrue);
-        if (savedCopyHandoffFailed && !sessionCopyHandoffFailedOnce) {
+        if (persistentCopyFinishFailure ||
+            (savedCopyHandoffFailed && !sessionCopyHandoffFailedOnce)) {
           sessionCopyHandoffFailedOnce = true;
           throw PlatformException(
             code: 'save_as_saved',
@@ -972,6 +974,7 @@ class SyntheticCore {
         return {
           'dirty': dirty,
           'authorized': authorized,
+          'needsRecovery': backupNeedsRecovery,
           if (!missingCredentialRevision) 'revision': historyRevision,
         };
       case 'selectVaultWriteScope':
@@ -1915,11 +1918,9 @@ void main() {
         await tester.tap(find.text('结束备份'));
         await tester.pumpAndSettle();
       }
-      expect(
-        core.manualBackups,
-        mode == 'dirty' || mode == 'state-error' ? 0 : 1,
-      );
-      expect(core.saves + core.saveAsCalls + core.savedCopyOpens, 0);
+      expect(core.manualBackups, mode == 'state-error' ? 0 : 1);
+      expect(core.saves, mode == 'dirty' ? 1 : 0);
+      expect(core.saveAsCalls + core.savedCopyOpens, 0);
       expect(
         find.byKey(const Key('error')),
         mode == 'state-error' ? findsOneWidget : findsNothing,
@@ -1927,7 +1928,8 @@ void main() {
       expect(find.text('Synthetic title'), findsWidgets);
       expect(find.byKey(const Key('password')), findsNothing);
       if (mode == 'dirty') {
-        expect(find.text('请先保存或放弃当前修改，再创建备份'), findsOneWidget);
+        expect(core.dirty, isFalse);
+        expect(find.text('备份已保存，当前密码库保持打开。'), findsOneWidget);
       } else if (mode == 'success' || mode == 'pending') {
         expect(find.text('备份已保存，当前密码库保持打开。'), findsOneWidget);
       }
@@ -2201,16 +2203,99 @@ void main() {
       await prepare(tester, core);
       await stageGroup(tester, core);
       await chooseSaveAs(tester);
-      expect(find.text('打开已保存副本'), findsOneWidget);
+      expect(find.text('检查另存结果'), findsNothing);
+      expect(core.sessionCopyFinishCalls, 2);
+      expect(core.sessionCopyCreateRuns, 1);
       expect(find.text('Synthetic title'), findsNothing);
       expect(find.byKey(const Key('save')), findsNothing);
-      await tester.tap(find.text('打开已保存副本'));
-      await tester.pumpAndSettle();
       expect(core.savedCopyOpens, 1);
       expect(core.discards + core.saveAsChecks + core.saves, 0);
       expect(find.byKey(const Key('password')), findsOneWidget);
     },
   );
+  testWidgets('persistent ordinary copy finish failure retries only once', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..persistentCopyFinishFailure = true;
+    await prepare(tester, core);
+    await chooseSaveAs(tester);
+    expect(core.sessionCopyFinishCalls, 2);
+    expect(core.sessionCopyCreateRuns, 1);
+    expect(core.saveAsChecks, 0);
+    expect(find.text('检查另存结果'), findsOneWidget);
+    expect(find.text('打开已保存副本'), findsOneWidget);
+    await tester.tap(find.text('取消另存'));
+    await tester.pumpAndSettle();
+  });
+  for (final conflict in [false, true]) {
+    testWidgets(
+      'backup preserves submitted modifications when save fails: conflict=$conflict',
+      (tester) async {
+        final core = SyntheticCore();
+        await prepare(tester, core);
+        core.dirty = true;
+        core.failSave = !conflict;
+        core.conflictSave = conflict;
+        unawaited(
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .handlePlatformMessage(
+                coreChannel.name,
+                const StandardMethodCodec().encodeMethodCall(
+                  const MethodCall('manualBackupRequested'),
+                ),
+                (_) {},
+              ),
+        );
+        await tester.pumpAndSettle();
+        expect(core.saves, 1);
+        expect(core.manualBackups, 0);
+        expect(core.dirty, isTrue);
+        expect(find.text('Synthetic title'), findsWidgets);
+        expect(find.byKey(const Key('error')), findsOneWidget);
+      },
+    );
+  }
+  for (final mode in ['needs-recovery', 'authorization-cancel', 'lock']) {
+    testWidgets('backup automatic save stops safely: $mode', (tester) async {
+      final core = SyntheticCore();
+      await prepare(tester, core);
+      core.dirty = true;
+      core.backupNeedsRecovery = mode == 'needs-recovery';
+      core.cancelAuthorization = mode == 'authorization-cancel';
+      if (mode == 'lock') core.saveCompletion = Completer<Object?>();
+      unawaited(
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .handlePlatformMessage(
+              coreChannel.name,
+              const StandardMethodCodec().encodeMethodCall(
+                const MethodCall('manualBackupRequested'),
+              ),
+              (_) {},
+            ),
+      );
+      await tester.pumpAndSettle();
+      if (mode == 'lock') {
+        expect(core.saves, 1);
+        await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .handlePlatformMessage(
+              coreChannel.name,
+              const StandardMethodCodec().encodeMethodCall(
+                const MethodCall('sessionRevoked'),
+              ),
+              (_) {},
+            );
+        await tester.pumpAndSettle();
+        core.saveCompletion!.complete(null);
+        await tester.pumpAndSettle();
+        expect(find.text('Synthetic title'), findsNothing);
+      } else {
+        expect(core.saves, 0);
+        expect(core.dirty, isTrue);
+        expect(find.text('Synthetic title'), findsWidgets);
+      }
+      expect(core.manualBackups, 0);
+    });
+  }
   testWidgets(
     'lost create ACK automatically confirms and opens the same copy',
     (tester) async {
@@ -2297,8 +2382,6 @@ void main() {
         ..failSavedCopyOpen = true;
       await prepare(tester, core);
       await chooseSaveAs(tester);
-      await tester.tap(find.text('打开已保存副本'));
-      await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.text('副本暂时无法打开，请重新选择文件'), findsOneWidget);
       expect(core.savedCopyOpens, 1);

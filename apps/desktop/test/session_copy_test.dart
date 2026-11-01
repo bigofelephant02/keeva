@@ -550,6 +550,28 @@ void main() {
       await request.close();
     },
   );
+  for (final error in [
+    frb.BridgeSessionCopyError.locked,
+    frb.BridgeSessionCopyError.invalidHandle,
+    frb.BridgeSessionCopyError.staleEpoch,
+  ]) {
+    test(
+      'finish lifecycle failure maps to nonretryable core4: $error',
+      () async {
+        final request = (await prepare())!;
+        await request.run(reconcile: false);
+        api.finishError = error;
+        await expectLater(
+          request.finish(onClosing: () {}),
+          throwsA(
+            isA<PlatformException>().having((e) => e.code, 'code', 'core_4'),
+          ),
+        );
+        expect(api.events.where((e) => e == 'finish').length, 1);
+        await request.close();
+      },
+    );
+  }
   for (final badTuple in [false, true]) {
     test(
       'finish ${badTuple ? 'foreign tuple' : 'lost ACK'} stays unconfirmed until explicit open choice',

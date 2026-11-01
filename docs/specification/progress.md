@@ -1,3 +1,14 @@
+## 2026-11-01：全产品任务流程简化——授权、备份与普通另存
+
+- 删除宽/紧凑界面常驻“允许编辑/重新授权”，同时删Dart ActionRegistry孤立action和Native白名单key，保留实际编辑按需授权及真实只读原因。命令合同严格17项，obsolete授权key拒绝。
+- 普通另存finish复用同request/scope一次幂等自动重试，onClosing仅执行一次；typed/Native生命周期错误映射core4而不重试，不重新create/KDF/选址。持续失败仍保留补救；不是无限后台重试。
+- 手动备份对已提交dirty exactrevision先安全保存一次，再typed确认同revision clean后执行原备份；needsRecovery、未确认mutation、未提交表单、权限取消、锁定或源改变均停止。取消目标不会撤销已确认且完成的保存，失败留内容。
+- 三条输出check scope有效时直接复用原registration；失效先自动恢复同目录bookmark并fstat/lstat核对平台目录identity，只有真实授权失败才系统panel。新scope/owner都成功后再替换，原request/basename/source/epoch及Rust最终核对门保留；Swift不分类业务成功。ABI26/FRB2不变，Rust/schema未改。
+- Flutter目标304/analyze、全量1222、Foundation66/216.912s、严格17命令harness及签名79/source guard通过。首轮target误列不存在文件及旧18项断言已改，非业务门放宽。不重复未变Rust的Clippy/FRB生成。
+- 未注入故障的隔离79用真实备份位置阻碍生成已提交未保存修改，原件cipher未变；恢复位置后直接点手动备份，应用先保存修改再一次选址完成备份。正常另存一次选择自动切到副本，解锁和冷启动可编辑无重复授权。原库/备份/副本及各独立重存共6完整Canonical比较、XC历史/附件bytes/KDF参数检查通过。备份按实际观察默认文件名验证；副本经AX设置名称且回读确认，不把键盘自动化未改字段的情况算作产品键盘输入通过。
+- source/helper签名、主text/Flutter等价、内部probe排除通过，正常退出注销移Trash；合成数据保留，正式65不变。异常结果三条check scope的完整GUI故障/真实失效续权未注入，本片不称其全矩阵通过。见product-operation-simplification.md及evidence/product-operation-simplification-2026-11-01/。
+- 原四个审计实现点均落地并补适用验证；完整异常交互、旧“检查结果”用语/重试任务收敛、VoiceOver及全P0仍归原A-05/B-06/F/G开放项。固定V1 **30/37完成、7未完成**，不增总数不关闭父项。
+
 ## 2026-11-01：按用户纠正删除普通解锁恢复四选一，自动接续已提交保存
 
 - 用户明确要求全产品简洁有效、流程参考1Password；应用自动处理可安全判断的校验/保存/结果核对/接续/收尾，不让用户管理内部恢复记录。已更新Keelune_V1_SPEC §7.1a和interaction-simplification.md，停止旧77四选一流程验收；不为保留旧设计继续扩展正常另存恢复入口。

@@ -1,4 +1,5 @@
 import Cocoa
+import Darwin
 import FlutterMacOS
 import KeepluneNative
 
@@ -947,6 +948,44 @@ class CoreBridge {
             } catch { location.access.shutdown(); throw error }
         } catch { result(failure(error)) }
     }
+    // Restore only the already selected directory capability. This never
+    // classifies a copy result, reads candidate bytes or changes its basename.
+    private func restoreOutputLocation(_ choice: OutputSelection,
+                                       isCurrent: () -> Bool) throws -> NewLocation? {
+        let expected = choice.location.url.deletingLastPathComponent().standardizedFileURL
+        func open(_ bookmark: DirectoryWriteBookmark) throws -> NewLocation {
+            let writes = NativeWriteDirectoryAccess()
+            do {
+                let grant = try writes.openBookmark(bookmark)
+                try writes.withDirectory(grant) { lease in try lease.withDescriptor { descriptor in
+                    var opened = stat(), selected = stat()
+                    guard fstat(descriptor, &opened) == 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
+                    guard lstat(expected.path, &selected) == 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
+                    guard selected.st_mode & S_IFMT == S_IFDIR,
+                          opened.st_dev == selected.st_dev, opened.st_ino == selected.st_ino else {
+                        throw FileAccessFailure.conflict
+                    }
+                } }
+                guard isCurrent() else { throw FileAccessFailure.revoked }
+                return NewLocation(url: choice.location.url, access: writes, capability: grant, bookmark: bookmark)
+            } catch { writes.shutdown(); throw error }
+        }
+        do { return try open(DirectoryWriteBookmark.restore(choice.location.bookmark.storedData())) }
+        catch let error as FileAccessFailure {
+            // Filesystem conflicts, missing directories and resource failures
+            // are not evidence that selecting the same folder will fix access.
+            guard [FileAccessFailure.revoked, .staleBookmark, .permissionDenied, .invalidGrant].contains(error) else { throw error }
+        }
+        guard isCurrent() else { throw FileAccessFailure.revoked }
+        let panel = NSOpenPanel()
+        panel.title = "允许访问保存位置"
+        panel.message = "重新选择刚才保存的文件夹，以继续完成操作。"
+        panel.canChooseFiles = false; panel.canChooseDirectories = true; panel.allowsMultipleSelection = false
+        panel.directoryURL = expected
+        guard panel.runModal() == .OK, let directory = panel.url else { return nil }
+        guard isCurrent(), directory.standardizedFileURL == expected else { throw FileAccessFailure.invalidGrant }
+        return try open(DirectoryWriteBookmark.forSelectedDirectory(directory))
+    }
     private func prepareRecoveryCopyCheckScope(_ args: [String: Any], _ result: @escaping FlutterResult) {
         guard Set(args.keys) == Set(["ticket", "request"]),
               let choice = recoveryCopySelection, choice.selection == selectionID,
@@ -954,25 +993,27 @@ class CoreBridge {
               args["request"] as? UInt64 == choice.owner?.opaqueContext, let owner = choice.owner else {
             result(failure(FileAccessFailure.revoked)); return
         }
+        // The existing scope already binds this exact request and filename.
+        // Rust will perform the actual reconciliation through its fresh lease.
+        if choice.location.access.isCurrent(choice.location.capability) {
+            result(recoveryOutputTransport(choice)); return
+        }
+        let started = generation
         do {
-            let started = generation, panel = NSOpenPanel()
-            panel.title = "检查另存结果"; panel.message = "选择刚才保存的文件夹。已有文件不会被覆盖。"
-            panel.canChooseFiles = false; panel.canChooseDirectories = true; panel.allowsMultipleSelection = false
-            panel.directoryURL = choice.location.url.deletingLastPathComponent()
-            guard panel.runModal() == .OK, let directory = panel.url else { result(nil); return }
-            guard started == generation, recoveryCopySelection === choice,
-                  directory.standardizedFileURL == choice.location.url.deletingLastPathComponent().standardizedFileURL else { throw FileAccessFailure.revoked }
-            let writes = NativeWriteDirectoryAccess(), bookmark = try DirectoryWriteBookmark.forSelectedDirectory(directory)
-            let grant = try writes.openBookmark(bookmark)
+            guard let location = try restoreOutputLocation(choice, isCurrent: {
+                self.generation == started && self.recoveryCopySelection === choice &&
+                self.selectionID == choice.selection && choice.owner === owner
+            }) else { result(nil); return }
             do {
                 let scope = try NativeOutputScopeRegistration(host: host, recoverySource: recoveryCopySource,
-                    request: owner.opaqueContext, name: choice.location.url.lastPathComponent, access: writes, capability: grant)
-                let replacement = try owner.replacingPlatformGrant(access: writes, capability: grant)
-                choice.scope.close(); choice.location.access.shutdown()
-                choice.scope = scope; choice.owner = replacement
-                choice.location = NewLocation(url: choice.location.url, access: writes, capability: grant, bookmark: bookmark)
+                    request: owner.opaqueContext, name: choice.location.url.lastPathComponent,
+                    access: location.access, capability: location.capability)
+                let replacement = try owner.replacingPlatformGrant(access: location.access, capability: location.capability)
+                let oldScope = choice.scope, oldLocation = choice.location
+                choice.scope = scope; choice.owner = replacement; choice.location = location
+                oldScope.close(); oldLocation.access.shutdown()
                 result(recoveryOutputTransport(choice))
-            } catch { writes.shutdown(); throw error }
+            } catch { location.access.shutdown(); throw error }
         } catch { result(failure(error)) }
     }
     private func endRecoveryCopySelection(_ args: [String: Any], _ result: @escaping FlutterResult) {
@@ -1074,27 +1115,25 @@ class CoreBridge {
               choice.selection == selectionID, attachmentSessionIsCurrent(choice.token.handle, choice.token.epoch) else {
             result(FlutterError(code: "stale", message: "操作已失效，请检查已选择的文件", details: nil)); return
         }
+        if choice.location.access.isCurrent(choice.location.capability) {
+            result(outputScopeTransport(choice)); return
+        }
+        let started = generation
         do {
-            let started = generation, panel = NSOpenPanel()
-            panel.title = copy ? "检查另存结果" : "检查备份结果"; panel.message = "选择刚才保存的文件夹。已有文件不会被覆盖。"
-            panel.canChooseFiles = false; panel.canChooseDirectories = true; panel.allowsMultipleSelection = false
-            panel.directoryURL = choice.location.url.deletingLastPathComponent()
-            guard panel.runModal() == .OK, let directory = panel.url else { result(nil); return }
-            guard started == generation, outputSelection(copy: copy) === choice,
-                  directory.standardizedFileURL == choice.location.url.deletingLastPathComponent().standardizedFileURL else {
-                throw FileAccessFailure.invalidGrant
-            }
-            let writes = NativeWriteDirectoryAccess(), bookmark = try DirectoryWriteBookmark.forSelectedDirectory(directory)
-            let grant = try writes.openBookmark(bookmark)
+            guard let location = try restoreOutputLocation(choice, isCurrent: {
+                self.generation == started && self.outputSelection(copy: copy) === choice &&
+                self.selectionID == choice.selection && choice.owner === owner &&
+                self.attachmentSessionIsCurrent(choice.token.handle, choice.token.epoch)
+            }) else { result(nil); return }
             do {
-                let scope = try NativeOutputScopeRegistration(host: host, token: choice.token, name: choice.location.url.lastPathComponent,
-                    access: writes, capability: grant)
-                let replacement = try owner.replacingPlatformGrant(access: writes, capability: grant)
-                choice.scope.close(); choice.location.access.shutdown()
-                choice.location = NewLocation(url: choice.location.url, access: writes, capability: grant, bookmark: bookmark)
-                choice.scope = scope; choice.owner = replacement
+                let scope = try NativeOutputScopeRegistration(host: host, token: choice.token,
+                    name: choice.location.url.lastPathComponent, access: location.access, capability: location.capability)
+                let replacement = try owner.replacingPlatformGrant(access: location.access, capability: location.capability)
+                let oldScope = choice.scope, oldLocation = choice.location
+                choice.location = location; choice.scope = scope; choice.owner = replacement
+                oldScope.close(); oldLocation.access.shutdown()
                 result(outputScopeTransport(choice))
-            } catch { writes.shutdown(); throw error }
+            } catch { location.access.shutdown(); throw error }
         } catch { result(failure(error)) }
     }
 

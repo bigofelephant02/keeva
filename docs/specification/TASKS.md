@@ -378,6 +378,7 @@
 用户再次纠正：停止普通解锁“发现未保存修改”四选一验收。先按interaction-simplification.md实现Rust可证明原件未变时自动接续已确认保存，失败保留内容；只有真实外改/丢失才必要决策。A-05bb的关联原件正常copy旧场景不得为保留旧交互继续实现，内部事务验收改用真实冲突或用户主动选出的脱离来源。顶层37项不变。
 
 - [x] **现有A-05/B-06交互纠正** 删除普通解锁恢复四选一，自动接续已提交保存；失败保留可用内容，未提交表单不自动提交，真正外改才必要选择。ABI26/Native13/Foundation66/Flutter1213/签名78及两个原件实际失败→自动成功、4完整独立比较通过。全产品同类入口仍待复核，见automatic-save-resumption.md，不新增顶层项。
+- [x] **现有A-05/B-06任务流程简化（实现与有限验收）** 常驻授权动作实删、普通另存同request一次finish重试、备份先保存已提交exactrevision、三路核对优先原能力/自动恢复书签。Flutter1222/Foundation66/签名79、实际备份自动续存与另存冷开及6完整独立比较通过；check scope真实故障全矩阵未注入，父项不关。见product-operation-simplification.md。
 
 - [x] **A-05bc** 单次SavePanel真实Sandbox有限probe：同卷RENAME_EXCL原子创建/0600/不覆盖/旁邻权限隔离通过；目录open EPERM，完整持久事务/冷书签/普通保存尚未实现，不关闭A-05bb或整体UX。见interaction-simplification.md。
 

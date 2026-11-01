@@ -2,7 +2,8 @@ import Foundation
 
 @main struct CommandAvailabilitySmoke {
   static func main() {
-    precondition(NativeCommandAvailability.names.count == 18)
+    precondition(NativeCommandAvailability.names.count == 17)
+    precondition(!NativeCommandAvailability.names.contains("authorizeEditingRequested"))
     var presentation = NativeCommandAvailability()
     precondition(!presentation.isEnabled("saveRequested"))
     let all = Dictionary(uniqueKeysWithValues: NativeCommandAvailability.names.map { ($0, true) })
@@ -28,6 +29,8 @@ import Foundation
     precondition(NativeCommandAvailability.names.filter { $0 != "lockRequested" }.allSatisfy { !presentation.isEnabled($0) })
     var extra = all; extra["unrecognized"] = true
     precondition(!presentation.update(extra, contextMatches: true))
+    var obsolete = all; obsolete["authorizeEditingRequested"] = true
+    precondition(!presentation.update(obsolete, contextMatches: true))
     var missing = all; missing.removeValue(forKey: "saveRequested")
     precondition(!presentation.update(missing, contextMatches: true))
     var malformed: [String: Any] = all; malformed["saveRequested"] = "enabled"

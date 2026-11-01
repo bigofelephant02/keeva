@@ -575,7 +575,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     'settingsRequested': AppCommand.settings,
     'vaultSettingsRequested': AppCommand.vaultSettings,
     'toggleSidebarRequested': AppCommand.toggleSidebar,
-    'authorizeEditingRequested': AppCommand.authorizeEditing,
     'lockRequested': AppCommand.lock,
     'manualBackupRequested': AppCommand.manualBackup,
     'backupListRequested': AppCommand.backupList,
@@ -591,7 +590,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     'new-vault' => AppCommand.newVault,
     'open' => AppCommand.open,
     'save' => AppCommand.save,
-    'authorize' => AppCommand.authorizeEditing,
     'save-as' => AppCommand.saveAs,
     'vault-settings' => AppCommand.vaultSettings,
     'lock' => AppCommand.lock,
@@ -1097,22 +1095,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             AppCommand.recoveries: CommandBinding(
               enabled: () => mounted && !busy && !editing && !leaving,
               execute: showRecoveries,
-            ),
-            AppCommand.authorizeEditing: CommandBinding.withResult(
-              enabled: () =>
-                  !mutationBlocked &&
-                  mounted &&
-                  token?['editable'] == true &&
-                  !busy &&
-                  !editing &&
-                  !leaving,
-              execute: () async {
-                if (await authorize()) return const CommandResult.completed();
-                // The handler already presents mapped platform errors.
-                return error == null
-                    ? const CommandResult.cancelled()
-                    : const CommandResult.handled();
-              },
             ),
             AppCommand.settings: CommandBinding(
               enabled: () =>
@@ -5075,20 +5057,53 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         selection == sourceSelection;
     manual_backup.ManualBackupRequest? request;
     try {
-      final state = await state_bridge.readSessionWriteState(
+      var state = await state_bridge.readSessionWriteState(
         session,
         isCurrent: isCurrent,
       );
       if (!isCurrent() || busy || editing || leaving) return;
-      if (state.dirty || state.needsRecovery) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('请先保存或放弃当前修改，再创建备份')));
-        return;
-      }
+      requireConfirmedMutationState();
+      if (state.needsRecovery)
+        throw PlatformException(
+          code: 'backup',
+          message: '暂时无法创建备份，请重新打开密码库以完成上次保存。',
+        );
       setState(() {
         busy = true;
         error = null;
       });
+      if (state.dirty) {
+        final revision = state.revision;
+        if (!state.canSave) {
+          final granted = await authorizeSelectedEditing(current);
+          if (!isCurrent() || !granted) return;
+          state = await state_bridge.readSessionWriteState(
+            session,
+            isCurrent: isCurrent,
+          );
+          if (!isCurrent()) return;
+          if (!state.canSave ||
+              state.needsRecovery ||
+              state.revision != revision)
+            throw PlatformException(
+              code: 'backup',
+              message: '密码库状态已改变，修改仍保留，请稍后重试备份。',
+            );
+        }
+        await saveBoundSession(current!, expectedRevision: revision.toInt());
+        if (!isCurrent()) return;
+        setState(() => dirty = false);
+        state = await state_bridge.readSessionWriteState(
+          session,
+          isCurrent: isCurrent,
+        );
+        if (!isCurrent()) return;
+        if (state.dirty || state.needsRecovery || state.revision != revision)
+          throw PlatformException(
+            code: 'backup',
+            message: '修改已保存，但暂时无法创建备份，请稍后重试。',
+          );
+      }
       request = await manual_backup.prepareManualBackup(
         session: session,
         expectedRevision: state.revision,
@@ -5240,6 +5255,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           created = false,
           readyToCreate = false;
       var message = '';
+      var presentationClosed = false;
       while (isCurrent()) {
         if (execute) {
           try {
@@ -5255,10 +5271,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               if (readyToCreate) message = '尚未生成副本。可以在刚才选择的位置重试保存。';
             }
             if (created) {
-              await request.finish(
-                onClosing: () {
-                  if (isCurrent()) setState(clearView);
-                },
+              await finishOutputWithRetry(
+                finish: () => request!.finish(
+                  onClosing: () {
+                    if (!presentationClosed && isCurrent()) {
+                      presentationClosed = true;
+                      setState(clearView);
+                    }
+                  },
+                ),
+                isCurrent: isCurrent,
               );
               if (!isCurrent()) return;
               await openCopy();
@@ -8340,11 +8362,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                               child: const Text('保存'),
                             ),
                             PopupMenuItem(
-                              value: 'authorize',
-                              enabled: compactMenuEnabled('authorize'),
-                              child: Text(authorized ? '重新授权' : '允许编辑'),
-                            ),
-                            PopupMenuItem(
                               value: 'save-as',
                               enabled: compactMenuEnabled('save-as'),
                               child: const Text('另存为…'),
@@ -8437,13 +8454,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                               : null,
                           icon: const Icon(Icons.save_outlined),
                           label: const Text('保存'),
-                        ),
-                      if (unlocked && token?['editable'] == true)
-                        TextButton(
-                          onPressed: commandHandler(
-                            AppCommand.authorizeEditing,
-                          ),
-                          child: Text(authorized ? '重新授权' : '允许编辑'),
                         ),
                       if (name != null || unlocked || busy)
                         TextButton.icon(

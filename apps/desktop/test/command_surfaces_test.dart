@@ -90,7 +90,10 @@ void main() {
       await prepare(tester, core);
       Map availability() =>
           core.reportedInterface!['commandAvailability'] as Map;
-      expect(availability().length, 18);
+      expect(availability().length, 17);
+      expect(availability(), isNot(contains('authorizeEditingRequested')));
+      expect(find.text('允许编辑'), findsNothing);
+      expect(find.text('重新授权'), findsNothing);
       expect(availability()['saveRequested'], false);
       for (final key in [
         'newEntryRequested',
@@ -137,7 +140,6 @@ void main() {
         'saveRequested',
         'newEntryRequested',
         'saveAsRequested',
-        'authorizeEditingRequested',
       ])
         expect(availability[key], false);
       expect(availability['findRequested'], true);

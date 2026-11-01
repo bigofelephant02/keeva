@@ -1,3 +1,7 @@
+## 候选79任务流程简化接续
+
+常驻授权action已从UI/Dart/Native实删；普通另存一次幂等finish重试；手动备份自动保存已提交exactrevision再备份；三路输出核对先原能力/自动恢复bookmark。Flutter1222/Foundation66/216.912s与79实际备份自动续存、另存冷开、6独立完整比较通过。ABI26/FRB2未变，正式65不覆盖。完整check scope失效/丢ACK桌面注入、异常“检查结果”任务重试语义仍待原A-05/B-06/G收口；不要重建已删除授权按钮。见product-operation-simplification.md，固定30/37、7项未完成。
+
 ## 2026-11-01 最新用户产品纠正（高于下面历史验收步骤）
 
 所有功能以简洁任务流程为准，参考1Password；能安全自动完成的内部步骤不交给用户。普通解锁“四选一恢复”已删除，原件未变的已提交修改自动typed恢复+一次安全保存，失败留可用内容。真实外改才冲突，用户主动选取无原件内容后才新位置。候选78/ABI26实际验证通过；正式65未自动覆盖。见automatic-save-resumption.md、interaction-simplification.md与最新progress。旧A-05bb关联原件正常copy四选流程停止验收，不要为了旧矩阵重新增加按钮；后续对应合同从真实冲突/无原件来源验证。全产品审计4项仍在原任务范围，固定30/37、7未完成。
