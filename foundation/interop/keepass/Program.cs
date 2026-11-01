@@ -704,22 +704,26 @@ partial class Program
         InspectNewLoaded(db, "SYNTHETIC_NEW_VAULT");
     }
 
-    static void InspectNewLoaded(PwDatabase db, string title)
+    static void InspectNewLoaded(PwDatabase db, string title, uint entries = 0)
     {
-        if (db.RootGroup.Name != title || db.RootGroup.GetEntries(true).UCount != 0 || db.RootGroup.Groups.UCount != 0) throw new ManagementFailure(71);
+        if (db.RootGroup.Name != title || db.RootGroup.GetEntries(true).UCount != entries || db.RootGroup.Groups.UCount != 0) throw new ManagementFailure(71);
         if (db.HistoryMaxItems != 10 || db.HistoryMaxSize != 6 * 1024 * 1024) throw new ManagementFailure(74);
         if (!db.DataCipherUuid.Equals(new StandardAesEngine().CipherUuid) || !db.KdfParameters.KdfUuid.Equals(new Argon2Kdf(Argon2Type.ID).Uuid)) throw new ManagementFailure(72);
         if (db.KdfParameters.GetUInt64(Argon2Kdf.ParamMemory, 0) != 67108864UL || db.KdfParameters.GetUInt64(Argon2Kdf.ParamIterations, 0) != 3UL || db.KdfParameters.GetUInt32(Argon2Kdf.ParamParallelism, 0) != 2) throw new ManagementFailure(73);
     }
 
-    static void InspectTypedCreation(string work, string mode)
+    static void InspectTypedCreation(string work, string mode, string title = "Synthetic Typed Creation", string entryTitle = null)
     {
         var original = Load(work, "Synthetic Typed Creation.kdbx", mode);
-        InspectNewLoaded(original, "Synthetic Typed Creation");
+        InspectNewLoaded(original, title, entryTitle == null ? 0U : 1U);
+        if (entryTitle != null) {
+            var entry = original.RootGroup.GetEntries(true).GetAt(0);
+            if (entry.Strings.ReadSafe("Title") != entryTitle || entry.History.UCount != 0 || entry.Binaries.UCount != 0) throw new ManagementFailure(76);
+        }
         var expected = Canonical(original);
         SaveNew(original, Path.Combine(work, "independent-typed-creation.kdbx"));
         var reopened = Load(work, "independent-typed-creation.kdbx", mode);
-        InspectNewLoaded(reopened, "Synthetic Typed Creation");
+        InspectNewLoaded(reopened, title, entryTitle == null ? 0U : 1U);
         if (!XNode.DeepEquals(expected, Canonical(reopened))) throw new ManagementFailure(75);
     }
 
@@ -1076,7 +1080,7 @@ partial class Program
             else if (args[0] == "compare-recycle") CompareRecycle(work, mode, int.Parse(args[4]), args.Length > 5 && args[5] == "resaved");
             else if (args[0] == "resave-recycle") SaveNew(Load(work, "recycle-" + int.Parse(args[4]) + ".kdbx", mode), Path.Combine(work, "independent-recycle-" + int.Parse(args[4]) + ".kdbx"));
             else if (args[0] == "inspect-new") InspectNew(work, mode);
-            else if (args[0] == "inspect-typed-creation") InspectTypedCreation(work, mode);
+            else if (args[0] == "inspect-typed-creation") InspectTypedCreation(work, mode, args.Length > 4 ? args[4] : "Synthetic Typed Creation", args.Length > 5 ? args[5] : null);
             else if (args[0] == "compare-new-management") CompareManagement(work, mode, "rust.kdbx", false);
             else if (args[0] == "compare-new-management-resaved") CompareManagement(work, mode, "independent.kdbx", false);
             else if (args[0] == "compare-movement") CompareMovement(work, mode);

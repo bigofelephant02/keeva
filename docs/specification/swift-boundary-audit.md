@@ -1,5 +1,15 @@
 # Swift遗留边界核对
 
+## 2026-11-01 c9955a4 独立复审：旧路由为0不是业务全清零
+
+旧清单的MethodChannel业务路由已删除，这一事实不等于所有Swift业务实现或业务调用已迁完。复审明确发现：
+
+1. CoreBridge.savedLocationState仍解析KlLocalState.phase/revision/saved_revision，refreshSavedLocation仍直接读取kl_session_vault_name业务JSON。bookmark IO本身保留，但其保存资格应由Rust窄证明提供，库名应取typed投影。
+2. 普通activateUnlocked仍通过NativeLocalWriteBinding.init→kl_local_bind→save_attach_formal触发writer业务准入。规则虽在Rust，尚未走完整typed授权/接纳/确认合同；应复用现有authorizeVaultEditing管线和已有grant，无额外文件面板。
+3. LocalWriteBinding/ReadSourceBinding仍将只被harness调用的旧edit/mutate/save/restore/credential/unlock包装编入产品；这些将移内部legacy扩展，不能仅以无产品调用为由说它们已经不存在。
+
+这些是原A-05的内部边界债务，不是新产品需求，不增加37总项或原9入口验收分母。当前9入口成功/故障验收与上述内部边界必须都完成，A-05才可关闭。用户要求的进度不能用“路由计数0”掩盖这些事实。必要平台身份/authority检查、lease/书签、输入/窗口/菜单与原始本地偏好仍保留。
+
 ## 当前剩余（2026-11-01，Release64之后核对）
 
 已识别的旧Swift业务路由源码剩余0入口：最后创建3入口由A-05bi删除，旧NativeNewVaultRequest移内部harness。对应类型化实现已汇合，但完整产品验收仍3组9入口（创建3、恢复副本4、放弃2），不能把源码清零当作A-05完成。Swift保留真实文件能力与授权、窗口菜单/输入/剪贴板、本地平台元数据及Rust权威证明后的文件接纳，未宣称Swift文件或所有C调用都应清零。附件导入是已核对的必要平台文件能力，业务校验/暂存/修改在Rust，不另计一组。窗口、菜单、书签、输入和剪贴板等平台适配保留。当前精确路由见frb-gap.md；下文六组及行数为历史快照。

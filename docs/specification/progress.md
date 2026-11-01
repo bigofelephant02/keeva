@@ -1,3 +1,12 @@
+## 2026-11-01：A-05bj 创建库实机成功与冷保存闭环；边界复审补证据
+
+- 用户亲自完成Release72的新凭据输入与提交，实际用默认名称创建在Documents/我的密码库.kdbx（非预期英文名/项目目录）。已通过隔离helper唯一新location元数据确认它是本次新建合成库，没有扫描或读取其他用户库；文稿中的合成文件保留，不挪动或删除。
+- 实际创建后自动解锁为空库，冷启动使用合成既有凭据可解锁并可编辑。新增仅标题SYNTHETIC_TYPED_CREATION_ENTRY，一次保存返回1条目、无重复目录授权，再次冷启动仍1条目。未设置条目密码或操作真实凭据。
+- 空库及首次保存后快照分别经官方KeePass2.61.1完整Canonical重存比较、KeePassXC原件与重存件结构/历史默认验证，检查期间原文件不变。原始空库和编辑后密文快照均内部保留；不提交数据库或解密XML。
+- 运行的隔离72签名/主text/Flutter匹配原qualification，所有原source hash与已提交c9955a4一致；不拿正在进行的Swift包装清理源码冒充已测试应用。helper正常退出、注销移Trash，正式65未变。证据evidence/typed-vault-creation-gui-2026-11-01/。
+- 创建成功与冷日常保存链路已补，不再等待用户输入；完整创建失败/冲突/锁定实机、恢复副本/显式放弃矩阵仍开放，因此原迁移验收仍3组9入口，V1固定30/37完成、7未完成。
+- 独立Swift审计纠正统计口径：旧清单MethodChannel路由0成立，但不能说Swift业务源码全清零。c9955a4仍有savedLocationState在Swift解释phase/revision/saved_revision、refreshSavedLocation业务JSON库名读取，以及普通activateUnlocked→kl_local_bind writer准入；均属于原A-05内部实现，不新增顶层或迁移入口分母。未调用但编入产品的旧业务包装另一个未提交清理切片处理。详见swift-boundary-audit.md当前复审段落。
+
 ## 2026-11-01：A-05bi 创建库业务迁Rust，旧Swift路由源码清零
 
 - 删除createVault/recoverCreation/cancelCreate及NativeNewVaultRequest产品实现，旧类仅内部harness。平台只一次选址、真实OutputScope1借权/同目标授权恢复、Rust可信Created getter后的bookmark/来源接纳；主密码不再发Swift。

@@ -1,0 +1,11 @@
+{
+  "synthetic_only": true,
+  "user_created_gui_library": true,
+  "first_entry_saved_without_permission_panel": true,
+  "second_cold_unlock_one_entry": true,
+  "independent_keepass_full_canonical_resave": "passed",
+  "keepassxc_original_and_resaved_first_entry": "passed",
+  "source_unchanged_during_independent_checks": true,
+  "source_sha256": "c7fe2d68e3f310079443c6c004297f1572ff2c491820cf1e8e27a4fe64aa95fd",
+  "resaved_sha256": "558b348b94fc1f48e94054462e50e1fd7b0cb76c22bdd0d2f5af501c5a6a7b41"
+}
