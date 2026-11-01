@@ -1,3 +1,9 @@
+## 2026-11-02：主密码入口自动完成已提交保存（实机待验收）
+
+设置快照与主密码入口之间若Rust确认存在已提交Dirty修改，Flutter复用`saveSubmittedChangesForTask`按所见exact revision完成一次原安全保存，再typed读取并核对同session/revision的Clean与savedRevision后直接显示空主密码表单，不再请用户先退出自行保存。未提交设置输入仍禁止进入改密；Uncertain及其他非确定态不自动写，写失败/外改保留原内容并停止改密，锁定/切库使等待结果失效，保存后无法读取或revision不符也不打开表单。Rust改密必须Clean的规则不变，没有新增Swift流程或权限入口。
+
+新增7项Widget回归，相关目标42/42、全量Flutter1316/1316（92s）、analyze无问题，均用固定fvm工具链与合成数据；无旧产品断言需要修改。一次目标调用误列不存在的`credentials_test.dart`，该命令exit1且7项新例均通过；随后以实际`credential_save_test.dart`/`master_password_bridge_test.dart`重跑42项通过，原日志保留。证据：`evidence/credentials-prerequisite-save-2026-11-02/credentials-prerequisite-flutter-target.log`、`evidence/credentials-prerequisite-save-2026-11-02/credentials-prerequisite-flutter-target-final.log`（误列目标）、`evidence/credentials-prerequisite-save-2026-11-02/credentials-prerequisite-flutter-target-verified.log`、`evidence/credentials-prerequisite-save-2026-11-02/credentials-prerequisite-flutter-analyze.log`、`evidence/credentials-prerequisite-save-2026-11-02/credentials-prerequisite-flutter-full.log`。未运行Cargo/FRB/Release、未操作真实库或覆盖正式应用，新增分支尚待实际macOS联合验收；固定30/37完成、7项未完成，不据Widget测试关闭顶层验收。
+
 ## 2026-11-02：持久登记日志与 macOS 文件/受保护存储协议（产品未启用）
 
 - Core 将 durable Intent/Committed/Retired 接入既有登记生命周期；固定152字节非秘密日志，IO在门外，发布与撤销同门。默认16、local-write16通过。冷恢复只重建归属/精确清理责任，不恢复认证或Enabled。

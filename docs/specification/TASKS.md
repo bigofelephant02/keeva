@@ -430,3 +430,7 @@
 - [x] **A-05bl** 保存后位置证明/元数据rename门迁Rust，删Swift阶段/版本判断与库名业务JSON；typed名称失败仍刷新书签、不重写保存。Core4/Native3、Foundation66、Flutter1114/定向124/analyze、签名74通过；两次实际改名/冷解锁且第二次保存无授权面板，4次独立完整比较（两原件+两重存）及XC检查通过。普通unlock writer准入保留待下一步，原A-05/37项总数不变。见saved-location-proof-contract.md。
 - [x] **A-05bm** 普通解锁writer统一typed授权与Rust原子claim；产品旧bind/state入口移内部harness。Foundation66/Flutter1151/签名75、两次实际保存冷开和完整独立比较通过。见typed-unlock-writer-contract.md；A-05不关闭。
 - [x] **A-05bn** 首次typed unlock成功但响应丢失时，Rust attempt拥有未接纳receipt并精确回收未知token（含只读/无grant）；Native11/Flutter1162/定向100/Foundation66/签名76及实际两次保存冷开和独立完整比较通过。丢ACK为Rust/Flutter定向证据，非桌面注入；原A-05完整9入口仍待验收。见typed-unlock-attempt-contract.md。
+
+## 2026-11-02 最新补充：主密码入口的已提交保存接续
+
+- [x] **主密码入口前置保存（有限自动化验收）** 主密码入口复用既有前置safe-save门禁，确定Dirty才按exactrevision保存一次，随后typed同session/revision Clean核对才开空表单；未提交草稿/不确定态不提交，保存失败或外改保留内容，锁定后不续开。新增Widget7项，相关42/全量Flutter1316/analyze通过；误列不存在测试路径的初次命令及修正证据如实保留，见[交互简化记录](interaction-simplification.md)。未构建/实机验收或更新正式应用，顶层仍30/37、7未完成；后续统一候选补联合实机验收，不重复本切片单元流程，不声称全产品已复查完成。

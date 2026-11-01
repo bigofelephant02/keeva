@@ -175,3 +175,7 @@ A-05as已交付候选58的typed附件导出，Swift旧exportAttachment业务已�
 ## 2026-11-01：候选76接续
 
 A-05bm普通writer已统一typed授权/确认/claim，旧Swift bind/state仅内部harness；A-05bn首次普通unlock返回前由Rust attempt拥有receipt，readonly/no grant均可按clientticket精确回收未知响应，ABI25/FRB2。Native11/Foundation66/Flutter1162及76首次保存、lock/reunlock、冷保存/独立完整比较通过；正式65不变。详见typed-unlock-attempt-contract.md。下一批集中已有A-05bb恢复副本关联/脱离来源全产品故障矩阵，复用现有fixture和一次构建，勿继续拆新顶层清单。完整3组9入口及V1 30/37、7项未完成保持。
+
+## 2026-11-02 最新补充：主密码入口的已提交保存接续
+
+主密码入口复用既有前置safe-save门禁，确定Dirty才按exactrevision保存一次，随后typed同session/revision Clean核对才开空表单；未提交草稿/不确定态不提交，保存失败或外改保留内容，锁定后不续开。新增Widget7项，相关42/全量Flutter1316/analyze通过；误列不存在测试路径的初次命令及修正证据如实保留，见[交互简化记录](interaction-simplification.md)。未构建/实机验收或更新正式应用，顶层仍30/37、7未完成；后续统一候选补联合实机验收，不重复本切片单元流程，不声称全产品已复查完成。

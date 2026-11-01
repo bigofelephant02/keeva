@@ -68,3 +68,9 @@
 实机暴露的共享完成tuple漏字段和冷编辑重复选址均已修；证据见evidence/single-destination-2026-11-01/。当前验证不覆盖新建/普通另存/附件完整单面板GUI、detached与全部失败矩阵，整体B-06/A-05bb保持开放。异常结果检查/恢复等剩余重复交互继续收敛，不据这一切片宣称产品全部简单化已完成。正式65保持，不自动覆盖。
 
 B-06ay：三种复制/备份结果不明时，先自动核对已选目标一次；确认已写就继续完成，确认缺失才询问重试，核对失败才恢复必要权限/冲突交互。仍不自动第二次创建，不处理foreign事务。范围与证据见output-auto-reconciliation.md，完整GUI故障矩阵尚待补。
+
+## 2026-11-02：主密码入口自动完成已提交保存（实机待验收）
+
+设置快照与主密码入口之间若Rust确认存在已提交Dirty修改，Flutter复用`saveSubmittedChangesForTask`按所见exact revision完成一次原安全保存，再typed读取并核对同session/revision的Clean与savedRevision后直接显示空主密码表单，不再请用户先退出自行保存。未提交设置输入仍禁止进入改密；Uncertain及其他非确定态不自动写，写失败/外改保留原内容并停止改密，锁定/切库使等待结果失效，保存后无法读取或revision不符也不打开表单。Rust改密必须Clean的规则不变，没有新增Swift流程或权限入口。
+
+新增7项Widget回归，相关目标42/42、全量Flutter1316/1316（92s）、analyze无问题，均用固定fvm工具链与合成数据；无旧产品断言需要修改。一次目标调用误列不存在的`credentials_test.dart`，该命令exit1且7项新例均通过；随后以实际`credential_save_test.dart`/`master_password_bridge_test.dart`重跑42项通过，原日志保留。证据：`evidence/credentials-prerequisite-save-2026-11-02/credentials-prerequisite-flutter-target.log`、`evidence/credentials-prerequisite-save-2026-11-02/credentials-prerequisite-flutter-target-final.log`（误列目标）、`evidence/credentials-prerequisite-save-2026-11-02/credentials-prerequisite-flutter-target-verified.log`、`evidence/credentials-prerequisite-save-2026-11-02/credentials-prerequisite-flutter-analyze.log`、`evidence/credentials-prerequisite-save-2026-11-02/credentials-prerequisite-flutter-full.log`。未运行Cargo/FRB/Release、未操作真实库或覆盖正式应用，新增分支尚待实际macOS联合验收；固定30/37完成、7项未完成，不据Widget测试关闭顶层验收。

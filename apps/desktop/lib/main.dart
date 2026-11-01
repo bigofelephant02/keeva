@@ -7166,10 +7166,22 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     BuildContext? credentialContext;
     structureControllers = controllers;
     try {
-      final state = await readSaveState(session, isCurrent: valid);
+      var state = await readSaveState(session, isCurrent: valid);
       if (!valid()) return;
       if (state.phase == BridgeSavePhase.uncertain)
         throw PlatformException(code: 'core_15');
+      if (state.phase == BridgeSavePhase.dirty &&
+          state.revision > state.savedRevision) {
+        final revision = state.revision;
+        await saveSubmittedChangesForTask(current, revision.toInt(), valid);
+        if (!valid()) return;
+        state = await readSaveState(session, isCurrent: valid);
+        if (!valid()) return;
+        if (state.revision != revision ||
+            state.phase != BridgeSavePhase.clean ||
+            state.savedRevision != revision)
+          throw PlatformException(code: 'credential_state_unavailable');
+      }
       if (state.phase != BridgeSavePhase.clean ||
           state.revision != state.savedRevision) {
         setState(() => dirty = true);
