@@ -1,0 +1,13 @@
+   Compiling vault_application v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_application)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.38s
+     Running unittests src/lib.rs (target/debug/deps/vault_application-76b087cbdb7c33e6)
+
+running 5 tests
+test save::tests::recovery_copy::recovery_copy_authenticates_without_original_write_session_and_retains_exact_ciphertext ... ok
+test save::tests::recovery_copy::recovery_copy_decrypt_is_fenced_by_lock_source_revoke_and_shutdown ... ok
+test save_as::tests::recovery_copy_controlled_kdf_rejects_competing_host_work_before_plan_publish ... ok
+test save_as::tests::recovery_copy_new_source_session_or_lock_blocks_namespace ... ok
+test save_as::tests::recovery_copy_permits_retirement_and_publication_fail_closed ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 115 filtered out; finished in 0.00s
+

@@ -135,6 +135,9 @@ impl CoreHost {
         epoch: u64,
     ) -> Result<(), CoreError> {
         let source = state.sources.get(&id).ok_or(CoreError::StaleEpoch)?;
+        if state.recovery_retirements.contains_key(&id) {
+            return Err(CoreError::Conflict);
+        }
         if source.epoch != epoch || !source.has_snapshot || source.pending.is_some() {
             return Err(CoreError::StaleEpoch);
         }
@@ -209,6 +212,11 @@ impl CoreHost {
             if state.generation != permit.generation {
                 return Err(CoreError::StaleEpoch);
             }
+            // This prepare owns exactly one permit. Other authentication work
+            // must settle before admitting an exclusive private recovery copy.
+            if state.unlocks_in_flight != 1 {
+                return Err(CoreError::Conflict);
+            }
             let source_epoch = if let Some(source) = source {
                 let epoch = state
                     .sources
@@ -267,6 +275,9 @@ impl CoreHost {
         plan._reservation
             .shrink_to(plan.encrypted.capacity() + std::mem::size_of::<SaveAsPlan>())
             .map_err(|_| CoreError::Internal)?;
+        // Keep KDF admission/quota until authentication and candidate allocation
+        // finish, then release only our permit before the final same-lock gate.
+        drop(permit);
         let state = self.state()?;
         self.save_as_check_locked(&state, &plan)?;
         Ok(plan)
@@ -480,6 +491,235 @@ mod tests {
             resume: Arc::new((Mutex::new(true), Condvar::new())),
             dropped: Arc::new(AtomicUsize::new(0)),
             oversized: false,
+        }
+    }
+    fn recovery_copy_blob() -> (save::RecoveryId, save::RecoveryBlob) {
+        use crate::storage::StorageProvider;
+        use sha2::{Digest, Sha256};
+        let id = save::RecoveryId::new([23; 32]).unwrap();
+        let encrypted = b"synthetic private encrypted candidate";
+        let mut bytes = vec![];
+        bytes.extend_from_slice(b"KLDRAFT1");
+        bytes.extend_from_slice(&id.bytes());
+        bytes.extend_from_slice(&Sha256::digest(b"synthetic base"));
+        bytes.extend_from_slice(&Sha256::digest(encrypted));
+        bytes.extend_from_slice(&1u64.to_le_bytes());
+        bytes.extend_from_slice(&(encrypted.len() as u64).to_le_bytes());
+        bytes.extend_from_slice(&[0; 32]);
+        bytes.extend_from_slice(encrypted);
+        let mut hash = Sha256::new();
+        hash.update(&bytes[..120]);
+        hash.update(&bytes[152..]);
+        bytes[120..152].copy_from_slice(&hash.finalize());
+        let store = crate::storage::MemoryStorage::default();
+        store.commit("draft", &bytes, None).unwrap();
+        (id, save::RecoveryBlob::read(&store, "draft").unwrap().0)
+    }
+    fn recovery_plan(
+        host: &CoreHost,
+        source: Option<u64>,
+        codec: &dyn VaultCodec,
+    ) -> Result<SaveAsPlan, CoreError> {
+        let (id, blob) = recovery_copy_blob();
+        let credentials = crate::UnlockCredentials {
+            password: Some("synthetic"),
+            keyfile: None,
+        };
+        match source {
+            Some(source) => host.prepare_recovery_save_as(
+                codec,
+                source,
+                id,
+                &blob,
+                blob.fingerprint(),
+                credentials,
+            ),
+            None => host.prepare_detached_recovery_save_as(
+                codec,
+                id,
+                &blob,
+                blob.fingerprint(),
+                credentials,
+            ),
+        }
+    }
+    fn recovery_source(host: &CoreHost) -> u64 {
+        let source = host.source_create().unwrap();
+        host.source_read_publish(host.source_read_begin(source).unwrap(), b"synthetic")
+            .unwrap();
+        source
+    }
+    #[test]
+    fn recovery_copy_permits_retirement_and_publication_fail_closed() {
+        for detached in [false, true] {
+            let host = CoreHost::default();
+            let source = if detached {
+                None
+            } else {
+                Some(recovery_source(&host))
+            };
+            let permit = host.begin_unlock().unwrap();
+            assert_eq!(
+                recovery_plan(&host, source, &codec()).err(),
+                Some(CoreError::Conflict)
+            );
+            drop(permit);
+            let plan = recovery_plan(&host, source, &codec()).unwrap();
+            // Successful prepare has released its own permit; publication works.
+            let publication = host
+                .begin_save_as(&plan, crate::allocate_handle().unwrap())
+                .unwrap();
+            let permit = host.begin_unlock().unwrap();
+            assert!(
+                publication
+                    .with_fence(|| panic!("concurrent KDF namespace"))
+                    .is_err()
+            );
+            assert!(host.save_as_candidate(&plan).is_err());
+            drop(permit);
+            publication.with_fence(|| ()).unwrap();
+            drop(publication);
+        }
+        let host = CoreHost::default();
+        let source = recovery_source(&host);
+        let plan = recovery_plan(&host, Some(source), &codec()).unwrap();
+        let epoch = plan.source_epoch.unwrap().1;
+        let ticket = host
+            .prepare_recovery_retirement(source, epoch, plan.generation)
+            .unwrap();
+        host.check_recovery_retirement(ticket).unwrap();
+        assert!(host.save_as_candidate(&plan).is_err());
+        assert!(
+            host.begin_save_as(&plan, crate::allocate_handle().unwrap())
+                .is_err()
+        );
+        assert_eq!(
+            recovery_plan(&host, Some(source), &codec()).err(),
+            Some(CoreError::Conflict)
+        );
+    }
+    struct BlockingRecoveryCodec {
+        entered: mpsc::Sender<()>,
+        resume: Arc<(Mutex<bool>, Condvar)>,
+    }
+    impl VaultCodec for BlockingRecoveryCodec {
+        fn unlock(
+            &self,
+            encrypted: &[u8],
+            password: &str,
+        ) -> Result<Box<dyn VaultDocument>, CoreError> {
+            self.entered.send(()).unwrap();
+            let mut resumed = self.resume.0.lock().unwrap();
+            while !*resumed {
+                resumed = self.resume.1.wait(resumed).unwrap();
+            }
+            drop(resumed);
+            codec().unlock(encrypted, password)
+        }
+    }
+    #[test]
+    fn recovery_copy_controlled_kdf_rejects_competing_host_work_before_plan_publish() {
+        for change in [
+            "source_session",
+            "retirement",
+            "detached_source",
+            "detached_kdf",
+            "lock",
+        ] {
+            let host = Arc::new(CoreHost::default());
+            let source = if change.starts_with("detached") {
+                None
+            } else {
+                Some(recovery_source(&host))
+            };
+            let (sender, receiver) = mpsc::channel();
+            let resume = Arc::new((Mutex::new(false), Condvar::new()));
+            let codec = BlockingRecoveryCodec {
+                entered: sender,
+                resume: resume.clone(),
+            };
+            let workerhost = host.clone();
+            let worker =
+                std::thread::spawn(move || recovery_plan(&workerhost, source, &codec).err());
+            receiver.recv_timeout(Duration::from_secs(3)).unwrap();
+            let mut other_permit = None;
+            match change {
+                "source_session" => {
+                    host.unlock_source(
+                        &self::codec(),
+                        source.unwrap(),
+                        crate::UnlockCredentials {
+                            password: Some("synthetic"),
+                            keyfile: None,
+                        },
+                    )
+                    .unwrap();
+                }
+                "retirement" => {
+                    let snapshot = host.host_snapshot().unwrap();
+                    let source = source.unwrap();
+                    let epoch = snapshot
+                        .sources
+                        .iter()
+                        .find(|s| s.handle == source)
+                        .unwrap()
+                        .epoch;
+                    host.prepare_recovery_retirement(source, epoch, snapshot.generation)
+                        .unwrap();
+                }
+                "detached_source" => {
+                    recovery_source(&host);
+                }
+                "detached_kdf" => {
+                    other_permit = Some(host.begin_unlock().unwrap());
+                }
+                _ => {
+                    host.lock_all().unwrap();
+                }
+            }
+            *resume.0.lock().unwrap() = true;
+            resume.1.notify_all();
+            assert!(worker.join().unwrap().is_some(), "{change}");
+            drop(other_permit);
+        }
+    }
+    #[test]
+    fn recovery_copy_new_source_session_or_lock_blocks_namespace() {
+        for change in ["session", "detached_source", "lock"] {
+            let host = CoreHost::default();
+            let source = if change == "detached_source" {
+                None
+            } else {
+                Some(recovery_source(&host))
+            };
+            let plan = recovery_plan(&host, source, &codec()).unwrap();
+            let publication = host
+                .begin_save_as(&plan, crate::allocate_handle().unwrap())
+                .unwrap();
+            match change {
+                "session" => {
+                    host.unlock_source(
+                        &codec(),
+                        source.unwrap(),
+                        crate::UnlockCredentials {
+                            password: Some("synthetic"),
+                            keyfile: None,
+                        },
+                    )
+                    .unwrap();
+                }
+                "detached_source" => {
+                    recovery_source(&host);
+                }
+                _ => {
+                    host.lock_all().unwrap();
+                }
+            }
+            assert!(
+                publication
+                    .with_fence(|| panic!("revoked recovery namespace"))
+                    .is_err()
+            );
         }
     }
     #[test]
@@ -1036,10 +1276,16 @@ impl CoreHost {
                 }
             }
             SaveAsOrigin::Recovery(_) => {
+                if state.unlocks_in_flight != 0 {
+                    return Err(CoreError::Conflict);
+                }
                 let (id, epoch) = plan.source_epoch.ok_or(CoreError::InvalidHandle)?;
                 Self::check_recovery_copy_source(state, id, epoch)?;
             }
             SaveAsOrigin::DetachedRecovery(_) => {
+                if state.unlocks_in_flight != 0 {
+                    return Err(CoreError::Conflict);
+                }
                 if plan.source_epoch.is_some() {
                     return Err(CoreError::InvalidHandle);
                 }

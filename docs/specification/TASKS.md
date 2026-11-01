@@ -128,6 +128,7 @@
 - [x] **A-05av** 手动备份执行/检查迁typed Rust：同一ManualBackup SaveAsPlan、OutputScope1未确认候选归属/精确接纳取消与显式reconcile；Swift旧manualBackup/状态分支和Flutter runSaveAs备份分支删除，ReadyToCreate需明确重试。Native148/Foundation66/strictClippy、Flutter905+最终19/analyze、62真实取消/无原writer正常备份/权限失败保会话/同位置检查/明确重试/冷开、原cipher及自动索引不变、4完整独立产物比较通过。普通另存等父A-05仍开，见typed-manual-backup-contract.md。
 - [x] **A-05aw** 普通另存候选版本与请求边界：面板前读取typed Rust revision，删除Swift面板后取最新revision；Rust区分普通会话副本/手动备份/恢复来源，锁后精确取消释放请求且保留进度可观察合同。Native149/Core身份矩阵、strictClippy/Foundation66（360.410s）、Flutter239定向/908全量/analyze及Swift语法检查通过；不代表saveAs/check/finish/openSavedCopy完整typed迁移完成。
 - [x] **A-05ax** 普通另存完整typed迁移：Rust复用候选/执行/核对/完成/取消，新增私有恢复mutation scope；Flutter明确检查/重试/切换，删除Swift普通业务路由。Native161/新4+8组、Core真实竞争gate、strictClippy/Foundation66、Flutter938/最终269/analyze及四凭据Swift目录授权转移通过；Release63实机发现能力注销误撤交接grant，64修复后正常/权限失败/显式检查缺失/单独重试/两副本解锁及冷开通过，4独立完整比较通过；不关闭私有恢复副本或A-05父项，见typed-session-copy-contract.md。
+- [x] **A-05ay** 恢复副本Core并发准入：认证自己的permit在最终检查前释放，拒其他在途KDF/同源恢复退休及新会话/源/lock后发布；3新增测试组、5定向与Foundation66/strictClippy通过。仅前置安全修复，私有恢复副本typed迁移及3组12个Swift旧入口仍未完成，见recovery-copy-auth-concurrency.md。
 
 ### B — macOS 原生窗口与 Flutter Shell
 
@@ -362,7 +363,7 @@
 
 1. **B-06 / F-03 联合验收**：按当前源码复核，§12设置入口已实现，旧“这些设置尚未实现/写命令未迁”只作历史，不再重复开发。用同一正式候选完成逐屏入口/按钮/品牌与中性色、三种布局及关键对话框截图；真实系统高对比/大文本、主窗口与两类设置的实际Tab/Shift-Tab/VoiceOver朗读及错误/锁定清除。AX节点存在或进程启动不能替代实际朗读。
 2. **F-03 有限故障验收**：当前库设置上述四类有限故障及接受前冲突三选已由F-03x/y通过，不再重复；主密码补保护点失败/已接受后保存失败/锁定撤销（复用Release32成功及独立新开旧拒）；设置冷重开与跨窗口持久化联合复核。已有独立保真与备份目录离线证据可复用，不扩成所有设置同时提交的新需求。
-3. **A-05 / F-04b**：普通及恢复解锁已由A-05ao/ap迁移；剩余打开/创建、私有恢复副本/恢复记录与另存/文件切换等编排继续迁Rust/typed合同后实删Swift旧路径；快速解锁仍须填补§3.3的条件性实现差距。备份浏览迁移的当前精确边界以最新合同/进度为准，不能因原生选址适配存在而重复认定业务还在Swift。
+3. **A-05 / F-04b**：普通及恢复解锁已由A-05ao/ap迁移；剩余创建、私有恢复副本及恢复记录/放弃流程的编排继续迁Rust/typed合同后实删Swift旧路径；快速解锁仍须填补§3.3的条件性实现差距。备份浏览迁移的当前精确边界以最新合同/进度为准，不能因原生选址适配存在而重复认定业务还在Swift。
 4. **G-01 / G-02 / G-03**：补全部P0产品验收、安全/性能与签名公证；A-04有限关已通过，避免重复其32阶段矩阵，边界见A04-write-recovery-acceptance.md。B/F不额外承担完整F2/公证父项的关闭条件。
 
 工作树可能存在其他 Agent 的未提交改动；接手者先确认其归属，不要混入自己的任务提交。正式应用可能正在运行，不要强制退出；实机验证只用隔离 Release + 合成库。

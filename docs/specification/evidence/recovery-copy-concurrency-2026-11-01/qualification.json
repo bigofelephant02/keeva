@@ -1,0 +1,11 @@
+{
+  "scope": "Core recovery-copy authentication/publication concurrency only",
+  "source_sha256": "c7c8969b0b9d7d649ae0ddced0b44f24476888b815d2cd1260ba35e5553db74a",
+  "targeted_passed": 5,
+  "new_test_groups": 3,
+  "foundation_stages": 66,
+  "foundation_seconds": 179.546,
+  "strict_all_features_clippy": "passed",
+  "gui_or_full_typed_recovery_copy_claimed": false,
+  "main_abi": 17
+}

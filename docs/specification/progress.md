@@ -1,5 +1,12 @@
 ## 2026-11-01：安装已验收Release62
 
+## 2026-11-01：A-05ay 恢复副本Core并发门禁
+
+- 原件关联/脱离原件恢复副本拒绝其他在途认证、同源恢复退休及新会话/源/lock后的候选和目标发布。自身KDF permit覆盖认证与预算后在最终门禁前释放，不误拒自身；复用原plan和短namespace fence，ABI17及普通副本/备份保持原合同。
+- 3新增Core测试组、5定向与完整Foundation66（179.546s）/strict全特性Clippy通过；源hash和日志见evidence/recovery-copy-concurrency-2026-11-01/。Foundation首轮曾被独立Swift读缓冲修复的SDK符号错误阻断，修正后全流程通过；不据此宣称物理内存审计或恢复副本GUI已完成。
+- 仅迁移前的安全修复。仍有3组、12个Swift旧业务入口：创建3、私有恢复副本5、恢复记录/放弃4；附件选择/读取为平台边界，具体审计另记。固定30/37完成、7项未完成，正式仍Release64，未访问真实库。
+
+
 ## 2026-11-01：安装已验收Release64
 
 - 来源65e6d09运行时代码逐项hash与验收候选一致，主二进制/App.framework匹配、严格签名通过。正式62确认未运行后，64覆盖 `~/Applications/Keeplune.app` 并重新注册；主ABI17、OutputScopePort1、RecoveryMutationScopePort1。归档仅保64和上一份62。
