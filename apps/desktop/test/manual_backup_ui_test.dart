@@ -21,6 +21,8 @@ class RetryBackupCore extends SyntheticCore {
       expectSync(args['revision'], historyRevision);
       if (args['reconcile'] == true) {
         attempts.add('check');
+        if (cancelCheck && args['registration'] == 69)
+          throw PlatformException(code: 'core_13');
         return {'readyToCreate': true};
       }
       attempts.add('create');
@@ -53,9 +55,8 @@ void main() {
       await prepare(tester, core);
       await begin(tester);
       expect(find.text('检查备份结果'), findsOneWidget);
-      expect(core.attempts, ['create'], reason: core.calls.join(', '));
-      await tester.tap(find.text('检查保存结果'));
-      await tester.pumpAndSettle();
+      expect(core.attempts, ['create', 'check'], reason: core.calls.join(', '));
+      expect(core.saveAsChecks, 0);
       expect(find.text('重试保存'), findsOneWidget);
       expect(core.attempts, ['create', 'check']);
       expect(find.text('备份已保存，当前密码库保持打开。'), findsNothing);
@@ -80,11 +81,11 @@ void main() {
       await begin(tester);
       await tester.tap(find.text('检查保存结果'));
       await tester.pumpAndSettle();
-      expect(core.attempts, ['create']);
+      expect(core.attempts, ['create', 'check']);
       expect(find.textContaining('尚未检查备份结果'), findsOneWidget);
       await tester.tap(find.text('结束备份'));
       await tester.pumpAndSettle();
-      expect(core.attempts, ['create']);
+      expect(core.attempts, ['create', 'check']);
       expect(find.text('Synthetic title'), findsWidgets);
       expect(find.text('备份已保存，当前密码库保持打开。'), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());

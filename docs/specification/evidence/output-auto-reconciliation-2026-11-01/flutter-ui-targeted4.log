@@ -1,0 +1,18 @@
+Legacy environment variables detected:
+  FVM_HOME → Consider using FVM_CACHE_PATH
+
+Resolving dependencies...
+Downloading packages...
+  material_color_utilities 0.13.0 (0.13.1 available)
+  test_api 0.7.12 (0.7.15 available)
+  vector_math 2.4.3 (2.4.4 available)
+  web 1.1.1 (1.1.2 available)
+Got dependencies!
+4 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+00:00 +0: loading /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/manual_backup_ui_test.dart
+00:00 +0: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/session_copy_ui_test.dart: missing session copy after reconciliation needs another explicit create gesture
+00:01 +1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/session_copy_ui_test.dart: missing session copy after reconciliation needs another explicit create gesture
+00:01 +2: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/manual_backup_ui_test.dart: canceling check panel keeps uncertainty and never creates again
+00:02 +3: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/session_copy_ui_test.dart: cancelled regrant keeps failed automatic check without another read or create
+00:02 +4: All tests passed!

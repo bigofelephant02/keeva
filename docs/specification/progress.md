@@ -1,3 +1,9 @@
+## 2026-11-01：B-06ay 结果不明时先自动核对原目标一次
+
+- manual backup/普通另存/恢复副本三个输出循环共用无状态helper，首次create回执不明自动核对同request/scope；Rust确认已写入就继续原finish/open，确认缺失才显示重试，不自动第二写。核对失败才进入原权限/冲突流程，所有await服从operation/selection与Rust epoch门禁。
+- Flutter998、定向331+另4 UI/analyze通过，旧四条UI预期由“尚未read”更新为“自动核对后ReadyToCreate或核对确实失败”，原无第二写/取消安全断言保留。签名Release68构建通过。证据见evidence/output-auto-reconciliation-2026-11-01/。
+- Rust实际成功回执丢失/foreign保护及24独立配置已由4fc99a0完成。此处不是桌面丢FRB回执实机注入，原全矩阵验收不据构建/单测关闭。源68未启动/交付，已注销移Trash，正式65保持。顶层仍30/37完成、7未完成，Swift旧业务源码2组7入口。
+
 ## 2026-11-01：A-05be 同候选结果核对与成功回执丢失
 
 - typed manual/session/recovery复制在真实成功但回执丢失后可用原request/lease重新核验Created，不能直接把缓存phase当结果。target完整读验与原source/revision/epoch/generation/权限门禁保持。

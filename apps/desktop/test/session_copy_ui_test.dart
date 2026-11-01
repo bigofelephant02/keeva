@@ -31,11 +31,9 @@ void main() {
       await beginCopy(tester);
       expect(find.text('检查另存结果'), findsOneWidget);
       expect(core.sessionCopyCreateRuns, 1);
-      expect(core.sessionCopyReconcileRuns, 0);
+      expect(core.sessionCopyReconcileRuns, 1);
       expectNoCompletion(core);
-      await tester.tap(find.text('检查保存结果'));
-      await tester.pumpAndSettle();
-      expect(core.saveAsChecks, 1);
+      expect(core.saveAsChecks, 0);
       expect(core.sessionCopyCreateRuns, 1);
       expect(core.sessionCopyReconcileRuns, 1);
       expect(find.text('重试保存'), findsOneWidget);
@@ -64,11 +62,10 @@ void main() {
   );
 
   testWidgets(
-    'cancelled copy check picker does not reconcile or create a second candidate',
+    'cancelled regrant keeps failed automatic check without another read or create',
     (tester) async {
       final core = SyntheticCore()
         ..uncertainSaveAs = true
-        ..sessionCopyReconcileAbsent = true
         ..sessionCopyCancelCheck = true;
       await prepare(tester, core);
       await beginCopy(tester);
@@ -76,14 +73,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(core.saveAsChecks, 1);
       expect(core.sessionCopyCreateRuns, 1);
-      expect(core.sessionCopyReconcileRuns, 0);
+      expect(core.sessionCopyReconcileRuns, 1);
       expect(find.textContaining('尚未检查保存结果'), findsOneWidget);
       expect(find.text('重试保存'), findsNothing);
       expectNoCompletion(core);
       await tester.tap(find.text('取消另存'));
       await tester.pumpAndSettle();
       expect(core.sessionCopyCreateRuns, 1);
-      expect(core.sessionCopyReconcileRuns, 0);
+      expect(core.sessionCopyReconcileRuns, 1);
       expect(
         core.saveAsCancels,
         1,

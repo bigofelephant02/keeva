@@ -19,6 +19,7 @@ import 'bridge/recovery_copy.dart' as recovery_copy;
 import 'bridge/recovery_state.dart' as recovery_state;
 import 'bridge/manual_backup.dart' as manual_backup;
 import 'bridge/session_copy.dart' as session_copy;
+import 'bridge/reconcile_output.dart';
 import 'backup_browser_dialog.dart';
 import 'application/action_registry.dart';
 import 'application/entry_shortcuts.dart';
@@ -4967,7 +4968,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       while (isCurrent()) {
         if (execute) {
           try {
-            final outcome = await request.run(reconcile: reconcile);
+            final outcome = await runOutputWithReconciliation(
+              run: (check) => request!.run(reconcile: check),
+              reconcile: reconcile,
+              isCurrent: isCurrent,
+            );
             if (!isCurrent()) return;
             if (outcome == BridgeManualBackupOutcome.created) {
               ScaffoldMessenger.of(
@@ -5107,7 +5112,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         if (execute) {
           try {
             if (!created) {
-              final outcome = await request.run(reconcile: reconcile);
+              final outcome = await runOutputWithReconciliation(
+                run: (check) => request!.run(reconcile: check),
+                reconcile: reconcile,
+                isCurrent: isCurrent,
+              );
               if (!isCurrent()) return;
               created = outcome == BridgeSessionCopyOutcome.created;
               readyToCreate = outcome == BridgeSessionCopyOutcome.readyToCreate;
@@ -5235,7 +5244,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         if (execute) {
           try {
             if (!created) {
-              final outcome = await request.run(reconcile: reconcile);
+              final outcome = await runOutputWithReconciliation(
+                run: (check) => request.run(reconcile: check),
+                reconcile: reconcile,
+                isCurrent: isCurrent,
+              );
               if (!isCurrent()) return;
               created = outcome == BridgeRecoveryCopyOutcome.created;
               readyToCreate =

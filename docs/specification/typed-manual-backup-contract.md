@@ -26,3 +26,5 @@ Flutter 删除 runSaveAs 的备份分支，手动备份界面只保最小 reques
 独立 KeePass 对两份备份及各自独立重存共4产物完整 Canonical、KeePassXC 当前附件/全部历史/元数据及cipher/compression/KDF参数比较通过；normalizer未改。初次 CUA 键盘输入曾附加到默认文件名，产物原样另存为内部证据后重新用AX setValue核对准确目标；文件面板期间遇空闲锁定则取消并重新解锁，未改安全设置，不将中断操作当成功。
 
 全部临时故障已恢复；helper正常退出、注销、移废纸篓，合成库和数据容器保留。证据见evidence/typed-manual-backup-2026-11-01/，正式安装另记。固定30/37完成、7项未完成；普通另存/创建/私有恢复副本/放弃票据与列表/附件导入等A-05剩余，以及完整视觉/VoiceOver/P0/安全/性能/发布仍开放。
+
+2026-11-01 B-06ay补充：首次create结果不明先借原request/scope自动核对一次，Created才继续完成，ReadyToCreate仍需明确重试；核对失败再要求必要的权限恢复。Rust支持成功回执丢失后的同目标完整重验，并拒绝处理foreign create/replace事务，见owned-copy-reconciliation.md及output-auto-reconciliation.md。

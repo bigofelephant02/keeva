@@ -382,3 +382,5 @@
 - [x] **B-06ax** 统一单次目标选择与已有授权自动恢复：5个输出入口删除第二面板；关联恢复副本及手动备份单窗口/取消/冷开、两次冷编辑不再选目录、4独立完整比较通过。共享completion tuple及cold授权恢复实机缺陷已修。新建/普通另存/附件完整新UI、detached与目标故障尚缺，不关闭B-06/A-05bb；见interaction-simplification.md及evidence/single-destination-2026-11-01/。
 
 - [x] **A-05be** 真实复制成功回执丢失后可完整重验，create-only核对只处理当前候选而拒foreign事务；Storage18/Native177/Foundation66及24独立配置通过。UI自动协调另记，完整A-05bb/G-01未关闭。见owned-copy-reconciliation.md。
+
+- [x] **B-06ay** 三种输出首次结果不明时自动核对原request/scope一次；Created继续完成，缺失只允许明确重试，撤销/坏回执不成功。Flutter998/定向331+另4/analyze及签名68通过；真实Rust合同和24独立配置见A-05be。桌面丢回执故障未实机注入，完整验收仍开放；见output-auto-reconciliation.md。

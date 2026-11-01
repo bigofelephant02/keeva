@@ -37,3 +37,5 @@ Flutter协议测试覆盖28个回执/能力/生命周期场景；真实UI测试�
 最终Native161、Foundation66（240.699s）、strictClippy通过；Flutter938全量、最后269定向/analyze通过。Release63曾因输出scope注销误撤已交接grant导致副本激活失败，未安装；64明确转移目录grant后重跑全部9项GUI与四凭据真实平台回归。正常与重试两副本均立即解锁、冷启动解锁成功，原cipher不变、输出0600、权限已恢复；4份独立完整Canonical/重存/XC附件历史与参数比较通过。证据见evidence/typed-session-copy-2026-11-01/。正式安装状态以current-application-installation.json及最新progress为准。
 
 实际GUI使用Clean rich源；Dirty精确归档与并发/异常回调由真实加密Rust测试及独立兼容harness覆盖，不宣称所有GUI组合均已验收。私有workspace不可用时仍采用原先阻断收尾策略，已生成副本可通过普通打开流程使用；完整只读降级体验归剩余关卡。
+
+2026-11-01 B-06ay补充：首次create结果不明先借原request/scope自动核对一次，Created才继续完成，ReadyToCreate仍需明确重试；核对失败再要求必要的权限恢复。Rust支持成功回执丢失后的同目标完整重验，并拒绝处理foreign create/replace事务，见owned-copy-reconciliation.md及output-auto-reconciliation.md。

@@ -57,12 +57,15 @@ class SyntheticCore {
   bool failEditingStateRead = false;
   int manualBackups = 0;
   bool manualBackupPending = false;
+  bool automaticCheckSucceeds = false, invalidAutomaticCheck = false;
+  int automaticOutputChecks = 0;
   int saveAsCalls = 0, saveAsChecks = 0, saveAsCancels = 0, savedCopyOpens = 0;
   final List<int?> observedCopyRevisions = [];
   bool savedCopyHandoffFailed = false, failSavedCopyOpen = false;
   bool uncertainSaveAs = false, cancelSaveAsPanel = false;
   Completer<Object?>? saveAsCompletion;
   Completer<void>? sessionCopyPrepareCompletion;
+  Completer<void>? automaticCheckCompletion;
   int? sessionCopyRevision;
   String? sessionCopySource;
   int sessionCopyRegistration = 69;
@@ -270,7 +273,16 @@ class SyntheticCore {
       case 'syntheticRunManualBackup':
         expectSync(args['request'], 71);
         expectSync(args['revision'], historyRevision);
-        if (args['reconcile'] == true) return {'backedUp': true};
+        if (args['reconcile'] == true) {
+          if (args['registration'] == 69) {
+            automaticOutputChecks++;
+            if (!automaticCheckSucceeds)
+              throw PlatformException(code: 'save_as_pending');
+          }
+          return invalidAutomaticCheck
+              ? {'unexpected': true}
+              : {'backedUp': true};
+        }
         if (manualBackupPending)
           throw PlatformException(code: 'save_as_pending', message: '备份结果尚未确认');
         return manualBackupResult;
@@ -369,6 +381,12 @@ class SyntheticCore {
         }
         if (args['revision'] != historyRevision)
           throw PlatformException(code: 'core_10', message: '另存期间密码库状态已改变');
+        if (args['reconcile'] == true && args['registration'] == 69) {
+          automaticOutputChecks++;
+          await automaticCheckCompletion?.future;
+          if (!automaticCheckSucceeds && !sessionCopyReconcileAbsent)
+            throw PlatformException(code: 'save_as_pending');
+        }
         if (args['reconcile'] == true && sessionCopyReconcileAbsent) {
           expectSync(sessionCopyCreated, isFalse);
           return {'readyToCreate': true};
@@ -501,6 +519,11 @@ class SyntheticCore {
         expectSync(args['source'], recoveryCopyFrozenSource);
         expectSync(args['request'], 81);
         expectSync(args['registration'], recoveryCopyOutputRegistration);
+        if (args['reconcile'] == true && args['registration'] == 83) {
+          automaticOutputChecks++;
+          if (!automaticCheckSucceeds)
+            throw PlatformException(code: 'save_as_pending');
+        }
         if (args['reconcile'] != true && uncertainSaveAs)
           throw PlatformException(
             code: 'save_as_pending',
@@ -1715,6 +1738,38 @@ void main() {
     });
   }
 
+  for (final invalid in [false, true]) {
+    testWidgets(
+      'backup create ACK reconciliation validates its exact result: invalid=$invalid',
+      (tester) async {
+        final core = SyntheticCore()
+          ..manualBackupPending = true
+          ..automaticCheckSucceeds = true
+          ..invalidAutomaticCheck = invalid;
+        await prepare(tester, core);
+        unawaited(
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .handlePlatformMessage(
+                coreChannel.name,
+                const StandardMethodCodec().encodeMethodCall(
+                  const MethodCall('manualBackupRequested'),
+                ),
+                (_) {},
+              ),
+        );
+        await tester.pumpAndSettle();
+        expect(core.manualBackups, 1);
+        expect(core.automaticOutputChecks, 1);
+        expect(core.saveAsChecks, 0);
+        expect(find.text('检查备份结果'), invalid ? findsOneWidget : findsNothing);
+        expect(
+          find.text('备份已保存，当前密码库保持打开。'),
+          invalid ? findsNothing : findsOneWidget,
+        );
+        expect(core.saves + core.savedCopyOpens, 0);
+      },
+    );
+  }
   testWidgets(
     'sidebar highlights only the active all favorites recent or tag view',
     (tester) async {
@@ -1961,6 +2016,72 @@ void main() {
     },
   );
   testWidgets(
+    'lost create ACK automatically confirms and opens the same copy',
+    (tester) async {
+      final core = SyntheticCore()
+        ..uncertainSaveAs = true
+        ..automaticCheckSucceeds = true;
+      await prepare(tester, core);
+      await chooseSaveAs(tester);
+      expect(core.sessionCopyCreateRuns, 1);
+      expect(core.sessionCopyReconcileRuns, 1);
+      expect(core.saveAsCalls, 1);
+      expect(core.saveAsChecks, 0);
+      expect(core.sessionCopyFinishCalls, 1);
+      expect(core.sessionCopyOpenCalls, 1);
+      expect(find.text('检查另存结果'), findsNothing);
+    },
+  );
+  testWidgets('automatic absence check waits for a separate retry gesture', (
+    tester,
+  ) async {
+    final core = SyntheticCore()
+      ..uncertainSaveAs = true
+      ..sessionCopyReconcileAbsent = true;
+    await prepare(tester, core);
+    await chooseSaveAs(tester);
+    expect(core.sessionCopyCreateRuns, 1);
+    expect(core.sessionCopyReconcileRuns, 1);
+    expect(core.saveAsChecks, 0);
+    expect(core.sessionCopyFinishCalls, 0);
+    expect(find.text('重试保存'), findsOneWidget);
+    await tester.tap(find.text('重试保存'));
+    await tester.pumpAndSettle();
+    expect(core.sessionCopyCreateRuns, 2);
+    expect(core.sessionCopyReconcileRuns, 1);
+    expect(core.sessionCopyOpenCalls, 1);
+  });
+  testWidgets(
+    'lock during automatic check rejects its late Created without finish',
+    (tester) async {
+      final core = SyntheticCore()
+        ..uncertainSaveAs = true
+        ..automaticCheckSucceeds = true
+        ..automaticCheckCompletion = Completer<void>();
+      await prepare(tester, core);
+      await tester.tap(find.byTooltip('密码库操作'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('另存为…'));
+      await tester.pumpAndSettle();
+      expect(core.automaticOutputChecks, 1);
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(
+            coreChannel.name,
+            const StandardMethodCodec().encodeMethodCall(
+              const MethodCall('locked'),
+            ),
+            (_) {},
+          );
+      await tester.pump();
+      core.automaticCheckCompletion!.complete();
+      await tester.pumpAndSettle();
+      expect(core.sessionCopyFinishCalls + core.sessionCopyOpenCalls, 0);
+      expect(core.sessionCopyCreateRuns, 1);
+      expect(core.sessionCopyReconcileRuns, 1);
+      expect(find.byType(AlertDialog), findsNothing);
+    },
+  );
+  testWidgets(
     'an uncertain copy cannot offer opening as a confirmed saved copy',
     (tester) async {
       final core = SyntheticCore()..uncertainSaveAs = true;
@@ -2139,6 +2260,24 @@ void main() {
     },
   );
   testWidgets(
+    'lost recovery create ACK finishes without a check dialog or another folder',
+    (tester) async {
+      final core = SyntheticCore()
+        ..recoveryDisposition = 3
+        ..uncertainSaveAs = true
+        ..automaticCheckSucceeds = true;
+      await lockedRecovery(tester, core);
+      await tester.tap(find.text('保留修改另存'));
+      await tester.pumpAndSettle();
+      expect(core.recoveryCopies, 1);
+      expect(core.recoveryCopyRuns, 2);
+      expect(core.automaticOutputChecks, 1);
+      expect(core.saveAsChecks, 0);
+      expect(core.savedCopyOpens, 1);
+      expect(find.text('检查另存结果'), findsNothing);
+    },
+  );
+  testWidgets(
     'wrong recovery credentials create no copy and clear the password input',
     (tester) async {
       final core = SyntheticCore()
@@ -2179,12 +2318,12 @@ void main() {
       await tester.tap(find.text('保留修改另存'));
       await tester.pumpAndSettle();
       expect(core.recoveryCopies, 1);
-      expect(core.recoveryCopyRuns, 1);
+      expect(core.recoveryCopyRuns, 2);
       await tester.tap(find.text('检查保存结果'));
       await tester.pumpAndSettle();
       expect(find.text('检查另存结果'), findsOneWidget);
       expect(core.saveAsChecks, 1);
-      expect(core.recoveryCopyRuns, 1);
+      expect(core.recoveryCopyRuns, 2);
       expect(core.saveAsCancels, 0);
       core.recoveryCheckScopeError = null;
       core.uncertainSaveAs = false;
@@ -2192,7 +2331,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('检查另存结果'), findsNothing);
       expect(core.saveAsChecks, 2);
-      expect(core.recoveryCopyRuns, 2);
+      expect(core.recoveryCopyRuns, 3);
       expect(core.recoveryCopies, 1);
       expect(
         core.unlocks + core.authorizations + core.discards + core.saves,
@@ -2543,7 +2682,11 @@ void main() {
     core.historyRevision++;
     await tester.tap(find.text('检查保存结果'));
     await tester.pumpAndSettle();
-    expect(core.observedCopyRevisions, [confirmedRevision, confirmedRevision]);
+    expect(core.observedCopyRevisions, [
+      confirmedRevision,
+      confirmedRevision,
+      confirmedRevision,
+    ]);
     expect(core.saveAsChecks, 1);
   });
 
