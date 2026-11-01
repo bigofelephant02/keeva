@@ -88,6 +88,68 @@ import Darwin
                     receipt["parent_fsync_succeeded"] = synced == 0
                     Darwin.close(parentFD)
                 }
+                if __VOLUME_SYNC__ {
+                    let targetFD = Darwin.open(coordinated.path, O_RDWR | O_CLOEXEC | O_NOFOLLOW)
+                    receipt["volume_target_open_errno"] = targetFD < 0 ? Int(errno) : 0
+                    if targetFD >= 0 {
+                        let start = ProcessInfo.processInfo.systemUptime
+                        let code = fsync_volume_np(targetFD, SYNC_VOLUME_FULLSYNC | SYNC_VOLUME_WAIT)
+                        receipt["volume_fullsync_return_code"] = Int(code)
+                        receipt["volume_fullsync_succeeded"] = code == 0
+                        receipt["volume_fullsync_seconds"] = ProcessInfo.processInfo.systemUptime - start
+                        Darwin.close(targetFD)
+                        receipt["post_volume_sync_bytes_match"] = try Data(contentsOf: coordinated) == original
+                    }
+                }
+                if __METADATA_SYNC__ {
+                    receipt["metadata_probe"] = true
+                    let metadataFD = Darwin.open(coordinated.deletingLastPathComponent().path,
+                        O_EVTONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW)
+                    receipt["metadata_parent_open_errno"] = metadataFD < 0 ? Int(errno) : 0
+                    if metadataFD >= 0 {
+                        defer { Darwin.close(metadataFD) }
+                        var metadataInfo = stat()
+                        receipt["metadata_parent_is_directory"] = fstat(metadataFD, &metadataInfo) == 0 && metadataInfo.st_mode & S_IFMT == S_IFDIR
+                        let flags = fcntl(metadataFD, F_GETFL)
+                        receipt["metadata_event_only_flag"] = flags >= 0 && flags & O_EVTONLY != 0
+                        let start = ProcessInfo.processInfo.systemUptime
+                        let synced = Darwin.fsync(metadataFD)
+                        receipt["metadata_parent_fsync_errno"] = synced == 0 ? 0 : Int(errno)
+                        receipt["metadata_parent_fsync_succeeded"] = synced == 0
+                        receipt["metadata_parent_fsync_seconds"] = ProcessInfo.processInfo.systemUptime - start
+                        let fullStart = ProcessInfo.processInfo.systemUptime
+                        let fullySynced = fcntl(metadataFD, F_FULLFSYNC, 0)
+                        receipt["metadata_parent_fullfsync_errno"] = fullySynced == 0 ? 0 : Int(errno)
+                        receipt["metadata_parent_fullfsync_succeeded"] = fullySynced == 0
+                        receipt["metadata_parent_fullfsync_seconds"] = ProcessInfo.processInfo.systemUptime - fullStart
+                        var byte: UInt8 = 0
+                        let bytesRead = Darwin.read(metadataFD, &byte, 1)
+                        receipt["metadata_parent_read_return"] = Int(bytesRead)
+                        receipt["metadata_parent_read_errno"] = bytesRead < 0 ? Int(errno) : 0
+                        // Test actual directory enumeration without recording names.
+                        let duplicate = Darwin.dup(metadataFD)
+                        if duplicate >= 0 {
+                            errno = 0
+                            if let directory = fdopendir(duplicate) {
+                                errno = 0
+                                let entry = readdir(directory)
+                                receipt["metadata_parent_enumeration_has_entry"] = entry != nil
+                                receipt["metadata_parent_enumeration_errno"] = entry == nil ? Int(errno) : 0
+                                closedir(directory)
+                            } else {
+                                receipt["metadata_parent_fdopendir_errno"] = Int(errno)
+                                Darwin.close(duplicate)
+                            }
+                        } else { receipt["metadata_parent_dup_errno"] = Int(errno) }
+                        let siblingFD = Darwin.openat(metadataFD, "metadata-unauthorized-sibling.bin",
+                            O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0o600)
+                        let siblingError = siblingFD < 0 ? errno : 0
+                        receipt["metadata_openat_sibling_errno"] = Int(siblingError)
+                        receipt["metadata_openat_sibling_denied"] = siblingFD < 0 && (siblingError == EPERM || siblingError == EACCES || siblingError == EBADF)
+                        if siblingFD >= 0 { Darwin.close(siblingFD) }
+                        receipt["metadata_post_sync_bytes_match"] = try Data(contentsOf: coordinated) == original
+                    }
+                }
                 let second = try stage("second-stage.bin")
                 let repeated = renamex_np(second.path, coordinated.path, UInt32(RENAME_EXCL))
                 let secondErrno = repeated == 0 ? 0 : errno

@@ -376,3 +376,5 @@
 用户优先纠正（2026-11-01）：先落实interaction-simplification.md的单次选址与自动核对，再验收A-05bb。双面板旧设计不予验收；本范围归原A-05/B-06，不增加顶层总数。
 
 - [x] **A-05bc** 单次SavePanel真实Sandbox有限probe：同卷RENAME_EXCL原子创建/0600/不覆盖/旁邻权限隔离通过；目录open EPERM，完整持久事务/冷书签/普通保存尚未实现，不关闭A-05bb或整体UX。见interaction-simplification.md。
+
+- [x] **A-05bd** 单文件同步能力有限排除：实际Sandbox整卷fullsync与O_EVTONLY父目录open均EPERM，不允许降级持久化或冒充产品资格；采用同一系统面板内文件名+目录一次确认，继续复用原事务。见interaction-simplification.md。

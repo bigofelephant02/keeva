@@ -1,3 +1,8 @@
+## 2026-11-01：A-05bd 单文件同步路径已实际排除
+
+- 真正Sandbox下对已授权目标FD的整卷fullsync返回EPERM；父目录O_EVTONLY open也返回EPERM。两变体仍仅一个SavePanel，创建/EEXIST不覆盖/旁文件拒绝等保持通过；不能把创建成功当完整持久化，未接产品。两helper均正常退出、注销并移Trash，数据保留。证据见evidence/single-selection-volume-2026-11-01/与single-selection-metadata-2026-11-01/。
+- 改用一个系统目录面板附文件名控件，一次目标确认直接取得真实目录授权，复用已验Rust事务；单次选址的产品接线/验收单独记录。V1仍30/37、7未完成，正式65。
+
 ## 2026-11-01：A-05bc 单次选址实际Sandbox有限验证
 
 - 内部专用probe实际仅一个SavePanel，无第二目录面板。所选文件scope→同卷replacement stage0600/fsync→RENAME_EXCL原子创建通过；已有目标EEXIST且原bytes不变，相邻文件创建EPERM。scope没有扩成父目录能力。
