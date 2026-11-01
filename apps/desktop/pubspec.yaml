@@ -1,7 +1,7 @@
 name: keeplune
 description: Keeplune local password manager for macOS.
 publish_to: none
-version: 0.1.0+65
+version: 0.1.0+66
 environment:
   sdk: ^3.13.5
 dependencies:

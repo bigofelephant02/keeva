@@ -9,7 +9,9 @@ import 'flutter_test_config.dart';
 class RecoveryCopyApi extends SyntheticRustApi {
   final events = <String>[];
   int source = 1;
-  Object? prepareError, confirmError, cancelError;
+  Object? prepareError, confirmError, cancelError, runError, finishError;
+  bool ready = false, badResult = false, badCompletion = false;
+  Future<void> Function()? duringRun, duringFinish;
   frb.BridgeRecoveryCopyReceipt? receipt;
   Future<void> Function()? duringPrepare, duringConfirm;
   @override
@@ -61,6 +63,64 @@ class RecoveryCopyApi extends SyntheticRustApi {
   }
 
   @override
+  Future<frb.BridgeRecoveryCopyResult> crateApiRunRecoveryCopy({
+    required BigInt hostHandle,
+    required BigInt sourceHandle,
+    required BigInt request,
+    required BigInt registration,
+    required BigInt expectedRevision,
+    required bool reconcile,
+  }) async {
+    events.add(reconcile ? 'check' : 'create');
+    expect([
+      hostHandle,
+      sourceHandle,
+      request,
+      expectedRevision,
+    ], [2, source, 81, 7].map(BigInt.from).toList());
+    expect(registration, anyOf(BigInt.from(83), BigInt.from(84)));
+    await duringRun?.call();
+    if (runError != null) throw runError!;
+    return frb.BridgeRecoveryCopyResult(
+      host: hostHandle,
+      source: sourceHandle,
+      request: badResult ? BigInt.from(99) : request,
+      registration: registration,
+      revision: expectedRevision,
+      outcome: ready && reconcile
+          ? frb.BridgeRecoveryCopyOutcome.readyToCreate
+          : frb.BridgeRecoveryCopyOutcome.created,
+    );
+  }
+
+  @override
+  Future<frb.BridgeRecoveryCopyCompletion> crateApiFinishRecoveryCopy({
+    required BigInt hostHandle,
+    required BigInt sourceHandle,
+    required BigInt request,
+    required BigInt registration,
+    required BigInt expectedRevision,
+  }) async {
+    events.add('finish');
+    expect([
+      hostHandle,
+      sourceHandle,
+      request,
+      registration,
+      expectedRevision,
+    ], [2, source, 81, 85, 7].map(BigInt.from).toList());
+    await duringFinish?.call();
+    if (finishError != null) throw finishError!;
+    return frb.BridgeRecoveryCopyCompletion(
+      host: hostHandle,
+      source: sourceHandle,
+      request: badCompletion ? BigInt.from(99) : request,
+      registration: registration,
+      revision: expectedRevision,
+    );
+  }
+
+  @override
   Future<void> crateApiCancelRecoveryCopy({
     required BigInt hostHandle,
     required BigInt request,
@@ -79,7 +139,19 @@ void main() {
   late List<MethodCall> native;
   late Map<String, dynamic> scope;
   String? attempt;
-  Object? scopeError, adoptError, endError;
+  Object? scopeError,
+      adoptError,
+      endError,
+      outputError,
+      checkError,
+      completionError,
+      hideError,
+      openError;
+  late bool cancelDestination, cancelCheck;
+  bool? hidden;
+  late Map<String, dynamic> outputScope, checkScope, completionScope;
+  Map<String, dynamic>? opened;
+  Future<void> Function()? duringOutput, duringOpen;
   Future<void> Function()? duringScope, duringAdopt;
   setUp(() {
     api = RecoveryCopyApi();
@@ -93,6 +165,20 @@ void main() {
     scopeError = null;
     adoptError = null;
     endError = null;
+    outputError = null;
+    checkError = null;
+    completionError = null;
+    hideError = null;
+    openError = null;
+    cancelDestination = false;
+    cancelCheck = false;
+    hidden = true;
+    duringOutput = null;
+    duringOpen = null;
+    outputScope = {};
+    checkScope = {};
+    completionScope = {};
+    opened = {'selection': 'saved-copy', 'name': 'Synthetic recovered copy'};
     duringScope = null;
     duringAdopt = null;
     scope = {
@@ -142,6 +228,74 @@ void main() {
                 expect(args['abandonRequest'], 81);
               if (endError != null) throw endError!;
               return true;
+            case 'prepareRecoveryCopyOutputScope':
+              expect(args, {
+                'host': 2,
+                'selection': 'synthetic-source',
+                'request': 81,
+              });
+              await duringOutput?.call();
+              if (outputError != null) throw outputError!;
+              return cancelDestination
+                  ? null
+                  : {
+                      'host': 2,
+                      'source': api.source,
+                      'request': 81,
+                      'handle': 0,
+                      'epoch': 0,
+                      'registration': 83,
+                      'selection': 'synthetic-source',
+                      'ticket': 'copy-output',
+                      ...outputScope,
+                    };
+            case 'prepareRecoveryCopyCheckScope':
+              expect(args, {'ticket': 'copy-output', 'request': 81});
+              if (checkError != null) throw checkError!;
+              return cancelCheck
+                  ? null
+                  : {
+                      'host': 2,
+                      'source': api.source,
+                      'request': 81,
+                      'handle': 0,
+                      'epoch': 0,
+                      'registration': 84,
+                      'selection': 'synthetic-source',
+                      'ticket': 'copy-output',
+                      ...checkScope,
+                    };
+            case 'prepareRecoveryCopyCompletion':
+              expect(args, {'ticket': 'copy-output', 'request': 81});
+              if (completionError != null) throw completionError!;
+              return {
+                'host': 2,
+                'source': api.source,
+                'request': 81,
+                'handle': 0,
+                'epoch': 0,
+                'registration': 85,
+                'selection': 'synthetic-source',
+                'ticket': 'copy-output',
+                ...completionScope,
+              };
+            case 'hideRecoveryCopyPresentation':
+              expect(args, {'ticket': 'copy-output', 'request': 81});
+              if (hideError != null) throw hideError!;
+              return hidden;
+            case 'openRecoveryCopy':
+              expect(args, {'ticket': 'copy-output', 'request': 81});
+              await duringOpen?.call();
+              if (openError != null) throw openError!;
+              return opened;
+            case 'endRecoveryCopySelection':
+              expect(
+                args,
+                args.containsKey('ticket')
+                    ? {'request': 81, 'ticket': 'copy-output'}
+                    : {'request': 81},
+              );
+              return true;
             default:
               fail('Unexpected Native recovery copy route');
           }
@@ -153,7 +307,7 @@ void main() {
     RustLib.dispose();
     RustLib.initMock(api: SyntheticRustApi());
   });
-  Future<bool> prepare() => prepareSelectedRecoveryCopy(
+  Future<RecoveryCopyRequest> prepare() => prepareSelectedRecoveryCopy(
     channel: channel,
     selection: 'synthetic-source',
     confirmationTicket: 'observation-ticket',
@@ -169,7 +323,8 @@ void main() {
       () async {
         api.source = source;
         scope['source'] = source;
-        expect(await prepare(), isTrue);
+        final request = await prepare();
+        expect(request, isA<RecoveryCopyRequest>());
         expect(api.events, ['prepare', 'confirm']);
         expect(routes(), [
           'prepareRecoveryCopyScope',
@@ -364,9 +519,254 @@ void main() {
     'scope-only end ACK loss does not cancel a successfully transferred owner',
     () async {
       endError = PlatformException(code: 'synthetic-end-ack');
-      expect(await prepare(), isTrue);
+      final request = await prepare();
+      expect(request, isA<RecoveryCopyRequest>());
       expect(api.events, ['prepare', 'confirm']);
       expect(end(), {'ticket': attempt});
     },
   );
+  for (final source in [0, 1]) {
+    test(
+      'source $source creates finishes and opens only by the exact typed receipt',
+      () async {
+        api.source = source;
+        scope['source'] = source;
+        final request = await prepare();
+        expect(request.source, source);
+        expect(request.revision, BigInt.from(7));
+        expect(await request.selectDestination(), isTrue);
+        expect(
+          await request.run(reconcile: false),
+          frb.BridgeRecoveryCopyOutcome.created,
+        );
+        expect(api.events, ['prepare', 'confirm', 'create']);
+        expect(routes(), isNot(contains('prepareRecoveryCopyCompletion')));
+        var closing = 0;
+        await request.finish(
+          onClosing: () {
+            closing++;
+            expect(native.last.method, 'hideRecoveryCopyPresentation');
+          },
+        );
+        expect(closing, 1);
+        expect(api.events.last, 'finish');
+        expect(request.copyAvailable, isTrue);
+        expect(routes(), isNot(contains('openRecoveryCopy')));
+        expect((await request.openSavedCopy())['selection'], 'saved-copy');
+        await request.close();
+        await request.close();
+        expect(api.events.where((e) => e == 'cancel').length, 1);
+        expect(native.last.method, 'endRecoveryCopySelection');
+      },
+    );
+  }
+  test('cancelled destination preserves the draft and closes the exact pending owner', () async {
+    final request = await prepare();
+    cancelDestination = true;
+    expect(await request.selectDestination(), isFalse);
+    await request.close();
+    expect(api.events, ['prepare', 'confirm', 'cancel']);
+    expect(native.last.arguments, {'request': 81});
+  });
+  test(
+    'lost output scope ACK releases by known request without guessing a ticket',
+    () async {
+      final request = await prepare();
+      outputError = PlatformException(code: 'synthetic-output-ack');
+      await expectLater(
+        request.selectDestination(),
+        throwsA(isA<PlatformException>()),
+      );
+      await request.close();
+      expect(api.events, ['prepare', 'confirm', 'cancel']);
+      expect(native.last.arguments, {'request': 81});
+    },
+  );
+  for (final key in ['source', 'request', 'handle', 'epoch']) {
+    test(
+      'foreign output $key cannot execute and cannot redirect cleanup',
+      () async {
+        final request = await prepare();
+        outputScope[key] = 99;
+        await expectLater(
+          request.selectDestination(),
+          throwsA(isA<PlatformException>()),
+        );
+        await request.close();
+        expect(api.events, ['prepare', 'confirm', 'cancel']);
+        expect(native.last.arguments, {'request': 81});
+      },
+    );
+  }
+  test('uncertain create checks same destination; absence requires another explicit create', () async {
+    final request = await prepare();
+    await request.selectDestination();
+    api.runError = StateError('synthetic lost create ACK');
+    await expectLater(
+      request.run(reconcile: false),
+      throwsA(
+        isA<PlatformException>().having(
+          (e) => e.code,
+          'code',
+          'save_as_pending',
+        ),
+      ),
+    );
+    expect(api.events, ['prepare', 'confirm', 'create']);
+    api.runError = null;
+    api.ready = true;
+    expect(await request.selectCheckScope(), isTrue);
+    expect(
+      await request.run(reconcile: true),
+      frb.BridgeRecoveryCopyOutcome.readyToCreate,
+    );
+    expect(api.events, ['prepare', 'confirm', 'create', 'check']);
+    expect(routes(), isNot(contains('prepareRecoveryCopyCompletion')));
+    api.ready = false;
+    expect(
+      await request.run(reconcile: false),
+      frb.BridgeRecoveryCopyOutcome.created,
+    );
+    expect(api.events, ['prepare', 'confirm', 'create', 'check', 'create']);
+    await request.close();
+  });
+  test('cancelled or lost regrant acknowledgement never creates or retargets a copy', () async {
+    final request = await prepare();
+    await request.selectDestination();
+    cancelCheck = true;
+    expect(await request.selectCheckScope(), isFalse);
+    expect(api.events, ['prepare', 'confirm']);
+    cancelCheck = false;
+    checkError = PlatformException(code: 'synthetic-check-ack');
+    await expectLater(
+      request.selectCheckScope(),
+      throwsA(isA<PlatformException>()),
+    );
+    expect(api.events, ['prepare', 'confirm']);
+    await request.close();
+    expect(native.last.arguments, {'request': 81, 'ticket': 'copy-output'});
+  });
+  test('foreign check ticket cannot retarget the pinned output', () async {
+    final request = await prepare();
+    await request.selectDestination();
+    checkScope['ticket'] = 'foreign-output';
+    await expectLater(
+      request.selectCheckScope(),
+      throwsA(isA<PlatformException>()),
+    );
+    await request.close();
+    expect(api.events, ['prepare', 'confirm', 'cancel']);
+    expect(native.last.arguments, {'request': 81, 'ticket': 'copy-output'});
+  });
+  for (final bad in [false, true]) {
+    test(
+      'finish ${bad ? 'wrong receipt' : 'lost ACK'} never auto-opens but permits explicit saved-copy open',
+      () async {
+        final request = await prepare();
+        await request.selectDestination();
+        await request.run(reconcile: false);
+        api.badCompletion = bad;
+        if (!bad) api.finishError = StateError('synthetic lost finish reply');
+        await expectLater(
+          request.finish(onClosing: () {}),
+          throwsA(
+            isA<PlatformException>().having(
+              (e) => e.code,
+              'code',
+              'save_as_pending',
+            ),
+          ),
+        );
+        expect(request.copyAvailable, isTrue);
+        expect(routes(), isNot(contains('openRecoveryCopy')));
+        expect((await request.openSavedCopy())['selection'], 'saved-copy');
+        await request.close();
+        expect(api.events.where((e) => e == 'create').length, 1);
+      },
+    );
+  }
+  test('hide refusal does not call typed finish or open', () async {
+    final request = await prepare();
+    await request.selectDestination();
+    await request.run(reconcile: false);
+    hidden = false;
+    var closing = 0;
+    await expectLater(
+      request.finish(onClosing: () => closing++),
+      throwsA(isA<PlatformException>()),
+    );
+    expect(closing, 0);
+    expect(api.events, isNot(contains('finish')));
+    expect(routes(), isNot(contains('openRecoveryCopy')));
+    await request.close();
+  });
+  test('open failure never repeats creation; successful source handoff may retire old selection', () async {
+    final request = await prepare();
+    await request.selectDestination();
+    await request.run(reconcile: false);
+    await request.finish(onClosing: () {});
+    openError = PlatformException(code: 'synthetic-open');
+    await expectLater(
+      request.openSavedCopy(),
+      throwsA(isA<PlatformException>()),
+    );
+    openError = null;
+    opened = {
+      'selection': 'synthetic-source',
+      'name': 'Synthetic recovered copy',
+    };
+    await expectLater(
+      request.openSavedCopy(),
+      throwsA(
+        isA<PlatformException>().having(
+          (e) => e.code,
+          'code',
+          'saved_not_opened',
+        ),
+      ),
+    );
+    opened = {'selection': 'saved-copy', 'name': 'Synthetic recovered copy'};
+    duringOpen = () async {
+      current = false;
+    };
+    expect((await request.openSavedCopy())['selection'], 'saved-copy');
+    expect(api.events, ['prepare', 'confirm', 'create', 'finish']);
+    await request.close();
+  });
+  for (final stage in ['output', 'run', 'finish']) {
+    test(
+      'late lock during $stage cannot publish and still allows exact cleanup',
+      () async {
+        final request = await prepare();
+        if (stage == 'output')
+          duringOutput = () async {
+            current = false;
+          };
+        else {
+          await request.selectDestination();
+          if (stage == 'run')
+            api.duringRun = () async {
+              current = false;
+            };
+          else {
+            await request.run(reconcile: false);
+            api.duringFinish = () async {
+              current = false;
+            };
+          }
+        }
+        await expectLater(
+          stage == 'output'
+              ? request.selectDestination()
+              : stage == 'run'
+              ? request.run(reconcile: false)
+              : request.finish(onClosing: () {}),
+          throwsA(isA<PlatformException>()),
+        );
+        expect(routes(), isNot(contains('openRecoveryCopy')));
+        await request.close();
+        expect(api.events.last, 'cancel');
+      },
+    );
+  }
 }

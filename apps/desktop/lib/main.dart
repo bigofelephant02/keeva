@@ -2416,11 +2416,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           isCurrent: () =>
               mounted && started == operation && sourceSelection == selection,
         );
-        if (!mounted || started != operation || prepared != true) return;
+        if (!mounted || started != operation) {
+          await prepared.close();
+          return;
+        }
         setState(() {
           busy = false;
         });
-        await runRecoveryCopy({'selection': sourceSelection});
+        await runRecoveryCopy(prepared);
         return;
       }
       final result = await unlockSelectedVault(
@@ -5190,53 +5193,77 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
-  Future<void> runRecoveryCopy(Map<String, dynamic> arguments) async {
-    const initialMethod = 'saveRecoveryCopy';
-    final started = operation;
+  Future<void> runRecoveryCopy(
+    recovery_copy.RecoveryCopyRequest request,
+  ) async {
+    final started = operation, originalSelection = request.selection;
+    bool isCurrent() =>
+        mounted && started == operation && sourceSelection == originalSelection;
     setState(() {
       busy = true;
       error = null;
     });
-    var method = initialMethod;
-    var savedCopyAvailable = false;
+    Future<void> openCopy() async {
+      final result = await request.openSavedCopy();
+      if (!mounted || started != operation) return;
+      final selection = result['selection'] as String;
+      if (sourceSelection != originalSelection && sourceSelection != selection)
+        throw PlatformException(
+          code: 'saved_not_opened',
+          message: '无法确认副本位置，请重新打开密码库核对',
+        );
+      setState(() {
+        clearView();
+        name = result['name'] as String;
+        sourceSelection = selection;
+        recovery = result['recovery'] as int? ?? 0;
+        sourceNotice = result['readOnlyNotice'] as String?;
+      });
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('副本已保存，请解锁后继续使用。')));
+    }
+
     try {
-      while (mounted && started == operation) {
-        String? message;
-        try {
-          final result = await coreChannel.invokeMapMethod<String, dynamic>(
-            method,
-            arguments,
-          );
-          if (!mounted || started != operation) return;
-          if (result != null) {
-            setState(() {
-              clearView();
-              name = result['name'] as String?;
-              sourceSelection = result['selection'] as String?;
-              recovery = result['recovery'] as int? ?? 0;
-              sourceNotice = result['readOnlyNotice'] as String?;
-            });
-            ScaffoldMessenger.of(context)
-                .showSnackBar(const SnackBar(content: Text('副本已保存，请解锁后继续使用。')));
-            return;
+      if (!isCurrent() || !await request.selectDestination() || !isCurrent())
+        return;
+      var execute = true,
+          reconcile = false,
+          created = false,
+          readyToCreate = false;
+      var message = '';
+      while (isCurrent()) {
+        if (execute) {
+          try {
+            if (!created) {
+              final outcome = await request.run(reconcile: reconcile);
+              if (!isCurrent()) return;
+              created = outcome == BridgeRecoveryCopyOutcome.created;
+              readyToCreate =
+                  outcome == BridgeRecoveryCopyOutcome.readyToCreate;
+              if (readyToCreate) message = '尚未生成副本。可以在刚才选择的位置重试保存。';
+            }
+            if (created) {
+              await request.finish(
+                onClosing: () {
+                  if (isCurrent()) setState(clearView);
+                },
+              );
+              if (!isCurrent()) return;
+              await openCopy();
+              return;
+            }
+          } on PlatformException catch (e) {
+            if (!isCurrent()) return;
+            if (e.code == 'core_4' || e.code == 'saved_not_opened') {
+              setState(() => failure(e));
+              return;
+            }
+            message = created
+                ? '副本已保存，暂时无法完成切换。可以检查并继续完成，或打开已保存副本；原文件不会被覆盖。'
+                : (e.message ?? '另存结果尚未确认，请检查同一位置的文件。');
           }
-          if (method == initialMethod) return;
-          message = '尚未检查保存结果。可以重新选择刚才的文件夹，或取消另存。';
-        } on PlatformException catch (e) {
-          if (!mounted || started != operation) return;
-          if (method == 'openSavedRecoveryCopy') {
-            setState(() => failure(e));
-            return;
-          }
-          if (e.code != 'save_as_pending' &&
-              e.code != 'save_as_saved' &&
-              method == initialMethod) {
-            setState(() => failure(e));
-            return;
-          }
-          if (e.code == 'save_as_saved') savedCopyAvailable = true;
-          message = e.message ?? '无法完成另存，请检查文件权限与可用空间。';
         }
+        execute = false;
         final choice = await showSettingsSubdialog<String>((context) {
           editorContext = context;
           return AlertDialog(
@@ -5247,37 +5274,60 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 onPressed: () => Navigator.pop(context, 'cancel'),
                 child: const Text('取消另存'),
               ),
-              if (savedCopyAvailable)
+              if (request.copyAvailable)
                 TextButton(
                   onPressed: () => Navigator.pop(context, 'open'),
                   child: const Text('打开已保存副本'),
                 ),
               FilledButton(
-                onPressed: () => Navigator.pop(context, 'check'),
-                child: const Text('检查保存结果'),
+                onPressed: () =>
+                    Navigator.pop(context, readyToCreate ? 'retry' : 'check'),
+                child: Text(readyToCreate ? '重试保存' : '检查保存结果'),
               ),
             ],
           );
         });
         editorContext = null;
-        if (!mounted || started != operation) return;
+        if (!isCurrent()) return;
         if (choice == 'open') {
-          method = 'openSavedRecoveryCopy';
-          continue;
-        }
-        if (choice != 'check') {
-          await coreChannel.invokeMethod<void>('cancelRecoveryCopy', arguments);
+          await openCopy();
           return;
         }
-        method = 'checkRecoveryCopy';
+        if (choice == 'retry') {
+          readyToCreate = false;
+          reconcile = false;
+          execute = true;
+          continue;
+        }
+        if (choice != 'check') return;
+        if (created && request.copyAvailable) {
+          execute = true;
+          continue;
+        }
+        try {
+          if (await request.selectCheckScope()) {
+            execute = true;
+            reconcile = true;
+          } else {
+            message = '尚未检查保存结果。可以重新选择刚才的文件夹，或取消另存。';
+          }
+        } on PlatformException catch (e) {
+          if (!isCurrent()) return;
+          if (e.code == 'core_4') {
+            setState(() => failure(e));
+            return;
+          }
+          // A lost regrant ACK never means the pinned copy was absent or
+          // created. Keep this request until an explicit check or cancellation.
+          message = e.message ?? '尚未检查保存结果，请重新选择同一文件夹后检查。';
+        }
       }
     } on PlatformException catch (e) {
       if (mounted && started == operation) setState(() => failure(e));
     } finally {
+      await request.close();
       if (mounted && started == operation) {
-        setState(() {
-          busy = false;
-        });
+        setState(() => busy = false);
         await synchronize();
         await loadRecentVaults();
       }

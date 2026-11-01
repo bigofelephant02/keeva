@@ -44,6 +44,19 @@ final class NativeOutputScopeRegistration: @unchecked Sendable {
         guard code == KL_OK else { throw NativeCoreFailure(status: code) }
         self.host = host; self.token = token; self.registration = registration; self.provider = provider
     }
+    init(host: UInt64, recoverySource: UInt64, request: UInt64, name: String,
+         access: NativeWriteDirectoryAccess, capability: WriteDirectoryCapability) throws {
+        let provider = NativeOutputScopeProvider(access: access, capability: capability)
+        let bytes = Array(name.utf8)
+        var registration: UInt64 = 0
+        let code = bytes.withUnsafeBufferPointer {
+            kl_recovery_copy_output_scope_register(host, recoverySource, request,
+                $0.baseAddress, $0.count, provider.descriptor(), &registration)
+        }
+        guard code == KL_OK else { throw NativeCoreFailure(status: code) }
+        self.host = host; self.token = KlSessionToken(handle: 0, epoch: 0)
+        self.registration = registration; self.provider = provider
+    }
     deinit { close() }
     // The registration owns the grant until a caller explicitly transfers it
     // to the selected document. Retiring its Rust scope must not revoke the

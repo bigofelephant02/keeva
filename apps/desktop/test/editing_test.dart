@@ -26,7 +26,10 @@ class SyntheticCore {
   bool cancelAuthorization = false;
   int recoveryDisposition = 0, recoveryPreparations = 0, recoveryCopies = 0;
   int recoveryCopySource = 1, recoveryCopyFrozenSource = 1;
+  int recoveryCopyOutputRegistration = 83;
   String? recoveryCopyAttempt;
+  Object? recoveryCheckScopeError;
+  int recoveryCopyRuns = 0;
   int authorizations = 0;
   bool failRecoveryAuthentication = false;
   Completer<Object?>? recoveryPreparationCompletion;
@@ -445,27 +448,107 @@ class SyntheticCore {
       case 'openSavedRecoveryCopy':
       case 'saveRecoveryCopy':
       case 'checkRecoveryCopy':
-        expectSync(args['selection'], expectedSource);
-        expectSync(args.containsKey('password'), isFalse);
-        if (call.method == 'saveRecoveryCopy') {
-          recoveryCopies++;
-          expectSync(args.containsKey('handle'), isFalse);
-          if (cancelSaveAsPanel) return null;
-          if (uncertainSaveAs)
-            throw PlatformException(
-              code: 'save_as_pending',
-              message: '请检查同一位置的保存结果',
-            );
-        } else if (call.method == 'openSavedRecoveryCopy') {
-          savedCopyOpens++;
-          if (failSavedCopyOpen)
-            throw PlatformException(
-              code: 'file_access',
-              message: '副本暂时无法打开，请重新选择文件',
-            );
-        } else {
-          saveAsChecks++;
-        }
+      case 'cancelRecoveryCopy':
+        throw StateError('Legacy recovery copy business route forbidden');
+      case 'prepareRecoveryCopyOutputScope':
+        expectSync(args, {
+          'host': 2,
+          'selection': expectedSource,
+          'request': 81,
+        });
+        recoveryCopies++;
+        recoveryCopyOutputRegistration = 83;
+        if (cancelSaveAsPanel) return null;
+        return {
+          'host': 2,
+          'source': recoveryCopyFrozenSource,
+          'request': 81,
+          'handle': 0,
+          'epoch': 0,
+          'registration': 83,
+          'selection': expectedSource,
+          'ticket': 'synthetic-recovery-copy-output',
+        };
+      case 'prepareRecoveryCopyCheckScope':
+        expectSync(args, {
+          'ticket': 'synthetic-recovery-copy-output',
+          'request': 81,
+        });
+        saveAsChecks++;
+        if (recoveryCheckScopeError != null) throw recoveryCheckScopeError!;
+        recoveryCopyOutputRegistration = 84;
+        return {
+          'host': 2,
+          'source': recoveryCopyFrozenSource,
+          'request': 81,
+          'handle': 0,
+          'epoch': 0,
+          'registration': 84,
+          'selection': expectedSource,
+          'ticket': 'synthetic-recovery-copy-output',
+        };
+      case 'syntheticRunRecoveryCopy':
+        recoveryCopyRuns++;
+        expectSync(args.keys.toSet(), {
+          'host',
+          'source',
+          'request',
+          'registration',
+          'revision',
+          'reconcile',
+        });
+        expectSync(args['host'], 2);
+        expectSync(args['source'], recoveryCopyFrozenSource);
+        expectSync(args['request'], 81);
+        expectSync(args['registration'], recoveryCopyOutputRegistration);
+        if (args['reconcile'] != true && uncertainSaveAs)
+          throw PlatformException(
+            code: 'save_as_pending',
+            message: '请检查同一位置的保存结果',
+          );
+        return {'copied': true};
+      case 'prepareRecoveryCopyCompletion':
+        expectSync(args, {
+          'ticket': 'synthetic-recovery-copy-output',
+          'request': 81,
+        });
+        return {
+          'host': 2,
+          'source': recoveryCopyFrozenSource,
+          'request': 81,
+          'handle': 0,
+          'epoch': 0,
+          'registration': 85,
+          'selection': expectedSource,
+          'ticket': 'synthetic-recovery-copy-output',
+        };
+      case 'hideRecoveryCopyPresentation':
+        expectSync(args, {
+          'ticket': 'synthetic-recovery-copy-output',
+          'request': 81,
+        });
+        return true;
+      case 'syntheticFinishRecoveryCopy':
+        expectSync(args, {
+          'host': 2,
+          'source': recoveryCopyFrozenSource,
+          'request': 81,
+          'registration': 85,
+          'revision': 0,
+        });
+        if (savedCopyHandoffFailed) throw PlatformException(code: 'core_15');
+        return null;
+      case 'openRecoveryCopy':
+        expectSync(args, {
+          'ticket': 'synthetic-recovery-copy-output',
+          'request': 81,
+        });
+        savedCopyOpens++;
+        if (failSavedCopyOpen)
+          throw PlatformException(
+            code: 'file_access',
+            message: '副本暂时无法打开，请重新选择文件',
+          );
         expectedSource = 'copied-source';
         dirty = false;
         await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -481,7 +564,14 @@ class SyntheticCore {
           'selection': expectedSource,
           'savedAs': true,
         };
-      case 'cancelRecoveryCopy':
+      case 'endRecoveryCopySelection':
+        expectSync(args['request'], 81);
+        expectSync(
+          args.keys.toSet(),
+          args.containsKey('ticket') ? {'request', 'ticket'} : {'request'},
+        );
+        if (args.containsKey('ticket'))
+          expectSync(args['ticket'], 'synthetic-recovery-copy-output');
         saveAsCancels++;
         return true;
       case 'syntheticChangeMasterPassword':
@@ -2074,6 +2164,41 @@ void main() {
             .isEmpty,
         isTrue,
       );
+    },
+  );
+  testWidgets(
+    'lost recovery copy check scope ACK keeps the exact request for another explicit check',
+    (tester) async {
+      final core = SyntheticCore()
+        ..recoveryDisposition = 3
+        ..uncertainSaveAs = true
+        ..recoveryCheckScopeError = PlatformException(
+          code: 'synthetic-check-ack',
+        );
+      await lockedRecovery(tester, core);
+      await tester.tap(find.text('保留修改另存'));
+      await tester.pumpAndSettle();
+      expect(core.recoveryCopies, 1);
+      expect(core.recoveryCopyRuns, 1);
+      await tester.tap(find.text('检查保存结果'));
+      await tester.pumpAndSettle();
+      expect(find.text('检查另存结果'), findsOneWidget);
+      expect(core.saveAsChecks, 1);
+      expect(core.recoveryCopyRuns, 1);
+      expect(core.saveAsCancels, 0);
+      core.recoveryCheckScopeError = null;
+      core.uncertainSaveAs = false;
+      await tester.tap(find.text('检查保存结果'));
+      await tester.pumpAndSettle();
+      expect(find.text('检查另存结果'), findsNothing);
+      expect(core.saveAsChecks, 2);
+      expect(core.recoveryCopyRuns, 2);
+      expect(core.recoveryCopies, 1);
+      expect(
+        core.unlocks + core.authorizations + core.discards + core.saves,
+        0,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
     },
   );
   testWidgets('canceling the recovery choice preserves the locked original', (

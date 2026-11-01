@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-/* Foundation ABI v16. Not yet a stable public SDK. Earlier entrypoints remain available.
+/* Foundation ABI v19. Not yet a stable public SDK. Earlier entrypoints remain available.
  * Calls are synchronous: run crypto/queries on a background native queue.
  * Inputs are borrowed only for the call; caller owns/clears all input/output memory.
  * All pointers must be valid, aligned and nonoverlapping for their declared lengths.
@@ -794,6 +794,14 @@ typedef struct {
 uint32_t kl_output_scope_register(uint64_t host, KlSessionToken token,
  const uint8_t *basename, size_t basename_len, KlOutputScopePort port,
  uint64_t *out_registration);
+/* Recovery output is request-bound; source=0 means detached. Requires a typed
+ * confirmed Recovery/DetachedRecovery request; never accepts Session/ManualBackup.
+ * Same port ABI1/owned lease rules. First run pins destination directory+basename;
+ * replacement scope cannot change target. No session token is synthesized.
+ * Unregister revokes inflight IO, not the confirmed opaque request owner. */
+uint32_t kl_recovery_copy_output_scope_register(uint64_t host, uint64_t source,
+ uint64_t request, const uint8_t *basename, size_t basename_len,
+ KlOutputScopePort port, uint64_t *out_registration);
 uint32_t kl_output_scope_unregister(uint64_t host, uint64_t registration);
 /* Owned private recovery-directory mutation capability. ABI1/reserved0, same
  * synchronous same-thread exactly-once action and retain/release contract as

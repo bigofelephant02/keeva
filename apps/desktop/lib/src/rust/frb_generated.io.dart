@@ -275,12 +275,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeRecoveryCopyCompletion dco_decode_bridge_recovery_copy_completion(
+    dynamic raw,
+  );
+
+  @protected
   BridgeRecoveryCopyError dco_decode_bridge_recovery_copy_error(dynamic raw);
+
+  @protected
+  BridgeRecoveryCopyOutcome dco_decode_bridge_recovery_copy_outcome(
+    dynamic raw,
+  );
 
   @protected
   BridgeRecoveryCopyReceipt dco_decode_bridge_recovery_copy_receipt(
     dynamic raw,
   );
+
+  @protected
+  BridgeRecoveryCopyResult dco_decode_bridge_recovery_copy_result(dynamic raw);
 
   @protected
   BridgeRecoveryDisposition dco_decode_bridge_recovery_disposition(dynamic raw);
@@ -804,12 +817,27 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeRecoveryCopyCompletion sse_decode_bridge_recovery_copy_completion(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeRecoveryCopyError sse_decode_bridge_recovery_copy_error(
     SseDeserializer deserializer,
   );
 
   @protected
+  BridgeRecoveryCopyOutcome sse_decode_bridge_recovery_copy_outcome(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeRecoveryCopyReceipt sse_decode_bridge_recovery_copy_receipt(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeRecoveryCopyResult sse_decode_bridge_recovery_copy_result(
     SseDeserializer deserializer,
   );
 
@@ -1477,14 +1505,32 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_bridge_recovery_copy_completion(
+    BridgeRecoveryCopyCompletion self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bridge_recovery_copy_error(
     BridgeRecoveryCopyError self,
     SseSerializer serializer,
   );
 
   @protected
+  void sse_encode_bridge_recovery_copy_outcome(
+    BridgeRecoveryCopyOutcome self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bridge_recovery_copy_receipt(
     BridgeRecoveryCopyReceipt self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_recovery_copy_result(
+    BridgeRecoveryCopyResult self,
     SseSerializer serializer,
   );
 

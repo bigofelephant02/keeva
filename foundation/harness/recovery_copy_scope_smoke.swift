@@ -37,7 +37,7 @@ private func source(_ owner: UInt64, _ input: Data) throws -> UInt64 {
         catch { FileHandle.standardError.write(Data("RECOVERY_COPY_SCOPE_FAILURE\n".utf8)); exit(1) }
     }
     static func run() throws {
-        try check(CommandLine.arguments.count == 5 && kl_abi_version() == 18)
+        try check(CommandLine.arguments.count == 5 && kl_abi_version() == 19)
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("keeplune-recovery-copy-scope-" + UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         defer { try? FileManager.default.removeItem(at: root) }
@@ -64,6 +64,26 @@ private func source(_ owner: UInt64, _ input: Data) throws -> UInt64 {
             try check(kl_host_create(&owner) == KL_OK && kl_host_create(&other) == KL_OK)
             defer { _ = kl_host_destroy(other); _ = kl_host_destroy(owner) }
             let selected = try source(owner, input)
+            // Destination and completion leases require a real exact request;
+            // locked sources and a plausible basename cannot mint business plans.
+            let output = NativeOutputScopeProvider(access: access, capability: capability)
+            let completion = NativeRecoveryMutationScopeProvider(access: access, capability: capability)
+            let basename = Array("not-created.kdbx".utf8)
+            var outputID: UInt64 = 91
+            try check(basename.withUnsafeBufferPointer {
+                kl_recovery_copy_output_scope_register(owner, selected, UInt64.max,
+                    $0.baseAddress, $0.count, output.descriptor(), &outputID)
+            } == KL_INVALID_HANDLE && outputID == 0)
+            outputID = 91
+            try check(basename.withUnsafeBufferPointer {
+                kl_recovery_copy_output_scope_register(other, 0, UInt64.max,
+                    $0.baseAddress, $0.count, output.descriptor(), &outputID)
+            } == KL_INVALID_HANDLE && outputID == 0)
+            outputID = 91
+            try check(kl_recovery_mutation_scope_register(owner, UInt64.max,
+                completion.descriptor(), &outputID) == KL_INVALID_HANDLE && outputID == 0)
+            try check(access.isCurrent(capability))
+
             // Source stays locked: registration must not authenticate credentials.
             let identity = Data(repeating: 3, count: 32)
             let fingerprint = Data(repeating: 5, count: 32)

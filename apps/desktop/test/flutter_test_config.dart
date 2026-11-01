@@ -166,6 +166,76 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  Future<frb.BridgeRecoveryCopyResult> crateApiRunRecoveryCopy({
+    required BigInt hostHandle,
+    required BigInt sourceHandle,
+    required BigInt request,
+    required BigInt registration,
+    required BigInt expectedRevision,
+    required bool reconcile,
+  }) async {
+    Map<String, dynamic>? raw;
+    try {
+      raw = await coreChannel.invokeMapMethod<String, dynamic>(
+        'syntheticRunRecoveryCopy',
+        {
+          'host': hostHandle.toInt(),
+          'source': sourceHandle.toInt(),
+          'request': request.toInt(),
+          'registration': registration.toInt(),
+          'revision': expectedRevision.toInt(),
+          'reconcile': reconcile,
+        },
+      );
+    } on PlatformException catch (error) {
+      throw switch (error.code) {
+        'core_2' => frb.BridgeRecoveryCopyError.invalidHandle,
+        'core_3' => frb.BridgeRecoveryCopyError.locked,
+        'core_4' => frb.BridgeRecoveryCopyError.staleEpoch,
+        'core_10' => frb.BridgeRecoveryCopyError.conflict,
+        'core_13' => frb.BridgeRecoveryCopyError.storageUnavailable,
+        _ => frb.BridgeRecoveryCopyError.commitUncertain,
+      };
+    }
+    return frb.BridgeRecoveryCopyResult(
+      host: hostHandle,
+      source: sourceHandle,
+      request: request,
+      registration: registration,
+      revision: raw?['copied'] == true || raw?['readyToCreate'] == true
+          ? expectedRevision
+          : expectedRevision + BigInt.one,
+      outcome: raw?['readyToCreate'] == true
+          ? frb.BridgeRecoveryCopyOutcome.readyToCreate
+          : frb.BridgeRecoveryCopyOutcome.created,
+    );
+  }
+
+  @override
+  Future<frb.BridgeRecoveryCopyCompletion> crateApiFinishRecoveryCopy({
+    required BigInt hostHandle,
+    required BigInt sourceHandle,
+    required BigInt request,
+    required BigInt registration,
+    required BigInt expectedRevision,
+  }) async {
+    await coreChannel.invokeMethod<void>('syntheticFinishRecoveryCopy', {
+      'host': hostHandle.toInt(),
+      'source': sourceHandle.toInt(),
+      'request': request.toInt(),
+      'registration': registration.toInt(),
+      'revision': expectedRevision.toInt(),
+    });
+    return frb.BridgeRecoveryCopyCompletion(
+      host: hostHandle,
+      source: sourceHandle,
+      request: request,
+      registration: registration,
+      revision: expectedRevision,
+    );
+  }
+
+  @override
   Future<void> crateApiCancelRecoveryCopy({
     required BigInt hostHandle,
     required BigInt request,

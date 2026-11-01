@@ -1,3 +1,11 @@
+## 2026-11-01：A-05bb 恢复副本执行代码接线，产品验收待补
+
+- 已确认的Recovery/DetachedRecovery原SaveAsPlan经typed run/finish/cancel执行；ABI19新增request-bound输出scope，完成复用RecoveryMutationScope1与原事务/proof，不伪造活session。删除Swift旧save/check/openSaved/cancel/complete恢复副本业务，Native C业务包装只留内部harness。
+- 代码审阅发现并修复confirm先标记后核对pending的错误授权风险；新增两个来源的真实第二候选回归。Flutter真实红测发现检查授权ACK丢失会丢请求，改为保留并允许明确再查。普通SessionCopy同类交互另行核对，本轮未扩改。
+- 最终Foundation66（228.885s，含local174/copy175/acceptance176及严格Clippy）、Flutter983/定向271/analyze、FRB生成与签名Release66构建通过。内部旧C兼容24配置完整独立比较通过；首次fmt检查失败及修复过程日志如实保留。证据：evidence/typed-recovery-copy-execution-2026-11-01/。
+- Release66未进行实际两来源完整GUI与独立产物比较，A-05bb保持未勾选；Release65的认证验收不冒充本轮执行验收。合成66工作区已准备，观察标志仍全false，下一步做取消/错误凭据/目标权限失败检查重试/完成冷开与独立比较。
+- 源码仅剩2组7个Swift旧业务入口（创建3、恢复记录/放弃4）；刚删除的私有恢复副本4入口仍待产品验收。顶层固定30/37完成、7项未完成。正式应用保持65，本轮没有自动覆盖、启动真实库或清理数据容器。
+
 ## 2026-11-01：安装已验收Release65
 
 - 已验收e23f2d8覆盖用户Applications/Keeplune.app，主ABI18/RecoveryCopyScope1。源与正式主二进制、Flutter框架hash及严格签名一致；正式64和helper均确认未运行，旧正式/helper/源构建应用包注销并移Trash。归档保留65/64。未启动正式应用读取真实库，未删除库/密钥/数据容器。

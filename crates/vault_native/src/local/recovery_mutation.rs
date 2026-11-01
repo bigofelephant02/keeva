@@ -66,7 +66,7 @@ fn validate(r: &Registration) -> Result<(), Status> {
     if !*r.active.lock().map_err(|_| Status::Internal)? {
         return Err(Status::StaleEpoch);
     }
-    save_as::session_copy_finalization_check(r.owner, r.request)
+    save_as::any_copy_finalization(r.owner, r.request, || ())
 }
 /// # Safety
 /// Complete synchronous owned provider and aligned writable nonaliasing output.
@@ -90,7 +90,7 @@ pub unsafe extern "C" fn kl_recovery_mutation_scope_register(
         {
             return Err(Status::InvalidArgument);
         }
-        save_as::session_copy_finalization_check(owner, request)?;
+        save_as::any_copy_finalization(owner, request, || ())?;
         unsafe { port.retain.expect("validated provider")(port.context) };
         let r = Arc::new(Registration {
             owner,
@@ -163,7 +163,7 @@ unsafe extern "C" fn publish(raw: *mut c_void, action: Action, context: *mut c_v
         if !*active {
             return Err(Status::StaleEpoch);
         }
-        save_as::session_copy_finalization(lease.reg.owner, lease.reg.request, || {
+        save_as::any_copy_finalization(lease.reg.owner, lease.reg.request, || {
             // Core fence surrounds only the platform's short namespace action.
             // This callback cannot call Core recursively.
             unsafe {
@@ -183,10 +183,26 @@ unsafe extern "C" fn denied(raw: *mut c_void) {
         unsafe { action(lease.original.callbacks.context) }
     }
 }
+#[derive(Clone, Copy)]
+enum CompletionIdentity {
+    Session(SessionToken, u64),
+    Recovery(u64, u64),
+}
+impl CompletionIdentity {
+    fn check(self, owner: u64, request: u64) -> Result<(), Status> {
+        match self {
+            Self::Session(token, revision) => {
+                save_as::session_copy_completion_identity(owner, request, token, revision)
+            }
+            Self::Recovery(source, revision) => {
+                save_as::recovery_copy_completion_identity(owner, request, source, revision)
+            }
+        }
+    }
+}
 struct Call<'a> {
     reg: &'a Registration,
-    token: SessionToken,
-    revision: u64,
+    identity: CompletionIdentity,
     thread: std::thread::ThreadId,
     count: AtomicUsize,
     invoked: AtomicBool,
@@ -202,12 +218,7 @@ unsafe extern "C" fn action(raw: *mut c_void, value: KlLocalScope) -> u32 {
         }
         let result = (|| {
             validate(call.reg)?;
-            save_as::session_copy_completion_identity(
-                call.reg.owner,
-                call.reg.request,
-                call.token,
-                call.revision,
-            )?;
+            call.identity.check(call.reg.owner, call.reg.request)?;
             let _ = unsafe { scope(value)? };
             let lease = Lease {
                 reg: call.reg,
@@ -238,14 +249,12 @@ unsafe extern "C" fn action(raw: *mut c_void, value: KlLocalScope) -> u32 {
         status
     })
 }
-pub(crate) fn finish(
+fn finish_internal(
     owner: u64,
-    session_handle: u64,
-    epoch: u64,
     request: u64,
     registration: u64,
-    revision: u64,
-) -> Result<BridgeSessionCopyCompletion, BridgeSessionCopyError> {
+    identity: CompletionIdentity,
+) -> Result<(), Status> {
     let run = || {
         let reg = PORTS
             .lock()
@@ -257,16 +266,11 @@ pub(crate) fn finish(
             return Err(Status::InvalidHandle);
         }
         validate(&reg)?;
-        let token = SessionToken {
-            handle: session_handle,
-            epoch,
-        };
-        save_as::session_copy_completion_identity(owner, request, token, revision)?;
+        identity.check(owner, request)?;
         let _operation = reg.operation.try_lock().map_err(|_| Status::Conflict)?;
         let call = Call {
             reg: &reg,
-            token,
-            revision,
+            identity,
             thread: std::thread::current().id(),
             count: AtomicUsize::new(0),
             invoked: AtomicBool::new(false),
@@ -290,14 +294,7 @@ pub(crate) fn finish(
                 .take()
                 .ok_or(Status::InvalidArgument)??;
             validate(&reg)?;
-            Ok(BridgeSessionCopyCompletion {
-                host: owner,
-                session_handle,
-                epoch,
-                request,
-                registration,
-                revision,
-            })
+            Ok(())
         })();
         result.map_err(|e| {
             if call.invoked.load(Ordering::SeqCst) {
@@ -307,7 +304,59 @@ pub(crate) fn finish(
             }
         })
     };
-    run().map_err(super::output_scope::manual_backup::session_status_error)
+    run()
+}
+pub(crate) fn finish(
+    owner: u64,
+    session_handle: u64,
+    epoch: u64,
+    request: u64,
+    registration: u64,
+    revision: u64,
+) -> Result<BridgeSessionCopyCompletion, BridgeSessionCopyError> {
+    finish_internal(
+        owner,
+        request,
+        registration,
+        CompletionIdentity::Session(
+            SessionToken {
+                handle: session_handle,
+                epoch,
+            },
+            revision,
+        ),
+    )
+    .map_err(super::output_scope::manual_backup::session_status_error)?;
+    Ok(BridgeSessionCopyCompletion {
+        host: owner,
+        session_handle,
+        epoch,
+        request,
+        registration,
+        revision,
+    })
+}
+pub(crate) fn finish_recovery(
+    owner: u64,
+    source: u64,
+    request: u64,
+    registration: u64,
+    revision: u64,
+) -> Result<crate::api::BridgeRecoveryCopyCompletion, crate::api::BridgeRecoveryCopyError> {
+    finish_internal(
+        owner,
+        request,
+        registration,
+        CompletionIdentity::Recovery(source, revision),
+    )
+    .map_err(super::recovery_copy_auth::error)?;
+    Ok(crate::api::BridgeRecoveryCopyCompletion {
+        host: owner,
+        source,
+        request,
+        registration,
+        revision,
+    })
 }
 
 #[cfg(test)]

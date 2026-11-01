@@ -26,7 +26,7 @@ def main():
     (work/'recovery-read-scope-run.log').write_bytes(result.stdout+result.stderr)
     if result.returncode or result.stdout!=b'PASS: recovery read owned callbacks, private borrowed lease, four encrypted source registrations and exact close\n':
         raise RuntimeError('Recovery scope verification failed; scoped log retained')
-    print(json.dumps({'synthetic_only':True,'main_abi':18,'recovery_read_scope_abi':1,
+    print(json.dumps({'synthetic_only':True,'main_abi':19,'recovery_read_scope_abi':1,
                       'archive_sha256':hashlib.sha256(archive.read_bytes()).hexdigest(),
                       'owned_callbacks_and_borrowed_scope':'passed','four_encrypted_source_registrations':'passed',
                       'replacement_and_exact_close':'passed','typed_recovery_business_invoked':False}))

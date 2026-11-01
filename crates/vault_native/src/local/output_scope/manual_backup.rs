@@ -9,6 +9,7 @@ use crate::api::{
 pub(super) enum Purpose {
     ManualBackup,
     SessionCopy,
+    RecoveryCopy,
 }
 impl Purpose {
     fn check(
@@ -21,18 +22,44 @@ impl Purpose {
         match self {
             Self::ManualBackup => save_as::manual_check(owner, request, token, revision),
             Self::SessionCopy => save_as::session_copy_check(owner, request, token, revision),
+            Self::RecoveryCopy => Err(Status::InvalidArgument),
+        }
+    }
+    fn check_registration(
+        self,
+        r: &Registration,
+        request: u64,
+        revision: u64,
+    ) -> Result<(), Status> {
+        if self == Self::RecoveryCopy {
+            let (source, bound) = r.recovery.ok_or(Status::InvalidArgument)?;
+            if bound != request
+                || save_as::recovery_copy_execution_check(r.owner, request, source)? != revision
+            {
+                return Err(Status::Conflict);
+            }
+            Ok(())
+        } else {
+            self.check(
+                r.owner,
+                request,
+                r.token.ok_or(Status::InvalidArgument)?,
+                revision,
+            )
         }
     }
     fn name_matches(self, owner: u64, request: u64, name: &str) -> Result<(), Status> {
         match self {
             Self::ManualBackup => save_as::manual_name_matches(owner, request, name),
             Self::SessionCopy => save_as::session_copy_name_matches(owner, request, name),
+            Self::RecoveryCopy => Ok(()),
         }
     }
     pub(super) fn cancel(self, owner: u64, request: u64) -> Result<(), Status> {
         match self {
             Self::ManualBackup => save_as::manual_cancel(owner, request),
             Self::SessionCopy => save_as::session_copy_cancel(owner, request),
+            Self::RecoveryCopy => save_as::recovery_copy_cancel(owner, request),
         }
     }
 }
@@ -135,11 +162,12 @@ unsafe extern "C" fn action(raw: *mut c_void, value: KlLocalScope) -> u32 {
                         (match c.purpose {
                             Purpose::ManualBackup => save_as::kl_manual_backup_prepare,
                             Purpose::SessionCopy => save_as::kl_save_as_prepare,
+                            Purpose::RecoveryCopy => return Err(Status::InvalidArgument),
                         })(
                             c.reg.owner,
                             KlSessionToken {
-                                handle: c.reg.token.handle,
-                                epoch: c.reg.token.epoch,
+                                handle: c.reg.token.ok_or(Status::InvalidArgument)?.handle,
+                                epoch: c.reg.token.ok_or(Status::InvalidArgument)?.epoch,
                             },
                             c.revision,
                             guarded,
@@ -160,8 +188,18 @@ unsafe extern "C" fn action(raw: *mut c_void, value: KlLocalScope) -> u32 {
                     Ok(request)
                 }
                 Some(request) => {
-                    c.purpose
-                        .check(c.reg.owner, request, c.reg.token, c.revision)?;
+                    c.purpose.check_registration(c.reg, request, c.revision)?;
+                    if c.purpose == Purpose::RecoveryCopy {
+                        let (source, _) = c.reg.recovery.ok_or(Status::InvalidArgument)?;
+                        save_as::recovery_copy_destination(
+                            c.reg.owner,
+                            request,
+                            source,
+                            c.revision,
+                            guarded,
+                            &c.reg.name,
+                        )?;
+                    }
                     c.purpose.name_matches(c.reg.owner, request, &c.reg.name)?;
                     let status = unsafe {
                         if c.reconcile {
@@ -310,7 +348,7 @@ fn confirm_for(
                 epoch,
             },
         )?;
-        purpose.check(owner, request, r.token, revision)?;
+        purpose.check_registration(&r, request, revision)?;
         let mut pending = r.pending_manual.lock().map_err(|_| Status::Internal)?;
         // Hold the active gate through transfer. Retirement cannot strand an
         // unconfirmed request after this check.
@@ -340,51 +378,7 @@ fn run_for(
             epoch,
         };
         let r = get(owner, registration, token)?;
-        purpose.check(owner, request, token, revision)?;
-        purpose.name_matches(owner, request, &r.name)?;
-        // Initial confirmed and regranted capabilities may both run this plan;
-        // their pinned SaveAsDestination enforces identical directory identity.
-        if r.pending_manual
-            .lock()
-            .map_err(|_| Status::Internal)?
-            .is_some()
-        {
-            return Err(Status::Conflict);
-        }
-        let mut bound = r.manual_request.lock().map_err(|_| Status::Internal)?;
-        match *bound {
-            Some(id) if id == request => {}
-            Some(_) => return Err(Status::StaleEpoch),
-            None => {
-                if r.claimed
-                    .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
-                    .is_err()
-                {
-                    return Err(Status::StaleEpoch);
-                }
-                *bound = Some(request);
-            }
-        }
-        drop(bound);
-        invoke(purpose, &r, Some(request), revision, reconcile)?;
-        let mut phase = 0;
-        backup_read::raw_status(unsafe { save_as::kl_save_as_state(owner, request, &mut phase) })
-            .map_err(|_| Status::CommitUncertain)?;
-        let outcome = if phase == 4 {
-            if purpose == Purpose::ManualBackup && save_as::manual_finish(owner, request).is_err() {
-                let _ = save_as::kl_save_as_scope_failed(owner, request);
-                return Err(Status::CommitUncertain);
-            }
-            Outcome::Created
-        } else if reconcile && phase == 0 {
-            Outcome::ReadyToCreate
-        } else {
-            return Err(Status::CommitUncertain);
-        };
-        if validate(&r).ok() != Some(revision) {
-            let _ = save_as::kl_save_as_scope_failed(owner, request);
-            return Err(Status::CommitUncertain);
-        }
+        let outcome = run_registered(purpose, &r, request, revision, reconcile)?;
         Ok(ResultDto {
             host: owner,
             session_handle: session,
@@ -396,6 +390,61 @@ fn run_for(
         })
     })()
     .map_err(error)
+}
+fn run_registered(
+    purpose: Purpose,
+    r: &Registration,
+    request: u64,
+    revision: u64,
+    reconcile: bool,
+) -> Result<Outcome, Status> {
+    let owner = r.owner;
+    purpose.check_registration(r, request, revision)?;
+    purpose.name_matches(owner, request, &r.name)?;
+    // Initial confirmed and regranted capabilities may both run this plan;
+    // their pinned SaveAsDestination enforces identical directory identity.
+    if r.pending_manual
+        .lock()
+        .map_err(|_| Status::Internal)?
+        .is_some()
+    {
+        return Err(Status::Conflict);
+    }
+    let mut bound = r.manual_request.lock().map_err(|_| Status::Internal)?;
+    match *bound {
+        Some(id) if id == request => {}
+        Some(_) => return Err(Status::StaleEpoch),
+        None => {
+            if r.claimed
+                .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+                .is_err()
+            {
+                return Err(Status::StaleEpoch);
+            }
+            *bound = Some(request);
+        }
+    }
+    drop(bound);
+    invoke(purpose, r, Some(request), revision, reconcile)?;
+    let mut phase = 0;
+    backup_read::raw_status(unsafe { save_as::kl_save_as_state(owner, request, &mut phase) })
+        .map_err(|_| Status::CommitUncertain)?;
+    let outcome = if phase == 4 {
+        if purpose == Purpose::ManualBackup && save_as::manual_finish(owner, request).is_err() {
+            let _ = save_as::kl_save_as_scope_failed(owner, request);
+            return Err(Status::CommitUncertain);
+        }
+        Outcome::Created
+    } else if reconcile && phase == 0 {
+        Outcome::ReadyToCreate
+    } else {
+        return Err(Status::CommitUncertain);
+    };
+    if validate(r).ok() != Some(revision) {
+        let _ = save_as::kl_save_as_scope_failed(owner, request);
+        return Err(Status::CommitUncertain);
+    }
+    Ok(outcome)
 }
 pub(crate) fn cancel(owner: u64, request: u64) -> Result<(), Error> {
     Purpose::ManualBackup.cancel(owner, request).map_err(error)
@@ -562,4 +611,30 @@ pub(crate) fn session_cancel(
 
 pub(crate) fn session_status_error(status: Status) -> crate::api::BridgeSessionCopyError {
     session_error(error(status))
+}
+
+pub(crate) fn recovery_run(
+    owner: u64,
+    source: u64,
+    request: u64,
+    registration: u64,
+    revision: u64,
+    reconcile: bool,
+) -> Result<crate::api::BridgeRecoveryCopyResult, crate::api::BridgeRecoveryCopyError> {
+    (|| {
+        let r = get_recovery(owner, source, request, registration)?;
+        let outcome = run_registered(Purpose::RecoveryCopy, &r, request, revision, reconcile)?;
+        Ok(crate::api::BridgeRecoveryCopyResult {
+            host: owner,
+            source,
+            request,
+            registration,
+            revision,
+            outcome: match outcome {
+                Outcome::Created => crate::api::BridgeRecoveryCopyOutcome::Created,
+                Outcome::ReadyToCreate => crate::api::BridgeRecoveryCopyOutcome::ReadyToCreate,
+            },
+        })
+    })()
+    .map_err(super::super::recovery_copy_auth::error)
 }

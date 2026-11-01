@@ -325,7 +325,7 @@ unsafe extern "C" fn action(raw: *mut c_void, value: KlLocalScope) -> u32 {
         status
     })
 }
-fn error(s: Status) -> Error {
+pub(super) fn error(s: Status) -> Error {
     match s {
         Status::InvalidArgument => Error::InvalidArgument,
         Status::InvalidHandle => Error::InvalidHandle,
@@ -425,7 +425,14 @@ pub(crate) fn confirm(
     (|| {
         let r = get(owner, source, registration)?;
         let _operation = r.operation.try_lock().map_err(|_| Status::Conflict)?;
+        // Reject another real plan before mutating its ownership bit. Do not
+        // hold the pending/active mutex while entering Core; retirement can
+        // still revoke this exact request before the final transfer check.
+        if *r.pending.lock().map_err(|_| Status::Internal)? != Some(request) {
+            return Err(Status::StaleEpoch);
+        }
         save_as::recovery_copy_check(owner, request, r.source, r.generation)?;
+        save_as::recovery_copy_confirm(owner, request, r.source, r.generation)?;
         let mut pending = r.pending.lock().map_err(|_| Status::Internal)?;
         let active = r.active.lock().map_err(|_| Status::Internal)?;
         if !*active || *pending != Some(request) {

@@ -8,7 +8,7 @@ import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `project_host_state`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
 
 Future<BridgeGeneratedPassword> generatePassword({
   required BigInt hostHandle,
@@ -699,6 +699,36 @@ Future<void> cancelRecoveryCopy({
 }) => RustLib.instance.api.crateApiCancelRecoveryCopy(
   hostHandle: hostHandle,
   request: request,
+);
+
+Future<BridgeRecoveryCopyResult> runRecoveryCopy({
+  required BigInt hostHandle,
+  required BigInt sourceHandle,
+  required BigInt request,
+  required BigInt registration,
+  required BigInt expectedRevision,
+  required bool reconcile,
+}) => RustLib.instance.api.crateApiRunRecoveryCopy(
+  hostHandle: hostHandle,
+  sourceHandle: sourceHandle,
+  request: request,
+  registration: registration,
+  expectedRevision: expectedRevision,
+  reconcile: reconcile,
+);
+
+Future<BridgeRecoveryCopyCompletion> finishRecoveryCopy({
+  required BigInt hostHandle,
+  required BigInt sourceHandle,
+  required BigInt request,
+  required BigInt registration,
+  required BigInt expectedRevision,
+}) => RustLib.instance.api.crateApiFinishRecoveryCopy(
+  hostHandle: hostHandle,
+  sourceHandle: sourceHandle,
+  request: request,
+  registration: registration,
+  expectedRevision: expectedRevision,
 );
 
 enum BridgeAttachmentExportError {
@@ -2047,6 +2077,41 @@ class BridgeRecoveryCleanupResult {
           sourceEpoch == other.sourceEpoch;
 }
 
+class BridgeRecoveryCopyCompletion {
+  final BigInt host;
+  final BigInt source;
+  final BigInt request;
+  final BigInt registration;
+  final BigInt revision;
+
+  const BridgeRecoveryCopyCompletion({
+    required this.host,
+    required this.source,
+    required this.request,
+    required this.registration,
+    required this.revision,
+  });
+
+  @override
+  int get hashCode =>
+      host.hashCode ^
+      source.hashCode ^
+      request.hashCode ^
+      registration.hashCode ^
+      revision.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeRecoveryCopyCompletion &&
+          runtimeType == other.runtimeType &&
+          host == other.host &&
+          source == other.source &&
+          request == other.request &&
+          registration == other.registration &&
+          revision == other.revision;
+}
+
 enum BridgeRecoveryCopyError {
   invalidArgument,
   invalidHandle,
@@ -2063,6 +2128,8 @@ enum BridgeRecoveryCopyError {
   commitUncertain,
   internal,
 }
+
+enum BridgeRecoveryCopyOutcome { created, readyToCreate }
 
 class BridgeRecoveryCopyReceipt {
   final BigInt host;
@@ -2097,6 +2164,45 @@ class BridgeRecoveryCopyReceipt {
           registration == other.registration &&
           request == other.request &&
           revision == other.revision;
+}
+
+class BridgeRecoveryCopyResult {
+  final BigInt host;
+  final BigInt source;
+  final BigInt request;
+  final BigInt registration;
+  final BigInt revision;
+  final BridgeRecoveryCopyOutcome outcome;
+
+  const BridgeRecoveryCopyResult({
+    required this.host,
+    required this.source,
+    required this.request,
+    required this.registration,
+    required this.revision,
+    required this.outcome,
+  });
+
+  @override
+  int get hashCode =>
+      host.hashCode ^
+      source.hashCode ^
+      request.hashCode ^
+      registration.hashCode ^
+      revision.hashCode ^
+      outcome.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeRecoveryCopyResult &&
+          runtimeType == other.runtimeType &&
+          host == other.host &&
+          source == other.source &&
+          request == other.request &&
+          registration == other.registration &&
+          revision == other.revision &&
+          outcome == other.outcome;
 }
 
 enum BridgeRecoveryDisposition { none, unsaved, alreadySaved, conflict }

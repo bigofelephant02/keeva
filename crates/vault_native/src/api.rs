@@ -2756,3 +2756,85 @@ pub fn cancel_recovery_copy(host_handle: u64, request: u64) -> Result<(), Bridge
         Err(BridgeRecoveryCopyError::InvalidHandle)
     }
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BridgeRecoveryCopyOutcome {
+    Created,
+    ReadyToCreate,
+}
+pub struct BridgeRecoveryCopyResult {
+    pub host: u64,
+    pub source: u64,
+    pub request: u64,
+    pub registration: u64,
+    pub revision: u64,
+    pub outcome: BridgeRecoveryCopyOutcome,
+}
+pub struct BridgeRecoveryCopyCompletion {
+    pub host: u64,
+    pub source: u64,
+    pub request: u64,
+    pub registration: u64,
+    pub revision: u64,
+}
+pub fn run_recovery_copy(
+    host_handle: u64,
+    source_handle: u64,
+    request: u64,
+    registration: u64,
+    expected_revision: u64,
+    reconcile: bool,
+) -> Result<BridgeRecoveryCopyResult, BridgeRecoveryCopyError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        super::local::manual_backup::recovery_run(
+            host_handle,
+            source_handle,
+            request,
+            registration,
+            expected_revision,
+            reconcile,
+        )
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (
+            host_handle,
+            source_handle,
+            request,
+            registration,
+            expected_revision,
+            reconcile,
+        );
+        Err(BridgeRecoveryCopyError::InvalidHandle)
+    }
+}
+pub fn finish_recovery_copy(
+    host_handle: u64,
+    source_handle: u64,
+    request: u64,
+    registration: u64,
+    expected_revision: u64,
+) -> Result<BridgeRecoveryCopyCompletion, BridgeRecoveryCopyError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        super::local::finish_recovery_copy_typed(
+            host_handle,
+            source_handle,
+            request,
+            registration,
+            expected_revision,
+        )
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (
+            host_handle,
+            source_handle,
+            request,
+            registration,
+            expected_revision,
+        );
+        Err(BridgeRecoveryCopyError::InvalidHandle)
+    }
+}

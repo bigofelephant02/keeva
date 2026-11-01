@@ -14,6 +14,7 @@ struct SaveAsContext {
     io: Mutex<()>,
     finished: Mutex<Option<FinishState>>,
     recovery_state: std::sync::OnceLock<RecoveryFileState>,
+    recovery_confirmed: std::sync::atomic::AtomicBool,
 }
 static SAVES_AS: Mutex<BTreeMap<u64, Arc<SaveAsContext>>> = Mutex::new(BTreeMap::new());
 pub(super) fn drain() {
@@ -173,6 +174,7 @@ fn register_request(
             io: Mutex::new(()),
             finished: Mutex::new(None),
             recovery_state: std::sync::OnceLock::new(),
+            recovery_confirmed: std::sync::atomic::AtomicBool::new(false),
         }),
     );
     Ok(handle)
@@ -450,6 +452,9 @@ pub extern "C" fn kl_save_as_close(owner: u64, handle: u64) -> u32 {
         if c.plan.session_copy_identity().is_some() {
             return session_copy_cancel(owner, handle);
         }
+        if c.plan.recovery_copy_identity().is_some() {
+            return recovery_copy_cancel(owner, handle);
+        }
         c.host.cancel_save_as(&c.plan).map_err(Status::from)?;
         SAVES_AS
             .lock()
@@ -491,8 +496,113 @@ pub(super) fn recovery_copy_cancel(owner: u64, request: u64) -> Result<(), Statu
         }
         requests.remove(&request).ok_or(Status::Internal)?
     };
+    super::recovery_mutation::remove_request(owner, request);
+    super::output_scope::remove_recovery_request(owner, request);
     let _ = c.host.cancel_save_as(&c.plan);
     Ok(())
+}
+
+pub(super) fn recovery_copy_confirm(
+    owner: u64,
+    request: u64,
+    source: Option<(u64, u64)>,
+    generation: u64,
+) -> Result<(), Status> {
+    recovery_copy_check(owner, request, source, generation)?;
+    get(owner, request)?
+        .recovery_confirmed
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    Ok(())
+}
+pub(super) fn recovery_copy_execution_check(
+    owner: u64,
+    request: u64,
+    source: u64,
+) -> Result<u64, Status> {
+    let c = get(owner, request)?;
+    if !c
+        .recovery_confirmed
+        .load(std::sync::atomic::Ordering::SeqCst)
+    {
+        return Err(Status::Conflict);
+    }
+    let identity = c
+        .plan
+        .recovery_copy_identity()
+        .ok_or(Status::InvalidArgument)?;
+    if identity.source.map_or(0, |(id, _)| id) != source {
+        return Err(Status::StaleEpoch);
+    }
+    recovery_copy_check(owner, request, identity.source, identity.generation)
+}
+pub(super) fn recovery_copy_destination(
+    owner: u64,
+    request: u64,
+    source: u64,
+    revision: u64,
+    scope: KlLocalScope,
+    name: &str,
+) -> Result<(), Status> {
+    if recovery_copy_execution_check(owner, request, source)? != revision {
+        return Err(Status::Conflict);
+    }
+    let c = get(owner, request)?;
+    if let Some(destination) = c.destination.get() {
+        if destination.basename() != name {
+            return Err(Status::InvalidArgument);
+        }
+        return Ok(());
+    }
+    backup_read::raw_status(unsafe {
+        kl_save_as_set_destination(owner, request, scope, name.as_ptr(), name.len())
+    })
+}
+pub(super) fn recovery_copy_finalization<T>(
+    owner: u64,
+    request: u64,
+    action: impl FnOnce() -> T,
+) -> Result<T, Status> {
+    let c = get(owner, request)?;
+    if !c
+        .recovery_confirmed
+        .load(std::sync::atomic::Ordering::SeqCst)
+    {
+        return Err(Status::Conflict);
+    }
+    if !Arc::ptr_eq(&hosts().get(owner).map_err(Status::from)?, &c.host) {
+        return Err(Status::InvalidHandle);
+    }
+    c.host
+        .recovery_copy_finalization(&c.plan, action)
+        .map_err(Status::from)
+}
+pub(super) fn recovery_copy_completion_identity(
+    owner: u64,
+    request: u64,
+    source: u64,
+    revision: u64,
+) -> Result<(), Status> {
+    let c = get(owner, request)?;
+    let identity = c
+        .plan
+        .recovery_copy_identity()
+        .ok_or(Status::InvalidArgument)?;
+    if identity.source.map_or(0, |(id, _)| id) != source || identity.revision != revision {
+        return Err(Status::StaleEpoch);
+    }
+    recovery_copy_finalization(owner, request, || ())
+}
+pub(super) fn any_copy_finalization<T>(
+    owner: u64,
+    request: u64,
+    action: impl FnOnce() -> T,
+) -> Result<T, Status> {
+    let c = get(owner, request)?;
+    if c.plan.session_copy_identity().is_some() {
+        session_copy_finalization(owner, request, action)
+    } else {
+        recovery_copy_finalization(owner, request, action)
+    }
 }
 
 // Ordinary session-copy admission is deliberately distinct from every backup

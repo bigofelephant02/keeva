@@ -121,7 +121,10 @@ def verify():
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('operation', choices=['prepare', 'verify'])
+    parser.add_argument('--candidate', choices=['65', '66'], default='65',
+                        help='Owned fixed synthetic workspace; never selects arbitrary input')
     args = parser.parse_args()
+    WORK = ROOT / ('target/ui-acceptance/typed-recovery-copy' + args.candidate)
     result = prepare() if args.operation == 'prepare' else verify()
     print(json.dumps({'synthetic_only': True, 'operation': args.operation, 'passed': True,
                       'prepared': result.get('prepared'), 'snapshot_count': result.get('snapshot_count')}))

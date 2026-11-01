@@ -11,7 +11,9 @@ pub(super) use recovery_copy_auth::{
 mod recovery_read;
 pub(super) use output_scope::export_entry_attachment_typed;
 pub(super) use output_scope::manual_backup;
-pub(super) use recovery_mutation::finish as finish_session_copy_typed;
+pub(super) use recovery_mutation::{
+    finish as finish_session_copy_typed, finish_recovery as finish_recovery_copy_typed,
+};
 pub(super) use recovery_read::query_recovery_state_typed;
 mod backup;
 mod backup_read;

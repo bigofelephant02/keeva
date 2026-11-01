@@ -1,0 +1,43 @@
+Legacy environment variables detected:
+  FVM_HOME → Consider using FVM_CACHE_PATH
+
+Resolving dependencies...
+Downloading packages...
+  material_color_utilities 0.13.0 (0.13.1 available)
+  test_api 0.7.12 (0.7.15 available)
+  vector_math 2.4.3 (2.4.4 available)
+  web 1.1.1 (1.1.2 available)
+Got dependencies!
+4 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+00:00 +0: loading /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart
+00:00 +0: lost recovery copy check scope ACK keeps the exact request for another explicit check
+══╡ EXCEPTION CAUGHT BY FLUTTER TEST FRAMEWORK ╞════════════════════════════════════════════════════
+The following TestFailure was thrown running a test:
+Expected: exactly one matching candidate
+  Actual: _TextWidgetFinder:<Found 0 widgets with text "检查另存结果": []>
+   Which: means none were found but one was expected
+
+When the exception was thrown, this was the stack:
+#4      main.<anonymous closure> (file:///Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart:2176:5)
+<asynchronous suspension>
+#5      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)
+<asynchronous suspension>
+#6      TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1953:5)
+<asynchronous suspension>
+<asynchronous suspension>
+(elided one frame from package:stack_trace)
+
+This was caught by the test expectation on the following line:
+  file:///Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart line 2176
+The test description was:
+  lost recovery copy check scope ACK keeps the exact request for another explicit check
+════════════════════════════════════════════════════════════════════════════════════════════════════
+00:01 +0 -1: lost recovery copy check scope ACK keeps the exact request for another explicit check [E]
+  Test failed. See exception logs above.
+  The test description was: lost recovery copy check scope ACK keeps the exact request for another explicit check
+  
+00:01 +0 -1: Some tests failed.
+
+Failing tests:
+  /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: lost recovery copy check scope ACK keeps the exact request for another explicit check

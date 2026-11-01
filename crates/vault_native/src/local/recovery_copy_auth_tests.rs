@@ -447,3 +447,294 @@ fn recovery_copy_auth_settles_interrupted_exact_private_transaction_before_kdf()
     crate::api::confirm_recovery_copy(f.owner, f.source, f.registration, result.request).unwrap();
     crate::api::cancel_recovery_copy(f.owner, result.request).unwrap();
 }
+
+fn output_port(p: &Arc<Provider>) -> output_scope::KlOutputScopePort {
+    output_scope::KlOutputScopePort {
+        abi_version: 1,
+        reserved: 0,
+        context: Arc::as_ptr(p).cast_mut().cast(),
+        retain: Some(retain),
+        release: Some(release),
+        with_scope: Some(scopes),
+    }
+}
+fn output_provider(f: &Fixture, name: &str) -> Arc<Provider> {
+    let path = f.root.path().join(name);
+    fs::create_dir(&path).unwrap();
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o700)).unwrap();
+    Arc::new(Provider {
+        file: File::open(path).unwrap(),
+        mode: AtomicUsize::new(0),
+        after: Mutex::new(None),
+    })
+}
+fn output_register(f: &Fixture, request: u64, p: &Arc<Provider>, name: &str) -> Result<u64, u32> {
+    let mut registration = 0;
+    let status = unsafe {
+        output_scope::kl_recovery_copy_output_scope_register(
+            f.owner,
+            f.source,
+            request,
+            name.as_ptr(),
+            name.len(),
+            output_port(p),
+            &mut registration,
+        )
+    };
+    if status == 0 {
+        Ok(registration)
+    } else {
+        Err(status)
+    }
+}
+fn run_copy(
+    f: &Fixture,
+    r: &Receipt,
+    registration: u64,
+    reconcile: bool,
+) -> Result<crate::api::BridgeRecoveryCopyResult, Error> {
+    crate::api::run_recovery_copy(
+        f.owner,
+        f.source,
+        r.request,
+        registration,
+        r.revision,
+        reconcile,
+    )
+}
+fn completion_register(f: &Fixture, request: u64) -> u64 {
+    let mut registration = 0;
+    let port = recovery_mutation::KlRecoveryMutationScopePort {
+        abi_version: 1,
+        reserved: 0,
+        context: Arc::as_ptr(&f.provider).cast_mut().cast(),
+        retain: Some(retain),
+        release: Some(release),
+        with_scope: Some(scopes),
+    };
+    assert_eq!(
+        unsafe {
+            recovery_mutation::kl_recovery_mutation_scope_register(
+                f.owner,
+                request,
+                port,
+                &mut registration,
+            )
+        },
+        0
+    );
+    registration
+}
+#[test]
+fn recovery_copy_execute_confirmed_source_and_detached_create_then_exact_finish() {
+    let _g = gate();
+    for detached in [false, true] {
+        let f = Fixture::new(detached);
+        let r = f.prepare("fixture-only").unwrap();
+        let original = fs::read(f.path()).unwrap();
+        let p = output_provider(&f, "output");
+        assert!(output_register(&f, r.request, &p, "copy.kdbx").is_err());
+        crate::api::confirm_recovery_copy(f.owner, f.source, f.registration, r.request).unwrap();
+        let reg = output_register(&f, r.request, &p, "copy.kdbx").unwrap();
+        let result = run_copy(&f, &r, reg, false).unwrap();
+        assert_eq!(
+            result.outcome,
+            crate::api::BridgeRecoveryCopyOutcome::Created
+        );
+        assert_eq!(fs::read(f.path()).unwrap(), original);
+        let copied = fs::read(f.root.path().join("output/copy.kdbx")).unwrap();
+        let db = keepass::Database::parse(
+            &copied,
+            keepass::DatabaseKey::new().with_password("fixture-only"),
+        )
+        .unwrap();
+        assert_eq!(
+            db.meta.database_name.as_deref(),
+            Some("Synthetic recovery copy")
+        );
+        let completion = completion_register(&f, r.request);
+        assert!(
+            crate::api::finish_session_copy(f.owner, 1, 1, r.request, completion, r.revision)
+                .is_err()
+        );
+        crate::api::finish_recovery_copy(f.owner, f.source, r.request, completion, r.revision)
+            .unwrap();
+        assert!(!f.path().exists());
+        crate::api::finish_recovery_copy(f.owner, f.source, r.request, completion, r.revision)
+            .unwrap();
+        crate::api::cancel_recovery_copy(f.owner, r.request).unwrap();
+    }
+}
+#[test]
+fn recovery_copy_execute_uncertain_regrant_same_target_and_explicit_missing_retry() {
+    let _g = gate();
+    let f = Fixture::new(false);
+    let r = f.prepare("fixture-only").unwrap();
+    crate::api::confirm_recovery_copy(f.owner, f.source, f.registration, r.request).unwrap();
+    let p = output_provider(&f, "output");
+    let mut reg = output_register(&f, r.request, &p, "copy.kdbx").unwrap();
+    assert_eq!(save_as::kl_save_as_scope_failed(f.owner, r.request), 1); // Target is not bound until its first run.
+    p.mode.store(5, Ordering::SeqCst);
+    assert!(matches!(
+        run_copy(&f, &r, reg, false),
+        Err(Error::CommitUncertain)
+    ));
+    let exact = fs::read(f.root.path().join("output/copy.kdbx")).unwrap();
+    p.mode.store(0, Ordering::SeqCst);
+    assert!(run_copy(&f, &r, reg, false).is_err());
+    reg = output_register(&f, r.request, &p, "copy.kdbx").unwrap();
+    assert_eq!(
+        run_copy(&f, &r, reg, true).unwrap().outcome,
+        crate::api::BridgeRecoveryCopyOutcome::Created
+    );
+    assert_eq!(
+        fs::read(f.root.path().join("output/copy.kdbx")).unwrap(),
+        exact
+    );
+    fs::remove_file(f.root.path().join("output/copy.kdbx")).unwrap();
+    assert_eq!(save_as::kl_save_as_scope_failed(f.owner, r.request), 0);
+    assert_eq!(
+        run_copy(&f, &r, reg, true).unwrap().outcome,
+        crate::api::BridgeRecoveryCopyOutcome::ReadyToCreate
+    );
+    assert!(!f.root.path().join("output/copy.kdbx").exists());
+    assert_eq!(
+        run_copy(&f, &r, reg, false).unwrap().outcome,
+        crate::api::BridgeRecoveryCopyOutcome::Created
+    );
+    crate::api::cancel_recovery_copy(f.owner, r.request).unwrap();
+}
+#[test]
+fn recovery_copy_execute_wrong_source_revision_and_replacement_directory_preserve_files() {
+    let _g = gate();
+    let f = Fixture::new(false);
+    let r = f.prepare("fixture-only").unwrap();
+    crate::api::confirm_recovery_copy(f.owner, f.source, f.registration, r.request).unwrap();
+    let p = output_provider(&f, "output");
+    let reg = output_register(&f, r.request, &p, "copy.kdbx").unwrap();
+    assert!(
+        crate::api::run_recovery_copy(f.owner, f.source + 1, r.request, reg, r.revision, false)
+            .is_err()
+    );
+    assert!(
+        crate::api::run_recovery_copy(f.owner, f.source, r.request, reg, r.revision + 1, false)
+            .is_err()
+    );
+    run_copy(&f, &r, reg, false).unwrap();
+    let p2 = output_provider(&f, "other-output");
+    let newreg = output_register(&f, r.request, &p2, "copy.kdbx").unwrap();
+    assert!(run_copy(&f, &r, newreg, true).is_err());
+    assert!(!f.root.path().join("other-output/copy.kdbx").exists());
+    crate::api::cancel_recovery_copy(f.owner, r.request).unwrap();
+}
+#[test]
+fn recovery_copy_execute_finish_lost_ack_retries_without_writing_second_copy() {
+    let _g = gate();
+    let f = Fixture::new(true);
+    let r = f.prepare("fixture-only").unwrap();
+    crate::api::confirm_recovery_copy(f.owner, f.source, f.registration, r.request).unwrap();
+    let p = output_provider(&f, "output");
+    let reg = output_register(&f, r.request, &p, "copy.kdbx").unwrap();
+    run_copy(&f, &r, reg, false).unwrap();
+    let exact = fs::read(f.root.path().join("output/copy.kdbx")).unwrap();
+    let completion = completion_register(&f, r.request);
+    f.provider.mode.store(5, Ordering::SeqCst);
+    assert!(matches!(
+        crate::api::finish_recovery_copy(f.owner, f.source, r.request, completion, r.revision),
+        Err(Error::CommitUncertain)
+    ));
+    f.provider.mode.store(0, Ordering::SeqCst);
+    crate::api::finish_recovery_copy(f.owner, f.source, r.request, completion, r.revision).unwrap();
+    assert_eq!(
+        fs::read(f.root.path().join("output/copy.kdbx")).unwrap(),
+        exact
+    );
+    crate::api::cancel_recovery_copy(f.owner, r.request).unwrap();
+    assert!(
+        crate::api::finish_recovery_copy(f.owner, f.source, r.request, completion, r.revision)
+            .is_err()
+    );
+}
+#[test]
+fn recovery_copy_execute_late_lock_never_reports_created() {
+    let _g = gate();
+    let f = Fixture::new(false);
+    let r = f.prepare("fixture-only").unwrap();
+    crate::api::confirm_recovery_copy(f.owner, f.source, f.registration, r.request).unwrap();
+    let p = output_provider(&f, "output");
+    let reg = output_register(&f, r.request, &p, "copy.kdbx").unwrap();
+    let owner = f.owner;
+    *p.after.lock().unwrap() = Some(Box::new(move || crate::kl_host_lock_all(owner)));
+    assert!(matches!(
+        run_copy(&f, &r, reg, false),
+        Err(Error::CommitUncertain)
+    ));
+    assert!(f.root.path().join("output/copy.kdbx").exists());
+    crate::api::cancel_recovery_copy(f.owner, r.request).unwrap();
+}
+
+#[test]
+fn recovery_copy_confirm_wrong_real_plan_cannot_authorize_it_source_or_detached() {
+    let _g = gate();
+    for detached in [false, true] {
+        let f = Fixture::new(detached);
+        let pending = f.prepare("fixture-only").unwrap();
+        // The retained internal ABI can prepare another real plan. It is not
+        // owned by the typed authentication registration's pending receipt.
+        let mut other = 0;
+        let status = unsafe {
+            if detached {
+                save_as::kl_save_as_prepare_detached_recovery(
+                    f.owner,
+                    f.provider.scope(),
+                    f.id.as_ptr(),
+                    f.fingerprint.as_ptr(),
+                    b"fixture-only".as_ptr(),
+                    12,
+                    std::ptr::null(),
+                    0,
+                    1,
+                    &mut other,
+                )
+            } else {
+                save_as::kl_save_as_prepare_recovery(
+                    f.owner,
+                    f.source,
+                    f.provider.scope(),
+                    f.id.as_ptr(),
+                    f.fingerprint.as_ptr(),
+                    b"fixture-only".as_ptr(),
+                    12,
+                    std::ptr::null(),
+                    0,
+                    1,
+                    &mut other,
+                )
+            }
+        };
+        assert_eq!(status, 0);
+        assert_ne!(other, pending.request);
+        let p = output_provider(&f, "wrong-plan-output");
+        assert!(output_register(&f, other, &p, "copy.kdbx").is_err());
+        assert!(
+            crate::api::confirm_recovery_copy(f.owner, f.source, f.registration, other).is_err()
+        );
+        // A failed confirm must not have flipped the other plan's ownership bit.
+        assert!(output_register(&f, other, &p, "copy.kdbx").is_err());
+        assert_eq!(
+            *get(f.owner, f.source, f.registration)
+                .unwrap()
+                .pending
+                .lock()
+                .unwrap(),
+            Some(pending.request)
+        );
+        crate::api::confirm_recovery_copy(f.owner, f.source, f.registration, pending.request)
+            .unwrap();
+        assert!(output_register(&f, pending.request, &p, "copy.kdbx").is_ok());
+        assert!(output_register(&f, other, &p, "copy.kdbx").is_err());
+        assert!(!f.root.path().join("wrong-plan-output/copy.kdbx").exists());
+        crate::api::cancel_recovery_copy(f.owner, other).unwrap();
+        crate::api::cancel_recovery_copy(f.owner, pending.request).unwrap();
+    }
+}

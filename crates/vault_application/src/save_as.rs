@@ -115,6 +115,23 @@ impl CoreHost {
         if plan.session_copy_identity().is_none() {
             return Err(CoreError::InvalidArgument);
         }
+        self.copy_finalization(plan, action)
+    }
+    pub fn recovery_copy_finalization<T>(
+        &self,
+        plan: &SaveAsPlan,
+        action: impl FnOnce() -> T,
+    ) -> Result<T, CoreError> {
+        if plan.recovery_copy_identity().is_none() {
+            return Err(CoreError::InvalidArgument);
+        }
+        self.copy_finalization(plan, action)
+    }
+    fn copy_finalization<T>(
+        &self,
+        plan: &SaveAsPlan,
+        action: impl FnOnce() -> T,
+    ) -> Result<T, CoreError> {
         let state = self.state()?;
         if !plan.completed.load(std::sync::atomic::Ordering::SeqCst) {
             self.save_as_check_locked(&state, plan)?;

@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCES = ['native/apple/FileAccess.swift', 'native/apple/WriteDirectoryAccess.swift',
            'native/apple/ReadSourceBinding.swift', 'native/apple/LocalWriteBinding.swift',
            'native/apple/RecoveryWorkspace.swift', 'native/apple/RecoveryCopyScopeBinding.swift',
+           'native/apple/OutputScopeBinding.swift', 'native/apple/RecoveryMutationScopeBinding.swift',
            'foundation/harness/recovery_copy_scope_smoke.swift']
 
 
@@ -59,11 +60,13 @@ def main():
         raise RuntimeError('Recovery copy scope verification failed; log retained')
     if before != [digest(path) for path in fixtures]:
         raise RuntimeError('Synthetic source changed')
-    print(json.dumps({'synthetic_only': True, 'main_abi': 18, 'recovery_copy_scope_abi': 1,
+    print(json.dumps({'synthetic_only': True, 'main_abi': 19, 'recovery_copy_scope_abi': 1,
                       'archive_sha256': digest(archive), 'source_sha256': {source: digest(ROOT / source) for source in SOURCES},
                       'owned_callbacks_same_thread_borrowed_lease_and_revoke': 'passed',
                       'four_locked_source_registrations': 'passed', 'detached_empty_host_registration': 'passed', 'invalid_shape_wrong_owner': 'refused',
-                      'registration_retain_release_exact_close': 'passed', 'fixture_hashes_unchanged': True,
+                      'registration_retain_release_exact_close': 'passed',
+                      'request_bound_output_and_completion_invalid_request': 'refused',
+                      'valid_recovery_destination_plan_or_finish_tested': False, 'fixture_hashes_unchanged': True,
                       'typed_finish_or_recovery_archival_invoked': False, 'actual_app_sandbox_or_gui': False}))
 
 
