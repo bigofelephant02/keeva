@@ -146,7 +146,7 @@ impl FdDirectory<'_> {
         }
         result
     }
-    fn named(&self, name: &str) -> Result<Option<fs::Stat>, StorageError> {
+    pub(crate) fn named(&self, name: &str) -> Result<Option<fs::Stat>, StorageError> {
         match fs::statat(self.descriptor, name, AtFlags::SYMLINK_NOFOLLOW) {
             Ok(stat) if FileType::from_raw_mode(stat.st_mode) == FileType::RegularFile => {
                 Ok(Some(stat))

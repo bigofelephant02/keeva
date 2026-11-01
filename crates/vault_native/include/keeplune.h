@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-/* Foundation ABI v19. Not yet a stable public SDK. Earlier entrypoints remain available.
+/* Foundation ABI v20. Not yet a stable public SDK. Earlier entrypoints remain available.
  * Calls are synchronous: run crypto/queries on a background native queue.
  * Inputs are borrowed only for the call; caller owns/clears all input/output memory.
  * All pointers must be valid, aligned and nonoverlapping for their declared lengths.
@@ -632,6 +632,28 @@ typedef struct {
 uint32_t kl_recovery_read_scope_register(uint64_t host, uint64_t source,
  const uint8_t *source_id32, KlRecoveryReadScopePort port, uint64_t *out_registration);
 uint32_t kl_recovery_read_scope_unregister(uint64_t host, uint64_t registration);
+/* Platform enumerates only bounded opaque locators/display names. Rust copies
+ * <=20 entries; names 1..255 UTF8 bytes, no path/control; IDs nonzero and unique.
+ * offset<=8192; next_offset=UINT64_MAX means no next page, otherwise offset+count
+ * <=8192. Empty pages cannot have next. No JSON, bookmarks or paths are retained.
+ * Read provider ABI1 ownership/exact-once/same-thread lease contract applies.
+ * One page per host, <=16 hosts; replacement/unregister/lock/shutdown revoke.
+ * Query never unlocks, settles transactions, retires drafts or reads plaintext.
+ * Missing envelopes are skipped; invalid envelopes are unavailable entries.
+ * Result remains bound to original generation and source-epoch topology.
+ */
+typedef struct { uint8_t source_id[32]; const uint8_t *name; size_t name_len; } KlRecoveryCatalogCandidate;
+uint32_t kl_recovery_catalog_scope_register(uint64_t host,
+ const KlRecoveryCatalogCandidate *candidates, size_t count, uint64_t offset,
+ uint64_t next_offset, KlRecoveryReadScopePort port, uint64_t *out_registration);
+uint32_t kl_recovery_catalog_scope_unregister(uint64_t host, uint64_t registration);
+/* Only after successful query: <=20 opaque IDs, packed32 bytes each. capacity is
+ * count of IDs, all output bytes/count zeroed on failure when pointers valid.
+ * Pending-only identity comes from Rust envelope validation, not Native parsing.
+ * offset0 may insert it and consume19/20 locators; later pages suppress it. */
+uint32_t kl_recovery_catalog_selection_ids(uint64_t host, uint64_t registration,
+ uint8_t *out_ids, size_t capacity, uint32_t *out_count);
+
 
 /* Owned synchronous scoped recovery provider. ABI version 1; reserved zero.
  * retain/release thread-safe. with_scopes calls action exactly once synchronously

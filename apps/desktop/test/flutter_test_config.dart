@@ -9,6 +9,34 @@ import 'package:keeplune/src/rust/frb_generated.dart';
 /// Synthetic typed transport for Widget tests only; never bundled with the app.
 class SyntheticRustApi implements RustLibApi {
   @override
+  Future<frb.BridgeRecoveryCatalogPage> crateApiQueryRecoveryCatalog({
+    required BigInt hostHandle,
+    required BigInt registration,
+  }) async {
+    final raw = await coreChannel.invokeMapMethod<String, dynamic>(
+      'syntheticRecoveryCatalog',
+      {'host': hostHandle.toInt(), 'registration': registration.toInt()},
+    );
+    return frb.BridgeRecoveryCatalogPage(
+      host: hostHandle,
+      registration: registration,
+      generation: BigInt.one,
+      offset: BigInt.from(raw?['offset'] as int? ?? 0),
+      nextOffset: raw?['next'] == null
+          ? null
+          : BigInt.from(raw!['next'] as int),
+      items: [
+        for (final item in (raw?['items'] as List? ?? []))
+          frb.BridgeRecoveryCatalogItem(
+            sourceId: base64Decode(item['id'] as String),
+            name: item['name'] as String,
+            unavailable: item['unavailable'] == true,
+          ),
+      ],
+    );
+  }
+
+  @override
   Future<frb.BridgeManualBackupReceipt> crateApiPrepareManualBackup({
     required BigInt hostHandle,
     required BigInt sessionHandle,

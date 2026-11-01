@@ -1,3 +1,11 @@
+## 2026-11-01：A-05bf 恢复列表类型化查询与只读实机验收
+
+- Rust负责恢复记录分类、加密信封/source检查、pending发现和分页；Flutter经FRB读取，删除Swift recoveryDrafts业务路由。ABI20同步header、Swift6包装、harness和生命周期清理。Swift只提供定位、只读借权及Rust成功投影ID的接纳；旧openRecovery仍需迁移。
+- 浏览不创建事务锁、不修复事务、不解密模型。pending使用真实目录全局sidefile，平台空页也不会漏掉；满20候选时预留pending位置并以实际消费locator推进。损坏项保留可选以进行新鲜重验。当前页缓存最多20项，关闭/锁定撤销阻止迟到结果接纳。
+- Native192、工作区严格Clippy、Foundation66（242.947s）、Swift6包装、Flutter1038及analyze通过；仅隐藏单页无效分页按钮后定向45通过。修复了真实回归发现的active缺失时backup回退失败；保留首次失败日志。Release69签名构建通过。
+- 隔离69实际空页、有效/损坏并存、选中有效记录进入验证、冷启动pending-only列表通过。列表前后全部恢复文件SHA与命名空间一致、没有.lock。旧open的显式恢复不属于只读查询。未输入凭据，未读取原密码库。helper与source签名/Flutter代码/主程序text等价，源码冻结核对通过，均正常退出注销移Trash；正式65保持。
+- Swift旧业务源码2组6入口；验收待迁3组10入口包含A-05bb已删但完整验收未补4入口。固定30/37完成、7未完成，不关闭A-05/B-06。见typed-recovery-catalog-contract.md及evidence/typed-recovery-catalog-2026-11-01/。
+
 ## 2026-11-01：B-06ay 结果不明时先自动核对原目标一次
 
 - manual backup/普通另存/恢复副本三个输出循环共用无状态helper，首次create回执不明自动核对同request/scope；Rust确认已写入就继续原finish/open，确认缺失才显示重试，不自动第二写。核对失败才进入原权限/冲突流程，所有await服从operation/selection与Rust epoch门禁。

@@ -24,6 +24,7 @@
 		A061B1600000000000000001 /* RecoveryReadScopeBinding.swift in Sources */ = {isa = PBXBuildFile; fileRef = A061B1600000000000000002 /* RecoveryReadScopeBinding.swift */; };
 		A063B1700000000000000001 /* RecoveryMutationScopeBinding.swift in Sources */ = {isa = PBXBuildFile; fileRef = A063B1700000000000000002 /* RecoveryMutationScopeBinding.swift */; };
 		A065B1800000000000000001 /* RecoveryCopyScopeBinding.swift in Sources */ = {isa = PBXBuildFile; fileRef = A065B1800000000000000002 /* RecoveryCopyScopeBinding.swift */; };
+		A068B2000000000000000001 /* RecoveryCatalogScopeBinding.swift in Sources */ = {isa = PBXBuildFile; fileRef = A068B2000000000000000002 /* RecoveryCatalogScopeBinding.swift */; };
 		A067B1900000000000000001 /* NativeDestinationPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A067B1900000000000000002 /* NativeDestinationPanel.swift */; };
         A058B1500000000000000001 /* OutputScopeBinding.swift in Sources */ = {isa = PBXBuildFile; fileRef = A058B1500000000000000002 /* OutputScopeBinding.swift */; };
 		A044B1300000000000000001 /* BackupReadScopeBinding.swift in Sources */ = {isa = PBXBuildFile; fileRef = A044B1300000000000000002 /* BackupReadScopeBinding.swift */; };
@@ -82,6 +83,7 @@
 		A061B1600000000000000002 /* RecoveryReadScopeBinding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RecoveryReadScopeBinding.swift; path = "../../../native/apple/RecoveryReadScopeBinding.swift"; sourceTree = SOURCE_ROOT; };
 		A063B1700000000000000002 /* RecoveryMutationScopeBinding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RecoveryMutationScopeBinding.swift; path = "../../../native/apple/RecoveryMutationScopeBinding.swift"; sourceTree = SOURCE_ROOT; };
 		A065B1800000000000000002 /* RecoveryCopyScopeBinding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RecoveryCopyScopeBinding.swift; path = "../../../native/apple/RecoveryCopyScopeBinding.swift"; sourceTree = SOURCE_ROOT; };
+		A068B2000000000000000002 /* RecoveryCatalogScopeBinding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RecoveryCatalogScopeBinding.swift; path = "../../../native/apple/RecoveryCatalogScopeBinding.swift"; sourceTree = SOURCE_ROOT; };
 		A067B1900000000000000002 /* NativeDestinationPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NativeDestinationPanel.swift; path = "../../../native/apple/NativeDestinationPanel.swift"; sourceTree = SOURCE_ROOT; };
         A058B1500000000000000002 /* OutputScopeBinding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OutputScopeBinding.swift; path = "../../../native/apple/OutputScopeBinding.swift"; sourceTree = SOURCE_ROOT; };
 		A044B1300000000000000002 /* BackupReadScopeBinding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BackupReadScopeBinding.swift; path = "../../../native/apple/BackupReadScopeBinding.swift"; sourceTree = SOURCE_ROOT; };
@@ -358,6 +360,7 @@
 				A061B1600000000000000001 /* RecoveryReadScopeBinding.swift in Sources */,
 				A063B1700000000000000001 /* RecoveryMutationScopeBinding.swift in Sources */,
 				A065B1800000000000000001 /* RecoveryCopyScopeBinding.swift in Sources */,
+				A068B2000000000000000001 /* RecoveryCatalogScopeBinding.swift in Sources */,
 				A067B1900000000000000001 /* NativeDestinationPanel.swift in Sources */,
                 A058B1500000000000000001 /* OutputScopeBinding.swift in Sources */,
 				AD0000000000000000000009 /* AppPreferences.swift in Sources */,

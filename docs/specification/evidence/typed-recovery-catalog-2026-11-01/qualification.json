@@ -1,0 +1,62 @@
+{
+  "synthetic_only": true,
+  "main_abi": 20,
+  "frb_protocol": 2,
+  "formal_app_unchanged": true,
+  "source_hashes": {
+    "apps/desktop/lib/bridge/recovery_catalog.dart": "41c449b682e7b4a63443e089ccdd3dc08e7d63180d4181deb7f2df8146738926",
+    "apps/desktop/lib/main.dart": "6e42b025da3646b05a959978a5a036e187ca0b06f17f51e60e7250dcf35f8ebe",
+    "apps/desktop/lib/recovery_picker.dart": "6d8b9c51cab501adcab15f95042b22016ba3065a4789ecaaae5bede00dc91aa7",
+    "apps/desktop/lib/src/rust/api.dart": "b647220b4fb823a7ec977c7f4d000a360c788ad1b35b66d30af9ce67ff069c28",
+    "apps/desktop/lib/src/rust/frb_generated.dart": "87d3a31513b1a5a346439cec1072f66be4fdb249bcadc6c9825cb943fa21a3ac",
+    "apps/desktop/lib/src/rust/frb_generated.io.dart": "b5524fea1e5a286a7176975705b27e482d4646ab5b07cb2604eecb950ef70a0d",
+    "apps/desktop/lib/src/rust/frb_generated.web.dart": "56dba746949f1d447f872b6baeb3e58757fefe8d36734da39e2492b307628f6c",
+    "apps/desktop/macos/Runner.xcodeproj/project.pbxproj": "c52ecc608dc1dd6020ab404f94df436a92369e681655c5f8bf48ee53bd08db44",
+    "apps/desktop/macos/Runner/CoreBridge.swift": "a56ff129c795ed1cec5525b5406aaa0985865ed48f8baa4deff928aa89cd5a46",
+    "apps/desktop/pubspec.yaml": "e6027bed4f48b704ed54938a26eabd70f180e61c0a78fa2d862b23915273b419",
+    "apps/desktop/test/flutter_test_config.dart": "7de54158e117b1aad35ba828c62c979e5e08dae34d070baaf00daff7338a2593",
+    "apps/desktop/test/recovery_catalog_test.dart": "6d1016847d111922440c5cee4801124f9d9f643a2e0f5e61a8f688b2f10de460",
+    "apps/desktop/test/recovery_test.dart": "ac3a4a24c3b74a039ef654bbb929a3a84c348b79b55637874fd4fada6c622cdb",
+    "crates/vault_native/include/keeplune.h": "b196cbcb0fc6a801f938a3f0e750823a0aa5cc058444bfc45d3162da466ca390",
+    "crates/vault_native/src/api.rs": "52afbc88090ec9efb653e5d904561c95529bc2679b0665e2b6185ee8da834082",
+    "crates/vault_native/src/frb_generated.rs": "f7d7878c29dec4c1e79167c5c78f8931f756e2115bad1906a861bfa5a4db1a0f",
+    "crates/vault_native/src/lib.rs": "5058fb69ddd1ef1648fda2ab0b2e666afe2ea640abeb34b1d8e6cce85a1ad8e4",
+    "crates/vault_native/src/local.rs": "a46cfcbd9dc3526c52d22ab594709ff413280c9ef4183ae5de1c46a9ef00857c",
+    "crates/vault_native/src/local/recovery_catalog.rs": "7202251dc059a26e8aac9569c136f08c011c928e483e4b49df029a7bcf692c2d",
+    "crates/vault_native/src/local/recovery_catalog_tests.rs": "696b0c49d3051f974a088941a4529c4348ca9bdfe9445b34ffe8cad081dfdf83",
+    "crates/vault_storage/src/fd_directory.rs": "a6d044fccbc754face9d4a7ef7be9049ae7c153fa80005935e250d3dcc539dac",
+    "crates/vault_storage/src/recovery.rs": "1943274e950749444475c4433e95374f94a50f64219ad92222f550f4680080c0",
+    "crates/vault_storage/src/transaction.rs": "b359cb161f5ce715ac99607fa350bdb985141129f5f4248bb3627c79f8f5c73c",
+    "foundation/harness/editing_ownership_smoke.swift": "d55f15ef65b33fe0cafe6d194f5782aa20d47dc1f8dea0f3c89d6d57ca797059",
+    "foundation/harness/local_product_smoke.swift": "4c1b6e24da6ff6e8fc75eb0293c760072642f457f406c005f9d1357248ed2a9c",
+    "foundation/harness/native_smoke.swift": "6629efc2be23f2d6cb151d2beb0946fe6db4a02a436165dd4b69ab969428d440",
+    "foundation/harness/output_scope_provider_smoke.swift": "3c7aec66e372552363b553de07b2e6d9b9ae93def1544a6e675a0f99b31f08c3",
+    "foundation/harness/recovery_copy_scope_smoke.swift": "e61bb4a3e00917fdc3d35e17fcd451cbe31a457564c8844811e5566549fad1c9",
+    "foundation/harness/recovery_mutation_scope_smoke.swift": "99f2a9a8ef18f0e6393a182a824ec63279111dadd513a941897c9765dc8f81ba",
+    "foundation/harness/recovery_read_scope_smoke.swift": "13e02f1608c5d28bc5b92668df4075b913ad87b187bbd1d0d6560f7960d2ff0c",
+    "native/apple/RecoveryCatalogScopeBinding.swift": "bf91dae868bf2fb5f5cbf9eb6a31de7eac3a2c9d0c1109886bb0de1ba9eae0c9",
+    "scripts/verify_editing_ownership.py": "3525204d279d94458205b5f2e81ea5a6088cf1dbb71acabd4e0093955d8955fa",
+    "scripts/verify_local_product.py": "0ccfc55cef1cdfc544ce66e9d460162088eb4a9fbf6396da7ccd52e185c49139",
+    "scripts/verify_output_scope_provider.py": "c43c4cc768d84e6a941628267e1fa2471c50a639fe108306510194759389fde1",
+    "scripts/verify_recovery_copy_scope.py": "2be9279b8eb458baf84ecc317a4f627b82ef4678eae63d9ba69d3d6ef1f19ded",
+    "scripts/verify_recovery_mutation_scope.py": "418f691e7c73154e321b05d9927194d515dd5319312e5c36da2e3ec5d4bdc28d",
+    "scripts/verify_recovery_read_scope.py": "3719f694647147d76107d6b9571350a27e5709714ed48e9ee6673c9be6aa9db9"
+  },
+  "applications": [
+    {
+      "path": "apps/desktop/build/macos/Build/Products/Release/Keeplune.app",
+      "executable_sha256": "596f9109ff5cb17a01b4049e40157ae21b9e3d8d544119b88bb92a0267e61aad",
+      "flutter_sha256": "5b13d3fbe722b5de7d49e46f55218e12fe90bdcffdc9ed24c675c52fc73e8873",
+      "text_sha256": "c7d4ddbe64d8fd15468558382a04aef4e011e36631e2ff03b22400d23f36a845",
+      "signature_valid": true
+    },
+    {
+      "path": "target/ui-acceptance/recovery-catalog69/Keeplune.app",
+      "executable_sha256": "d9a0680f7d16ea8985f8f8f3934875592c851ec27008cb17d416ef222ce6c53f",
+      "flutter_sha256": "5b13d3fbe722b5de7d49e46f55218e12fe90bdcffdc9ed24c675c52fc73e8873",
+      "text_sha256": "c7d4ddbe64d8fd15468558382a04aef4e011e36631e2ff03b22400d23f36a845",
+      "signature_valid": true
+    }
+  ],
+  "temporary_applications_unregistered_and_trashed": true
+}

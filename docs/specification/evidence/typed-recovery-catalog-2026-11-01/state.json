@@ -1,0 +1,29 @@
+{
+  "synthetic_only": true,
+  "candidate": 69,
+  "source_hashes_frozen": true,
+  "observations": {
+    "welcome_empty_without_vault": true,
+    "single_page_has_no_pager_buttons": true,
+    "empty_query_created_no_lock": true,
+    "valid_and_corrupt_visible": true,
+    "valid_corrupt_query_preserves_all_bytes": true,
+    "valid_corrupt_query_creates_no_lock": true,
+    "selected_valid_catalog_record_opens_recovery": true,
+    "cold_pending_only_visible": true,
+    "pending_only_query_preserves_namespace_and_bytes": true,
+    "pending_only_query_creates_no_lock": true
+  },
+  "fixture": {
+    "valid_name": "recovery-b72a506fb21756176c7cfc462607935e3ddb0f81b76db4a989de664743f06b04.klr",
+    "valid_sha256": "f961200ebad9a630e8c0d8203608680a509642c3adbe5ced4b430c9fdbc8d33e",
+    "bad_name": "recovery-a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3.klr"
+  },
+  "before_valid_corrupt": {
+    "recovery-a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3.klr": "71b5c79f26b475ecc4f6f6500e95bd6818742c1e63cff68b73828971a9bfd36e",
+    "recovery-b72a506fb21756176c7cfc462607935e3ddb0f81b76db4a989de664743f06b04.klr": "f961200ebad9a630e8c0d8203608680a509642c3adbe5ced4b430c9fdbc8d33e"
+  },
+  "before_pending": {
+    ".keeplune-transaction.new": "f961200ebad9a630e8c0d8203608680a509642c3adbe5ced4b430c9fdbc8d33e"
+  }
+}

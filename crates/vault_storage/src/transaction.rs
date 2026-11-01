@@ -136,6 +136,13 @@ pub(crate) trait Directory: Send + Sync {
     }
 }
 
+#[cfg(feature = "recovery-store")]
+pub(crate) fn recovery_catalog_intent_scope(
+    encoded: &[u8],
+) -> Result<Option<[u8; 32]>, StorageError> {
+    Ok(Intent::decode(encoded)?.scope)
+}
+
 pub(crate) struct Transaction<D: Directory> {
     pub(crate) directory: D,
     observed: Arc<ObservationBook>,

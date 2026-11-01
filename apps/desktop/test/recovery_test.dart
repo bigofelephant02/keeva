@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -13,12 +14,23 @@ class RecoveryCore extends SyntheticCore {
   Completer<Object?>? listing, selection;
   @override
   Future<Object?> handle(MethodCall call) async {
-    if (call.method == 'recoveryDrafts') {
+    if (call.method == 'prepareRecoveryCatalogScope') {
+      final args = call.arguments as Map;
+      return {
+        'host': 2,
+        'registration': 91,
+        'offset': args['offset'],
+        'selection': args['selection'],
+        'ticket': args['attempt'],
+      };
+    }
+    if (call.method == 'endRecoveryCatalogScope') return true;
+    if (call.method == 'syntheticRecoveryCatalog') {
       if (listing != null) return listing!.future;
       return {
         'items': [
           {
-            'id': 'synthetic-draft',
+            'id': base64Encode(List.filled(32, 7)),
             'name': 'retained.kdbx',
             'unavailable': false,
           },
@@ -27,7 +39,7 @@ class RecoveryCore extends SyntheticCore {
     }
     if (call.method == 'openRecovery') {
       selected++;
-      expect((call.arguments as Map)['id'], 'synthetic-draft');
+      expect((call.arguments as Map)['id'], base64Encode(List.filled(32, 7)));
       if (selection != null) return selection!.future;
       expectedSource = 'detached-source';
       return {
@@ -116,10 +128,7 @@ void main() {
       expect(core.recoveryCopies, 0);
       expect(core.authorizations, 0);
       expect(core.unlocks, 0);
-      expect(
-        find.text('无法用该主密码验证保留的修改，请使用最后一次设置的主密码'),
-        findsOneWidget,
-      );
+      expect(find.text('无法用该主密码验证保留的修改，请使用最后一次设置的主密码'), findsOneWidget);
       expect(find.text('验证并恢复'), findsOneWidget);
       expect(
         tester
@@ -152,7 +161,7 @@ void main() {
       await lock(tester);
       core.listing!.complete({
         'items': [
-          {'id': 'synthetic-draft', 'name': 'late.kdbx'},
+          {'id': base64Encode(List.filled(32, 7)), 'name': 'late.kdbx'},
         ],
       });
       await tester.pumpAndSettle();
@@ -178,6 +187,45 @@ void main() {
       expect(find.text('late.kdbx'), findsNothing);
       expect(find.byKey(const Key('password')), findsNothing);
       expect(core.recoveryPreparations, 0);
+    },
+  );
+  testWidgets(
+    'unavailable catalog item still permits explicit fresh open retry',
+    (tester) async {
+      String? selected;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () async {
+                  selected = await showDialog<String>(
+                    context: context,
+                    builder: (_) => RecoveryPicker(
+                      load: (_) async => {
+                        'items': [
+                          {
+                            'id': 'opaque-retry',
+                            'name': 'retained.kdbx',
+                            'unavailable': true,
+                          },
+                        ],
+                      },
+                    ),
+                  );
+                },
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      expect(find.text('暂时无法检查，选择后可重试'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('recovery-item-0')));
+      await tester.pumpAndSettle();
+      expect(selected, 'opaque-retry');
     },
   );
   testWidgets(

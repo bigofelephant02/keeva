@@ -17,6 +17,7 @@ import 'bridge/editing_authorization.dart' as editing_authorization;
 import 'bridge/recovery_cleanup.dart' as recovery_cleanup;
 import 'bridge/recovery_copy.dart' as recovery_copy;
 import 'bridge/recovery_state.dart' as recovery_state;
+import 'bridge/recovery_catalog.dart' as recovery_catalog;
 import 'bridge/manual_backup.dart' as manual_backup;
 import 'bridge/session_copy.dart' as session_copy;
 import 'bridge/reconcile_output.dart';
@@ -2050,18 +2051,30 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     setState(() {
       editing = true;
     });
-    final id = await showDialog<String>(
-      context: context,
-      builder: (context) {
-        editorContext = context;
-        return RecoveryPicker(
-          load: (offset) => coreChannel.invokeMapMethod<String, dynamic>(
-            'recoveryDrafts',
-            {'selection': selection, 'offset': offset},
-          ),
-        );
-      },
-    );
+    var dialogOpen = true;
+    final String? id;
+    try {
+      id = await showDialog<String>(
+        context: context,
+        builder: (context) {
+          editorContext = context;
+          return RecoveryPicker(
+            load: (offset) => recovery_catalog.readRecoveryCatalog(
+              selection: selection,
+              offset: offset,
+              isCurrent: () =>
+                  mounted &&
+                  dialogOpen &&
+                  context.mounted &&
+                  started == operation &&
+                  sourceSelection == selection,
+            ),
+          );
+        },
+      );
+    } finally {
+      dialogOpen = false;
+    }
     if (!mounted || started != operation) return;
     editorContext = null;
     setState(() {

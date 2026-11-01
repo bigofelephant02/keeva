@@ -384,3 +384,5 @@
 - [x] **A-05be** 真实复制成功回执丢失后可完整重验，create-only核对只处理当前候选而拒foreign事务；Storage18/Native177/Foundation66及24独立配置通过。UI自动协调另记，完整A-05bb/G-01未关闭。见owned-copy-reconciliation.md。
 
 - [x] **B-06ay** 三种输出首次结果不明时自动核对原request/scope一次；Created继续完成，缺失只允许明确重试，撤销/坏回执不成功。Flutter998/定向331+另4/analyze及签名68通过；真实Rust合同和24独立配置见A-05be。桌面丢回执故障未实机注入，完整验收仍开放；见output-auto-reconciliation.md。
+
+- [x] **A-05bf** 恢复列表typed只读查询：Rust分类/pending发现/分页，删除Swift recoveryDrafts；Native192/Foundation66/Flutter1038及最终定向45/analyze/Swift6通过。隔离69实际空页、有效与损坏记录、有效选择和冷启动pending-only查询均通过，文件字节/命名空间不变且无事务锁。旧openRecovery与放弃仍待迁，完整A-05不关闭；见typed-recovery-catalog-contract.md。

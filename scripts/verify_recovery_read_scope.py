@@ -9,6 +9,7 @@ ROOT=Path(__file__).resolve().parents[1]
 SOURCES=['native/apple/FileAccess.swift','native/apple/WriteDirectoryAccess.swift',
          'native/apple/ReadSourceBinding.swift','native/apple/LocalWriteBinding.swift',
          'native/apple/RecoveryWorkspace.swift','native/apple/RecoveryReadScopeBinding.swift',
+         'native/apple/RecoveryCatalogScopeBinding.swift',
          'foundation/harness/recovery_read_scope_smoke.swift']
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
@@ -26,7 +27,7 @@ def main():
     (work/'recovery-read-scope-run.log').write_bytes(result.stdout+result.stderr)
     if result.returncode or result.stdout!=b'PASS: recovery read owned callbacks, private borrowed lease, four encrypted source registrations and exact close\n':
         raise RuntimeError('Recovery scope verification failed; scoped log retained')
-    print(json.dumps({'synthetic_only':True,'main_abi':19,'recovery_read_scope_abi':1,
+    print(json.dumps({'synthetic_only':True,'main_abi':20,'recovery_read_scope_abi':1,
                       'archive_sha256':hashlib.sha256(archive.read_bytes()).hexdigest(),
                       'owned_callbacks_and_borrowed_scope':'passed','four_encrypted_source_registrations':'passed',
                       'replacement_and_exact_close':'passed','typed_recovery_business_invoked':False}))

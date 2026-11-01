@@ -16,6 +16,7 @@ class CoreBridge {
     private var workspace: NativeRecoveryWorkspace?
     private var detachedRecoveryName: String?
     private var recoveryListing: [Data: String] = [:]
+    private var recoveryCatalog: (attempt: String, selection: String?, scope: NativeRecoveryCatalogScopeRegistration?)?
     private var recoveryReadScope: NativeRecoveryReadScopeRegistration?
     private var backupReadScope: NativeBackupReadScopeRegistration?
     private var sourceID: Data?
@@ -128,8 +129,10 @@ class CoreBridge {
     private var sessionCopySelection: OutputSelection?
     private var recoveryCopySelection: OutputSelection?
     private var recoveryCopySource: UInt64 = 0
-    private struct RecoveryListItem { let id: Data; let name: String; let unavailable: Bool }
-    private struct RecoveryPage { let items: [RecoveryListItem]; let next: Int? }
+    private struct RecoveryCatalogPlatform {
+        let page: NativeRecoveryWorkspace.RecoveryCandidatePage
+        let scope: NativeRecoveryCatalogScopeRegistration
+    }
     private struct OpenPayload {
         let workspace: NativeRecoveryWorkspace?
         let id: Data?
@@ -189,6 +192,7 @@ class CoreBridge {
         if let inactiveObserver { NSWorkspace.shared.notificationCenter.removeObserver(inactiveObserver) }
         clearClipboard()
         recoveryCleanupCapability = nil
+        recoveryCatalog?.scope?.close(); recoveryCatalog = nil
         recoveryReadScope?.close(); recoveryReadScope = nil
         recoveryCopyAuthentication?.scope.close(); recoveryCopyAuthentication = nil
         manualBackupSelection?.close(); manualBackupSelection = nil
@@ -300,6 +304,7 @@ class CoreBridge {
 
     private func reset() {
         recoveryCleanupCapability = nil
+        recoveryCatalog?.scope?.close(); recoveryCatalog = nil
         recoveryReadScope?.close(); recoveryReadScope = nil
         recoveryCopyAuthentication?.scope.close(); recoveryCopyAuthentication = nil
         manualBackupSelection?.close(); manualBackupSelection = nil
@@ -337,6 +342,7 @@ class CoreBridge {
     // unlock. Closing the library uses reset() instead.
     private func revokeSessionPresentation(invalidatePending: Bool = true) {
         recoveryCleanupCapability = nil
+        recoveryCatalog?.scope?.close(); recoveryCatalog = nil
         recoveryReadScope?.close(); recoveryReadScope = nil
         recoveryCopyAuthentication?.scope.close(); recoveryCopyAuthentication = nil
         manualBackupSelection?.close(); manualBackupSelection = nil
@@ -1093,7 +1099,7 @@ class CoreBridge {
     }
 
     private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
-        guard host != 0, kl_abi_version() == 19 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
+        guard host != 0, kl_abi_version() == 20 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
         let args = call.arguments as? [String: Any] ?? [:]
         switch call.method {
         case "systemAccent":
@@ -1328,29 +1334,41 @@ class CoreBridge {
                 return try workspace.recentReadSelection(sourceID: identity)
             }
 
-        case "recoveryDrafts":
-            guard args["selection"] as? String == selectionID, let offset = args["offset"] as? Int else {
+        case "prepareRecoveryCatalogScope":
+            guard Set(args.keys) == Set(["selection", "offset", "attempt"]),
+                  args["selection"] is NSNull || args["selection"] is String,
+                  args["selection"] as? String == selectionID,
+                  let offset = args["offset"] as? Int, offset >= 0, offset <= 8192,
+                  let attempt = args["attempt"] as? String, !attempt.isEmpty, attempt.utf8.count <= 128 else {
                 result(FlutterError(code: "stale", message: "请重新打开恢复列表", details: nil)); return
             }
+            recoveryCatalog?.scope?.close()
+            let selection = selectionID
+            recoveryCatalog = (attempt, selection, nil)
             work(result, publish: { payload in
-                guard let page = payload as? RecoveryPage else { throw FileAccessFailure.unavailable }
-                self.recoveryListing = Dictionary(uniqueKeysWithValues: page.items.map { ($0.id, $0.name) })
-                var response: [String: Any] = ["items": page.items.map { ["id": $0.id.base64EncodedString(), "name": $0.name, "unavailable": $0.unavailable] as [String: Any] }]
-                if let next = page.next { response["next"] = next }
-                return response
+                guard let prepared = payload as? RecoveryCatalogPlatform,
+                      self.recoveryCatalog?.attempt == attempt,
+                      self.recoveryCatalog?.selection == selection, self.selectionID == selection else { throw FileAccessFailure.revoked }
+                self.recoveryCatalog = (attempt, selection, prepared.scope)
+                return ["host": self.host, "registration": prepared.scope.registration,
+                        "offset": offset, "selection": selection.map { $0 as Any } ?? NSNull(), "ticket": attempt]
             }) {
                 let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
                 let page = try workspace.recoveryCandidatePage(offset: offset)
-                var items: [RecoveryListItem] = []
-                for candidate in page.items {
-                    do {
-                        _ = try NativeLocalWriteBinding.observeRecoveryForRetirement(sourceID: candidate.sourceID, access: workspace.recoveryAccess, capability: workspace.recovery)
-                        items.append(RecoveryListItem(id: candidate.sourceID, name: candidate.filename, unavailable: false))
-                    } catch let error as NativeCoreFailure where error.status == KL_NOT_FOUND { continue }
-                    catch { items.append(RecoveryListItem(id: candidate.sourceID, name: candidate.filename, unavailable: true)) }
-                }
-                return RecoveryPage(items: items, next: page.next)
+                let scope = try NativeRecoveryCatalogScopeRegistration(host: self.host, workspace: workspace, page: page, offset: offset)
+                return RecoveryCatalogPlatform(page: page, scope: scope)
             }
+        case "endRecoveryCatalogScope":
+            guard Set(args.keys) == Set(["attempt"]), let attempt = args["attempt"] as? String,
+                  let catalog = recoveryCatalog, catalog.attempt == attempt else { result(false); return }
+            let started = generation
+            let selections = catalog.scope?.verifiedSelections()
+            guard started == generation, recoveryCatalog?.attempt == attempt,
+                  recoveryCatalog?.scope === catalog.scope, catalog.selection == selectionID else {
+                catalog.scope?.close(); result(false); return
+            }
+            if let selections { recoveryListing = selections }
+            recoveryCatalog = nil; catalog.scope?.close(); result(selections != nil)
         case "openRecovery":
             guard args["selection"] as? String == selectionID, let encoded = args["id"] as? String, encoded.utf8.count <= 64,
                   let id = Data(base64Encoded: encoded), let name = recoveryListing[id] else {

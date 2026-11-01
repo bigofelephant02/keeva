@@ -4,7 +4,7 @@
 
 ## 当前代码状态
 
-- FRB 2.13 与 C ABI 使用同一 `vault_native` 静态库、同一 `vault_host::HostRegistry`；FRB 协议2，当前开发候选主ABI19（正式Release65仍ABI18）。生成绑定位于 apps/desktop/lib/src/rust/ 和 crates/vault_native/src/frb_generated.rs；启动先验证真实FRB协议，不回退旧桥接。
+- FRB 2.13 与 C ABI 使用同一 `vault_native` 静态库、同一 `vault_host::HostRegistry`；FRB 协议2，当前开发候选主ABI20（正式Release65仍ABI18）。生成绑定位于 apps/desktop/lib/src/rust/ 和 crates/vault_native/src/frb_generated.rs；启动先验证真实FRB协议，不回退旧桥接。
 - 已迁的读取：HostState、统一全部/搜索/分组/标签/收藏最近扫描、分组树、条目详情/字段、历史与附件、当前库设置、结构历史、TOTP/生成器、备份浏览/验证及原文件恢复状态。HostState与字段读取的旧JSON/MethodChannel回退均已删除，不能据下面的历史段落重复实现。
 - 已迁的业务命令：组织/库元数据/历史/回收站、结构撤销、条目工作区及Rust附件暂存消费、普通安全保存/每日备份、手动备份执行/检查、普通另存/完成/文件切换、主密码、普通及恢复解锁、整库备份恢复、已保存恢复记录清理及编辑授权/重新授权。附件导出已由A-05as经58真实导出/锁定/冷开及独立字节比较验收，正式安装以最新进度为准；A-05整体仍未完成。
 - Flutter/Riverpod保存窗口导航、输入草稿和最小会话引用，统一ActionRegistry覆盖菜单/Toolbar/快捷键。Swift保留窗口、系统菜单、文件面板、书签/租约、剪贴板、安全输入、系统事件及本地平台存储；这些平台适配本身不是待迁密码库业务。
@@ -17,9 +17,9 @@
 | --- | --- | --- | --- |
 | 新库创建 | createVault / recoverCreation / cancelCreate | 3 | 类型化候选/提交/恢复，Swift只选址与接纳平台位置。 |
 | 私有恢复副本 | saveRecoveryCopy / checkRecoveryCopy / openSavedRecoveryCopy / cancelRecoveryCopy（A-05bb已删旧源码，待产品验收） | 4 | 密码、认证已验收；目标执行/完成已接typed，待新候选GUI与独立比较后扣除。 |
-| 恢复记录与放弃修改 | recoveryDrafts / openRecovery（含脱离原件）/ prepareDiscard / discard 中的状态查询和归档编排 | 4 | 原文件/记录见证、确认票据与撤销由Rust，平台保留书签和记录文件定位。 |
+| 恢复记录与放弃修改 | openRecovery（含脱离原件）/ prepareDiscard / discard 中的状态查询和归档编排 | 3 | 原文件/记录见证、确认票据与撤销由Rust，平台保留书签和记录文件定位。 |
 
-已验收口径仍有3组、11个待完成迁移入口，不按Swift文件数量统计。A-05bb开发代码已删除其中私有恢复副本4个旧路由，源码实际残留2组7个；这4个尚待新候选实机与独立比较，因此暂不扣除验收待办，不能把代码接线完成等同产品迁移验收完成。附件导入经A-05az源码与验证核对，属于必要系统选址/借权读取与opaque暂存能力传输；Rust负责字节预算、五元身份、零化暂存及typed工作区消费，不能继续把它误列为另一组密码库业务迁移。保留单token回收能力，未调用的产品全量清理包装只留内部harness。详见native-attachment-import-boundary.md。
+已验收口径仍有3组、10个待完成迁移入口。A-05bf已验收恢复列表typed查询并删除recoveryDrafts；源码实际残留2组6个（创建3，打开恢复/放弃3）。A-05bb已删除的私有恢复副本4入口仍欠完整产品验收，暂不扣除验收待办。附件导入经A-05az源码与验证核对，属于必要系统选址/借权读取与opaque暂存能力传输；Rust负责字节预算、五元身份、零化暂存及typed工作区消费，不能继续把它误列为另一组密码库业务迁移。保留单token回收能力，未调用的产品全量清理包装只留内部harness。详见native-attachment-import-boundary.md。
 
 所有剩余迁移都必须保留原安全事务、原revision、source/session/epoch门禁及真实平台租约；没有异常回退到旧业务入口。C ABI变化同步维护header、Swift harness、错误映射及生命周期。B-07已在有限范围验收，完整A-05与B/F/G其余关卡仍开放。
 

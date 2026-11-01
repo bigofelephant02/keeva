@@ -114,7 +114,7 @@ class _RecoveryPickerState extends State<RecoveryPicker> {
                     },
                   ),
           ),
-          if (!loading && error == null)
+          if (!loading && error == null && (next != null || previous.isNotEmpty))
             Row(
               children: [
                 TextButton(
