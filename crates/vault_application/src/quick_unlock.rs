@@ -1,8 +1,14 @@
 //! Core-owned provisional OS records. No product configured flag is published.
 //! Record IDs use 256 bits from a trusted entropy port, never process counters.
 //! Process-owned cleanup obligations survive host shutdown and destruction.
-//! A persistent crash-recovery journal is deliberately not implemented here.
+//! Persistent journals contain only source/record/ownership/version metadata.
 use super::*;
+mod journal;
+pub use journal::{
+    EnrollmentIntent, EnrollmentJournal, EnrollmentJournalPhase, EnrollmentJournalPublication,
+    EnrollmentJournalRecord, EnrollmentSourceIdentity, JOURNAL_RECORD_BYTES, RecoveredEnrollment,
+    recover_enrollment_journal,
+};
 use std::sync::{OnceLock, Weak, atomic::AtomicBool};
 
 const MAX_RECORDS: usize = 64;
@@ -58,6 +64,18 @@ pub trait EnrollmentProvider: Send + Sync {
     /// Removed proves all possible writes by this request resolved/absent; Foreign
     /// preserves uncertainty rather than deleting or pretending cleanup succeeded.
     fn remove(&self, record: EnrollmentRecord) -> EnrollmentCleanupOutcome;
+    /// Persistent adapters must validate ownership/version metadata as well as
+    /// protected material. Legacy record-only providers cannot service this path.
+    fn store_and_verify_persistent(
+        &self,
+        _intent: EnrollmentIntent,
+        _material: &dyn QuickUnlockMaterial,
+    ) -> EnrollmentStoreOutcome {
+        EnrollmentStoreOutcome::Uncertain
+    }
+    fn remove_persistent(&self, _intent: EnrollmentIntent) -> EnrollmentCleanupOutcome {
+        EnrollmentCleanupOutcome::Uncertain
+    }
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum EnrollmentProgress {
@@ -84,10 +102,14 @@ struct State {
     material: Option<Box<dyn QuickUnlockMaterial>>,
     provider: Option<Arc<dyn EnrollmentProvider>>,
     may_own: bool,
+    intent_published: bool,
+    retired_published: bool,
+    commit_durable: bool,
     phase: EnrollmentProgress,
 }
 struct Entry {
     request: u64,
+    persistent: Option<journal::Persistent>,
     record: EnrollmentRecord,
     binding: EnrollmentBinding,
     generation: u64,
@@ -172,7 +194,7 @@ fn revoke(entry: &Arc<Entry>) {
     std::thread::spawn(move || cleanup(&entry));
 }
 fn cleanup(entry: &Arc<Entry>) {
-    let provider = {
+    let (provider, journaled) = {
         let Ok(mut pending) = entry.state.lock() else {
             return;
         };
@@ -193,31 +215,35 @@ fn cleanup(entry: &Arc<Entry>) {
         } else {
             None
         };
-        let Some(provider) = provider else {
-            pending.phase = EnrollmentProgress::Removed;
-            drop(pending);
-            if let Ok(mut records) = records().lock() {
-                records.remove(&entry.request);
-            }
-            return;
-        };
         pending.phase = EnrollmentProgress::CleanupRunning;
-        provider
+        (provider, pending.intent_published)
     };
-    // Panics/failures cannot be represented as deletion. Leave a retryable debt.
-    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        provider.remove(entry.record)
-    }));
-    let removed = matches!(result, Ok(EnrollmentCleanupOutcome::Removed));
+    let removed = provider.is_none_or(|provider| {
+        matches!(
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                if let Some(persistent) = &entry.persistent {
+                    provider.remove_persistent(persistent.intent)
+                } else {
+                    provider.remove(entry.record)
+                }
+            })),
+            Ok(EnrollmentCleanupOutcome::Removed)
+        )
+    });
+    let retired = removed
+        && (!journaled || journal::persist(entry, None, EnrollmentJournalPhase::Retired).is_ok());
     if let Ok(mut pending) = entry.state.lock() {
-        pending.phase = if removed {
+        if removed {
+            pending.may_own = false;
+        }
+        pending.phase = if retired {
             pending.provider = None;
             EnrollmentProgress::Removed
         } else {
             EnrollmentProgress::CleanupRequired
         };
     }
-    if removed && let Ok(mut records) = records().lock() {
+    if retired && let Ok(mut records) = records().lock() {
         records.remove(&entry.request);
     }
 }
@@ -271,20 +297,63 @@ fn witness(
 impl CoreHost {
     /// One-shot primary material extraction. A failed provider operation can be
     /// retried on this same record; canceled extraction requires primary auth again.
+    #[cfg(any(test, feature = "dev-fixtures"))]
     pub fn enrollment_prepare(
         &self,
         binding: EnrollmentBinding,
         entropy: &dyn password::PasswordEntropy,
     ) -> Result<EnrollmentRequest, CoreError> {
+        self.enrollment_prepare_inner(binding, entropy, None)
+    }
+    pub fn enrollment_prepare_persistent(
+        &self,
+        binding: EnrollmentBinding,
+        source: EnrollmentSourceIdentity,
+        credential_version: u64,
+        entropy: &dyn password::PasswordEntropy,
+        journal: Arc<dyn EnrollmentJournal>,
+    ) -> Result<EnrollmentRequest, CoreError> {
+        if credential_version == 0 {
+            return Err(CoreError::InvalidArgument);
+        }
+        self.enrollment_prepare_inner(
+            binding,
+            entropy,
+            Some(journal::Setup {
+                source,
+                credential_version,
+                journal,
+            }),
+        )
+    }
+    fn enrollment_prepare_inner(
+        &self,
+        binding: EnrollmentBinding,
+        entropy: &dyn password::PasswordEntropy,
+        setup: Option<journal::Setup>,
+    ) -> Result<EnrollmentRequest, CoreError> {
         let (generation, source_epoch, document) = {
             let state = self.state()?;
-            if let Some((&id, _)) = state
+            if let Some((&id, existing)) = state
                 .enrollments
                 .0
                 .iter()
                 .find(|(_, e)| e.binding == binding && !e.revoked.load(Ordering::SeqCst))
             {
-                return Ok(EnrollmentRequest(id));
+                let same = match (&setup, &existing.persistent) {
+                    (None, None) => true,
+                    (Some(setup), Some(old)) => {
+                        setup.source == old.intent.source()
+                            && setup.credential_version == old.intent.credential_version()
+                            && Arc::ptr_eq(&setup.journal, &old.journal)
+                    }
+                    _ => false,
+                };
+                return if same {
+                    Ok(EnrollmentRequest(id))
+                } else {
+                    Err(CoreError::Conflict)
+                };
             }
             if state.enrollments.0.len() >= MAX_RECORDS {
                 return Err(CoreError::ResourceLimit);
@@ -318,6 +387,24 @@ impl CoreHost {
             }
         }
         let record = candidate.ok_or(CoreError::ResourceLimit)?;
+        let persistent = setup
+            .map(|setup| {
+                let mut ownership = [0; 32];
+                entropy.fill(&mut ownership)?;
+                if ownership == [0; 32] {
+                    return Err(CoreError::ResourceLimit);
+                }
+                Ok(journal::Persistent {
+                    intent: EnrollmentIntent {
+                        source: setup.source,
+                        record,
+                        ownership,
+                        credential_version: setup.credential_version,
+                    },
+                    journal: setup.journal,
+                })
+            })
+            .transpose()?;
         let mut model = document.lock().map_err(|_| CoreError::Internal)?;
         if model.authentication_origin() != AuthenticationOrigin::MasterPassword {
             return Err(CoreError::UnsupportedFormat);
@@ -328,6 +415,7 @@ impl CoreHost {
         let id = allocate_handle()?;
         let entry = Arc::new(Entry {
             request: id,
+            persistent,
             record,
             binding,
             generation,
@@ -338,6 +426,9 @@ impl CoreHost {
                 material: Some(material),
                 provider: None,
                 may_own: false,
+                intent_published: false,
+                retired_published: false,
+                commit_durable: false,
                 phase: EnrollmentProgress::Prepared,
             }),
         });
@@ -403,14 +494,49 @@ impl CoreHost {
             // Establish exact record cleanup ownership BEFORE calling the provider.
             pending.provider = Some(provider.clone());
             let previously_may_own = pending.may_own;
-            pending.may_own = true; // Includes an interrupted/unknown provider reply.
             pending.phase = EnrollmentProgress::Running;
             let material = pending.material.take().ok_or(CoreError::Internal)?;
             drop(pending);
             (entry, material, previously_may_own)
         };
+        // Durable intent precedes every potentially publishing provider call.
+        let intent_result = journal::persist(&entry, Some(self), EnrollmentJournalPhase::Intent);
+        if let Err(error) = intent_result {
+            let mut pending = entry.state.lock().map_err(|_| CoreError::Internal)?;
+            if entry.revoked.load(Ordering::SeqCst) {
+                pending.phase = EnrollmentProgress::Revoked;
+                drop(material);
+                drop(pending);
+                cleanup(&entry);
+            } else {
+                pending.material = Some(material);
+                pending.phase = EnrollmentProgress::Prepared;
+            }
+            return Err(error);
+        }
+        let can_start = {
+            let state = self.state.lock().map_err(|_| CoreError::Internal)?;
+            let mut pending = entry.state.lock().map_err(|_| CoreError::Internal)?;
+            let live = valid(&state, &entry) && !entry.revoked.load(Ordering::SeqCst);
+            if live {
+                pending.may_own = true;
+            } else {
+                entry.revoked.store(true, Ordering::SeqCst);
+                pending.phase = EnrollmentProgress::Revoked;
+            }
+            live
+        };
+        if !can_start {
+            drop(material);
+            cleanup(&entry);
+            return Err(CoreError::StaleEpoch);
+        }
         let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            provider.store_and_verify(entry.record, material.as_ref())
+            if let Some(persistent) = &entry.persistent {
+                provider.store_and_verify_persistent(persistent.intent, material.as_ref())
+            } else {
+                provider.store_and_verify(entry.record, material.as_ref())
+            }
         }))
         .unwrap_or(EnrollmentStoreOutcome::Uncertain);
         // Recheck and publish under one lifecycle fence. No provider under it.
@@ -466,30 +592,47 @@ impl CoreHost {
         &self,
         request: EnrollmentRequest,
     ) -> Result<VerifiedEnrollmentReceipt, CoreError> {
-        let state = self.state.lock().map_err(|_| CoreError::Internal)?;
-        let entry = state
-            .enrollments
-            .0
-            .get(&request.0)
-            .ok_or(CoreError::InvalidHandle)?;
-        if entry.revoked.load(Ordering::SeqCst) {
-            return Err(CoreError::StaleEpoch);
-        }
-        let mut pending = entry.state.lock().map_err(|_| CoreError::Internal)?;
-        if !matches!(
-            pending.phase,
-            EnrollmentProgress::Verified | EnrollmentProgress::Transferred
-        ) {
-            return Err(CoreError::Conflict);
-        }
-        if pending.phase != EnrollmentProgress::Transferred && !valid(&state, entry) {
+        let entry = {
+            let state = self.state.lock().map_err(|_| CoreError::Internal)?;
+            let entry = state
+                .enrollments
+                .0
+                .get(&request.0)
+                .ok_or(CoreError::InvalidHandle)?
+                .clone();
+            let mut pending = entry.state.lock().map_err(|_| CoreError::Internal)?;
+            if entry.revoked.load(Ordering::SeqCst) {
+                return Err(CoreError::StaleEpoch);
+            }
+            if !matches!(
+                pending.phase,
+                EnrollmentProgress::Verified | EnrollmentProgress::Transferred
+            ) {
+                return Err(CoreError::Conflict);
+            }
+            if pending.phase != EnrollmentProgress::Transferred && !valid(&state, &entry) {
+                drop(pending);
+                revoke(&entry);
+                return Err(CoreError::StaleEpoch);
+            }
+            if entry.persistent.is_none() {
+                pending.material.take();
+                pending.phase = EnrollmentProgress::Transferred;
+            }
             drop(pending);
-            revoke(entry);
-            return Err(CoreError::StaleEpoch);
+            entry
+        };
+        if entry.persistent.is_some() {
+            let durable = entry
+                .state
+                .lock()
+                .map_err(|_| CoreError::Internal)?
+                .commit_durable;
+            if !durable {
+                journal::persist(&entry, Some(self), EnrollmentJournalPhase::Committed)?;
+            }
         }
-        pending.material.take();
-        pending.phase = EnrollmentProgress::Transferred;
-        Ok(VerifiedEnrollmentReceipt(entry.clone()))
+        Ok(VerifiedEnrollmentReceipt(entry))
     }
     /// Also works after shutdown. Inflight store completes before exact removal.
     pub fn enrollment_cancel(&self, request: EnrollmentRequest) -> Result<(), CoreError> {
@@ -500,10 +643,14 @@ impl CoreHost {
             .get(&request.0)
             .ok_or(CoreError::InvalidHandle)?
             .clone();
-        if entry.state.lock().map_err(|_| CoreError::Internal)?.phase
-            == EnrollmentProgress::Transferred
         {
-            return Err(CoreError::Conflict);
+            let mut pending = entry.state.lock().map_err(|_| CoreError::Internal)?;
+            if pending.phase == EnrollmentProgress::Transferred {
+                if pending.commit_durable {
+                    return Err(CoreError::Conflict);
+                }
+                pending.phase = EnrollmentProgress::Verified;
+            }
         }
         revoke(&entry);
         drop(state);
@@ -702,6 +849,16 @@ mod tests {
             }
             self.records.lock().unwrap().remove(&record.identifier());
             EnrollmentCleanupOutcome::Removed
+        }
+        fn store_and_verify_persistent(
+            &self,
+            intent: EnrollmentIntent,
+            material: &dyn QuickUnlockMaterial,
+        ) -> EnrollmentStoreOutcome {
+            self.store_and_verify(intent.record(), material)
+        }
+        fn remove_persistent(&self, intent: EnrollmentIntent) -> EnrollmentCleanupOutcome {
+            self.remove(intent.record())
         }
     }
     fn settle(host: &CoreHost, request: EnrollmentRequest) -> EnrollmentProgress {
@@ -995,5 +1152,207 @@ mod tests {
         provider.outcome.store(0, Ordering::SeqCst);
         assert!(host.enrollment_retry_cleanup(request).unwrap() == EnrollmentProgress::Removed);
         assert!(provider.records.lock().unwrap().is_empty());
+    }
+    #[derive(Default)]
+    struct Journal {
+        rows: Mutex<BTreeMap<[u8; 32], Vec<u8>>>,
+        fault: AtomicU8,
+        revoke_before_gate: Mutex<Option<Arc<CoreHost>>>,
+    }
+    impl EnrollmentJournal for Journal {
+        fn persist(
+            &self,
+            row: EnrollmentJournalRecord,
+            publication: &EnrollmentJournalPublication<'_>,
+        ) -> Result<(), CoreError> {
+            let fault = self.fault.load(Ordering::SeqCst);
+            if fault == 1 {
+                return Err(CoreError::Conflict);
+            }
+            if fault == 3 {
+                return Ok(());
+            }
+            if let Some(host) = self.revoke_before_gate.lock().unwrap().take() {
+                host.lock_sessions()?;
+            }
+            let encoded = row.encode().to_vec();
+            let mut rows = self.rows.lock().unwrap();
+            if let Some(old) = rows.get(&row.intent().record().identifier()) {
+                let old = EnrollmentJournalRecord::decode(old)?;
+                if old.intent() != row.intent()
+                    || (old.phase() == EnrollmentJournalPhase::Committed
+                        && row.phase() == EnrollmentJournalPhase::Intent)
+                {
+                    return Err(CoreError::Conflict);
+                }
+            }
+            if fault == 4 {
+                let _ = publication.publish(|| Err::<(), _>(CoreError::Conflict));
+                return Ok(());
+            }
+            publication.publish(|| {
+                if row.phase() == EnrollmentJournalPhase::Retired {
+                    rows.remove(&row.intent().record().identifier());
+                } else {
+                    rows.insert(row.intent().record().identifier(), encoded);
+                }
+                Ok(())
+            })?;
+            if fault == 2 {
+                return Err(CoreError::Conflict);
+            }
+            Ok(())
+        }
+        fn load(&self) -> Result<Vec<EnrollmentJournalRecord>, CoreError> {
+            self.rows
+                .lock()
+                .unwrap()
+                .values()
+                .map(|v| EnrollmentJournalRecord::decode(v))
+                .collect()
+        }
+    }
+    fn persistent(
+        host: &CoreHost,
+        binding: EnrollmentBinding,
+        journal: Arc<Journal>,
+    ) -> EnrollmentRequest {
+        host.enrollment_prepare_persistent(
+            binding,
+            EnrollmentSourceIdentity::new([81; 32]).unwrap(),
+            1,
+            &Entropy,
+            journal,
+        )
+        .unwrap()
+    }
+    #[test]
+    fn durable_intent_precedes_provider_and_commit_receipt_uses_publication() {
+        let (host, binding, _) = setup(AuthenticationOrigin::MasterPassword);
+        let journal = Arc::new(Journal::default());
+        let provider = Arc::new(Provider::default());
+        let request = persistent(&host, binding, journal.clone());
+        assert!(journal.load().unwrap().is_empty());
+        host.enrollment_dispatch(request, provider.clone()).unwrap();
+        assert!(journal.load().unwrap()[0].phase() == EnrollmentJournalPhase::Intent);
+        let receipt = host.enrollment_finish(request).unwrap();
+        assert!(journal.load().unwrap()[0].phase() == EnrollmentJournalPhase::Committed);
+        assert!(host.enrollment_finish(request).unwrap().record() == receipt.record());
+        host.enrollment_retire(&receipt).unwrap();
+        assert!(settle(&host, request) == EnrollmentProgress::Removed);
+        assert!(journal.load().unwrap().is_empty());
+        assert!(provider.records.lock().unwrap().is_empty());
+    }
+    #[test]
+    fn journal_failures_cannot_publish_or_create_and_lost_commit_is_recoverable() {
+        for fault in [1, 3, 4] {
+            let (host, binding, _) = setup(AuthenticationOrigin::MasterPassword);
+            let journal = Arc::new(Journal::default());
+            let provider = Arc::new(Provider::default());
+            let request = persistent(&host, binding, journal.clone());
+            journal.fault.store(fault, Ordering::SeqCst);
+            assert!(host.enrollment_dispatch(request, provider.clone()).is_err());
+            assert!(provider.calls.load(Ordering::SeqCst) == 0);
+            journal.fault.store(0, Ordering::SeqCst);
+            host.enrollment_dispatch(request, provider.clone()).unwrap();
+            journal.fault.store(2, Ordering::SeqCst);
+            assert!(host.enrollment_finish(request).is_err());
+            host.shutdown();
+            journal.fault.store(0, Ordering::SeqCst);
+            let receipt = host.enrollment_finish(request).unwrap();
+            host.enrollment_retire(&receipt).unwrap();
+            assert!(settle(&host, request) == EnrollmentProgress::Removed);
+            assert!(journal.load().unwrap().is_empty());
+        }
+    }
+    #[test]
+    fn revoke_during_journal_preparation_blocks_sealed_intent_and_provider() {
+        let (host, binding, _) = setup(AuthenticationOrigin::MasterPassword);
+        let journal = Arc::new(Journal::default());
+        let provider = Arc::new(Provider::default());
+        let request = persistent(&host, binding, journal.clone());
+        *journal.revoke_before_gate.lock().unwrap() = Some(host.clone());
+        assert!(host.enrollment_dispatch(request, provider.clone()).is_err());
+        assert!(provider.calls.load(Ordering::SeqCst) == 0);
+        assert!(journal.load().unwrap().is_empty());
+        assert!(settle(&host, request) == EnrollmentProgress::Removed);
+    }
+    // Simulates process loss after durable journal/OS operations, not a normal
+    // lifecycle operation. No product reset or hidden bypass is exposed.
+    fn crash_fixture(host: &CoreHost, request: EnrollmentRequest) {
+        host.state.lock().unwrap().enrollments.0.remove(&request.0);
+        records().lock().unwrap().remove(&request.0);
+    }
+    #[test]
+    fn cold_pending_rebuilds_only_cleanup_and_committed_only_metadata() {
+        for committed in [false, true] {
+            let (host, binding, drops) = setup(AuthenticationOrigin::MasterPassword);
+            let journal = Arc::new(Journal::default());
+            let provider = Arc::new(Provider::default());
+            let request = persistent(&host, binding, journal.clone());
+            host.enrollment_dispatch(request, provider.clone()).unwrap();
+            if committed {
+                let _ = host.enrollment_finish(request).unwrap();
+            }
+            let row = journal.load().unwrap()[0];
+            let encoded = row.encode();
+            assert!(EnrollmentJournalRecord::decode(&encoded).unwrap().intent() == row.intent());
+            crash_fixture(&host, request);
+            assert!(drops.load(Ordering::SeqCst) == 1);
+            let recovered = recover_enrollment_journal(journal.clone(), provider.clone()).unwrap();
+            assert!(recovered.len() == 1);
+            assert!(provider.calls.load(Ordering::SeqCst) == 1);
+            if committed {
+                assert!(recovered[0].journal_phase() == EnrollmentJournalPhase::Committed);
+                assert!(recovered[0].retry_cleanup().unwrap() == EnrollmentProgress::Transferred);
+                // Explicit test teardown; a real committed row awaits the later
+                // authenticated configuration-index reconciliation slice.
+                let entry = &recovered[0].entry;
+                entry.state.lock().unwrap().phase = EnrollmentProgress::Verified;
+                revoke(entry);
+                cleanup(entry);
+                assert!(settle_entry(entry) == EnrollmentProgress::Removed);
+            } else {
+                assert!(recovered[0].journal_phase() == EnrollmentJournalPhase::Intent);
+                assert!(recovered[0].retry_cleanup().unwrap() == EnrollmentProgress::Removed);
+            }
+            assert!(journal.load().unwrap().is_empty());
+            assert!(provider.records.lock().unwrap().is_empty());
+        }
+    }
+    fn settle_entry(entry: &Arc<Entry>) -> EnrollmentProgress {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+        loop {
+            let phase = entry.state.lock().unwrap().phase;
+            if !matches!(
+                phase,
+                EnrollmentProgress::Revoked | EnrollmentProgress::CleanupRunning
+            ) {
+                return phase;
+            }
+            assert!(std::time::Instant::now() < deadline);
+            std::thread::yield_now();
+        }
+    }
+    #[test]
+    fn cold_corruption_is_rejected_before_touching_provider_and_foreign_debt_retained() {
+        let (host, binding, _) = setup(AuthenticationOrigin::MasterPassword);
+        let journal = Arc::new(Journal::default());
+        let provider = Arc::new(Provider::default());
+        let request = persistent(&host, binding, journal.clone());
+        host.enrollment_dispatch(request, provider.clone()).unwrap();
+        crash_fixture(&host, request);
+        let original = journal.rows.lock().unwrap().clone();
+        journal.rows.lock().unwrap().values_mut().next().unwrap()[20] ^= 1;
+        assert!(recover_enrollment_journal(journal.clone(), provider.clone()).is_err());
+        assert!(provider.removes.load(Ordering::SeqCst) == 0);
+        *journal.rows.lock().unwrap() = original;
+        provider.outcome.store(4, Ordering::SeqCst);
+        let recovered = recover_enrollment_journal(journal.clone(), provider.clone()).unwrap();
+        assert!(recovered[0].retry_cleanup().unwrap() == EnrollmentProgress::CleanupRequired);
+        assert!(journal.load().unwrap().len() == 1);
+        assert!(provider.records.lock().unwrap().len() == 1);
+        provider.outcome.store(0, Ordering::SeqCst);
+        assert!(recovered[0].retry_cleanup().unwrap() == EnrollmentProgress::Removed);
     }
 }
