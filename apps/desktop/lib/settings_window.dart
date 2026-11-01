@@ -41,6 +41,20 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
   String? loadError, saveError, actionError;
   int revision = 0, snapshotEvents = 0;
   Future<void>? pendingSave;
+  FocusNode? lastFormFocus;
+  final formFocus = {
+    for (final key in const [
+      'restore-recent-preference',
+      'restore-navigation-preference',
+      'appearance-preference',
+      'density-preference',
+      'idle-preference',
+      'clipboard-preference',
+      'backup-enabled',
+      'backup-limit',
+    ])
+      key: FocusNode(debugLabel: key),
+  };
 
   @override
   void initState() {
@@ -141,8 +155,32 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
     return work;
   }
 
+  void restoreSavedFocus(
+    FocusNode? previous,
+    int savedRevision,
+    FocusNode? beforeEnable,
+  ) {
+    // Controls disabled during IO can trigger automatic traversal when enabled
+    // again. A different still-enabled form target was an explicit focus move.
+    final moved =
+        beforeEnable != null &&
+        beforeEnable is! FocusScopeNode &&
+        !identical(beforeEnable, previous) &&
+        beforeEnable.canRequestFocus &&
+        beforeEnable.context
+                ?.findAncestorWidgetOfExactType<PreferencesForm>() !=
+            null;
+    if (moved) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || savedRevision != revision || previous?.context == null)
+        return;
+      if (previous!.canRequestFocus) previous.requestFocus();
+    });
+  }
+
   Future<void> persist(AppPreferences next) async {
     final started = ++revision;
+    final previousFocus = lastFormFocus;
     setState(() {
       value = next;
       saving = true;
@@ -162,7 +200,11 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
       if (mounted && started == revision)
         setState(() => saveError = '无法保存设置，更改尚未保存。请重试。');
     } finally {
-      if (mounted && started == revision) setState(() => saving = false);
+      if (mounted && started == revision) {
+        final beforeEnable = FocusManager.instance.primaryFocus;
+        setState(() => saving = false);
+        restoreSavedFocus(previousFocus, started, beforeEnable);
+      }
     }
   }
 
@@ -288,6 +330,9 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
     locationRevision++;
     settingsWindowChannel.setMethodCallHandler(null);
     WidgetsBinding.instance.removeObserver(this);
+    for (final node in formFocus.values) {
+      node.dispose();
+    }
     super.dispose();
   }
 
@@ -331,6 +376,8 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
                       padding: const EdgeInsets.all(24),
                       child: PreferencesForm(
                         value: value!,
+                        focusNodes: formFocus,
+                        onPreferenceEdited: (focus) => lastFormFocus = focus,
                         enabled: !saving && !changingLocation,
                         backupLocation: backupLocation,
                         onChooseBackupLocation: () =>

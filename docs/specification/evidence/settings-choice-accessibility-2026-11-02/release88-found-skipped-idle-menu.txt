@@ -1,0 +1,23 @@
+Window: "设置", App: Keeplune.
+0 标准窗口 设置, Secondary Actions: Raise
+	1 container Keeplune
+		2 container (settable)
+			3 container (settable) 弹出菜单
+				4 container (settable)
+					5 按钮 (settable) 15 秒
+					6 按钮 (settable) 30 秒
+					7 按钮 (settable) 60 秒
+			8 文本 (settable) 关闭
+	9 关闭按钮
+	10 全屏幕按钮 Help: 此按钮也可以执行缩放窗口的操作, Secondary Actions: 缩放窗口
+	11 最小化按钮
+	12 文本 设置
+13 menu bar
+	14 Keeplune
+	15 文件
+	16 编辑
+	17 显示
+	18 窗口
+	19 帮助
+
+The focused UI element is 1 container Keeplune

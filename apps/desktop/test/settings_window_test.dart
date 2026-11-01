@@ -105,6 +105,108 @@ Future<void> tap(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
+  bool focusWithin(String key) {
+    var found = false;
+    final context = FocusManager.instance.primaryFocus?.context;
+    if (context?.widget.key == Key(key)) return true;
+    context?.visitAncestorElements((element) {
+      found = element.widget.key == Key(key);
+      return !found;
+    });
+    return found;
+  }
+
+  testWidgets(
+    'keyboard focus stays on a changed setting after automatic save',
+    (tester) async {
+      final backend = SettingsBackend()
+        ..saving = Completer<Map<String, dynamic>>();
+      await mount(tester, backend);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(focusWithin('restore-recent-preference'), true);
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      expect(backend.saves, 1);
+      backend.saving!.complete(backend.preferences);
+      await tester.pumpAndSettle();
+      expect(focusWithin('restore-recent-preference'), true);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(focusWithin('restore-navigation-preference'), true);
+    },
+  );
+  for (final delayed in [false, true])
+    testWidgets(
+      'keyboard focus continues after dropdown save: delayed=$delayed',
+      (tester) async {
+        final backend = SettingsBackend();
+        if (delayed) backend.saving = Completer<Map<String, dynamic>>();
+        await mount(tester, backend);
+        for (var i = 0; i < 3; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pumpAndSettle();
+        }
+        expect(focusWithin('appearance-preference'), true);
+        await tester.sendKeyEvent(LogicalKeyboardKey.space);
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        expect(backend.saves, 1);
+        backend.saving?.complete(backend.preferences);
+        await tester.pumpAndSettle();
+        expect(focusWithin('appearance-preference'), true);
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pumpAndSettle();
+        expect(focusWithin('density-preference'), true);
+      },
+    );
+
+  testWidgets(
+    'failed automatic save retains keyboard focus on the changed setting',
+    (tester) async {
+      final backend = SettingsBackend()..failSave = true;
+      await mount(tester, backend);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pumpAndSettle();
+      expect(backend.saves, 1);
+      expect(focusWithin('restore-recent-preference'), true);
+      expect(find.text('无法保存设置，更改尚未保存。请重试。'), findsOneWidget);
+    },
+  );
+  testWidgets(
+    'save completion does not steal focus moved to selectable backup location',
+    (tester) async {
+      final backend = SettingsBackend()
+        ..saving = Completer<Map<String, dynamic>>();
+      await mount(tester, backend);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      final location = tester.widget<EditableText>(
+        find.descendant(
+          of: find.byKey(const Key('backup-location-path')),
+          matching: find.byType(EditableText),
+        ),
+      );
+      location.focusNode.requestFocus();
+      await tester.pump();
+      expect(
+        identical(FocusManager.instance.primaryFocus, location.focusNode),
+        true,
+      );
+      backend.saving!.complete(backend.preferences);
+      await tester.pumpAndSettle();
+      expect(
+        identical(FocusManager.instance.primaryFocus, location.focusNode),
+        true,
+      );
+    },
+  );
   testWidgets(
     'separate backup command capabilities never fall back to combined legacy flag',
     (tester) async {

@@ -134,6 +134,8 @@ class PreferencesForm extends StatelessWidget {
     required this.enabled,
     required this.onChanged,
     this.quickUnlockAvailable,
+    this.focusNodes,
+    this.onPreferenceEdited,
     this.canUseVaultActions = false,
     this.canManualBackup = false,
     this.canBrowseBackups = false,
@@ -143,6 +145,14 @@ class PreferencesForm extends StatelessWidget {
     this.onChooseBackupLocation,
     this.onUseDefaultBackupLocation,
   });
+  final Map<String, FocusNode>? focusNodes;
+  final ValueChanged<FocusNode>? onPreferenceEdited;
+  void change(AppPreferences next, String key) {
+    final focus = focusNodes?[key];
+    if (focus != null) onPreferenceEdited?.call(focus);
+    onChanged(next);
+  }
+
   final BackupLocationSnapshot? backupLocation;
   final VoidCallback? onChooseBackupLocation, onUseDefaultBackupLocation;
   final AppPreferences value;
@@ -159,31 +169,38 @@ class PreferencesForm extends StatelessWidget {
       const SizedBox(height: 8),
       SwitchListTile(
         key: const Key('restore-recent-preference'),
+        focusNode: focusNodes?['restore-recent-preference'],
         contentPadding: EdgeInsets.zero,
         title: const Text('启动时打开最近的密码库'),
         subtitle: const Text('仍需解锁，不保存主密码。'),
         value: value.restoreRecentVault,
         onChanged: !enabled
             ? null
-            : (enabled) =>
-                  onChanged(value.copyWith(restoreRecentVault: enabled)),
+            : (enabled) => change(
+                value.copyWith(restoreRecentVault: enabled),
+                'restore-recent-preference',
+              ),
       ),
       SwitchListTile(
         key: const Key('restore-navigation-preference'),
+        focusNode: focusNodes?['restore-navigation-preference'],
         contentPadding: EdgeInsets.zero,
         title: const Text('恢复上次浏览位置'),
         subtitle: const Text('解锁后恢复分组或栏目，不恢复搜索和条目详情。'),
         value: value.restoreNavigation,
         onChanged: !enabled
             ? null
-            : (enabled) =>
-                  onChanged(value.copyWith(restoreNavigation: enabled)),
+            : (enabled) => change(
+                value.copyWith(restoreNavigation: enabled),
+                'restore-navigation-preference',
+              ),
       ),
       const Divider(height: 32),
       Text('外观', style: Theme.of(context).textTheme.titleSmall),
       const SizedBox(height: 12),
       DropdownButtonFormField<String>(
         key: const Key('appearance-preference'),
+        focusNode: focusNodes?['appearance-preference'],
         initialValue: value.appearance,
         decoration: const InputDecoration(labelText: '外观'),
         items: const [
@@ -195,12 +212,16 @@ class PreferencesForm extends StatelessWidget {
             ? null
             : (choice) {
                 if (choice != null)
-                  onChanged(value.copyWith(appearance: choice));
+                  change(
+                    value.copyWith(appearance: choice),
+                    'appearance-preference',
+                  );
               },
       ),
       const SizedBox(height: 20),
       DropdownButtonFormField<String>(
         key: const Key('density-preference'),
+        focusNode: focusNodes?['density-preference'],
         initialValue: value.listDensity,
         decoration: const InputDecoration(labelText: '列表密度'),
         items: const [
@@ -211,7 +232,10 @@ class PreferencesForm extends StatelessWidget {
             ? null
             : (choice) {
                 if (choice != null)
-                  onChanged(value.copyWith(listDensity: choice));
+                  change(
+                    value.copyWith(listDensity: choice),
+                    'density-preference',
+                  );
               },
       ),
       const SizedBox(height: 20),
@@ -220,6 +244,7 @@ class PreferencesForm extends StatelessWidget {
       const SizedBox(height: 12),
       DropdownButtonFormField<int>(
         key: const Key('idle-preference'),
+        focusNode: focusNodes?['idle-preference'],
         initialValue: value.idleMinutes,
         decoration: const InputDecoration(labelText: '空闲后锁定'),
         items: [
@@ -230,7 +255,10 @@ class PreferencesForm extends StatelessWidget {
             ? null
             : (choice) {
                 if (choice != null)
-                  onChanged(value.copyWith(idleMinutes: choice));
+                  change(
+                    value.copyWith(idleMinutes: choice),
+                    'idle-preference',
+                  );
               },
       ),
       const SizedBox(height: 12),
@@ -238,6 +266,7 @@ class PreferencesForm extends StatelessWidget {
       const SizedBox(height: 20),
       DropdownButtonFormField<int>(
         key: const Key('clipboard-preference'),
+        focusNode: focusNodes?['clipboard-preference'],
         initialValue: value.clipboardSeconds,
         decoration: const InputDecoration(labelText: '复制内容保留时间'),
         items: [
@@ -248,7 +277,10 @@ class PreferencesForm extends StatelessWidget {
             ? null
             : (choice) {
                 if (choice != null)
-                  onChanged(value.copyWith(clipboardSeconds: choice));
+                  change(
+                    value.copyWith(clipboardSeconds: choice),
+                    'clipboard-preference',
+                  );
               },
       ),
       const SizedBox(height: 12),
@@ -306,17 +338,22 @@ class PreferencesForm extends StatelessWidget {
       ],
       SwitchListTile(
         key: const Key('backup-enabled'),
+        focusNode: focusNodes?['backup-enabled'],
         contentPadding: EdgeInsets.zero,
         title: const Text('自动备份'),
         subtitle: const Text('开启后每日首次保存时备份；高风险操作前始终备份。'),
         value: value.backupEnabled,
         onChanged: !enabled
             ? null
-            : (enabled) => onChanged(value.copyWith(backupEnabled: enabled)),
+            : (enabled) => change(
+                value.copyWith(backupEnabled: enabled),
+                'backup-enabled',
+              ),
       ),
       if (value.backupEnabled)
         DropdownButtonFormField<int>(
           key: const Key('backup-limit'),
+          focusNode: focusNodes?['backup-limit'],
           initialValue: value.backupLimit,
           decoration: const InputDecoration(labelText: '自动备份份数'),
           items: [
@@ -327,7 +364,7 @@ class PreferencesForm extends StatelessWidget {
               ? null
               : (choice) {
                   if (choice != null)
-                    onChanged(value.copyWith(backupLimit: choice));
+                    change(value.copyWith(backupLimit: choice), 'backup-limit');
                 },
         ),
 

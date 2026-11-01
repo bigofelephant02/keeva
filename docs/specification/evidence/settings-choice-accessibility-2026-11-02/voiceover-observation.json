@@ -1,0 +1,24 @@
+{
+  "voiceover_original": false,
+  "caption_panel_original": true,
+  "welcome_original": true,
+  "applescript_control_original": false,
+  "voiceover_reader_pid_observed": 75727,
+  "voiceover_reader_path": "/System/Library/CoreServices/VoiceOver.app/Contents/MacOS/VoiceOver",
+  "reader_started_after_quickstart_use_button": true,
+  "reader_tool_selection": "bundle id and full path timed out; process was verified live, no restart inferred",
+  "tile_visuals_command": "Control-Option-F10 attempted; no readable caption captured",
+  "save_spoken_phrase_command": "Control-Option-Shift-Z attempted on own settings controls; no new Desktop archive observed",
+  "audio_or_spoken_output_verified": false,
+  "voiceover_restored_off": true,
+  "reader_absent_after_restore": true,
+  "caption_welcome_applescript_unchanged": true,
+  "system_settings_navigation_restored": "General",
+  "clipboard_not_used": true,
+  "no_vault_opened": true,
+  "references": [
+    "https://support.apple.com/guide/voiceover/general-commands-cpvokys01/10/mac/27",
+    "https://support.apple.com/en-ie/guide/voiceover/vo2725/10/mac/27"
+  ],
+  "scope_limit": "No spoken VoiceOver acceptance; no inference that missing speech proves an app defect."
+}
