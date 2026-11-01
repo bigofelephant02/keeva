@@ -133,3 +133,7 @@ A-05as已交付候选58的typed附件导出，Swift旧exportAttachment业务已�
 ### 最新切片 A-05at（2026-11-01）
 
 编辑授权/重新授权已迁typed Rust，删除Swift旧生产authorizeEditing/reconcile/reauthorized业务；60实机修复设置重试资格缓存、保留接受版本，完整证据见typed-editing-authorization-contract.md。Native136/Foundation66/Flutter869与独立2产物比较通过，59失败已保留。余下以frb-gap.md当前路由为准，勿重复授权迁移；顶层仍30/37、7项未完成，完整V1不可称完成。
+
+### 最新切片 A-05au（2026-11-01）
+
+普通原文件的open/lock恢复状态已迁typed Rust，旧Swift检查和生产helper实删；ABI16/RecoveryReadScopePort1。Native141/Application115/Foundation66/Flutter887及61真实四状态/损坏阻断/恢复保存/清理冷开、2完整独立比较通过。下一步继续放弃票据/恢复列表/detached副本、创建/另存/导入；勿重复普通检查。见typed-recovery-state-contract.md，顶层仍30/37完成、7项未完成，V1全关卡仍未通过。

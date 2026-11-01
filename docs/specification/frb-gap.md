@@ -4,8 +4,8 @@
 
 ## 当前代码状态
 
-- FRB 2.13 与 C ABI 使用同一 `vault_native` 静态库、同一 `vault_host::HostRegistry`；FRB 协议2，当前输出目录能力切片的主ABI15。生成绑定位于 apps/desktop/lib/src/rust/ 和 crates/vault_native/src/frb_generated.rs；启动先验证真实FRB协议，不回退旧桥接。
-- 已迁的读取：HostState、统一全部/搜索/分组/标签/收藏最近扫描、分组树、条目详情/字段、历史与附件、当前库设置、结构历史、TOTP/生成器和备份浏览/验证。HostState与字段读取的旧JSON/MethodChannel回退均已删除，不能据下面的历史段落重复实现。
+- FRB 2.13 与 C ABI 使用同一 `vault_native` 静态库、同一 `vault_host::HostRegistry`；FRB 协议2，当前恢复状态只读能力切片的主ABI16。生成绑定位于 apps/desktop/lib/src/rust/ 和 crates/vault_native/src/frb_generated.rs；启动先验证真实FRB协议，不回退旧桥接。
+- 已迁的读取：HostState、统一全部/搜索/分组/标签/收藏最近扫描、分组树、条目详情/字段、历史与附件、当前库设置、结构历史、TOTP/生成器、备份浏览/验证及原文件恢复状态。HostState与字段读取的旧JSON/MethodChannel回退均已删除，不能据下面的历史段落重复实现。
 - 已迁的业务命令：组织/库元数据/历史/回收站、结构撤销、条目工作区及Rust附件暂存消费、普通安全保存/每日备份、主密码、普通及恢复解锁、整库备份恢复、已保存恢复记录清理及编辑授权/重新授权。附件导出已由A-05as经58真实导出/锁定/冷开及独立字节比较验收，正式安装以最新进度为准；A-05整体仍未完成。
 - Flutter/Riverpod保存窗口导航、输入草稿和最小会话引用，统一ActionRegistry覆盖菜单/Toolbar/快捷键。Swift保留窗口、系统菜单、文件面板、书签/租约、剪贴板、安全输入、系统事件及本地平台存储；这些平台适配本身不是待迁密码库业务。
 
@@ -20,7 +20,7 @@
 | 私有恢复副本 | prepareRecoveryCopy / saveRecoveryCopy | 密码、认证、复制及结果状态进入Rust typed；不得由Swift继续组织业务。 |
 | 恢复记录与放弃修改 | lockedRecovery / recoveryDrafts / openRecovery / prepareDiscard / discard 中的状态查询和归档编排 | 原文件/记录见证、确认票据与撤销由Rust，平台保留书签和记录文件定位。 |
 | 附件导入边界 | stageAttachment的旧C暂存传输（编辑授权/重新授权已由A-05at迁typed Rust） | 保留系统授权/文件选择/借权读取；继续核对Rust权威状态、typed入口与锁定在途撤销，不能为消除通道而把业务搬到Dart。 |
-| 打开后的恢复状态投影 | openLocation等平台定位之后的旧C恢复检查/业务状态投影 | 源/会话仍同一HostRegistry，以有类型结果提供业务状态，不重写已迁普通解锁。 |
+| 其余恢复状态与副本 | detached openRecovery及记录列表/放弃流程中的旧C状态与认证/复制编排 | 普通原文件openLocation/lockedRecovery检查已由A-05au删除并接typed；继续收敛其余恢复流程，不重写已迁普通解锁。 |
 
 所有剩余迁移都必须保留原安全事务、原revision、source/session/epoch门禁及真实平台租约；没有异常回退到旧业务入口。C ABI变化同步维护header、Swift harness、错误映射及生命周期。B-07已在有限范围验收，完整A-05与B/F/G其余关卡仍开放。
 
@@ -78,3 +78,5 @@
 - 2026-11-01 A-05as：readonly附件导出接typed export_entry_attachment，新增ABI15/OutputScopePort1，Swift仅输出选址/目录cap，旧产品导出业务函数删除。精确原revision/epoch、create-only/0600、afterpublish及outeruncertainty由Rust。Native130/Foundation66/strictClippy、新Swift6四只读provider、Flutter853/analyze、58实机与XC bytes/原cipher不变通过，见typed-attachment-export-contract.md。
 
 - 2026-11-01 A-05at：编辑授权/重新授权迁typed Rust，删除Swift旧authorizeEditing和生产reconcile/reauthorized编排；scope持有pending与精确confirm/abandon、共享owner及固定旧cookie。修复设置重试前未刷新权威资格造成stale registration，候选不重发。Native136/Foundation66/strictClippy、Flutter869/49/analyze、60真实撤权/取消/重授权/原候选保存/冷开、exact原cipher保护点及2完整独立保真通过；59真实失败如实保留。其余创建/另存/私有恢复副本/记录管理/丢弃/导入边界仍开放，见typed-editing-authorization-contract.md。
+
+- 2026-11-01 A-05au：原文件打开/锁定后恢复状态迁query_recovery_state与ABI16/RecoveryReadScopePort1；Swift旧检查/投影和生产inspect helper删除，失败不KDF、只读降级也先刷新原文件。Native141/Application115/Foundation66/strictClippy、Flutter887/analyze、61真实四状态/损坏阻断/恢复保存/清理/冷开与2完整独立比较通过。未迁放弃票据、恢复列表、detached副本等仍开放，见typed-recovery-state-contract.md。

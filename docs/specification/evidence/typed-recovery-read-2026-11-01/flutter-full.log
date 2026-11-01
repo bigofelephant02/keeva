@@ -1,0 +1,923 @@
+Legacy environment variables detected:
+  FVM_HOME → Consider using FVM_CACHE_PATH
+
+Resolving dependencies...
+Downloading packages...
+  material_color_utilities 0.13.0 (0.13.1 available)
+  test_api 0.7.12 (0.7.15 available)
+  vector_math 2.4.3 (2.4.4 available)
+  web 1.1.1 (1.1.2 available)
+Got dependencies!
+4 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+00:00 +0: loading /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/website_test.dart
+00:00 +0: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/draft_save_test.dart: revocation during validation prevents acceptance and save
+00:00 +1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_ui_test.dart: native menu undo and redo each execute then persist once
+00:00 +2: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_ui_test.dart: native menu undo and redo each execute then persist once
+00:00 +3: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_ui_test.dart: native menu undo and redo each execute then persist once
+00:00 +4: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_ui_test.dart: native menu undo and redo each execute then persist once
+00:00 +5: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_ui_test.dart: native menu undo and redo each execute then persist once
+00:00 +6: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_ui_test.dart: native menu undo and redo each execute then persist once
+00:00 +7: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_ui_test.dart: native menu undo and redo each execute then persist once
+00:00 +8: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_ui_test.dart: native menu undo and redo each execute then persist once
+00:00 +9: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_ui_test.dart: native menu undo and redo each execute then persist once
+00:00 +10: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_ui_test.dart: native menu undo and redo each execute then persist once
+00:00 +11: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_ui_test.dart: native menu undo and redo each execute then persist once
+00:00 +12: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_ui_test.dart: native menu undo and redo each execute then persist once
+00:00 +13: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_ui_test.dart: native menu undo and redo each execute then persist once
+00:00 +14: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_ui_test.dart: native menu undo and redo each execute then persist once
+00:00 +15: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_ui_test.dart: native menu undo and redo each execute then persist once
+00:01 +16: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_ui_test.dart: native menu undo and redo each execute then persist once
+00:01 +17: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_ui_test.dart: native menu undo and redo each execute then persist once
+00:01 +18: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_ui_test.dart: native menu undo and redo each execute then persist once
+00:01 +19: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:01 +20: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:02 +21: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:02 +22: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:02 +23: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:02 +24: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:02 +25: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:02 +26: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:02 +27: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:02 +28: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:02 +29: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:02 +30: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:02 +31: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:02 +32: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:02 +33: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:02 +34: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:02 +35: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:02 +36: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:02 +37: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:03 +38: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:03 +39: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: restore confirmation saves once before closing and clears revealed history immediately
+00:03 +40: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/website_test.dart: website action refuses a revision not observed in the inspector
+00:03 +41: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/website_test.dart: website action refuses a revision not observed in the inspector
+00:03 +42: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/website_test.dart: website action refuses a revision not observed in the inspector
+00:03 +43: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/website_test.dart: website action refuses a revision not observed in the inspector
+00:03 +44: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: save failure freezes the selected version and retries only save without adding history
+00:04 +45: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: save failure freezes the selected version and retries only save without adding history
+00:04 +46: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: navigation restoration is an explicit saved preference
+00:04 +47: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: navigation restoration is an explicit saved preference
+00:04 +48: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: navigation restoration is an explicit saved preference
+00:04 +49: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: navigation restoration is an explicit saved preference
+00:05 +50: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: navigation restoration is an explicit saved preference
+00:05 +51: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: navigation restoration is an explicit saved preference
+00:05 +52: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: navigation restoration is an explicit saved preference
+00:05 +53: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/website_test.dart: late website failure after lock cannot reopen detail or error
+00:05 +54: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: failed restore preserves the version, sanitizes diagnostics and permits a new mutation attempt
+00:05 +55: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: failed restore preserves the version, sanitizes diagnostics and permits a new mutation attempt
+00:05 +56: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: failed restore preserves the version, sanitizes diagnostics and permits a new mutation attempt
+00:06 +57: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: preferences save appearance and bounded security choices without secret data
+00:06 +58: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: preferences save appearance and bounded security choices without secret data
+00:06 +59: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: preferences save appearance and bounded security choices without secret data
+00:06 +60: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: preferences save appearance and bounded security choices without secret data
+00:06 +61: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: preferences save appearance and bounded security choices without secret data
+00:06 +62: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: preferences save appearance and bounded security choices without secret data
+00:06 +63: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_ui_test.dart: plain search text undo never falls through to persisted history
+00:06 +64: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: a late historical secret cannot repopulate the dialog after restore starts
+00:07 +65: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: a late historical secret cannot repopulate the dialog after restore starts
+00:07 +66: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: a late historical secret cannot repopulate the dialog after restore starts
+00:07 +67: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_ui_test.dart: unavailable text undo is consumed without invoking a vault inverse
+00:07 +68: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/structural_undo_ui_test.dart: unavailable text undo is consumed without invoking a vault inverse
+00:07 +69: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: settings failure keeps choices and permits retry
+00:07 +70: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: settings failure keeps choices and permits retry
+00:07 +71: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: settings failure keeps choices and permits retry
+00:07 +72: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: settings failure keeps choices and permits retry
+00:07 +73: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: settings failure keeps choices and permits retry
+00:07 +74: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: settings failure keeps choices and permits retry
+00:07 +75: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: settings failure keeps choices and permits retry
+00:07 +76: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: lock during restore rejects a late accepted mutation and prevents save
+00:07 +77: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: lock during restore rejects a late accepted mutation and prevents save
+00:07 +78: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/secure_input_test.dart: visibility remains a separate actionable control while the editor has focus (variant: TargetPlatform.macOS)
+00:07 +79: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/secure_input_test.dart: visibility remains a separate actionable control while the editor has focus (variant: TargetPlatform.macOS)
+00:07 +80: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/secure_input_test.dart: visibility remains a separate actionable control while the editor has focus (variant: TargetPlatform.macOS)
+00:07 +81: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: switching source during save cannot publish restoration into the replacement vault
+00:07 +82: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: switching source during save cannot publish restoration into the replacement vault
+00:07 +83: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: switching source during save cannot publish restoration into the replacement vault
+00:07 +84: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: switching source during save cannot publish restoration into the replacement vault
+00:08 +85: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: switching source during save cannot publish restoration into the replacement vault
+00:08 +86: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: native settings and help commands open useful views
+00:08 +87: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: disposal clears revealed historical contents before a pending restore completes
+00:08 +88: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: disposal clears revealed historical contents before a pending restore completes
+00:08 +89: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: backup verification returns only name and entry count
+00:09 +90: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_restore_save_test.dart: save conflict retains one accepted restoration and enters explicit conflict handling
+00:09 +91: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/recent_vault_picker_test.dart: recent chooser scrolls long names at doubled text in compact window
+00:09 +92: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/remove_field_test.dart: custom removal stays in the draft until explicitly saved
+00:10 +93: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/remove_field_test.dart: custom removal stays in the draft until explicitly saved
+00:10 +94: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/remove_field_test.dart: custom removal stays in the draft until explicitly saved
+00:10 +95: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/remove_field_test.dart: custom removal stays in the draft until explicitly saved
+00:10 +96: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/remove_field_test.dart: custom removal stays in the draft until explicitly saved
+00:10 +97: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/remove_field_test.dart: custom removal stays in the draft until explicitly saved
+00:11 +98: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/remove_field_test.dart: custom removal stays in the draft until explicitly saved
+00:11 +99: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/remove_field_test.dart: custom removal stays in the draft until explicitly saved
+00:11 +100: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/remove_field_test.dart: custom removal stays in the draft until explicitly saved
+00:11 +101: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/remove_field_test.dart: custom removal stays in the draft until explicitly saved
+00:11 +102: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/remove_field_test.dart: custom removal stays in the draft until explicitly saved
+00:11 +103: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/remove_field_test.dart: custom removal stays in the draft until explicitly saved
+00:11 +104: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/remove_field_test.dart: custom removal stays in the draft until explicitly saved
+00:11 +105: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/remove_field_test.dart: custom removal stays in the draft until explicitly saved
+00:11 +106: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/remove_field_test.dart: custom removal stays in the draft until explicitly saved
+00:11 +107: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: a saved master password stays successful if the inspector refresh fails
+00:11 +108: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: a saved master password stays successful if the inspector refresh fails
+00:12 +109: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: a saved master password stays successful if the inspector refresh fails
+00:12 +110: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: a saved master password stays successful if the inspector refresh fails
+00:12 +111: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: a saved master password stays successful if the inspector refresh fails
+00:12 +112: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: a saved master password stays successful if the inspector refresh fails
+00:12 +113: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: a saved master password stays successful if the inspector refresh fails
+00:12 +114: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: a saved master password stays successful if the inspector refresh fails
+00:12 +115: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: a saved master password stays successful if the inspector refresh fails
+00:12 +116: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: a saved master password stays successful if the inspector refresh fails
+00:12 +117: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: a saved master password stays successful if the inspector refresh fails
+00:12 +118: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: a saved master password stays successful if the inspector refresh fails
+00:12 +119: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: a saved master password stays successful if the inspector refresh fails
+00:12 +120: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: a saved master password stays successful if the inspector refresh fails
+00:12 +121: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: a saved master password stays successful if the inspector refresh fails
+00:12 +122: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: a saved master password stays successful if the inspector refresh fails
+00:12 +123: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: a saved master password stays successful if the inspector refresh fails
+00:12 +124: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: a saved master password stays successful if the inspector refresh fails
+00:12 +125: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: a saved master password stays successful if the inspector refresh fails
+00:12 +126: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: a saved master password stays successful if the inspector refresh fails
+00:12 +127: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: a saved master password stays successful if the inspector refresh fails
+00:12 +128: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: a saved master password stays successful if the inspector refresh fails
+00:13 +129: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: a saved master password stays successful if the inspector refresh fails
+00:13 +130: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: a saved master password stays successful if the inspector refresh fails
+00:13 +131: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/remove_field_test.dart: failed removal save retains draft and retries without another edit
+00:13 +132: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: backup restore authorization cancellation does not dispatch typed restore
+00:13 +133: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: accepted credentials clear both inputs before a pending safe save and reject duplicate submit
+00:14 +134: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: accepted credentials clear both inputs before a pending safe save and reject duplicate submit
+00:14 +135: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: accepted credentials clear both inputs before a pending safe save and reject duplicate submit
+00:14 +136: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: accepted credentials clear both inputs before a pending safe save and reject duplicate submit
+00:15 +137: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: accepted credentials clear both inputs before a pending safe save and reject duplicate submit
+00:15 +138: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: accepted credentials clear both inputs before a pending safe save and reject duplicate submit
+00:15 +139: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: accepted credentials clear both inputs before a pending safe save and reject duplicate submit
+00:15 +140: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: lock during restore authorization prevents typed dispatch and reload
+00:15 +141: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: save failure freezes credentials and retry saves without another rekey
+00:15 +142: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: save failure freezes credentials and retry saves without another rekey
+00:15 +143: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: save failure freezes credentials and retry saves without another rekey
+00:15 +144: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: save failure freezes credentials and retry saves without another rekey
+00:15 +145: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: save failure freezes credentials and retry saves without another rekey
+00:15 +146: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: save failure freezes credentials and retry saves without another rekey
+00:15 +147: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: save failure freezes credentials and retry saves without another rekey
+00:15 +148: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: save failure freezes credentials and retry saves without another rekey
+00:15 +149: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/backup_restore_test.dart: typed authenticationFailed maps without retry
+00:15 +150: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: unconfirmed save keeps the accepted state and retries only persistence
+00:15 +151: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: unconfirmed save keeps the accepted state and retries only persistence
+00:15 +152: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: unconfirmed save keeps the accepted state and retries only persistence
+00:15 +153: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: unconfirmed save keeps the accepted state and retries only persistence
+00:15 +154: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: unconfirmed save keeps the accepted state and retries only persistence
+00:15 +155: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: unconfirmed save keeps the accepted state and retries only persistence
+00:15 +156: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: unconfirmed save keeps the accepted state and retries only persistence
+00:15 +157: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: unconfirmed save keeps the accepted state and retries only persistence
+00:15 +158: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: unconfirmed save keeps the accepted state and retries only persistence
+00:16 +159: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: unconfirmed save keeps the accepted state and retries only persistence
+00:16 +160: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: unconfirmed save keeps the accepted state and retries only persistence
+00:16 +161: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: unconfirmed save keeps the accepted state and retries only persistence
+00:16 +162: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: unconfirmed save keeps the accepted state and retries only persistence
+00:16 +163: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: unconfirmed save keeps the accepted state and retries only persistence
+00:16 +164: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: unconfirmed save keeps the accepted state and retries only persistence
+00:16 +165: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: unconfirmed save keeps the accepted state and retries only persistence
+00:16 +166: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: unconfirmed save keeps the accepted state and retries only persistence
+00:16 +167: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: unconfirmed save keeps the accepted state and retries only persistence
+00:16 +168: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: unconfirmed save keeps the accepted state and retries only persistence
+00:16 +169: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: unconfirmed save keeps the accepted state and retries only persistence
+00:16 +170: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: unconfirmed save keeps the accepted state and retries only persistence
+00:16 +171: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: unconfirmed save keeps the accepted state and retries only persistence
+00:16 +172: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: unconfirmed save keeps the accepted state and retries only persistence
+00:16 +173: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: unconfirmed save keeps the accepted state and retries only persistence
+00:16 +174: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: unconfirmed save keeps the accepted state and retries only persistence
+00:16 +175: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: preaccept conflict cancel keeps form and never saves old source
+00:17 +176: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: preaccept conflict cancel keeps form and never saves old source
+00:17 +177: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: preaccept conflict cancel keeps form and never saves old source
+00:17 +178: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: preaccept conflict cancel keeps form and never saves old source
+00:17 +179: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: preaccept conflict cancel keeps form and never saves old source
+00:18 +180: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: preaccept conflict cancel keeps form and never saves old source
+00:18 +181: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/recovery_inspection_ui_test.dart: failed recovery inspection blocks unlock and preserves password for retry
+00:18 +182: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/recovery_inspection_ui_test.dart: failed recovery inspection blocks unlock and preserves password for retry
+00:19 +183: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/recovery_inspection_ui_test.dart: failed recovery inspection blocks unlock and preserves password for retry
+00:19 +184: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: unsupported_credentials mutation failure preserves input and sanitizes private diagnostics
+00:19 +185: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: unsupported_credentials mutation failure preserves input and sanitizes private diagnostics
+00:19 +186: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: unsupported_credentials mutation failure preserves input and sanitizes private diagnostics
+00:19 +187: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: reload first requires explicit discard of unaccepted form input
+00:19 +188: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: reload first requires explicit discard of unaccepted form input
+00:19 +189: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: reload first requires explicit discard of unaccepted form input
+00:19 +190: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: reload first requires explicit discard of unaccepted form input
+00:19 +191: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: reload first requires explicit discard of unaccepted form input
+00:19 +192: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: reload first requires explicit discard of unaccepted form input
+00:19 +193: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: reload first requires explicit discard of unaccepted form input
+00:19 +194: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: reload first requires explicit discard of unaccepted form input
+00:19 +195: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: reload first requires explicit discard of unaccepted form input
+00:19 +196: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: reload first requires explicit discard of unaccepted form input
+00:19 +197: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: reload first requires explicit discard of unaccepted form input
+00:19 +198: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: reload first requires explicit discard of unaccepted form input
+00:19 +199: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: reload first requires explicit discard of unaccepted form input
+00:19 +200: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: reload first requires explicit discard of unaccepted form input
+00:19 +201: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: reload first requires explicit discard of unaccepted form input
+00:19 +202: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: reload first requires explicit discard of unaccepted form input
+00:19 +203: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: reload first requires explicit discard of unaccepted form input
+00:19 +204: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: reload first requires explicit discard of unaccepted form input
+00:19 +205: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: reload first requires explicit discard of unaccepted form input
+00:19 +206: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: reload first requires explicit discard of unaccepted form input
+00:19 +207: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: reload first requires explicit discard of unaccepted form input
+00:20 +208: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: reload first requires explicit discard of unaccepted form input
+00:20 +209: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: reload first requires explicit discard of unaccepted form input
+00:20 +210: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/backup_location_settings_test.dart: pending selection rejects pushed location overwrite until acknowledged
+00:20 +211: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: save errors are sanitized and closing retains the recoverable accepted state
+00:20 +212: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: save errors are sanitized and closing retains the recoverable accepted state
+00:20 +213: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: save errors are sanitized and closing retains the recoverable accepted state
+00:20 +214: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: preaccept reload archives exact prior saved receipt before reload
+00:20 +215: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: preaccept reload archives exact prior saved receipt before reload
+00:21 +216: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: preaccept reload archives exact prior saved receipt before reload
+00:21 +217: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: preaccept reload archives exact prior saved receipt before reload
+00:21 +218: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: preaccept reload archives exact prior saved receipt before reload
+00:21 +219: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/totp_ui_test.dart: copy rereads the current typed code rather than copying the displayed older period
+00:21 +220: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/totp_ui_test.dart: copy rereads the current typed code rather than copying the displayed older period
+00:21 +221: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/totp_ui_test.dart: copy rereads the current typed code rather than copying the displayed older period
+00:21 +222: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/totp_ui_test.dart: copy rereads the current typed code rather than copying the displayed older period
+00:21 +223: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/totp_ui_test.dart: copy rereads the current typed code rather than copying the displayed older period
+00:21 +224: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/totp_ui_test.dart: copy rereads the current typed code rather than copying the displayed older period
+00:21 +225: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/totp_ui_test.dart: copy rereads the current typed code rather than copying the displayed older period
+00:22 +226: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/totp_ui_test.dart: copy rereads the current typed code rather than copying the displayed older period
+00:22 +227: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/totp_ui_test.dart: copy rereads the current typed code rather than copying the displayed older period
+00:22 +228: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/totp_ui_test.dart: copy rereads the current typed code rather than copying the displayed older period
+00:22 +229: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/totp_ui_test.dart: copy rereads the current typed code rather than copying the displayed older period
+00:22 +230: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: copy restores only form intent after exact selection unlock and reconfirms history
+00:23 +231: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: copy restores only form intent after exact selection unlock and reconfirms history
+00:23 +232: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: copy restores only form intent after exact selection unlock and reconfirms history
+00:23 +233: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/backup_secure_input_test.dart: backup password uses a named native secure input: submit (variant: TargetPlatform.macOS)
+00:23 +234: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/backup_secure_input_test.dart: backup password uses a named native secure input: submit (variant: TargetPlatform.macOS)
+00:24 +235: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/backup_secure_input_test.dart: backup password uses a named native secure input: submit (variant: TargetPlatform.macOS)
+00:24 +236: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: manual lock clears pending copied form intent
+00:24 +237: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: manual lock clears pending copied form intent
+00:24 +238: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: master password form stays scrollable with errors and save at 700x600 and double-size text
+00:24 +239: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: master password form stays scrollable with errors and save at 700x600 and double-size text
+00:24 +240: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: master password form stays scrollable with errors and save at 700x600 and double-size text
+00:24 +241: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: preaccept reload refuses dirty changes without discarding another candidate
+00:25 +242: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: preaccept reload refuses dirty changes without discarding another candidate
+00:25 +243: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: master password reset sends only necessary session, revision and required password fields
+00:25 +244: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/totp_ui_test.dart: locking during a fresh-code read prevents clipboard writes and late feedback
+00:25 +245: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/totp_ui_test.dart: locking during a fresh-code read prevents clipboard writes and late feedback
+00:25 +246: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/totp_ui_test.dart: locking during a fresh-code read prevents clipboard writes and late feedback
+00:25 +247: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/totp_ui_test.dart: locking during a fresh-code read prevents clipboard writes and late feedback
+00:25 +248: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: preaccept reload refuses revision changes without discarding another candidate
+00:25 +249: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: reset exposes no alternate mode and never selects or clears a creation keyfile
+00:25 +250: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: reset exposes no alternate mode and never selects or clears a creation keyfile
+00:26 +251: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: cancelled open panel preserves the copied selection settings intent
+00:26 +252: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: cancelled open panel preserves the copied selection settings intent
+00:26 +253: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/settings_window_test.dart: separate backup command capabilities never fall back to combined legacy flag
+00:26 +254: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/settings_window_test.dart: separate backup command capabilities never fall back to combined legacy flag
+00:27 +255: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/settings_window_test.dart: separate backup command capabilities never fall back to combined legacy flag
+00:27 +256: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: unknown stage reply wipes inputs and blocks all duplicate password submissions
+00:27 +257: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/credential_save_test.dart: unknown stage reply wipes inputs and blocks all duplicate password submissions
+00:27 +258: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: lock closes nested conflict and leaves no settings route behind
+00:27 +259: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_conflict_test.dart: lock closes nested conflict and leaves no settings route behind
+00:27 +260: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=false
+00:27 +261: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=false
+00:27 +262: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=false
+00:28 +263: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=false
+00:28 +264: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=false
+00:28 +265: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=false
+00:28 +266: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=false
+00:28 +267: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=false
+00:28 +268: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=false
+00:28 +269: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=false
+00:28 +270: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=false
+00:28 +271: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=false
+00:28 +272: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=false
+00:28 +273: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=false
+00:28 +274: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=false
+00:28 +275: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=false
+00:28 +276: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=false
+00:28 +277: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=false
+00:29 +278: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=false
+00:29 +279: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=false
+00:29 +280: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=false
+00:29 +281: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=false
+00:29 +282: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=false
+00:29 +283: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=false
+00:29 +284: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=false
+00:29 +285: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=false
+00:29 +286: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=false
+00:29 +287: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=false
+00:29 +288: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=false
+00:29 +289: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=false
+00:29 +290: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=false
+00:29 +291: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=false
+00:29 +292: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=false
+00:29 +293: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=false
+00:29 +294: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=false
+00:29 +295: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/generator_layout_test.dart: generator remains usable with doubled text at compact width
+00:29 +296: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/generator_layout_test.dart: generator remains usable with doubled text at compact width
+00:29 +297: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/generator_layout_test.dart: generator remains usable with doubled text at compact width
+00:29 +298: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/generator_layout_test.dart: generator remains usable with doubled text at compact width
+00:30 +299: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=true
+00:30 +300: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=true
+00:30 +301: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=true
+00:30 +302: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=true
+00:30 +303: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=true
+00:30 +304: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=true
+00:30 +305: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=true
+00:30 +306: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=true
+00:30 +307: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=true
+00:30 +308: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=true
+00:30 +309: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=true
+00:30 +310: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=true
+00:30 +311: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=true
+00:30 +312: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=true
+00:30 +313: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=true
+00:30 +314: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=true
+00:30 +315: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=true
+00:30 +316: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=true
+00:30 +317: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=true
+00:30 +318: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=true
+00:30 +319: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=true
+00:30 +320: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=true
+00:30 +321: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native window close resolves an unsaved workspace explicitly: discard=true
+00:30 +322: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +323: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +324: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +325: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +326: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +327: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +328: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +329: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +330: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +331: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +332: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +333: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +334: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +335: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +336: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +337: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +338: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +339: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +340: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +341: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +342: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +343: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +344: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +345: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +346: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +347: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +348: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +349: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +350: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +351: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +352: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +353: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +354: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +355: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +356: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +357: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +358: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +359: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +360: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +361: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +362: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +363: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +364: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +365: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +366: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:31 +367: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:32 +368: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:32 +369: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:32 +370: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:32 +371: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:32 +372: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: Mac password actions have independent semantics nodes and executable actions at width 1120.0 (variant: TargetPlatform.macOS)
+00:32 +373: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: pending model changes block another recycle operation before confirmation
+00:32 +374: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: pending model changes block another recycle operation before confirmation
+00:33 +375: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: pending model changes block another recycle operation before confirmation
+00:33 +376: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: pending model changes block another recycle operation before confirmation
+00:33 +377: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: pending model changes block another recycle operation before confirmation
+00:33 +378: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: pending model changes block another recycle operation before confirmation
+00:33 +379: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: pending model changes block another recycle operation before confirmation
+00:33 +380: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: pending model changes block another recycle operation before confirmation
+00:33 +381: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: pending model changes block another recycle operation before confirmation
+00:34 +382: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: pending model changes block another recycle operation before confirmation
+00:34 +383: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/protected_clipboard_test.dart: field editors disable correction, smart punctuation, spelling and input learning hints
+00:34 +384: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/protected_clipboard_test.dart: field editors disable correction, smart punctuation, spelling and input learning hints
+00:34 +385: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_workspace_semantics_test.dart: staged editing disables action semantics and lock revokes retired nodes (variant: TargetPlatform.macOS)
+00:34 +386: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: disabled recycle group deletion names the subtree and safely saves once
+00:34 +387: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: disabled recycle group deletion names the subtree and safely saves once
+00:35 +388: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: disabled recycle group deletion names the subtree and safely saves once
+00:35 +389: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/protected_clipboard_test.dart: Native select all copy and cut invoke the focused Flutter editor with the current context
+00:35 +390: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/password_generation_lifecycle_test.dart: a generation finishing after a save phase cycle cannot populate the editing preview
+00:35 +391: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/password_generation_lifecycle_test.dart: a generation finishing after a save phase cycle cannot populate the editing preview
+00:35 +392: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/password_generation_lifecycle_test.dart: a generation finishing after a save phase cycle cannot populate the editing preview
+00:36 +393: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/password_generation_lifecycle_test.dart: a generation finishing after a save phase cycle cannot populate the editing preview
+00:36 +394: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/password_generation_lifecycle_test.dart: a generation finishing after a save phase cycle cannot populate the editing preview
+00:36 +395: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/password_generation_lifecycle_test.dart: a generation finishing after a save phase cycle cannot populate the editing preview
+00:36 +396: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/password_generation_lifecycle_test.dart: a generation finishing after a save phase cycle cannot populate the editing preview
+00:36 +397: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/password_generation_lifecycle_test.dart: a generation finishing after a save phase cycle cannot populate the editing preview
+00:36 +398: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/password_generation_lifecycle_test.dart: a generation finishing after a save phase cycle cannot populate the editing preview
+00:36 +399: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/password_generation_lifecycle_test.dart: a generation finishing after a save phase cycle cannot populate the editing preview
+00:36 +400: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/password_generation_lifecycle_test.dart: a generation finishing after a save phase cycle cannot populate the editing preview
+00:36 +401: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/password_generation_lifecycle_test.dart: a generation finishing after a save phase cycle cannot populate the editing preview
+00:36 +402: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/password_generation_lifecycle_test.dart: a generation finishing after a save phase cycle cannot populate the editing preview
+00:36 +403: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/password_generation_lifecycle_test.dart: a generation finishing after a save phase cycle cannot populate the editing preview
+00:36 +404: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/password_generation_lifecycle_test.dart: a generation finishing after a save phase cycle cannot populate the editing preview
+00:36 +405: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/password_generation_lifecycle_test.dart: a generation finishing after a save phase cycle cannot populate the editing preview
+00:36 +406: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/password_generation_lifecycle_test.dart: a generation finishing after a save phase cycle cannot populate the editing preview
+00:36 +407: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/password_generation_lifecycle_test.dart: a generation finishing after a save phase cycle cannot populate the editing preview
+00:36 +408: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/password_generation_lifecycle_test.dart: a generation finishing after a save phase cycle cannot populate the editing preview
+00:36 +409: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/password_generation_lifecycle_test.dart: a generation finishing after a save phase cycle cannot populate the editing preview
+00:37 +410: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/password_generation_lifecycle_test.dart: a generation finishing after a save phase cycle cannot populate the editing preview
+00:37 +411: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/password_generation_lifecycle_test.dart: a generation finishing after a save phase cycle cannot populate the editing preview
+00:37 +412: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/password_generation_lifecycle_test.dart: a generation finishing after a save phase cycle cannot populate the editing preview
+00:38 +413: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/password_generation_lifecycle_test.dart: a generation finishing after a save phase cycle cannot populate the editing preview
+00:38 +414: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/password_generation_lifecycle_test.dart: a generation finishing after a save phase cycle cannot populate the editing preview
+00:38 +415: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/password_generation_lifecycle_test.dart: a generation finishing after a save phase cycle cannot populate the editing preview
+00:38 +416: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: batch copy confirms persistence before reporting completion
+00:39 +417: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: batch copy confirms persistence before reporting completion
+00:39 +418: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: unset recycle policy remains absent on unrelated save
+00:39 +419: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/password_generation_lifecycle_test.dart: a newer Rust revision cannot be previewed in the original workspace
+00:40 +420: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native save command commits the active entry workspace
+00:40 +421: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: failed batch save retries only save and preserves frozen selection
+00:40 +422: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: failed batch save retries only save and preserves frozen selection
+00:40 +423: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: failed batch save retries only save and preserves frozen selection
+00:40 +424: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: recycle policy query fails closed and never assumes permanent delete
+00:40 +425: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: recycle policy query fails closed and never assumes permanent delete
+00:40 +426: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: recycle policy query fails closed and never assumes permanent delete
+00:40 +427: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: recycle policy query fails closed and never assumes permanent delete
+00:40 +428: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: recycle policy query fails closed and never assumes permanent delete
+00:40 +429: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: recycle policy query fails closed and never assumes permanent delete
+00:40 +430: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: recycle policy query fails closed and never assumes permanent delete
+00:40 +431: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: recycle policy query fails closed and never assumes permanent delete
+00:40 +432: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: recycle policy query fails closed and never assumes permanent delete
+00:40 +433: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: recycle policy query fails closed and never assumes permanent delete
+00:40 +434: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: recycle policy query fails closed and never assumes permanent delete
+00:40 +435: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: recycle policy query fails closed and never assumes permanent delete
+00:40 +436: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: recycle policy query fails closed and never assumes permanent delete
+00:40 +437: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: recycle policy query fails closed and never assumes permanent delete
+00:40 +438: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: a verified saved copy remains usable when original recovery handoff fails
+00:40 +439: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: a verified saved copy remains usable when original recovery handoff fails
+00:40 +440: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: a verified saved copy remains usable when original recovery handoff fails
+00:40 +441: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: a verified saved copy remains usable when original recovery handoff fails
+00:40 +442: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: a verified saved copy remains usable when original recovery handoff fails
+00:40 +443: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: a verified saved copy remains usable when original recovery handoff fails
+00:40 +444: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: a verified saved copy remains usable when original recovery handoff fails
+00:40 +445: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: a verified saved copy remains usable when original recovery handoff fails
+00:41 +446: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: a verified saved copy remains usable when original recovery handoff fails
+00:41 +447: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: a verified saved copy remains usable when original recovery handoff fails
+00:41 +448: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: a verified saved copy remains usable when original recovery handoff fails
+00:41 +449: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: a verified saved copy remains usable when original recovery handoff fails
+00:41 +450: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: a verified saved copy remains usable when original recovery handoff fails
+00:41 +451: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: a verified saved copy remains usable when original recovery handoff fails
+00:41 +452: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: a verified saved copy remains usable when original recovery handoff fails
+00:41 +453: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: a verified saved copy remains usable when original recovery handoff fails
+00:41 +454: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: a verified saved copy remains usable when original recovery handoff fails
+00:41 +455: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: a verified saved copy remains usable when original recovery handoff fails
+00:41 +456: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: a verified saved copy remains usable when original recovery handoff fails
+00:41 +457: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: a verified saved copy remains usable when original recovery handoff fails
+00:41 +458: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: keeping failed batch does not claim saved or repeat copy
+00:41 +459: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: history change requires explicit confirmation and sends exact bytes
+00:42 +460: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: history change requires explicit confirmation and sends exact bytes
+00:42 +461: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: preexisting candidate is not silently saved by batch copy
+00:42 +462: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/recovery_test.dart: detached recovery authenticates and creates a locked copy without original authorization or unlock
+00:42 +463: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/recovery_test.dart: detached recovery authenticates and creates a locked copy without original authorization or unlock
+00:43 +464: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/recovery_test.dart: detached recovery authenticates and creates a locked copy without original authorization or unlock
+00:43 +465: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/recovery_test.dart: detached recovery authenticates and creates a locked copy without original authorization or unlock
+00:43 +466: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/recovery_test.dart: detached recovery authenticates and creates a locked copy without original authorization or unlock
+00:43 +467: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/recovery_test.dart: detached recovery authenticates and creates a locked copy without original authorization or unlock
+00:43 +468: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/recovery_test.dart: detached recovery authenticates and creates a locked copy without original authorization or unlock
+00:43 +469: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/recovery_test.dart: detached recovery authenticates and creates a locked copy without original authorization or unlock
+00:43 +470: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/recovery_test.dart: detached recovery authenticates and creates a locked copy without original authorization or unlock
+00:44 +471: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/recovery_test.dart: detached recovery authenticates and creates a locked copy without original authorization or unlock
+00:44 +472: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/recovery_test.dart: detached recovery authenticates and creates a locked copy without original authorization or unlock
+00:44 +473: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: attachment import save retry never reopens picker or adds history twice
+00:44 +474: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: attachment import save retry never reopens picker or adds history twice
+00:44 +475: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: settings retry refreshes revoked authorization and keeps candidate on cancel
+00:44 +476: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: settings retry refreshes revoked authorization and keeps candidate on cancel
+00:44 +477: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: settings retry refreshes revoked authorization and keeps candidate on cancel
+00:44 +478: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/recovery_test.dart: wrong recovery credentials leave the record selected and never choose a target
+00:44 +479: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: attachment picker cancellation never saves
+00:44 +480: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: lock refreshes a staged encrypted draft before re-unlock
+00:44 +481: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: lock refreshes a staged encrypted draft before re-unlock
+00:44 +482: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: missing and non-MiB metadata are preserved in a name-only save
+00:45 +483: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: removal save retry does not remove again or create duplicate history
+00:45 +484: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: removal save retry does not remove again or create duplicate history
+00:45 +485: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: removal save retry does not remove again or create duplicate history
+00:45 +486: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: removal save retry does not remove again or create duplicate history
+00:45 +487: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: removal save retry does not remove again or create duplicate history
+00:45 +488: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: changing history again clears its confirmation
+00:45 +489: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: inspector shows the selected entry group path without an action
+00:45 +490: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: lock while failed batch retry is visible closes the retry UI
+00:46 +491: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: lock while failed batch retry is visible closes the retry UI
+00:46 +492: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: lock while failed batch retry is visible closes the retry UI
+00:46 +493: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: lock while failed batch retry is visible closes the retry UI
+00:46 +494: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: lock while failed batch retry is visible closes the retry UI
+00:46 +495: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: lock while failed batch retry is visible closes the retry UI
+00:46 +496: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: lock while failed batch retry is visible closes the retry UI
+00:46 +497: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: lock while failed batch retry is visible closes the retry UI
+00:46 +498: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: lock while failed batch retry is visible closes the retry UI
+00:46 +499: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: cancel keeps draft until the user explicitly discards it
+00:46 +500: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: cancel keeps draft until the user explicitly discards it
+00:46 +501: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: cancel keeps draft until the user explicitly discards it
+00:46 +502: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: lock closes both attachment page and nested save retry
+00:46 +503: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: lock closes both attachment page and nested save retry
+00:46 +504: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: lock closes both attachment page and nested save retry
+00:46 +505: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: lock closes both attachment page and nested save retry
+00:46 +506: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: lock closes both attachment page and nested save retry
+00:46 +507: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: lock closes both attachment page and nested save retry
+00:46 +508: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: lock closes both attachment page and nested save retry
+00:46 +509: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: lock closes both attachment page and nested save retry
+00:46 +510: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: lock closes both attachment page and nested save retry
+00:46 +511: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: lock closes both attachment page and nested save retry
+00:46 +512: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: lock closes both attachment page and nested save retry
+00:46 +513: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: lock closes both attachment page and nested save retry
+00:46 +514: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: lock closes both attachment page and nested save retry
+00:46 +515: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: lock closes both attachment page and nested save retry
+00:46 +516: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/confirmed_mutation_save_test.dart: lock closes both attachment page and nested save retry
+00:46 +517: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: read-only and existing unsaved changes offer inspection only
+00:46 +518: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: canceling a save conflict preserves edits without overwriting or reloading
+00:47 +519: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: canceling a save conflict preserves edits without overwriting or reloading
+00:47 +520: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_settings_ui_test.dart: lock clears form controllers and rejects late disk completion
+00:47 +521: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: save conflict preserves edits through Save As without discarding the original
+00:47 +522: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/field_limit_test.dart: oversize edit retains all input and leaves the library unchanged
+00:47 +523: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/field_limit_test.dart: oversize edit retains all input and leaves the library unchanged
+00:48 +524: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/field_limit_test.dart: oversize edit retains all input and leaves the library unchanged
+00:48 +525: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/field_limit_test.dart: oversize edit retains all input and leaves the library unchanged
+00:48 +526: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/field_limit_test.dart: oversize edit retains all input and leaves the library unchanged
+00:48 +527: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/field_limit_test.dart: oversize edit retains all input and leaves the library unchanged
+00:49 +528: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/field_limit_test.dart: oversize edit retains all input and leaves the library unchanged
+00:49 +529: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/field_limit_test.dart: oversize edit retains all input and leaves the library unchanged
+00:49 +530: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/field_limit_test.dart: oversize edit retains all input and leaves the library unchanged
+00:49 +531: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/field_limit_test.dart: oversize edit retains all input and leaves the library unchanged
+00:50 +532: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_delete_save_test.dart: deleting requires explicit confirmation and cancel changes nothing
+00:50 +533: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_delete_save_test.dart: deleting requires explicit confirmation and cancel changes nothing
+00:50 +534: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_delete_save_test.dart: deleting requires explicit confirmation and cancel changes nothing
+00:50 +535: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_delete_save_test.dart: deleting requires explicit confirmation and cancel changes nothing
+00:50 +536: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_delete_save_test.dart: deleting requires explicit confirmation and cancel changes nothing
+00:51 +537: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_delete_save_test.dart: deleting requires explicit confirmation and cancel changes nothing
+00:51 +538: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_delete_save_test.dart: deleting requires explicit confirmation and cancel changes nothing
+00:51 +539: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_delete_save_test.dart: deleting requires explicit confirmation and cancel changes nothing
+00:51 +540: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_delete_save_test.dart: deleting requires explicit confirmation and cancel changes nothing
+00:51 +541: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: uncertain Save As explicitly checks the same request before switching
+00:52 +542: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_field_flow_test.dart: copy does not cancel the independent reveal auto-hide timer
+00:52 +543: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_delete_save_test.dart: selected original index is deleted and saved once without changing current entry
+00:52 +544: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_delete_save_test.dart: selected original index is deleted and saved once without changing current entry
+00:52 +545: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_delete_save_test.dart: selected original index is deleted and saved once without changing current entry
+00:52 +546: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_selection_shortcut_test.dart: selection changing during recycle settings read cancels intent and releases only its session UI lock
+00:52 +547: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_selection_shortcut_test.dart: selection changing during recycle settings read cancels intent and releases only its session UI lock
+00:53 +548: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_selection_shortcut_test.dart: selection changing during recycle settings read cancels intent and releases only its session UI lock
+00:53 +549: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_selection_shortcut_test.dart: selection changing during recycle settings read cancels intent and releases only its session UI lock
+00:53 +550: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_selection_shortcut_test.dart: selection changing during recycle settings read cancels intent and releases only its session UI lock
+00:53 +551: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_selection_shortcut_test.dart: selection changing during recycle settings read cancels intent and releases only its session UI lock
+00:53 +552: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_selection_shortcut_test.dart: selection changing during recycle settings read cancels intent and releases only its session UI lock
+00:53 +553: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_selection_shortcut_test.dart: selection changing during recycle settings read cancels intent and releases only its session UI lock
+00:53 +554: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_selection_shortcut_test.dart: selection changing during recycle settings read cancels intent and releases only its session UI lock
+00:53 +555: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_selection_shortcut_test.dart: selection changing during recycle settings read cancels intent and releases only its session UI lock
+00:53 +556: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_selection_shortcut_test.dart: selection changing during recycle settings read cancels intent and releases only its session UI lock
+00:54 +557: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_selection_shortcut_test.dart: selection changing during recycle settings read cancels intent and releases only its session UI lock
+00:54 +558: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_delete_save_test.dart: failed disk save freezes history and retries only save
+00:54 +559: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_delete_save_test.dart: failed disk save freezes history and retries only save
+00:54 +560: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_selection_shortcut_test.dart: entry shortcuts remain disabled until the selected inspector projection is ready
+00:55 +561: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: group movement excludes itself descendants and current parent
+00:55 +562: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: group movement excludes itself descendants and current parent
+00:55 +563: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/accessibility_test.dart: new vault names and credential fields stay identifiable and masked
+00:55 +564: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/accessibility_test.dart: new vault names and credential fields stay identifiable and masked
+00:55 +565: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/accessibility_test.dart: new vault names and credential fields stay identifiable and masked
+00:55 +566: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/accessibility_test.dart: new vault names and credential fields stay identifiable and masked
+00:56 +567: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/accessibility_test.dart: new vault names and credential fields stay identifiable and masked
+00:56 +568: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/accessibility_test.dart: new vault names and credential fields stay identifiable and masked
+00:56 +569: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/accessibility_test.dart: new vault names and credential fields stay identifiable and masked
+00:56 +570: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/accessibility_test.dart: new vault names and credential fields stay identifiable and masked
+00:56 +571: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/accessibility_test.dart: new vault names and credential fields stay identifiable and masked
+00:57 +572: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_selection_shortcut_test.dart: CmdBackspace confirms trash and persists one selected entry once
+00:57 +573: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_selection_shortcut_test.dart: CmdBackspace confirms trash and persists one selected entry once
+00:57 +574: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_selection_shortcut_test.dart: CmdBackspace confirms trash and persists one selected entry once
+00:57 +575: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/accessibility_test.dart: new entry inputs identify their purpose without reading fields
+00:57 +576: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/accessibility_test.dart: new entry inputs identify their purpose without reading fields
+00:57 +577: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/accessibility_test.dart: new entry inputs identify their purpose without reading fields
+00:58 +578: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_selection_shortcut_test.dart: batch selection suppresses Return and recycles only the captured batch
+00:58 +579: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_selection_shortcut_test.dart: batch selection suppresses Return and recycles only the captured batch
+00:58 +580: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: new-entry generator fills a concealed password without applying or saving
+00:58 +581: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/accessibility_test.dart: icon actions have task names and protected field names without fetching values
+00:58 +582: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_delete_save_test.dart: read only history does not offer deletion
+00:58 +583: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_selection_shortcut_test.dart: disabled recycle bin never upgrades single keyboard intent to permanent delete
+00:58 +584: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: existing password generation only applies when edit is confirmed
+00:59 +585: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: existing password generation only applies when edit is confirmed
+00:59 +586: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: existing password generation only applies when edit is confirmed
+00:59 +587: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: existing password generation only applies when edit is confirmed
+00:59 +588: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_selection_shortcut_test.dart: disabling recycling while confirmation is open blocks the trash-only commit
+01:00 +589: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/accessibility_test.dart: field action name follows reveal and hide without retaining a hidden value
+01:00 +590: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: phrase mode defaults to six words and only updates the draft after use
+01:00 +591: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: phrase mode defaults to six words and only updates the draft after use
+01:00 +592: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: phrase mode defaults to six words and only updates the draft after use
+01:00 +593: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: phrase mode defaults to six words and only updates the draft after use
+01:00 +594: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: phrase mode defaults to six words and only updates the draft after use
+01:00 +595: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/accessibility_test.dart: attachment controls expose export delete and paging actions by name
+01:00 +596: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_selection_shortcut_test.dart: readonly or recycled selection cannot activate edit or keyboard deletion: false
+01:00 +597: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: generator policy controls forbid empty classes and pass requested settings
+01:01 +598: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: generator policy controls forbid empty classes and pass requested settings
+01:01 +599: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: generator policy controls forbid empty classes and pass requested settings
+01:01 +600: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: generator policy controls forbid empty classes and pass requested settings
+01:01 +601: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: generator policy controls forbid empty classes and pass requested settings
+01:01 +602: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: generator policy controls forbid empty classes and pass requested settings
+01:01 +603: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: generator policy controls forbid empty classes and pass requested settings
+01:01 +604: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: accepted structural undo retires a committed workspace receipt before later saves
+01:01 +605: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: accepted structural undo retires a committed workspace receipt before later saves
+01:01 +605: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: low entropy hint recommends changing the generation policy
+
+Warning: A call to tap() with finder "Found 1 widget with key [<'cancel-generated-password'>]: [
+  TextButton-[<'cancel-generated-password'>](dependencies: [IconTheme, InheritedCupertinoTheme, MediaQuery, _InheritedTheme, _LocalizationsScope-[GlobalKey#4e39a]], state: _ButtonStyleState#afab2),
+]" derived an Offset (Offset(556.0, 724.0)) that would not hit test on the specified widget.
+Maybe the widget is actually off-screen, or another widget is obscuring it, or the widget cannot receive pointer events.
+The finder corresponds to this RenderBox: RenderSemanticsAnnotations#d8bb9 relayoutBoundary=up19
+The hit test result at that offset is: HitTestResult(RenderPointerListener#bf352@Offset(556.0, 724.0), RenderSemanticsGestureHandler#a8a5e@Offset(556.0, 724.0), RenderPointerListener#73971@Offset(356.0, 587.0), RenderSemanticsGestureHandler#99820@Offset(356.0, 587.0), RenderPointerListener#96033@Offset(356.0, 587.0), _RenderScrollSemantics#c2bed@Offset(356.0, 587.0), RenderClipRect#8536d@Offset(356.0, 587.0), RenderFlex#feb90@Offset(356.0, 668.0), RenderConstrainedBox#b50ee@Offset(356.0, 668.0), RenderPositionedBox#9a489@Offset(556.0, 668.0), _RenderLayoutBuilder#05972@Offset(556.0, 668.0), _RenderLayoutBuilder#75458@Offset(556.0, 668.0), RenderFlex#46cf2@Offset(556.0, 668.0), RenderCustomMultiChildLayoutBox#817a1@Offset(556.0, 724.0), _RenderInkFeatures#c9f8b@Offset(556.0, 724.0), RenderPhysicalModel#8d42d@Offset(556.0, 724.0), RenderSemanticsAnnotations#b61ba@Offset(556.0, 724.0), RenderSemanticsAnnotations#1b3be@Offset(556.0, 724.0), RenderSemanticsAnnotations#19409@Offset(556.0, 724.0), RenderRepaintBoundary#b41e2@Offset(556.0, 724.0), RenderIgnorePointer#1570e@Offset(556.0, 724.0), RenderAnimatedOpacity#43405@Offset(556.0, 724.0), RenderAnimatedOpacity#130bb@Offset(556.0, 724.0), _RenderColoredBox#f7ddd@Offset(556.0, 724.0), RenderAnimatedOpacity#7c5f1@Offset(556.0, 724.0), RenderIgnorePointer#97aa5@Offset(556.0, 724.0), RenderAnimatedOpacity#8c006@Offset(556.0, 724.0), RenderRepaintBoundary#d1132@Offset(556.0, 724.0), RenderSemanticsAnnotations#40a80@Offset(556.0, 724.0), RenderOffstage#c1ded@Offset(556.0, 724.0), RenderSemanticsAnnotations#b5177@Offset(556.0, 724.0), _RenderTheater#10645@Offset(556.0, 724.0), RenderAbsorbPointer#50c06@Offset(556.0, 724.0), RenderPointerListener#c2cfc@Offset(556.0, 724.0), RenderSemanticsAnnotations#54a31@Offset(556.0, 724.0), RenderSemanticsAnnotations#e67fe@Offset(556.0, 724.0), RenderSemanticsAnnotations#26023@Offset(556.0, 724.0), RenderSemanticsAnnotations#3b4c3@Offset(556.0, 724.0), RenderTapRegionSurface#27a20@Offset(556.0, 724.0), RenderSemanticsAnnotations#77c94@Offset(556.0, 724.0), RenderSemanticsAnnotations#22da5@Offset(556.0, 724.0), HitTestEntry<HitTestTarget>#a77e7(_ReusableRenderView#eb4ee), HitTestEntry<HitTestTarget>#607e3(<AutomatedTestWidgetsFlutterBinding>))
+#0      WidgetController._getElementPoint (package:flutter_test/src/controller.dart:2165:25)
+#1      WidgetController.getCenter (package:flutter_test/src/controller.dart:1947:12)
+#2      WidgetController.tap (package:flutter_test/src/controller.dart:1080:7)
+#3      main.<anonymous closure> (file:///Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart:2795:18)
+<asynchronous suspension>
+#4      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)
+<asynchronous suspension>
+#5      TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1953:5)
+<asynchronous suspension>
+#6      StackZoneSpecification._registerCallback.<anonymous closure> (package:stack_trace/src/stack_zone_specification.dart:114:42)
+<asynchronous suspension>
+To silence this warning, pass "warnIfMissed: false" to "tap()".
+To make this warning fatal, set WidgetController.hitTestWarningShouldBeFatal to true.
+
+01:01 +606: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: accepted structural undo retires a committed workspace receipt before later saves
+01:02 +607: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: accepted structural undo retires a committed workspace receipt before later saves
+01:02 +608: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: accepted structural undo retires a committed workspace receipt before later saves
+01:02 +609: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: accepted structural undo retires a committed workspace receipt before later saves
+01:03 +610: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: accepted structural undo retires a committed workspace receipt before later saves
+01:03 +611: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: accepted structural undo retires a committed workspace receipt before later saves
+01:03 +612: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: accepted structural undo retires a committed workspace receipt before later saves
+01:03 +613: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: accepted structural undo retires a committed workspace receipt before later saves
+01:04 +614: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: accepted structural undo retires a committed workspace receipt before later saves
+01:04 +615: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: accepted structural undo retires a committed workspace receipt before later saves
+01:04 +616: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: accepted structural undo retires a committed workspace receipt before later saves
+01:05 +617: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: accepted structural undo retires a committed workspace receipt before later saves
+01:05 +618: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: accepted structural undo retires a committed workspace receipt before later saves
+01:05 +619: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: accepted structural undo retires a committed workspace receipt before later saves
+01:05 +620: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: accepted structural undo retires a committed workspace receipt before later saves
+01:05 +621: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: accepted structural undo retires a committed workspace receipt before later saves
+01:05 +622: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: accepted structural undo retires a committed workspace receipt before later saves
+01:05 +623: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: accepted structural undo retires a committed workspace receipt before later saves
+01:05 +624: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: accepted structural undo retires a committed workspace receipt before later saves
+01:05 +625: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: accepted structural undo retires a committed workspace receipt before later saves
+01:05 +626: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/mutation_receipt_flow_test.dart: closing failed group dialog keeps the same receipt for later save
+01:06 +627: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/mutation_receipt_flow_test.dart: closing failed group dialog keeps the same receipt for later save
+01:06 +628: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/mutation_receipt_flow_test.dart: closing failed group dialog keeps the same receipt for later save
+01:06 +629: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/mutation_receipt_flow_test.dart: closing failed group dialog keeps the same receipt for later save
+01:06 +630: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/mutation_receipt_flow_test.dart: closing failed group dialog keeps the same receipt for later save
+01:06 +631: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/mutation_receipt_flow_test.dart: closing failed group dialog keeps the same receipt for later save
+01:06 +632: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/mutation_receipt_flow_test.dart: closing failed group dialog keeps the same receipt for later save
+01:06 +633: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/mutation_receipt_flow_test.dart: closing failed group dialog keeps the same receipt for later save
+01:06 +634: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/mutation_receipt_flow_test.dart: closing failed group dialog keeps the same receipt for later save
+01:06 +635: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/mutation_receipt_flow_test.dart: closing failed group dialog keeps the same receipt for later save
+01:06 +636: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/mutation_receipt_flow_test.dart: closing failed group dialog keeps the same receipt for later save
+01:06 +637: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/mutation_receipt_flow_test.dart: closing failed group dialog keeps the same receipt for later save
+01:06 +638: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/mutation_receipt_flow_test.dart: closing failed group dialog keeps the same receipt for later save
+01:06 +639: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/mutation_receipt_flow_test.dart: closing failed group dialog keeps the same receipt for later save
+01:06 +640: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/mutation_receipt_flow_test.dart: closing failed group dialog keeps the same receipt for later save
+01:06 +641: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/mutation_receipt_flow_test.dart: closing failed group dialog keeps the same receipt for later save
+01:06 +642: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/mutation_receipt_flow_test.dart: closing failed group dialog keeps the same receipt for later save
+01:06 +643: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: accepted workspace retries exact revision after a lost committed save acknowledgement
+01:06 +644: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: accepted workspace retries exact revision after a lost committed save acknowledgement
+01:06 +645: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: accepted workspace retries exact revision after a lost committed save acknowledgement
+01:06 +646: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: accepted workspace retries exact revision after a lost committed save acknowledgement
+01:06 +647: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: accepted workspace retries exact revision after a lost committed save acknowledgement
+01:06 +648: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: recent selection respects cancel on unsaved changes
+01:07 +649: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: recent selection respects cancel on unsaved changes
+01:07 +650: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: recent selection respects cancel on unsaved changes
+01:07 +651: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: recent selection respects cancel on unsaved changes
+01:07 +652: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/backup_browser_test.dart: small pages retain prior rows, block duplicate loads and retry failures
+01:07 +653: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/backup_browser_test.dart: small pages retain prior rows, block duplicate loads and retry failures
+01:07 +654: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/backup_browser_test.dart: small pages retain prior rows, block duplicate loads and retry failures
+01:07 +655: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/backup_browser_test.dart: small pages retain prior rows, block duplicate loads and retry failures
+01:07 +656: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/backup_browser_test.dart: small pages retain prior rows, block duplicate loads and retry failures
+01:07 +657: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/backup_browser_test.dart: small pages retain prior rows, block duplicate loads and retry failures
+01:07 +658: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/backup_browser_test.dart: small pages retain prior rows, block duplicate loads and retry failures
+01:07 +659: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/backup_browser_test.dart: small pages retain prior rows, block duplicate loads and retry failures
+01:07 +660: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/backup_browser_test.dart: small pages retain prior rows, block duplicate loads and retry failures
+01:07 +661: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/backup_browser_test.dart: small pages retain prior rows, block duplicate loads and retry failures
+01:07 +662: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/backup_browser_test.dart: small pages retain prior rows, block duplicate loads and retry failures
+01:07 +663: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/backup_browser_test.dart: small pages retain prior rows, block duplicate loads and retry failures
+01:07 +664: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: first authoritative read failure revokes accepted result and can retry
+01:07 +665: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: first authoritative read failure revokes accepted result and can retry
+01:08 +666: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: first authoritative read failure revokes accepted result and can retry
+01:08 +667: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: first authoritative read failure revokes accepted result and can retry
+01:08 +668: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: first authoritative read failure revokes accepted result and can retry
+01:08 +669: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: first authoritative read failure revokes accepted result and can retry
+01:08 +670: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: first authoritative read failure revokes accepted result and can retry
+01:08 +671: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: first authoritative read failure revokes accepted result and can retry
+01:08 +672: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: first authoritative read failure revokes accepted result and can retry
+01:08 +673: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: first authoritative read failure revokes accepted result and can retry
+01:08 +674: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: failed attachment removal retains confirmation and permits retry
+01:08 +675: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: definite attachment rejection retains token and retries without another picker
+01:08 +676: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: definite attachment rejection retains token and retries without another picker
+01:08 +677: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: definite attachment rejection retains token and retries without another picker
+01:08 +678: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: definite attachment rejection retains token and retries without another picker
+01:08 +679: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: definite attachment rejection retains token and retries without another picker
+01:08 +680: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: definite attachment rejection retains token and retries without another picker
+01:08 +681: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: definite attachment rejection retains token and retries without another picker
+01:08 +682: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: definite attachment rejection retains token and retries without another picker
+01:08 +683: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: definite attachment rejection retains token and retries without another picker
+01:08 +684: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: definite attachment rejection retains token and retries without another picker
+01:08 +685: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: definite attachment rejection retains token and retries without another picker
+01:09 +686: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/typed_entry_workspace_flow_test.dart: definite attachment rejection retains token and retries without another picker
+01:09 +687: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: unavailable recovery metadata keeps browsing read only until explicit reopen
+01:09 +688: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: cancelled retry preserves read-only notice and locking removes it
+01:09 +689: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: staged global mutation enables Save until exact pending revision is persisted
+01:09 +690: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: staged global mutation enables Save until exact pending revision is persisted
+01:10 +691: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: staged global mutation enables Save until exact pending revision is persisted
+01:10 +692: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: staged global mutation enables Save until exact pending revision is persisted
+01:11 +693: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: staged global mutation enables Save until exact pending revision is persisted
+01:11 +694: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: staged global mutation enables Save until exact pending revision is persisted
+01:12 +695: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: staged global mutation enables Save until exact pending revision is persisted
+01:12 +696: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_attachment_read_flow_test.dart: read-only history paging keeps raw indices and only explicit refresh rebinds revision
+01:12 +697: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: empty master password is rejected and reset form fits minimum window
+01:12 +698: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/browsing_test.dart: medium window keeps a selected entry visible
+01:13 +699: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: unknown workspace acceptance revokes native Save instead of retrying the mutation
+01:13 +700: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: unknown workspace acceptance revokes native Save instead of retrying the mutation
+01:13 +701: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: unknown workspace acceptance revokes native Save instead of retrying the mutation
+01:13 +702: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_attachment_read_flow_test.dart: workspace explicit attachment pagination appends without replacing the existing draft
+01:14 +703: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_attachment_read_flow_test.dart: workspace explicit attachment pagination appends without replacing the existing draft
+01:14 +704: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_attachment_read_flow_test.dart: workspace explicit attachment pagination appends without replacing the existing draft
+01:14 +705: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_attachment_read_flow_test.dart: workspace explicit attachment pagination appends without replacing the existing draft
+01:14 +706: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_attachment_read_flow_test.dart: workspace explicit attachment pagination appends without replacing the existing draft
+01:14 +707: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_attachment_read_flow_test.dart: workspace explicit attachment pagination appends without replacing the existing draft
+01:14 +708: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_attachment_read_flow_test.dart: workspace explicit attachment pagination appends without replacing the existing draft
+01:15 +709: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: native command snapshot revokes unknown mutations but preserves emergency lock
+01:15 +710: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: native command snapshot revokes unknown mutations but preserves emergency lock
+01:15 +711: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: native command snapshot revokes unknown mutations but preserves emergency lock
+01:15 +712: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_attachment_read_flow_test.dart: workspace explicit attachment pagination failure preserves the existing draft
+01:15 +713: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_attachment_read_flow_test.dart: workspace explicit attachment pagination failure preserves the existing draft
+01:15 +714: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_attachment_read_flow_test.dart: workspace explicit attachment pagination failure preserves the existing draft
+01:15 +715: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_attachment_read_flow_test.dart: workspace explicit attachment pagination failure preserves the existing draft
+01:15 +716: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_attachment_read_flow_test.dart: workspace explicit attachment pagination failure preserves the existing draft
+01:16 +717: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_attachment_read_flow_test.dart: workspace explicit attachment pagination failure preserves the existing draft
+01:16 +718: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_attachment_read_flow_test.dart: workspace explicit attachment pagination failure preserves the existing draft
+01:16 +719: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_attachment_read_flow_test.dart: workspace explicit attachment pagination failure preserves the existing draft
+01:16 +720: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: recycle-bin menu preserves visible rename but disables it through registry qualification
+01:16 +721: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: recycle-bin menu preserves visible rename but disables it through registry qualification
+01:16 +722: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: recycle-bin menu preserves visible rename but disables it through registry qualification
+01:16 +723: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: recycle-bin menu preserves visible rename but disables it through registry qualification
+01:16 +724: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: history restore is explicit and safely saves before reporting completion
+01:16 +725: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: history restore is explicit and safely saves before reporting completion
+01:16 +726: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: history restore is explicit and safely saves before reporting completion
+01:16 +727: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: history restore is explicit and safely saves before reporting completion
+01:16 +728: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: history restore is explicit and safely saves before reporting completion
+01:16 +729: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: history restore is explicit and safely saves before reporting completion
+01:16 +730: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: history restore is explicit and safely saves before reporting completion
+01:16 +731: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: history restore is explicit and safely saves before reporting completion
+01:16 +732: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: history restore is explicit and safely saves before reporting completion
+01:16 +733: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: history restore is explicit and safely saves before reporting completion
+01:16 +734: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: history restore is explicit and safely saves before reporting completion
+01:16 +735: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_attachment_read_flow_test.dart: late workspace attachment page after lock cannot repopulate a retired draft
+01:17 +736: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_attachment_read_flow_test.dart: late workspace attachment page after lock cannot repopulate a retired draft
+01:17 +737: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_attachment_read_flow_test.dart: late workspace attachment page after lock cannot repopulate a retired draft
+01:17 +738: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_attachment_read_flow_test.dart: late workspace attachment page after lock cannot repopulate a retired draft
+01:17 +739: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_attachment_read_flow_test.dart: late workspace attachment page after lock cannot repopulate a retired draft
+01:17 +740: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_attachment_read_flow_test.dart: late workspace attachment page after lock cannot repopulate a retired draft
+01:17 +741: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_attachment_read_flow_test.dart: late workspace attachment page after lock cannot repopulate a retired draft
+01:17 +742: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: native help command is routed once and rejects a second modal dispatch
+01:17 +743: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/command_surfaces_test.dart: native help command is routed once and rejects a second modal dispatch
+01:17 +744: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_attachment_read_flow_test.dart: an oversized protected history field stays masked with an actionable error
+01:17 +745: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: locking wipes a visible history field and rejects its late replacement
+01:17 +746: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/lifecycle_test.dart: lock discards a late unlock before requesting a page
+01:18 +747: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/lifecycle_test.dart: lock discards a late unlock before requesting a page
+01:18 +748: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/lifecycle_test.dart: lock discards a late unlock before requesting a page
+01:18 +749: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/lifecycle_test.dart: lock discards a late unlock before requesting a page
+01:18 +750: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/lifecycle_test.dart: lock discards a late unlock before requesting a page
+01:18 +751: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/lifecycle_test.dart: lock discards a late unlock before requesting a page
+01:18 +752: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/lifecycle_test.dart: lock discards a late unlock before requesting a page
+01:18 +753: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/lifecycle_test.dart: lock discards a late unlock before requesting a page
+01:18 +754: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/lifecycle_test.dart: lock discards a late unlock before requesting a page
+01:18 +755: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/lifecycle_test.dart: lock discards a late unlock before requesting a page
+01:18 +756: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/lifecycle_test.dart: lock discards a late unlock before requesting a page
+01:18 +757: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/lifecycle_test.dart: lock discards a late unlock before requesting a page
+01:18 +758: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/lifecycle_test.dart: lock discards a late unlock before requesting a page
+01:18 +759: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/lifecycle_test.dart: lock discards a late unlock before requesting a page
+01:18 +760: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/lifecycle_test.dart: lock discards a late unlock before requesting a page
+01:18 +761: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/lifecycle_test.dart: lock discards a late unlock before requesting a page
+01:18 +762: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/lifecycle_test.dart: lock discards a late unlock before requesting a page
+01:18 +763: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/lifecycle_test.dart: lock discards a late unlock before requesting a page
+01:18 +764: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/lifecycle_test.dart: lock discards a late unlock before requesting a page
+01:18 +765: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/lifecycle_test.dart: lock discards a late unlock before requesting a page
+01:18 +766: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/lifecycle_test.dart: lock discards a late unlock before requesting a page
+01:18 +767: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/lifecycle_test.dart: lock discards a late unlock before requesting a page
+01:19 +768: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_attachment_read_flow_test.dart: history delete save retry cannot absorb a newer candidate
+01:19 +769: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_attachment_read_flow_test.dart: history delete save retry cannot absorb a newer candidate
+01:19 +770: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: workspace edits and moves an entry in one edit and one save
+01:19 +771: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/startup_restore_test.dart: startup recent restoration: default
+01:19 +772: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/startup_restore_test.dart: startup recent restoration: default
+01:19 +773: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/startup_restore_test.dart: startup recent restoration: default
+01:20 +774: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/startup_restore_test.dart: startup recent restoration: default
+01:20 +775: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/startup_restore_test.dart: startup recent restoration: default
+01:20 +776: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: canceling a group-only move discards the draft
+01:20 +777: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: canceling a group-only move discards the draft
+01:20 +778: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_attachment_read_flow_test.dart: history copy is explicit and does not unmask protected content
+01:20 +779: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/history_attachment_read_flow_test.dart: history copy is explicit and does not unmask protected content
+01:20 +780: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: group move draft enters safe conflict recovery
+01:20 +781: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: group move draft enters safe conflict recovery
+01:20 +782: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: group move draft enters safe conflict recovery
+01:20 +783: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: group move draft enters safe conflict recovery
+01:20 +784: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/startup_restore_test.dart: startup recent restoration: manual
+01:20 +785: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: lock revokes a group move edit before its save
+01:21 +786: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: workspace undo and redo restore text and group changes
+01:21 +787: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: new entry can add a validated protected TOTP URI
+01:21 +788: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: save submits the snapshot captured before TOTP validation
+01:21 +789: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: invalid TOTP URI blocks save and keeps the draft
+01:21 +790: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: workspace edits tags only in one edit and one save
+01:22 +791: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: new entry saves tags in the creation mutation
+01:22 +792: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: workspace rejects an invalid tag and undo removes a tag
+01:22 +793: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: workspace template switch is undoable and redoable
+01:22 +794: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: workspace adds a protected custom field in the same edit
+01:23 +795: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: missing summary title uses a neutral entry label
+01:23 +796: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: standard field removal supports undo redo and atomic save
+01:23 +797: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: new template permits removing every standard field before creation
+01:23 +798: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: workspace removes a custom field in one edit and save
+01:24 +799: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: workspace keeps its draft across minimum window resize
+01:24 +800: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: canceling workspace draft never writes
+01:24 +801: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: workspace save failure retries without a second edit
+01:24 +802: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: workspace conflict enters safe recovery
+01:25 +803: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: lock revokes a workspace save in flight
+01:25 +804: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: failed field save retries without editing twice
+01:25 +805: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: field editor waits for confirmed disk save
+01:25 +806: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: field save conflict enters recovery without overwriting
+01:25 +807: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: failed edit keeps input and retry can accept it
+01:26 +808: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: failed save preserves dirty state and canceled leave keeps vault
+01:26 +809: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: discard uses reviewed observation before switching vault
+01:26 +810: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: source replacement clears the old view before the new file is ready
+01:26 +811: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: save choice completes before switching vault
+01:26 +812: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: closing and reopening a loading draft rejects its old field result
+01:26 +813: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: unmount during an edit rejects completion without reading disposed session scope
+01:27 +814: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: system lock clears editor and refuses late edit result
+01:27 +815: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: new entry saves to disk once before appearing in library
+01:27 +816: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: new entry chooses a destination group in the same save
+01:27 +817: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: new entry attachment candidate retries only disk save after failure
+01:27 +818: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: new entry candidate failure retains attachment token for retry
+01:28 +819: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: new entry saves a custom field with the same transaction
+01:28 +820: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: bank card template saves editable protected fields once
+01:28 +821: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: switching templates confirms before discarding typed draft
+01:29 +822: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: workspace rejects a duplicate custom field name before editing
+01:29 +823: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: failed new entry save keeps draft and retry does not duplicate mutation
+01:29 +824: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: closing a failed new entry save shows its pending state
+01:29 +825: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: new entry save conflict opens copy or reload recovery
+01:29 +826: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: canceling a new entry draft never starts a disk write
+01:29 +827: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: new entry editor waits for confirmed disk save
+01:30 +828: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: lock during new entry save revokes the late result
+01:30 +829: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: new group is selectable and filters through the group query
+01:30 +830: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: failed creation preserves input for retry and cancellation makes no edit
+01:30 +831: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: unconfirmed group mutation never advances to disk save
+01:30 +832: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: group save failure retries disk write without duplicate group
+01:31 +833: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: group save conflict offers recovery without another mutation
+01:31 +834: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: lock clears every new entry controller and rejects late creation
+01:31 +835: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: group action menu renames the selected group
+01:31 +836: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: new vault confirms credentials, switches source and unlocks without persisting password
+01:31 +837: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: mismatched new master passwords do not create a file
+01:31 +838: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: uncertain creation offers an explicit check instead of retrying file creation
+01:31 +839: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: V1 creation requires its existing password confirmation and emits no alternate credential parameters
+01:32 +840: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: lock clears creation credentials and a late completion cannot reopen the vault
+01:32 +841: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: TOTP panel shows a generated code, countdown, copies, and clears on lock
+01:32 +842: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: favorites persist as local metadata and filter the page
+01:32 +843: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: recent entries record selection and filter locally
+01:32 +844: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: favorites include entries beyond the first core page
+01:32 +845: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: recent entries include later pages in local recency order
+01:33 +846: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: batch selection sends one recycle mutation for chosen entries
+01:33 +847: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: batch copy sends one transaction for visible selected entries
+01:33 +848: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: command click enters batch mode and hides selected secrets
+01:33 +849: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native pointer modifier snapshot enters batch selection
+01:33 +850: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: list selection icon enters batch mode without leaving secrets visible
+01:33 +851: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: shift click selects a visible range from the current entry
+01:33 +852: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: command A selects only the visible entry page when list has focus
+01:34 +853: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: native Edit menu selects entries only with list focus
+01:34 +854: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: right click keeps selected batch and singles an unselected entry
+01:34 +855: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: batch move sends one move mutation for chosen entries
+01:34 +856: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: batch favorites update selected local IDs together
+01:34 +857: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: batch tags send one add_tags mutation for chosen entries
+01:34 +858: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: batch tag dialog shows all and partial direct-tag states
+01:35 +859: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: batch tag dialog removes one shared tag in one batch
+01:35 +860: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: cancelled batch edit authorization never starts a mutation
+01:35 +861: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: workspace custom field order moves up and is undoable
+01:35 +862: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: editing workspace tolerates 150 percent text scaling
+01:35 +863: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: search label belongs to the editable semantics node
+01:35 +864: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: primary entry actions expose accessible labels
+01:35 +865: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: primary keyboard shortcuts focus search and lock
+01:35 +866: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: escape closes the active edit workspace
+01:36 +867: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: tab reaches field actions then the next login field
+01:36 +868: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: workspace gives an unnamed root group a visible label
+01:36 +869: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: workspace distinguishes nested groups by their full path
+01:36 +870: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: workspace removes an attachment in the same edit
+01:36 +871: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: atomic workspace attachments survive candidate failure
+01:36 +872: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: atomic workspace attachments survive disk failure
+01:37 +873: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: workspace stages a new attachment and applies it on save
+01:37 +874: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: window unmount releases only its owned staged attachments
+01:37 +875: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: late attachment selection cannot enter a reopened workspace
+01:37 +876: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: discarding one staged attachment preserves the other token
+01:37 +877: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: attachment-only draft asks before discard and revokes staging
+01:38 +878: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: attachment removal alone asks before discard
+01:38 +879: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: successful workspace save refreshes the detail title
+01:38 +880: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: arrow keys move selection without capturing text fields
+01:38 +881: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: detail distinguishes direct and inherited tags
+01:38 +882: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: selected custom icon clears on lock
+01:38 +883: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: damaged custom icon keeps selected detail usable
+01:38 +884: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: group rename can update group tags
+01:39 +885: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: tag filter queries entries by tag
+01:39 +886: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_test.dart: workspace validation error is a live region
+01:39 +887: All tests passed!

@@ -2298,3 +2298,46 @@ pub fn abandon_editing_authorization(
         Err(BridgeEditingAuthorizationError::UnsupportedFormat)
     }
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BridgeRecoveryDisposition {
+    None,
+    Unsaved,
+    AlreadySaved,
+    Conflict,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BridgeRecoveryStateError {
+    InvalidArgument,
+    InvalidHandle,
+    Locked,
+    StaleEpoch,
+    Conflict,
+    NotFound,
+    ResourceLimit,
+    StorageUnavailable,
+    RecoveryRequired,
+    Internal,
+}
+pub struct BridgeRecoveryState {
+    pub host: u64,
+    pub source: u64,
+    pub source_epoch: u64,
+    pub registration: u64,
+    pub disposition: BridgeRecoveryDisposition,
+}
+pub fn query_recovery_state(
+    host_handle: u64,
+    source_handle: u64,
+    registration: u64,
+) -> Result<BridgeRecoveryState, BridgeRecoveryStateError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        super::local::query_recovery_state_typed(host_handle, source_handle, registration)
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (host_handle, source_handle, registration);
+        Err(BridgeRecoveryStateError::InvalidHandle)
+    }
+}

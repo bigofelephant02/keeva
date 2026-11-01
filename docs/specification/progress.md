@@ -1,3 +1,9 @@
+## 2026-11-01：A-05au恢复状态检查迁Rust
+
+- 删除Swift旧lockedRecovery、openLocation恢复业务投影及生产inspect/saved helper；ABI16/RecoveryReadScopePort1只借私有目录，Core锁外借有界原密文且前后门禁。Rust返回四种恢复状态；Flutter在原文件解锁KDF前检查，失败保锁定/输入，私有能力不可用也先刷新原文件。detached、放弃票据/记录列表与副本仍未迁，不把整个恢复组标完。
+- Native141/Application115/strictClippy、最终Foundation66、Swift6 provider及SaveAs typecheck、Flutter887/analyze和Release61签名/部署通过。实机None普通解锁、备份失败保原cipher、Unsaved、有效外替Conflict、损坏记录阻解锁、恢复保存、AlreadySaved清理exact归档与冷开通过；2完整独立Canonical/重存/XC附件历史参数比较通过。初次fmt、历史helper幂等和restore脚本引用问题均修复留证。
+- 所有合成故障恢复，helper正常退出注销移Trash，未读真实库或记录字段。任务清单已勾选A-05au；固定30/37完成、7项未完成，父A-05及B/F/G完整关卡仍开。正式安装另记，见typed-recovery-state-contract.md。
+
 ## 2026-11-01：安装已验收Release60
 
 - 来源b041e3c逐项source hash、主二进制/App.framework、主ABI15和严格签名匹配；正式58确认未运行，Release60覆盖 `~/Applications/Keeplune.app` 并注册。最新归档已打包，按既有策略只保留当前与上一份。

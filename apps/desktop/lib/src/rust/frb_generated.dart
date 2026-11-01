@@ -67,7 +67,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -430120343;
+  int get rustContentHash => 813005965;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -314,6 +314,12 @@ abstract class RustLibApi extends BaseApi {
     required BigInt index,
     required BigInt expectedRevision,
     required String fieldName,
+  });
+
+  Future<BridgeRecoveryState> crateApiQueryRecoveryState({
+    required BigInt hostHandle,
+    required BigInt sourceHandle,
+    required BigInt registration,
   });
 
   Future<BridgeSaveState> crateApiQuerySaveState({
@@ -1820,6 +1826,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<BridgeRecoveryState> crateApiQueryRecoveryState({
+    required BigInt hostHandle,
+    required BigInt sourceHandle,
+    required BigInt registration,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_64(hostHandle, serializer);
+          sse_encode_u_64(sourceHandle, serializer);
+          sse_encode_u_64(registration, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 33,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bridge_recovery_state,
+          decodeErrorData: sse_decode_bridge_recovery_state_error,
+        ),
+        constMeta: kCrateApiQueryRecoveryStateConstMeta,
+        argValues: [hostHandle, sourceHandle, registration],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiQueryRecoveryStateConstMeta => const TaskConstMeta(
+    debugName: "query_recovery_state",
+    argNames: ["hostHandle", "sourceHandle", "registration"],
+  );
+
+  @override
   Future<BridgeSaveState> crateApiQuerySaveState({
     required BridgeSafeSaveRequest request,
   }) {
@@ -1831,7 +1873,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 33,
+            funcId: 34,
             port: port_,
           );
         },
@@ -1865,7 +1907,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 34,
+            funcId: 35,
             port: port_,
           );
         },
@@ -1898,7 +1940,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 35,
+            funcId: 36,
             port: port_,
           );
         },
@@ -1935,7 +1977,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 36,
+            funcId: 37,
             port: port_,
           );
         },
@@ -1973,7 +2015,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 37,
+            funcId: 38,
             port: port_,
           );
         },
@@ -2015,7 +2057,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 38,
+            funcId: 39,
             port: port_,
           );
         },
@@ -2066,7 +2108,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 39,
+            funcId: 40,
             port: port_,
           );
         },
@@ -2104,7 +2146,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 40,
+            funcId: 41,
             port: port_,
           );
         },
@@ -2134,7 +2176,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 41,
+            funcId: 42,
             port: port_,
           );
         },
@@ -2171,7 +2213,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 42,
+            funcId: 43,
             port: port_,
           );
         },
@@ -2935,6 +2977,35 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       registration: dco_decode_u_64(arr[2]),
       sourceEpoch: dco_decode_u_64(arr[3]),
     );
+  }
+
+  @protected
+  BridgeRecoveryDisposition dco_decode_bridge_recovery_disposition(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return BridgeRecoveryDisposition.values[raw as int];
+  }
+
+  @protected
+  BridgeRecoveryState dco_decode_bridge_recovery_state(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return BridgeRecoveryState(
+      host: dco_decode_u_64(arr[0]),
+      source: dco_decode_u_64(arr[1]),
+      sourceEpoch: dco_decode_u_64(arr[2]),
+      registration: dco_decode_u_64(arr[3]),
+      disposition: dco_decode_bridge_recovery_disposition(arr[4]),
+    );
+  }
+
+  @protected
+  BridgeRecoveryStateError dco_decode_bridge_recovery_state_error(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return BridgeRecoveryStateError.values[raw as int];
   }
 
   @protected
@@ -4246,6 +4317,43 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       registration: var_registration,
       sourceEpoch: var_sourceEpoch,
     );
+  }
+
+  @protected
+  BridgeRecoveryDisposition sse_decode_bridge_recovery_disposition(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return BridgeRecoveryDisposition.values[inner];
+  }
+
+  @protected
+  BridgeRecoveryState sse_decode_bridge_recovery_state(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_host = sse_decode_u_64(deserializer);
+    var var_source = sse_decode_u_64(deserializer);
+    var var_sourceEpoch = sse_decode_u_64(deserializer);
+    var var_registration = sse_decode_u_64(deserializer);
+    var var_disposition = sse_decode_bridge_recovery_disposition(deserializer);
+    return BridgeRecoveryState(
+      host: var_host,
+      source: var_source,
+      sourceEpoch: var_sourceEpoch,
+      registration: var_registration,
+      disposition: var_disposition,
+    );
+  }
+
+  @protected
+  BridgeRecoveryStateError sse_decode_bridge_recovery_state_error(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return BridgeRecoveryStateError.values[inner];
   }
 
   @protected
@@ -5591,6 +5699,37 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_64(self.source, serializer);
     sse_encode_u_64(self.registration, serializer);
     sse_encode_u_64(self.sourceEpoch, serializer);
+  }
+
+  @protected
+  void sse_encode_bridge_recovery_disposition(
+    BridgeRecoveryDisposition self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_bridge_recovery_state(
+    BridgeRecoveryState self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_64(self.host, serializer);
+    sse_encode_u_64(self.source, serializer);
+    sse_encode_u_64(self.sourceEpoch, serializer);
+    sse_encode_u_64(self.registration, serializer);
+    sse_encode_bridge_recovery_disposition(self.disposition, serializer);
+  }
+
+  @protected
+  void sse_encode_bridge_recovery_state_error(
+    BridgeRecoveryStateError self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
   }
 
   @protected

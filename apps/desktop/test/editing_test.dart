@@ -407,8 +407,20 @@ class SyntheticCore {
           'selection': expectedSource,
           'vaultName': unlockVaultName,
         };
-      case 'lockedRecovery':
+      case 'prepareRecoveryReadScope':
         expectSync(args['selection'], expectedSource);
+        if (metadataUnavailable) return null;
+        return {
+          'host': 2,
+          'source': 1,
+          'registration': 67,
+          'selection': expectedSource,
+        };
+      case 'closeRecoveryReadScope':
+        expectSync(args['registration'], 67);
+        return true;
+      case 'syntheticRecoveryState':
+        expectSync(args, {'host': 2, 'source': 1, 'registration': 67});
         return recoveryDisposition;
       case 'createVault':
         creates++;

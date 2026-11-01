@@ -32,6 +32,7 @@ def main():
                "LocalWriteBinding.swift", "RecoveryWorkspace.swift"]
     checked(["swiftc", "-swift-version", "6", "-warnings-as-errors", "-parse-as-library",
              *[str(ROOT / "native/apple" / s) for s in sources],
+             str(ROOT / "foundation/harness/legacy_saved_recovery_cleanup.swift"),
              str(ROOT / "foundation/harness/legacy_editing_authorization.swift"), str(ROOT / "foundation/harness/restore_smoke.swift"),
              str(ROOT / "foundation/harness/restore_epoch_probe.swift"),
              "-I", str(ROOT / "crates/vault_native/include"),

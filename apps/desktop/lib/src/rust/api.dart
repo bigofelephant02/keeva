@@ -8,7 +8,7 @@ import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `project_host_state`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
 
 Future<BridgeGeneratedPassword> generatePassword({
   required BigInt hostHandle,
@@ -522,6 +522,16 @@ Future<void> abandonEditingAuthorization({
   writer: writer,
   authority: authority,
   reusedWriter: reusedWriter,
+);
+
+Future<BridgeRecoveryState> queryRecoveryState({
+  required BigInt hostHandle,
+  required BigInt sourceHandle,
+  required BigInt registration,
+}) => RustLib.instance.api.crateApiQueryRecoveryState(
+  hostHandle: hostHandle,
+  sourceHandle: sourceHandle,
+  registration: registration,
 );
 
 enum BridgeAttachmentExportError {
@@ -1768,6 +1778,56 @@ class BridgeRecoveryCleanupResult {
           source == other.source &&
           registration == other.registration &&
           sourceEpoch == other.sourceEpoch;
+}
+
+enum BridgeRecoveryDisposition { none, unsaved, alreadySaved, conflict }
+
+class BridgeRecoveryState {
+  final BigInt host;
+  final BigInt source;
+  final BigInt sourceEpoch;
+  final BigInt registration;
+  final BridgeRecoveryDisposition disposition;
+
+  const BridgeRecoveryState({
+    required this.host,
+    required this.source,
+    required this.sourceEpoch,
+    required this.registration,
+    required this.disposition,
+  });
+
+  @override
+  int get hashCode =>
+      host.hashCode ^
+      source.hashCode ^
+      sourceEpoch.hashCode ^
+      registration.hashCode ^
+      disposition.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeRecoveryState &&
+          runtimeType == other.runtimeType &&
+          host == other.host &&
+          source == other.source &&
+          sourceEpoch == other.sourceEpoch &&
+          registration == other.registration &&
+          disposition == other.disposition;
+}
+
+enum BridgeRecoveryStateError {
+  invalidArgument,
+  invalidHandle,
+  locked,
+  staleEpoch,
+  conflict,
+  notFound,
+  resourceLimit,
+  storageUnavailable,
+  recoveryRequired,
+  internal,
 }
 
 class BridgeRecoveryUnlock {

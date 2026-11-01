@@ -7,8 +7,10 @@ partial class Program
 {
     static void TypedRecoveryPath(string work)
     {
-        string root = Path.GetFullPath(Path.Combine(Environment.CurrentDirectory, "target/ui-acceptance/typed-recovery54"));
-        if (Path.GetFullPath(work) != root ||
+        string root = Path.GetFullPath(work);
+        string original = Path.GetFullPath(Path.Combine(Environment.CurrentDirectory, "target/ui-acceptance/typed-recovery54"));
+        string readState = Path.GetFullPath(Path.Combine(Environment.CurrentDirectory, "target/ui-acceptance/typed-recovery-read61"));
+        if ((root != original && root != readState) ||
             File.ReadAllText(Path.Combine(root, ".marker")) != "KEEPLUNE_SYNTHETIC_TYPED_RECOVERY_V1\n")
             throw new ManagementFailure(290);
         StructuralNoLinks(root);

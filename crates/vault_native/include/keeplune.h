@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-/* Foundation ABI v15. Not yet a stable public SDK. Earlier entrypoints remain available.
+/* Foundation ABI v16. Not yet a stable public SDK. Earlier entrypoints remain available.
  * Calls are synchronous: run crypto/queries on a background native queue.
  * Inputs are borrowed only for the call; caller owns/clears all input/output memory.
  * All pointers must be valid, aligned and nonoverlapping for their declared lengths.
@@ -616,6 +616,23 @@ uint32_t kl_local_recovery_inspect(KlLocalScope recovery, const uint8_t *source_
  */
 uint32_t kl_local_recovery_retire(KlLocalScope recovery, const uint8_t *source_id32,
     const uint8_t *expected_fingerprint32);
+/* Owned private recovery read capability, version1/reserved0. with_scope
+ * borrows one private directory scope, synchronously exactly once on the calling
+ * thread; never retain action/context. retain/release are thread-safe. Register
+ * captures the exact HostRegistry/source epoch/generation, snapshot required and
+ * no pending read. One registration per host, replacement revokes the former.
+ * Query never initializes/settles a transaction, retires a draft or writes the
+ * original. Lock/shutdown/source changes revoke results; release outside locks. */
+typedef uint32_t (*KlRecoveryReadScopeAction)(void *, KlLocalScope);
+typedef struct {
+ uint32_t abi_version; uint32_t reserved; void *context;
+ void (*retain)(void *); void (*release)(void *);
+ uint32_t (*with_scope)(void *, KlRecoveryReadScopeAction, void *);
+} KlRecoveryReadScopePort;
+uint32_t kl_recovery_read_scope_register(uint64_t host, uint64_t source,
+ const uint8_t *source_id32, KlRecoveryReadScopePort port, uint64_t *out_registration);
+uint32_t kl_recovery_read_scope_unregister(uint64_t host, uint64_t registration);
+
 /* Owned synchronous scoped recovery provider. ABI version 1; reserved zero.
  * retain/release thread-safe. with_scopes calls action exactly once synchronously
  * on its calling thread while both leases remain valid, propagates its status,

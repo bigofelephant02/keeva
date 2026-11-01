@@ -371,14 +371,6 @@ private final class LocalHandle: @unchecked Sendable {
     func revoke(_ authority: UInt64) { _ = kl_local_revoke(host, context, authority) }
 }
 
-// Exact encrypted observation returned by Rust. Keep identity/fingerprint out of
-// Dart and never construct a discard choice from a mutable UI projection.
-struct NativeRecoveryObservation: Sendable {
-    let disposition: UInt32
-    fileprivate let sourceID: Data
-    fileprivate let fingerprint: Data
-}
-
 struct NativeNewAttachment: Sendable {
     let name: String
     let data: Data
@@ -542,30 +534,6 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
         guard code == KL_OK else { throw NativeCoreFailure(status: code) }
         return token
     }
-    static func inspectRecovery(sourceID: Data, observed: Data,
-                                access: NativeWriteDirectoryAccess, capability: WriteDirectoryCapability) throws -> NativeRecoveryObservation {
-        guard sourceID.count == 32, observed.count <= NativeFileAccess.maxSnapshotBytes else {
-            throw NativeCoreFailure(status: UInt32(KL_INVALID_ARGUMENT))
-        }
-        var info = KlLocalRecoveryInfo()
-        let code = try access.withDirectory(capability) { lease in try withLocalDirectoryScope(lease) { scope in
-            sourceID.withUnsafeBytes { identity in observed.withUnsafeBytes { original in
-                kl_local_recovery_inspect(scope, identity.bindMemory(to: UInt8.self).baseAddress,
-                    original.bindMemory(to: UInt8.self).baseAddress, original.count, &info)
-            } }
-        } }
-        guard code == KL_OK else { throw NativeCoreFailure(status: code) }
-        guard info.disposition <= 3, info.reserved == 0 else { throw NativeCoreFailure(status: UInt32(KL_INTERNAL)) }
-        let fingerprint = withUnsafeBytes(of: info.fingerprint) { Data($0) }
-        return NativeRecoveryObservation(disposition: info.disposition, sourceID: sourceID, fingerprint: fingerprint)
-    }
-    static func savedRecoveryObservation(sourceID: Data, observed: Data,
-                                         access: NativeWriteDirectoryAccess, capability: WriteDirectoryCapability) throws -> NativeRecoveryRetirementObservation {
-        let info = try inspectRecovery(sourceID: sourceID, observed: observed, access: access, capability: capability)
-        guard info.disposition == 2 else { throw NativeCoreFailure(status: UInt32(KL_CONFLICT)) }
-        return NativeRecoveryRetirementObservation(sourceID: sourceID, fingerprint: info.fingerprint)
-    }
-
     static func observeRecoveryForRetirement(sourceID: Data, access: NativeWriteDirectoryAccess,
                                               capability: WriteDirectoryCapability) throws -> NativeRecoveryRetirementObservation {
         guard sourceID.count == 32 else { throw NativeCoreFailure(status: UInt32(KL_INVALID_ARGUMENT)) }
@@ -580,11 +548,6 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
     }
     // UI must first revoke/lock its editing session and require an explicit
     // discard choice. Encrypted archives are retained, never permanently purged.
-    static func retireRecovery(_ observation: NativeRecoveryObservation,
-                               access: NativeWriteDirectoryAccess, capability: WriteDirectoryCapability) throws {
-        guard observation.disposition != 0 else { throw NativeCoreFailure(status: UInt32(KL_INVALID_ARGUMENT)) }
-        try retireRecovery(NativeRecoveryRetirementObservation(sourceID: observation.sourceID, fingerprint: observation.fingerprint), access: access, capability: capability)
-    }
     static func retireRecovery(_ observation: NativeRecoveryRetirementObservation,
                                access: NativeWriteDirectoryAccess, capability: WriteDirectoryCapability) throws {
         var attempted = false, code = UInt32(KL_STORAGE_UNAVAILABLE)

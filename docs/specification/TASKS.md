@@ -124,6 +124,7 @@
 - [x] **A-05ar** 已保存恢复记录清理迁typed Rust：源独占ticket/普通与恢复KDF门禁、原文件与Core缓存全文核对、精确归档及scope迟到不确定；删除Swift产品业务路由/清理实现，平台只借既有授权。Native124/Application78/Foundation66/strictClippy、Flutter235/840/analyze、57自然冗余记录冷开自动清理/直接解锁/最终冷开、exact归档/原cipher不变及2完整独立保真通过。父A-05开放，见typed-recovery-cleanup-contract.md。
 - [x] **A-05as** 附件导出迁typed Rust并实删Swift旧业务：ABI15/OutputScopePort1、只读无writer、一次性精确能力、Core原revision gate、0600/create-only及发布后uncertain；历史C helper仅harness。Native130/Foundation66/strictClippy、新Swift6四只读凭据provider、Flutter237/853/analyze、58实际只授权导出目录/成功/lock/冷开、独立XC附件bytes/0600与原cipher不变通过。剩余路由见frb-gap.md，父A-05开放；见typed-attachment-export-contract.md。
 - [x] **A-05at** 编辑授权/重新授权迁typed Rust并删除Swift旧生产编排；精确revision/source/旧authority、pending confirm/abandon及共享owner，设置保存重试刷新Rust资格且不重复修改。Native136/Foundation66/strictClippy、Flutter869/49/analyze，60真实首次授权/撤权/取消保留/重新授权保存/冷开、原cipher保护点及2完整独立比较通过；59失败保留，完整父A-05仍开。见typed-editing-authorization-contract.md。
+- [x] **A-05au** 打开/锁定后的恢复状态查询迁typed Rust：ABI16/RecoveryReadScopePort1、Core密文快照前后门禁，删除Swift旧检查及业务投影；失败不KDF，私有能力不可用也先刷新原文件。Native141/Application115/strictClippy/Foundation66、Flutter887/analyze、新Swift6 provider与Release61真实None/Unsaved/Conflict/损坏阻断/恢复保存/AlreadySaved清理/冷开、exact原cipher和归档及2完整独立比较通过。放弃票据/恢复列表/副本仍开，见typed-recovery-state-contract.md。
 
 ### B — macOS 原生窗口与 Flutter Shell
 

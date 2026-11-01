@@ -23,6 +23,7 @@ pub mod events;
 pub mod password;
 pub mod recovery_retirement;
 pub mod source;
+mod source_snapshot;
 pub mod storage;
 pub mod totp;
 

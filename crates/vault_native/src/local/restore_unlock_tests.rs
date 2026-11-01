@@ -621,3 +621,6 @@ fn typed_saved_recovery_cleanup_outer_failure_before_action_preserves_draft_and_
 
 #[path = "editing_authorization_tests.rs"]
 mod editing_authorization_tests;
+
+#[path = "recovery_read_tests.rs"]
+mod recovery_read_tests;

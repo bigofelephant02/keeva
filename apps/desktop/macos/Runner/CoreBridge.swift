@@ -16,6 +16,7 @@ class CoreBridge {
     private var workspace: NativeRecoveryWorkspace?
     private var detachedRecoveryName: String?
     private var recoveryListing: [Data: String] = [:]
+    private var recoveryReadScope: NativeRecoveryReadScopeRegistration?
     private var backupReadScope: NativeBackupReadScopeRegistration?
     private var sourceID: Data?
     private var selectionID: String?
@@ -110,7 +111,6 @@ class CoreBridge {
     private struct OpenPayload {
         let workspace: NativeRecoveryWorkspace?
         let id: Data?
-        let recovery: UInt32
         var readOnlyNotice: String? {
             workspace == nil ? "当前以只读方式打开，暂时无法检查此前未保存的修改。请检查本机存储空间与权限，然后重新打开以恢复编辑。" : nil
         }
@@ -167,6 +167,7 @@ class CoreBridge {
         if let inactiveObserver { NSWorkspace.shared.notificationCenter.removeObserver(inactiveObserver) }
         clearClipboard()
         recoveryCleanupCapability = nil
+        recoveryReadScope?.close(); recoveryReadScope = nil
         editingAuthorizationSelection?.close(); editingAuthorizationSelection = nil
         backupReadScope?.close()
         attachmentRead?.shutdown(); attachmentExportScope?.close()
@@ -274,6 +275,7 @@ class CoreBridge {
 
     private func reset() {
         recoveryCleanupCapability = nil
+        recoveryReadScope?.close(); recoveryReadScope = nil
         editingAuthorizationSelection?.close(); editingAuthorizationSelection = nil
         backupReadScope?.close(); backupReadScope = nil
         generation += 1
@@ -308,6 +310,7 @@ class CoreBridge {
     // unlock. Closing the library uses reset() instead.
     private func revokeSessionPresentation(invalidatePending: Bool = true) {
         recoveryCleanupCapability = nil
+        recoveryReadScope?.close(); recoveryReadScope = nil
         editingAuthorizationSelection?.close(); editingAuthorizationSelection = nil
         backupReadScope?.close(); backupReadScope = nil
         if invalidatePending {
@@ -411,14 +414,13 @@ class CoreBridge {
             work(result, publish: { payload in
                 guard let value = payload as? OpenPayload else { throw FileAccessFailure.unavailable }
                 self.workspace = value.workspace; self.sourceID = value.id
-                var opened: [String: Any] = ["name": url.lastPathComponent, "recovery": value.recovery, "selection": selection]
+                var opened: [String: Any] = ["name": url.lastPathComponent, "selection": selection]
                 if let notice = value.readOnlyNotice { opened["readOnlyNotice"] = notice }
                 return opened
             }) {
                 _ = try source.refresh()
                 // File errors stay file errors. Only app-private metadata may
                 // degrade an explicit selection to the ordinary reader.
-                let observed = try fileAccess.read(capability).bytes
                 do {
                     let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
                     let id = try workspace.sourceIdentity(forVaultAt: url)
@@ -426,13 +428,11 @@ class CoreBridge {
                     let previous = try workspace.location(sourceID: id)
                     try workspace.rememberSelection(.init(sourceID: id, filename: url.lastPathComponent, readBookmark: bookmark,
                         writeDirectoryBookmark: selectedWrites?.bookmark.storedData() ?? previous?.location.writeDirectoryBookmark, lastOpened: Date()), replacing: previous?.version)
-                    let observation = try NativeLocalWriteBinding.inspectRecovery(sourceID: id, observed: observed,
-                        access: workspace.recoveryAccess, capability: workspace.recovery)
-                    return OpenPayload(workspace: workspace, id: id, recovery: observation.disposition)
+                    return OpenPayload(workspace: workspace, id: id)
                 } catch {
                     // A recent-item identity check must never be bypassed.
                     if expectedSource != nil { throw error }
-                    return OpenPayload(workspace: nil, id: nil, recovery: 0)
+                    return OpenPayload(workspace: nil, id: nil)
                 }
             }
         } catch { result(failure(error)) }
@@ -644,7 +644,7 @@ class CoreBridge {
             work(result, publish: { payload in
                 guard let payload = payload as? OpenPayload else { throw FileAccessFailure.unavailable }
                 self.workspace = payload.workspace; self.sourceID = payload.id
-                return ["name": location.url.lastPathComponent, "selection": selection, "recovery": payload.recovery]
+                return ["name": location.url.lastPathComponent, "selection": selection]
             }) {
                 _ = try source.refresh()
                 let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
@@ -652,7 +652,7 @@ class CoreBridge {
                 let previous = try workspace.location(sourceID: identity)
                 try workspace.rememberSelection(.init(sourceID: identity, filename: location.url.lastPathComponent,
                     readBookmark: bookmark, writeDirectoryBookmark: location.bookmark.storedData(), lastOpened: Date()), replacing: previous?.version)
-                return OpenPayload(workspace: workspace, id: identity, recovery: 0)
+                return OpenPayload(workspace: workspace, id: identity)
             }
         } catch { result(FlutterError(code: "created_not_opened", message: "密码库已创建，请使用“打开密码库”重新打开它", details: nil)) }
     }
@@ -991,7 +991,7 @@ class CoreBridge {
     }
 
     private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
-        guard host != 0, kl_abi_version() == 15 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
+        guard host != 0, kl_abi_version() == 16 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
         let args = call.arguments as? [String: Any] ?? [:]
         switch call.method {
         case "systemAccent":
@@ -1080,18 +1080,32 @@ class CoreBridge {
                 result(value.transport)
             } catch { result(FlutterError(code: "preferences", message: "无法保存设置，请重试", details: nil)) }
         case "open": select(args, result)
-        case "lockedRecovery":
-            guard args["selection"] as? String == selectionID, local == nil else {
-                result(FlutterError(code: "stale", message: "密码库已切换，请重新打开文件", details: nil)); return
+        case "prepareRecoveryReadScope":
+            guard args["selection"] as? String == selectionID, let selectionID,
+                  activeSession == nil, local == nil, let source = binding else {
+                result(FlutterError(code: "stale", message: "操作已失效，请重新打开密码库", details: nil)); return
             }
-            guard let workspace, let sourceID, let access, let readCapability else {
-                result(0); return
+            recoveryReadScope?.close(); recoveryReadScope = nil
+            guard let workspace, let sourceID else {
+                // Read-only fallback still refreshes the selected original.
+                // A file-access failure must not unlock an older cache.
+                work(result) { _ = try source.refresh(); return NSNull() }
+                return
             }
-            work(result) {
-                let observed = try access.read(readCapability).bytes
-                return try NativeLocalWriteBinding.inspectRecovery(sourceID: sourceID, observed: observed,
-                    access: workspace.recoveryAccess, capability: workspace.recovery).disposition
+            work(result, publish: { payload in
+                guard let scope = payload as? NativeRecoveryReadScopeRegistration else { throw FileAccessFailure.unavailable }
+                self.recoveryReadScope = scope
+                return ["host": self.host, "source": source.source, "registration": scope.registration, "selection": selectionID]
+            }) {
+                _ = try source.refresh()
+                return try NativeRecoveryReadScopeRegistration(host: self.host, source: source.source, sourceID: sourceID,
+                    access: workspace.recoveryAccess, capability: workspace.recovery)
             }
+        case "closeRecoveryReadScope":
+            guard let registration = args["registration"] as? UInt64,
+                  recoveryReadScope?.registration == registration else { result(false); return }
+            recoveryReadScope?.close(); recoveryReadScope = nil
+            result(true)
         case "reload":
             // Flutter confirms abandoning form intent against typed Rust state.
             // Reload is a same-selection file capability operation; resetting

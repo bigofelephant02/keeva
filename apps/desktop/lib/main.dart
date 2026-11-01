@@ -15,6 +15,7 @@ import 'bridge/backup_restore.dart' as backup_restore;
 import 'bridge/attachment_export.dart' as attachment_export;
 import 'bridge/editing_authorization.dart' as editing_authorization;
 import 'bridge/recovery_cleanup.dart' as recovery_cleanup;
+import 'bridge/recovery_state.dart' as recovery_state;
 import 'backup_browser_dialog.dart';
 import 'application/action_registry.dart';
 import 'application/entry_shortcuts.dart';
@@ -2263,6 +2264,20 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
 
   Future<void> unlockWithRecovery({String? suppliedSecret}) async {
     final opened = operation;
+    // Detached recovery retains its separate workflow until that API migrates.
+    // For an original file, Rust must inspect recovery before any unlock KDF.
+    if (recovery != 4) {
+      setState(() {
+        busy = true;
+        error = null;
+      });
+      try {
+        await refreshLockedRecovery(requireResult: true);
+      } finally {
+        if (mounted && opened == operation) setState(() => busy = false);
+      }
+      if (!mounted || opened != operation) return;
+    }
     bool restore = false, preserveCopy = false;
     final cleanupSelection = sourceSelection;
     if (recovery == 2) {
@@ -3897,19 +3912,25 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
-  Future<void> refreshLockedRecovery() async {
+  Future<void> refreshLockedRecovery({bool requireResult = false}) async {
     final selection = sourceSelection, started = operation;
-    if (selection == null) return;
+    if (selection == null || token != null || recovery == 4) return;
+    bool isCurrent() =>
+        mounted &&
+        started == operation &&
+        sourceSelection == selection &&
+        token == null;
     try {
-      final disposition = await coreChannel.invokeMethod<int>(
-        'lockedRecovery',
-        {'selection': selection},
+      final disposition = await recovery_state.readRecoveryState(
+        selection: selection,
+        isCurrent: isCurrent,
       );
-      if (mounted && started == operation && sourceSelection == selection) {
-        setState(() => recovery = disposition ?? 0);
+      if (isCurrent()) {
+        setState(() => recovery = disposition);
       }
     } on PlatformException catch (e) {
-      if (mounted && started == operation && sourceSelection == selection) {
+      if (requireResult) rethrow;
+      if (isCurrent()) {
         setState(() => failure(e));
       }
     }
