@@ -25,6 +25,8 @@ class SyntheticCore {
   bool dirty = false, authorized = false, failEdit = false, failSave = false;
   bool cancelAuthorization = false;
   int recoveryDisposition = 0, recoveryPreparations = 0, recoveryCopies = 0;
+  int recoveryCopySource = 1, recoveryCopyFrozenSource = 1;
+  String? recoveryCopyAttempt;
   int authorizations = 0;
   bool failRecoveryAuthentication = false;
   Completer<Object?>? recoveryPreparationCompletion;
@@ -163,16 +165,67 @@ class SyntheticCore {
           'valid': (args['uri'] as String).startsWith('otpauth://totp/'),
         });
       case 'prepareRecoveryCopy':
-        recoveryPreparations++;
+        throw StateError(
+          'Legacy recovery authentication business route forbidden',
+        );
+      case 'prepareRecoveryCopyScope':
+        expectSync(args.keys.toSet(), {'selection', 'ticket', 'attempt'});
         expectSync(args['selection'], expectedSource);
         expectSync(args['ticket'], 'synthetic-observation-ticket');
+        recoveryCopyAttempt = args['attempt'] as String;
+        recoveryCopyFrozenSource = recoveryCopySource;
+        return {
+          'host': 2,
+          'source': recoveryCopyFrozenSource,
+          'registration': 79,
+          'selection': expectedSource,
+          'ticket': recoveryCopyAttempt,
+        };
+      case 'syntheticPrepareRecoveryCopy':
+        recoveryPreparations++;
+        expectSync(args.keys.toSet(), {
+          'host',
+          'source',
+          'registration',
+          'password',
+        });
+        expectSync(args['host'], 2);
+        expectSync(args['source'], recoveryCopyFrozenSource);
+        expectSync(args['registration'], 79);
         if (recoveryPreparationCompletion != null)
           return recoveryPreparationCompletion!.future;
-        if (failRecoveryAuthentication)
-          throw PlatformException(
-            code: 'core_5',
-            message: '无法用该主密码解锁。请确认主密码和密码库文件；当前版本不支持密钥文件或复合凭据。',
-          );
+        if (failRecoveryAuthentication) throw PlatformException(code: 'core_5');
+        return true;
+      case 'adoptRecoveryCopyRequest':
+        expectSync(args, {
+          'host': 2,
+          'source': recoveryCopyFrozenSource,
+          'registration': 79,
+          'request': 81,
+          'ticket': recoveryCopyAttempt,
+        });
+        return true;
+      case 'syntheticConfirmRecoveryCopy':
+        expectSync(args, {
+          'host': 2,
+          'source': recoveryCopyFrozenSource,
+          'registration': 79,
+          'request': 81,
+        });
+        return null;
+      case 'syntheticCancelRecoveryCopy':
+        expectSync(args, {'host': 2, 'request': 81});
+        return null;
+      case 'endRecoveryCopyAuthentication':
+        expectSync(args['ticket'], recoveryCopyAttempt);
+        expectSync(
+          args.keys.toSet(),
+          args.containsKey('abandonRequest')
+              ? {'ticket', 'abandonRequest'}
+              : {'ticket'},
+        );
+        if (args.containsKey('abandonRequest'))
+          expectSync(args['abandonRequest'], 81);
         return true;
       case 'prepareManualBackupScope':
         manualBackups++;
@@ -2012,10 +2065,7 @@ void main() {
             core.discards,
         0,
       );
-      expect(
-        find.text('无法用该主密码解锁。请确认主密码和密码库文件；当前版本不支持密钥文件或复合凭据。'),
-        findsOneWidget,
-      );
+      expect(find.text('无法用该主密码验证保留的修改，请使用最后一次设置的主密码'), findsOneWidget);
       expect(
         tester
             .widget<TextField>(find.byKey(const Key('password')))

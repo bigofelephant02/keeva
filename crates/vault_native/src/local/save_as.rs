@@ -459,6 +459,42 @@ pub extern "C" fn kl_save_as_close(owner: u64, handle: u64) -> u32 {
     })
 }
 
+// Recovery authentication transports exact existing plans, never an alternate
+// copy state. Both source-bound and detached origins exclude ordinary sessions.
+pub(super) fn recovery_copy_check(
+    owner: u64,
+    request: u64,
+    source: Option<(u64, u64)>,
+    generation: u64,
+) -> Result<u64, Status> {
+    let c = get(owner, request)?;
+    let Some(identity) = c.plan.recovery_copy_identity() else {
+        return Err(Status::InvalidArgument);
+    };
+    if identity.source != source || identity.generation != generation {
+        return Err(Status::StaleEpoch);
+    }
+    if !Arc::ptr_eq(&hosts().get(owner).map_err(Status::from)?, &c.host) {
+        return Err(Status::InvalidHandle);
+    }
+    c.host.save_as_candidate(&c.plan).map_err(Status::from)?;
+    Ok(identity.revision)
+}
+pub(super) fn recovery_copy_cancel(owner: u64, request: u64) -> Result<(), Status> {
+    let c = {
+        let mut requests = SAVES_AS.lock().map_err(|_| Status::Internal)?;
+        let Some(c) = requests.get(&request) else {
+            return Ok(());
+        };
+        if c.owner != owner || c.plan.recovery_copy_identity().is_none() {
+            return Err(Status::InvalidHandle);
+        }
+        requests.remove(&request).ok_or(Status::Internal)?
+    };
+    let _ = c.host.cancel_save_as(&c.plan);
+    Ok(())
+}
+
 // Ordinary session-copy admission is deliberately distinct from every backup
 // and recovery plan. The existing plan remains the only lifecycle authority.
 pub(super) fn session_copy_check(

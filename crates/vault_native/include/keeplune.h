@@ -813,6 +813,29 @@ typedef struct {
 uint32_t kl_recovery_mutation_scope_register(uint64_t host, uint64_t request,
  KlRecoveryMutationScopePort port, uint64_t *out_registration);
 uint32_t kl_recovery_mutation_scope_unregister(uint64_t host, uint64_t registration);
+/* Private recovery-copy authentication/transaction capability, ABI1/reserved0.
+ * Same owned synchronous, same-thread exactly-once lease contract as above.
+ * source0 explicitly means detached recovery and requires an empty host; otherwise
+ * freeze this source epoch/host generation. ID/fingerprint are exact 32-byte
+ * Rust-observed metadata cached by the platform, never supplied by Dart.
+ * This capability may settle a private recovery transaction, so is not a read
+ * scope. Rust wraps namespace actions in the matching Core lifecycle fence.
+ * One registration per host. Unconfirmed typed prepare belongs to the scope:
+ * retirement/replacement/drop cancels only that pending recovery-origin plan.
+ * Native opaque adoption followed by typed confirm transfers plan ownership;
+ * confirmed plan survives registration retirement until explicit owner close.
+ * No credentials, model or candidate bytes cross this capability ABI. */
+typedef uint32_t (*KlRecoveryCopyScopeAction)(void *, KlLocalScope);
+typedef struct {
+ uint32_t abi_version; uint32_t reserved; void *context;
+ void (*retain)(void *); void (*release)(void *);
+ uint32_t (*with_scope)(void *, KlRecoveryCopyScopeAction, void *);
+} KlRecoveryCopyScopePort;
+uint32_t kl_recovery_copy_scope_register(uint64_t host, uint64_t source,
+ const uint8_t *recovery_id32, const uint8_t *expected_fingerprint32,
+ KlRecoveryCopyScopePort port, uint64_t *out_registration);
+uint32_t kl_recovery_copy_scope_unregister(uint64_t host, uint64_t registration);
+
 
 
 uint32_t kl_attachment_export(uint64_t host, KlSessionToken token,

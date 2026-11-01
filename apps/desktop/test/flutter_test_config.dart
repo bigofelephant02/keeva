@@ -104,6 +104,79 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  Future<frb.BridgeRecoveryCopyReceipt> crateApiPrepareRecoveryCopy({
+    required BigInt hostHandle,
+    required BigInt sourceHandle,
+    required BigInt registration,
+    required String password,
+  }) async {
+    bool? prepared;
+    try {
+      // Test-only Rust simulation. Product Native routes never receive a password.
+      prepared = await coreChannel.invokeMethod<bool>(
+        'syntheticPrepareRecoveryCopy',
+        {
+          'host': hostHandle.toInt(),
+          'source': sourceHandle.toInt(),
+          'registration': registration.toInt(),
+          'password': password,
+        },
+      );
+    } on PlatformException catch (error) {
+      throw switch (error.code) {
+        'core_1' => frb.BridgeRecoveryCopyError.invalidArgument,
+        'core_2' => frb.BridgeRecoveryCopyError.invalidHandle,
+        'core_3' => frb.BridgeRecoveryCopyError.locked,
+        'core_4' => frb.BridgeRecoveryCopyError.staleEpoch,
+        'core_5' => frb.BridgeRecoveryCopyError.invalidCredentials,
+        'core_6' => frb.BridgeRecoveryCopyError.invalidDatabase,
+        'core_7' => frb.BridgeRecoveryCopyError.unsupportedFormat,
+        'core_9' => frb.BridgeRecoveryCopyError.resourceLimit,
+        'core_10' => frb.BridgeRecoveryCopyError.conflict,
+        'core_11' => frb.BridgeRecoveryCopyError.notFound,
+        'core_13' => frb.BridgeRecoveryCopyError.storageUnavailable,
+        'core_14' => frb.BridgeRecoveryCopyError.recoveryRequired,
+        'core_15' => frb.BridgeRecoveryCopyError.commitUncertain,
+        _ => frb.BridgeRecoveryCopyError.internal,
+      };
+    }
+    if (prepared != true) throw frb.BridgeRecoveryCopyError.internal;
+    return frb.BridgeRecoveryCopyReceipt(
+      host: hostHandle,
+      source: sourceHandle,
+      registration: registration,
+      request: BigInt.from(81),
+      revision: BigInt.zero,
+    );
+  }
+
+  @override
+  Future<void> crateApiConfirmRecoveryCopy({
+    required BigInt hostHandle,
+    required BigInt sourceHandle,
+    required BigInt registration,
+    required BigInt request,
+  }) async {
+    await coreChannel.invokeMethod<void>('syntheticConfirmRecoveryCopy', {
+      'host': hostHandle.toInt(),
+      'source': sourceHandle.toInt(),
+      'registration': registration.toInt(),
+      'request': request.toInt(),
+    });
+  }
+
+  @override
+  Future<void> crateApiCancelRecoveryCopy({
+    required BigInt hostHandle,
+    required BigInt request,
+  }) async {
+    await coreChannel.invokeMethod<void>('syntheticCancelRecoveryCopy', {
+      'host': hostHandle.toInt(),
+      'request': request.toInt(),
+    });
+  }
+
+  @override
   Future<frb.BridgeSessionCopyReceipt> crateApiPrepareSessionCopy({
     required BigInt hostHandle,
     required BigInt sessionHandle,

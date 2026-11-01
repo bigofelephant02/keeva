@@ -117,7 +117,7 @@ void main() {
       expect(core.authorizations, 0);
       expect(core.unlocks, 0);
       expect(
-        find.text('无法用该主密码解锁。请确认主密码和密码库文件；当前版本不支持密钥文件或复合凭据。'),
+        find.text('无法用该主密码验证保留的修改，请使用最后一次设置的主密码'),
         findsOneWidget,
       );
       expect(find.text('验证并恢复'), findsOneWidget);

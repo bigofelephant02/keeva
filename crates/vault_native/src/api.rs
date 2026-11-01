@@ -2681,3 +2681,78 @@ pub fn finish_session_copy(
         Err(BridgeSessionCopyError::InvalidHandle)
     }
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BridgeRecoveryCopyError {
+    InvalidArgument,
+    InvalidHandle,
+    Locked,
+    StaleEpoch,
+    InvalidCredentials,
+    InvalidDatabase,
+    UnsupportedFormat,
+    Conflict,
+    NotFound,
+    ResourceLimit,
+    StorageUnavailable,
+    RecoveryRequired,
+    CommitUncertain,
+    Internal,
+}
+pub struct BridgeRecoveryCopyReceipt {
+    pub host: u64,
+    pub source: u64,
+    pub registration: u64,
+    pub request: u64,
+    pub revision: u64,
+}
+/// Fresh main-password authentication; no credential reaches Native.
+pub fn prepare_recovery_copy(
+    host_handle: u64,
+    source_handle: u64,
+    registration: u64,
+    password: String,
+) -> Result<BridgeRecoveryCopyReceipt, BridgeRecoveryCopyError> {
+    let password = zeroize::Zeroizing::new(password);
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        super::local::prepare_recovery_copy_typed(
+            host_handle,
+            source_handle,
+            registration,
+            &password,
+        )
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (host_handle, source_handle, registration, password);
+        Err(BridgeRecoveryCopyError::InvalidHandle)
+    }
+}
+pub fn confirm_recovery_copy(
+    host_handle: u64,
+    source_handle: u64,
+    registration: u64,
+    request: u64,
+) -> Result<(), BridgeRecoveryCopyError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        super::local::confirm_recovery_copy_typed(host_handle, source_handle, registration, request)
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (host_handle, source_handle, registration, request);
+        Err(BridgeRecoveryCopyError::InvalidHandle)
+    }
+}
+pub fn cancel_recovery_copy(host_handle: u64, request: u64) -> Result<(), BridgeRecoveryCopyError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        super::local::cancel_recovery_copy_typed(host_handle, request)
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (host_handle, request);
+        Err(BridgeRecoveryCopyError::InvalidHandle)
+    }
+}

@@ -2,7 +2,12 @@
 use super::*;
 mod attachments;
 mod output_scope;
+mod recovery_copy_auth;
 mod recovery_mutation;
+pub(super) use recovery_copy_auth::{
+    cancel as cancel_recovery_copy_typed, confirm as confirm_recovery_copy_typed,
+    prepare as prepare_recovery_copy_typed,
+};
 mod recovery_read;
 pub(super) use output_scope::export_entry_attachment_typed;
 pub(super) use output_scope::manual_backup;
@@ -23,6 +28,7 @@ pub(super) fn clear_backup_read_host(owner: Option<u64>) {
     backup_read::clear(owner);
     output_scope::clear(owner);
     recovery_read::clear(owner);
+    recovery_copy_auth::clear(owner);
     recovery_mutation::clear(owner);
     restore_unlock::clear(owner);
 }
@@ -101,6 +107,7 @@ pub(super) fn drain() {
     backup_read::clear(None);
     output_scope::clear(None);
     recovery_read::clear(None);
+    recovery_copy_auth::clear(None);
     recovery_mutation::clear(None);
     restore_unlock::clear(None);
     creation::drain();
@@ -114,6 +121,7 @@ pub(super) fn remove_host(host: u64) {
     backup_read::clear(Some(host));
     output_scope::clear(Some(host));
     recovery_read::clear(Some(host));
+    recovery_copy_auth::clear(Some(host));
     recovery_mutation::clear(Some(host));
     restore_unlock::clear(Some(host));
     creation::remove_host(host);

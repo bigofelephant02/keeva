@@ -277,6 +277,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeRecoveryCopyError dco_decode_bridge_recovery_copy_error(dynamic raw);
+
+  @protected
+  BridgeRecoveryCopyReceipt dco_decode_bridge_recovery_copy_receipt(
+    dynamic raw,
+  );
+
+  @protected
   BridgeRecoveryDisposition dco_decode_bridge_recovery_disposition(dynamic raw);
 
   @protected
@@ -794,6 +802,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeRecoveryCleanupResult sse_decode_bridge_recovery_cleanup_result(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeRecoveryCopyError sse_decode_bridge_recovery_copy_error(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeRecoveryCopyReceipt sse_decode_bridge_recovery_copy_receipt(
     SseDeserializer deserializer,
   );
 
@@ -1457,6 +1475,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_recovery_cleanup_result(
     BridgeRecoveryCleanupResult self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_recovery_copy_error(
+    BridgeRecoveryCopyError self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_recovery_copy_receipt(
+    BridgeRecoveryCopyReceipt self,
     SseSerializer serializer,
   );
 

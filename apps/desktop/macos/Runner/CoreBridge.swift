@@ -102,6 +102,7 @@ class CoreBridge {
     private struct NewLocation { let url: URL; let access: NativeWriteDirectoryAccess; let capability: WriteDirectoryCapability; let bookmark: DirectoryWriteBookmark }
     private var creationLocation: NewLocation?
     private var pendingRecoveryCopy: NativeRecoverySaveAsRequest?
+    private var recoveryCopyAuthentication: (selection: String, attempt: String, source: UInt64, scope: NativeRecoveryCopyScopeRegistration)?
     private final class OutputSelection {
         let ticket = UUID().uuidString
         let selection: String
@@ -190,6 +191,7 @@ class CoreBridge {
         clearClipboard()
         recoveryCleanupCapability = nil
         recoveryReadScope?.close(); recoveryReadScope = nil
+        recoveryCopyAuthentication?.scope.close(); recoveryCopyAuthentication = nil
         manualBackupSelection?.close(); manualBackupSelection = nil
         sessionCopySelection?.close(); sessionCopySelection = nil
         editingAuthorizationSelection?.close(); editingAuthorizationSelection = nil
@@ -300,6 +302,7 @@ class CoreBridge {
     private func reset() {
         recoveryCleanupCapability = nil
         recoveryReadScope?.close(); recoveryReadScope = nil
+        recoveryCopyAuthentication?.scope.close(); recoveryCopyAuthentication = nil
         manualBackupSelection?.close(); manualBackupSelection = nil
         sessionCopySelection?.close(); sessionCopySelection = nil
         editingAuthorizationSelection?.close(); editingAuthorizationSelection = nil
@@ -337,6 +340,7 @@ class CoreBridge {
     private func revokeSessionPresentation(invalidatePending: Bool = true) {
         recoveryCleanupCapability = nil
         recoveryReadScope?.close(); recoveryReadScope = nil
+        recoveryCopyAuthentication?.scope.close(); recoveryCopyAuthentication = nil
         manualBackupSelection?.close(); manualBackupSelection = nil
         sessionCopySelection?.close(); sessionCopySelection = nil
         editingAuthorizationSelection?.close(); editingAuthorizationSelection = nil
@@ -769,23 +773,44 @@ class CoreBridge {
         let grant = try writes.openBookmark(bookmark)
         return NewLocation(url: url, access: writes, capability: grant, bookmark: bookmark)
     }
-    private func prepareRecoveryCopy(_ args: [String: Any], _ result: @escaping FlutterResult) {
-        guard args["selection"] as? String == selectionID, let choice = discardChoice,
-              args["ticket"] as? String == choice.ticket, let workspace,
-              (binding != nil || detachedRecoveryName != nil), local == nil, recoveryCopyBinding == nil, pendingRecoveryCopy == nil else {
+    private func prepareRecoveryCopyScope(_ args: [String: Any], _ result: @escaping FlutterResult) {
+        guard Set(args.keys) == Set(["selection", "ticket", "attempt"]),
+              args["selection"] as? String == selectionID, let selectionID, let choice = discardChoice,
+              args["ticket"] as? String == choice.ticket,
+              let attempt = args["attempt"] as? String, !attempt.isEmpty, attempt.utf8.count <= 128,
+              let workspace, (binding != nil || detachedRecoveryName != nil),
+              local == nil, recoveryCopyBinding == nil, pendingRecoveryCopy == nil else {
             result(FlutterError(code: "stale", message: "恢复选择已失效，请重新打开密码库", details: nil)); return
         }
-        let source = binding?.source
-        work(result, publish: { payload in
-            guard let request = payload as? NativeRecoverySaveAsRequest else { throw FileAccessFailure.unavailable }
-            self.pendingRecoveryCopy = request
-            return true
-        }) {
-            var password = (args["password"] as? String).map { Data($0.utf8) }
-            defer { let count = password?.count ?? 0; password?.resetBytes(in: 0..<count) }
-            return try NativeRecoverySaveAsRequest.prepare(host: self.host, source: source, observation: choice.observation,
-                password: password, keyfile: nil, recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
+        recoveryCopyAuthentication?.scope.close(); recoveryCopyAuthentication = nil
+        do {
+            let source = binding?.source ?? 0
+            let scope = try NativeRecoveryCopyScopeRegistration(host: host, source: source,
+                sourceID: choice.observation.sourceID, expectedFingerprint: choice.observation.fingerprint,
+                access: workspace.recoveryAccess, capability: workspace.recovery)
+            recoveryCopyAuthentication = (selectionID, attempt, source, scope)
+            result(["host": host, "source": source, "registration": scope.registration,
+                    "selection": selectionID, "ticket": attempt])
+        } catch { result(failure(error)) }
+    }
+    private func adoptRecoveryCopyRequest(_ args: [String: Any], _ result: @escaping FlutterResult) {
+        guard Set(args.keys) == Set(["host", "source", "registration", "request", "ticket"]),
+              let auth = recoveryCopyAuthentication, auth.selection == selectionID,
+              args["ticket"] as? String == auth.attempt, args["host"] as? UInt64 == host,
+              args["source"] as? UInt64 == auth.source,
+              args["registration"] as? UInt64 == auth.scope.registration,
+              let request = args["request"] as? UInt64, request != 0, pendingRecoveryCopy == nil else {
+            result(FlutterError(code: "stale", message: "恢复选择已失效，请重新验证", details: nil)); return
         }
+        do { pendingRecoveryCopy = try NativeRecoverySaveAsRequest.adoptOpaque(host: host, context: request); result(true) }
+        catch { result(failure(error)) }
+    }
+    private func endRecoveryCopyAuthentication(_ args: [String: Any], _ result: @escaping FlutterResult) {
+        guard let auth = recoveryCopyAuthentication, args["ticket"] as? String == auth.attempt else { result(false); return }
+        if let request = args["abandonRequest"] as? UInt64, pendingRecoveryCopy?.opaqueContext == request {
+            pendingRecoveryCopy?.cancel(); pendingRecoveryCopy = nil
+        }
+        recoveryCopyAuthentication = nil; auth.scope.close(); result(true)
     }
     private func saveRecoveryCopy(_ args: [String: Any], _ result: @escaping FlutterResult) {
         guard args["selection"] as? String == selectionID, let request = pendingRecoveryCopy, recoveryCopyBinding == nil else {
@@ -1093,7 +1118,7 @@ class CoreBridge {
     }
 
     private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
-        guard host != 0, kl_abi_version() == 17 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
+        guard host != 0, kl_abi_version() == 18 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
         let args = call.arguments as? [String: Any] ?? [:]
         switch call.method {
         case "systemAccent":
@@ -1368,7 +1393,9 @@ class CoreBridge {
                 _ = try NativeLocalWriteBinding.observeRecoveryForRetirement(sourceID: id, access: workspace.recoveryAccess, capability: workspace.recovery)
                 return workspace
             }
-        case "prepareRecoveryCopy": prepareRecoveryCopy(args, result)
+        case "prepareRecoveryCopyScope": prepareRecoveryCopyScope(args, result)
+        case "adoptRecoveryCopyRequest": adoptRecoveryCopyRequest(args, result)
+        case "endRecoveryCopyAuthentication": endRecoveryCopyAuthentication(args, result)
         case "saveRecoveryCopy": saveRecoveryCopy(args, result)
         case "checkRecoveryCopy": checkRecoveryCopy(args, result)
         case "openSavedRecoveryCopy": openSavedRecoveryCopy(args, result)

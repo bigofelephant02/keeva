@@ -1,0 +1,449 @@
+//! Real KDBX recovery authentication, private mutation capability only.
+use super::*;
+use std::{
+    fs::{self, File},
+    os::{fd::AsRawFd, unix::fs::PermissionsExt},
+};
+struct Provider {
+    file: File,
+    mode: AtomicUsize,
+    after: Mutex<Option<Box<dyn FnOnce() -> u32 + Send>>>,
+}
+impl Provider {
+    fn scope(&self) -> KlLocalScope {
+        KlLocalScope {
+            descriptor: self.file.as_raw_fd(),
+            reserved: 0,
+            callbacks: KlLocalCallbacks {
+                context: std::ptr::null_mut(),
+                check: Some(check_ok),
+                publish: Some(publish_ok),
+                io_denied: None,
+            },
+        }
+    }
+    fn port(p: &Arc<Self>) -> KlRecoveryCopyScopePort {
+        KlRecoveryCopyScopePort {
+            abi_version: 1,
+            reserved: 0,
+            context: Arc::as_ptr(p).cast_mut().cast(),
+            retain: Some(retain),
+            release: Some(release),
+            with_scope: Some(scopes),
+        }
+    }
+}
+unsafe extern "C" fn retain(p: *mut c_void) {
+    unsafe { Arc::increment_strong_count(p.cast::<Provider>()) }
+}
+unsafe extern "C" fn release(p: *mut c_void) {
+    unsafe { Arc::decrement_strong_count(p.cast::<Provider>()) }
+}
+unsafe extern "C" fn check_ok(_: *mut c_void) -> u32 {
+    0
+}
+unsafe extern "C" fn publish_ok(_: *mut c_void, a: Action, c: *mut c_void) -> u32 {
+    unsafe { a(c) }
+}
+unsafe extern "C" fn scopes(p: *mut c_void, a: CopyAction, c: *mut c_void) -> u32 {
+    let p = unsafe { &*p.cast::<Provider>() };
+    let mode = p.mode.load(Ordering::SeqCst);
+    if mode == 1 {
+        return 13;
+    }
+    if mode == 2 {
+        return 0;
+    }
+    if mode == 4 {
+        let raw = c as usize;
+        let fd = p.file.as_raw_fd();
+        return std::thread::spawn(move || unsafe {
+            a(
+                raw as *mut c_void,
+                KlLocalScope {
+                    descriptor: fd,
+                    reserved: 0,
+                    callbacks: KlLocalCallbacks {
+                        context: std::ptr::null_mut(),
+                        check: Some(check_ok),
+                        publish: Some(publish_ok),
+                        io_denied: None,
+                    },
+                },
+            )
+        })
+        .join()
+        .unwrap_or(255);
+    }
+    let _ = unsafe { a(c, p.scope()) };
+    if mode == 3 {
+        let _ = unsafe { a(c, p.scope()) };
+    }
+    let hook = match p.after.lock() {
+        Ok(mut h) => h.take(),
+        Err(_) => return 255,
+    };
+    if let Some(hook) = hook {
+        let code = hook();
+        if code != 0 {
+            return code;
+        }
+    }
+    if mode == 5 { 13 } else { 0 }
+}
+struct Fixture {
+    root: tempfile::TempDir,
+    owner: u64,
+    host: Arc<CoreHost>,
+    source: u64,
+    provider: Arc<Provider>,
+    registration: u64,
+    fingerprint: [u8; 32],
+    id: [u8; 32],
+}
+impl Fixture {
+    fn new(detached: bool) -> Self {
+        let root = tempfile::tempdir().unwrap();
+        for name in ["vault", "recovery"] {
+            fs::create_dir(root.path().join(name)).unwrap();
+            fs::set_permissions(root.path().join(name), fs::Permissions::from_mode(0o700)).unwrap();
+        }
+        let mut db = keepass::db::Database::new();
+        db.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
+        let mut bytes = vec![];
+        db.save(
+            &mut bytes,
+            keepass::DatabaseKey::new().with_password("fixture-only"),
+        )
+        .unwrap();
+        fs::write(root.path().join("vault/input.kdbx"), &bytes).unwrap();
+        let owner = hosts().create().unwrap();
+        let host = hosts().get(owner).unwrap();
+        let source = host.source_create().unwrap();
+        host.source_read_publish(host.source_read_begin(source).unwrap(), &bytes)
+            .unwrap();
+        let token = host
+            .unlock_source(
+                &vault_kdbx::EditableKdbxCodec,
+                source,
+                UnlockCredentials {
+                    password: Some("fixture-only"),
+                    keyfile: None,
+                },
+            )
+            .unwrap();
+        let provider = Arc::new(Provider {
+            file: File::open(root.path().join("recovery")).unwrap(),
+            mode: AtomicUsize::new(0),
+            after: Mutex::new(None),
+        });
+        let vault = File::open(root.path().join("vault")).unwrap();
+        let vault_scope = KlLocalScope {
+            descriptor: vault.as_raw_fd(),
+            reserved: 0,
+            callbacks: KlLocalCallbacks {
+                context: std::ptr::null_mut(),
+                check: Some(check_ok),
+                publish: Some(publish_ok),
+                io_denied: None,
+            },
+        };
+        let id = [37; 32];
+        let mut writer = 0;
+        let mut authority = 0;
+        assert_eq!(
+            unsafe {
+                kl_local_bind(
+                    owner,
+                    KlSessionToken {
+                        handle: token.handle,
+                        epoch: token.epoch,
+                    },
+                    vault_scope,
+                    provider.scope(),
+                    b"input.kdbx".as_ptr(),
+                    10,
+                    id.as_ptr(),
+                    &mut writer,
+                    &mut authority,
+                )
+            },
+            0
+        );
+        let context = context(owner, writer).unwrap();
+        unsafe {
+            mutate_command(
+                &context,
+                provider.scope(),
+                vault_domain::VaultMutation::EditMetadata {
+                    edit: vault_domain::VaultMetadataEdit {
+                        name: Some("Synthetic recovery copy"),
+                        history_max_items: None,
+                        history_max_size: None,
+                        recycle_bin_enabled: None,
+                        confirm_history_pruning: false,
+                    },
+                    revision: 0,
+                },
+            )
+        }
+        .unwrap();
+        let (fd, fence) = unsafe { scope(provider.scope()) }.unwrap();
+        let state = RecoveryFileState::new(fd, RecoveryId::new(id).unwrap(), &fence).unwrap();
+        let blob = state.bind(fd, &fence).unwrap().read().unwrap();
+        let fingerprint = blob.fingerprint();
+        host.close_token(token).unwrap();
+        let _ = kl_local_close(owner, writer);
+        drop(context);
+        let (owner, host, source) = if detached {
+            assert_eq!(crate::kl_host_destroy(owner), 0);
+            let owner = hosts().create().unwrap();
+            (owner, hosts().get(owner).unwrap(), 0)
+        } else {
+            (owner, host, source)
+        };
+        let mut f = Self {
+            root,
+            owner,
+            host,
+            source,
+            provider,
+            registration: 0,
+            fingerprint,
+            id,
+        };
+        assert_eq!(f.register(), 0);
+        f
+    }
+    fn register(&mut self) -> u32 {
+        unsafe {
+            kl_recovery_copy_scope_register(
+                self.owner,
+                self.source,
+                self.id.as_ptr(),
+                self.fingerprint.as_ptr(),
+                Provider::port(&self.provider),
+                &mut self.registration,
+            )
+        }
+    }
+    fn prepare(&self, password: &str) -> Result<Receipt, Error> {
+        crate::api::prepare_recovery_copy(
+            self.owner,
+            self.source,
+            self.registration,
+            password.into(),
+        )
+    }
+    fn path(&self) -> std::path::PathBuf {
+        self.root
+            .path()
+            .join("recovery")
+            .join(format!("recovery-{}.klr", "25".repeat(32)))
+    }
+}
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        let _ = kl_recovery_copy_scope_unregister(self.owner, self.registration);
+        let _ = crate::kl_host_destroy(self.owner);
+    }
+}
+fn gate() -> std::sync::MutexGuard<'static, ()> {
+    crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+}
+#[test]
+fn recovery_copy_auth_source_and_detached_real_kdbx_confirm_transfer() {
+    let _g = gate();
+    for detached in [false, true] {
+        let f = Fixture::new(detached);
+        let before = fs::read(f.path()).unwrap();
+        let r = f.prepare("fixture-only").unwrap();
+        assert_eq!(r.host, f.owner);
+        assert_eq!(r.source, f.source);
+        assert_eq!(r.revision, 1);
+        assert!(crate::api::cancel_session_copy(f.owner, r.request).is_err());
+        assert!(crate::api::cancel_manual_backup(f.owner, r.request).is_err());
+        crate::api::confirm_recovery_copy(f.owner, f.source, f.registration, r.request).unwrap();
+        assert_eq!(
+            kl_recovery_copy_scope_unregister(f.owner, f.registration),
+            0
+        );
+        let source = if f.source == 0 {
+            None
+        } else {
+            let snap = f.host.host_snapshot().unwrap();
+            Some((
+                f.source,
+                snap.sources
+                    .iter()
+                    .find(|s| s.handle == f.source)
+                    .unwrap()
+                    .epoch,
+            ))
+        };
+        let generation = f.host.host_snapshot().unwrap().generation;
+        assert_eq!(
+            save_as::recovery_copy_check(f.owner, r.request, source, generation).unwrap(),
+            1
+        );
+        assert_eq!(fs::read(f.path()).unwrap(), before);
+        crate::api::cancel_recovery_copy(f.owner, r.request).unwrap();
+        crate::api::cancel_recovery_copy(f.owner, r.request).unwrap();
+    }
+}
+#[test]
+fn recovery_copy_auth_wrong_password_and_stale_witness_never_create_request() {
+    let _g = gate();
+    let mut f = Fixture::new(false);
+    assert!(matches!(
+        f.prepare("wrong-synthetic"),
+        Err(Error::InvalidCredentials)
+    ));
+    assert!(
+        get(f.owner, f.source, f.registration)
+            .unwrap()
+            .pending
+            .lock()
+            .unwrap()
+            .is_none()
+    );
+    f.fingerprint[0] ^= 1;
+    assert_eq!(f.register(), 0);
+    let before = fs::read(f.path()).unwrap();
+    assert!(matches!(f.prepare("fixture-only"), Err(Error::Conflict)));
+    assert_eq!(fs::read(f.path()).unwrap(), before);
+}
+#[test]
+fn recovery_copy_auth_lost_prepare_or_confirm_ack_exact_cleanup() {
+    let _g = gate();
+    let f = Fixture::new(false);
+    let r = f.prepare("fixture-only").unwrap();
+    assert_eq!(
+        kl_recovery_copy_scope_unregister(f.owner, f.registration),
+        0
+    );
+    assert!(
+        crate::api::confirm_recovery_copy(f.owner, f.source, f.registration, r.request).is_err()
+    );
+    crate::api::cancel_recovery_copy(f.owner, r.request).unwrap();
+    let f = Fixture::new(true);
+    let r = f.prepare("fixture-only").unwrap();
+    crate::api::confirm_recovery_copy(f.owner, f.source, f.registration, r.request).unwrap();
+    crate::api::cancel_recovery_copy(f.owner, r.request).unwrap();
+    assert_eq!(
+        kl_recovery_copy_scope_unregister(f.owner, f.registration),
+        0
+    );
+}
+#[test]
+fn recovery_copy_auth_outer_error_and_callback_contract_release_pending() {
+    let _g = gate();
+    for mode in [1, 2, 3, 4, 5] {
+        let f = Fixture::new(false);
+        let before = fs::read(f.path()).unwrap();
+        f.provider.mode.store(mode, Ordering::SeqCst);
+        assert!(f.prepare("fixture-only").is_err());
+        assert!(
+            get(f.owner, f.source, f.registration)
+                .unwrap()
+                .pending
+                .lock()
+                .unwrap()
+                .is_none()
+        );
+        assert_eq!(fs::read(f.path()).unwrap(), before);
+    }
+}
+#[test]
+fn recovery_copy_auth_late_lock_shutdown_and_source_epoch_are_revoked() {
+    let _g = gate();
+    for change in ["lock", "destroy", "refresh"] {
+        let f = Fixture::new(false);
+        let owner = f.owner;
+        let host = f.host.clone();
+        let source = f.source;
+        *f.provider.after.lock().unwrap() = Some(Box::new(move || match change {
+            "lock" => crate::kl_host_lock_all(owner),
+            "destroy" => crate::kl_host_destroy(owner),
+            _ => {
+                let read = match host.source_read_begin(source) {
+                    Ok(r) => r,
+                    Err(e) => return Status::from(e) as u32,
+                };
+                match host.source_read_publish(read, b"synthetic replacement") {
+                    Ok(_) => 0,
+                    Err(e) => Status::from(e) as u32,
+                }
+            }
+        }));
+        assert!(f.prepare("fixture-only").is_err());
+        assert!(f.root.path().join("recovery").exists());
+    }
+}
+#[test]
+fn recovery_copy_auth_wrong_owner_source_and_scope_replacement_preserve_request_ownership() {
+    let _g = gate();
+    let mut f = Fixture::new(false);
+    let r = f.prepare("fixture-only").unwrap();
+    assert!(
+        crate::api::confirm_recovery_copy(f.owner + 1, f.source, f.registration, r.request)
+            .is_err()
+    );
+    assert!(
+        crate::api::confirm_recovery_copy(f.owner, f.source + 1, f.registration, r.request)
+            .is_err()
+    );
+    assert!(crate::api::cancel_recovery_copy(f.owner + 1, r.request).is_err());
+    assert_eq!(f.register(), 0);
+    assert!(
+        crate::api::confirm_recovery_copy(f.owner, f.source, f.registration, r.request).is_err()
+    );
+    crate::api::cancel_recovery_copy(f.owner, r.request).unwrap();
+}
+
+struct InterruptedReplace(AtomicUsize);
+unsafe extern "C" fn interrupt_before_publish(raw: *mut c_void, a: Action, c: *mut c_void) -> u32 {
+    let p = unsafe { &*raw.cast::<InterruptedReplace>() };
+    // Replacing an existing file publishes backup, intent, then target.
+    if p.0.fetch_add(1, Ordering::SeqCst) == 2 {
+        return 13;
+    }
+    unsafe { a(c) }
+}
+#[test]
+fn recovery_copy_auth_settles_interrupted_exact_private_transaction_before_kdf() {
+    let _g = gate();
+    let f = Fixture::new(false);
+    let original = fs::read(f.path()).unwrap();
+    let failure = InterruptedReplace(AtomicUsize::new(0));
+    let borrowed = KlLocalScope {
+        descriptor: f.provider.file.as_raw_fd(),
+        reserved: 0,
+        callbacks: KlLocalCallbacks {
+            context: std::ptr::from_ref(&failure).cast_mut().cast(),
+            check: Some(check_ok),
+            publish: Some(interrupt_before_publish),
+            io_denied: None,
+        },
+    };
+    let (fd, fence) = unsafe { scope(borrowed) }.unwrap();
+    let name = f.path().file_name().unwrap().to_str().unwrap().to_owned();
+    let file = AuthorizedFileState::new(fd, &name, &fence).unwrap();
+    let provider = file.bind(fd, &fence).unwrap();
+    let observed = provider.read_snapshot(&name).unwrap();
+    assert!(
+        provider
+            .commit(&name, &original, Some(observed.version))
+            .is_err()
+    );
+    assert_eq!(failure.0.load(Ordering::SeqCst), 3);
+    drop(provider);
+    // The typed operation owns writable private scope and explicitly settles
+    // that exact interrupted transaction before authenticating the same witness.
+    let result = f.prepare("fixture-only").unwrap();
+    assert_eq!(fs::read(f.path()).unwrap(), original);
+    crate::api::confirm_recovery_copy(f.owner, f.source, f.registration, result.request).unwrap();
+    crate::api::cancel_recovery_copy(f.owner, result.request).unwrap();
+}

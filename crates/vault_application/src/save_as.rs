@@ -5,6 +5,14 @@ use crate::{
 };
 use vault_domain::CoreError;
 
+/// Process-local identity of one freshly authenticated private recovery copy.
+/// No fields/ciphertext or file capability are included.
+pub struct RecoveryCopyIdentity {
+    pub source: Option<(u64, u64)>,
+    pub generation: u64,
+    pub revision: u64,
+}
+
 /// Owns ciphertext and quota, never a decrypted model or retained credentials.
 /// No Clone/Debug/serialization and no public constructor.
 pub struct SaveAsPlan {
@@ -149,6 +157,29 @@ impl CoreHost {
             return Err(CoreError::Conflict);
         }
         Ok(())
+    }
+
+    /// Capability fence for explicit private-recovery transaction settlement.
+    /// Only a short namespace action may run inside this closure; never IO,
+    /// hashing, authentication or a recursive Core call.
+    pub fn recovery_copy_scope_publication<T>(
+        &self,
+        source: Option<(u64, u64)>,
+        generation: u64,
+        action: impl FnOnce() -> T,
+    ) -> Result<T, CoreError> {
+        let state = self.state()?;
+        if state.generation != generation {
+            return Err(CoreError::StaleEpoch);
+        }
+        if state.unlocks_in_flight != 0 {
+            return Err(CoreError::Conflict);
+        }
+        match source {
+            Some((id, epoch)) => Self::check_recovery_copy_source(&state, id, epoch)?,
+            None => Self::check_detached_recovery_host(&state)?,
+        }
+        Ok(action())
     }
 
     /// Fresh authentication of a private encrypted draft for create-only copy.
@@ -1373,6 +1404,22 @@ impl SaveAsPublication<'_> {
 }
 
 impl SaveAsPlan {
+    /// Opaque recovery-copy origin, frozen generation and candidate revision.
+    pub fn recovery_copy_identity(&self) -> Option<RecoveryCopyIdentity> {
+        match self.origin {
+            SaveAsOrigin::Recovery(_) | SaveAsOrigin::DetachedRecovery(_)
+                if self.purpose == SaveAsPurpose::Copy =>
+            {
+                Some(RecoveryCopyIdentity {
+                    source: self.source_epoch,
+                    generation: self.generation,
+                    revision: self.revision,
+                })
+            }
+            _ => None,
+        }
+    }
+
     /// Exact ordinary session-copy identity, excluding both recovery origins
     /// and manual backup. This reveals no candidate bytes or mutable state.
     pub fn session_copy_identity(&self) -> Option<(SessionToken, u64)> {

@@ -31,7 +31,7 @@ private func observe(_ raw: UnsafeMutableRawPointer?, _ scope: KlLocalScope) -> 
         catch { FileHandle.standardError.write(Data("RECOVERY_SCOPE_FAILURE\n".utf8)); exit(1) }
     }
     static func run() throws {
-        try check(CommandLine.arguments.count == 5 && kl_abi_version() == 17)
+        try check(CommandLine.arguments.count == 5 && kl_abi_version() == 18)
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("keeplune-recovery-read-scope-" + UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         defer { try? FileManager.default.removeItem(at: root) }

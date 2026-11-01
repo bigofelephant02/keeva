@@ -15,6 +15,7 @@ import 'bridge/backup_restore.dart' as backup_restore;
 import 'bridge/attachment_export.dart' as attachment_export;
 import 'bridge/editing_authorization.dart' as editing_authorization;
 import 'bridge/recovery_cleanup.dart' as recovery_cleanup;
+import 'bridge/recovery_copy.dart' as recovery_copy;
 import 'bridge/recovery_state.dart' as recovery_state;
 import 'bridge/manual_backup.dart' as manual_backup;
 import 'bridge/session_copy.dart' as session_copy;
@@ -2404,13 +2405,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     Map<String, dynamic>? acceptedUnlock;
     try {
       if (preserveCopy) {
-        final prepared = await coreChannel.invokeMethod<bool>(
-          'prepareRecoveryCopy',
-          {
-            'password': secret,
-            'selection': sourceSelection,
-            'ticket': copyTicket,
-          },
+        final selection = sourceSelection;
+        if (selection == null || copyTicket == null)
+          throw PlatformException(code: 'core_4', message: '恢复选择已失效，请重新打开密码库');
+        final prepared = await recovery_copy.prepareSelectedRecoveryCopy(
+          channel: coreChannel,
+          selection: selection,
+          confirmationTicket: copyTicket,
+          password: secret,
+          isCurrent: () =>
+              mounted && started == operation && sourceSelection == selection,
         );
         if (!mounted || started != operation || prepared != true) return;
         setState(() {

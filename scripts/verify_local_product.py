@@ -52,7 +52,7 @@ def main():
             checked(['cargo','run',*cargo,'--locked','-p','vault_kdbx','--features','dev-fixtures','--example','make_fixture','--',str(path),*([mode] if mode else [])])
             paths.append(str(path))
         output_scope_report = json.loads(checked(['python3','scripts/verify_output_scope_provider.py','--archive',str(archive),*paths]).stdout)
-        if output_scope_report.get('main_abi') != 17 or output_scope_report.get('four_credentials_readonly_registration') != 'passed':
+        if output_scope_report.get('main_abi') != 18 or output_scope_report.get('four_credentials_readonly_registration') != 'passed':
             raise RuntimeError('Output capability verification report missing')
         ownership_report = json.loads(checked(['python3','scripts/verify_editing_ownership.py','--archive',str(archive),paths[0]]).stdout)
         if ownership_report.get('reused_writer_shared_owner') != 'passed' or ownership_report.get('provisional_observer_failure') != 'passed':
@@ -65,14 +65,17 @@ def main():
                 (folder/'.keeplune-interop-fixture').write_bytes(b'synthetic-only-v1\n')
                 mutation_paths.append(str(fixture))
             mutation_report=json.loads(checked(['python3','scripts/verify_recovery_mutation_scope.py','--archive',str(archive),*mutation_paths]).stdout)
-            if mutation_report.get('main_abi') != 17 or mutation_report.get('typed_finish_or_recovery_archival_invoked') is not False:
+            if mutation_report.get('main_abi') != 18 or mutation_report.get('typed_finish_or_recovery_archival_invoked') is not False:
                 raise RuntimeError('Recovery mutation capability verification report missing')
+            copy_report=json.loads(checked(['python3','scripts/verify_recovery_copy_scope.py','--archive',str(archive),*mutation_paths]).stdout)
+            if copy_report.get('main_abi') != 18 or copy_report.get('typed_finish_or_recovery_archival_invoked') is not False:
+                raise RuntimeError('Recovery copy authentication capability verification report missing')
         recovery_read_report = json.loads(checked(['python3','scripts/verify_recovery_read_scope.py','--archive',str(archive),*paths]).stdout)
-        if recovery_read_report.get('main_abi') != 17 or recovery_read_report.get('four_encrypted_source_registrations') != 'passed':
+        if recovery_read_report.get('main_abi') != 18 or recovery_read_report.get('four_encrypted_source_registrations') != 'passed':
             raise RuntimeError('Recovery scope verification report missing')
         result=checked([str(binary),*paths],timeout=60)
         expected=b'PASS: formal local ABI1, four credential disk-recovery/save cycles, readonly refusal, Native permissions/regrant, scoped callbacks and ordinary bounded reopen\n'
         if result.stdout != expected: raise RuntimeError('Unexpected formal probe output')
-    print(json.dumps({'synthetic_only':True,'main_abi':17,'owned_output_scope_provider':'passed','editing_writer_ownership':'passed','recovery_read_scope_provider':'passed','local_extension_abi':1,'four_credentials_disk_recovery_save':'passed','four_credentials_metadata_name_and_history_pruning':'passed','four_credentials_already_saved_cleanup_without_file_rewrite':'passed','unsaved_cleanup_and_changed_hash':'refused','metadata_stale_revision_and_missing_confirmation':'refused','legacy_harness_does_not_validate_typed_risk_policy':True,'typed_risk_policy_evidence':'Rust vault_native typed mutation tests; not executed by this legacy harness','private_container_and_source_map':'passed','four_credentials_explicit_draft_retirement':'passed','stale_retirement_preserves_newer_draft':'passed','cold_process_metadata_and_bookmarks':'passed','damaged_stale_or_oversize_metadata':'refused','native_permission_and_regrant':'passed','ordinary_codec_write_refusal':'passed','post_save_revoke_uncertainty':'passed','post_retirement_revoke_uncertainty':'passed','invalid_publication_count':'passed','actual_encoding_saving_cancel_cases':6,'development_symbols_excluded':True,'archive':str(archive.relative_to(ROOT)),'archive_sha256':hashlib.sha256(archive.read_bytes()).hexdigest(),'actual_app_sandbox_or_gui':False}))
+    print(json.dumps({'synthetic_only':True,'main_abi':18,'owned_output_scope_provider':'passed','editing_writer_ownership':'passed','recovery_read_scope_provider':'passed','local_extension_abi':1,'four_credentials_disk_recovery_save':'passed','four_credentials_metadata_name_and_history_pruning':'passed','four_credentials_already_saved_cleanup_without_file_rewrite':'passed','unsaved_cleanup_and_changed_hash':'refused','metadata_stale_revision_and_missing_confirmation':'refused','legacy_harness_does_not_validate_typed_risk_policy':True,'typed_risk_policy_evidence':'Rust vault_native typed mutation tests; not executed by this legacy harness','private_container_and_source_map':'passed','four_credentials_explicit_draft_retirement':'passed','stale_retirement_preserves_newer_draft':'passed','cold_process_metadata_and_bookmarks':'passed','damaged_stale_or_oversize_metadata':'refused','native_permission_and_regrant':'passed','ordinary_codec_write_refusal':'passed','post_save_revoke_uncertainty':'passed','post_retirement_revoke_uncertainty':'passed','invalid_publication_count':'passed','actual_encoding_saving_cancel_cases':6,'development_symbols_excluded':True,'archive':str(archive.relative_to(ROOT)),'archive_sha256':hashlib.sha256(archive.read_bytes()).hexdigest(),'actual_app_sandbox_or_gui':False}))
 
 if __name__=='__main__': main()

@@ -1,0 +1,12 @@
+compare-typed-recovery-copy source
+PASS: independent synthetic KeePass engine operation
+resave-typed-recovery-copy source
+PASS: independent synthetic KeePass engine operation
+compare-typed-recovery-copy source
+PASS: independent synthetic KeePass engine operation
+compare-typed-recovery-copy detached
+PASS: independent synthetic KeePass engine operation
+resave-typed-recovery-copy detached
+PASS: independent synthetic KeePass engine operation
+compare-typed-recovery-copy detached
+PASS: independent synthetic KeePass engine operation
