@@ -1,3 +1,15 @@
+## 2026-11-01：A-05bc 单次选址实际Sandbox有限验证
+
+- 内部专用probe实际仅一个SavePanel，无第二目录面板。所选文件scope→同卷replacement stage0600/fsync→RENAME_EXCL原子创建通过；已有目标EEXIST且原bytes不变，相邻文件创建EPERM。scope没有扩成父目录能力。
+- 父目录open EPERM，因此未验证目录同步/断电持久性；冷书签、完整selected-item Rust事务和普通替换保存均未实现，不把有限probe冒充产品完成。见interaction-simplification.md与evidence/single-selection-probe-2026-11-01/。
+- helper正常退出、注销并移Trash；源66旧双面板构建包亦注销移Trash，合成draft/证据/容器保留，正式65未更新。A-05bb及单次操作产品验收仍开放，顶层30/37、7未完成。
+
+## 2026-11-01：用户纠正保存交互，优先简化
+
+- 用户指出当前实机流程让人重复选保存文件、再选同目录授权，要求能自动完成的步骤不交给用户控制。该设计不予验收；暂停沿旧交互完成A-05bb，优先重构平台文件能力，让保存目标仅选择一次。不得简单把文件书签提升为父目录授权，也不得关闭Sandbox或牺牲Rust事务安全。
+- 66已实际普通解锁、接受库名修改后的备份失败、原cipher保持、精确加密draft保留、错误密码拒绝与取消选址不丢draft；尚未保存任何恢复副本，source/detached完整验收未通过。仅隔离备份路径使用过可逆阻断，已恢复；helper已正常退出、注销并移Trash，合成库/加密draft/数据容器保留。
+- 正式65保持。下一步验证标准单次SavePanel的文件能力与安全原子发布适配，并自动处理可确定的核验/恢复，只询问必要目标及真实冲突决策。顶层仍30/37完成、7未完成，源码Swift旧业务2组7入口；不会把新UX整改算成额外顶层需求。
+
 ## 2026-11-01：A-05bb 恢复副本执行代码接线，产品验收待补
 
 - 已确认的Recovery/DetachedRecovery原SaveAsPlan经typed run/finish/cancel执行；ABI19新增request-bound输出scope，完成复用RecoveryMutationScope1与原事务/proof，不伪造活session。删除Swift旧save/check/openSaved/cancel/complete恢复副本业务，Native C业务包装只留内部harness。
