@@ -43,6 +43,12 @@ impl SessionKey {
             .transpose()?;
         Ok(Self { password, keyfile })
     }
+    fn from_password_digest(digest: Zeroizing<[u8; 32]>) -> Self {
+        Self {
+            password: Some(digest),
+            keyfile: None,
+        }
+    }
     fn vendor_key(&self) -> Result<DatabaseKey, CoreError> {
         let mut key = DatabaseKey::new();
         if let Some(digest) = &self.password {
@@ -73,6 +79,18 @@ impl SessionKey {
 /// qualification. Accepts ordinary credentials, never fixed fixture passwords.
 pub struct EditableKdbxCodec;
 impl VaultCodec for EditableKdbxCodec {
+    fn unlock_with_password_digest(
+        &self,
+        input: &[u8],
+        digest: &[u8],
+    ) -> Result<Box<dyn VaultDocument>, CoreError> {
+        qualify_input(input)?;
+        let key = SessionKey::from_password_digest(authentication::digest(digest)?);
+        let mut document = decode_editable(input, key)?;
+        document.authentication = authentication::Authentication::quick();
+        Ok(Box::new(document))
+    }
+
     fn unlock(&self, input: &[u8], password: &str) -> Result<Box<dyn VaultDocument>, CoreError> {
         self.unlock_with_credentials(
             input,
@@ -87,24 +105,35 @@ impl VaultCodec for EditableKdbxCodec {
         input: &[u8],
         credentials: UnlockCredentials<'_>,
     ) -> Result<Box<dyn VaultDocument>, CoreError> {
-        if input.len() > MAX_DATABASE_BYTES {
-            return Err(CoreError::ResourceLimit);
-        }
-        let version = Database::get_version(&mut &input[..]).map_err(map_error)?;
-        if !matches!(version, DatabaseVersion::KDB4(1)) {
-            return Err(CoreError::UnsupportedFormat);
-        }
+        qualify_input(input)?;
+        let authentication = authentication::Authentication::primary(&credentials)?;
         let key = SessionKey::new(&credentials)?;
-        let mut document = key.decode(input)?;
-        if !matches!(document.database.config.version, DatabaseVersion::KDB4(1))
-            || document.restrictions != [ReadOnlyReason::FormatNotFullyValidated]
-        {
-            return Err(CoreError::UnsupportedFormat);
-        }
-        document.session_key = Some(key);
+        let mut document = decode_editable(input, key)?;
+        document.authentication = authentication;
         Ok(Box::new(document))
     }
 }
+fn qualify_input(input: &[u8]) -> Result<(), CoreError> {
+    if input.len() > MAX_DATABASE_BYTES {
+        return Err(CoreError::ResourceLimit);
+    }
+    let version = Database::get_version(&mut &input[..]).map_err(map_error)?;
+    if !matches!(version, DatabaseVersion::KDB4(1)) {
+        return Err(CoreError::UnsupportedFormat);
+    }
+    Ok(())
+}
+fn decode_editable(input: &[u8], key: SessionKey) -> Result<KdbxDocument, CoreError> {
+    let mut document = key.decode(input)?;
+    if !matches!(document.database.config.version, DatabaseVersion::KDB4(1))
+        || document.restrictions != [ReadOnlyReason::FormatNotFullyValidated]
+    {
+        return Err(CoreError::UnsupportedFormat);
+    }
+    document.session_key = Some(key);
+    Ok(document)
+}
+
 pub(super) fn encode(document: &KdbxDocument) -> Result<Vec<u8>, CoreError> {
     let key = document
         .session_key

@@ -338,7 +338,8 @@
 - [x] **F-03y** 设置接受前冲突三选：取消保输入，确认重载处理无记录/旧已保存回执及外替书签，另存后仅确切副本续输入/重读revision/重确认。33定向、791全量Flutter/analyze、Release51签名；49另存3产物完整独立保真、51已授权保存后冲突重载/正常再解锁且external cipher保留。旧恢复传输仍归A-05，VoiceOver等父F-03未通过。见current-vault-settings-ui.md与release51-verification.json。
 
 - [x] **F-04b系统存储适配（有限合成验证）** 独立DP Keychain/biometryCurrentSet/ThisDeviceOnly provider，精确add-only/借bytes/read/delete与错误分类；strictSwift6/macOS12编译、内存假SecItem harness和verifier3测试通过。未接产品/ABI，未真实Keychain或生物识别，store成功不是登记完成。见quick-unlock-provider.md。
-- [ ] **F-04b** 解决规格 §3.3 与当前禁用决策的差距：设计并验证可选择开启的安全快速解锁，或由产品需求明确批准调整 V1 范围；不得仅凭“设备支持生物识别”就存储主密码或声称已启用。系统provider有限切片已实现，Rust登记/撤销与来源生命周期、typed产品接入、正确签名profile和真机合成库仍待完成。
+- [x] **F-04b认证适配（有限自动化验证）** 独立零化one-shot材料与普通/quick/其他来源；摘要使用原KDF/认证/预算，readonly不升writer，quick/stage/改密不继承登记材料。默认1/local-write3、Foundation67/330.509s通过；4.0仅头拒绝非真实认证，未接Native/FRB/UI或系统授权。见quick-unlock-authentication.md。
+- [ ] **F-04b** 解决规格 §3.3 与当前禁用决策的差距：设计并验证可选择开启的安全快速解锁，或由产品需求明确批准调整 V1 范围；不得仅凭“设备支持生物识别”就存储主密码或声称已启用。认证材料与系统provider有限切片已实现，Rust登记/撤销与来源生命周期、typed产品接入、正确签名profile、快速路径独立互操作和真机合成库仍待完成。
 
 ### G — V1 发布门槛
 

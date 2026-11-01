@@ -67,7 +67,31 @@ pub struct StagedStructuralEdit {
     pub receipt: Option<vault_domain::structural_undo::StructuralReceipt>,
 }
 
+/// Authentication provenance supplied by the trusted codec, never by UI input.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum AuthenticationOrigin {
+    OtherCredentials,
+    MasterPassword,
+    QuickUnlock,
+}
+
+/// Key-equivalent secret. Core must fence access by source/session lifecycle.
+/// Rust-only synchronous borrowing; never expose through DTOs or logs.
+/// Implementations must zeroize their owned storage on drop.
+pub trait QuickUnlockMaterial: Send {
+    fn with_bytes(&self, visitor: &mut dyn FnMut(&[u8]));
+}
+
 pub trait VaultDocument: Send {
+    fn authentication_origin(&self) -> AuthenticationOrigin {
+        AuthenticationOrigin::OtherCredentials
+    }
+    /// One-shot transfer, available only after successful primary authentication.
+    /// This capability grants no writer authorization.
+    fn take_quick_unlock_material(&mut self) -> Option<Box<dyn QuickUnlockMaterial>> {
+        None
+    }
+
     #[cfg(feature = "local-write")]
     fn stage_mutation_recorded(
         &self,
@@ -303,6 +327,16 @@ pub struct UnlockCredentials<'a> {
 }
 
 pub trait VaultCodec: Send + Sync {
+    /// Password-factor digest, not a password string, keyfile or transformed KDF key.
+    /// The caller must already hold a lifecycle-fenced, platform-authorized lease.
+    fn unlock_with_password_digest(
+        &self,
+        _encrypted: &[u8],
+        _digest: &[u8],
+    ) -> Result<Box<dyn VaultDocument>, CoreError> {
+        Err(CoreError::UnsupportedFormat)
+    }
+
     fn unlock(&self, encrypted: &[u8], password: &str)
     -> Result<Box<dyn VaultDocument>, CoreError>;
 

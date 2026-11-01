@@ -15,6 +15,7 @@ pub use session_codec::EditableKdbxCodec;
 mod copy_upgrade;
 #[cfg(feature = "copy-upgrade")]
 pub use copy_upgrade::UpgradeCopyCodec;
+mod authentication;
 #[cfg(feature = "local-write")]
 mod creation;
 #[cfg(feature = "local-write")]
@@ -73,6 +74,7 @@ pub struct KdbxCodec;
 
 struct KdbxDocument {
     database: Database,
+    authentication: authentication::Authentication,
     #[cfg(feature = "local-write")]
     session_key: Option<session_codec::SessionKey>,
     // Stable pagination order without duplicating the decrypted database in a DTO cache.
@@ -86,6 +88,15 @@ struct KdbxDocument {
 }
 
 impl VaultCodec for KdbxCodec {
+    fn unlock_with_password_digest(
+        &self,
+        encrypted: &[u8],
+        digest: &[u8],
+    ) -> Result<Box<dyn VaultDocument>, CoreError> {
+        authentication::decode_quick(encrypted, digest)
+            .map(|d| Box::new(d) as Box<dyn VaultDocument>)
+    }
+
     fn unlock(
         &self,
         encrypted: &[u8],
@@ -105,8 +116,10 @@ impl VaultCodec for KdbxCodec {
         encrypted: &[u8],
         credentials: UnlockCredentials<'_>,
     ) -> Result<Box<dyn VaultDocument>, CoreError> {
-        decode_document(encrypted, credentials)
-            .map(|document| Box::new(document) as Box<dyn VaultDocument>)
+        let authentication = authentication::Authentication::primary(&credentials)?;
+        let mut document = decode_document(encrypted, credentials)?;
+        document.authentication = authentication;
+        Ok(Box::new(document))
     }
 }
 
@@ -269,6 +282,7 @@ fn decode_document_with_key(
     drop(parse_lease);
     Ok(KdbxDocument {
         database,
+        authentication: authentication::Authentication::default(),
         #[cfg(feature = "local-write")]
         session_key: None,
         order,
@@ -352,6 +366,18 @@ impl KdbxDocument {
     }
 }
 impl VaultDocument for KdbxDocument {
+    fn authentication_origin(&self) -> vault_application::AuthenticationOrigin {
+        self.authentication.origin
+    }
+    fn take_quick_unlock_material(
+        &mut self,
+    ) -> Option<Box<dyn vault_application::QuickUnlockMaterial>> {
+        self.authentication
+            .material
+            .take()
+            .map(|v| Box::new(v) as Box<dyn vault_application::QuickUnlockMaterial>)
+    }
+
     fn vault_settings(&self) -> Result<vault_domain::VaultSettings, CoreError> {
         metadata::settings(self)
     }

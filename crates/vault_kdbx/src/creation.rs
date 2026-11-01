@@ -45,6 +45,7 @@ impl NewVaultCodec for NewKdbxVault {
         }
         lease.shrink(charge)?;
         let document = KdbxDocument {
+            authentication: authentication::Authentication::default(),
             database,
             session_key: Some(session_codec::SessionKey::new(&credentials)?),
             order: Vec::new(),

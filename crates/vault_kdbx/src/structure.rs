@@ -526,6 +526,7 @@ fn stage_model_capturing_creation(
     let mut lease = document._resident.fork()?;
     lease.grow(growth)?;
     let mut staged = KdbxDocument {
+        authentication: authentication::Authentication::default(),
         database: document.database.clone(),
         session_key: document.session_key.as_ref().map(|k| k.fork_for_edit()),
         order: document.order.clone(),

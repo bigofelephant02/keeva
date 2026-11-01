@@ -25,4 +25,4 @@ python3 -m unittest discover -s scripts/tests -p test_biometric_key_store_verifi
 
 只读本机签名预检发现已有 Apple Development identity，但两个标准 provisioning profile 目录均无 profile；未打印身份标识或证书内容。Apple 明确现代 Keychain access-group entitlement 需 profile 授权，后续须核对实际签名应用和系统授权，不能据此声称所有 Keychain API 均不可用或要求另购账号。此预检仅覆盖所检查目录，不证明不存在其他位置的 profile。[Apple TN3137](https://developer.apple.com/documentation/technotes/tn3137-on-mac-keychains)。
 
-仍需 Rust 认证材料、source/session/epoch/generation 与 credential-generation 登记/撤销合同，typed 用户授权/主密码回退，以及真实签名合成库的开启、冷开、取消、锁定、改密、禁用、更新身份和辅助功能验收。F-04b 与 G-02 保持开放；正式应用未更新，顶层 30/37 已完成、7 项未完成。
+Rust 材料基础见 [quick-unlock-authentication.md](quick-unlock-authentication.md)；仍需 source/session/epoch/generation 与 credential-generation 登记/撤销合同，typed 用户授权/主密码回退，以及真实签名合成库的开启、冷开、取消、锁定、改密、禁用、更新身份和辅助功能验收。F-04b 与 G-02 保持开放；正式应用未更新，顶层 30/37 已完成、7 项未完成。

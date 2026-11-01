@@ -1,3 +1,9 @@
+## 2026-11-02：快速解锁 Rust 认证材料与摘要适配（未接产品）
+
+- Application新增不依赖具体codec的AuthenticationOrigin/QuickUnlockMaterial及默认无能力trait口；KDBX主密码成功后才附独立Zeroizing32bytes owner，one-shot同步借用，不Debug/Clone/serde。quick摘要走原KDF/认证/预算/解析，标QuickUnlock且不产登记材料；readonly不设session_key、不升writer资格，可编辑仍原4.1资格。stage/creation/改密显式不继承登记材料/来源，旧摘要不能解锁改密后文件。无Native/FRB/C ABI/UI新增路径，平台门禁未完成前不暴露材料。
+- 默认认证1/local-write认证3最终通过；首轮2过1因现有writer不支持生成4.0而失败，修正为仅版本头入口拒绝测试，明确不算真实4.0摘要认证。Foundation全67阶段/330.509s通过，含所有feature组合、严格clippy、Rust/原生生命周期；未改Flutter，不重复1309全量。原始成功/失败日志及计时见quick-unlock-authentication.md。
+- 尚缺Core-owned source/hostgeneration/sourceepoch/sessionepoch/revision与稳定库身份登记、取消/锁定/切库/改密撤销、丢回执清理，及typed产品开启/主密码回退、真实profile/生物识别/独立快速路径互操作和辅助功能。不能把原普通密码24组矩阵冒称新摘要路径证据。正式65未覆盖，F-04b继续开放，固定 **30/37完成、7未完成**。
+
 ## 2026-11-02：快速解锁 macOS 安全存储适配（未接产品）
 
 - 新增独立BiometricKeyStore，固定service+完整opaqueaccount，仅DP Keychain/sync=false、biometryCurrentSet/WhenPasscodeSetThisDeviceOnly；add-only不覆盖，读取新LAContext/零reuse/无设备密码fallback，同步借Security CFData原bytes，精确delete。材料不经过Dart/String/SwiftData/普通偏好，未新增Swift业务编排。非交互store成功只代表存储接受，Rust尚须控制interactive读取验证和登记完成。

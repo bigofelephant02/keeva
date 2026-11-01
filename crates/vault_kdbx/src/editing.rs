@@ -302,6 +302,7 @@ pub(super) fn stage_entry(
     let mut lease = document._resident.fork()?;
     lease.grow(additional)?;
     let mut staged = KdbxDocument {
+        authentication: authentication::Authentication::default(),
         database: document.database.clone(),
         session_key: document.session_key.as_ref().map(|key| key.fork_for_edit()),
         order: document.order.clone(),
