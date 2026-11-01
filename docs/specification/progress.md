@@ -1,3 +1,13 @@
+## 2026-11-01：A-05bl 保存后位置资格迁Rust、typed库名与元数据发布门
+
+- 删除Swift savedLocationState中phase/revision/saved_revision解释及最后kl_session_vault_name业务JSON读取。Core在同生命周期锁下验证token/binding/source epoch/authority、Clean/无attempt、revision=saved_revision=expected，再允许只含namespace动作的发布；C只做精确context/host身份封装，ABI23/FRB2，非新增模型查询。
+- 书签序列化/hash/写入/fsync在Core锁外；Sources只在同次withDirectory能力栈内owned dup FD做IO，不跨同步借权栈或传Rust。最终rename执行Core fence→Native lease.publish，修正原Native IO锁跨Core调用的反序。metadata CAS、私有文件验证与尾检保留，拒绝发布不改旧记录且清临时文件。
+- Dart保存确认后复用typed queryVaultSettings，epoch/revision精确匹配才更新标题。名称读取失败/不匹配仍尽力更新书签并保留标题，可信null可清标题；可选刷新失败不改已提交保存结果、不重复写入。普通unlock writer准入本次未改；authority身份接纳门禁保留。
+- Core新增4、Native新增3 saved_location回归通过，local-product总212/copy213/probe214；严格Clippy/Foundation66（281.936s）、Swift6 workspace和旧包装隔离、Flutter1114/定向124/analyze通过（新增13）。FRB schema未变，无无谓codegen。签名74与源码冻结proof通过。
+- 隔离74只打开内部已标记合成副本；首次目录授权一次后两次改名保存（Synthetic Typed Metadata→Synthetic Location Restored）、两次冷解锁及可编辑能力通过，第二次保存无授权面板，窗口标题来自typed投影。Sources无.pending残留；两份保存各经官方KeePass完整Canonical比较/重存再比较及XC双文件检查，条目/历史/附件等其它值保持。前一轮用户在Documents新建的合成原件hash未变。
+- source/helper签名、主text/Flutter等价与源hash冻结核对通过，均退出注销移Trash；合成库/容器保留，正式65保持。证据evidence/saved-location-proof-2026-11-01/及saved-location-proof-contract.md。
+- Swift复审两组活跃内部债务已完成保存证明/库名这一组，普通解锁writer业务准入仍需typed收敛；旧路由0不代表边界整体完成。原9入口完整产品验收及V1固定30/37完成、7未完成保持，不关闭A-05/B-06。
+
 ## 2026-11-01：A-05bk 未调用旧Swift业务包装移出产品编译
 
 - LocalWriteBinding的11个旧方法（8个实例业务名含restoreBackup两重载、unlockSource与restore静态入口）及NativeNewAttachment描述类型移foundation/harness/legacy_local_operations.swift；ReadSourceBinding旧unlock移legacy_read_source_unlock.swift。无产品callsite，未改活跃savedLocationState或writer准入。

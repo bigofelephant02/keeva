@@ -1,0 +1,11 @@
+   Compiling vault_application v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_application)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.59s
+     Running unittests src/lib.rs (target/debug/deps/vault_application-76b087cbdb7c33e6)
+
+running 4 tests
+test save::tests::saved_location_same_revision_attempt_and_replaced_authority_cannot_reuse_proof ... ok
+test save::tests::saved_location_check_and_namespace_action_share_one_lifecycle_lock ... ok
+test save::tests::saved_location_exact_clean_authority_and_revision_are_checked_before_publication ... ok
+test save::tests::saved_location_source_refresh_lock_and_shutdown_revoke_exact_gate ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.00s

@@ -37,7 +37,7 @@ private func source(_ owner: UInt64, _ input: Data) throws -> UInt64 {
         catch { FileHandle.standardError.write(Data("RECOVERY_COPY_SCOPE_FAILURE\n".utf8)); exit(1) }
     }
     static func run() throws {
-        try check(CommandLine.arguments.count == 5 && kl_abi_version() == 22)
+        try check(CommandLine.arguments.count == 5 && kl_abi_version() == 23)
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("keeplune-recovery-copy-scope-" + UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         defer { try? FileManager.default.removeItem(at: root) }

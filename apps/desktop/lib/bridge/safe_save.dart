@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
 
 import '../src/rust/api.dart' as frb;
@@ -187,17 +189,40 @@ Future<frb.BridgeSaveState> safeSaveVault(
     throw _unconfirmed();
   }
   if (!isCurrent()) throw _revoked();
-  if (isCurrent()) {
-    try {
-      await _platform.invokeMethod<bool>('refreshSavedLocation', {
-        'handle': session.handle,
-        'epoch': session.epoch,
-        'revision': saved.revision.toInt(),
-      });
-    } catch (_) {
-      // The Rust transaction is already verified. Optional bookmark/recents IO
-      // cannot turn a committed save into a reported failure.
+  String? name;
+  var nameVerified = false;
+  try {
+    final metadata = await frb.queryVaultSettings(
+      hostHandle: BigInt.from(session.host),
+      sessionHandle: BigInt.from(session.handle),
+      epoch: BigInt.from(session.epoch),
+    );
+    if (metadata.epoch == saved.epoch &&
+        metadata.revision == saved.revision &&
+        (metadata.name == null ||
+            utf8.encode(metadata.name!).length <= 32768)) {
+      name = metadata.name;
+      nameVerified = true;
     }
+  } catch (_) {
+    // A title projection failure cannot undo the already verified write.
+  }
+  if (!isCurrent()) throw _revoked();
+  // Atomic replacement may invalidate the old file bookmark even when the
+  // title cannot be read. Native separately proves this exact saved revision.
+  try {
+    await _platform.invokeMethod<bool>('refreshSavedLocation', {
+      'host': session.host,
+      'writer': scope.request.writer.toInt(),
+      'handle': session.handle,
+      'epoch': session.epoch,
+      'revision': saved.revision.toInt(),
+      'vaultName': name,
+      'vaultNameVerified': nameVerified,
+    });
+  } catch (_) {
+    // Optional bookmark/title refresh cannot turn the confirmed write into a
+    // save failure or cause the same transaction to be executed again.
   }
   if (!isCurrent()) throw _revoked();
   return saved;

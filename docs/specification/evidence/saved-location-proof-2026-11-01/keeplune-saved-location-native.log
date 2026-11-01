@@ -1,0 +1,14 @@
+   Compiling vault_application v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_application)
+   Compiling vault_host v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_host)
+   Compiling vault_kdbx v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_kdbx)
+   Compiling vault_storage v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_storage)
+   Compiling vault_native v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_native)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.85s
+     Running unittests src/lib.rs (target/debug/deps/vault_native-777ca914423e2cbc)
+
+running 3 tests
+test local::saved_location::tests::saved_location_native_close_source_refresh_lock_shutdown_reject_stale_callback ... ok
+test local::saved_location::tests::saved_location_native_exact_tuple_calls_once_and_propagates_failure ... ok
+test local::saved_location::tests::saved_location_native_wrong_owner_token_authority_revision_never_calls_action ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 209 filtered out; finished in 0.02s

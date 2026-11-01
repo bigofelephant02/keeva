@@ -1,0 +1,50 @@
+{
+  "synthetic_only": true,
+  "main_abi": 23,
+  "frb_protocol": 2,
+  "source_hashes": {
+    "apps/desktop/lib/bridge/safe_save.dart": "1656552bdae0995d742a4fb7ca90bc7d4d2966275f5a3d94f9e16e23ad2b7ea7",
+    "apps/desktop/macos/Runner/CoreBridge.swift": "1cd8a4c71bd2e20b7008ecc6781643924d9e9504d1ff905ae5fc7cd5b3585d20",
+    "apps/desktop/pubspec.yaml": "4eac7a0b1d2de834337e9381cf3d5a6ee8448ba7fdf087dedebb66f7b44820c4",
+    "apps/desktop/test/editing_test.dart": "2cb9cbd6faaef5f374c57c4b657a38d691b5a63b63cf4d1c137d506647bca7de",
+    "apps/desktop/test/safe_save_test.dart": "94a801562e8a4fed8b3ef3c3a57602da1b6e0765f7f5d1f074c6fb83ca21d239",
+    "crates/vault_application/src/save/binding.rs": "1c034204ed835e22ede21d0f8049b3579a74f3f3e474ac62798dc2bad1969824",
+    "crates/vault_application/src/save/tests.rs": "e887f1ab8ef60d2bb1da09f7f5b60e470e1c0b2379fbb90cdf1e2cbe63905b01",
+    "crates/vault_native/include/keeplune.h": "27e09d16180e236a4d04f709726e5c905ed322ccf0d8852524609d447171331b",
+    "crates/vault_native/src/lib.rs": "c2563b8e7b70d6b6c6718748b5845ac87a030cade45ac1d8013d70977c0fa7d6",
+    "crates/vault_native/src/local.rs": "e850dae2062e90cef77103a480f2ec5dadb7a0f8bfea5cdd7274a79013e554e7",
+    "foundation/harness/editing_ownership_smoke.swift": "728229ee476dc6b7743b32f0185576d1faafd3c74277f5851a5cb615a4e4bba0",
+    "foundation/harness/local_product_smoke.swift": "a545a586431e326918c01f01a41875e07c3733fb307cabd87194153fe4c927df",
+    "foundation/harness/native_smoke.swift": "eb9ffdd211c2144352ce60a73f4b8908a1e2dda769d14c59a5971b59129453b6",
+    "foundation/harness/output_scope_provider_smoke.swift": "81bc28778862451172fc2c2a7705aed7396de85117d9c686f52dedf36435222b",
+    "foundation/harness/recovery_copy_scope_smoke.swift": "120e6a6d2a4e536faa96396efde8ca6b7de08a94e8944d1b1b0772ca1d41303e",
+    "foundation/harness/recovery_mutation_scope_smoke.swift": "25bc2f7dc998df55bcc586e38a420f6d8b5c8ef41b55cdb497fb7611b97f6431",
+    "foundation/harness/recovery_read_scope_smoke.swift": "89ee416903070fc8fb3ce2acc8f22af42789e866505fe5e2047cf5b3b821184d",
+    "foundation/harness/recovery_workspace_smoke.swift": "ebf43ec7d4536b48a2e507d69edc7c0a8a117664926ccec9ab5cd7f41bbfd18c",
+    "native/apple/LocalWriteBinding.swift": "1e2cf183a8862d1503ea6f12444fb7133c8820692fca8e2a9293af51cb476d70",
+    "native/apple/RecoveryWorkspace.swift": "7096ac6bf91201ae24ea0e725db9dd757e1fd958ec88a6a191a572a90a1c4fb4",
+    "scripts/verify_editing_ownership.py": "5425d55075e6869c028973d67763dafff7d4f74b3cb598a176a5c37e6f080ab4",
+    "scripts/verify_local_product.py": "ccfe545ef02cd10a4662162e89fc743c203de3dbbc0199da09e6b63a1d4294b2",
+    "scripts/verify_output_scope_provider.py": "e2ec473960a1b824bed1482a4e61902f572b98f0753c6d574b09b76a6a64a786",
+    "scripts/verify_recovery_copy_scope.py": "688c632e8f2ce07381fe1b8d06535e0ec2496b62684b2a8105ed023d8caf7e3b",
+    "scripts/verify_recovery_mutation_scope.py": "ff5e3e04fad44fee086a4fc114f5b1b518f0130920b104c43c72acf8870dafec",
+    "scripts/verify_recovery_read_scope.py": "2ff7dda6f6e921fa89c58f6e5007bf69edb66c2be496b10adbb70df54a825cd7",
+    "crates/vault_native/src/local/saved_location.rs": "d536c0dbb7d668c8f192a1cbd84f037e5df012332492e8ffa72f13067a31354e",
+    "crates/vault_native/src/local/saved_location_tests.rs": "fb24e595c1edef832c49907bac125ded940088a06217fed0ff19950a9b3ebdbd"
+  },
+  "independent_oracle_sha256": "f6fb23ba1e97f8735c034aee842f0d735ebc4f66705c2f08d4331fc1cf7a8359",
+  "formal65_unchanged": true,
+  "applications": [
+    {
+      "signature_valid": true,
+      "main_text_sha256": "e82c08ca1d0b224dc42e55e1d3336e31a7c808acfc214cf1ecb88cb3a43ff63f",
+      "flutter_sha256": "e7e26f89dda6b921c567e1ffa514be28ba702bc4fa9dcb881b3ba2809cb45c12"
+    },
+    {
+      "signature_valid": true,
+      "main_text_sha256": "e82c08ca1d0b224dc42e55e1d3336e31a7c808acfc214cf1ecb88cb3a43ff63f",
+      "flutter_sha256": "e7e26f89dda6b921c567e1ffa514be28ba702bc4fa9dcb881b3ba2809cb45c12"
+    }
+  ],
+  "temporary_apps_normally_exited_unregistered_and_trashed": true
+}

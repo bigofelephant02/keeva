@@ -10,6 +10,10 @@ import 'flutter_test_config.dart';
 class SaveApi extends SyntheticRustApi {
   int calls = 0, revisionReads = 0;
   BigInt? expected;
+  frb.BridgeVaultSettings? afterSaveMetadata;
+  Object? afterSaveReadError;
+  Future<void> Function()? duringAfterSaveRead;
+  String? vaultName = 'Synthetic Vault';
   frb.BridgeSaveError? failure;
   Future<frb.BridgeSaveState> Function()? complete;
   frb.BridgeSafeSavePolicy? policy;
@@ -21,7 +25,19 @@ class SaveApi extends SyntheticRustApi {
     required BigInt epoch,
   }) async {
     revisionReads++;
-    return frb.BridgeVaultSettings(epoch: epoch, revision: BigInt.from(4));
+    expect(hostHandle, BigInt.from(2));
+    expect(sessionHandle, BigInt.one);
+    expect(epoch, BigInt.one);
+    if (calls > 0) {
+      await duringAfterSaveRead?.call();
+      if (afterSaveReadError != null) throw afterSaveReadError!;
+      if (afterSaveMetadata != null) return afterSaveMetadata!;
+    }
+    return frb.BridgeVaultSettings(
+      epoch: epoch,
+      revision: BigInt.from(4),
+      name: vaultName,
+    );
   }
 
   @override
@@ -65,6 +81,9 @@ void main() {
   late bool current;
   late int refreshed;
   late bool refreshFails;
+  late bool refreshAccepted;
+  late List<Map<String, dynamic>> refreshArguments;
+  Future<void> Function()? duringRefresh;
   Future<void> Function()? scopeWait;
   setUp(() {
     api = SaveApi();
@@ -73,6 +92,9 @@ void main() {
     current = true;
     refreshed = 0;
     refreshFails = false;
+    refreshAccepted = true;
+    refreshArguments = [];
+    duringRefresh = null;
     scopeWait = null;
     scope = {
       'host': 2,
@@ -92,13 +114,29 @@ void main() {
           }
           if (call.method == 'refreshSavedLocation') {
             refreshed++;
-            expect(call.arguments, {'handle': 1, 'epoch': 1, 'revision': 4});
+            final arguments = Map<String, dynamic>.from(call.arguments as Map);
+            expect(arguments.keys.toSet(), {
+              'host',
+              'writer',
+              'handle',
+              'epoch',
+              'revision',
+              'vaultName',
+              'vaultNameVerified',
+            });
+            expect(arguments['host'], 2);
+            expect(arguments['writer'], 17);
+            expect(arguments['handle'], 1);
+            expect(arguments['epoch'], 1);
+            expect(arguments['revision'], 4);
+            refreshArguments.add(arguments);
+            await duringRefresh?.call();
             if (refreshFails)
               throw PlatformException(
                 code: 'private',
                 message: 'private diagnostic',
               );
-            return true;
+            return refreshAccepted;
           }
           fail('No legacy save fallback: ${call.method}');
         });
@@ -232,10 +270,12 @@ void main() {
     );
     expect(refreshed, 0);
   });
-  test('captured revision never queries a newer candidate', () async {
+  test('captured revision skips preflight and only reads exact saved title afterwards', () async {
     await safeSaveVault(session, expectedRevision: 4, isCurrent: () => current);
     expect(api.expected, BigInt.from(4));
-    expect(api.revisionReads, 0);
+    expect(api.revisionReads, 1);
+    expect(refreshArguments.single['vaultName'], 'Synthetic Vault');
+    expect(refreshArguments.single['vaultNameVerified'], true);
   });
   test(
     'captured revision cannot acknowledge another committed candidate',
@@ -255,4 +295,112 @@ void main() {
       expect(refreshed, 0);
     },
   );
+  test('confirmed title is read after persistence and passed with exact writer identity', () async {
+    final result = await save();
+    expect(result.phase, frb.BridgeSavePhase.clean);
+    expect(api.revisionReads, 2);
+    expect(refreshArguments.single['vaultName'], 'Synthetic Vault');
+    expect(refreshArguments.single['vaultNameVerified'], true);
+    expect(api.calls, 1);
+  });
+  test(
+    'verified absent vault name remains distinguishable from an unread title',
+    () async {
+      api.vaultName = null;
+      expect((await save()).phase, frb.BridgeSavePhase.clean);
+      expect(refreshArguments.single['vaultName'], null);
+      expect(refreshArguments.single['vaultNameVerified'], true);
+      expect(api.calls, 1);
+    },
+  );
+  for (final error in [
+    frb.BridgeReadError.internal,
+    frb.BridgeReadError.staleEpoch,
+    PlatformException(code: 'transport'),
+  ]) {
+    test(
+      'title read failure $error still refreshes the saved bookmark without replaying save',
+      () async {
+        api.afterSaveReadError = error;
+        expect((await save()).phase, frb.BridgeSavePhase.clean);
+        expect(api.calls, 1);
+        expect(refreshed, 1);
+        expect(refreshArguments.single['vaultNameVerified'], false);
+        expect(refreshArguments.single['vaultName'], null);
+      },
+    );
+  }
+  for (final metadata in [
+    frb.BridgeVaultSettings(
+      epoch: BigInt.from(2),
+      revision: BigInt.from(4),
+      name: 'wrong epoch',
+    ),
+    frb.BridgeVaultSettings(
+      epoch: BigInt.one,
+      revision: BigInt.from(5),
+      name: 'newer mutation',
+    ),
+    frb.BridgeVaultSettings(
+      epoch: BigInt.one,
+      revision: BigInt.from(3),
+      name: 'old mutation',
+    ),
+    frb.BridgeVaultSettings(
+      epoch: BigInt.one,
+      revision: BigInt.from(-1),
+      name: 'invalid revision',
+    ),
+  ]) {
+    test(
+      'mismatched title ${metadata.name} is never published for the saved revision',
+      () async {
+        api.afterSaveMetadata = metadata;
+        expect((await save()).revision, BigInt.from(4));
+        expect(api.calls, 1);
+        expect(refreshed, 1);
+        expect(refreshArguments.single['vaultNameVerified'], false);
+        expect(refreshArguments.single['vaultName'], null);
+      },
+    );
+  }
+  test('over-limit typed title cannot prevent bookmark refresh or change save success', () async {
+    api.afterSaveMetadata = frb.BridgeVaultSettings(
+      epoch: BigInt.one,
+      revision: BigInt.from(4),
+      name: List.filled(10923, '库').join(),
+    );
+    expect((await save()).phase, frb.BridgeSavePhase.clean);
+    expect(refreshArguments.single['vaultNameVerified'], false);
+    expect(refreshArguments.single['vaultName'], null);
+    expect(api.calls, 1);
+  });
+  test('lock during saved title read suppresses every platform refresh without another write', () async {
+    api.duringAfterSaveRead = () async {
+      current = false;
+    };
+    await expectLater(
+      save(),
+      throwsA(isA<PlatformException>().having((e) => e.code, 'code', 'core_4')),
+    );
+    expect(api.calls, 1);
+    expect(refreshed, 0);
+  });
+  test('lock during optional refresh cannot publish the save into a replacement operation', () async {
+    duringRefresh = () async {
+      current = false;
+    };
+    await expectLater(
+      save(),
+      throwsA(isA<PlatformException>().having((e) => e.code, 'code', 'core_4')),
+    );
+    expect(api.calls, 1);
+    expect(refreshed, 1);
+  });
+  test('Rust proof rejection of optional bookmark refresh never replays a confirmed save', () async {
+    refreshAccepted = false;
+    expect((await save()).phase, frb.BridgeSavePhase.clean);
+    expect(api.calls, 1);
+    expect(refreshed, 1);
+  });
 }

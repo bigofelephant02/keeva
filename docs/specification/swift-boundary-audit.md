@@ -1,5 +1,13 @@
 # Swift遗留边界核对
 
+## A-05bl 后当前活跃边界
+
+savedLocationState业务字段解释、kl_session_vault_name JSON已删除；Rust提供精确saved-location check/publish，Swift只封装平台元数据rename与identity门禁；库名来自Dart的typed投影。Source元数据发布在Core与Native共同门内，不是先读状态再无保护写文件。两次实际保存/冷开和完整独立比较通过。
+
+c9955a4复审第1项已解决、第3项旧包装由A-05bk解决；第2项普通activateUnlocked→NativeLocalWriteBinding.init→kl_local_bind准入仍未迁完整typed授权管线。现有只比较authority的接纳检查属于必要平台身份门禁，不应为了删行直接去掉。下一切片复用typed编辑授权并删除产品旧constructor。
+
+旧清单9入口全矩阵仍待验收，V1仍30/37、7未完成，不用旧路由0掩盖余项。
+
 ## A-05bk 后当前状态
 
 仅内部使用的旧LocalWriteBinding业务方法及ReadSourceBinding.unlock已移出产品文件，旧附件描述类型也移内部harness。普通编译无11个业务成员名与4个harness grant访问器；legacy文件和编译条件均不在Xcode目标，编译器正/负验证及四凭据兼容harness通过，签名73构建通过（未实机运行73）。

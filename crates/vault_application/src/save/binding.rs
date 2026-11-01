@@ -1,6 +1,57 @@
 use super::*;
 
+fn saved_location_check(
+    state: &HostState,
+    token: SessionToken,
+    id: u64,
+    authority: u64,
+    revision: u64,
+) -> Result<(), CoreError> {
+    let current = binding(state, id, token)?;
+    if authority == 0 || current.authority != authority {
+        return Err(CoreError::StaleEpoch);
+    }
+    if current.phase != SavePhase::Clean
+        || current.attempt.is_some()
+        || current.revision != revision
+        || current.saved_revision != revision
+    {
+        return Err(CoreError::Conflict);
+    }
+    Ok(())
+}
+
 impl CoreHost {
+    /// Exact authority for optional post-save platform location metadata.
+    /// This is a pure state check: no new writer, attempt or grant is created.
+    pub fn check_saved_location(
+        &self,
+        token: SessionToken,
+        id: u64,
+        authority: u64,
+        revision: u64,
+    ) -> Result<(), CoreError> {
+        let state = self.state()?;
+        saved_location_check(&state, token, id, authority, revision)
+    }
+    /// Hold the same lifecycle mutex from validation through one sealed namespace
+    /// action. No IO/hash/KDF, callback registration, waiting or Core reentry may
+    /// run inside action. Lock order remains Core -> platform grant -> namespace.
+    pub fn publish_saved_location<T>(
+        &self,
+        token: SessionToken,
+        id: u64,
+        authority: u64,
+        revision: u64,
+        action: impl FnOnce() -> T,
+    ) -> Result<T, CoreError> {
+        let state = self.state()?;
+        saved_location_check(&state, token, id, authority, revision)?;
+        let result = action();
+        drop(state);
+        Ok(result)
+    }
+
     /// Publication fence for a normal save's preliminary encrypted backup.
     /// Only a sealed namespace syscall may run here: no IO/hash/KDF, platform
     /// scope acquisition, or Core reentry. Lock order: Core -> port -> Native.

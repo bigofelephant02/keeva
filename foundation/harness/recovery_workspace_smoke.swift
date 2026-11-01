@@ -59,7 +59,23 @@ struct RecoveryWorkspaceSmoke {
             }
             let refreshed = NativeRecoveryWorkspace.VaultLocation(sourceID: identity, filename: vault.lastPathComponent,
                 readBookmark: Data("synthetic-read-updated".utf8), writeDirectoryBookmark: writeBookmark.storedData(), lastOpened: Date())
-            var updated = try store.rememberSelection(refreshed, replacing: selected.version)
+            var publicationCalls = 0
+            try refuses {
+                _ = try store.rememberSelection(refreshed, replacing: selected.version, publication: { _ in
+                    publicationCalls += 1
+                    throw FileAccessFailure.revoked
+                })
+            }
+            try check(publicationCalls == 1 && store.location(sourceID: identity)?.version == selected.version)
+            let sourceDirectory = root.appendingPathComponent(appID + "/Sources")
+            try check(!FileManager.default.contentsOfDirectory(atPath: sourceDirectory.path).contains {
+                $0.hasPrefix("location-") && $0.hasSuffix(".pending")
+            })
+            var updated = try store.rememberSelection(refreshed, replacing: selected.version, publication: { action in
+                publicationCalls += 1
+                try action()
+            })
+            try check(publicationCalls == 2)
             try check(updated.version != selected.version && store.location(sourceID: identity)?.location == refreshed)
             try refuses { _ = try store.rememberSelection(location, replacing: selected.version) }
             try check(store.location(sourceID: identity)?.location == refreshed)

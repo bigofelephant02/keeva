@@ -1,0 +1,23 @@
+{
+  "synthetic_only": true,
+  "release": 74,
+  "main_abi": 23,
+  "baseline_sha256": "c7fe2d68e3f310079443c6c004297f1572ff2c491820cf1e8e27a4fe64aa95fd",
+  "observations": {
+    "first_explicit_directory_authorization": true,
+    "first_name_save_succeeded": true,
+    "typed_name_updated_window_title": true,
+    "first_cold_unlock": true,
+    "first_cold_title_correct": true,
+    "second_name_save_succeeded": true,
+    "second_save_without_authorization_panel": true,
+    "second_typed_title_updated": true,
+    "second_cold_unlock": true,
+    "second_cold_title_correct": true,
+    "second_cold_editable": true,
+    "source_metadata_no_pending_residue": true,
+    "previous_user_created_synthetic_source_unchanged": true
+  },
+  "first_saved_sha256": "96ed3566a493c05c9e9c9543220c7cbc2817db463c2e53e2fb9613d0bbca3d67",
+  "second_saved_sha256": "ca17ff2fe397ab637a878a7f29d1eb23be45d48ecd61648bbc12c86835147560"
+}

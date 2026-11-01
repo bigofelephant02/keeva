@@ -128,6 +128,29 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
         } }
     }
 
+    // Keep a private duplicate only for this synchronous directory lease.
+    // Publication may enter Core before reacquiring lease.publish; no Native IO
+    // mutex may already be held while that Core fence is acquired.
+    private func withSourcesForPublication<T>(_ action: (NativeWriteDirectoryLease, Int32) throws -> T) throws -> T {
+        try sourceAccess.withDirectory(sources) { lease in
+            let directory = try lease.withDescriptor { borrowed in
+                let owned = fcntl(borrowed, F_DUPFD_CLOEXEC, 0)
+                guard owned >= 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
+                return owned
+            }
+            defer { Darwin.close(directory) }
+            let lock = openat(directory, "source.lock", O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK, 0o600)
+            guard lock >= 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
+            defer { Darwin.close(lock) }
+            try Self.requirePrivateFile(lock)
+            guard flock(lock, LOCK_EX | LOCK_NB) == 0 else { throw FileAccessFailure.unavailable }
+            defer { _ = flock(lock, LOCK_UN) }
+            let value = try action(lease, directory)
+            try lease.withDescriptor { _ in () }
+            return value
+        }
+    }
+
     struct VaultLocation: Codable, Equatable, Sendable {
         let sourceID: Data
         let filename: String
@@ -174,8 +197,11 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
 
     // Caller passes freshly selected OS bookmarks. This method never constructs
     // a write bookmark from a read grant. Stale metadata is not silently replaced.
+    typealias LocationPublication = (_ action: () throws -> Void) throws -> Void
+
     @discardableResult
-    func rememberSelection(_ location: VaultLocation, replacing version: Data?) throws -> LocationSnapshot {
+    func rememberSelection(_ location: VaultLocation, replacing version: Data?,
+                           publication: LocationPublication? = nil) throws -> LocationSnapshot {
         try Self.validate(location)
         guard version == nil || version?.count == 32 else { throw FileAccessFailure.invalidGrant }
         let name = try Self.locationName(location.sourceID)
@@ -184,7 +210,7 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
         var record = Self.locationMagic + encoded
         record.append(contentsOf: SHA256.hash(data: record))
         guard record.count <= Self.maxLocationBytes else { throw FileAccessFailure.resourceLimit }
-        return try withSources { lease, directory in
+        return try withSourcesForPublication { lease, directory in
             let existing = try Self.readLocation(directory: directory, name: name, sourceID: location.sourceID)
             guard existing?.version == version else { throw FileAccessFailure.conflict }
             let temporary = "location-" + UUID().uuidString + ".pending"
@@ -206,12 +232,18 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
             guard try Self.readLocation(directory: directory, name: name, sourceID: location.sourceID)?.version == version else {
                 throw FileAccessFailure.conflict
             }
-            try lease.publish { directory in
-                let result = version == nil
-                    ? renameatx_np(directory, temporary, directory, name, UInt32(RENAME_EXCL))
-                    : renameat(directory, temporary, directory, name)
-                guard result == 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
+            // Serialize, write, hash and fsync outside the caller's Core fence.
+            // The optional fence encloses only this sealed namespace operation,
+            // with Core publication acquired before the platform lease lock.
+            let replace: () throws -> Void = {
+                try lease.publish { directory in
+                    let result = version == nil
+                        ? renameatx_np(directory, temporary, directory, name, UInt32(RENAME_EXCL))
+                        : renameat(directory, temporary, directory, name)
+                    guard result == 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
+                }
             }
+            if let publication { try publication(replace) } else { try replace() }
             guard fsync(directory) == 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
             guard let saved = try Self.readLocation(directory: directory, name: name, sourceID: location.sourceID), saved.location == location else {
                 throw FileAccessFailure.conflict

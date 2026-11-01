@@ -63,7 +63,7 @@ private func readonly(_ owner: UInt64, _ input: Data, _ mode: Int) throws -> KlS
         catch { FileHandle.standardError.write(Data("OUTPUT_SCOPE_FAILURE\n".utf8)); exit(1) }
     }
     static func run() throws {
-        try check(CommandLine.arguments.count == 5 && kl_abi_version() == 22)
+        try check(CommandLine.arguments.count == 5 && kl_abi_version() == 23)
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("keeplune-output-scope-provider-" + UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         defer { try? FileManager.default.removeItem(at: root) }

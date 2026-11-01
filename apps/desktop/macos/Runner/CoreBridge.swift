@@ -163,7 +163,7 @@ class CoreBridge {
         }
     }
     private struct UnlockPayload { let token: KlSessionToken; let editable: Bool; let local: NativeLocalWriteBinding?; let vaultName: String? }
-    private struct SavedLocationPresentation { let bookmark: Data?; let vaultName: String? }
+    private struct SavedLocationPresentation { let bookmark: Data?; let vaultName: String?; let vaultNameVerified: Bool }
     private var generation: UInt64 = 0
     private var displayVaultName: String?
     private var screenLockObserver: NSObjectProtocol?
@@ -243,18 +243,12 @@ class CoreBridge {
         }
         if idlePolicy.expired(at: ProcessInfo.processInfo.systemUptime, minutes: preferences.idleMinutes) { systemLock() }
     }
-    private static func savedLocationState(_ local: NativeLocalWriteBinding, host: UInt64,
-                                           handle: UInt64, epoch: UInt64, revision: UInt64) throws -> KlLocalState {
-        guard local.acceptsSession(handle: handle, epoch: epoch) else { throw FileAccessFailure.revoked }
-        var session = KlSessionStatus()
-        let code = kl_session_status(host, handle, &session)
-        guard code == KL_OK else { throw NativeCoreFailure(status: code) }
-        guard session.unlocked == 1, session.epoch == epoch else { throw FileAccessFailure.revoked }
-        let state = try local.state()
-        guard state.phase == 0, state.revision == revision, state.saved_revision == revision else {
-            throw FileAccessFailure.conflict
+    private static func checkSavedLocation(_ local: NativeLocalWriteBinding, host: UInt64,
+                                          handle: UInt64, epoch: UInt64, revision: UInt64) throws {
+        guard local.transportIdentity.host == host, local.acceptsSession(handle: handle, epoch: epoch) else {
+            throw FileAccessFailure.revoked
         }
-        return state
+        try local.checkSavedLocation(revision: revision)
     }
 
     // Atomic replacement changes the file identity behind the read bookmark.
@@ -262,9 +256,10 @@ class CoreBridge {
     private static func refreshSavedBookmark(_ local: NativeLocalWriteBinding, host: UInt64,
         handle: UInt64, epoch: UInt64, revision: UInt64, workspace: NativeRecoveryWorkspace?,
         identity: Data?, url: URL?, writes: NativeWriteDirectoryAccess?, grant: WriteDirectoryCapability?) throws -> Data {
-        _ = try savedLocationState(local, host: host, handle: handle, epoch: epoch, revision: revision)
+        try checkSavedLocation(local, host: host, handle: handle, epoch: epoch, revision: revision)
         guard let workspace, let identity, let url, let writes, let grant else { throw FileAccessFailure.unavailable }
-        let bookmark = try writes.withDirectory(grant) { lease in try lease.withDescriptor { _ in
+        let bookmark = try writes.withDirectory(grant) { lease in
+            try lease.withDescriptor { _ in () }
             guard let previous = try workspace.location(sourceID: identity),
                   previous.location.filename == url.lastPathComponent,
                   try workspace.sourceIdentity(forVaultAt: url) == identity else { throw FileAccessFailure.conflict }
@@ -274,13 +269,15 @@ class CoreBridge {
             guard !resolved.stale, resolved.url.standardizedFileURL == url.standardizedFileURL else {
                 throw FileAccessFailure.staleBookmark
             }
-            _ = try savedLocationState(local, host: host, handle: handle, epoch: epoch, revision: revision)
+            try checkSavedLocation(local, host: host, handle: handle, epoch: epoch, revision: revision)
             try workspace.rememberSelection(.init(sourceID: identity, filename: url.lastPathComponent,
                 readBookmark: bookmark, writeDirectoryBookmark: previous.location.writeDirectoryBookmark,
-                lastOpened: previous.location.lastOpened), replacing: previous.version)
+                lastOpened: previous.location.lastOpened), replacing: previous.version,
+                publication: { action in try local.publishSavedLocation(revision: revision, action: action) })
+            try lease.withDescriptor { _ in () }
             return bookmark
-        } }
-        _ = try savedLocationState(local, host: host, handle: handle, epoch: epoch, revision: revision)
+        }
+        try checkSavedLocation(local, host: host, handle: handle, epoch: epoch, revision: revision)
         return bookmark
     }
 
@@ -425,15 +422,6 @@ class CoreBridge {
         }
     }
 
-    private func json(capacity: Int = 2 * 1024 * 1024, _ query: (UnsafeMutablePointer<UInt8>?, Int, UnsafeMutablePointer<Int>?) -> UInt32) throws -> String {
-        // All lifecycle responses and pages are bounded. No decoding/logging here.
-        var bytes = [UInt8](repeating: 0, count: capacity)
-        defer { _ = bytes.withUnsafeMutableBytes { $0.initializeMemory(as: UInt8.self, repeating: 0) } }
-        var length = 0
-        let code = bytes.withUnsafeMutableBufferPointer { query($0.baseAddress, $0.count, &length) }
-        guard code == KL_OK else { throw NativeCoreFailure(status: code) }
-        return String(decoding: bytes.prefix(length), as: UTF8.self)
-    }
     private func publishUnlocked(_ value: UnlockPayload) throws {
         guard attachmentSessionIsCurrent(value.token.handle, value.token.epoch) else { throw FileAccessFailure.revoked }
         local = value.local
@@ -1160,7 +1148,7 @@ class CoreBridge {
     }
 
     private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
-        guard host != 0, kl_abi_version() == 22 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
+        guard host != 0, kl_abi_version() == 23 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
         let args = call.arguments as? [String: Any] ?? [:]
         switch call.method {
         case "systemAccent":
@@ -1530,32 +1518,38 @@ class CoreBridge {
                         "backupEnabled": backupEnabled, "backupLimit": backupLimit] as [String: Any]
             }
         case "refreshSavedLocation":
-            guard let local, let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
+            guard Set(args.keys) == Set(["host", "writer", "handle", "epoch", "revision", "vaultName", "vaultNameVerified"]),
+                  let local, args["host"] as? UInt64 == host,
+                  args["writer"] as? UInt64 == local.writerHandle,
+                  let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
                   let revision = args["revision"] as? UInt64,
+                  let nameVerified = args["vaultNameVerified"] as? Bool,
+                  args["vaultName"] is NSNull || args["vaultName"] is String,
+                  ((args["vaultName"] as? String)?.utf8.count ?? 0) <= 32768,
                   activeSession?.handle == handle, activeSession?.epoch == epoch,
                   local.acceptsSession(handle: handle, epoch: epoch) else {
                 result(FlutterError(code: "stale", message: "操作已失效，请重新解锁密码库", details: nil)); return
             }
             let workspace = self.workspace, identity = sourceID, url = vaultURL
             let writes = writeAccess, grant = writeCapability, host = self.host
+            // Flutter supplies only the already revalidated typed title projection.
+            // Native does not query or interpret password-vault business state.
+            let name = args["vaultName"] as? String
             work(result, publish: { payload in
                 guard self.local === local, let presentation = payload as? SavedLocationPresentation else {
                     throw FileAccessFailure.revoked
                 }
-                _ = try Self.savedLocationState(local, host: host, handle: handle, epoch: epoch, revision: revision)
-                self.displayVaultName = presentation.vaultName
+                try Self.checkSavedLocation(local, host: host, handle: handle, epoch: epoch, revision: revision)
+                if presentation.vaultNameVerified { self.displayVaultName = presentation.vaultName }
                 if let bookmark = presentation.bookmark { self.readBookmark = bookmark }
                 return true
             }) {
-                _ = try Self.savedLocationState(local, host: host, handle: handle, epoch: epoch, revision: revision)
-                let token = KlSessionToken(handle: handle, epoch: epoch)
-                let encoded = try self.json(capacity: 32768) { kl_session_vault_name(host, token, $0, $1, $2) }
-                let name = try JSONDecoder().decode(String?.self, from: Data(encoded.utf8))
-                // Optional bookmark IO must not prevent an authoritative title refresh.
+                try Self.checkSavedLocation(local, host: host, handle: handle, epoch: epoch, revision: revision)
+                // Optional bookmark IO must not turn an accepted save into failure.
                 let bookmark = try? Self.refreshSavedBookmark(local, host: host, handle: handle, epoch: epoch,
                     revision: revision, workspace: workspace, identity: identity, url: url, writes: writes, grant: grant)
-                _ = try Self.savedLocationState(local, host: host, handle: handle, epoch: epoch, revision: revision)
-                return SavedLocationPresentation(bookmark: bookmark, vaultName: name)
+                try Self.checkSavedLocation(local, host: host, handle: handle, epoch: epoch, revision: revision)
+                return SavedLocationPresentation(bookmark: bookmark, vaultName: name, vaultNameVerified: nameVerified)
             }
         case "prepareCleanupRecoveryScope":
             guard args["selection"] as? String == selectionID, let selectionID,

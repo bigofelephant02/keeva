@@ -1,0 +1,9 @@
+{
+  "synthetic_only": true,
+  "first_name_save_independent_full_canonical_compare": "passed",
+  "first_name_save_independent_resave_compare": "passed",
+  "xc_original_and_resaved": "passed",
+  "original_snapshot_unchanged": true,
+  "first_saved_sha256": "96ed3566a493c05c9e9c9543220c7cbc2817db463c2e53e2fb9613d0bbca3d67",
+  "first_resaved_sha256": "7fb2582504433638f7785277ae26adb5bc405a0e22993990f92ef786a32b0939"
+}

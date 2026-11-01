@@ -1720,3 +1720,108 @@ mod manual_backup_contract {
         }
     }
 }
+
+#[test]
+fn saved_location_exact_clean_authority_and_revision_are_checked_before_publication() {
+    let (host, token, id) = setup();
+    let authority = host.save_status(id).unwrap().authority;
+    assert_eq!(host.check_saved_location(token, id, authority, 0), Ok(()));
+    let calls = std::cell::Cell::new(0);
+    assert_eq!(
+        host.publish_saved_location(token, id, authority, 0, || calls.set(1)),
+        Ok(())
+    );
+    for (wrong_token, wrong_authority, wrong_revision) in [
+        (
+            SessionToken {
+                handle: token.handle,
+                epoch: token.epoch + 1,
+            },
+            authority,
+            0,
+        ),
+        (token, authority + 1, 0),
+        (token, authority, 1),
+    ] {
+        assert!(
+            host.publish_saved_location(wrong_token, id, wrong_authority, wrong_revision, || calls
+                .set(2))
+                .is_err()
+        );
+    }
+    assert_eq!(calls.get(), 1);
+    host.edit_title(token, id, "entry", "synthetic newer revision")
+        .unwrap();
+    assert!(host.check_saved_location(token, id, authority, 0).is_err());
+    assert!(host.check_saved_location(token, id, authority, 1).is_err());
+}
+#[test]
+fn saved_location_same_revision_attempt_and_replaced_authority_cannot_reuse_proof() {
+    let (host, token, id) = setup();
+    let authority = host.save_status(id).unwrap().authority;
+    let ticket = host.backup_restore_ticket(token, id).unwrap();
+    assert_eq!(
+        host.check_saved_location(token, id, authority, 0),
+        Err(CoreError::Conflict)
+    );
+    host.backup_restore_finish(ticket, false).unwrap();
+    host.save_revoke_authority(id, authority).unwrap();
+    host.save_reauthorize(
+        id,
+        token,
+        &EncryptedSnapshot {
+            bytes: b"old".to_vec(),
+            version: StorageVersion(101),
+        },
+    )
+    .unwrap();
+    let replacement = host.save_status(id).unwrap().authority;
+    assert_ne!(replacement, authority);
+    assert!(host.check_saved_location(token, id, authority, 0).is_err());
+    assert_eq!(host.check_saved_location(token, id, replacement, 0), Ok(()));
+}
+#[test]
+fn saved_location_source_refresh_lock_and_shutdown_revoke_exact_gate() {
+    for action in 0..3 {
+        let (host, source, token, id) = source_setup();
+        let authority = host.save_status(id).unwrap().authority;
+        assert!(host.check_saved_location(token, id, authority, 0).is_ok());
+        match action {
+            0 => {
+                let read = host.source_read_begin(source).unwrap();
+                host.source_read_publish(read, b"synthetic refreshed source")
+                    .unwrap();
+            }
+            1 => {
+                host.lock_all().unwrap();
+            }
+            _ => {
+                host.shutdown();
+            }
+        }
+        let called = std::cell::Cell::new(false);
+        assert!(
+            host.publish_saved_location(token, id, authority, 0, || called.set(true))
+                .is_err()
+        );
+        assert!(!called.get());
+    }
+}
+#[test]
+fn saved_location_check_and_namespace_action_share_one_lifecycle_lock() {
+    let (host, token, id) = setup();
+    let authority = host.save_status(id).unwrap().authority;
+    host.publish_saved_location(token, id, authority, 0, || {
+        // A recursive lifecycle operation cannot slip between the state check
+        // and the sealed syscall. Production callbacks must never reenter Core.
+        assert!(host.state.try_lock().is_err());
+    })
+    .unwrap();
+    host.lock_all().unwrap();
+    assert!(
+        host.publish_saved_location(token, id, authority, 0, || panic!(
+            "revoked callback must not run"
+        ))
+        .is_err()
+    );
+}

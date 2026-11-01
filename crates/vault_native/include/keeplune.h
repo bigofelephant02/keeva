@@ -582,6 +582,18 @@ uint32_t kl_local_edit_with_tags(uint64_t host, uint64_t context, KlLocalScope r
     const uint8_t *tags_json, size_t tags_json_len,
     const uint8_t *fields_json, size_t fields_json_len);
 uint32_t kl_local_save(uint64_t host, uint64_t context, KlLocalScope vault, KlLocalScope recovery);
+/* Optional post-save platform metadata, exact Rust-owned lifecycle authority.
+ * Checks token/writer/authority/source epoch and Clean/no-attempt with both
+ * revision and saved_revision equal to expected_revision. No IO or new writer.
+ * publish calls a nonnull action once synchronously only after the exact check,
+ * under Core's lifecycle fence. Action may only publish one sealed namespace
+ * syscall via its native grant fence: no bulk IO/hash/KDF/wait/Core reentry.
+ * Callback status is returned unchanged. Failure never calls the action. */
+uint32_t kl_local_saved_location_check(uint64_t host, uint64_t writer,
+ KlSessionToken token, uint64_t authority, uint64_t expected_revision);
+uint32_t kl_local_saved_location_publish(uint64_t host, uint64_t writer,
+ KlSessionToken token, uint64_t authority, uint64_t expected_revision,
+ KlLocalAction action, void *action_context);
 uint32_t kl_local_state(uint64_t host, uint64_t context, KlLocalState *out_state);
 uint32_t kl_local_revoke(uint64_t host, uint64_t context, uint64_t authority);
 /* close forgets revoked business attempts, not disk recovery obligations. Native

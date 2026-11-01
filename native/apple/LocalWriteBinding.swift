@@ -379,6 +379,21 @@ struct NativeWriterTransportIdentity: Sendable {
     let authority: UInt64
 }
 
+// Synchronous publication trampoline only. It retains no model or business
+// state; Rust decides whether this exact saved revision may publish metadata.
+private final class NativeSavedLocationPublication {
+    let action: () throws -> Void
+    var failure: Error?
+    var invoked = false
+    init(_ action: @escaping () throws -> Void) { self.action = action }
+    func run() -> UInt32 {
+        guard !invoked else { return UInt32(KL_INVALID_ARGUMENT) }
+        invoked = true
+        do { try action(); return UInt32(KL_OK) }
+        catch { failure = error; return UInt32(KL_STORAGE_UNAVAILABLE) }
+    }
+}
+
 // Rust owns Dirty, revision, candidate identity and uncertain outcomes. This
 // object holds scoped Native capabilities and exact observer cookies only.
 final class NativeLocalWriteBinding: @unchecked Sendable {
@@ -527,6 +542,25 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
                 identity.epoch, identity.registration, $0.baseAddress, $0.count)
         }
         guard status == KL_OK else { throw NativeCoreFailure(status: status) }
+    }
+    func checkSavedLocation(revision: UInt64) throws {
+        let code = kl_local_saved_location_check(owner.host, owner.context, owner.token,
+            boundAuthority, revision)
+        guard code == KL_OK else { throw NativeCoreFailure(status: code) }
+    }
+    func publishSavedLocation(revision: UInt64, action: () throws -> Void) throws {
+        try withoutActuallyEscaping(action) { escaped in
+            let publication = NativeSavedLocationPublication(escaped)
+            let code = kl_local_saved_location_publish(owner.host, owner.context, owner.token,
+                boundAuthority, revision, { raw in
+                    guard let raw else { return UInt32(KL_INVALID_ARGUMENT) }
+                    return Unmanaged<NativeSavedLocationPublication>.fromOpaque(raw).takeUnretainedValue().run()
+                }, Unmanaged.passUnretained(publication).toOpaque())
+            withExtendedLifetime(publication) {}
+            if let failure = publication.failure { throw failure }
+            guard code == KL_OK else { throw NativeCoreFailure(status: code) }
+            guard publication.invoked else { throw NativeCoreFailure(status: UInt32(KL_INTERNAL)) }
+        }
     }
     func state() throws -> KlLocalState {
         var state = KlLocalState()
