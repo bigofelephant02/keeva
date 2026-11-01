@@ -129,6 +129,7 @@
 - [x] **A-05aw** 普通另存候选版本与请求边界：面板前读取typed Rust revision，删除Swift面板后取最新revision；Rust区分普通会话副本/手动备份/恢复来源，锁后精确取消释放请求且保留进度可观察合同。Native149/Core身份矩阵、strictClippy/Foundation66（360.410s）、Flutter239定向/908全量/analyze及Swift语法检查通过；不代表saveAs/check/finish/openSavedCopy完整typed迁移完成。
 - [x] **A-05ax** 普通另存完整typed迁移：Rust复用候选/执行/核对/完成/取消，新增私有恢复mutation scope；Flutter明确检查/重试/切换，删除Swift普通业务路由。Native161/新4+8组、Core真实竞争gate、strictClippy/Foundation66、Flutter938/最终269/analyze及四凭据Swift目录授权转移通过；Release63实机发现能力注销误撤交接grant，64修复后正常/权限失败/显式检查缺失/单独重试/两副本解锁及冷开通过，4独立完整比较通过；不关闭私有恢复副本或A-05父项，见typed-session-copy-contract.md。
 - [x] **A-05ay** 恢复副本Core并发准入：认证自己的permit在最终检查前释放，拒其他在途KDF/同源恢复退休及新会话/源/lock后发布；3新增测试组、5定向与Foundation66/strictClippy通过。仅前置安全修复，私有恢复副本typed迁移及3组12个Swift旧入口仍未完成，见recovery-copy-auth-concurrency.md。
+- [x] **A-05az** 附件导入边界核对与原生读取清理：系统选址/借权读取保留，校验/预算/暂存/修改已在Rust，删除未调用的产品全量暂存清理包装；readBounded以memset_s清理scratch及自身失败Data。严格Swift6 typecheck/Foundation66通过；非全物理内存审计或新NSOpenPanel锁定GUI，见native-attachment-import-boundary.md。待迁Swift业务仍3组12入口。
 
 ### B — macOS 原生窗口与 Flutter Shell
 

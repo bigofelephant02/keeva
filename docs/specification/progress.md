@@ -1,5 +1,12 @@
 ## 2026-11-01：安装已验收Release62
 
+## 2026-11-01：A-05az 附件平台边界与读取缓冲清理
+
+- 实际核对stageAttachment只选址/借权读/opaque字节暂存传输；五元身份、预算/零化暂存及最终候选修改均属Rust。修正frb-gap剩余业务为创建3、私有恢复副本5、恢复记录/放弃4，共3组12入口。无产品调用的全量暂存清理Swift包装只留内部harness，singular迟到token释放保留。
+- readBounded所有退出清理64KiB scratch、自身失败清理累计Data；成功Data按调用方ownership。初选explicit_bzero在真实SwiftSDK编译失败，改为memset_s后严格Swift6 typecheck与完整Foundation66（179.546s）通过。源hash/错误/共享Foundation证据见evidence/native-attachment-io-2026-11-01/；不声称allocator历史副本、外层协调尾检结果或所有物理内存已擦除，后续G-02继续核对。无新实际文件面板锁定GUI。
+- 没有为去掉平台C传输而增加另一套业务或把文件bytes传Dart；未读真实库，正式仍64，固定30/37完成、7项未完成。
+
+
 ## 2026-11-01：A-05ay 恢复副本Core并发门禁
 
 - 原件关联/脱离原件恢复副本拒绝其他在途认证、同源恢复退休及新会话/源/lock后的候选和目标发布。自身KDF permit覆盖认证与预算后在最终门禁前释放，不误拒自身；复用原plan和短namespace fence，ABI17及普通副本/备份保持原合同。

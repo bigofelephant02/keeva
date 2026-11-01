@@ -280,7 +280,26 @@ final class NativeFileAccess: @unchecked Sendable {
         guard before.st_mode & S_IFMT == S_IFREG else { throw FileAccessFailure.invalidGrant }
         guard before.st_size >= 0, before.st_size <= Int64(maxSnapshotBytes) else { throw FileAccessFailure.resourceLimit }
         var data = Data()
+        var transferred = false
+        defer {
+            // No Data alias escapes before the successful ownership transfer.
+            // Failure must erase accumulated bytes as well as the read scratch.
+            if !transferred {
+                data.withUnsafeMutableBytes { bytes in
+                    if let base = bytes.baseAddress {
+                        _ = Darwin.memset_s(base, bytes.count, 0, bytes.count)
+                    }
+                }
+            }
+        }
         var buffer = [UInt8](repeating: 0, count: 64 * 1024)
+        defer {
+            buffer.withUnsafeMutableBytes { bytes in
+                if let base = bytes.baseAddress {
+                    _ = Darwin.memset_s(base, bytes.count, 0, bytes.count)
+                }
+            }
+        }
         while true {
             let count = Darwin.read(descriptor, &buffer, buffer.count)
             if count < 0 {
@@ -304,6 +323,7 @@ final class NativeFileAccess: @unchecked Sendable {
         let observation = stamp(before, digest: digest)
         guard observation == stamp(after, digest: digest), observation == stamp(named, digest: digest),
               data.count == Int(before.st_size) else { throw FileAccessFailure.conflict }
+        transferred = true
         return EncryptedFileRead(bytes: data, observation: observation)
     }
 }

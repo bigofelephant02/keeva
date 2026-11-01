@@ -600,12 +600,6 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
         }
         guard status == KL_OK else { throw NativeCoreFailure(status: status) }
     }
-    func discardStagedAttachments() throws {
-        let identity = try prepareSaveScopePort().scopeIdentity
-        let status = kl_local_discard_all_staged_attachments(identity.host, identity.writer,
-            identity.handle, identity.epoch, identity.registration)
-        guard status == KL_OK else { throw NativeCoreFailure(status: status) }
-    }
     func state() throws -> KlLocalState {
         var state = KlLocalState()
         let code = kl_local_state(owner.host, owner.context, &state)

@@ -13,13 +13,13 @@
 
 按当前 CoreBridge 路由核对，以下都是既有A-05范围，不另加顶层验收项。状态详见TASKS.md，顶层固定30/37、7项未完成。
 
-| 业务范围 | 当前仍需迁移或收敛的调用 | 要求 |
-| --- | --- | --- |
-| 新库创建 | createVault / recoverCreation / cancelCreate | 类型化候选/提交/恢复，Swift只选址与接纳平台位置。 |
-| 私有恢复副本 | prepareRecoveryCopy / saveRecoveryCopy / checkRecoveryCopy / openSavedRecoveryCopy / cancelRecoveryCopy | 密码、认证、复制及结果状态进入Rust typed；不得由Swift继续组织业务。 |
-| 恢复记录与放弃修改 | recoveryDrafts / openRecovery / prepareDiscard / discard 中的状态查询和归档编排 | 原文件/记录见证、确认票据与撤销由Rust，平台保留书签和记录文件定位。 |
-| 附件导入边界 | stageAttachment的旧C暂存传输（编辑授权/重新授权已由A-05at迁typed Rust） | 保留系统授权/文件选择/借权读取；继续核对Rust权威状态、typed入口与锁定在途撤销，不能为消除通道而把业务搬到Dart。 |
-| 其余恢复状态与副本 | detached openRecovery及记录列表/放弃流程中的旧C状态与认证/复制编排 | 普通原文件openLocation/lockedRecovery检查已由A-05au删除并接typed；继续收敛其余恢复流程，不重写已迁普通解锁。 |
+| 业务范围 | 当前仍需迁移或收敛的调用 | 入口数 | 要求 |
+| --- | --- | --- | --- |
+| 新库创建 | createVault / recoverCreation / cancelCreate | 3 | 类型化候选/提交/恢复，Swift只选址与接纳平台位置。 |
+| 私有恢复副本 | prepareRecoveryCopy / saveRecoveryCopy / checkRecoveryCopy / openSavedRecoveryCopy / cancelRecoveryCopy | 5 | 密码、认证、复制及结果状态进入Rust typed；不得由Swift继续组织业务。 |
+| 恢复记录与放弃修改 | recoveryDrafts / openRecovery（含脱离原件）/ prepareDiscard / discard 中的状态查询和归档编排 | 4 | 原文件/记录见证、确认票据与撤销由Rust，平台保留书签和记录文件定位。 |
+
+当前共3组、12个旧业务入口，不按Swift文件数量统计。附件导入经A-05az源码与验证核对，属于必要系统选址/借权读取与opaque暂存能力传输；Rust负责字节预算、五元身份、零化暂存及typed工作区消费，不能继续把它误列为另一组密码库业务迁移。保留单token回收能力，未调用的产品全量清理包装只留内部harness。详见native-attachment-import-boundary.md。
 
 所有剩余迁移都必须保留原安全事务、原revision、source/session/epoch门禁及真实平台租约；没有异常回退到旧业务入口。C ABI变化同步维护header、Swift harness、错误映射及生命周期。B-07已在有限范围验收，完整A-05与B/F/G其余关卡仍开放。
 
