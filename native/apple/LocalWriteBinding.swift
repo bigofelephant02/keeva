@@ -429,22 +429,6 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
             vaultAccess.removeRevocationObserver(first); owner.revoke(authority); throw error
         }
     }
-    convenience init(host: UInt64, token: KlSessionToken, name: String, sourceID: Data,
-                     vaultAccess: NativeWriteDirectoryAccess, vault: WriteDirectoryCapability,
-                     recoveryAccess: NativeWriteDirectoryAccess, recovery: WriteDirectoryCapability) throws {
-        guard kl_local_abi_version() == 1, sourceID.count == 32 else { throw NativeCoreFailure(status: UInt32(KL_UNSUPPORTED_FORMAT)) }
-        var context: UInt64 = 0, authority: UInt64 = 0
-        do {
-            let status = try Self.scopes(vaultAccess, vault, recoveryAccess, recovery) { v, r in
-                try Self.selection(name, sourceID) { n, count, id in
-                    kl_local_bind(host, token, v, r, n, count, id, &context, &authority)
-                }
-            }
-            guard status == KL_OK else { throw NativeCoreFailure(status: status) }
-        } catch { if context != 0 { _ = kl_local_close(host, context) }; throw error }
-        try self.init(owner: LocalHandle(host: host, context: context, token: token), authority: authority,
-                      vaultAccess: vaultAccess, vault: vault, recoveryAccess: recoveryAccess, recovery: recovery)
-    }
     static func adoptRestored(host: UInt64, token: KlSessionToken, context: UInt64, authority: UInt64,
                               vaultAccess: NativeWriteDirectoryAccess, vault: WriteDirectoryCapability,
                               recoveryAccess: NativeWriteDirectoryAccess, recovery: WriteDirectoryCapability) throws -> NativeLocalWriteBinding {
@@ -494,21 +478,6 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
     deinit {
         vaultAccess.removeRevocationObserver(vaultObserver)
         recoveryAccess.removeRevocationObserver(recoveryObserver)
-    }
-    private static func selection<T>(_ name: String, _ sourceID: Data,
-                                     _ body: (UnsafePointer<UInt8>?, Int, UnsafePointer<UInt8>?) throws -> T) throws -> T {
-        guard sourceID.count == 32 else { throw NativeCoreFailure(status: UInt32(KL_INVALID_ARGUMENT)) }
-        let bytes = Array(name.utf8)
-        return try bytes.withUnsafeBufferPointer { n in try sourceID.withUnsafeBytes { id in
-            try body(n.baseAddress, n.count, id.bindMemory(to: UInt8.self).baseAddress)
-        } }
-    }
-    private static func scopes<T>(_ vAccess: NativeWriteDirectoryAccess, _ vault: WriteDirectoryCapability,
-                                  _ rAccess: NativeWriteDirectoryAccess, _ recovery: WriteDirectoryCapability,
-                                  _ body: (KlLocalScope, KlLocalScope) throws -> T) throws -> T {
-        try vAccess.withDirectory(vault) { v in try rAccess.withDirectory(recovery) { r in
-            try withLocalDirectoryScope(v) { vs in try withLocalDirectoryScope(r) { rs in try body(vs, rs) } }
-        } }
     }
     func acceptsSession(handle: UInt64, epoch: UInt64) -> Bool {
         owner.token.handle == handle && owner.token.epoch == epoch
@@ -562,12 +531,7 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
             guard publication.invoked else { throw NativeCoreFailure(status: UInt32(KL_INTERNAL)) }
         }
     }
-    func state() throws -> KlLocalState {
-        var state = KlLocalState()
-        let code = kl_local_state(owner.host, owner.context, &state)
-        guard code == KL_OK else { throw NativeCoreFailure(status: code) }
-        return state
-    }
+
     // Explicit preparation only. The current save path continues to require its
     // existing backup admission; registration does not initiate a transaction.
     func prepareSaveScopePort() throws -> NativeSaveScopeRegistration {

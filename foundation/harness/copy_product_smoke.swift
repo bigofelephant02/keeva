@@ -83,7 +83,7 @@ private func entry(_ host: UInt64, _ token: KlSessionToken) throws -> String {
         try FileManager.default.createDirectory(at: root.appendingPathComponent("private"), withIntermediateDirectories: false)
         let workspace = try NativeRecoveryWorkspace.open(applicationSupport: root.appendingPathComponent("private"), applicationIdentifier: "dev.keeplune.copy-probe")
         let identity = try workspace.sourceIdentity(forVaultAt: root.appendingPathComponent("continued.kdbx"))
-        let editor = try NativeLocalWriteBinding(host: host, token: token, name: "continued.kdbx", sourceID: identity, vaultAccess: access, vault: grant, recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
+        let editor = try NativeLocalWriteBinding.bindLegacy(host: host, token: token, name: "continued.kdbx", sourceID: identity, vaultAccess: access, vault: grant, recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
         let item = try entry(host, token)
         let fields = try JSONSerialization.data(withJSONObject: [["name": "Title", "value": "SYNTHETIC_COPY_CONTINUED", "protected": NSNull()]])
         try editor.edit(entry: item, fields: fields)

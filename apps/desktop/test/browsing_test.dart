@@ -32,7 +32,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Object? base(String method) => switch (method) {
+  Object? base(String method, Map args) => switch (method) {
     'clipboardContext' => 'synthetic-context',
     'open' => {'name': 'synthetic', 'selection': 'synthetic', 'recovery': 0},
     'prepareUnlock' => {
@@ -40,7 +40,7 @@ void main() {
       'source': 1,
       'selection': 'synthetic',
       'requestEditable': true,
-      'ticket': 'synthetic-unlock-ticket',
+      'ticket': args['attempt'],
     },
     'activateUnlocked' => true,
     'unlock' => {
@@ -78,7 +78,7 @@ void main() {
   testWidgets(
     'vault panes adapt without overflow at wide, medium and narrow widths',
     (tester) async {
-      await prepare(tester, (method, args) async => base(method));
+      await prepare(tester, (method, args) async => base(method, args));
       expect(find.byKey(const Key('filter')), findsOneWidget);
       expect(find.text('密码库'), findsWidgets);
       final sidebar = find.byKey(const Key('sidebar-pane'));
@@ -115,7 +115,7 @@ void main() {
     },
   );
   testWidgets('medium window keeps a selected entry visible', (tester) async {
-    await prepare(tester, (method, args) async => base(method));
+    await prepare(tester, (method, args) async => base(method, args));
     await tester.tap(find.byKey(const Key('entry-0')));
     await tester.pumpAndSettle();
     tester.view.physicalSize = const Size(900, 760);
@@ -134,7 +134,7 @@ void main() {
           reads++;
           return pending.future;
         }
-        return base(method);
+        return base(method, args);
       });
       await tester.tap(find.byKey(const Key('entry-0')));
       await tester.pumpAndSettle();
@@ -162,7 +162,7 @@ void main() {
           queries.add(args['query'] as String);
           return queries.length == 1 ? first.future : second.future;
         }
-        return base(method);
+        return base(method, args);
       });
       await tester.enterText(find.byKey(const Key('filter')), 'first');
       await tester.pump(const Duration(milliseconds: 300));
@@ -212,7 +212,7 @@ void main() {
           copy = args;
           return true;
         }
-        return base(method);
+        return base(method, args);
       });
       await tester.tap(find.byKey(const Key('entry-0')));
       await tester.pumpAndSettle();
@@ -244,7 +244,7 @@ void main() {
                 ? 'synthetic-secret-one'
                 : 'synthetic-secret-two',
           });
-        return base(method);
+        return base(method, args);
       });
       await tester.tap(find.byKey(const Key('entry-0')));
       await tester.pumpAndSettle();
@@ -267,7 +267,7 @@ void main() {
     await prepare(tester, (method, args) async {
       calls.add(method);
       if (method == 'unlock') credentials = args;
-      return base(method);
+      return base(method, args);
     });
     await tester.tap(find.byKey(const Key('lock')));
     await tester.pumpAndSettle();

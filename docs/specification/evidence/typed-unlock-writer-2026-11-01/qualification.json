@@ -1,0 +1,23 @@
+{
+  "abi": 24,
+  "release": 75,
+  "signatures": "strict verified before trash",
+  "flutter_equal": true,
+  "apps": {
+    "target/ui-acceptance/ordinary-writer75-app/Keeplune.app": {
+      "Contents/Frameworks/App.framework/Versions/A/App": "edb1021b9ea90c66a68c30f603b246805461ff22d08fce628626724dadba9df8"
+    },
+    "apps/desktop/build/macos/Build/Products/Release/Keeplune.app": {
+      "Contents/Frameworks/App.framework/Versions/A/App": "edb1021b9ea90c66a68c30f603b246805461ff22d08fce628626724dadba9df8"
+    }
+  },
+  "gui": [
+    "first directory grant then save",
+    "cold unlock and save without panel",
+    "second cold unlock editable",
+    "lock/reunlock editable"
+  ],
+  "independent": "two original + two resaved canonical comparisons; XC reads all four",
+  "formal_application": "unchanged Release65",
+  "cleanup": "both app bundles unregistered and moved to Trash; fixture/container retained"
+}

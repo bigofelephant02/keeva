@@ -1,0 +1,531 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune/bridge/vault_unlock.dart';
+import 'package:keeplune/src/rust/api.dart' as frb;
+import 'package:keeplune/src/rust/frb_generated.dart';
+
+import 'flutter_test_config.dart';
+
+class OrdinaryUnlockApi extends SyntheticRustApi {
+  final events = <String>[];
+  Object? unlockError, readError, authorizeError, confirmError;
+  bool editable = true;
+  frb.BridgeEditingAuthorization? authorization;
+  Future<void> Function()? duringUnlock,
+      duringRead,
+      duringAuthorize,
+      duringConfirm;
+  @override
+  Future<frb.BridgeVaultUnlock> crateApiUnlockVault({
+    required BigInt hostHandle,
+    required BigInt sourceHandle,
+    required String password,
+    required bool requestEditable,
+  }) async {
+    events.add('unlock');
+    expect([hostHandle, sourceHandle], [2, 3].map(BigInt.from));
+    expect(password == 'synthetic-only', true);
+    await duringUnlock?.call();
+    if (unlockError != null) throw unlockError!;
+    return frb.BridgeVaultUnlock(
+      host: hostHandle,
+      source: sourceHandle,
+      sessionHandle: BigInt.one,
+      epoch: BigInt.one,
+      editable: editable,
+      vaultName: 'Synthetic',
+    );
+  }
+
+  @override
+  Future<frb.BridgeSessionWriteState> crateApiQuerySessionWriteState({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+  }) async {
+    events.add('state');
+    expect([hostHandle, sessionHandle, epoch], [2, 1, 1].map(BigInt.from));
+    await duringRead?.call();
+    if (readError != null) throw readError!;
+    return frb.BridgeSessionWriteState(
+      epoch: epoch,
+      revision: BigInt.from(7),
+      dirty: false,
+      canSave: false,
+      needsRecovery: false,
+      readOnlyReasons: const [],
+    );
+  }
+
+  @override
+  Future<frb.BridgeEditingAuthorization> crateApiAuthorizeVaultEditing({
+    required BigInt hostHandle,
+    required BigInt sourceHandle,
+    required BigInt registration,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt expectedRevision,
+    BigInt? previousWriter,
+    BigInt? previousAuthority,
+  }) async {
+    events.add('authorize');
+    expect([
+      hostHandle,
+      sourceHandle,
+      registration,
+      sessionHandle,
+      epoch,
+    ], [2, 3, 4, 1, 1].map(BigInt.from));
+    expect(expectedRevision, BigInt.from(7));
+    expect(previousWriter, null);
+    expect(previousAuthority, null);
+    await duringAuthorize?.call();
+    if (authorizeError != null) throw authorizeError!;
+    return authorization ?? receipt();
+  }
+
+  @override
+  Future<void> crateApiConfirmEditingAuthorization({
+    required BigInt hostHandle,
+    required BigInt sourceHandle,
+    required BigInt registration,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt writer,
+    required BigInt authority,
+  }) async {
+    events.add('confirm');
+    expect([
+      hostHandle,
+      sourceHandle,
+      registration,
+      sessionHandle,
+      epoch,
+      writer,
+      authority,
+    ], [2, 3, 4, 1, 1, 17, 23].map(BigInt.from));
+    await duringConfirm?.call();
+    if (confirmError != null) throw confirmError!;
+  }
+
+  @override
+  Future<void> crateApiAbandonEditingAuthorization({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt writer,
+    required BigInt authority,
+    required bool reusedWriter,
+  }) async {
+    events.add('abandon-writer');
+    expect([
+      hostHandle,
+      sessionHandle,
+      epoch,
+      writer,
+      authority,
+    ], [2, 1, 1, 17, 23].map(BigInt.from));
+    expect(reusedWriter, false);
+  }
+
+  @override
+  Future<void> crateApiAbandonVaultUnlock({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+  }) async {
+    events.add('abandon-token');
+    expect([hostHandle, sessionHandle, epoch], [2, 1, 1].map(BigInt.from));
+  }
+
+  @override
+  Future<void> crateApiAbandonRecoveryUnlock({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt writer,
+  }) async {
+    fail('Ordinary unlock must not use the recovery writer owner');
+  }
+}
+
+frb.BridgeEditingAuthorization receipt({String? wrong}) =>
+    frb.BridgeEditingAuthorization(
+      host: BigInt.from(wrong == 'host' ? 8 : 2),
+      source: BigInt.from(wrong == 'source' ? 8 : 3),
+      registration: BigInt.from(wrong == 'registration' ? 8 : 4),
+      sessionHandle: BigInt.from(wrong == 'handle' ? 8 : 1),
+      epoch: BigInt.from(wrong == 'epoch' ? 8 : 1),
+      writer: BigInt.from(wrong == 'writer' ? 0 : 17),
+      authority: BigInt.from(wrong == 'authority' ? 0 : 23),
+      revision: BigInt.from(wrong == 'revision' ? 8 : 7),
+      savedRevision: BigInt.from(wrong == 'savedRevision' ? 8 : 7),
+      sourceEpoch: BigInt.from(wrong == 'sourceEpoch' ? 0 : 2),
+      reusedWriter: wrong == 'reusedWriter',
+    );
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  const channel = MethodChannel('dev.keeplune/core');
+  late OrdinaryUnlockApi api;
+  late bool current, adoptAccepted, activateAccepted;
+  late bool newerNativeToken;
+  late Map<String, dynamic> scope;
+  late List<MethodCall> native;
+  Object? prepareError, adoptError, activateError, endError;
+  Future<void> Function()? duringPrepare, duringAdopt, duringActivate;
+  String? attempt;
+  setUp(() {
+    api = OrdinaryUnlockApi();
+    RustLib.dispose();
+    RustLib.initMock(api: api);
+    current = true;
+    adoptAccepted = true;
+    activateAccepted = true;
+    newerNativeToken = false;
+    native = [];
+    prepareError = null;
+    adoptError = null;
+    activateError = null;
+    endError = null;
+    duringPrepare = null;
+    duringAdopt = null;
+    duringActivate = null;
+    attempt = null;
+    scope = {
+      'host': 2,
+      'source': 3,
+      'selection': 'synthetic',
+      'requestEditable': true,
+      'existingGrantRegistration': 4,
+    };
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          native.add(call);
+          final args = call.arguments as Map;
+          expect(args.containsKey('password'), false);
+          switch (call.method) {
+            case 'prepareUnlock':
+              api.events.add('native:prepare');
+              expect(args.keys.toSet(), {'selection', 'attempt'});
+              expect(args['selection'], 'synthetic');
+              attempt = args['attempt'] as String;
+              await duringPrepare?.call();
+              if (prepareError != null) throw prepareError!;
+              return {...scope, 'ticket': scope['ticket'] ?? attempt};
+            case 'adoptUnlockEditing':
+              api.events.add('native:adopt');
+              expect(args, {
+                'selection': 'synthetic',
+                'ticket': attempt,
+                'host': 2,
+                'source': 3,
+                'registration': 4,
+                'handle': 1,
+                'epoch': 1,
+                'writer': 17,
+                'authority': 23,
+                'reusedWriter': false,
+              });
+              await duringAdopt?.call();
+              if (adoptError != null) throw adoptError!;
+              return adoptAccepted;
+            case 'activateUnlocked':
+              api.events.add('native:activate');
+              expect(args['selection'], 'synthetic');
+              expect(args['ticket'], attempt);
+              expect(args['host'], 2);
+              expect(args['source'], 3);
+              expect(args['handle'], 1);
+              expect(args['epoch'], 1);
+              if (api.editable && scope['existingGrantRegistration'] != null) {
+                expect(args['registration'], 4);
+                expect(args['writer'], 17);
+                expect(args['authority'], 23);
+              } else {
+                expect(args.containsKey('writer'), false);
+                expect(args.containsKey('authority'), false);
+              }
+              await duringActivate?.call();
+              if (activateError != null) throw activateError!;
+              return activateAccepted;
+            case 'endUnlockEditingScope':
+              api.events.add('native:end');
+              expect(args.keys.toSet(), {
+                'selection',
+                'ticket',
+                'registration',
+              });
+              expect(args['selection'], 'synthetic');
+              expect(args['ticket'], attempt);
+              expect(args['registration'], anyOf(null, 0, 4));
+              if (endError != null) throw endError!;
+              // A successfully claimed scope may already have been closed.
+              return false;
+            case 'revokeUnlocked':
+              api.events.add('native:revoke');
+              expect(args, {
+                'selection': 'synthetic',
+                'host': 2,
+                'handle': 1,
+                'epoch': 1,
+              });
+              return !newerNativeToken;
+            default:
+              fail('Unexpected platform business route or directory panel');
+          }
+        });
+  });
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null);
+    RustLib.dispose();
+    RustLib.initMock(api: SyntheticRustApi());
+  });
+  Future<Map<String, dynamic>> unlock() => unlockSelectedVault(
+    channel: channel,
+    selection: 'synthetic',
+    password: 'synthetic-only',
+    isCurrent: () => current,
+  );
+  int calls(String event) => api.events.where((value) => value == event).length;
+  Matcher failure(String code) =>
+      isA<PlatformException>().having((e) => e.code, 'code', code);
+
+  test('existing grant binds one provisional writer and publishes only after confirm and native claim', () async {
+    final result = await unlock();
+    expect(result['writer'], 17);
+    expect(result['authority'], 23);
+    expect(api.events, [
+      'native:prepare',
+      'unlock',
+      'state',
+      'authorize',
+      'native:adopt',
+      'confirm',
+      'native:activate',
+      'native:end',
+    ]);
+    expect(
+      native.where((call) => call.method == 'selectVaultWriteScope'),
+      isEmpty,
+    );
+  });
+  test('missing existing grant publishes the unlocked token without a panel or writer', () async {
+    scope.remove('existingGrantRegistration');
+    final result = await unlock();
+    expect(result.containsKey('writer'), false);
+    expect(api.events, [
+      'native:prepare',
+      'unlock',
+      'native:activate',
+      'native:end',
+    ]);
+    expect((native.last.arguments as Map)['registration'], 0);
+  });
+  test(
+    'read-only unlock never creates a writer even when a grant exists',
+    () async {
+      api.editable = false;
+      final result = await unlock();
+      expect(result['editable'], false);
+      expect(api.events, [
+        'native:prepare',
+        'unlock',
+        'native:activate',
+        'native:end',
+      ]);
+      expect((native.last.arguments as Map)['registration'], 4);
+    },
+  );
+  test(
+    'lost prepare reply closes its caller-known attempt before any KDF',
+    () async {
+      prepareError = PlatformException(code: 'lost');
+      await expectLater(unlock(), throwsA(failure('lost')));
+      expect(api.events, ['native:prepare', 'native:end']);
+      expect((native.last.arguments as Map)['registration'], null);
+    },
+  );
+  test(
+    'invalid registration closes only original attempt and never starts KDF',
+    () async {
+      scope['existingGrantRegistration'] = 0;
+      await expectLater(unlock(), throwsA(failure('invalid')));
+      expect(api.events, ['native:prepare', 'native:end']);
+    },
+  );
+  test('forged prepare ticket cannot bind an unrelated grant', () async {
+    scope['ticket'] = 'other-attempt';
+    await expectLater(unlock(), throwsA(failure('invalid')));
+    expect(api.events, ['native:prepare', 'native:end']);
+  });
+  test(
+    'lock during preparation closes its exact scope without starting KDF',
+    () async {
+      duringPrepare = () async {
+        current = false;
+      };
+      await expectLater(unlock(), throwsA(failure('core_4')));
+      expect(api.events, ['native:prepare', 'native:end']);
+    },
+  );
+  test('authentication failure closes scope without writer creation or another KDF', () async {
+    api.unlockError = frb.BridgeUnlockError.authenticationFailed;
+    await expectLater(unlock(), throwsA(failure('core_5')));
+    expect(calls('unlock'), 1);
+    expect(calls('authorize'), 0);
+    expect(calls('native:activate'), 0);
+    expect(calls('native:end'), 1);
+  });
+  test('failed post-unlock state read revokes the token before any writer is created', () async {
+    api.readError = frb.BridgeReadError.internal;
+    await expectLater(unlock(), throwsA(failure('state')));
+    expect(calls('unlock'), 1);
+    expect(calls('authorize'), 0);
+    expect(calls('abandon-token'), 1);
+    expect(calls('native:end'), 1);
+  });
+  test('lost authorization reply withdraws its scope-owned pending writer and exact token', () async {
+    api.authorizeError = PlatformException(code: 'lost');
+    await expectLater(unlock(), throwsA(failure('core_15')));
+    expect(calls('unlock'), 1);
+    expect(calls('authorize'), 1);
+    expect(calls('abandon-writer'), 0);
+    expect(calls('abandon-token'), 1);
+    expect(calls('native:end'), 1);
+    expect(calls('native:activate'), 0);
+  });
+  test(
+    'observer registration failure abandons the candidate and its exact unlock',
+    () async {
+      adoptError = PlatformException(code: 'observer');
+      await expectLater(unlock(), throwsA(failure('observer')));
+      expect(calls('abandon-writer'), 1);
+      expect(calls('abandon-token'), 1);
+      expect(calls('confirm'), 0);
+      expect(calls('native:activate'), 0);
+      expect(calls('unlock'), 1);
+    },
+  );
+  test(
+    'lost adoption acknowledgement never confirms or publishes the candidate',
+    () async {
+      adoptError = PlatformException(code: 'lost');
+      await expectLater(unlock(), throwsA(failure('lost')));
+      expect(calls('abandon-writer'), 1);
+      expect(calls('confirm'), 0);
+      expect(calls('native:activate'), 0);
+    },
+  );
+  test(
+    'lost confirm acknowledgement abandons confirmed but unclaimed ownership',
+    () async {
+      api.confirmError = PlatformException(code: 'lost');
+      await expectLater(unlock(), throwsA(failure('core_15')));
+      expect(calls('confirm'), 1);
+      expect(calls('abandon-writer'), 1);
+      expect(calls('abandon-token'), 1);
+      expect(calls('native:end'), 1);
+      expect(calls('native:activate'), 0);
+      expect(calls('unlock'), 1);
+    },
+  );
+  test('lost final activation acknowledgement cleans only this claimed writer and token', () async {
+    activateError = PlatformException(code: 'lost');
+    await expectLater(unlock(), throwsA(failure('lost')));
+    expect(calls('abandon-writer'), 1);
+    expect(calls('abandon-token'), 1);
+    expect(calls('native:revoke'), 1);
+    expect(calls('unlock'), 1);
+  });
+  for (final step in [
+    'unlock',
+    'state',
+    'authorize',
+    'adopt',
+    'confirm',
+    'activate',
+  ]) {
+    test(
+      'replacement operation during $step cannot publish or kill a later token',
+      () async {
+        Future<void> replace() async {
+          current = false;
+          newerNativeToken = true;
+        }
+
+        switch (step) {
+          case 'unlock':
+            api.duringUnlock = replace;
+          case 'state':
+            api.duringRead = replace;
+          case 'authorize':
+            api.duringAuthorize = replace;
+          case 'adopt':
+            duringAdopt = replace;
+          case 'confirm':
+            api.duringConfirm = replace;
+          case 'activate':
+            duringActivate = replace;
+        }
+        await expectLater(unlock(), throwsA(failure('core_4')));
+        expect(calls('unlock'), 1);
+        expect(calls('abandon-token'), 1);
+        expect(calls('native:end'), 1);
+        expect(newerNativeToken, true);
+        if (step != 'activate') expect(calls('native:activate'), 0);
+      },
+    );
+  }
+  for (final wrong in [
+    'host',
+    'source',
+    'registration',
+    'handle',
+    'epoch',
+    'writer',
+    'authority',
+    'revision',
+    'savedRevision',
+    'sourceEpoch',
+    'reusedWriter',
+  ]) {
+    test(
+      'forged $wrong authorization is never adopted or trusted for cleanup',
+      () async {
+        api.authorization = receipt(wrong: wrong);
+        await expectLater(unlock(), throwsA(failure('core_15')));
+        expect(calls('native:adopt'), 0);
+        expect(calls('abandon-writer'), 0);
+        expect(calls('abandon-token'), 1);
+        expect(calls('native:end'), 1);
+      },
+    );
+  }
+  test('post-publication read failure uses the ordinary owner rather than recovery owner', () async {
+    final result = await unlock();
+    await revokeVaultUnlockResult(channel, result);
+    expect(calls('abandon-writer'), 1);
+    expect(calls('abandon-token'), 1);
+    expect(calls('native:revoke'), 1);
+  });
+  test('late post-publication cleanup keeps the subsequently unlocked Native token', () async {
+    final result = await unlock();
+    newerNativeToken = true;
+    await revokeVaultUnlockResult(channel, result);
+    expect(newerNativeToken, true);
+    expect(calls('abandon-writer'), 1);
+    expect(calls('abandon-token'), 1);
+  });
+  test(
+    'end scope transport failure cannot undo an already published token',
+    () async {
+      endError = PlatformException(code: 'end');
+      final result = await unlock();
+      expect(result['handle'], 1);
+      expect(calls('abandon-writer'), 0);
+      expect(calls('abandon-token'), 0);
+    },
+  );
+}

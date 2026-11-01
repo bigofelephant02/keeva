@@ -24,6 +24,7 @@ impl Drop for OwnedPort {
 }
 struct Registration {
     pending_authorization: Mutex<Option<editing_authorization::PendingAuthorization>>,
+    confirmed_authorization: Mutex<Option<editing_authorization::PendingAuthorization>>,
     owner: u64,
     source: u64,
     host: Arc<CoreHost>,
@@ -136,6 +137,7 @@ pub unsafe extern "C" fn kl_restore_scope_register(
         unsafe { port.retain.expect("validated provider")(port.context) };
         let r = Arc::new(Registration {
             pending_authorization: Mutex::new(None),
+            confirmed_authorization: Mutex::new(None),
             owner,
             source,
             host,
@@ -398,3 +400,8 @@ impl Drop for Registration {
         editing_authorization::withdraw(self);
     }
 }
+
+#[cfg(test)]
+pub(super) use editing_authorization::{
+    kl_restore_scope_editing_check, kl_restore_scope_editing_claim,
+};

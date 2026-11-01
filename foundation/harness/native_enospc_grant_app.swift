@@ -69,7 +69,7 @@ private func exercise(_ root: URL, pinned: String, evidence: inout Evidence) thr
     try source.refresh()
     let password = Data("fixture-only".utf8)
     let token = try NativeLocalWriteBinding.unlockSource(host: host, source: source.source, password: password, keyfile: nil)
-    let binding = try NativeLocalWriteBinding(host: host, token: token, name: "vault.kdbx", sourceID: identity,
+    let binding = try NativeLocalWriteBinding.bindLegacy(host: host, token: token, name: "vault.kdbx", sourceID: identity,
         vaultAccess: access, vault: grant, recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
     let fields = try JSONSerialization.data(withJSONObject: [["name": "Title", "value": "synthetic-sandbox-enospc", "protected": NSNull()]])
     try binding.edit(entry: entry(host, token), fields: fields)

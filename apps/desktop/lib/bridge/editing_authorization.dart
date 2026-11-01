@@ -140,35 +140,7 @@ Future<bool> authorizeVaultEditing({
       completed = true;
       return true;
     } on frb.BridgeEditingAuthorizationError catch (error) {
-      throw switch (error) {
-        frb.BridgeEditingAuthorizationError.invalidArgument =>
-          PlatformException(code: 'core_1', message: '文件授权信息无效，请重新打开密码库'),
-        frb.BridgeEditingAuthorizationError.invalidHandle ||
-        frb.BridgeEditingAuthorizationError.locked ||
-        frb.BridgeEditingAuthorizationError.staleEpoch => _stale(),
-        frb.BridgeEditingAuthorizationError.conflict => PlatformException(
-          code: 'core_10',
-          message: '文件或密码库状态已改变，请重新打开核对；保留的修改不会被清空',
-        ),
-        frb.BridgeEditingAuthorizationError.unsupportedFormat =>
-          PlatformException(code: 'core_7', message: '当前密码库不支持安全编辑，请保留原文件'),
-        frb.BridgeEditingAuthorizationError.notFound => PlatformException(
-          code: 'core_11',
-          message: '无法找到原文件，请重新定位密码库或另存保留的修改',
-        ),
-        frb.BridgeEditingAuthorizationError.resourceLimit => PlatformException(
-          code: 'core_9',
-          message: '暂时无法处理此次授权，请关闭后重新打开密码库',
-        ),
-        frb.BridgeEditingAuthorizationError.storageUnavailable =>
-          PlatformException(code: 'core_13', message: '无法访问文件，请检查磁盘与文件夹权限后重试'),
-        frb.BridgeEditingAuthorizationError.recoveryRequired =>
-          PlatformException(
-            code: 'core_14',
-            message: '需要核对上次保存结果，请重新打开密码库；保留的修改不会被清空',
-          ),
-        _ => _uncertain(),
-      };
+      throw _editingError(error);
     } on _AuthorizationCanceled {
       throw _stale();
     } catch (_) {
@@ -199,5 +171,162 @@ Future<bool> authorizeVaultEditing({
         /* Source reset may already have closed the exact selection. */
       }
     }
+  }
+}
+
+PlatformException _editingError(frb.BridgeEditingAuthorizationError error) =>
+    switch (error) {
+      frb.BridgeEditingAuthorizationError.invalidArgument => PlatformException(
+        code: 'core_1',
+        message: '文件授权信息无效，请重新打开密码库',
+      ),
+      frb.BridgeEditingAuthorizationError.invalidHandle ||
+      frb.BridgeEditingAuthorizationError.locked ||
+      frb.BridgeEditingAuthorizationError.staleEpoch => _stale(),
+      frb.BridgeEditingAuthorizationError.conflict => PlatformException(
+        code: 'core_10',
+        message: '文件或密码库状态已改变，请重新打开核对；保留的修改不会被清空',
+      ),
+      frb.BridgeEditingAuthorizationError.unsupportedFormat =>
+        PlatformException(code: 'core_7', message: '当前密码库不支持安全编辑，请保留原文件'),
+      frb.BridgeEditingAuthorizationError.notFound => PlatformException(
+        code: 'core_11',
+        message: '无法找到原文件，请重新定位密码库或另存保留的修改',
+      ),
+      frb.BridgeEditingAuthorizationError.resourceLimit => PlatformException(
+        code: 'core_9',
+        message: '暂时无法处理此次授权，请关闭后重新打开密码库',
+      ),
+      frb.BridgeEditingAuthorizationError.storageUnavailable =>
+        PlatformException(code: 'core_13', message: '无法访问文件，请检查磁盘与文件夹权限后重试'),
+      frb.BridgeEditingAuthorizationError.recoveryRequired => PlatformException(
+        code: 'core_14',
+        message: '需要核对上次保存结果，请重新打开密码库；保留的修改不会被清空',
+      ),
+      _ => _uncertain(),
+    };
+
+/// Authorize a freshly unlocked token using only its existing platform grant.
+/// The caller owns the ordinary unlock scope and must close it even when an
+/// authorization reply is lost. No directory selector is invoked here.
+Future<frb.BridgeEditingAuthorization> authorizeUnlockVaultEditing({
+  required MethodChannel channel,
+  required BridgeUnlockState session,
+  required int source,
+  required int registration,
+  required String ticket,
+  required bool Function() isCurrent,
+}) async {
+  frb.BridgeEditingAuthorization? value;
+  var validReceipt = false, confirmed = false;
+  try {
+    if (!isCurrent() ||
+        !_positive(source) ||
+        !_positive(registration) ||
+        ticket.isEmpty ||
+        ticket.length > 256)
+      throw _stale();
+    final before = await readSessionWriteState(session, isCurrent: isCurrent);
+    if (!isCurrent()) throw _stale();
+    try {
+      value = await frb.authorizeVaultEditing(
+        hostHandle: BigInt.from(session.host),
+        sourceHandle: BigInt.from(source),
+        registration: BigInt.from(registration),
+        sessionHandle: BigInt.from(session.handle),
+        epoch: BigInt.from(session.epoch),
+        expectedRevision: before.revision,
+        previousWriter: null,
+        previousAuthority: null,
+      );
+    } on frb.BridgeEditingAuthorizationError {
+      rethrow;
+    } catch (_) {
+      throw _uncertain();
+    }
+    validReceipt =
+        value.host == BigInt.from(session.host) &&
+        value.source == BigInt.from(source) &&
+        value.sessionHandle == BigInt.from(session.handle) &&
+        value.epoch == BigInt.from(session.epoch) &&
+        value.registration == BigInt.from(registration) &&
+        _opaque(value.writer) &&
+        _opaque(value.authority) &&
+        value.revision == before.revision &&
+        value.savedRevision >= BigInt.zero &&
+        value.savedRevision <= value.revision &&
+        value.sourceEpoch > BigInt.zero &&
+        value.sourceEpoch <= ((BigInt.one << 64) - BigInt.one) &&
+        !value.reusedWriter;
+    if (!validReceipt) throw _uncertain();
+    if (!isCurrent()) throw _stale();
+    final adopted = await channel.invokeMethod<bool>('adoptUnlockEditing', {
+      'selection': session.selection,
+      'ticket': ticket,
+      'host': session.host,
+      'source': source,
+      'registration': registration,
+      'handle': session.handle,
+      'epoch': session.epoch,
+      'writer': value.writer.toInt(),
+      'authority': value.authority.toInt(),
+      'reusedWriter': false,
+    });
+    if (adopted != true || !isCurrent()) throw _stale();
+    try {
+      await frb.confirmEditingAuthorization(
+        hostHandle: BigInt.from(session.host),
+        sourceHandle: BigInt.from(source),
+        registration: BigInt.from(registration),
+        sessionHandle: BigInt.from(session.handle),
+        epoch: BigInt.from(session.epoch),
+        writer: value.writer,
+        authority: value.authority,
+      );
+    } on frb.BridgeEditingAuthorizationError {
+      rethrow;
+    } catch (_) {
+      throw _uncertain();
+    }
+    if (!isCurrent()) throw _stale();
+    confirmed = true;
+    return value;
+  } on frb.BridgeEditingAuthorizationError catch (error) {
+    throw _editingError(error);
+  } on PlatformException {
+    rethrow;
+  } catch (_) {
+    throw _uncertain();
+  } finally {
+    if (!confirmed && validReceipt && value != null) {
+      await abandonUnlockVaultEditing(
+        host: BigInt.from(session.host),
+        handle: BigInt.from(session.handle),
+        epoch: BigInt.from(session.epoch),
+        writer: value.writer,
+        authority: value.authority,
+      );
+    }
+  }
+}
+
+Future<void> abandonUnlockVaultEditing({
+  required BigInt host,
+  required BigInt handle,
+  required BigInt epoch,
+  required BigInt writer,
+  required BigInt authority,
+}) async {
+  try {
+    await frb.abandonEditingAuthorization(
+      hostHandle: host,
+      sessionHandle: handle,
+      epoch: epoch,
+      writer: writer,
+      authority: authority,
+      reusedWriter: false,
+    );
+  } catch (_) {
+    // Scope withdrawal also cleans its exact unclaimed result after lost ACK.
   }
 }

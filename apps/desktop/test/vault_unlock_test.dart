@@ -27,20 +27,25 @@ void main() {
       'typed unlock $mode keeps capability and session publication separate',
       () async {
         var current = true;
+        String? attempt;
         final calls = <MethodCall>[];
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(channel, (call) async {
               calls.add(call);
               switch (call.method) {
                 case 'prepareUnlock':
-                  expect((call.arguments as Map).keys, ['selection']);
+                  expect((call.arguments as Map).keys.toSet(), {
+                    'selection',
+                    'attempt',
+                  });
+                  attempt = (call.arguments as Map)['attempt'] as String;
                   return {
                     'host': 2,
                     'source': 1,
                     'selection': mode == 'bad-scope'
                         ? 'another-source'
                         : 'synthetic',
-                    'ticket': 'test-ticket',
+                    'ticket': attempt,
                     'requestEditable': mode != 'readonly-mismatch',
                   };
                 case 'testUnlockSelection':
@@ -71,7 +76,7 @@ void main() {
                     (call.arguments as Map).containsKey('password'),
                     false,
                   );
-                  expect((call.arguments as Map)['ticket'], 'test-ticket');
+                  expect((call.arguments as Map)['ticket'], attempt);
                   if (mode == 'late-platform') current = false;
                   return mode != 'platform-refused';
                 case 'abandonUnlock':
@@ -139,6 +144,50 @@ void main() {
       },
     );
   }
+  testWidgets(
+    'ordinary unlock reuses its existing grant without requesting write permission again',
+    (tester) async {
+      final core = SyntheticCore()..existingUnlockGrant = true;
+      await prepare(tester, core, selectEntry: false);
+      expect(core.unlocks, 1);
+      expect(core.unlockWriterAdmissions, 1);
+      expect(core.authorizations, 0);
+      expect(core.authorized, true);
+      expect(find.byKey(const Key('entry-0')), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+  testWidgets(
+    'ordinary read-only unlock never binds a writer from an existing grant',
+    (tester) async {
+      final core = SyntheticCore()
+        ..existingUnlockGrant = true
+        ..readOnly = true;
+      await prepare(tester, core, selectEntry: false);
+      expect(core.unlocks, 1);
+      expect(core.unlockWriterAdmissions, 0);
+      expect(core.authorizations, 0);
+      expect(find.byKey(const Key('entry-0')), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+  testWidgets(
+    'failed ordinary observer adoption wipes the provisional view without another unlock',
+    (tester) async {
+      final core = SyntheticCore()
+        ..existingUnlockGrant = true
+        ..failUnlockObserver = true;
+      await prepare(tester, core, selectEntry: false);
+      expect(core.unlocks, 1);
+      expect(core.unlockWriterAdmissions, 1);
+      expect(core.authorizations, 0);
+      expect(core.abandonedUnlocks, 1);
+      expect(core.revokedUnlocks, 1);
+      expect(find.byKey(const Key('unlock')), findsOneWidget);
+      expect(find.text('Synthetic title'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
   testWidgets(
     'first authoritative read failure revokes accepted result and can retry',
     (tester) async {

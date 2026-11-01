@@ -140,7 +140,7 @@ private func source(_ host: UInt64, _ encrypted: Data) throws -> UInt64 {
         defer { backupAccess.shutdown() }
         let backupGrant = try backupAccess.openBookmark(DirectoryWriteBookmark.restore(Data("keeplune-directory-write-v1\0restore-backup-synthetic".utf8)))
         let racing = mode.hasPrefix("inflight-")
-        var binding = racing ? nil : try NativeLocalWriteBinding(host: host, token: token, name: "rust.kdbx", sourceID: identity,
+        var binding = racing ? nil : try NativeLocalWriteBinding.bindLegacy(host: host, token: token, name: "rust.kdbx", sourceID: identity,
                                                   vaultAccess: access, vault: grant,
                                                   recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
         let recoveryPath = root.appendingPathComponent("private/dev.keeplune.restore-probe/Recovery", isDirectory: true)
@@ -174,7 +174,7 @@ private func source(_ host: UInt64, _ encrypted: Data) throws -> UInt64 {
                 }
                 sourceID = try source(host, expectedCurrent)
                 token = try NativeLocalWriteBinding.unlockSource(host: host, source: sourceID, password: password, keyfile: nil)
-                binding = try NativeLocalWriteBinding(host: host, token: token, name: "rust.kdbx", sourceID: identity,
+                binding = try NativeLocalWriteBinding.bindLegacy(host: host, token: token, name: "rust.kdbx", sourceID: identity,
                     vaultAccess: access, vault: grant, recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
             }
         }

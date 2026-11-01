@@ -49,7 +49,7 @@ private func groups(_ host: UInt64, _ token: KlSessionToken) throws -> [[String:
         let workspace = try NativeRecoveryWorkspace.open(applicationSupport: root.appendingPathComponent("private"), applicationIdentifier: "dev.keeplune.deep-group-probe")
         let identity = try workspace.sourceIdentity(forVaultAt: root.appendingPathComponent("rust.kdbx"))
         let token = try NativeLocalWriteBinding.unlockSource(host: host, source: sourceID, password: password, keyfile: nil)
-        let binding = try NativeLocalWriteBinding(host: host, token: token, name: "rust.kdbx", sourceID: identity, vaultAccess: access, vault: grant, recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
+        let binding = try NativeLocalWriteBinding.bindLegacy(host: host, token: token, name: "rust.kdbx", sourceID: identity, vaultAccess: access, vault: grant, recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
         let projected = try groups(host, token)
         guard let deepest = projected.max(by: { (($0["depth"] as? Int) ?? 0) < (($1["depth"] as? Int) ?? 0) }),
               let id = deepest["id"] as? String, (deepest["depth"] as? Int) == 80,

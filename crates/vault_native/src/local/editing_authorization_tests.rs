@@ -1,5 +1,8 @@
 //! Actual KDBX authority adoption, pending-owner cleanup and dirty reconciliation.
 use super::*;
+use crate::local::restore_unlock::{
+    kl_restore_scope_editing_check, kl_restore_scope_editing_claim,
+};
 struct AuthFixture {
     f: Fixture,
     source: u64,
@@ -57,6 +60,20 @@ impl AuthFixture {
             value.authority,
         )
         .unwrap();
+        assert_eq!(
+            kl_restore_scope_editing_claim(
+                value.host,
+                value.source,
+                value.registration,
+                KlSessionToken {
+                    handle: value.session_handle,
+                    epoch: value.epoch
+                },
+                value.writer,
+                value.authority
+            ),
+            0
+        );
     }
     fn close(&self) {
         let _ = kl_restore_scope_unregister(self.f.request.host_handle, self.reg);
@@ -391,4 +408,210 @@ fn typed_editing_authorization_observer_revoked_cookie_cannot_confirm_or_take_ow
         }
         assert!(c.host.status(f.token.handle).unwrap().unlocked);
     }
+}
+
+fn confirm_without_platform_claim(value: &BridgeEditingAuthorization) {
+    crate::api::confirm_editing_authorization(
+        value.host,
+        value.source,
+        value.registration,
+        value.session_handle,
+        value.epoch,
+        value.writer,
+        value.authority,
+    )
+    .unwrap();
+}
+fn proof_check(value: &BridgeEditingAuthorization) -> u32 {
+    kl_restore_scope_editing_check(
+        value.host,
+        value.source,
+        value.registration,
+        KlSessionToken {
+            handle: value.session_handle,
+            epoch: value.epoch,
+        },
+        value.writer,
+        value.authority,
+    )
+}
+fn proof_claim(value: &BridgeEditingAuthorization) -> u32 {
+    kl_restore_scope_editing_claim(
+        value.host,
+        value.source,
+        value.registration,
+        KlSessionToken {
+            handle: value.session_handle,
+            epoch: value.epoch,
+        },
+        value.writer,
+        value.authority,
+    )
+}
+#[test]
+fn typed_editing_platform_proofs_require_pending_then_confirmed_exact_identity_and_single_claim() {
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    let f = AuthFixture::new();
+    let value = f.authorize(0, None).unwrap();
+    assert_eq!(proof_check(&value), 0);
+    assert_ne!(proof_claim(&value), 0);
+    let token = KlSessionToken {
+        handle: value.session_handle,
+        epoch: value.epoch,
+    };
+    for (owner, source, registration, token, writer, authority) in [
+        (
+            value.host + 1,
+            value.source,
+            value.registration,
+            token,
+            value.writer,
+            value.authority,
+        ),
+        (
+            value.host,
+            value.source + 1,
+            value.registration,
+            token,
+            value.writer,
+            value.authority,
+        ),
+        (
+            value.host,
+            value.source,
+            value.registration + 1,
+            token,
+            value.writer,
+            value.authority,
+        ),
+        (
+            value.host,
+            value.source,
+            value.registration,
+            KlSessionToken {
+                handle: token.handle,
+                epoch: token.epoch + 1,
+            },
+            value.writer,
+            value.authority,
+        ),
+        (
+            value.host,
+            value.source,
+            value.registration,
+            token,
+            value.writer + 1,
+            value.authority,
+        ),
+        (
+            value.host,
+            value.source,
+            value.registration,
+            token,
+            value.writer,
+            value.authority + 1,
+        ),
+    ] {
+        assert_ne!(
+            kl_restore_scope_editing_check(owner, source, registration, token, writer, authority),
+            0
+        );
+    }
+    assert_eq!(proof_check(&value), 0);
+    confirm_without_platform_claim(&value);
+    assert_ne!(proof_check(&value), 0);
+    assert_eq!(proof_claim(&value), 0);
+    assert_ne!(proof_claim(&value), 0);
+    f.close();
+    assert!(context(value.host, value.writer).is_ok());
+}
+#[test]
+fn typed_editing_confirm_ack_loss_scope_close_cleans_unclaimed_and_keeps_dirty_reused_model() {
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    let f = AuthFixture::new();
+    let value = f.authorize(0, None).unwrap();
+    confirm_without_platform_claim(&value);
+    f.close();
+    assert!(context(value.host, value.writer).is_err());
+    assert!(f.f.owner().host.status(f.token.handle).unwrap().unlocked);
+    let mut f = AuthFixture::new();
+    let first = f.bind();
+    let revision = f.dirty(&first);
+    let encoded = f.f.recovery_blob().unwrap().encoded().to_vec();
+    f.fresh_scope();
+    let next = f
+        .authorize(revision, Some((first.writer, first.authority)))
+        .unwrap();
+    confirm_without_platform_claim(&next);
+    f.close();
+    let c = context(next.host, next.writer).unwrap();
+    let status = c.host.save_status(c.binding).unwrap();
+    assert_eq!(status.revision, revision);
+    assert_eq!(status.saved_revision, 0);
+    assert!(f.f.recovery_blob().unwrap().encoded() == encoded);
+}
+#[test]
+fn typed_editing_platform_claim_lock_source_refresh_observer_failure_and_shutdown_revoke() {
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    for action in 0..4 {
+        let f = AuthFixture::new();
+        let value = f.authorize(0, None).unwrap();
+        assert_eq!(proof_check(&value), 0);
+        confirm_without_platform_claim(&value);
+        let c = context(value.host, value.writer).unwrap();
+        match action {
+            0 => {
+                c.host.lock_sessions().unwrap();
+            }
+            1 => {
+                let read = c.host.source_read_begin(value.source).unwrap();
+                c.host.source_read_publish(read, &f.f.bytes()).unwrap();
+            }
+            2 => {
+                c.host
+                    .save_revoke_authority(c.binding, value.authority)
+                    .unwrap();
+            }
+            _ => {
+                assert_eq!(crate::kl_host_destroy(value.host), 0);
+            }
+        }
+        assert_ne!(proof_claim(&value), 0);
+        f.close();
+        assert!(context(value.host, value.writer).is_err());
+    }
+}
+#[test]
+fn typed_editing_ordinary_admission_same_source_cannot_create_second_writer_or_detach_dirty_one() {
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    let f = AuthFixture::new();
+    let first = f.bind();
+    let revision = f.dirty(&first);
+    let encoded = f.f.recovery_blob().unwrap().encoded().to_vec();
+    let registration = register_restore(&f.f, f.source, &f.provider);
+    assert!(matches!(
+        crate::api::authorize_vault_editing(
+            first.host,
+            f.source,
+            registration,
+            f.token.handle,
+            f.token.epoch,
+            revision,
+            None,
+            None
+        ),
+        Err(BridgeEditingAuthorizationError::Conflict)
+    ));
+    assert_eq!(kl_restore_scope_unregister(first.host, registration), 0);
+    let c = context(first.host, first.writer).unwrap();
+    assert_eq!(c.host.save_status(c.binding).unwrap().revision, revision);
+    assert!(f.f.recovery_blob().unwrap().encoded() == encoded);
 }

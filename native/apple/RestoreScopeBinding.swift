@@ -72,10 +72,23 @@ final class NativeRestoreScopeRegistration: @unchecked Sendable {
             vaultAccess: provider.vaultAccess, vault: provider.vault,
             recoveryAccess: provider.recoveryAccess, recovery: provider.recovery)
     }
+    func checkEditing(token: KlSessionToken, writer: UInt64, authority: UInt64) throws {
+        mutex.lock(); let available = !closed; mutex.unlock()
+        guard available else { throw FileAccessFailure.revoked }
+        let code = kl_restore_scope_editing_check(host, source, registration, token, writer, authority)
+        guard code == KL_OK else { throw NativeCoreFailure(status: code) }
+    }
+    func claimEditing(token: KlSessionToken, writer: UInt64, authority: UInt64) throws {
+        mutex.lock(); let available = !closed; mutex.unlock()
+        guard available else { throw FileAccessFailure.revoked }
+        let code = kl_restore_scope_editing_claim(host, source, registration, token, writer, authority)
+        guard code == KL_OK else { throw NativeCoreFailure(status: code) }
+    }
     func adoptEditing(token: KlSessionToken, writer: UInt64, authority: UInt64,
                       previous: NativeLocalWriteBinding?) throws -> NativeLocalWriteBinding {
         mutex.lock(); let available = !closed; mutex.unlock()
         guard available else { throw FileAccessFailure.revoked }
+        try checkEditing(token: token, writer: writer, authority: authority)
         return try NativeLocalWriteBinding.adoptEditing(host: host, token: token, context: writer, authority: authority,
             previous: previous, vaultAccess: provider.vaultAccess, vault: provider.vault,
             recoveryAccess: provider.recoveryAccess, recovery: provider.recovery)

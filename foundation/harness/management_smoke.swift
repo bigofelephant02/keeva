@@ -64,7 +64,7 @@ private func groups(_ host: UInt64, _ token: KlSessionToken) throws -> [[String:
         let moving = CommandLine.arguments.count > 3 && CommandLine.arguments[3] == "movement"
         let withAttachments = CommandLine.arguments.count > 3 && CommandLine.arguments[3] == "attachments"
         let token = try NativeLocalWriteBinding.unlockSource(host: host, source: sourceID, password: p, keyfile: k)
-        let binding = try NativeLocalWriteBinding(host: host, token: token, name: "rust.kdbx", sourceID: identity, vaultAccess: access, vault: grant, recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
+        let binding = try NativeLocalWriteBinding.bindLegacy(host: host, token: token, name: "rust.kdbx", sourceID: identity, vaultAccess: access, vault: grant, recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
         let movedEntry = moving ? try entry(host, token) : nil
         try binding.mutate(try JSONSerialization.data(withJSONObject: ["kind": "create_group", "parent": NSNull(), "name": "SYNTHETIC_CREATED_GROUP"]))
         let projectedGroups = try groups(host, token)

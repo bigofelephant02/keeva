@@ -47,7 +47,7 @@ private func json(_ host: UInt64, _ token: KlSessionToken, _ call: (UnsafeMutabl
         let workspace = try NativeRecoveryWorkspace.open(applicationSupport: root.appendingPathComponent("private"), applicationIdentifier: "dev.keeplune.batch-probe")
         let identity = try workspace.sourceIdentity(forVaultAt: root.appendingPathComponent("rust.kdbx"))
         let token = try NativeLocalWriteBinding.unlockSource(host: host, source: sourceID, password: Data("fixture-only".utf8), keyfile: nil)
-        let binding = try NativeLocalWriteBinding(host: host, token: token, name: "rust.kdbx", sourceID: identity,
+        let binding = try NativeLocalWriteBinding.bindLegacy(host: host, token: token, name: "rust.kdbx", sourceID: identity,
                                                   vaultAccess: access, vault: grant,
                                                   recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
         let page = try json(host, token) { kl_entries_page(host, token, 0, 100, $0, $1, $2) }

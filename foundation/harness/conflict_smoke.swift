@@ -43,7 +43,7 @@ private func source(_ host: UInt64, _ encrypted: Data) throws -> UInt64 {
         let workspace = try NativeRecoveryWorkspace.open(applicationSupport: root.appendingPathComponent("private"), applicationIdentifier: "dev.keeplune.conflict-probe")
         let identity = try workspace.sourceIdentity(forVaultAt: currentURL)
         let token = try NativeLocalWriteBinding.unlockSource(host: host, source: sourceID, password: password, keyfile: nil)
-        let binding = try NativeLocalWriteBinding(host: host, token: token, name: "rust.kdbx", sourceID: identity,
+        let binding = try NativeLocalWriteBinding.bindLegacy(host: host, token: token, name: "rust.kdbx", sourceID: identity,
                                                   vaultAccess: access, vault: grant,
                                                   recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
         try binding.mutate(try JSONSerialization.data(withJSONObject: ["kind": "create_group", "parent": NSNull(), "name": "CONFLICT_ONE"]))

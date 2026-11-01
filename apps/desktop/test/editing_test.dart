@@ -37,6 +37,9 @@ class SyntheticCore {
   int discardPreparations = 0, discardScopeCloses = 0;
   int reloadExpectedDiscards = 1;
   int abandonedUnlocks = 0, revokedUnlocks = 0;
+  bool existingUnlockGrant = false, failUnlockObserver = false;
+  int unlockWriterAdmissions = 0;
+  String? ordinaryUnlockTicket;
   bool conflictSave = false, denyDiscardInspection = false, failDiscard = false;
   final List<Map<String, String>> recents = [];
   String? recentID;
@@ -742,17 +745,52 @@ class SyntheticCore {
           'registration': 55,
         };
       case 'prepareUnlock':
+        expectSync(args.keys.toSet(), {'selection', 'attempt'});
         expectSync(args['selection'], expectedSource);
+        ordinaryUnlockTicket = args['attempt'] as String;
         return {
           'host': 2,
           'source': 1,
           'selection': expectedSource,
           'requestEditable': !metadataUnavailable,
-          'ticket': 'synthetic-unlock-ticket',
+          'ticket': ordinaryUnlockTicket,
+          if (existingUnlockGrant) 'existingGrantRegistration': 62,
         };
+      case 'adoptUnlockEditing':
+        if (failUnlockObserver)
+          throw PlatformException(code: 'observer', message: '无法接纳此次解锁');
+        expectSync(args, {
+          'ticket': ordinaryUnlockTicket,
+          'selection': expectedSource,
+          'host': 2,
+          'source': 1,
+          'registration': 62,
+          'handle': 1,
+          'epoch': 1,
+          'writer': 17,
+          'authority': 23,
+          'reusedWriter': false,
+        });
+        authorized = true;
+        return true;
+      case 'endUnlockEditingScope':
+        return true;
       case 'activateUnlocked':
         expectSync(args['selection'], expectedSource);
-        expectSync(args['ticket'], 'synthetic-unlock-ticket');
+        expectSync(
+          [
+            ordinaryUnlockTicket,
+            'synthetic-unlock-ticket',
+          ].contains(args['ticket']),
+          true,
+        );
+        if (existingUnlockGrant &&
+            args['ticket'] == ordinaryUnlockTicket &&
+            args['editable'] == true) {
+          expectSync(args['registration'], 62);
+          expectSync(args['writer'], 17);
+          expectSync(args['authority'], 23);
+        }
         return true;
       case 'revokeUnlocked':
         revokedUnlocks++;
@@ -915,7 +953,11 @@ class SyntheticCore {
       case 'syntheticTypedEditingAuthorization':
         expectSync(args['host'], 2);
         expectSync(args['source'], 1);
-        expectSync(args['registration'], 61);
+        if (args['registration'] == 62 && existingUnlockGrant) {
+          unlockWriterAdmissions++;
+        } else {
+          expectSync(args['registration'], 61);
+        }
         expectSync(args['handle'], 1);
         expectSync(args['epoch'], 1);
         if (args['revision'] != historyRevision)

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Swift shared/provisional writer ownership against an existing qualified Native archive; no Cargo."""
+from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS
 import argparse
 import hashlib
 import json
@@ -18,7 +19,7 @@ def main():
     if not archive.is_file() or not fixture.is_file() or args.fixture.is_symlink() or not 0<fixture.stat().st_size<=32*1024*1024:
         raise RuntimeError('Existing qualified archive and bounded synthetic fixture required')
     work=ROOT/'target/local-product';work.mkdir(parents=True,exist_ok=True);binary=work/'editing-ownership-smoke'
-    result=subprocess.run(['swiftc','-swift-version','6','-warnings-as-errors','-parse-as-library',
+    result=subprocess.run(['swiftc', *LEGACY_LOCAL_SWIFT_ARGS,'-swift-version','6','-warnings-as-errors','-parse-as-library',
                            *[str(ROOT/p) for p in SOURCES],'-I',str(ROOT/'crates/vault_native/include'),str(archive),'-o',str(binary)],cwd=ROOT,capture_output=True,timeout=120)
     (work/'editing-ownership-build.log').write_bytes(result.stdout+result.stderr)
     if result.returncode:raise RuntimeError('Swift ownership compilation failed; internal log retained')
@@ -26,7 +27,7 @@ def main():
     (work/'editing-ownership-run.log').write_bytes(result.stdout+result.stderr)
     if result.returncode or result.stdout!=b'PASS: editing shared owner, old-cookie isolation, provisional observer failure and confirmed last-owner close\n':
         raise RuntimeError('Swift ownership verification failed; internal log retained')
-    print(json.dumps({'synthetic_only':True,'main_abi':23,'archive_sha256':hashlib.sha256(archive.read_bytes()).hexdigest(),
+    print(json.dumps({'synthetic_only':True,'main_abi':24,'archive_sha256':hashlib.sha256(archive.read_bytes()).hexdigest(),
                       'reused_writer_shared_owner':'passed','old_cookie_isolation':'passed',
                       'provisional_observer_failure':'passed','claimed_last_owner_close':'passed',
                       'typed_authorization_business_executed':False}))

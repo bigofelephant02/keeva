@@ -50,6 +50,14 @@ pub(super) fn withdraw(reg: &Registration) {
     if let Some(p) = pending {
         let _ = abandon_pending(p);
     }
+    let confirmed = reg
+        .confirmed_authorization
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .take();
+    if let Some(p) = confirmed {
+        let _ = abandon_pending(p);
+    }
 }
 fn check(reg: &Registration, w: EditingAuthorizationWitness) -> Result<(), Status> {
     if !reg.active.load(Ordering::SeqCst) {
@@ -281,6 +289,14 @@ pub(crate) fn authorize(
         {
             return Err(Status::Conflict);
         }
+        if reg
+            .confirmed_authorization
+            .lock()
+            .map_err(|_| Status::Internal)?
+            .is_some()
+        {
+            return Err(Status::Conflict);
+        }
         let token = SessionToken {
             handle: session,
             epoch,
@@ -381,6 +397,14 @@ pub(crate) fn confirm(
         if reg.owner != owner || reg.source != source {
             return Err(Status::InvalidHandle);
         }
+        let _serial = reg.operation.try_lock().map_err(|_| Status::Conflict)?;
+        let mut confirmed = reg
+            .confirmed_authorization
+            .lock()
+            .map_err(|_| Status::Internal)?;
+        if confirmed.is_some() {
+            return Err(Status::Conflict);
+        }
         let mut pending = reg
             .pending_authorization
             .lock()
@@ -398,14 +422,19 @@ pub(crate) fn confirm(
         }
         let witness = p.witness.ok_or(Status::InvalidArgument)?;
         check(&reg, witness)?;
+        let owned_context = p.context.clone();
         reg.host
-            .check_editing_authorization_live(witness)
-            .map_err(Status::from)?;
-        if !reg.active.load(Ordering::SeqCst) {
-            return Err(Status::StaleEpoch);
-        }
-        pending.take();
-        Ok(())
+            .publish_live_editing_authorization(witness, || {
+                if !reg.active.load(Ordering::SeqCst)
+                    || !Arc::ptr_eq(&hosts().get(owner).map_err(Status::from)?, &reg.host)
+                    || !Arc::ptr_eq(&context(owner, writer)?, &owned_context)
+                {
+                    return Err(Status::StaleEpoch);
+                }
+                *confirmed = pending.take();
+                Ok(())
+            })
+            .map_err(Status::from)?
     })()
     .map_err(bridge)
 }
@@ -455,4 +484,86 @@ fn bridge(e: Status) -> BridgeEditingAuthorizationError {
         Status::CommitUncertain => BridgeEditingAuthorizationError::CommitUncertain,
         _ => BridgeEditingAuthorizationError::Internal,
     }
+}
+
+fn platform_adoption(
+    owner: u64,
+    source: u64,
+    registration: u64,
+    token: KlSessionToken,
+    writer: u64,
+    authority: u64,
+    claim: bool,
+) -> Result<(), Status> {
+    let reg = PORTS
+        .lock()
+        .map_err(|_| Status::Internal)?
+        .get(&registration)
+        .cloned()
+        .ok_or(Status::InvalidHandle)?;
+    if reg.owner != owner || reg.source != source {
+        return Err(Status::InvalidHandle);
+    }
+    let _serial = reg.operation.try_lock().map_err(|_| Status::Conflict)?;
+    let slot = if claim {
+        &reg.confirmed_authorization
+    } else {
+        &reg.pending_authorization
+    };
+    let mut pending = slot.lock().map_err(|_| Status::Internal)?;
+    let p = pending.as_ref().ok_or(Status::NotFound)?;
+    if p.writer != writer
+        || p.authority != authority
+        || p.context.token
+            != (SessionToken {
+                handle: token.handle,
+                epoch: token.epoch,
+            })
+        || !Arc::ptr_eq(&p.context.host, &reg.host)
+        || !Arc::ptr_eq(&context(owner, writer)?, &p.context)
+    {
+        return Err(Status::StaleEpoch);
+    }
+    let witness = p.witness.ok_or(Status::InvalidArgument)?;
+    check(&reg, witness)?;
+    let owned_context = p.context.clone();
+    // Reauthorization can advance the source epoch inside this same scope.
+    // Its updated witness is authoritative. Transfer is atomic with live checks.
+    reg.host
+        .publish_live_editing_authorization(witness, || {
+            if !reg.active.load(Ordering::SeqCst)
+                || !Arc::ptr_eq(&hosts().get(owner).map_err(Status::from)?, &reg.host)
+                || !Arc::ptr_eq(&context(owner, writer)?, &owned_context)
+            {
+                return Err(Status::StaleEpoch);
+            }
+            if claim {
+                pending.take();
+            }
+            Ok(())
+        })
+        .map_err(Status::from)??;
+    Ok(())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn kl_restore_scope_editing_check(
+    owner: u64,
+    source: u64,
+    registration: u64,
+    token: KlSessionToken,
+    writer: u64,
+    authority: u64,
+) -> u32 {
+    guard(|| platform_adoption(owner, source, registration, token, writer, authority, false))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn kl_restore_scope_editing_claim(
+    owner: u64,
+    source: u64,
+    registration: u64,
+    token: KlSessionToken,
+    writer: u64,
+    authority: u64,
+) -> u32 {
+    guard(|| platform_adoption(owner, source, registration, token, writer, authority, true))
 }

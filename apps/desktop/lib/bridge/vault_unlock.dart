@@ -1,6 +1,29 @@
 import 'package:flutter/services.dart';
 
 import '../src/rust/api.dart' as frb;
+import 'editing_authorization.dart';
+import 'editing_state.dart';
+
+const _maximum = 0x7fffffffffffffff;
+int _ordinaryAttempt = 0;
+bool _positive(Object? value) => value is int && value > 0 && value <= _maximum;
+
+Future<void> _endOrdinaryUnlock(
+  MethodChannel channel, {
+  required String selection,
+  required String ticket,
+  int? registration,
+}) async {
+  try {
+    await channel.invokeMethod<bool>('endUnlockEditingScope', {
+      'selection': selection,
+      'ticket': ticket,
+      'registration': registration,
+    });
+  } catch (_) {
+    // A source/lock transition may already have closed this exact attempt.
+  }
+}
 
 /// The platform supplies file capabilities; Rust authenticates and owns sessions.
 Future<Map<String, dynamic>> unlockSelectedVault({
@@ -12,36 +35,56 @@ Future<Map<String, dynamic>> unlockSelectedVault({
 }) async {
   PlatformException stale() =>
       PlatformException(code: 'core_4', message: '解锁操作已失效，请重试');
-  if (!isCurrent() || selection == null) throw stale();
+  if (!isCurrent() ||
+      selection == null ||
+      (!restore && _ordinaryAttempt == _maximum))
+    throw stale();
+  final attempt = restore ? null : 'vault-unlock-${++_ordinaryAttempt}';
   Map<String, dynamic>? scope;
   try {
     scope = await channel.invokeMapMethod<String, dynamic>(
       restore ? 'prepareRestoreUnlock' : 'prepareUnlock',
-      {'selection': selection},
+      {'selection': selection, if (attempt != null) 'attempt': attempt},
     );
   } on PlatformException {
+    if (attempt != null)
+      await _endOrdinaryUnlock(channel, selection: selection, ticket: attempt);
     rethrow;
   } catch (_) {
+    if (attempt != null)
+      await _endOrdinaryUnlock(channel, selection: selection, ticket: attempt);
     throw PlatformException(code: 'unlock', message: '无法准备解锁，请重新打开密码库');
   }
-  if (!isCurrent()) throw stale();
+  if (!isCurrent()) {
+    if (attempt != null)
+      await _endOrdinaryUnlock(channel, selection: selection, ticket: attempt);
+    throw stale();
+  }
   if (scope == null ||
-      scope['host'] is! int ||
-      (scope['host'] as int) <= 0 ||
-      scope['source'] is! int ||
-      (scope['source'] as int) <= 0 ||
+      !_positive(scope['host']) ||
+      !_positive(scope['source']) ||
       scope['selection'] != selection ||
       scope['requestEditable'] is! bool ||
       scope['ticket'] is! String ||
       (scope['ticket'] as String).isEmpty ||
       (scope['ticket'] as String).length > 256 ||
+      (!restore && scope['ticket'] != attempt) ||
+      (!restore &&
+          scope['existingGrantRegistration'] != null &&
+          !_positive(scope['existingGrantRegistration'])) ||
       (restore &&
           (scope['registration'] is! int ||
               (scope['registration'] as int) <= 0))) {
+    if (attempt != null)
+      await _endOrdinaryUnlock(channel, selection: selection, ticket: attempt);
     throw PlatformException(code: 'invalid', message: '无法确认密码库文件，请重新打开');
   }
   frb.BridgeVaultUnlock? unlocked;
   frb.BridgeRecoveryUnlock? restored;
+  frb.BridgeEditingAuthorization? ordinaryWriter;
+  final ordinaryRegistration = restore
+      ? null
+      : scope['existingGrantRegistration'] as int?;
   var published = false;
   try {
     if (restore) {
@@ -84,6 +127,23 @@ Future<Map<String, dynamic>> unlockSelectedVault({
                 restored.authority > BigInt.from(0x7fffffffffffffff)))) {
       throw PlatformException(code: 'invalid', message: '解锁结果无效，请重试');
     }
+    if (!restore && unlocked.editable && ordinaryRegistration != null) {
+      ordinaryWriter = await authorizeUnlockVaultEditing(
+        channel: channel,
+        session: BridgeUnlockState(
+          host: unlocked.host.toInt(),
+          handle: unlocked.sessionHandle.toInt(),
+          epoch: unlocked.epoch.toInt(),
+          editable: unlocked.editable,
+          selection: selection,
+        ),
+        source: unlocked.source.toInt(),
+        registration: ordinaryRegistration,
+        ticket: attempt!,
+        isCurrent: isCurrent,
+      );
+      if (!isCurrent()) throw stale();
+    }
     final accepted = await channel.invokeMethod<bool>('activateUnlocked', {
       'selection': selection,
       'ticket': scope['ticket'],
@@ -98,6 +158,11 @@ Future<Map<String, dynamic>> unlockSelectedVault({
         'writer': restored.writer.toInt(),
         'authority': restored.authority.toInt(),
       },
+      if (ordinaryWriter != null) ...{
+        'registration': ordinaryRegistration,
+        'writer': ordinaryWriter.writer.toInt(),
+        'authority': ordinaryWriter.authority.toInt(),
+      },
     });
     if (!isCurrent()) throw stale();
     if (accepted != true) throw stale();
@@ -110,6 +175,10 @@ Future<Map<String, dynamic>> unlockSelectedVault({
       'selection': selection,
       'vaultName': unlocked.vaultName,
       if (restored != null) 'writer': restored.writer.toInt(),
+      if (ordinaryWriter != null) ...{
+        'writer': ordinaryWriter.writer.toInt(),
+        'authority': ordinaryWriter.authority.toInt(),
+      },
     };
   } on frb.BridgeRecoveryUnlockError catch (error) {
     throw switch (error) {
@@ -187,6 +256,23 @@ Future<Map<String, dynamic>> unlockSelectedVault({
   } catch (_) {
     throw PlatformException(code: 'unlock', message: '无法解锁密码库，请重试');
   } finally {
+    if (!published && ordinaryWriter != null) {
+      await abandonUnlockVaultEditing(
+        host: ordinaryWriter.host,
+        handle: ordinaryWriter.sessionHandle,
+        epoch: ordinaryWriter.epoch,
+        writer: ordinaryWriter.writer,
+        authority: ordinaryWriter.authority,
+      );
+    }
+    if (attempt != null) {
+      await _endOrdinaryUnlock(
+        channel,
+        selection: selection,
+        ticket: attempt,
+        registration: ordinaryRegistration ?? 0,
+      );
+    }
     if (!published &&
         unlocked != null &&
         unlocked.host == BigInt.from(scope['host'] as int) &&
@@ -233,9 +319,13 @@ Future<void> revokeVaultUnlockResult(
     host: BigInt.from(result['host'] as int),
     handle: BigInt.from(result['handle'] as int),
     epoch: BigInt.from(result['epoch'] as int),
-    writer: result['writer'] is int && (result['writer'] as int) > 0
+    writer: _positive(result['writer'])
         ? BigInt.from(result['writer'] as int)
         : null,
+    authority: _positive(result['authority'])
+        ? BigInt.from(result['authority'] as int)
+        : null,
+    ordinaryWriter: result.containsKey('authority'),
   );
   try {
     await channel.invokeMethod<bool>('revokeUnlocked', {
@@ -254,8 +344,18 @@ Future<void> _abandonRustUnlock({
   required BigInt handle,
   required BigInt epoch,
   BigInt? writer,
+  BigInt? authority,
+  bool ordinaryWriter = false,
 }) async {
-  if (writer != null) {
+  if (writer != null && authority != null) {
+    await abandonUnlockVaultEditing(
+      host: host,
+      handle: handle,
+      epoch: epoch,
+      writer: writer,
+      authority: authority,
+    );
+  } else if (writer != null && !ordinaryWriter) {
     try {
       await frb.abandonRecoveryUnlock(
         hostHandle: host,

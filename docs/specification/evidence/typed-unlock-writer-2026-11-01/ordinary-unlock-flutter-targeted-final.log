@@ -1,0 +1,103 @@
+Legacy environment variables detected:
+  FVM_HOME → Consider using FVM_CACHE_PATH
+
+Resolving dependencies...
+Downloading packages...
+  material_color_utilities 0.13.0 (0.13.1 available)
+  test_api 0.7.12 (0.7.15 available)
+  vector_math 2.4.3 (2.4.4 available)
+  web 1.1.1 (1.1.2 available)
+Got dependencies!
+4 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+00:00 +0: loading /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/ordinary_unlock_writer_test.dart
+00:00 +0: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_authorization_test.dart: first bind confirms only after observer adoption and completes capability transfer
+00:00 +1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_authorization_test.dart: regrant preserves original authority and dirty revision without a second state read
+00:00 +2: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_authorization_test.dart: locked restoration grant selects only directory and never invents a session
+00:00 +3: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_authorization_test.dart: cancel does not dispatch a business command
+00:00 +4: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_authorization_test.dart: lock during panel closes this scope before any Rust business dispatch
+00:00 +5: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_authorization_test.dart: partial previous cookie refuses rather than binding another writer
+00:00 +6: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_authorization_test.dart: lost successful DTO closes registration-owned result without guessing a writer
+00:00 +7: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_authorization_test.dart: failed observer installation abandons exact returned authority before closing
+00:00 +8: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_authorization_test.dart: lost confirmation ACK explicitly abandons known receipt
+00:00 +9: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_authorization_test.dart: late scope finalization failure does not return granted
+00:00 +10: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_authorization_test.dart: late receipt after source revocation abandons before observer adoption
+00:00 +11: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_authorization_test.dart: forged receipt never targets another writer for explicit abandon
+00:00 +12: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_authorization_test.dart: revoked observer cannot transfer ownership
+00:00 +13: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/editing_authorization_test.dart: version conflict retains the fixed revision and does not retry
+00:00 +14: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/recovery_unlock_test.dart: typed recovery success preserves scoped ownership without a password platform call
+00:00 +15: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/recovery_unlock_test.dart: typed recovery authentication preserves scoped ownership without a password platform call
+00:00 +16: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/recovery_unlock_test.dart: typed recovery storage preserves scoped ownership without a password platform call
+00:00 +17: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/ordinary_unlock_writer_test.dart: existing grant binds one provisional writer and publishes only after confirm and native claim
+00:00 +18: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/ordinary_unlock_writer_test.dart: existing grant binds one provisional writer and publishes only after confirm and native claim
+00:00 +19: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/ordinary_unlock_writer_test.dart: existing grant binds one provisional writer and publishes only after confirm and native claim
+00:00 +20: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/ordinary_unlock_writer_test.dart: existing grant binds one provisional writer and publishes only after confirm and native claim
+00:00 +21: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/ordinary_unlock_writer_test.dart: existing grant binds one provisional writer and publishes only after confirm and native claim
+00:00 +22: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/ordinary_unlock_writer_test.dart: existing grant binds one provisional writer and publishes only after confirm and native claim
+00:00 +23: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/ordinary_unlock_writer_test.dart: existing grant binds one provisional writer and publishes only after confirm and native claim
+00:00 +24: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/ordinary_unlock_writer_test.dart: existing grant binds one provisional writer and publishes only after confirm and native claim
+00:00 +25: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: typed unlock success keeps capability and session publication separate
+00:00 +26: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: typed unlock success keeps capability and session publication separate
+00:00 +27: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: typed unlock success keeps capability and session publication separate
+00:00 +28: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/ordinary_unlock_writer_test.dart: lost prepare reply closes its caller-known attempt before any KDF
+00:00 +29: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/ordinary_unlock_writer_test.dart: lost prepare reply closes its caller-known attempt before any KDF
+00:00 +30: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: typed unlock bad-scope keeps capability and session publication separate
+00:00 +31: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: typed unlock bad-scope keeps capability and session publication separate
+00:00 +32: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/ordinary_unlock_writer_test.dart: forged prepare ticket cannot bind an unrelated grant
+00:00 +33: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: typed unlock foreign-session keeps capability and session publication separate
+00:00 +34: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/ordinary_unlock_writer_test.dart: lock during preparation closes its exact scope without starting KDF
+00:00 +35: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: typed unlock readonly-mismatch keeps capability and session publication separate
+00:00 +36: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: typed unlock readonly-mismatch keeps capability and session publication separate
+00:00 +37: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/ordinary_unlock_writer_test.dart: failed post-unlock state read revokes the token before any writer is created
+00:00 +38: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/ordinary_unlock_writer_test.dart: failed post-unlock state read revokes the token before any writer is created
+00:00 +39: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/ordinary_unlock_writer_test.dart: lost authorization reply withdraws its scope-owned pending writer and exact token
+00:00 +40: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/ordinary_unlock_writer_test.dart: lost authorization reply withdraws its scope-owned pending writer and exact token
+00:00 +41: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: typed unlock platform-refused keeps capability and session publication separate
+00:00 +42: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/ordinary_unlock_writer_test.dart: observer registration failure abandons the candidate and its exact unlock
+00:00 +43: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: typed unlock invalid-database keeps capability and session publication separate
+00:00 +44: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/ordinary_unlock_writer_test.dart: lost adoption acknowledgement never confirms or publishes the candidate
+00:00 +45: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: typed unlock transport-shape keeps capability and session publication separate
+00:00 +46: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/ordinary_unlock_writer_test.dart: lost confirm acknowledgement abandons confirmed but unclaimed ownership
+00:00 +47: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: typed unlock authentication keeps capability and session publication separate
+00:00 +48: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/ordinary_unlock_writer_test.dart: lost final activation acknowledgement cleans only this claimed writer and token
+00:00 +49: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: ordinary unlock reuses its existing grant without requesting write permission again
+00:00 +50: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: ordinary unlock reuses its existing grant without requesting write permission again
+00:00 +51: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: ordinary unlock reuses its existing grant without requesting write permission again
+00:00 +52: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: ordinary unlock reuses its existing grant without requesting write permission again
+00:00 +53: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: ordinary unlock reuses its existing grant without requesting write permission again
+00:00 +54: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: ordinary unlock reuses its existing grant without requesting write permission again
+00:00 +55: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: ordinary unlock reuses its existing grant without requesting write permission again
+00:00 +56: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: ordinary unlock reuses its existing grant without requesting write permission again
+00:00 +57: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: ordinary unlock reuses its existing grant without requesting write permission again
+00:00 +58: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: ordinary unlock reuses its existing grant without requesting write permission again
+00:00 +59: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: ordinary unlock reuses its existing grant without requesting write permission again
+00:00 +60: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: ordinary unlock reuses its existing grant without requesting write permission again
+00:00 +61: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: ordinary unlock reuses its existing grant without requesting write permission again
+00:00 +62: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: ordinary unlock reuses its existing grant without requesting write permission again
+00:00 +63: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: ordinary unlock reuses its existing grant without requesting write permission again
+00:00 +64: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: ordinary unlock reuses its existing grant without requesting write permission again
+00:00 +65: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: ordinary unlock reuses its existing grant without requesting write permission again
+00:00 +66: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: ordinary unlock reuses its existing grant without requesting write permission again
+00:00 +67: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: ordinary unlock reuses its existing grant without requesting write permission again
+00:00 +68: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: ordinary unlock reuses its existing grant without requesting write permission again
+00:00 +69: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/vault_unlock_test.dart: ordinary unlock reuses its existing grant without requesting write permission again
+00:01 +70: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/lifecycle_test.dart: lock discards a late unlock before requesting a page
+00:02 +71: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/lifecycle_test.dart: lock discards a late unlock before requesting a page
+00:02 +72: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/lifecycle_test.dart: lock discards a late unlock before requesting a page
+00:02 +73: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/browsing_test.dart: vault panes adapt without overflow at wide, medium and narrow widths
+00:02 +74: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/browsing_test.dart: vault panes adapt without overflow at wide, medium and narrow widths
+00:02 +75: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/browsing_test.dart: vault panes adapt without overflow at wide, medium and narrow widths
+00:02 +76: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/browsing_test.dart: vault panes adapt without overflow at wide, medium and narrow widths
+00:02 +77: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/browsing_test.dart: vault panes adapt without overflow at wide, medium and narrow widths
+00:02 +78: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/browsing_test.dart: vault panes adapt without overflow at wide, medium and narrow widths
+00:02 +79: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/browsing_test.dart: vault panes adapt without overflow at wide, medium and narrow widths
+00:02 +80: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/browsing_test.dart: vault panes adapt without overflow at wide, medium and narrow widths
+00:02 +81: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/browsing_test.dart: vault panes adapt without overflow at wide, medium and narrow widths
+00:02 +82: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/browsing_test.dart: vault panes adapt without overflow at wide, medium and narrow widths
+00:02 +83: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/browsing_test.dart: medium window keeps a selected entry visible
+00:03 +84: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/browsing_test.dart: selected field is explicit and late secret is discarded after lock
+00:03 +85: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/browsing_test.dart: search uses Core across pages and discards older search responses
+00:03 +86: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/browsing_test.dart: copy reads the selected typed field and uses the sole native clipboard relay
+00:03 +87: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/browsing_test.dart: each revealed field expires independently after thirty seconds
+00:03 +88: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/browsing_test.dart: V1 unlock always sends a password and offers no keyfile mode
+00:04 +89: All tests passed!

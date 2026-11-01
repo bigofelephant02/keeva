@@ -153,12 +153,12 @@ private func roundtrip(_ original: Data, _ mode: Int) throws {
     let readToken = try unlock(firstHost, firstSource, mode, editable: false)
     try check(!writable(firstHost, readToken))
     do {
-        _ = try NativeLocalWriteBinding(host: firstHost, token: readToken, name: name, sourceID: identity, vaultAccess: vAccess, vault: v, recoveryAccess: rAccess, recovery: r)
+        _ = try NativeLocalWriteBinding.bindLegacy(host: firstHost, token: readToken, name: name, sourceID: identity, vaultAccess: vAccess, vault: v, recoveryAccess: rAccess, recovery: r)
         throw Failed.invariant(#line)
     } catch let failure as NativeCoreFailure { try check(failure.status == KL_UNSUPPORTED_FORMAT) }
     try check(kl_session_close(firstHost, readToken.handle) == KL_OK)
     let id = try entry(firstHost, token)
-    var binding: NativeLocalWriteBinding? = try NativeLocalWriteBinding(host: firstHost, token: token, name: name, sourceID: identity, vaultAccess: vAccess, vault: v, recoveryAccess: rAccess, recovery: r)
+    var binding: NativeLocalWriteBinding? = try NativeLocalWriteBinding.bindLegacy(host: firstHost, token: token, name: name, sourceID: identity, vaultAccess: vAccess, vault: v, recoveryAccess: rAccess, recovery: r)
     try check(writable(firstHost, token))
     try check(binding!.acceptsSession(handle: token.handle, epoch: token.epoch))
     try check(!binding!.acceptsSession(handle: token.handle, epoch: token.epoch + 1))
@@ -285,7 +285,7 @@ private func retirementAndFreshEdits(_ original: Data, _ mode: Int) throws {
     let capability = try access.openBookmark(bookmark()), first = try host()
     defer { _ = kl_host_destroy(first) }
     let firstSource = try source(first, original), token = try unlock(first, firstSource, mode), id = try entry(first, token)
-    let binding = try NativeLocalWriteBinding(host: first, token: token, name: name, sourceID: identity,
+    let binding = try NativeLocalWriteBinding.bindLegacy(host: first, token: token, name: name, sourceID: identity,
         vaultAccess: access, vault: capability, recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
     let absent = try NativeLocalWriteBinding.inspectRecovery(sourceID: identity, observed: original,
         access: workspace.recoveryAccess, capability: workspace.recovery)
@@ -308,7 +308,7 @@ private func retirementAndFreshEdits(_ original: Data, _ mode: Int) throws {
     let fresh = try host(); defer { _ = kl_host_destroy(fresh) }
     let freshSource = try source(fresh, original), freshToken = try unlock(fresh, freshSource, mode), freshID = try entry(fresh, freshToken)
     try check(title(fresh, freshToken, freshID) != "synthetic-discard-second")
-    let freshBinding = try NativeLocalWriteBinding(host: fresh, token: freshToken, name: name, sourceID: identity,
+    let freshBinding = try NativeLocalWriteBinding.bindLegacy(host: fresh, token: freshToken, name: name, sourceID: identity,
         vaultAccess: access, vault: capability, recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
     try freshBinding.edit(entry: freshID, fields: fields("synthetic-after-discard"))
     do { try NativeLocalWriteBinding.retireRecovery(latest, access: workspace.recoveryAccess, capability: workspace.recovery); throw Failed.invariant(#line) }
@@ -328,7 +328,7 @@ private func permissionAndConflict(_ original: Data) throws {
         let v = try vAccess.openBookmark(bookmark()), r = try rAccess.openBookmark(bookmark()), identity = Data(repeating: 19, count: 32)
         let host = try host(); defer { _ = kl_host_destroy(host) }
         let source = try source(host, original), token = try unlock(host, source, 0), id = try entry(host, token)
-        let binding = try NativeLocalWriteBinding(host: host, token: token, name: "vault.kdbx", sourceID: identity, vaultAccess: vAccess, vault: v, recoveryAccess: rAccess, recovery: r)
+        let binding = try NativeLocalWriteBinding.bindLegacy(host: host, token: token, name: "vault.kdbx", sourceID: identity, vaultAccess: vAccess, vault: v, recoveryAccess: rAccess, recovery: r)
         let oldTitle = try title(host, token, id)
         if recoveryDenied {
             try check(chmod(recoveryRoot.path, 0o500) == 0)
@@ -369,7 +369,7 @@ private func postSaveRevocation(_ original: Data) throws {
     let v = try vAccess.openBookmark(bookmark()), r = try rAccess.openBookmark(bookmark()), identity = Data(repeating: 31, count: 32)
     let host = try host(); defer { _ = kl_host_destroy(host) }
     let source = try source(host, original), token = try unlock(host, source, 0), id = try entry(host, token)
-    let binding = try NativeLocalWriteBinding(host: host, token: token, name: "vault.kdbx", sourceID: identity, vaultAccess: vAccess, vault: v, recoveryAccess: rAccess, recovery: r)
+    let binding = try NativeLocalWriteBinding.bindLegacy(host: host, token: token, name: "vault.kdbx", sourceID: identity, vaultAccess: vAccess, vault: v, recoveryAccess: rAccess, recovery: r)
     try binding.edit(entry: id, fields: fields("synthetic-committed"))
     hook.arm { vAccess.revoke(v) }
     do { try binding.save(); throw Failed.invariant(#line) }
@@ -391,7 +391,7 @@ private func postRetirementRevocation(_ original: Data) throws {
     let v = try vAccess.openBookmark(bookmark()), r = try rAccess.openBookmark(bookmark()), identity = Data(repeating: 32, count: 32)
     let host = try host(); defer { _ = kl_host_destroy(host) }
     let source = try source(host, original), token = try unlock(host, source, 0), id = try entry(host, token)
-    let binding = try NativeLocalWriteBinding(host: host, token: token, name: "vault.kdbx", sourceID: identity,
+    let binding = try NativeLocalWriteBinding.bindLegacy(host: host, token: token, name: "vault.kdbx", sourceID: identity,
         vaultAccess: vAccess, vault: v, recoveryAccess: rAccess, recovery: r)
     try binding.edit(entry: id, fields: fields("synthetic-retirement-uncertain"))
     let observation = try NativeLocalWriteBinding.inspectRecovery(sourceID: identity, observed: original, access: rAccess, capability: r)
@@ -701,7 +701,7 @@ private func interop(_ work: URL, _ mode: Int) throws {
     defer { vAccess.shutdown(); rAccess.shutdown() }
     let v = try vAccess.openBookmark(bookmark()), r = try rAccess.openBookmark(bookmark()), identity = Data(repeating: 42, count: 32)
     let first = try host(), firstSource = try source(first, original), token = try unlock(first, firstSource, mode), id = try entry(first, token)
-    var binding: NativeLocalWriteBinding? = try NativeLocalWriteBinding(host: first, token: token, name: name, sourceID: identity, vaultAccess: vAccess, vault: v, recoveryAccess: rAccess, recovery: r)
+    var binding: NativeLocalWriteBinding? = try NativeLocalWriteBinding.bindLegacy(host: first, token: token, name: name, sourceID: identity, vaultAccess: vAccess, vault: v, recoveryAccess: rAccess, recovery: r)
     let changes: [[String: Any]] = [("Title","SYNTHETIC_EDITED_TITLE"),("UserName","SYNTHETIC_EDITED_USERNAME"),("Password","SYNTHETIC_EDITED_PASSWORD"),("URL","https://synthetic.invalid/edited"),("Notes","合成修改\n第二行"),("Synthetic edit custom","SYNTHETIC_EDITED_CUSTOM")].map { name, value in
         ["name":name,"value":value,"protected": name == "Synthetic edit custom" ? true : NSNull()]
     }
@@ -724,7 +724,7 @@ private func interop(_ work: URL, _ mode: Int) throws {
 struct LocalProductSmoke {
     static func main() {
         do {
-            try check(kl_abi_version() == 23 && kl_local_abi_version() == 1)
+            try check(kl_abi_version() == 24 && kl_local_abi_version() == 1)
             if CommandLine.arguments.count == 4 && CommandLine.arguments[1] == "interop" {
                 let modes = ["password":0,"combo":1,"keyfile":2,"empty-combo":3]
                 guard let mode = modes[CommandLine.arguments[3]] else { throw Failed.invariant(#line) }

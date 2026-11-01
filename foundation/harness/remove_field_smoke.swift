@@ -65,7 +65,7 @@ private func history(_ host: UInt64,_ token: KlSessionToken,_ id: String) throws
         let workspace=try NativeRecoveryWorkspace.open(applicationSupport:root.appendingPathComponent("private"),applicationIdentifier:"dev.keeplune.remove-field-probe")
         let identity=try workspace.sourceIdentity(forVaultAt:vault)
         let token=try NativeLocalWriteBinding.unlockSource(host:host,source:sourceID,password:p,keyfile:k)
-        let binding=try NativeLocalWriteBinding(host:host,token:token,name:"rust.kdbx",sourceID:identity,vaultAccess:access,vault:grant,recoveryAccess:workspace.recoveryAccess,recovery:workspace.recovery)
+        let binding=try NativeLocalWriteBinding.bindLegacy(host:host,token:token,name:"rust.kdbx",sourceID:identity,vaultAccess:access,vault:grant,recoveryAccess:workspace.recoveryAccess,recovery:workspace.recovery)
         guard let group=try groups(host,token).first(where:{$0["name"] as? String=="Nested 合成"}),let groupID=group["id"] as? String else{throw Failed.invariant(#line)}
         var bytes=[UInt8](repeating:0,count:65536),length=0
         let groupBytes=Array(groupID.utf8)

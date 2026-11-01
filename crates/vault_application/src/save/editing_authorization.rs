@@ -51,6 +51,25 @@ pub(super) fn check(state: &HostState, w: &EditingAuthorizationWitness) -> Resul
     }
     Ok(())
 }
+fn check_live(state: &HostState, w: EditingAuthorizationWitness) -> Result<(), CoreError> {
+    check(state, &w)?;
+    let (id, _) = w.binding.ok_or(CoreError::InvalidArgument)?;
+    let binding = state
+        .saves
+        .bindings
+        .get(&id)
+        .ok_or(CoreError::InvalidHandle)?;
+    if !binding.live
+        || binding.attempt.is_some()
+        || !matches!(
+            binding.phase,
+            crate::save::SavePhase::Clean | crate::save::SavePhase::Dirty
+        )
+    {
+        return Err(CoreError::StaleEpoch);
+    }
+    Ok(())
+}
 impl EditingAuthorizationWitness {
     pub fn source_epoch(self) -> u64 {
         self.source_epoch
@@ -93,24 +112,23 @@ impl CoreHost {
         w: EditingAuthorizationWitness,
     ) -> Result<(), CoreError> {
         let state = self.state()?;
-        check(&state, &w)?;
-        let (id, _) = w.binding.ok_or(CoreError::InvalidArgument)?;
-        let binding = state
-            .saves
-            .bindings
-            .get(&id)
-            .ok_or(CoreError::InvalidHandle)?;
-        if !binding.live
-            || binding.attempt.is_some()
-            || !matches!(
-                binding.phase,
-                crate::save::SavePhase::Clean | crate::save::SavePhase::Dirty
-            )
-        {
-            return Err(CoreError::StaleEpoch);
-        }
-        Ok(())
+        check_live(&state, w)
     }
+    /// Atomically validate live authority while transferring only a provisional
+    /// ownership receipt. Action must do bounded in-memory transfer only: no IO,
+    /// provider callbacks, waiting, or recursive Core access.
+    pub fn publish_live_editing_authorization<T>(
+        &self,
+        w: EditingAuthorizationWitness,
+        action: impl FnOnce() -> T,
+    ) -> Result<T, CoreError> {
+        let state = self.state()?;
+        check_live(&state, w)?;
+        let result = action();
+        drop(state);
+        Ok(result)
+    }
+
     /// Only the sealed namespace syscall, no IO/hash or Core reentry in action.
     pub fn publish_editing_authorization<T>(
         &self,

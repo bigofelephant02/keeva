@@ -30,6 +30,30 @@ private func withNewAttachments<T>(_ attachments: [NativeNewAttachment],
 }
 
 extension NativeLocalWriteBinding {
+    func state() throws -> KlLocalState {
+        var state = KlLocalState()
+        let code = kl_local_state(transportIdentity.host, transportIdentity.writer, &state)
+        guard code == KL_OK else { throw NativeCoreFailure(status: code) }
+        return state
+    }
+
+    static func bindLegacy(host: UInt64, token: KlSessionToken, name: String, sourceID: Data,
+                     vaultAccess: NativeWriteDirectoryAccess, vault: WriteDirectoryCapability,
+                     recoveryAccess: NativeWriteDirectoryAccess, recovery: WriteDirectoryCapability) throws -> NativeLocalWriteBinding {
+        guard kl_local_abi_version() == 1, sourceID.count == 32 else { throw NativeCoreFailure(status: UInt32(KL_UNSUPPORTED_FORMAT)) }
+        var context: UInt64 = 0, authority: UInt64 = 0
+        do {
+            let status = try Self.legacyScopes(vaultAccess, vault, recoveryAccess, recovery) { v, r in
+                try Self.legacySelection(name, sourceID) { n, count, id in
+                    kl_local_bind(host, token, v, r, n, count, id, &context, &authority)
+                }
+            }
+            guard status == KL_OK else { throw NativeCoreFailure(status: status) }
+        } catch { if context != 0 { _ = kl_local_close(host, context) }; throw error }
+        return try Self.adoptRestored(host: host, token: token, context: context, authority: authority,
+                      vaultAccess: vaultAccess, vault: vault, recoveryAccess: recoveryAccess, recovery: recovery)
+    }
+
     private static func legacySelection<T>(_ name: String, _ sourceID: Data,
                                      _ body: (UnsafePointer<UInt8>?, Int, UnsafePointer<UInt8>?) throws -> T) throws -> T {
         guard sourceID.count == 32 else { throw NativeCoreFailure(status: UInt32(KL_INVALID_ARGUMENT)) }

@@ -60,7 +60,7 @@ def main():
         raise RuntimeError('Recovery mutation scope verification failed; log retained')
     if before != [digest(path) for path in fixtures]:
         raise RuntimeError('Synthetic source changed')
-    print(json.dumps({'synthetic_only': True, 'main_abi': 23, 'recovery_mutation_scope_abi': 1,
+    print(json.dumps({'synthetic_only': True, 'main_abi': 24, 'recovery_mutation_scope_abi': 1,
                       'archive_sha256': digest(archive), 'source_sha256': {source: digest(ROOT / source) for source in SOURCES},
                       'owned_callbacks_same_thread_borrowed_lease_and_revoke': 'passed',
                       'four_ordinary_plan_registrations': 'passed', 'invalid_wrong_owner_manual_purpose': 'refused',

@@ -90,7 +90,7 @@ private func exercise(root: URL, phase: String, pinnedDigest: String, credential
     }
     if phase == "select" {
         let token = try NativeLocalWriteBinding.unlockSource(host: host, source: source.source, password: password, keyfile: keyfile)
-        let binding = try NativeLocalWriteBinding(host: host, token: token, name: "vault.kdbx", sourceID: identity,
+        let binding = try NativeLocalWriteBinding.bindLegacy(host: host, token: token, name: "vault.kdbx", sourceID: identity,
             vaultAccess: writes, vault: write, recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
         let fields = try JSONSerialization.data(withJSONObject: [["name":"Title", "value":"synthetic-cold-recovery", "protected":NSNull()]])
         try binding.edit(entry: entry(host, token), fields: fields)

@@ -685,6 +685,16 @@ typedef struct {
 uint32_t kl_restore_scope_register(uint64_t host, uint64_t source,
     const uint8_t *id32, const uint8_t *name, size_t name_len,
     KlRestoreScopePort port, uint64_t *out_registration);
+/* Provisional writer adoption is Rust-owned. check validates an exact pending
+ * typed authorization before native observer installation. Typed confirm moves
+ * it to a confirmed provisional receipt; claim validates and consumes that
+ * receipt exactly once before native ownership is accepted. Unregister/lock
+ * revokes both unclaimed phases, preserving advanced/dirty models and recovery.
+ * Neither call borrows file descriptors or creates another writer. */
+uint32_t kl_restore_scope_editing_check(uint64_t host, uint64_t source,
+ uint64_t registration, KlSessionToken token, uint64_t writer, uint64_t authority);
+uint32_t kl_restore_scope_editing_claim(uint64_t host, uint64_t source,
+ uint64_t registration, KlSessionToken token, uint64_t writer, uint64_t authority);
 uint32_t kl_restore_scope_unregister(uint64_t host, uint64_t registration);
 
 uint32_t kl_local_restore(uint64_t host, uint64_t source, KlLocalScope vault,

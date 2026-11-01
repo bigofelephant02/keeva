@@ -39,7 +39,7 @@ private func regrant(_ host: UInt64, _ writer: UInt64, _ authority: UInt64,
         catch { FileHandle.standardError.write(Data("EDITING_OWNER_FAILURE\n".utf8)); exit(1) }
     }
     static func run() throws {
-        try check(CommandLine.arguments.count == 2 && kl_abi_version() == 23)
+        try check(CommandLine.arguments.count == 2 && kl_abi_version() == 24)
         let input = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1]))
         try check(!input.isEmpty && input.count <= 32 * 1024 * 1024)
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("keeplune-editing-owner-" + UUID().uuidString, isDirectory: true)
@@ -56,7 +56,7 @@ private func regrant(_ host: UInt64, _ writer: UInt64, _ authority: UInt64,
         try check(password.withUnsafeBufferPointer { kl_local_source_unlock(host, source, $0.baseAddress, $0.count, nil, 0, UInt32(KL_CREDENTIAL_PASSWORD), &token) } == KL_OK)
         let (oldAccess, oldGrant) = try access(vaultURL), (recoveryAccess, recoveryGrant) = try access(recoveryURL)
         defer { oldAccess.shutdown(); recoveryAccess.shutdown() }
-        var old: NativeLocalWriteBinding? = try NativeLocalWriteBinding(host: host, token: token, name: "synthetic.kdbx", sourceID: Data(repeating: 41, count: 32), vaultAccess: oldAccess, vault: oldGrant, recoveryAccess: recoveryAccess, recovery: recoveryGrant)
+        var old: NativeLocalWriteBinding? = try NativeLocalWriteBinding.bindLegacy(host: host, token: token, name: "synthetic.kdbx", sourceID: Data(repeating: 41, count: 32), vaultAccess: oldAccess, vault: oldGrant, recoveryAccess: recoveryAccess, recovery: recoveryGrant)
         let writer = old!.writerHandle, firstAuthority = old!.boundAuthority
         let (nextAccess, nextGrant) = try access(vaultURL); defer { nextAccess.shutdown() }
         let nextAuthority = try regrant(host, writer, firstAuthority, nextAccess, nextGrant)

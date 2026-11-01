@@ -80,6 +80,23 @@ class CoreBridge {
     private var editingAuthorizationSelection: EditingAuthorizationSelection?
     private var recoveryCleanupCapability: RecoveryCleanupCapability?
     private var restoreUnlockScope: NativeRestoreScopeRegistration?
+    private final class UnlockEditingSelection: @unchecked Sendable {
+        let ticket: String
+        let selection: String
+        let source: UInt64
+        let generation: UInt64
+        let scope: NativeRestoreScopeRegistration?
+        var candidate: NativeLocalWriteBinding?
+        var token: KlSessionToken?
+        init(ticket: String, selection: String, source: UInt64, generation: UInt64,
+             scope: NativeRestoreScopeRegistration?) {
+            self.ticket = ticket; self.selection = selection; self.source = source
+            self.generation = generation; self.scope = scope
+        }
+        func close() { scope?.close() }
+        deinit { close() }
+    }
+    private var unlockEditingSelection: UnlockEditingSelection?
     private var unlockPublication: (ticket: String, selection: String, source: UInt64)?
     private var activeSession: KlSessionToken?
     private var idlePolicy = NativeIdleLockPolicy(now: ProcessInfo.processInfo.systemUptime)
@@ -214,6 +231,7 @@ class CoreBridge {
         if let inactiveObserver { NSWorkspace.shared.notificationCenter.removeObserver(inactiveObserver) }
         clearClipboard()
         recoveryCleanupCapability = nil
+        unlockEditingSelection?.close(); unlockEditingSelection = nil
         recoveryCatalog?.scope?.close(); recoveryCatalog = nil
         recoveryDiscard?.scope.close(); recoveryDiscard = nil
         recoveryReadScope?.close(); recoveryReadScope = nil
@@ -324,6 +342,7 @@ class CoreBridge {
 
     private func reset() {
         recoveryCleanupCapability = nil
+        unlockEditingSelection?.close(); unlockEditingSelection = nil
         recoveryCatalog?.scope?.close(); recoveryCatalog = nil
         recoveryDiscard?.scope.close(); recoveryDiscard = nil
         recoveryReadScope?.close(); recoveryReadScope = nil
@@ -362,6 +381,7 @@ class CoreBridge {
     // unlock. Closing the library uses reset() instead.
     private func revokeSessionPresentation(invalidatePending: Bool = true) {
         recoveryCleanupCapability = nil
+        unlockEditingSelection?.close(); unlockEditingSelection = nil
         recoveryCatalog?.scope?.close(); recoveryCatalog = nil
         recoveryDiscard?.scope.close(); recoveryDiscard = nil
         recoveryReadScope?.close(); recoveryReadScope = nil
@@ -693,10 +713,11 @@ class CoreBridge {
         if args["complete"] as? Bool == true {
             guard let token = choice.token, let candidate = choice.candidate, local === choice.previous,
                   selectionID == choice.selection, binding?.source == choice.source,
-                  attachmentSessionIsCurrent(token.handle, token.epoch),
-                  let state = try? candidate.state(), state.authority == candidate.boundAuthority else {
+                  attachmentSessionIsCurrent(token.handle, token.epoch) else {
                 choice.close(); editingAuthorizationSelection = nil; result(false); return
             }
+            do { try scope.claimEditing(token: token, writer: candidate.writerHandle, authority: candidate.boundAuthority) }
+            catch { choice.close(); editingAuthorizationSelection = nil; result(failure(error)); return }
             candidate.claimEditingOwnership()
             local = candidate
             writeCapability = choice.grant
@@ -1148,7 +1169,7 @@ class CoreBridge {
     }
 
     private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
-        guard host != 0, kl_abi_version() == 23 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
+        guard host != 0, kl_abi_version() == 24 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
         let args = call.arguments as? [String: Any] ?? [:]
         switch call.method {
         case "systemAccent":
@@ -1625,6 +1646,7 @@ class CoreBridge {
             generation += 1
             unlockPublication = nil
             restoreUnlockScope?.close(); restoreUnlockScope = nil
+            unlockEditingSelection?.close(); unlockEditingSelection = nil
             clipboardContext = UUID().uuidString
             revokeInputs()
             channel?.invokeMethod("clipboardContextChanged", arguments: nil)
@@ -1648,6 +1670,7 @@ class CoreBridge {
             }
             do {
                 restoreUnlockScope?.close(); restoreUnlockScope = nil
+                unlockEditingSelection?.close(); unlockEditingSelection = nil
                 unlockPublication = nil
                 let scope = try NativeRestoreScopeRegistration(host: host, source: source.source, sourceID: id,
                     name: url.lastPathComponent, vaultAccess: writes, vault: write,
@@ -1659,14 +1682,66 @@ class CoreBridge {
                     "requestEditable": true, "ticket": ticket, "registration": scope.registration])
             } catch { result(failure(error)) }
         case "prepareUnlock":
-            guard args["selection"] as? String == selectionID, let selectionID, let source = binding else {
+            guard Set(args.keys) == Set(["selection", "attempt"]),
+                  args["selection"] as? String == selectionID, let selectionID, let source = binding,
+                  let attempt = args["attempt"] as? String, !attempt.isEmpty, attempt.utf8.count <= 128,
+                  activeSession == nil, local == nil else {
                 result(FlutterError(code: "stale", message: "密码库已切换，请重新打开", details: nil)); return
             }
             restoreUnlockScope?.close(); restoreUnlockScope = nil
-            let ticket = UUID().uuidString
-            unlockPublication = (ticket, selectionID, source.source)
-            result(["host": host, "source": source.source, "selection": selectionID,
-                "requestEditable": workspace != nil && sourceID != nil, "ticket": ticket])
+            unlockEditingSelection?.close(); unlockEditingSelection = nil
+            unlockPublication = nil
+            do {
+                let scope: NativeRestoreScopeRegistration?
+                if let recovery = workspace, let id = sourceID, let url = vaultURL,
+                   let writes = writeAccess, let write = writeCapability, writes.isCurrent(write) {
+                    scope = try NativeRestoreScopeRegistration(host: host, source: source.source, sourceID: id,
+                        name: url.lastPathComponent, vaultAccess: writes, vault: write,
+                        recoveryAccess: recovery.recoveryAccess, recovery: recovery.recovery)
+                } else { scope = nil }
+                let choice = UnlockEditingSelection(ticket: attempt, selection: selectionID,
+                    source: source.source, generation: generation, scope: scope)
+                unlockEditingSelection = choice
+                unlockPublication = (attempt, selectionID, source.source)
+                var transport: [String: Any] = ["host": host, "source": source.source, "selection": selectionID,
+                    "requestEditable": workspace != nil && sourceID != nil, "ticket": attempt]
+                if let scope { transport["existingGrantRegistration"] = scope.registration }
+                result(transport)
+            } catch { result(failure(error)) }
+        case "adoptUnlockEditing":
+            guard Set(args.keys) == Set(["ticket", "selection", "host", "source", "registration", "handle", "epoch", "writer", "authority", "reusedWriter"]),
+                  let choice = unlockEditingSelection, let scope = choice.scope,
+                  args["ticket"] as? String == choice.ticket, args["selection"] as? String == choice.selection,
+                  args["host"] as? UInt64 == host, args["source"] as? UInt64 == choice.source,
+                  args["registration"] as? UInt64 == scope.registration, args["reusedWriter"] as? Bool == false,
+                  let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
+                  let writer = args["writer"] as? UInt64, writer != 0,
+                  let authority = args["authority"] as? UInt64, authority != 0,
+                  choice.generation == generation, choice.selection == selectionID,
+                  binding?.source == choice.source, activeSession == nil, local == nil,
+                  choice.candidate == nil else { result(false); return }
+            let token = KlSessionToken(handle: handle, epoch: epoch)
+            work(result, publish: { payload in
+                guard self.unlockEditingSelection === choice, let candidate = payload as? NativeLocalWriteBinding,
+                      choice.generation == self.generation, choice.selection == self.selectionID,
+                      self.activeSession == nil, self.local == nil else { throw FileAccessFailure.revoked }
+                try scope.checkEditing(token: token, writer: writer, authority: authority)
+                choice.candidate = candidate; choice.token = token
+                return true
+            }) {
+                try scope.adoptEditing(token: token, writer: writer, authority: authority, previous: nil)
+            }
+        case "endUnlockEditingScope":
+            guard Set(args.keys) == Set(["selection", "ticket", "registration"]),
+                  let choice = unlockEditingSelection,
+                  args["selection"] as? String == choice.selection,
+                  args["ticket"] as? String == choice.ticket,
+                  args["registration"] is NSNull || args["registration"] as? UInt64 == (choice.scope?.registration ?? 0) else {
+                result(false); return
+            }
+            unlockEditingSelection = nil; choice.close()
+            if unlockPublication?.ticket == choice.ticket { unlockPublication = nil }
+            result(true)
         case "activateUnlocked":
             guard let publication = unlockPublication,
                   args["ticket"] as? String == publication.ticket,
@@ -1677,42 +1752,58 @@ class CoreBridge {
                   let editable = args["editable"] as? Bool else {
                 result(FlutterError(code: "stale", message: "解锁操作已失效，请重试", details: nil)); return
             }
-            unlockPublication = nil
-            let restoreScope = restoreUnlockScope
-            var restoredWriter: UInt64 = 0, restoredAuthority: UInt64 = 0
-            if let restoreScope {
-                guard args["registration"] as? UInt64 == restoreScope.registration,
-                      restoreScope.host == host, restoreScope.source == publication.source, editable,
-                      let writer = args["writer"] as? UInt64, writer != 0,
-                      let authority = args["authority"] as? UInt64, authority != 0 else {
-                    result(FlutterError(code: "stale", message: "恢复操作已失效，请重试", details: nil)); return
+            let token = KlSessionToken(handle: handle, epoch: epoch)
+            let vaultName = args["vaultName"] as? String
+            if let choice = unlockEditingSelection {
+                guard choice.ticket == publication.ticket, choice.selection == selectionID,
+                      choice.generation == generation, activeSession == nil, local == nil else { result(false); return }
+                do {
+                    let candidate: NativeLocalWriteBinding?
+                    if editable, let scope = choice.scope {
+                        guard args["registration"] as? UInt64 == scope.registration,
+                              let writer = args["writer"] as? UInt64,
+                              let authority = args["authority"] as? UInt64,
+                              let owned = choice.candidate,
+                              owned.writerHandle == writer, owned.boundAuthority == authority,
+                              choice.token?.handle == handle, choice.token?.epoch == epoch else {
+                            throw FileAccessFailure.revoked
+                        }
+                        try scope.claimEditing(token: token, writer: writer, authority: authority)
+                        owned.claimEditingOwnership()
+                        candidate = owned
+                    } else {
+                        guard choice.candidate == nil, args["registration"] == nil,
+                              args["writer"] == nil, args["authority"] == nil else { throw FileAccessFailure.revoked }
+                        candidate = nil
+                    }
+                    try publishUnlocked(UnlockPayload(token: token, editable: editable, local: candidate, vaultName: vaultName))
+                    unlockPublication = nil; unlockEditingSelection = nil; choice.close()
+                    result(true)
+                } catch {
+                    unlockPublication = nil; unlockEditingSelection = nil; choice.close()
+                    result(failure(error))
                 }
-                restoredWriter = writer; restoredAuthority = authority
-            } else if args["registration"] != nil || args["writer"] != nil || args["authority"] != nil {
+                return
+            }
+            // Restoring a durable recovery record already returns its Rust writer.
+            // Keep that separate authentication/adoption path unchanged.
+            unlockPublication = nil
+            guard let restoreScope = restoreUnlockScope,
+                  args["registration"] as? UInt64 == restoreScope.registration,
+                  restoreScope.host == host, restoreScope.source == publication.source, editable,
+                  let writer = args["writer"] as? UInt64, writer != 0,
+                  let authority = args["authority"] as? UInt64, authority != 0 else {
                 result(FlutterError(code: "stale", message: "恢复操作已失效，请重试", details: nil)); return
             }
-            let writer = restoredWriter, authority = restoredAuthority
-            let token = KlSessionToken(handle: handle, epoch: epoch)
-            let recovery = workspace, id = sourceID, url = vaultURL
-            let writes = writeAccess, write = writeCapability
-            let vaultName = args["vaultName"] as? String
             work(result, publish: { payload in
                 guard let value = payload as? UnlockPayload else { throw FileAccessFailure.unavailable }
                 try self.publishUnlocked(value)
-                if let restoreScope {
-                    restoreScope.close()
-                    if self.restoreUnlockScope === restoreScope { self.restoreUnlockScope = nil }
-                }
+                restoreScope.close()
+                if self.restoreUnlockScope === restoreScope { self.restoreUnlockScope = nil }
                 return true
             }) {
                 guard self.attachmentSessionIsCurrent(token.handle, token.epoch) else { throw FileAccessFailure.revoked }
-                var local: NativeLocalWriteBinding?
-                if let restoreScope {
-                    local = try restoreScope.adopt(token: token, writer: writer, authority: authority)
-                } else if editable, let recovery, let id, let url, let writes, let write {
-                    local = try NativeLocalWriteBinding(host: self.host, token: token, name: url.lastPathComponent,
-                        sourceID: id, vaultAccess: writes, vault: write, recoveryAccess: recovery.recoveryAccess, recovery: recovery.recovery)
-                }
+                let local = try restoreScope.adopt(token: token, writer: writer, authority: authority)
                 guard self.attachmentSessionIsCurrent(token.handle, token.epoch) else { throw FileAccessFailure.revoked }
                 return UnlockPayload(token: token, editable: editable, local: local, vaultName: vaultName)
             }

@@ -59,7 +59,7 @@ void main() {
                   'source': 1,
                   'selection': (call.arguments as Map)['selection'],
                   'requestEditable': true,
-                  'ticket': 'synthetic-unlock-ticket',
+                  'ticket': (call.arguments as Map)['attempt'],
                 };
               case 'activateUnlocked':
                 return true;

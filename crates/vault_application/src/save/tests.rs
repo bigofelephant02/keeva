@@ -1825,3 +1825,36 @@ fn saved_location_check_and_namespace_action_share_one_lifecycle_lock() {
         .is_err()
     );
 }
+
+#[test]
+fn editing_live_receipt_transfer_is_atomic_and_rejects_same_revision_revocation() {
+    let (host, source, token, id) = source_setup();
+    let snapshot = host.host_snapshot().unwrap();
+    let source_epoch = snapshot
+        .sources
+        .iter()
+        .find(|s| s.handle == source)
+        .unwrap()
+        .epoch;
+    let authority = host.save_status(id).unwrap().authority;
+    let witness = host
+        .prepare_editing_authorization(
+            token,
+            source,
+            source_epoch,
+            snapshot.generation,
+            0,
+            Some((id, authority)),
+        )
+        .unwrap();
+    host.publish_live_editing_authorization(witness, || assert!(host.state.try_lock().is_err()))
+        .unwrap();
+    host.save_revoke_authority(id, authority).unwrap();
+    assert!(host.check_editing_authorization(witness).is_ok());
+    let called = std::cell::Cell::new(false);
+    assert!(
+        host.publish_live_editing_authorization(witness, || called.set(true))
+            .is_err()
+    );
+    assert!(!called.get());
+}
