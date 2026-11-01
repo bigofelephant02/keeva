@@ -1,0 +1,12 @@
+{
+  "crates/vault_application/src/lib.rs": "c102fd4bf45e77a0384b053f8f171f72b2c6687c3603875c94b3bbd288cc9840",
+  "crates/vault_application/src/quick_unlock.rs": "e7550381210c77fd2827622a4c873ce2031ab20cd28f513b83b847efe49694fa",
+  "crates/vault_application/src/quick_unlock/configuration.rs": "3044e20afecc6bae54329ac26cb73a258b77c640d31f12c8a44f51be83a77abb",
+  "crates/vault_application/src/save.rs": "5027538b1f37004bcc92fffaf2d1c259f240404f21ba357d9ebc3fe71f08ba18",
+  "crates/vault_application/src/save/recovery.rs": "a8e534893082a5caf514168717445abad324856bcbf2b31af98e4f8ad983d0ca",
+  "crates/vault_application/src/save/workflow.rs": "81fdc260fe1594f9ebc2ce1206e4da3cc272e167df4f2200ae1237463985a2fe",
+  "crates/vault_native/src/enrollment_namespace/tests.rs": "1992c07ea26c5d358c478f5e05063cef6a3b677b6ccceafeb3af59f7d6dba491",
+  "crates/vault_native/src/protected_keychain.rs": "4a9cff84e91577d23143ae3db22e7075099b9d373a16c930edd9c9a2327bf857",
+  "crates/vault_storage/src/quick_unlock.rs": "c815e8a2add2b739c75d7abd210026626faf58b20d9fdaf77dfa004d3ef0d5b1",
+  "crates/vault_storage/src/quick_unlock/configuration.rs": "56260ac62cb51ca89d7717709164b5799256d36ba92b61f59191933ab858f54a"
+}

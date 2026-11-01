@@ -317,12 +317,14 @@ impl CoreHost {
         source: RecoveryId,
         store: &dyn RecoveryStore,
     ) -> Result<SavePlan, CoreError> {
-        self.prepare_using_revision(
+        self.prepare_using_revision_inner(
             token,
             id,
             true,
             Some(RecoveryTarget { id: source, store }),
             Some(revision),
+            None,
+            true,
             |model| {
                 let staged = model.stage_credentials(credentials)?;
                 Ok(EncodedCandidate {
@@ -506,6 +508,7 @@ impl CoreHost {
             recovery,
             expected_revision,
             history_admission,
+            false,
             encode,
         )
     }
@@ -518,6 +521,7 @@ impl CoreHost {
         recovery: Option<RecoveryTarget<'_>>,
         expected_revision: Option<u64>,
         #[cfg(feature = "local-write")] history_admission: Option<HistoryAdmission>,
+        #[cfg(feature = "local-write")] credential_change: bool,
         encode: impl FnOnce(&dyn crate::VaultDocument) -> Result<EncodedCandidate, CoreError>,
     ) -> Result<SavePlan, CoreError> {
         let document = self.document(token)?;
@@ -618,10 +622,25 @@ impl CoreHost {
             (ticket, version, reservation, original_phase, next_revision)
         };
         let permit = EncoderPermit(self);
+        #[cfg(feature = "local-write")]
+        let credential_admission = if credential_change {
+            let state = self.state()?;
+            crate::quick_unlock::configuration::begin_credentials(&state, token)
+        } else {
+            Ok(None)
+        };
+        #[cfg(feature = "local-write")]
+        let mut credential_effect = None;
         let encoded = document
             .lock()
             .map_err(|_| CoreError::Internal)
-            .and_then(|model| encode(model.as_ref()))
+            .and_then(|model| {
+                #[cfg(feature = "local-write")]
+                if let Err(error) = &credential_admission {
+                    return Err(*error);
+                }
+                encode(model.as_ref())
+            })
             .and_then(|candidate| {
                 let EncodedCandidate {
                     encrypted: bytes,
@@ -670,6 +689,10 @@ impl CoreHost {
                         revision: next_revision.ok_or(CoreError::Internal)?,
                         encrypted: plan.encrypted(),
                     };
+                    #[cfg(feature = "local-write")]
+                    if credential_change {
+                        credential_effect = self.configuration_revoke_for_attempt(token, ticket)?;
+                    }
                     recovery
                         .store
                         .persist(draft, &RecoveryPublication { host: self, ticket })
@@ -711,6 +734,8 @@ impl CoreHost {
                 return Err(outcome.err().unwrap_or(CoreError::InvalidDatabase));
             }
         };
+        #[cfg(feature = "local-write")]
+        crate::quick_unlock::configuration::credentials_accepted(&state, &credential_effect)?;
         if let Some(replacement) = replacement {
             let revision = next_revision.ok_or(CoreError::Internal)?;
             let session = state
@@ -752,6 +777,9 @@ impl CoreHost {
             .ok_or(CoreError::InvalidHandle)?
             .phase = SavePhase::Prepared;
         state.changed()?;
+        drop(state);
+        #[cfg(feature = "local-write")]
+        crate::quick_unlock::configuration::finalize_credentials(credential_effect);
         Ok(plan)
     }
     pub fn save_cancel_prepared(&self, ticket: SaveTicket) -> Result<(), CoreError> {

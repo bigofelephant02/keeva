@@ -343,7 +343,8 @@
 - [x] **F-04b Core登记所有权（有限自动化验证）** exact来源/epoch/generation/revision登记、随机record/全局有界owner、typed readback结果、幂等receipt及迟到精确清理/失败债务/foreign不误删；默认11/可写11与Foundation67/336.505s通过。未接Native/真实系统，无跨进程日志或产品configured；见quick-unlock-enrollment.md。
 - [x] **F-04b持久登记与macOS文件后端（有限验证）** durable Intent/Committed/Retired接入Core，默认16/可写16；macOS真实文件五组含三个直接退出子进程重开，Foundation67/338.013s及严格Clippy通过。冷恢复不自动Enabled，无断电或真实系统证明；见quick-unlock-durable-journal.md及quick-unlock-journal-storage.md。
 - [x] **F-04b系统所有权协议（有限验证）** Rust固定payload/readback/owner，Swift三个操作强制owner并删除裸delete；Native五组与严格Swift注入/verifier3通过。真实Keychain owner匹配仍待签名实测；见quick-unlock-keychain-ownership.md。
-- [ ] **F-04b** 解决规格 §3.3 与当前禁用决策的差距：设计并验证可选择开启的安全快速解锁，或由产品需求明确批准调整 V1 范围；不得仅凭“设备支持生物识别”就存储主密码或声称已启用。认证材料、Core登记/撤销、系统provider及新摘要4.1六组互操作有限切片已实现；持久配置owner及改密撤销、Native/typed产品接入、正确签名profile和真机合成库仍待完成。
+- [x] **F-04b配置归属与改密撤销（有限自动化验证）** source唯一持久owner、认证前配置见证、所有bound改密先持久推进generation，旧会话/在途请求不能重标新版本；实际Core接受点接线。Core24、Native241/2父调用child、真实KDBX六场景及独立读取、Foundation67/348.960s通过。无产品系统桥接/真实Keychain证明；见quick-unlock-configuration.md。
+- [ ] **F-04b** 解决规格 §3.3 与当前禁用决策的差距：设计并验证可选择开启的安全快速解锁，或由产品需求明确批准调整 V1 范围；不得仅凭“设备支持生物识别”就存储主密码或声称已启用。认证材料、Core登记/撤销、系统provider及新摘要4.1六组互操作有限切片已实现；持久配置owner及改密撤销已补有限验证；Native产品私有scope/冷协调、系统桥及typed产品接入、正确签名profile和真机合成库仍待完成。
 
 ### G — V1 发布门槛
 

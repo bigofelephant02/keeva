@@ -383,6 +383,7 @@ impl CoreHost {
         state.sessions.insert(
             handle,
             crate::Session {
+                configuration_auth: None,
                 epoch: 1,
                 document: Some(Arc::new(std::sync::Mutex::new(model))),
                 revision: blob.revision(),

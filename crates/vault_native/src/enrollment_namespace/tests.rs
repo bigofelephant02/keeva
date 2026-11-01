@@ -123,6 +123,33 @@ impl EnrollmentProvider for Provider {
         EnrollmentCleanupOutcome::Removed
     }
 }
+
+// Trusted metadata-only fake for tests whose subject is the real journal IO.
+// No configuration publication is exercised or bypassed by this fixture.
+struct JournalPreauthConfiguration;
+impl EnrollmentConfigurationStore for JournalPreauthConfiguration {
+    fn load(&self) -> Result<Vec<EnrollmentConfigurationRecord>, CoreError> {
+        Ok(vec![])
+    }
+    fn persist(
+        &self,
+        _: Option<EnrollmentConfigurationRecord>,
+        _: EnrollmentConfigurationRecord,
+        _: &EnrollmentConfigurationPublication<'_>,
+    ) -> Result<(), CoreError> {
+        panic!("journal-only fixture must not publish configuration")
+    }
+}
+fn attach_journal_preauth(
+    host: &CoreHost,
+    source: u64,
+) -> (EnrollmentSourceIdentity, Arc<EnrollmentConfigurationOwner>) {
+    let stable = EnrollmentSourceIdentity::new([81; 32]).unwrap();
+    let owner = EnrollmentConfigurationOwner::load(Arc::new(JournalPreauthConfiguration)).unwrap();
+    host.attach_enrollment_configuration(source, stable, owner.clone())
+        .unwrap();
+    (stable, owner)
+}
 #[test]
 fn mac_real_namespace_persistent_lifecycle_and_lost_publication_ack() {
     let dir = tempfile::tempdir().unwrap();
@@ -137,6 +164,7 @@ fn mac_real_namespace_persistent_lifecycle_and_lost_publication_ack() {
     let read = host.source_read_begin(source).unwrap();
     host.source_read_publish(read, b"synthetic-ciphertext")
         .unwrap();
+    let (stable, owner) = attach_journal_preauth(&host, source);
     let token = host
         .unlock_source(
             &Codec,
@@ -147,6 +175,8 @@ fn mac_real_namespace_persistent_lifecycle_and_lost_publication_ack() {
             },
         )
         .unwrap();
+    host.bind_enrollment_configuration(source, token, stable, owner)
+        .unwrap();
     let request = host
         .enrollment_prepare_persistent(
             EnrollmentBinding {
@@ -154,7 +184,7 @@ fn mac_real_namespace_persistent_lifecycle_and_lost_publication_ack() {
                 token,
                 revision: 0,
             },
-            EnrollmentSourceIdentity::new([81; 32]).unwrap(),
+            stable,
             1,
             &Entropy,
             journal.clone(),
@@ -424,6 +454,7 @@ fn synthetic_process_exit_child() {
     let read = host.source_read_begin(source).unwrap();
     host.source_read_publish(read, b"synthetic-ciphertext")
         .unwrap();
+    let (stable, owner) = attach_journal_preauth(&host, source);
     let token = host
         .unlock_source(
             &Codec,
@@ -434,6 +465,8 @@ fn synthetic_process_exit_child() {
             },
         )
         .unwrap();
+    host.bind_enrollment_configuration(source, token, stable, owner)
+        .unwrap();
     let request = host
         .enrollment_prepare_persistent(
             EnrollmentBinding {
@@ -441,7 +474,7 @@ fn synthetic_process_exit_child() {
                 token,
                 revision: 0,
             },
-            EnrollmentSourceIdentity::new([81; 32]).unwrap(),
+            stable,
             1,
             &Entropy,
             journal.clone(),
@@ -576,6 +609,440 @@ fn mac_cross_process_exit_reconstructs_only_exact_metadata_ownership() {
             assert!(recovered[0].retry_cleanup().unwrap() == EnrollmentProgress::Removed);
             assert_eq!(provider.0.load(Ordering::SeqCst), 1);
             assert!(journal.load().unwrap().is_empty());
+        }
+    }
+}
+
+fn configuration_row(
+    phase: u8,
+    epoch: u64,
+    version: u64,
+    pending: u64,
+) -> EnrollmentConfigurationRecord {
+    use sha2::{Digest, Sha256};
+    let mut bytes = [0; 168];
+    bytes[..8].copy_from_slice(b"KLCONF01");
+    bytes[8] = phase;
+    bytes[16..24].copy_from_slice(&epoch.to_le_bytes());
+    bytes[24..32].copy_from_slice(&version.to_le_bytes());
+    bytes[32..40].copy_from_slice(&pending.to_le_bytes());
+    bytes[40..72].fill(81);
+    if phase != 1 {
+        bytes[72..104].fill(82);
+        bytes[104..136].fill(83);
+    }
+    let digest = Sha256::digest(&bytes[..136]);
+    bytes[136..].copy_from_slice(&digest);
+    EnrollmentConfigurationRecord::decode(&bytes).unwrap()
+}
+#[test]
+fn mac_configuration_cold_final_is_authoritative_and_candidates_never_enable() {
+    use sha2::{Digest, Sha256};
+    use vault_storage::quick_unlock::configuration::FileEnrollmentConfiguration;
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
+    let file = File::open(dir.path()).unwrap();
+    let fence = Fence(AtomicBool::new(false));
+    let store =
+        FileEnrollmentConfiguration::with_namespace(file.as_fd(), &fence, &MacEnrollmentNamespace)
+            .unwrap();
+    let disabled = configuration_row(1, 1, 1, 0);
+    let enabled = configuration_row(2, 2, 1, 0);
+    let expected: [u8; 32] = Sha256::digest(disabled.encode()).into();
+    let next: [u8; 32] = Sha256::digest(enabled.encode()).into();
+    let candidate = format!(
+        "configstage-{}-{}-{}.candidate",
+        hex([81; 32]),
+        hex(expected),
+        hex(next)
+    );
+    put(dir.path(), &candidate, &enabled.encode());
+    assert!(store.load().unwrap().is_empty());
+    let name = format!("config-{}.record", hex([81; 32]));
+    put(dir.path(), &name, &disabled.encode());
+    assert!(store.load().unwrap() == vec![disabled]);
+    put(dir.path(), &name, &enabled.encode());
+    put(dir.path(), &candidate, &disabled.encode());
+    assert!(store.load().unwrap() == vec![enabled]);
+    let revoking = configuration_row(3, 3, 1, 2);
+    put(dir.path(), &name, &revoking.encode());
+    assert!(store.load().unwrap() == vec![revoking]);
+}
+
+struct ConfigurationDisk {
+    calls: std::sync::atomic::AtomicUsize,
+    file: File,
+    fence: Fence,
+    fail_next: AtomicBool,
+}
+impl EnrollmentConfigurationStore for ConfigurationDisk {
+    fn load(&self) -> Result<Vec<EnrollmentConfigurationRecord>, CoreError> {
+        vault_storage::quick_unlock::configuration::FileEnrollmentConfiguration::with_namespace(
+            self.file.as_fd(),
+            &self.fence,
+            &MacEnrollmentNamespace,
+        )?
+        .load()
+    }
+    fn persist(
+        &self,
+        expected: Option<EnrollmentConfigurationRecord>,
+        next: EnrollmentConfigurationRecord,
+        publication: &EnrollmentConfigurationPublication<'_>,
+    ) -> Result<(), CoreError> {
+        self.calls.fetch_add(1, Ordering::SeqCst);
+        if self.fail_next.swap(false, Ordering::SeqCst) {
+            self.fence.0.store(true, Ordering::SeqCst);
+        }
+        vault_storage::quick_unlock::configuration::FileEnrollmentConfiguration::with_namespace(
+            self.file.as_fd(),
+            &self.fence,
+            &MacEnrollmentNamespace,
+        )?
+        .persist(expected, next, publication)
+    }
+}
+
+fn configured_host(
+    store: Arc<dyn EnrollmentConfigurationStore>,
+) -> (
+    CoreHost,
+    u64,
+    vault_application::SessionToken,
+    Arc<EnrollmentConfigurationOwner>,
+    EnrollmentSourceIdentity,
+) {
+    let host = CoreHost::default();
+    let source = host.source_create().unwrap();
+    let read = host.source_read_begin(source).unwrap();
+    host.source_read_publish(read, b"synthetic-ciphertext")
+        .unwrap();
+    let owner = EnrollmentConfigurationOwner::load(store).unwrap();
+    let mut id = [0; 32];
+    getrandom::fill(&mut id).unwrap();
+    let stable = EnrollmentSourceIdentity::new(id).unwrap();
+    host.attach_enrollment_configuration(source, stable, owner.clone())
+        .unwrap();
+    let token = host
+        .unlock_source(
+            &Codec,
+            source,
+            UnlockCredentials {
+                password: Some("synthetic-only"),
+                keyfile: None,
+            },
+        )
+        .unwrap();
+    host.bind_enrollment_configuration(source, token, stable, owner.clone())
+        .unwrap();
+    (host, source, token, owner, stable)
+}
+#[test]
+fn mac_configuration_real_owner_lifecycle_ack_loss_and_foreign_cas() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
+    let disk = Arc::new(ConfigurationDisk {
+        file: File::open(dir.path()).unwrap(),
+        fence: Fence(AtomicBool::new(false)),
+        fail_next: AtomicBool::new(false),
+        calls: std::sync::atomic::AtomicUsize::new(0),
+    });
+    let (host, source, token, owner, stable) = configured_host(disk.clone());
+    let disabled = host.configuration_disable(source, token).unwrap();
+    assert!(disabled.phase() == EnrollmentConfigurationPhase::Disabled);
+    let journal_dir = tempfile::tempdir().unwrap();
+    std::fs::set_permissions(journal_dir.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
+    let journal = Arc::new(Journal {
+        file: File::open(journal_dir.path()).unwrap(),
+        fence: Fence(AtomicBool::new(false)),
+        fail_commit: AtomicBool::new(false),
+    });
+    let request = host
+        .enrollment_prepare_persistent(
+            EnrollmentBinding {
+                source,
+                token,
+                revision: 0,
+            },
+            stable,
+            disabled.credential_version(),
+            &Entropy,
+            journal.clone(),
+        )
+        .unwrap();
+    host.enrollment_dispatch(request, Arc::new(Provider))
+        .unwrap();
+    host.enrollment_finish(request).unwrap();
+    disk.fail_next.store(true, Ordering::SeqCst);
+    assert!(host.configuration_enable(request).is_err());
+    assert!(disk.load().unwrap()[0].phase() == EnrollmentConfigurationPhase::Enabled);
+    let calls = disk.calls.load(Ordering::SeqCst);
+    let enabled = host.configuration_enable(request).unwrap();
+    assert!(
+        disk.calls.load(Ordering::SeqCst) > calls,
+        "lost durable ACK must revalidate actual files before success"
+    );
+    assert!(owner.current(stable).unwrap() == Some(enabled));
+    // A cooperating CAS still rejects an independently changed same-source row.
+    let name = format!("config-{}.record", hex(stable.bytes()));
+    let mut foreign = enabled.encode();
+    foreign[16..24].copy_from_slice(&(enabled.epoch() + 100).to_le_bytes());
+    let hash = Sha256::digest(&foreign[..136]);
+    foreign[136..].copy_from_slice(&hash);
+    put(dir.path(), &name, &foreign);
+    assert!(matches!(
+        host.configuration_disable(source, token),
+        Err(CoreError::Conflict)
+    ));
+    assert_eq!(std::fs::read(dir.path().join(&name)).unwrap(), foreign);
+    put(dir.path(), &name, &enabled.encode());
+    let final_disabled = host.configuration_disable(source, token).unwrap();
+    assert!(final_disabled.phase() == EnrollmentConfigurationPhase::Disabled);
+    assert!(final_disabled.credential_version() > enabled.credential_version());
+    let cold = EnrollmentConfigurationOwner::load(disk.clone()).unwrap();
+    assert!(cold.current(stable).unwrap() == Some(final_disabled));
+}
+
+struct ConfigurationExitFence {
+    before: bool,
+    armed: AtomicBool,
+}
+impl NamespaceFence for ConfigurationExitFence {
+    fn check(&self) -> io::Result<()> {
+        Ok(())
+    }
+    fn publish(&self, mutation: NamespaceMutation<'_>) -> io::Result<()> {
+        if self.before && self.armed.load(Ordering::SeqCst) {
+            std::process::exit(0);
+        }
+        mutation.execute()?;
+        if self.armed.load(Ordering::SeqCst) {
+            std::process::exit(0);
+        }
+        Ok(())
+    }
+}
+struct ConfigurationExitDisk {
+    file: File,
+    fence: ConfigurationExitFence,
+    target: EnrollmentConfigurationPhase,
+}
+impl EnrollmentConfigurationStore for ConfigurationExitDisk {
+    fn load(&self) -> Result<Vec<EnrollmentConfigurationRecord>, CoreError> {
+        vault_storage::quick_unlock::configuration::FileEnrollmentConfiguration::with_namespace(
+            self.file.as_fd(),
+            &self.fence,
+            &MacEnrollmentNamespace,
+        )?
+        .load()
+    }
+    fn persist(
+        &self,
+        expected: Option<EnrollmentConfigurationRecord>,
+        next: EnrollmentConfigurationRecord,
+        publication: &EnrollmentConfigurationPublication<'_>,
+    ) -> Result<(), CoreError> {
+        // Initial Disabled creation isn't the later revocation boundary.
+        self.fence.armed.store(
+            next.phase() == self.target && expected.is_some(),
+            Ordering::SeqCst,
+        );
+        vault_storage::quick_unlock::configuration::FileEnrollmentConfiguration::with_namespace(
+            self.file.as_fd(),
+            &self.fence,
+            &MacEnrollmentNamespace,
+        )?
+        .persist(expected, next, publication)
+    }
+}
+#[test]
+#[ignore = "invoked exclusively by the configuration process-exit parent"]
+fn synthetic_configuration_process_exit_child() {
+    assert_eq!(
+        std::env::var("KEEPLUNE_CONFIGURATION_SYNTHETIC_MARKER").unwrap(),
+        "private-configuration-process-exit-v1"
+    );
+    let root =
+        std::path::PathBuf::from(std::env::var_os("KEEPLUNE_CONFIGURATION_SYNTHETIC_DIR").unwrap());
+    assert!(
+        root.file_name()
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .starts_with("keeplune-config-process-")
+    );
+    assert_eq!(std::fs::read_dir(&root).unwrap().count(), 0);
+    let boundary = std::env::var("KEEPLUNE_CONFIGURATION_SYNTHETIC_BOUNDARY").unwrap();
+    assert!(
+        [
+            "disabled",
+            "staging-enabled",
+            "enabled",
+            "disabled-after-enabled"
+        ]
+        .contains(&boundary.as_str())
+    );
+    for name in ["configuration", "journal"] {
+        std::fs::create_dir(root.join(name)).unwrap();
+        std::fs::set_permissions(root.join(name), std::fs::Permissions::from_mode(0o700)).unwrap();
+    }
+    let disk = Arc::new(ConfigurationExitDisk {
+        file: File::open(root.join("configuration")).unwrap(),
+        fence: ConfigurationExitFence {
+            before: boundary == "staging-enabled",
+            armed: AtomicBool::new(false),
+        },
+        target: if boundary == "disabled-after-enabled" {
+            EnrollmentConfigurationPhase::Disabled
+        } else {
+            EnrollmentConfigurationPhase::Enabled
+        },
+    });
+    let (host, source, token, _owner, stable) = configured_host(disk);
+    let disabled = host.configuration_disable(source, token).unwrap();
+    if boundary == "disabled" {
+        std::process::exit(0);
+    }
+    let journal = Arc::new(Journal {
+        file: File::open(root.join("journal")).unwrap(),
+        fence: Fence(AtomicBool::new(false)),
+        fail_commit: AtomicBool::new(false),
+    });
+    let request = host
+        .enrollment_prepare_persistent(
+            EnrollmentBinding {
+                source,
+                token,
+                revision: 0,
+            },
+            stable,
+            disabled.credential_version(),
+            &Entropy,
+            journal,
+        )
+        .unwrap();
+    host.enrollment_dispatch(request, Arc::new(Provider))
+        .unwrap();
+    host.enrollment_finish(request).unwrap();
+    host.configuration_enable(request).unwrap();
+    host.configuration_disable(source, token).unwrap();
+    panic!("configuration process-exit boundary not reached");
+}
+#[test]
+fn mac_configuration_cross_process_exit_preserves_final_state_without_authorization() {
+    for boundary in [
+        "disabled",
+        "staging-enabled",
+        "enabled",
+        "disabled-after-enabled",
+    ] {
+        let root = tempfile::Builder::new()
+            .prefix("keeplune-config-process-")
+            .tempdir()
+            .unwrap();
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "enrollment_namespace::tests::synthetic_configuration_process_exit_child",
+                "--ignored",
+                "--nocapture",
+            ])
+            .env(
+                "KEEPLUNE_CONFIGURATION_SYNTHETIC_MARKER",
+                "private-configuration-process-exit-v1",
+            )
+            .env("KEEPLUNE_CONFIGURATION_SYNTHETIC_DIR", root.path())
+            .env("KEEPLUNE_CONFIGURATION_SYNTHETIC_BOUNDARY", boundary)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "configuration child {boundary}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let path = root.path().join("configuration");
+        let artifacts: Vec<_> = std::fs::read_dir(&path)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| p.file_name().unwrap() != ".enrollment.lock")
+            .collect();
+        assert_eq!(artifacts.len(), if boundary == "disabled" { 1 } else { 2 });
+        let before: Vec<_> = artifacts
+            .iter()
+            .map(|p| (p.clone(), std::fs::read(p).unwrap()))
+            .collect();
+        for (_, bytes) in &before {
+            assert_eq!(bytes.len(), CONFIGURATION_RECORD_BYTES);
+            EnrollmentConfigurationRecord::decode(bytes).unwrap();
+        }
+        let disk = Arc::new(ConfigurationDisk {
+            file: File::open(&path).unwrap(),
+            fence: Fence(AtomicBool::new(false)),
+            fail_next: AtomicBool::new(false),
+            calls: std::sync::atomic::AtomicUsize::new(0),
+        });
+        let rows = disk.load().unwrap();
+        assert_eq!(rows.len(), 1);
+        let row = rows[0];
+        assert!(
+            row.phase()
+                == if boundary == "enabled" {
+                    EnrollmentConfigurationPhase::Enabled
+                } else {
+                    EnrollmentConfigurationPhase::Disabled
+                }
+        );
+        let owner = EnrollmentConfigurationOwner::load(disk.clone()).unwrap();
+        assert!(owner.current(row.source()).unwrap() == Some(row));
+        if boundary == "disabled-after-enabled" {
+            assert!(row.credential_version() > 1);
+        }
+        // Cold configuration alone cannot authorize a fresh Core session.
+        let fresh = CoreHost::default();
+        assert!(
+            fresh
+                .configuration_disable(
+                    0,
+                    vault_application::SessionToken {
+                        handle: 0,
+                        epoch: 0
+                    }
+                )
+                .is_err()
+        );
+        assert_eq!(disk.calls.load(Ordering::SeqCst), 0);
+        for (path, bytes) in before {
+            assert_eq!(std::fs::read(path).unwrap(), bytes);
+        }
+        if boundary == "staging-enabled" {
+            // A later primary-authenticated operation may retire abandoned
+            // metadata; it must not remain permanently blocked by a candidate.
+            let host = CoreHost::default();
+            let source = host.source_create().unwrap();
+            let read = host.source_read_begin(source).unwrap();
+            host.source_read_publish(read, b"synthetic-ciphertext")
+                .unwrap();
+            host.attach_enrollment_configuration(source, row.source(), owner.clone())
+                .unwrap();
+            let token = host
+                .unlock_source(
+                    &Codec,
+                    source,
+                    UnlockCredentials {
+                        password: Some("synthetic-only"),
+                        keyfile: None,
+                    },
+                )
+                .unwrap();
+            host.bind_enrollment_configuration(source, token, row.source(), owner)
+                .unwrap();
+            assert!(host.configuration_disable(source, token).unwrap() == row);
+            assert_eq!(
+                std::fs::read_dir(root.path().join("configuration"))
+                    .unwrap()
+                    .count(),
+                2
+            );
         }
     }
 }

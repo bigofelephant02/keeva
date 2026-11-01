@@ -267,6 +267,17 @@ fn binding(state: &HostState, id: u64, token: SessionToken) -> Result<&Binding, 
     }
     Ok(binding)
 }
+#[cfg(feature = "local-write")]
+pub(crate) fn credential_configuration_attempt(
+    state: &HostState,
+    ticket: SaveTicket,
+) -> Result<(), CoreError> {
+    attempt(state, ticket)?;
+    if binding(state, ticket.binding, ticket.token)?.phase != SavePhase::Encoding {
+        return Err(CoreError::Conflict);
+    }
+    Ok(())
+}
 fn attempt(state: &HostState, ticket: SaveTicket) -> Result<Attempt, CoreError> {
     let binding = binding(state, ticket.binding, ticket.token)?;
     if ticket.generation != state.generation

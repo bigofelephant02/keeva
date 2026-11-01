@@ -1,0 +1,58 @@
+    Checking vault_application v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_application)
+    Checking vault_kdbx v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_kdbx)
+    Checking vault_storage v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_storage)
+    Checking vault_host v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_host)
+error: very complex type used. Consider factoring parts into `type` definitions
+  --> crates/vault_storage/src/quick_unlock/configuration.rs:37:31
+   |
+37 | fn stage_parts(name: &str) -> Result<([u8; 32], [u8; 32], [u8; 32]), CoreError> {
+   |                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.92.0/index.html#type_complexity
+   = note: `-D clippy::type-complexity` implied by `-D warnings`
+   = help: to override `-D warnings` add `#[allow(clippy::type_complexity)]`
+
+error: this `if` statement can be collapsed
+   --> crates/vault_storage/src/quick_unlock/configuration.rs:165:13
+    |
+165 | /             if let Some((stage, expected_hash, new_hash, file)) = prior {
+166 | |                 if stage != &candidate {
+167 | |                     let current_hash = current.map_or([0; 32], |r| digest(&r.encode()));
+...   |
+181 | |             }
+    | |_____________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.92.0/index.html#collapsible_if
+    = note: `-D clippy::collapsible-if` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::collapsible_if)]`
+help: collapse nested if block
+    |
+165 ~             if let Some((stage, expected_hash, new_hash, file)) = prior
+166 ~                 && stage != &candidate {
+167 |                     let current_hash = current.map_or([0; 32], |r| digest(&r.encode()));
+...
+179 |                     prior = None;
+180 ~                 }
+    |
+
+error: this `if` statement can be collapsed
+   --> crates/vault_storage/src/quick_unlock/configuration.rs:202:13
+    |
+202 | /             if let Some((_, _, _, previous)) = prior {
+203 | |                 if previous.stamp != stamp {
+204 | |                     return Err(CoreError::Conflict);
+205 | |                 }
+206 | |             }
+    | |_____________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.92.0/index.html#collapsible_if
+help: collapse nested if block
+    |
+202 ~             if let Some((_, _, _, previous)) = prior
+203 ~                 && previous.stamp != stamp {
+204 |                     return Err(CoreError::Conflict);
+205 ~                 }
+    |
+
+error: could not compile `vault_storage` (lib) due to 3 previous errors
+warning: build failed, waiting for other jobs to finish...

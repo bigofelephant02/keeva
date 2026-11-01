@@ -3,7 +3,13 @@
 //! Process-owned cleanup obligations survive host shutdown and destruction.
 //! Persistent journals contain only source/record/ownership/version metadata.
 use super::*;
+pub(crate) mod configuration;
 mod journal;
+pub use configuration::{
+    CONFIGURATION_RECORD_BYTES, EnrollmentConfigurationOwner, EnrollmentConfigurationPhase,
+    EnrollmentConfigurationPublication, EnrollmentConfigurationRecord,
+    EnrollmentConfigurationStore,
+};
 pub use journal::{
     EnrollmentIntent, EnrollmentJournal, EnrollmentJournalPhase, EnrollmentJournalPublication,
     EnrollmentJournalRecord, EnrollmentSourceIdentity, JOURNAL_RECORD_BYTES, RecoveredEnrollment,
@@ -152,6 +158,7 @@ pub fn retry_revoked_cleanup() -> Result<usize, CoreError> {
 
 fn valid(state: &HostState, entry: &Entry) -> bool {
     !state.closed
+        && configuration::persistent_auth_valid(state, entry)
         && state.generation == entry.generation
         && state
             .sources
@@ -334,6 +341,14 @@ impl CoreHost {
     ) -> Result<EnrollmentRequest, CoreError> {
         let (generation, source_epoch, document) = {
             let state = self.state()?;
+            if let Some(setup) = &setup {
+                configuration::check_prepare(
+                    &state,
+                    binding,
+                    setup.source,
+                    setup.credential_version,
+                )?;
+            }
             if let Some((&id, existing)) = state
                 .enrollments
                 .0
@@ -1024,6 +1039,16 @@ mod tests {
         fn remove(&self, record: EnrollmentRecord) -> EnrollmentCleanupOutcome {
             self.inner.remove(record)
         }
+        fn store_and_verify_persistent(
+            &self,
+            intent: EnrollmentIntent,
+            material: &dyn QuickUnlockMaterial,
+        ) -> EnrollmentStoreOutcome {
+            self.store_and_verify(intent.record(), material)
+        }
+        fn remove_persistent(&self, intent: EnrollmentIntent) -> EnrollmentCleanupOutcome {
+            self.remove(intent.record())
+        }
     }
     #[test]
     fn inflight_cancel_lock_and_shutdown_wait_to_delete_until_late_store_returns() {
@@ -1212,6 +1237,51 @@ mod tests {
                 .collect()
         }
     }
+    fn bound_setup(
+        stable: EnrollmentSourceIdentity,
+        owner: Arc<EnrollmentConfigurationOwner>,
+    ) -> (Arc<CoreHost>, EnrollmentBinding, Arc<AtomicUsize>) {
+        let host = Arc::new(CoreHost::default());
+        let source = host.source_create().unwrap();
+        host.attach_enrollment_configuration(source, stable, owner.clone())
+            .unwrap();
+        let read = host.source_read_begin(source).unwrap();
+        host.source_read_publish(read, b"synthetic-ciphertext")
+            .unwrap();
+        let drops = Arc::new(AtomicUsize::new(0));
+        let token = host
+            .unlock_source(
+                &Codec {
+                    drops: drops.clone(),
+                    origin: AuthenticationOrigin::MasterPassword,
+                },
+                source,
+                UnlockCredentials {
+                    password: Some("synthetic-only"),
+                    keyfile: None,
+                },
+            )
+            .unwrap();
+        host.bind_enrollment_configuration(source, token, stable, owner)
+            .unwrap();
+        (
+            host,
+            EnrollmentBinding {
+                source,
+                token,
+                revision: 0,
+            },
+            drops,
+        )
+    }
+    fn journal_setup() -> (Arc<CoreHost>, EnrollmentBinding, Arc<AtomicUsize>) {
+        let mut id = [0; 32];
+        password::PasswordEntropy::fill(&Entropy, &mut id).unwrap();
+        bound_setup(
+            EnrollmentSourceIdentity::new(id).unwrap(),
+            EnrollmentConfigurationOwner::load(Arc::new(ConfigStore::default())).unwrap(),
+        )
+    }
     fn persistent(
         host: &CoreHost,
         binding: EnrollmentBinding,
@@ -1219,7 +1289,7 @@ mod tests {
     ) -> EnrollmentRequest {
         host.enrollment_prepare_persistent(
             binding,
-            EnrollmentSourceIdentity::new([81; 32]).unwrap(),
+            configuration::stable_for_test(host, binding.source),
             1,
             &Entropy,
             journal,
@@ -1228,7 +1298,7 @@ mod tests {
     }
     #[test]
     fn durable_intent_precedes_provider_and_commit_receipt_uses_publication() {
-        let (host, binding, _) = setup(AuthenticationOrigin::MasterPassword);
+        let (host, binding, _) = journal_setup();
         let journal = Arc::new(Journal::default());
         let provider = Arc::new(Provider::default());
         let request = persistent(&host, binding, journal.clone());
@@ -1246,7 +1316,7 @@ mod tests {
     #[test]
     fn journal_failures_cannot_publish_or_create_and_lost_commit_is_recoverable() {
         for fault in [1, 3, 4] {
-            let (host, binding, _) = setup(AuthenticationOrigin::MasterPassword);
+            let (host, binding, _) = journal_setup();
             let journal = Arc::new(Journal::default());
             let provider = Arc::new(Provider::default());
             let request = persistent(&host, binding, journal.clone());
@@ -1267,7 +1337,7 @@ mod tests {
     }
     #[test]
     fn revoke_during_journal_preparation_blocks_sealed_intent_and_provider() {
-        let (host, binding, _) = setup(AuthenticationOrigin::MasterPassword);
+        let (host, binding, _) = journal_setup();
         let journal = Arc::new(Journal::default());
         let provider = Arc::new(Provider::default());
         let request = persistent(&host, binding, journal.clone());
@@ -1286,7 +1356,7 @@ mod tests {
     #[test]
     fn cold_pending_rebuilds_only_cleanup_and_committed_only_metadata() {
         for committed in [false, true] {
-            let (host, binding, drops) = setup(AuthenticationOrigin::MasterPassword);
+            let (host, binding, drops) = journal_setup();
             let journal = Arc::new(Journal::default());
             let provider = Arc::new(Provider::default());
             let request = persistent(&host, binding, journal.clone());
@@ -1336,7 +1406,7 @@ mod tests {
     }
     #[test]
     fn cold_corruption_is_rejected_before_touching_provider_and_foreign_debt_retained() {
-        let (host, binding, _) = setup(AuthenticationOrigin::MasterPassword);
+        let (host, binding, _) = journal_setup();
         let journal = Arc::new(Journal::default());
         let provider = Arc::new(Provider::default());
         let request = persistent(&host, binding, journal.clone());
@@ -1354,5 +1424,460 @@ mod tests {
         assert!(provider.records.lock().unwrap().len() == 1);
         provider.outcome.store(0, Ordering::SeqCst);
         assert!(recovered[0].retry_cleanup().unwrap() == EnrollmentProgress::Removed);
+    }
+    #[derive(Default)]
+    struct ConfigStore {
+        rows: Mutex<BTreeMap<[u8; 32], EnrollmentConfigurationRecord>>,
+        fault: AtomicU8,
+        calls: AtomicUsize,
+        revoke: Mutex<Option<Arc<CoreHost>>>,
+    }
+    impl EnrollmentConfigurationStore for ConfigStore {
+        fn load(&self) -> Result<Vec<EnrollmentConfigurationRecord>, CoreError> {
+            Ok(self.rows.lock().unwrap().values().copied().collect())
+        }
+        fn persist(
+            &self,
+            expected: Option<EnrollmentConfigurationRecord>,
+            next: EnrollmentConfigurationRecord,
+            publication: &EnrollmentConfigurationPublication<'_>,
+        ) -> Result<(), CoreError> {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            let fault = self.fault.load(Ordering::SeqCst);
+            if fault == 1 {
+                return Err(CoreError::Conflict);
+            }
+            if fault == 3 {
+                return Ok(());
+            }
+            if let Some(host) = self.revoke.lock().unwrap().take() {
+                host.lock_sessions()?;
+            }
+            let encoded = next.encode();
+            let next = EnrollmentConfigurationRecord::decode(&encoded)?;
+            let mut rows = self.rows.lock().unwrap();
+            let current = rows.get(&next.source().bytes()).copied();
+            if current != expected && current != Some(next) {
+                return Err(CoreError::Conflict);
+            }
+            if fault == 4 {
+                let _ = publication.publish(|| Err::<(), _>(CoreError::Conflict));
+                return Ok(());
+            }
+            publication.publish(|| {
+                rows.insert(next.source().bytes(), next);
+                Ok(())
+            })?;
+            if fault == 2 {
+                return Err(CoreError::Conflict);
+            }
+            Ok(())
+        }
+    }
+    struct ConfigFixture {
+        host: Arc<CoreHost>,
+        binding: EnrollmentBinding,
+        stable: EnrollmentSourceIdentity,
+        store: Arc<ConfigStore>,
+        owner: Arc<EnrollmentConfigurationOwner>,
+        request: EnrollmentRequest,
+    }
+    fn config_fixture() -> ConfigFixture {
+        let mut id = [0; 32];
+        password::PasswordEntropy::fill(&Entropy, &mut id).unwrap();
+        let stable = EnrollmentSourceIdentity::new(id).unwrap();
+        let store = Arc::new(ConfigStore::default());
+        let owner = EnrollmentConfigurationOwner::load(store.clone()).unwrap();
+        let (host, binding, _) = bound_setup(stable, owner.clone());
+        host.bind_enrollment_configuration(binding.source, binding.token, stable, owner.clone())
+            .unwrap();
+        let request = host
+            .enrollment_prepare_persistent(
+                binding,
+                stable,
+                1,
+                &Entropy,
+                Arc::new(Journal::default()),
+            )
+            .unwrap();
+        host.enrollment_dispatch(request, Arc::new(Provider::default()))
+            .unwrap();
+        ConfigFixture {
+            host,
+            binding,
+            stable,
+            store,
+            owner,
+            request,
+        }
+    }
+    #[test]
+    fn receipt_is_not_enabled_and_configuration_ack_loss_requires_durable_replay() {
+        let f = config_fixture();
+        assert!(!f.owner.is_enabled(f.stable).unwrap());
+        assert!(f.host.configuration_enable(f.request).is_err());
+        let receipt = f.host.enrollment_finish(f.request).unwrap();
+        assert!(!f.owner.is_enabled(f.stable).unwrap());
+        f.store.fault.store(2, Ordering::SeqCst);
+        assert!(f.host.configuration_enable(f.request).is_err());
+        assert!(
+            f.owner.current(f.stable).unwrap().unwrap().phase()
+                == EnrollmentConfigurationPhase::Enabled
+        );
+        assert!(!f.owner.is_enabled(f.stable).unwrap());
+        let calls = f.store.calls.load(Ordering::SeqCst);
+        f.store.fault.store(0, Ordering::SeqCst);
+        let enabled = f.host.configuration_enable(f.request).unwrap();
+        assert!(f.store.calls.load(Ordering::SeqCst) == calls + 1);
+        assert!(f.owner.is_enabled(f.stable).unwrap());
+        assert!(enabled.record() == Some(receipt.record()));
+        f.store.fault.store(2, Ordering::SeqCst);
+        assert!(
+            f.host
+                .configuration_disable(f.binding.source, f.binding.token)
+                .is_err()
+        );
+        assert!(!f.owner.is_enabled(f.stable).unwrap());
+        let calls = f.store.calls.load(Ordering::SeqCst);
+        f.store.fault.store(0, Ordering::SeqCst);
+        let disabled = f
+            .host
+            .configuration_disable(f.binding.source, f.binding.token)
+            .unwrap();
+        assert!(f.store.calls.load(Ordering::SeqCst) == calls + 1);
+        assert!(
+            disabled.phase() == EnrollmentConfigurationPhase::Disabled
+                && disabled.credential_version() == 2
+        );
+        let cold = EnrollmentConfigurationOwner::load(f.store.clone()).unwrap();
+        assert!(!cold.is_enabled(f.stable).unwrap());
+        assert!(cold.current(f.stable).unwrap() == Some(disabled));
+    }
+    #[test]
+    fn configuration_gate_failure_and_stale_session_never_enable() {
+        for fault in [1, 3, 4] {
+            let f = config_fixture();
+            let receipt = f.host.enrollment_finish(f.request).unwrap();
+            f.store.fault.store(fault, Ordering::SeqCst);
+            assert!(f.host.configuration_enable(f.request).is_err());
+            assert!(!f.owner.is_enabled(f.stable).unwrap());
+            f.store.fault.store(0, Ordering::SeqCst);
+            f.host.enrollment_retire(&receipt).unwrap();
+        }
+        let f = config_fixture();
+        let receipt = f.host.enrollment_finish(f.request).unwrap();
+        *f.store.revoke.lock().unwrap() = Some(f.host.clone());
+        assert!(f.host.configuration_enable(f.request).is_err());
+        assert!(!f.owner.is_enabled(f.stable).unwrap());
+        f.host.enrollment_retire(&receipt).unwrap();
+    }
+    #[cfg(feature = "local-write")]
+    #[test]
+    fn credential_admission_blocks_other_host_enable_and_unique_stable_source_owner() {
+        let first = config_fixture();
+        let first_receipt = first.host.enrollment_finish(first.request).unwrap();
+        let (second, binding, _) = bound_setup(first.stable, first.owner.clone());
+        second
+            .bind_enrollment_configuration(
+                binding.source,
+                binding.token,
+                first.stable,
+                first.owner.clone(),
+            )
+            .unwrap();
+        let request = second
+            .enrollment_prepare_persistent(
+                binding,
+                first.stable,
+                1,
+                &Entropy,
+                Arc::new(Journal::default()),
+            )
+            .unwrap();
+        second
+            .enrollment_dispatch(request, Arc::new(Provider::default()))
+            .unwrap();
+        let second_receipt = second.enrollment_finish(request).unwrap();
+        let admission = {
+            let state = first.host.state().unwrap();
+            configuration::begin_credentials(&state, first.binding.token).unwrap()
+        };
+        assert!(second.configuration_enable(request).is_err());
+        drop(admission);
+        first.host.configuration_enable(first.request).unwrap();
+        assert!(second.configuration_enable(request).is_err());
+        let foreign = EnrollmentConfigurationOwner::load(Arc::new(ConfigStore::default())).unwrap();
+        assert!(
+            second
+                .bind_enrollment_configuration(binding.source, binding.token, first.stable, foreign)
+                .is_err()
+        );
+        first
+            .host
+            .configuration_disable(first.binding.source, first.binding.token)
+            .unwrap();
+        second.enrollment_retire(&second_receipt).unwrap();
+        let _ = first_receipt;
+    }
+    #[test]
+    fn configuration_record_encoding_rejects_corruption_and_never_contains_factor() {
+        let mut source = [0; 32];
+        password::PasswordEntropy::fill(&Entropy, &mut source).unwrap();
+        let source = EnrollmentSourceIdentity::new(source).unwrap();
+        let row = EnrollmentConfigurationRecord::disabled(source, 1, 1).unwrap();
+        let encoded = row.encode();
+        assert!(encoded.len() == CONFIGURATION_RECORD_BYTES);
+        assert!(EnrollmentConfigurationRecord::decode(&encoded).unwrap() == row);
+        let mut corrupt = encoded;
+        corrupt[25] ^= 1;
+        assert!(EnrollmentConfigurationRecord::decode(&corrupt).is_err());
+        assert!(EnrollmentConfigurationRecord::disabled(source, 0, 1).is_err());
+        assert!(EnrollmentConfigurationRecord::disabled(source, 1, 0).is_err());
+    }
+    #[test]
+    fn old_primary_session_cannot_relabel_material_with_new_configuration_version() {
+        let first = config_fixture();
+        let receipt = first.host.enrollment_finish(first.request).unwrap();
+        first.host.configuration_enable(first.request).unwrap();
+        let (second, binding, _) = bound_setup(first.stable, first.owner.clone());
+        first
+            .host
+            .configuration_disable(first.binding.source, first.binding.token)
+            .unwrap();
+        for version in [1, 2] {
+            assert!(
+                second
+                    .enrollment_prepare_persistent(
+                        binding,
+                        first.stable,
+                        version,
+                        &Entropy,
+                        Arc::new(Journal::default())
+                    )
+                    .is_err()
+            );
+        }
+        assert!(
+            second
+                .bind_enrollment_configuration(
+                    binding.source,
+                    binding.token,
+                    first.stable,
+                    first.owner.clone()
+                )
+                .is_err()
+        );
+        let token = second
+            .unlock_source(
+                &Codec {
+                    drops: Arc::new(AtomicUsize::new(0)),
+                    origin: AuthenticationOrigin::MasterPassword,
+                },
+                binding.source,
+                UnlockCredentials {
+                    password: Some("synthetic-only"),
+                    keyfile: None,
+                },
+            )
+            .unwrap();
+        second
+            .bind_enrollment_configuration(binding.source, token, first.stable, first.owner.clone())
+            .unwrap();
+        let request = second
+            .enrollment_prepare_persistent(
+                EnrollmentBinding { token, ..binding },
+                first.stable,
+                2,
+                &Entropy,
+                Arc::new(Journal::default()),
+            )
+            .unwrap();
+        second.enrollment_cancel(request).unwrap();
+        let _ = receipt;
+    }
+    #[test]
+    fn post_authentication_first_attachment_never_mints_primary_witness() {
+        let (host, binding, _) = setup(AuthenticationOrigin::MasterPassword);
+        let mut id = [0; 32];
+        password::PasswordEntropy::fill(&Entropy, &mut id).unwrap();
+        let stable = EnrollmentSourceIdentity::new(id).unwrap();
+        let owner = EnrollmentConfigurationOwner::load(Arc::new(ConfigStore::default())).unwrap();
+        host.attach_enrollment_configuration(binding.source, stable, owner.clone())
+            .unwrap();
+        assert!(
+            host.bind_enrollment_configuration(
+                binding.source,
+                binding.token,
+                stable,
+                owner.clone()
+            )
+            .is_err()
+        );
+        assert!(
+            host.enrollment_prepare_persistent(
+                binding,
+                stable,
+                1,
+                &Entropy,
+                Arc::new(Journal::default())
+            )
+            .is_err()
+        );
+        let token = host
+            .unlock_source(
+                &Codec {
+                    drops: Arc::new(AtomicUsize::new(0)),
+                    origin: AuthenticationOrigin::MasterPassword,
+                },
+                binding.source,
+                UnlockCredentials {
+                    password: Some("synthetic-only"),
+                    keyfile: None,
+                },
+            )
+            .unwrap();
+        host.bind_enrollment_configuration(binding.source, token, stable, owner)
+            .unwrap();
+        let request = host
+            .enrollment_prepare_persistent(
+                EnrollmentBinding { token, ..binding },
+                stable,
+                1,
+                &Entropy,
+                Arc::new(Journal::default()),
+            )
+            .unwrap();
+        host.enrollment_cancel(request).unwrap();
+    }
+    struct WaitingCodec {
+        started: mpsc::Sender<()>,
+        release: Mutex<mpsc::Receiver<()>>,
+        drops: Arc<AtomicUsize>,
+    }
+    impl VaultCodec for WaitingCodec {
+        fn unlock(
+            &self,
+            input: &[u8],
+            password: &str,
+        ) -> Result<Box<dyn VaultDocument>, CoreError> {
+            self.started.send(()).unwrap();
+            self.release.lock().unwrap().recv().unwrap();
+            Codec {
+                drops: self.drops.clone(),
+                origin: AuthenticationOrigin::MasterPassword,
+            }
+            .unlock(input, password)
+        }
+    }
+    #[test]
+    fn authentication_publication_rejects_late_generation_change_or_first_attachment() {
+        for initially_attached in [false, true] {
+            let first = config_fixture();
+            let receipt = first.host.enrollment_finish(first.request).unwrap();
+            first.host.configuration_enable(first.request).unwrap();
+            let second = Arc::new(CoreHost::default());
+            let source = second.source_create().unwrap();
+            if initially_attached {
+                second
+                    .attach_enrollment_configuration(source, first.stable, first.owner.clone())
+                    .unwrap();
+            }
+            let read = second.source_read_begin(source).unwrap();
+            second
+                .source_read_publish(read, b"synthetic-ciphertext")
+                .unwrap();
+            let (started, wait) = mpsc::channel();
+            let (release, gate) = mpsc::channel();
+            let drops = Arc::new(AtomicUsize::new(0));
+            let worker_host = second.clone();
+            let worker_drops = drops.clone();
+            let worker = std::thread::spawn(move || {
+                worker_host.unlock_source(
+                    &WaitingCodec {
+                        started,
+                        release: Mutex::new(gate),
+                        drops: worker_drops,
+                    },
+                    source,
+                    UnlockCredentials {
+                        password: Some("synthetic-only"),
+                        keyfile: None,
+                    },
+                )
+            });
+            wait.recv_timeout(std::time::Duration::from_secs(3))
+                .unwrap();
+            if initially_attached {
+                first
+                    .host
+                    .configuration_disable(first.binding.source, first.binding.token)
+                    .unwrap();
+            } else {
+                second
+                    .attach_enrollment_configuration(source, first.stable, first.owner.clone())
+                    .unwrap();
+            }
+            release.send(()).unwrap();
+            assert!(worker.join().unwrap().is_err());
+            assert!(drops.load(Ordering::SeqCst) == 1);
+            first.host.enrollment_retire(&receipt).unwrap_or(());
+        }
+    }
+    #[test]
+    fn cross_host_generation_revocation_cleans_inflight_and_unconfigured_receipts() {
+        for inflight in [false, true] {
+            let first = config_fixture();
+            let first_receipt = first.host.enrollment_finish(first.request).unwrap();
+            first.host.configuration_enable(first.request).unwrap();
+            let (second, binding, _) = bound_setup(first.stable, first.owner.clone());
+            let request = second
+                .enrollment_prepare_persistent(
+                    binding,
+                    first.stable,
+                    1,
+                    &Entropy,
+                    Arc::new(Journal::default()),
+                )
+                .unwrap();
+            if inflight {
+                let (started, wait) = mpsc::channel();
+                let (release, gate) = mpsc::channel();
+                let provider = Arc::new(Blocking {
+                    inner: Provider::default(),
+                    started,
+                    release: Mutex::new(gate),
+                });
+                let worker_host = second.clone();
+                let worker_provider = provider.clone();
+                let worker = std::thread::spawn(move || {
+                    worker_host.enrollment_dispatch(request, worker_provider)
+                });
+                wait.recv_timeout(std::time::Duration::from_secs(3))
+                    .unwrap();
+                first
+                    .host
+                    .configuration_disable(first.binding.source, first.binding.token)
+                    .unwrap();
+                release.send(()).unwrap();
+                assert!(worker.join().unwrap().is_err());
+                assert!(settle(&second, request) == EnrollmentProgress::Removed);
+                assert!(provider.inner.records.lock().unwrap().is_empty());
+            } else {
+                let provider = Arc::new(Provider::default());
+                second
+                    .enrollment_dispatch(request, provider.clone())
+                    .unwrap();
+                let receipt = second.enrollment_finish(request).unwrap();
+                first
+                    .host
+                    .configuration_disable(first.binding.source, first.binding.token)
+                    .unwrap();
+                assert!(settle(&second, request) == EnrollmentProgress::Removed);
+                assert!(provider.records.lock().unwrap().is_empty());
+                let _ = receipt;
+            }
+            assert!(second.enrollment_finish(request).is_err());
+            let _ = first_receipt;
+        }
     }
 }

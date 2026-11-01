@@ -1,3 +1,11 @@
+## 2026-11-02：持久配置、认证见证与改密撤销（产品接线待完成）
+
+- Core稳定source唯一owner，持久Disabled/Enabled/RevocationPending；receipt不等于Enabled，发布后同步失败不能显示配置成功。原改密接受路径直接接入：所有bound（含None/Disabled）先持久推进generation，再既有恢复密文，原门内接纳新文档，门外收尾；unbound旧产品不新增IO。
+- 审阅找到并修复旧主密码会话跨host重标新版本漏洞：必须在认证前attach配置，KDF前捕获并在session发布同门复核；认证后bind不补权。prepare/在途/Committed/enable及旧generation未配置receipt精确撤销。既有高风险备份门禁不变。
+- Core可写24、完整Native241（2个child入口由父真实调用）通过；实际合成KDBX六场景及独立KeePass新密开/旧密拒、失败不接受新密码通过。macOS配置三组加旧journal五组通过，包括4个配置及3个journal子进程退出边界。初版绿测未覆盖上述漏洞，不作为最终证据。
+- 最终全特性严格Clippy、fmt、Foundation **67项/348.960s**通过；两轮Clippy失败和修正结果保留。合同quick-unlock-configuration.md，证据evidence/quick-unlock-configuration-2026-11-02/。
+- 仍缺Native产品私有scope/preauth接纳、C原bytes系统桥与取消、typed开启/禁用/主密码回退、冷启动精确协调与外部改密识别、正确profile和实际系统/硬件验收。没有真实Keychain/生物操作或新应用安装，ABI26/FRB2不变。固定 **30/37完成、7未完成**，F-04b开放。
+
 ## 2026-11-02：主密码入口自动完成已提交保存（实机待验收）
 
 设置快照与主密码入口之间若Rust确认存在已提交Dirty修改，Flutter复用`saveSubmittedChangesForTask`按所见exact revision完成一次原安全保存，再typed读取并核对同session/revision的Clean与savedRevision后直接显示空主密码表单，不再请用户先退出自行保存。未提交设置输入仍禁止进入改密；Uncertain及其他非确定态不自动写，写失败/外改保留原内容并停止改密，锁定/切库使等待结果失效，保存后无法读取或revision不符也不打开表单。Rust改密必须Clean的规则不变，没有新增Swift流程或权限入口。

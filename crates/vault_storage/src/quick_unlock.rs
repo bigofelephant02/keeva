@@ -16,6 +16,8 @@ use vault_application::quick_unlock::{
 };
 use vault_domain::CoreError;
 
+pub mod configuration;
+
 const LOCK: &str = ".enrollment.lock";
 const MAX_ACTIVE: usize = 64;
 const MAX_ENTRIES: usize = 129; // 64 final + 64 staging + the operation lock.
@@ -292,6 +294,9 @@ impl<'a> FileEnrollmentJournal<'a> {
         Ok(())
     }
     fn read_file(&self, name: &str) -> Result<FileRow, CoreError> {
+        self.read_file_bounded(name, JOURNAL_RECORD_BYTES)
+    }
+    fn read_file_bounded(&self, name: &str, limit: usize) -> Result<FileRow, CoreError> {
         self.check()?;
         let mut file = File::from(
             fs::openat(
@@ -304,12 +309,12 @@ impl<'a> FileEnrollmentJournal<'a> {
         );
         let before = Self::file_metadata(file.metadata().map_err(|e| self.io(e))?)?;
         self.named_same(name, &before)?;
-        if before.size > JOURNAL_RECORD_BYTES as u64 {
+        if before.size > limit as u64 {
             return Err(CoreError::ResourceLimit);
         }
-        let mut bytes = Vec::with_capacity(JOURNAL_RECORD_BYTES);
+        let mut bytes = Vec::with_capacity(limit);
         (&mut file)
-            .take((JOURNAL_RECORD_BYTES + 1) as u64)
+            .take((limit + 1) as u64)
             .read_to_end(&mut bytes)
             .map_err(|e| self.io(e))?;
         let after = Self::file_metadata(file.metadata().map_err(|e| self.io(e))?)?;

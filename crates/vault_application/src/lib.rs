@@ -383,6 +383,7 @@ pub struct SessionStatus {
 type SharedDocument = Arc<Mutex<Box<dyn VaultDocument>>>;
 
 struct Session {
+    configuration_auth: Option<quick_unlock::configuration::AuthenticationConfigurationWitness>,
     epoch: u64,
     document: Option<SharedDocument>,
     revision: u64,
@@ -404,6 +405,7 @@ struct RegisteredSource {
 #[derive(Default)]
 struct HostState {
     enrollments: quick_unlock::Ledger,
+    configuration_bindings: BTreeMap<u64, quick_unlock::configuration::ConfigurationBinding>,
     generation: u64,
     closed: bool,
     sessions: BTreeMap<u64, Session>,
@@ -421,6 +423,8 @@ struct HostState {
 impl HostState {
     fn changed(&mut self) -> Result<(), CoreError> {
         quick_unlock::prune(self);
+        self.configuration_bindings
+            .retain(|source, _| self.sources.contains_key(source));
         if let Err(error) = self.journal.changed() {
             // Exhaustion cannot wrap/reuse a cursor. Fail closed even if the
             // mutation already happened; no partially observed host is reused.
@@ -505,6 +509,7 @@ impl CoreHost {
         state.sessions.insert(
             handle,
             Session {
+                configuration_auth: None,
                 epoch: 1,
                 document: Some(Arc::new(Mutex::new(document))),
                 revision: 0,
@@ -721,7 +726,7 @@ impl CoreHost {
         credentials: UnlockCredentials<'_>,
     ) -> Result<SessionToken, CoreError> {
         let permit = self.begin_unlock()?;
-        let (generation, source_epoch, provider) = {
+        let (generation, source_epoch, provider, configuration_auth) = {
             let state = self.state()?;
             if state.generation != permit.generation {
                 return Err(CoreError::StaleEpoch);
@@ -734,6 +739,7 @@ impl CoreHost {
                 state.generation,
                 registered.epoch,
                 registered.provider.clone(),
+                quick_unlock::configuration::capture_auth(&state, source)?,
             )
         };
         let snapshot =
@@ -760,25 +766,35 @@ impl CoreHost {
         {
             return Err(CoreError::StaleEpoch);
         }
-        if state.sessions.len() >= 64 {
-            return Err(CoreError::ResourceLimit);
-        }
-        let handle = allocate_handle()?;
-        state.sessions.insert(
-            handle,
-            Session {
-                epoch: 1,
-                document: Some(Arc::new(Mutex::new(document))),
-                revision: 0,
-                #[cfg(any(test, feature = "dev-fixtures", feature = "local-write"))]
-                encrypted_identity,
-                #[cfg(any(test, feature = "dev-fixtures", feature = "local-write"))]
-                saved_revision: 0,
-                source: Some(source),
+        let retained_configuration_auth = configuration_auth.clone();
+        let token = quick_unlock::configuration::publish_auth(
+            &mut state,
+            source,
+            &configuration_auth,
+            |state| {
+                if state.sessions.len() >= 64 {
+                    return Err(CoreError::ResourceLimit);
+                }
+                let handle = allocate_handle()?;
+                state.sessions.insert(
+                    handle,
+                    Session {
+                        configuration_auth: retained_configuration_auth,
+                        epoch: 1,
+                        document: Some(Arc::new(Mutex::new(document))),
+                        revision: 0,
+                        #[cfg(any(test, feature = "dev-fixtures", feature = "local-write"))]
+                        encrypted_identity,
+                        #[cfg(any(test, feature = "dev-fixtures", feature = "local-write"))]
+                        saved_revision: 0,
+                        source: Some(source),
+                    },
+                );
+                Ok(SessionToken { handle, epoch: 1 })
             },
-        );
+        )?;
         state.changed()?;
-        Ok(SessionToken { handle, epoch: 1 })
+        Ok(token)
     }
 
     fn document(&self, token: SessionToken) -> Result<SharedDocument, CoreError> {

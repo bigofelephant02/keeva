@@ -1,3 +1,11 @@
+## 2026-11-02 最新已验证：配置归属、认证见证与改密撤销
+
+已实现持久配置owner/Disabled-Enabled-RevocationPending、真实改密接受点接线；发现并修复旧主密码会话跨host重标版本漏洞。Native须在unlock前attach配置，KDF前捕获且发布session时同owner门复核；认证后bind不补权，prepare/在途/Committed/enable全程检查。所有bound改密（含None/Disabled）接受前持久推进generation，旧generation在途和未配置receipt精确清理。只有完全unbound产品改密不新增配置IO。
+
+Core24、Native完整241（2个ignored入口由父实际调用）和全特性严格Clippy已通过；真实KDBX六场景及独立KeePass新密开/旧密拒通过。最终Foundation67/348.960s通过，证据位于evidence/quick-unlock-configuration-2026-11-02/；两轮Clippy失败及修正后的结果均保留。源码冻结后未再修改实现，不重复同一验证。见quick-unlock-configuration.md。
+
+下一步接Native私有配置/日志scope与preauth attach、C系统原bytes回调及取消/生命周期、typed Flutter开启/禁用与主密码回退，再做正确profile的真实系统/硬件验收。仍无产品快速解锁开启、真实Keychain操作或安装，固定30/37完成、7未完成。
+
 ## 2026-11-02 最新接续：持久日志已完成有限验证
 
 以本段更新下文历史“无跨进程日志/Swift裸delete”描述：Core持久Intent/Committed/Retired、Storage真实macOS私有文件后端和Native固定payload/owner协议已实现，Swift操作必须携带owner，无条件删除路径已删。默认16/可写16、Native provider5、macOS文件5（含父测试实际运行的三次直接退出子进程）、严格Swift注入及verifier3通过；Foundation67/338.013s、严格全特性Clippy通过。详见quick-unlock-durable-journal.md、quick-unlock-journal-storage.md、quick-unlock-keychain-ownership.md与progress.md。没有真实Keychain/生物识别/C或FRB产品接入，不设Enabled。

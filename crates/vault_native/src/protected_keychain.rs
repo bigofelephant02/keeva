@@ -392,6 +392,13 @@ mod tests {
         let source = host.source_create().unwrap();
         let ticket = host.source_read_begin(source).unwrap();
         host.source_read_publish(ticket, &bytes).unwrap();
+        let stable = EnrollmentSourceIdentity::new([67; 32]).unwrap();
+        let owner = vault_application::quick_unlock::EnrollmentConfigurationOwner::load(Arc::new(
+            ConfigurationStore::default(),
+        ))
+        .unwrap();
+        host.attach_enrollment_configuration(source, stable, owner.clone())
+            .unwrap();
         let token = host
             .unlock_source(
                 &vault_kdbx::KdbxCodec,
@@ -401,6 +408,8 @@ mod tests {
                     keyfile: None,
                 },
             )
+            .unwrap();
+        host.bind_enrollment_configuration(source, token, stable, owner)
             .unwrap();
         let journal = Arc::new(Journal::default());
         let port = Arc::new(Port::default());
@@ -429,5 +438,259 @@ mod tests {
         host.enrollment_retire(&receipt).unwrap();
         assert!(port.items.lock().unwrap().is_empty());
         assert!(journal.load().unwrap().is_empty());
+    }
+    #[derive(Default)]
+    struct ConfigurationStore {
+        rows: Mutex<Vec<vault_application::quick_unlock::EnrollmentConfigurationRecord>>,
+        fail_pending: AtomicUsize,
+    }
+    impl vault_application::quick_unlock::EnrollmentConfigurationStore for ConfigurationStore {
+        fn load(
+            &self,
+        ) -> Result<Vec<vault_application::quick_unlock::EnrollmentConfigurationRecord>, CoreError>
+        {
+            Ok(self.rows.lock().unwrap().clone())
+        }
+        fn persist(
+            &self,
+            expected: Option<vault_application::quick_unlock::EnrollmentConfigurationRecord>,
+            next: vault_application::quick_unlock::EnrollmentConfigurationRecord,
+            publication: &vault_application::quick_unlock::EnrollmentConfigurationPublication<'_>,
+        ) -> Result<(), CoreError> {
+            use vault_application::quick_unlock::EnrollmentConfigurationPhase;
+            let failure = if next.phase() == EnrollmentConfigurationPhase::RevocationPending {
+                self.fail_pending.swap(0, Ordering::SeqCst)
+            } else {
+                0
+            };
+            if failure == 1 {
+                return Err(CoreError::Internal);
+            }
+            publication.publish(|| {
+                let mut rows = self.rows.lock().unwrap();
+                if rows.iter().find(|r| r.source() == next.source()).copied() != expected {
+                    return Err(CoreError::Conflict);
+                }
+                rows.retain(|r| r.source() != next.source());
+                rows.push(next);
+                Ok(())
+            })?;
+            if failure == 2 {
+                return Err(CoreError::Internal);
+            }
+            Ok(())
+        }
+    }
+    #[cfg(feature = "local-product")]
+    #[test]
+    fn real_kdbx_credential_acceptance_revokes_config_before_recovery_and_preserves_failure() {
+        use vault_application::{
+            CoreHost, UnlockCredentials, VaultCodec,
+            quick_unlock::{
+                EnrollmentBinding, EnrollmentConfigurationOwner, EnrollmentConfigurationPhase,
+                EnrollmentSourceIdentity,
+            },
+            save::{RecoveryDraft, RecoveryId, RecoveryPublication, RecoveryStore},
+            storage::{EncryptedSnapshot, StorageError, StorageVersion},
+        };
+        struct Recovery {
+            fail: bool,
+            bytes: Mutex<Vec<u8>>,
+        }
+        impl RecoveryStore for Recovery {
+            fn persist(
+                &self,
+                draft: RecoveryDraft<'_>,
+                publication: &RecoveryPublication<'_>,
+            ) -> Result<(), StorageError> {
+                if self.fail {
+                    return Err(StorageError::Unavailable);
+                }
+                publication
+                    .publish(|| *self.bytes.lock().unwrap() = draft.encrypted().to_vec())
+                    .map_err(|_| StorageError::Unavailable)
+            }
+        }
+        // All passwords and low-cost KDF parameters belong to synthetic fixtures.
+        for mode in 0..6 {
+            let mut db = keepass::db::Database::new();
+            db.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
+            let mut original = Vec::new();
+            db.save(
+                &mut original,
+                keepass::DatabaseKey::new().with_password("synthetic-before-only"),
+            )
+            .unwrap();
+            let host = CoreHost::default();
+            let source = host.source_create().unwrap();
+            let ticket = host.source_read_begin(source).unwrap();
+            host.source_read_publish(ticket, &original).unwrap();
+            let stable = EnrollmentSourceIdentity::new([72; 32]).unwrap();
+            let config_store = Arc::new(ConfigurationStore::default());
+            let owner = EnrollmentConfigurationOwner::load(config_store.clone()).unwrap();
+            host.attach_enrollment_configuration(source, stable, owner.clone())
+                .unwrap();
+            let token = host
+                .unlock_source(
+                    &vault_kdbx::EditableKdbxCodec,
+                    source,
+                    UnlockCredentials {
+                        password: Some("synthetic-before-only"),
+                        keyfile: None,
+                    },
+                )
+                .unwrap();
+            let binding = host
+                .save_attach_formal(
+                    token,
+                    &EncryptedSnapshot {
+                        bytes: original.clone(),
+                        version: StorageVersion(1),
+                    },
+                )
+                .unwrap();
+            host.bind_enrollment_configuration(source, token, stable, owner.clone())
+                .unwrap();
+            if mode < 4 {
+                let journal = Arc::new(Journal::default());
+                let port = Arc::new(Port::default());
+                let request = host
+                    .enrollment_prepare_persistent(
+                        EnrollmentBinding {
+                            source,
+                            token,
+                            revision: 0,
+                        },
+                        stable,
+                        1,
+                        &Entropy,
+                        journal,
+                    )
+                    .unwrap();
+                host.enrollment_dispatch(
+                    request,
+                    Arc::new(ProtectedKeychainProvider::new(port.clone())),
+                )
+                .unwrap();
+                host.enrollment_finish(request).unwrap();
+                host.configuration_enable(request).unwrap();
+                assert!(
+                    owner.current(stable).unwrap().unwrap().phase()
+                        == EnrollmentConfigurationPhase::Enabled
+                );
+            } else if mode == 5 {
+                host.configuration_disable(source, token).unwrap();
+            }
+            // An independently authenticated old session cannot relabel its old
+            // password factor with the new configuration version after change.
+            let older_host = CoreHost::default();
+            let older_source = older_host.source_create().unwrap();
+            let read = older_host.source_read_begin(older_source).unwrap();
+            older_host.source_read_publish(read, &original).unwrap();
+            older_host
+                .attach_enrollment_configuration(older_source, stable, owner.clone())
+                .unwrap();
+            let older_token = older_host
+                .unlock_source(
+                    &vault_kdbx::EditableKdbxCodec,
+                    older_source,
+                    UnlockCredentials {
+                        password: Some("synthetic-before-only"),
+                        keyfile: None,
+                    },
+                )
+                .unwrap();
+            older_host
+                .bind_enrollment_configuration(older_source, older_token, stable, owner.clone())
+                .unwrap();
+            config_store
+                .fail_pending
+                .store(if mode < 3 { mode } else { 0 }, Ordering::SeqCst);
+            let recovery = Recovery {
+                fail: mode == 3,
+                bytes: Mutex::new(Vec::new()),
+            };
+            let result = host.change_credentials_recoverable(
+                token,
+                binding,
+                UnlockCredentials {
+                    password: Some("synthetic-after-only"),
+                    keyfile: None,
+                },
+                0,
+                RecoveryId::new(stable.bytes()).unwrap(),
+                &recovery,
+            );
+            let current = owner.current(stable).unwrap().unwrap();
+            if mode == 0 || mode >= 4 {
+                let plan = result.unwrap();
+                assert!(current.phase() == EnrollmentConfigurationPhase::Disabled);
+                assert!(current.credential_version() == 2);
+                assert!(
+                    vault_kdbx::KdbxCodec
+                        .unlock(plan.encrypted(), "synthetic-after-only")
+                        .is_ok()
+                );
+                assert!(
+                    vault_kdbx::KdbxCodec
+                        .unlock(plan.encrypted(), "synthetic-before-only")
+                        .is_err()
+                );
+                assert!(
+                    keepass::Database::open(
+                        &mut std::io::Cursor::new(plan.encrypted()),
+                        keepass::DatabaseKey::new().with_password("synthetic-after-only"),
+                    )
+                    .is_ok()
+                );
+                assert!(
+                    keepass::Database::open(
+                        &mut std::io::Cursor::new(plan.encrypted()),
+                        keepass::DatabaseKey::new().with_password("synthetic-before-only"),
+                    )
+                    .is_err()
+                );
+                assert!(recovery.bytes.lock().unwrap().as_slice() == plan.encrypted());
+                assert!(host.save_status(binding).unwrap().revision == 1);
+                assert!(
+                    older_host
+                        .enrollment_prepare_persistent(
+                            EnrollmentBinding {
+                                source: older_source,
+                                token: older_token,
+                                revision: 0
+                            },
+                            stable,
+                            2,
+                            &Entropy,
+                            Arc::new(Journal::default()),
+                        )
+                        .is_err()
+                );
+            } else {
+                assert!(result.is_err());
+                assert!(host.save_status(binding).unwrap().revision == 0);
+                assert!(recovery.bytes.lock().unwrap().is_empty());
+                assert!(
+                    current.phase()
+                        == if mode == 1 {
+                            EnrollmentConfigurationPhase::Enabled
+                        } else {
+                            EnrollmentConfigurationPhase::RevocationPending
+                        }
+                );
+            }
+            assert!(owner.is_enabled(stable).unwrap() == (mode == 1));
+            assert!(
+                vault_kdbx::KdbxCodec
+                    .unlock(&original, "synthetic-before-only")
+                    .is_ok()
+            );
+            assert!(
+                vault_kdbx::KdbxCodec
+                    .unlock(&original, "synthetic-after-only")
+                    .is_err()
+            );
+        }
     }
 }
