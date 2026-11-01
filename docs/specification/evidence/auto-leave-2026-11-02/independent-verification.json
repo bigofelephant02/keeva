@@ -1,0 +1,20 @@
+{
+  "synthetic_only": true,
+  "normalizer_changed": false,
+  "expected_change": "one title edit with one history snapshot",
+  "original_unchanged": true,
+  "snapshots": [
+    {
+      "snapshot": "off.kdbx",
+      "sha256": "580e4b3d70ac0c2aa5ac89edce56c7844daf62709ced1ee05cce21433915e426",
+      "complete_canonical": "passed",
+      "xc_title_history_attachment_bytes_parameters": "passed"
+    },
+    {
+      "snapshot": "independent-off.kdbx",
+      "sha256": "4470598684495b6dd1cde8eded251c0ad5d9b719eef38270b8d9c3bf7199e364",
+      "complete_canonical": "passed",
+      "xc_title_history_attachment_bytes_parameters": "passed"
+    }
+  ]
+}

@@ -5506,77 +5506,29 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   Future<bool> mayLeave() async {
-    recovery_discard.RecoveryDiscardRequest? discardConfirmation;
+    if (busy || editing || leaving) return false;
+    final started = operation, selection = sourceSelection, current = token;
+    bool isCurrent() =>
+        mounted &&
+        started == operation &&
+        selection == sourceSelection &&
+        identical(current, token);
+    setState(() => leaving = true);
     try {
-      if (busy || editing || leaving) return false;
-      setState(() {
-        leaving = true;
-      });
-      final started = operation;
-      try {
-        await refreshEditingState();
-        if (!mounted || started != operation) return false;
-        if (!dirty) return true;
-        final selection = sourceSelection;
-        try {
-          discardConfirmation = await recovery_discard.prepareRecoveryDiscard(
-            selection: selection,
-            isCurrent: () =>
-                mounted && started == operation && sourceSelection == selection,
-          );
-        } on PlatformException {
-          // Saving and canceling remain available without a discard witness.
-        }
-        if (!mounted || started != operation || sourceSelection != selection)
-          return false;
-        final choice = await showDialog<String>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: const Text('保存对密码库的修改？'),
-            content: const Text('保存会更新原文件。放弃后将打开或保留上次保存的内容。'),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, 'cancel'),
-                child: const Text('取消'),
-              ),
-              TextButton(
-                onPressed: discardConfirmation == null
-                    ? null
-                    : () => Navigator.pop(context, 'discard'),
-                child: const Text('放弃修改'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(context, 'save'),
-                child: const Text('保存'),
-              ),
-            ],
-          ),
-        );
-        if (!mounted || started != operation || sourceSelection != selection)
-          return false;
-        if (choice == 'save') return await save();
-        if (choice == 'discard') {
-          await discardConfirmation!.execute();
-          if (!mounted || started != operation || sourceSelection != selection)
-            return false;
-          setState(() {
-            clearView();
-            name = null;
-          });
-          return true;
-        }
-        return false;
-      } on PlatformException catch (e) {
-        if (mounted && started == operation) setState(() => failure(e));
-        return false;
-      } finally {
-        if (mounted)
-          setState(() {
-            leaving = false;
-          });
-      }
+      requireConfirmedMutationState();
+      await refreshEditingState();
+      if (!isCurrent()) return false;
+      if (!dirty) return true;
+      // These edits were already submitted by the user. Complete the existing
+      // Rust safe-save task before navigating; unsubmitted forms stay separate.
+      // Failure or conflict keeps this navigation canceled and retains content.
+      final saved = await save();
+      return saved && isCurrent();
+    } on PlatformException catch (e) {
+      if (isCurrent()) setState(() => failure(e));
+      return false;
     } finally {
-      await discardConfirmation?.close();
+      if (mounted) setState(() => leaving = false);
     }
   }
 

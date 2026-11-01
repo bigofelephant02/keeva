@@ -1625,6 +1625,80 @@ Future<Object?> requestWindowCloseFromNative() {
 }
 
 void main() {
+  testWidgets('clean window close needs no save or discard work', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    final close = requestWindowCloseFromNative();
+    await tester.pumpAndSettle();
+    expect(await close, true);
+    expect(core.saves + core.discardPreparations + core.discards, 0);
+  });
+  testWidgets('window close waits for one automatic submitted save', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    await stageGroup(tester, core);
+    core.saveCompletion = Completer<Object?>();
+    final close = requestWindowCloseFromNative();
+    var replied = false;
+    unawaited(close.then((_) => replied = true));
+    await tester.pump();
+    expect(core.saves, 1);
+    expect(replied, isFalse);
+    expect(find.text('保存对密码库的修改？'), findsNothing);
+    final duplicate = requestWindowCloseFromNative();
+    await tester.pump();
+    expect(await duplicate, false);
+    expect(core.saves, 1);
+    core.saveCompletion!.complete(null);
+    await tester.pumpAndSettle();
+    expect(await close, true);
+    expect(core.discards + core.discardPreparations, 0);
+  });
+  testWidgets('failed automatic window close keeps submitted content open', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    await stageGroup(tester, core);
+    core.failSave = true;
+    final close = requestWindowCloseFromNative();
+    await tester.pumpAndSettle();
+    expect(await close, false);
+    expect(core.saves, 1);
+    expect(core.dirty, true);
+    expect(core.discards + core.discardPreparations, 0);
+    expect(find.text('无法保存密码库，请检查空间与权限后重试'), findsOneWidget);
+  });
+  testWidgets(
+    'locking during automatic leave-save prevents the pending switch',
+    (tester) async {
+      final core = SyntheticCore();
+      await prepare(tester, core);
+      await stageGroup(tester, core);
+      core.saveCompletion = Completer<Object?>();
+      await tester.tap(find.byKey(const Key('open')));
+      await tester.pump();
+      expect(core.saves, 1);
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(
+            coreChannel.name,
+            const StandardMethodCodec().encodeMethodCall(
+              const MethodCall('locked'),
+            ),
+            (_) {},
+          );
+      await tester.pump();
+      core.saveCompletion!.complete(null);
+      await tester.pumpAndSettle();
+      expect(core.opens, 1);
+      expect(find.byKey(const Key('password')), findsOneWidget);
+      expect(core.discards + core.discardPreparations, 0);
+    },
+  );
   for (final discard in [false, true]) {
     testWidgets(
       'native window close resolves an unsaved workspace explicitly: discard=$discard',
@@ -3471,8 +3545,7 @@ void main() {
       core.conflictSave = true;
       await tester.tap(find.byKey(const Key('open')));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, '保存'));
-      await tester.pumpAndSettle();
+      expect(find.text('保存对密码库的修改？'), findsNothing);
       await tester.tap(find.text('保留修改另存'));
       await tester.pumpAndSettle();
       expect(core.saveAsCalls, 1);
@@ -4410,7 +4483,7 @@ void main() {
       );
     },
   );
-  testWidgets('recent selection respects cancel on unsaved changes', (
+  testWidgets('recent selection stops automatically when pending save fails', (
     tester,
   ) async {
     final core = SyntheticCore()
@@ -4420,13 +4493,14 @@ void main() {
       });
     await prepare(tester, core);
     await stageGroup(tester, core);
+    core.failSave = true;
     await tester.tap(find.byKey(const Key('recent-vaults')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Synthetic recent.kdbx'));
     await tester.pumpAndSettle();
-    expect(find.text('保存对密码库的修改？'), findsOneWidget);
-    await tester.tap(find.text('取消'));
-    await tester.pumpAndSettle();
+    expect(find.text('保存对密码库的修改？'), findsNothing);
+    expect(find.text('无法保存密码库，请检查空间与权限后重试'), findsOneWidget);
+    expect(core.saves, 1);
     expect(core.recentID, isNull);
     expect(core.dirty, isTrue);
     expect(core.opens, 1);
@@ -5939,64 +6013,59 @@ void main() {
     expect(core.saves, 1);
     await tester.pumpWidget(const SizedBox.shrink());
   });
-  testWidgets(
-    'failed save preserves dirty state and canceled leave keeps vault',
-    (tester) async {
-      final core = SyntheticCore()..failSave = true;
-      await prepare(tester, core);
-      await startEdit(tester);
-      await apply(tester);
-      expect(find.textContaining('尚未写入密码库'), findsOneWidget);
-      expect(core.dirty, isTrue);
-      await tester.tap(find.text('保留修改并关闭'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('open')));
-      await tester.pumpAndSettle();
-      expect(find.text('保存对密码库的修改？'), findsOneWidget);
-      await tester.tap(find.text('取消'));
-      await tester.pumpAndSettle();
-      expect(core.opens, 1);
-      await tester.pumpWidget(const SizedBox.shrink());
-    },
-  );
-  testWidgets(
-    'unavailable discard inspection still allows saving before leaving',
-    (tester) async {
-      final core = SyntheticCore()..denyDiscardInspection = true;
-      await prepare(tester, core);
-      await stageGroup(tester, core);
-      await tester.tap(find.byKey(const Key('open')));
-      await tester.pumpAndSettle();
-      expect(find.text('保存对密码库的修改？'), findsOneWidget);
-      expect(
-        tester
-            .widget<TextButton>(find.widgetWithText(TextButton, '放弃修改'))
-            .onPressed,
-        isNull,
-      );
-      await tester.tap(find.widgetWithText(FilledButton, '保存'));
-      await tester.pumpAndSettle();
-      expect(core.saves, 1);
-      expect(core.discards, 0);
-      expect(core.opens, 2);
-      expect(core.discardScopeCloses, 1);
-    },
-  );
-
-  testWidgets('discard uses reviewed observation before switching vault', (
+  testWidgets('failed automatic leave-save retains the current vault', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..failSave = true;
+    await prepare(tester, core);
+    await startEdit(tester);
+    await apply(tester);
+    await tester.tap(find.text('保留修改并关闭'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('open')));
+    await tester.pumpAndSettle();
+    expect(find.text('保存对密码库的修改？'), findsNothing);
+    expect(find.text('无法保存密码库，请检查空间与权限后重试'), findsOneWidget);
+    expect(core.opens, 1);
+    expect(core.saves, 2);
+    expect(core.dirty, isTrue);
+    expect(core.discards + core.discardPreparations, 0);
+    core.failSave = false;
+    await tester.tap(find.byKey(const Key('open')));
+    await tester.pumpAndSettle();
+    expect(core.opens, 2);
+    expect(core.saves, 3);
+    expect(core.dirty, isFalse);
+  });
+  testWidgets('automatic leave-save needs no discard observation', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..denyDiscardInspection = true;
+    await prepare(tester, core);
+    await stageGroup(tester, core);
+    await tester.tap(find.byKey(const Key('open')));
+    await tester.pumpAndSettle();
+    expect(find.text('保存对密码库的修改？'), findsNothing);
+    expect(core.saves, 1);
+    expect(
+      core.discards + core.discardPreparations + core.discardScopeCloses,
+      0,
+    );
+    expect(core.opens, 2);
+  });
+  testWidgets('leaving never offers to discard already submitted changes', (
     tester,
   ) async {
     final core = SyntheticCore()..notifyRevocation = true;
     await prepare(tester, core);
     await stageGroup(tester, core);
+    core.failSave = true;
     await tester.tap(find.byKey(const Key('open')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('放弃修改'));
-    await tester.pumpAndSettle();
-    expect(core.discards, 1);
-    expect(core.opens, 2);
-    expect(find.byKey(const Key('password')), findsOneWidget);
-    await tester.pumpWidget(const SizedBox.shrink());
+    expect(find.text('放弃修改'), findsNothing);
+    expect(core.discards + core.discardPreparations, 0);
+    expect(core.opens, 1);
+    expect(core.dirty, isTrue);
   });
   testWidgets(
     'source replacement clears the old view before the new file is ready',
@@ -6032,14 +6101,15 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
-  testWidgets('save choice completes before switching vault', (tester) async {
+  testWidgets('automatic save completes before switching vault', (
+    tester,
+  ) async {
     final core = SyntheticCore();
     await prepare(tester, core);
     await stageGroup(tester, core);
     await tester.tap(find.byKey(const Key('open')));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, '保存'));
-    await tester.pumpAndSettle();
+    expect(find.text('保存对密码库的修改？'), findsNothing);
     expect(core.saves, 1);
     expect(core.opens, 2);
     expect(core.dirty, isFalse);
