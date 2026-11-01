@@ -27,12 +27,14 @@ class PreferencesBackend {
   final closedSelections = <String?>[];
   final SyntheticCore vaultCore = SyntheticCore();
   bool resetAfterUncertain = false;
+  bool failStateAfterAutoSave = false, changeRevisionAfterAutoSave = false;
   int restoreCalls = 0, reloadCalls = 0, closeSelectionCalls = 0;
   bool cancelRestoreAuthorization = false,
       changeRevisionDuringAuthorization = false;
   Completer<Object?>? pendingRestoreAuthorization;
   String? vaultName;
-  int writes = 0, backupReads = 0;
+  int writes = 0, backupReads = 0, backupIdentityReads = 0;
+  bool dirtyAfterVerification = false;
   Completer<Object?>? pending, pendingVerification;
   Future<Object?> handle(MethodCall call) async {
     switch (call.method) {
@@ -63,12 +65,20 @@ class PreferencesBackend {
             ? null
             : {'name': vaultName, 'selection': vaultCore.expectedSource};
       case 'backupReadScopeIdentity':
+        backupIdentityReads++;
+        expectSync(vaultCore.dirty, isFalse);
         return {'host': 2, 'source': 1, 'sourceEpoch': 1, 'registration': 9};
       case 'closeBackupReadScope':
         return true;
       case 'syntheticBackupVerify':
+        if (dirtyAfterVerification) vaultCore.dirty = true;
         if (pendingVerification != null) return pendingVerification!.future;
         return jsonEncode({'name': 'Synthetic backup', 'total': 2});
+      case 'save':
+        final result = await vaultCore.handle(call);
+        if (failStateAfterAutoSave) vaultCore.failEditingStateRead = true;
+        if (changeRevisionAfterAutoSave) vaultCore.historyRevision++;
+        return result;
       case 'syntheticTypedBackupRestore':
         restoreCalls++;
         final args = call.arguments as Map;
@@ -89,6 +99,7 @@ class PreferencesBackend {
           'password': 'synthetic-backup-password',
         });
         expect(vaultCore.authorized, isTrue);
+        expectSync(vaultCore.dirty, isFalse);
         if (restoreUncertain) {
           resetAfterUncertain = true;
           vaultCore.snapshotUnlocked = false;
@@ -212,6 +223,7 @@ Future<void> unlockForBackup(
 Future<void> confirmBackupRestore(WidgetTester tester) async {
   unawaited(native('backupListRequested'));
   await tester.pumpAndSettle();
+  if (find.byKey(const Key('backup-list-dialog')).evaluate().isEmpty) return;
   await tester.tap(find.textContaining('每日自动'));
   await tester.pumpAndSettle();
   await tester.enterText(
@@ -590,6 +602,300 @@ void main() {
       },
     );
 
+  testWidgets(
+    'restore automatically saves submitted changes before confirmation',
+    (tester) async {
+      final backend = PreferencesBackend();
+      await setup(tester, backend);
+      await unlockForBackup(tester, backend);
+      backend.vaultCore
+        ..dirty = true
+        ..authorized = true
+        ..historyRevision = 7;
+      await confirmBackupRestore(tester);
+      expect(backend.vaultCore.saves, 1);
+      expect(backend.vaultCore.dirty, false);
+      expect(backend.restoreCalls, 0);
+      expect(
+        find.byKey(const Key('backup-restore-confirm-dialog')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('高风险安全快照'), findsNothing);
+      await tester.tap(find.text('取消').last);
+      await tester.pumpAndSettle();
+      expect(
+        backend.restoreCalls + backend.reloadCalls + backend.vaultCore.discards,
+        0,
+      );
+      expect(backend.vaultCore.dirty, false);
+    },
+  );
+  testWidgets(
+    'failed prerequisite save retries before opening the backup list',
+    (tester) async {
+      final backend = PreferencesBackend();
+      await setup(tester, backend);
+      await unlockForBackup(tester, backend);
+      backend.vaultCore
+        ..dirty = true
+        ..authorized = true
+        ..failSave = true;
+      await confirmBackupRestore(tester);
+      expect(backend.vaultCore.saves, 1);
+      expect(backend.restoreCalls, 0);
+      expect(backend.backupIdentityReads, 0);
+      backend.vaultCore.failSave = false;
+      await tester.tap(
+        find.byKey(const Key('backup-browse-preparation-retry')),
+      );
+      await tester.pumpAndSettle();
+      expect(backend.vaultCore.saves, 2);
+      expect(backend.vaultCore.dirty, false);
+      expect(backend.backupIdentityReads, 1);
+      expect(find.byKey(const Key('backup-password-dialog')), findsNothing);
+      expect(find.byKey(const Key('backup-list-dialog')), findsOneWidget);
+      expect(backend.restoreCalls, 0);
+    },
+  );
+  testWidgets('lock retires a failed prerequisite save and its retry action', (
+    tester,
+  ) async {
+    final backend = PreferencesBackend();
+    await setup(tester, backend);
+    await unlockForBackup(tester, backend);
+    backend.vaultCore
+      ..dirty = true
+      ..authorized = true
+      ..failSave = true;
+    await confirmBackupRestore(tester);
+    await native('locked');
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const Key('backup-browse-preparation-retry')),
+      findsNothing,
+    );
+    expect(backend.vaultCore.saves, 1);
+    expect(backend.restoreCalls, 0);
+  });
+  testWidgets('successful backup preparation clears the previous save error', (
+    tester,
+  ) async {
+    final backend = PreferencesBackend();
+    await setup(tester, backend);
+    await unlockForBackup(tester, backend);
+    backend.vaultCore
+      ..dirty = true
+      ..authorized = true
+      ..failSave = true;
+    await tester.tap(find.byKey(const Key('open')));
+    await tester.pumpAndSettle();
+    expect(find.text('无法保存密码库，请检查空间与权限后重试'), findsOneWidget);
+    backend.vaultCore.failSave = false;
+    await confirmBackupRestore(tester);
+    await tester.tap(find.text('取消').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('关闭').last);
+    await tester.pumpAndSettle();
+    expect(find.text('无法保存密码库，请检查空间与权限后重试'), findsNothing);
+    expect(backend.vaultCore.dirty, false);
+    expect(backend.restoreCalls, 0);
+  });
+  testWidgets(
+    'restore dispatch follows the saved exact revision without a second save',
+    (tester) async {
+      final backend = PreferencesBackend();
+      await setup(tester, backend);
+      await unlockForBackup(tester, backend);
+      backend.vaultCore
+        ..dirty = true
+        ..authorized = true
+        ..historyRevision = 9;
+      await confirmBackupRestore(tester);
+      await tester.tap(find.byKey(const Key('backup-restore-confirm')));
+      await tester.pumpAndSettle();
+      expect(backend.vaultCore.saves, 1);
+      expect(backend.restoreCalls, 1);
+      expect(backend.reloadCalls, 1);
+    },
+  );
+  for (final code in ['core_13', 'core_15', 'core_10']) {
+    testWidgets(
+      'failed prerequisite save blocks restoration and retains content: $code',
+      (tester) async {
+        final backend = PreferencesBackend();
+        await setup(tester, backend);
+        await unlockForBackup(tester, backend);
+        backend.vaultCore
+          ..dirty = true
+          ..authorized = true
+          ..forcedSaveError = code;
+        await confirmBackupRestore(tester);
+        expect(backend.vaultCore.saves, 1);
+        expect(backend.vaultCore.dirty, true);
+        expect(
+          backend.restoreCalls +
+              backend.reloadCalls +
+              backend.closeSelectionCalls +
+              backend.vaultCore.discards,
+          0,
+        );
+        expect(
+          find.byKey(const Key('backup-restore-confirm-dialog')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('backup-browse-preparation-error')),
+          findsOneWidget,
+        );
+        expect(find.textContaining('当前修改仍保留，请修复保存问题后重试'), findsOneWidget);
+      },
+    );
+  }
+  testWidgets(
+    'pending save requires clean readback before restore confirmation',
+    (tester) async {
+      final backend = PreferencesBackend()..failStateAfterAutoSave = true;
+      await setup(tester, backend);
+      await unlockForBackup(tester, backend);
+      backend.vaultCore
+        ..dirty = true
+        ..authorized = true;
+      await confirmBackupRestore(tester);
+      expect(backend.vaultCore.saves, 1);
+      expect(backend.restoreCalls, 0);
+      expect(
+        find.byKey(const Key('backup-restore-confirm-dialog')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('backup-browse-preparation-error')),
+        findsOneWidget,
+      );
+    },
+  );
+  testWidgets(
+    'revision changed after prerequisite save cannot authorize restoration',
+    (tester) async {
+      final backend = PreferencesBackend()..changeRevisionAfterAutoSave = true;
+      await setup(tester, backend);
+      await unlockForBackup(tester, backend);
+      backend.vaultCore
+        ..dirty = true
+        ..authorized = true;
+      await confirmBackupRestore(tester);
+      expect(backend.vaultCore.saves, 1);
+      expect(backend.restoreCalls, 0);
+      expect(
+        find.byKey(const Key('backup-restore-confirm-dialog')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('backup-browse-preparation-error')),
+        findsOneWidget,
+      );
+    },
+  );
+  for (final changesRevision in [false, true]) {
+    testWidgets(
+      'prerequisite save respects canceled or changed authorization: $changesRevision',
+      (tester) async {
+        final backend = PreferencesBackend()
+          ..cancelRestoreAuthorization = !changesRevision
+          ..changeRevisionDuringAuthorization = changesRevision;
+        await setup(tester, backend);
+        await unlockForBackup(tester, backend);
+        backend.vaultCore
+          ..dirty = true
+          ..authorized = false;
+        await confirmBackupRestore(tester);
+        expect(backend.vaultCore.authorizations, 1);
+        expect(
+          backend.vaultCore.saves + backend.restoreCalls + backend.reloadCalls,
+          0,
+        );
+        expect(backend.vaultCore.dirty, true);
+        expect(
+          find.byKey(const Key('backup-restore-confirm-dialog')),
+          findsNothing,
+        );
+      },
+    );
+  }
+  testWidgets('unfinished recovery never saves or restores automatically', (
+    tester,
+  ) async {
+    final backend = PreferencesBackend();
+    await setup(tester, backend);
+    await unlockForBackup(tester, backend);
+    backend.vaultCore
+      ..dirty = true
+      ..backupNeedsRecovery = true;
+    await confirmBackupRestore(tester);
+    expect(backend.vaultCore.saves + backend.restoreCalls, 0);
+    expect(
+      find.byKey(const Key('backup-restore-confirm-dialog')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const Key('backup-browse-preparation-error')),
+      findsOneWidget,
+    );
+  });
+  testWidgets(
+    'locking during prerequisite save never presents restore confirmation',
+    (tester) async {
+      final backend = PreferencesBackend();
+      await setup(tester, backend);
+      await unlockForBackup(tester, backend);
+      backend.vaultCore
+        ..dirty = true
+        ..authorized = true
+        ..saveCompletion = Completer<Object?>();
+      await confirmBackupRestore(tester);
+      expect(backend.vaultCore.saves, 1);
+      expect(
+        find.byKey(const Key('backup-restore-confirm-dialog')),
+        findsNothing,
+      );
+      await native('locked');
+      await tester.pumpAndSettle();
+      backend.vaultCore.saveCompletion!.complete(null);
+      await tester.pumpAndSettle();
+      expect(
+        backend.restoreCalls +
+            backend.reloadCalls +
+            backend.closeSelectionCalls,
+        0,
+      );
+      expect(
+        find.byKey(const Key('backup-restore-confirm-dialog')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('backup-browse-preparation-error')),
+        findsNothing,
+      );
+      expect(find.byKey(const Key('password')), findsOneWidget);
+    },
+  );
+  testWidgets(
+    'a later dirty state invalidates backup restoration without saving through an old read scope',
+    (tester) async {
+      final backend = PreferencesBackend()..dirtyAfterVerification = true;
+      await setup(tester, backend);
+      await unlockForBackup(tester, backend);
+      await confirmBackupRestore(tester);
+      expect(backend.backupIdentityReads, 1);
+      expect(backend.vaultCore.saves + backend.restoreCalls, 0);
+      expect(backend.vaultCore.dirty, true);
+      expect(
+        find.byKey(const Key('backup-restore-confirm-dialog')),
+        findsNothing,
+      );
+      expect(find.byKey(const Key('backup-list-dialog')), findsNothing);
+      expect(find.text('当前密码库状态已改变，请重新浏览备份。'), findsOneWidget);
+    },
+  );
   testWidgets('locking the vault retires a pending restore confirmation', (
     tester,
   ) async {

@@ -1,0 +1,80 @@
+Legacy environment variables detected:
+  FVM_HOME → Consider using FVM_CACHE_PATH
+
+00:00 +0: loading /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart
+00:00 +0: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: recent file location defaults on and preserves explicit opt-out
+00:00 +1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/backup_restore_test.dart: typed restore carries frozen revision and retention even when automatic backup disabled
+00:00 +2: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/backup_restore_test.dart: typed restore carries frozen revision and retention even when automatic backup disabled
+00:00 +3: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: navigation restoration is an explicit saved preference
+00:00 +4: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: navigation restoration is an explicit saved preference
+00:00 +5: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: navigation restoration is an explicit saved preference
+00:00 +6: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: navigation restoration is an explicit saved preference
+00:00 +7: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: navigation restoration is an explicit saved preference
+00:00 +8: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: navigation restoration is an explicit saved preference
+00:00 +9: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: navigation restoration is an explicit saved preference
+00:00 +10: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: navigation restoration is an explicit saved preference
+00:00 +11: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: navigation restoration is an explicit saved preference
+00:00 +12: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: navigation restoration is an explicit saved preference
+00:00 +13: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: navigation restoration is an explicit saved preference
+00:00 +14: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: navigation restoration is an explicit saved preference
+00:01 +15: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: branded unlock stays usable at minimum size with long selected names
+00:01 +16: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: preferences save appearance and bounded security choices without secret data
+00:02 +17: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: canceling settings leaves appearance and native preferences unchanged
+00:02 +18: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: settings failure keeps choices and permits retry
+00:02 +19: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: saved appearance is loaded by a new application state
+00:02 +20: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: lock dismisses settings and a late save cannot close a later dialog
+00:03 +21: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: native settings and help commands open useful views
+00:03 +22: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: backup list shows daily and high-risk snapshots
+00:03 +23: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: backup verification returns only name and entry count
+00:03 +24: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: uncertain restore clears old projections and permits a fresh open
+00:04 +25: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: committed backup restore reload failure closes the new native source selection
+00:04 +26: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: a verification completed after locked cannot reopen backup details
+00:05 +27: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: a verification completed after sessionRevoked cannot reopen backup details
+00:05 +28: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: restore automatically saves submitted changes before confirmation
+00:05 +29: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: failed prerequisite save retries in place without re-verifying the backup
+══╡ EXCEPTION CAUGHT BY FLUTTER TEST FRAMEWORK ╞════════════════════════════════════════════════════
+The following TestFailure was thrown running a test:
+Expected: exactly one matching candidate
+  Actual: _KeyWidgetFinder:<Found 0 widgets with key [<'backup-restore-confirm-dialog'>]: []>
+   Which: means none were found but one was expected
+
+When the exception was thrown, this was the stack:
+#4      main.<anonymous closure> (file:///Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart:650:7)
+<asynchronous suspension>
+#5      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)
+<asynchronous suspension>
+#6      TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1953:5)
+<asynchronous suspension>
+<asynchronous suspension>
+(elided one frame from package:stack_trace)
+
+This was caught by the test expectation on the following line:
+  file:///Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart line 650
+The test description was:
+  failed prerequisite save retries in place without re-verifying the backup
+════════════════════════════════════════════════════════════════════════════════════════════════════
+00:06 +29 -1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: failed prerequisite save retries in place without re-verifying the backup [E]
+  Test failed. See exception logs above.
+  The test description was: failed prerequisite save retries in place without re-verifying the backup
+
+00:06 +29 -1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: lock retires a failed prerequisite save and its retry action
+00:06 +30 -1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: restore dispatch follows the saved exact revision without a second save
+00:06 +31 -1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: failed prerequisite save blocks restoration and retains content: core_13
+00:06 +32 -1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: failed prerequisite save blocks restoration and retains content: core_15
+00:06 +33 -1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: failed prerequisite save blocks restoration and retains content: core_10
+00:07 +34 -1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: pending save requires clean readback before restore confirmation
+00:07 +35 -1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: revision changed after prerequisite save cannot authorize restoration
+00:07 +36 -1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: prerequisite save respects canceled or changed authorization: false
+00:07 +37 -1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: prerequisite save respects canceled or changed authorization: true
+00:07 +38 -1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: unfinished recovery never saves or restores automatically
+00:07 +39 -1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: locking during prerequisite save never presents restore confirmation
+00:07 +40 -1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: locking the vault retires a pending restore confirmation
+00:08 +41 -1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: restoring a backup confirms and reopens the restored vault
+00:08 +42 -1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: restore conflict keeps the current vault and explains recovery
+00:08 +43 -1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: backup restore authorization cancellation does not dispatch typed restore
+00:09 +44 -1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: authorization cannot replace the revision observed before restore confirmation
+00:09 +45 -1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: lock during restore authorization prevents typed dispatch and reload
+00:09 +46 -1: Some tests failed.
+
+Failing tests:
+  /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/preferences_test.dart: failed prerequisite save retries in place without re-verifying the backup

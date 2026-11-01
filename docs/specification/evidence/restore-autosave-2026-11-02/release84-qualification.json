@@ -1,0 +1,12 @@
+{
+  "release": 84,
+  "abi": 26,
+  "frb": 2,
+  "strict_signatures": "passed",
+  "flutter_identical": true,
+  "flutter_sha256": "cd2ca5416792a5ee38b58531b050baf6c15d492c4342a677d709d04d02bf887b",
+  "probe_excluded": true,
+  "helper_bundle_id": "dev.keeplune.restoreautosave83.acceptance",
+  "full_restore_accepted": false,
+  "gui_scope": "incomplete candidate, discovered issue preserved; not acceptance"
+}

@@ -1,0 +1,12 @@
+{
+  "release": 85,
+  "abi": 26,
+  "frb": 2,
+  "strict_signatures": "passed",
+  "flutter_identical": true,
+  "flutter_sha256": "91855801e17b6e6aebe2f1b161b1ab7ee628c6b7ae4a44a956c5b425600f7601",
+  "probe_excluded": true,
+  "helper_bundle_id": "dev.keeplune.restoreautosave83.acceptance",
+  "full_restore_accepted": true,
+  "gui_scope": "real prerequisite failure, in-place retry, fresh backup read, real restoration and unlock; stale banner later corrected in86"
+}

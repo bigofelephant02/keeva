@@ -1628,6 +1628,99 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         identical(session, token);
     setState(() => editing = true);
     try {
+      final unlocked = BridgeUnlockState.parse(session);
+      if (unlocked != null) {
+        while (isCurrent()) {
+          var retryPreparation = false;
+          setState(() {
+            busy = true;
+            error = null;
+          });
+          try {
+            requireConfirmedMutationState();
+            var state = await state_bridge.readSessionWriteState(
+              unlocked,
+              isCurrent: isCurrent,
+            );
+            if (!isCurrent()) return;
+            if (state.needsRecovery)
+              throw PlatformException(
+                code: 'core_14',
+                message: '请重新打开密码库以完成上次保存，再恢复备份。',
+              );
+            final revision = state.revision;
+            if (state.dirty) {
+              if (!state.canSave) {
+                final granted = await authorizeSelectedEditing({
+                  ...session!,
+                  'selection': selection,
+                });
+                if (!isCurrent() || !granted) return;
+                state = await state_bridge.readSessionWriteState(
+                  unlocked,
+                  isCurrent: isCurrent,
+                );
+                if (!isCurrent()) return;
+                if (!state.canSave ||
+                    state.needsRecovery ||
+                    state.revision != revision)
+                  throw PlatformException(
+                    code: 'core_10',
+                    message: '密码库状态已改变，请重新确认恢复。',
+                  );
+              }
+              await saveBoundSession(
+                session!,
+                expectedRevision: revision.toInt(),
+              );
+              if (!isCurrent()) return;
+              setState(() => dirty = false);
+              state = await state_bridge.readSessionWriteState(
+                unlocked,
+                isCurrent: isCurrent,
+              );
+              if (!isCurrent()) return;
+              if (state.dirty ||
+                  state.needsRecovery ||
+                  state.revision != revision)
+                throw PlatformException(
+                  code: 'core_10',
+                  message: '密码库状态已改变，请重新确认恢复。',
+                );
+            }
+          } on PlatformException catch (e) {
+            if (!isCurrent()) return;
+            final retry = await showBackupDialog<bool>(
+              context: context,
+              builder: (dialog) => AlertDialog(
+                key: const Key('backup-browse-preparation-error'),
+                title: const Text('暂时无法打开备份列表'),
+                content: Text(
+                  '${e.message ?? '无法保存当前修改，请稍后重试。'}\n当前修改仍保留，请修复保存问题后重试。',
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialog, false),
+                    child: const Text('取消'),
+                  ),
+                  FilledButton(
+                    key: const Key('backup-browse-preparation-retry'),
+                    onPressed: () => Navigator.pop(dialog, true),
+                    child: const Text('重试'),
+                  ),
+                ],
+              ),
+            );
+            if (retry != true || !isCurrent()) return;
+            retryPreparation = true;
+          } finally {
+            if (isCurrent()) setState(() => busy = false);
+          }
+          if (!isCurrent()) return;
+          if (!retryPreparation) break;
+        }
+      }
+      if (!isCurrent()) return;
       final identity = await coreChannel.invokeMapMethod<String, dynamic>(
         'backupReadScopeIdentity',
         {
@@ -1821,15 +1914,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     BridgeBackupVerification verification,
     String password,
   ) async {
-    if (mutationBlocked) {
-      setState(() => error = '无法确认上次修改结果，请关闭后重新打开密码库核对');
-      return;
-    }
-    if (dirty || workspaceOpen) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('请先保存或放弃当前修改，再恢复备份')));
-      return;
-    }
+    if (busy || leaving || workspaceOpen) return;
     final request = operation, selection = sourceSelection, session = token;
     final unlocked = BridgeUnlockState.parse(session);
     if (unlocked == null) return;
@@ -1840,19 +1925,21 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         identical(session, token);
     BigInt observedRevision;
     try {
+      requireConfirmedMutationState();
       final state = await state_bridge.readSessionWriteState(
         unlocked,
         isCurrent: isCurrent,
       );
       if (!isCurrent()) return;
-      if (state.dirty || state.needsRecovery) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('请先保存或放弃当前修改，再恢复备份')));
-        return;
-      }
+      if (state.dirty || state.needsRecovery)
+        throw PlatformException(
+          code: 'core_10',
+          message: '当前密码库状态已改变，请重新浏览备份。',
+        );
       observedRevision = state.revision;
     } on PlatformException catch (e) {
       if (isCurrent()) setState(() => failure(e));
+      dismissBackupDialogs();
       return;
     }
     final confirmed = await showBackupDialog<bool>(
@@ -1860,9 +1947,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       builder: (dialog) => AlertDialog(
         key: const Key('backup-restore-confirm-dialog'),
         title: const Text('恢复此备份？'),
-        content: const Text(
-          '当前版本会先创建一份高风险安全快照，然后用此备份替换当前密码库文件。完成后应用会锁定，需要重新打开密码库。',
-        ),
+        content: const Text('当前版本会先备份，再替换为所选备份。完成后请使用该备份的主密码解锁。'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialog, false),
