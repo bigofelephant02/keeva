@@ -1,0 +1,8 @@
+{
+  "apps/desktop/macos/Runner/CoreBridge.swift": "f6a06fe48c3acd7250f4849706652e3385dd6c4ac69d32ef88b5b00a03c678cd",
+  "apps/desktop/macos/Runner.xcodeproj/project.pbxproj": "a85049a6612edebcf997efa2efe307ecf7d01485ab89e11f691c0f259e8dd60f",
+  "apps/desktop/pubspec.yaml": "7955d60a77818428f27e8c07efad59e457add355b391ff2563c68946e1ce7008",
+  "native/apple/NativeDestinationPanel.swift": "d0196302c17c6f04f46facd7d3a5eb714ccab31c47229589e64e25963f888b78",
+  "foundation/interop/keepass/TypedRecoveryCopy.cs": "3fdfbd46350789bd26950f679ca194fa74029ba286a47a5ea9d0d7d427d4a66a",
+  "scripts/verify_single_destination_gui.py": "1fee80f371aab73a6a7b3ffac3af6b7638fc77b4c0abe03a03c17edd76541320"
+}

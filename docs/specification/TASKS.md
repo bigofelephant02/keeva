@@ -371,10 +371,12 @@
 
 - [x] **A-05ba** 恢复副本认证typed迁移：删除Swift认证业务入口，保留窄目录能力口；关联与脱离原件、错误密码、取消选址、另存及冷开验收通过，4独立完整比较。剩余目标流程未迁，A-05开放；见typed-recovery-copy-auth-contract.md。
 
-- [ ] **A-05bb** 恢复副本目标执行/检查/完成typed迁移：已实现ABI19 request-bound输出和共享事务、删除旧Swift业务及产品C包装；Foundation66/local174/copy175、Flutter983/定向271/analyze、签名Release66及旧C兼容24独立配置通过；完整新候选GUI/独立比较待补。属于既有私有恢复副本4入口，非新增顶层需求；正式65不自动覆盖。见typed-recovery-copy-execution-contract.md。
+- [ ] **A-05bb** 恢复副本目标执行/检查/完成typed迁移：已实现ABI19 request-bound输出和共享事务、删除旧Swift业务及产品C包装；Foundation66/local174/copy175、Flutter983/定向271/analyze、签名Release66及旧C兼容24独立配置通过；Release67关联原件单窗口/完成/冷编辑及4独立比较已补；脱离原件和完整目标故障仍待补。属于既有私有恢复副本4入口，非新增顶层需求；正式65不自动覆盖。见typed-recovery-copy-execution-contract.md。
 
 用户优先纠正（2026-11-01）：先落实interaction-simplification.md的单次选址与自动核对，再验收A-05bb。双面板旧设计不予验收；本范围归原A-05/B-06，不增加顶层总数。
 
 - [x] **A-05bc** 单次SavePanel真实Sandbox有限probe：同卷RENAME_EXCL原子创建/0600/不覆盖/旁邻权限隔离通过；目录open EPERM，完整持久事务/冷书签/普通保存尚未实现，不关闭A-05bb或整体UX。见interaction-simplification.md。
 
 - [x] **A-05bd** 单文件同步能力有限排除：实际Sandbox整卷fullsync与O_EVTONLY父目录open均EPERM，不允许降级持久化或冒充产品资格；采用同一系统面板内文件名+目录一次确认，继续复用原事务。见interaction-simplification.md。
+
+- [x] **B-06ax** 统一单次目标选择与已有授权自动恢复：5个输出入口删除第二面板；关联恢复副本及手动备份单窗口/取消/冷开、两次冷编辑不再选目录、4独立完整比较通过。共享completion tuple及cold授权恢复实机缺陷已修。新建/普通另存/附件完整新UI、detached与目标故障尚缺，不关闭B-06/A-05bb；见interaction-simplification.md及evidence/single-destination-2026-11-01/。

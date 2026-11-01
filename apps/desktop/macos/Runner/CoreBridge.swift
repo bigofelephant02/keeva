@@ -570,18 +570,51 @@ class CoreBridge {
                 result(FlutterError(code: "stale", message: "操作已失效，请重新解锁密码库", details: nil)); return
             }
         }
-        let panel = NSOpenPanel()
-        panel.title = "允许保存密码库"
-        panel.message = "选择密码库所在文件夹，以便安全保存文件并保留备份。"
-        panel.canChooseDirectories = true; panel.canChooseFiles = false; panel.allowsMultipleSelection = false
-        panel.directoryURL = url.deletingLastPathComponent()
-        guard panel.runModal() == .OK, let selected = panel.url else { result(nil); return }
-        do {
-            guard started == generation, selected.standardizedFileURL == url.deletingLastPathComponent().standardizedFileURL else {
-                throw FileAccessFailure.invalidGrant
+        // Reuse only a persisted explicit directory grant, never derive parent
+        // authority from the selected file's read bookmark. Each attempt gets a
+        // fresh capability so cancellation cannot revoke the current writer.
+        func restoredGrant() -> (DirectoryWriteBookmark, WriteDirectoryCapability)? {
+            var opened: WriteDirectoryCapability?
+            do {
+                guard let saved = try workspace.location(sourceID: sourceID),
+                      let stored = saved.location.writeDirectoryBookmark else { return nil }
+                let bookmark = try DirectoryWriteBookmark.restore(stored)
+                let selected = try bookmark.currentReadSelection(filename: url.lastPathComponent)
+                guard selected.url.standardizedFileURL == url.standardizedFileURL,
+                      started == generation else { return nil }
+                let capability = try writes.openBookmark(bookmark)
+                opened = capability
+                guard started == generation, writes.isCurrent(capability) else { throw FileAccessFailure.revoked }
+                return (bookmark, capability)
+            } catch {
+                if let opened { writes.revoke(opened) }
+                return nil
             }
-            let bookmark = try DirectoryWriteBookmark.forSelectedDirectory(selected)
-            let capability = try writes.openBookmark(bookmark)
+        }
+        do {
+            let bookmark: DirectoryWriteBookmark
+            let capability: WriteDirectoryCapability
+            if let restored = restoredGrant() {
+                (bookmark, capability) = restored
+            } else {
+                guard started == generation else { throw FileAccessFailure.revoked }
+                let panel = NSOpenPanel()
+                panel.title = "允许保存密码库"
+                panel.message = "选择密码库所在文件夹，以便安全保存文件并保留备份。"
+                panel.canChooseDirectories = true; panel.canChooseFiles = false; panel.allowsMultipleSelection = false
+                panel.directoryURL = url.deletingLastPathComponent()
+                guard panel.runModal() == .OK, let selected = panel.url else { result(nil); return }
+                guard started == generation, selected.standardizedFileURL == url.deletingLastPathComponent().standardizedFileURL else {
+                    throw FileAccessFailure.invalidGrant
+                }
+                bookmark = try DirectoryWriteBookmark.forSelectedDirectory(selected)
+                capability = try writes.openBookmark(bookmark)
+            }
+            guard started == generation else { writes.revoke(capability); throw FileAccessFailure.revoked }
+            guard pending < 4 else {
+                writes.revoke(capability)
+                result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil)); return
+            }
             work(result, publish: { payload in
                 guard let choice = payload as? EditingAuthorizationSelection,
                       self.editingAuthorizationSelection == nil, self.local === previous,
@@ -690,20 +723,12 @@ class CoreBridge {
             result(FlutterError(code: "stale", message: "当前窗口已改变，请重试", details: nil)); return
         }
         let started = generation
-        let panel = NSSavePanel(); panel.title = "新建密码库"; panel.message = "创建新的密码库文件。现有文件不会被覆盖。"
-        panel.canCreateDirectories = true
-        panel.nameFieldStringValue = String(title.prefix(80)).replacingOccurrences(of: "/", with: "-") + ".kdbx"
-        guard panel.runModal() == .OK, let url = panel.url else { result(nil); return }
-        guard started == generation else { result(failure(FileAccessFailure.revoked)); return }
-        let directory = NSOpenPanel(); directory.title = "允许保存密码库"
-        directory.message = "选择新密码库所在文件夹，以便安全创建文件和保存备份。"
-        directory.canChooseFiles = false; directory.canChooseDirectories = true; directory.allowsMultipleSelection = false
-        directory.directoryURL = url.deletingLastPathComponent()
-        guard directory.runModal() == .OK, let selected = directory.url else { result(nil); return }
         do {
-            guard started == generation, selected.standardizedFileURL == url.deletingLastPathComponent().standardizedFileURL else { throw FileAccessFailure.invalidGrant }
-            let writes = NativeWriteDirectoryAccess(), bookmark = try DirectoryWriteBookmark.forSelectedDirectory(selected)
-            let grant = try writes.openBookmark(bookmark)
+            guard let selected = try NativeDestinationPanel.choose(
+                suggestedFilename: String(title.prefix(80)).replacingOccurrences(of: "/", with: "-") + ".kdbx",
+                title: "新建密码库", message: "选择保存位置并填写文件名。现有文件不会被覆盖。",
+                isCurrent: { self.generation == started }) else { result(nil); return }
+            let url = selected.url, writes = selected.access, bookmark = selected.bookmark, grant = selected.capability
             let location = NewLocation(url: url, access: writes, capability: grant, bookmark: bookmark)
             creationLocation?.access.shutdown(); creationLocation = location
             let request = try NativeNewVaultRequest(host: host)
@@ -755,20 +780,12 @@ class CoreBridge {
     private func chooseSaveAsLocation(backup: Bool = false) throws -> NewLocation? {
         guard let filename = vaultURL?.lastPathComponent ?? detachedRecoveryName else { throw FileAccessFailure.invalidGrant }
         let started = generation
-        let panel = NSSavePanel(); panel.title = backup ? "手动备份密码库" : "密码库另存为"; panel.canCreateDirectories = true
-        panel.message = "保存当前内容到新文件。原文件保持不变，现有文件不会被覆盖。"
-        panel.nameFieldStringValue = (filename as NSString).deletingPathExtension + (backup ? " 备份.kdbx" : " 副本.kdbx")
-        guard panel.runModal() == .OK, let url = panel.url else { return nil }
-        guard started == generation else { throw FileAccessFailure.revoked }
-        let directory = NSOpenPanel(); directory.title = "允许保存密码库"
-        directory.message = "选择新密码库所在文件夹，以便安全保存文件和备份。"
-        directory.canChooseFiles = false; directory.canChooseDirectories = true; directory.allowsMultipleSelection = false
-        directory.directoryURL = url.deletingLastPathComponent()
-        guard directory.runModal() == .OK, let selected = directory.url else { return nil }
-        guard started == generation, selected.standardizedFileURL == url.deletingLastPathComponent().standardizedFileURL else { throw FileAccessFailure.invalidGrant }
-        let writes = NativeWriteDirectoryAccess(), bookmark = try DirectoryWriteBookmark.forSelectedDirectory(selected)
-        let grant = try writes.openBookmark(bookmark)
-        return NewLocation(url: url, access: writes, capability: grant, bookmark: bookmark)
+        let suggested = (filename as NSString).deletingPathExtension + (backup ? " 备份.kdbx" : " 副本.kdbx")
+        guard let selected = try NativeDestinationPanel.choose(suggestedFilename: suggested,
+            title: backup ? "手动备份密码库" : "密码库另存为",
+            message: "选择保存位置并填写文件名。原文件保持不变，现有文件不会被覆盖。",
+            isCurrent: { self.generation == started }) else { return nil }
+        return NewLocation(url: selected.url, access: selected.access, capability: selected.capability, bookmark: selected.bookmark)
     }
     private func prepareRecoveryCopyScope(_ args: [String: Any], _ result: @escaping FlutterResult) {
         guard Set(args.keys) == Set(["selection", "ticket", "attempt"]),
@@ -1006,7 +1023,7 @@ class CoreBridge {
             guard let prepared = payload as? CopyCompletionPlatform, (recovery ? self.recoveryCopySelection : self.sessionCopySelection) === choice else { throw FileAccessFailure.revoked }
             choice.completionScope?.close(); choice.completionScope = prepared.scope
             choice.readBookmark = prepared.bookmark
-            var transport = self.outputScopeTransport(choice)
+            var transport = recovery ? self.recoveryOutputTransport(choice) : self.outputScopeTransport(choice)
             transport["registration"] = prepared.scope.registration
             return transport
         }) {
@@ -1059,27 +1076,20 @@ class CoreBridge {
               attachmentSessionIsCurrent(handle, epoch), attachmentExportScope == nil else {
             result(FlutterError(code: "stale", message: "操作已失效，请重新打开附件列表", details: nil)); return
         }
-        let started = generation, panel = NSSavePanel()
-        panel.title = "导出附件"; panel.message = "导出的附件不再受密码库加密保护。保存为新文件，现有文件不会被覆盖。"; panel.canCreateDirectories = true
-        panel.nameFieldStringValue = String(suggestedName.prefix(255)).replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "\\", with: "_")
-        guard panel.runModal() == .OK, let url = panel.url else { result(nil); return }
-        guard started == generation else { result(failure(FileAccessFailure.revoked)); return }
-        let directory = NSOpenPanel(); directory.title = "允许导出附件"
-        directory.message = "选择导出文件所在文件夹，允许Keeplune保存附件。"
-        directory.canChooseFiles = false; directory.canChooseDirectories = true; directory.allowsMultipleSelection = false
-        directory.directoryURL = url.deletingLastPathComponent()
-        guard directory.runModal() == .OK, let selected = directory.url else { result(nil); return }
-        let writes = NativeWriteDirectoryAccess()
+        let started = generation
         do {
-            guard started == generation, attachmentSessionIsCurrent(handle, epoch),
-                  selected.standardizedFileURL == url.deletingLastPathComponent().standardizedFileURL else { throw FileAccessFailure.invalidGrant }
-            let bookmark = try DirectoryWriteBookmark.forSelectedDirectory(selected)
-            let grant = try writes.openBookmark(bookmark)
-            let scope = try NativeOutputScopeRegistration(host: host, token: KlSessionToken(handle: handle, epoch: epoch),
-                name: url.lastPathComponent, access: writes, capability: grant)
-            attachmentExportScope = scope
-            result(["host": host, "handle": handle, "epoch": epoch, "registration": scope.registration])
-        } catch { writes.shutdown(); result(failure(error)) }
+            guard let selected = try NativeDestinationPanel.choose(
+                suggestedFilename: String(suggestedName.prefix(255)).replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "\\", with: "_"),
+                title: "导出附件", message: "选择保存位置并填写文件名。导出的附件不再受密码库加密保护。现有文件不会被覆盖。",
+                isCurrent: { self.generation == started && self.attachmentSessionIsCurrent(handle, epoch) }) else { result(nil); return }
+            let url = selected.url, writes = selected.access, grant = selected.capability
+            do {
+                let scope = try NativeOutputScopeRegistration(host: host, token: KlSessionToken(handle: handle, epoch: epoch),
+                    name: url.lastPathComponent, access: writes, capability: grant)
+                attachmentExportScope = scope
+                result(["host": host, "handle": handle, "epoch": epoch, "registration": scope.registration])
+            } catch { writes.shutdown(); throw error }
+        } catch { result(failure(error)) }
     }
 
     private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {

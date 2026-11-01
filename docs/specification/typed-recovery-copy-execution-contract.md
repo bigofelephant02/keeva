@@ -19,3 +19,5 @@
 ## 验证边界
 
 最终Foundation66（228.885s，local174/copy175/acceptance176）、严格Clippy、Flutter983/定向271/analyze及签名Release66构建通过；旧C兼容24配置完整独立比较通过，见evidence/typed-recovery-copy-execution-2026-11-01/。本轮实际Release/App Sandbox、关联及脱离原件的完整GUI和独立重开尚未验收，不能仅凭单元测试或删除Swift函数关闭整个迁移。A-05和其余V1顶层关卡保持开放；上一轮Release65的18项实机/4完整比较只证明认证切片，不能复用为本轮执行验收。
+
+2026-11-01 Release67补充：关联原件恢复副本的单窗口创建、精确归档/切换及冷编辑已实机通过，并经4完整独立比较。修复共享completion返回错误DTO导致缺source/request；取消第二选址面板并自动恢复已有目录授权。脱离原件与目标失败完整矩阵尚缺，A-05bb保持未完成。见evidence/single-destination-2026-11-01/。

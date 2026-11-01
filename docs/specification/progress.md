@@ -1,3 +1,11 @@
+## 2026-11-01：B-06ax 一次目标确认与自动恢复已有授权
+
+- 新建/普通另存/恢复副本/手动备份/附件导出统一NativeDestinationPanel：一个系统目录面板内填写文件名并选位置，保存一次即取得明确目录授权；删除各自第二授权窗口。仅系统文件面板控件与路径边界防护，内容表单仍Flutter、保存业务仍Rust。ABI19不变。
+- 实机先暴露共享恢复完成回执缺source/request，已按recovery purpose返回完整tuple，重验副本创建、原cipher不变、精确加密draft归档与直接切换通过。随后冷编辑暴露已有授权仍重复选址；改为自动恢复已明确授权的同目录bookmark并精确验证文件，生成独立新cap，取消不撤旧writer；缺失/失效才请求位置。
+- 严格Swift6平台helper typecheck、最终签名Release67构建通过。真实67恢复副本一次确认/解锁、手动备份取消/一次确认保存、冷启动及两次真实改名保存均通过，冷编辑未再出现选择窗口。独立4产物完整Canonical/重存/KeePassXC附件、历史和参数保真通过；备份严格对照改名前原source见证，无时间归一化。初始actor编译、实际回执/冷授权缺陷及验证脚本dict切片错误均如实记录，未把首轮失败算通过。
+- Rust与Dart源码hash逐项匹配66已资格版本，未改业务事务/FRB或重复全量Cargo/Flutter；本轮实际验证Swift平台接线。证据见evidence/single-destination-2026-11-01/，签名helper与source的可执行text/Flutter framework一致。
+- 仅恢复副本关联原件与手动备份实际闭环通过。新建/普通另存/附件的单窗口完整实机、脱离原件恢复副本及目标故障矩阵仍待补；A-05bb/B-06不关闭。后续继续把可安全确定的结果核对/恢复收回内部，必要冲突才询问。helper/source67已正常退出、注销移Trash，合成库/容器/证据保留；正式65未更新。顶层仍30/37完成、7项未完成，Swift旧业务源码2组7入口。
+
 ## 2026-11-01：A-05bd 单文件同步路径已实际排除
 
 - 真正Sandbox下对已授权目标FD的整卷fullsync返回EPERM；父目录O_EVTONLY open也返回EPERM。两变体仍仅一个SavePanel，创建/EEXIST不覆盖/旁文件拒绝等保持通过；不能把创建成功当完整持久化，未接产品。两helper均正常退出、注销并移Trash，数据保留。证据见evidence/single-selection-volume-2026-11-01/与single-selection-metadata-2026-11-01/。

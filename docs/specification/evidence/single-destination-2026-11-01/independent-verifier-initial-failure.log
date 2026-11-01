@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/Users/taicheng/dev/source/taicheng/keeplune/scripts/verify_single_destination_gui.py", line 82, in <module>
+    result = verify()
+             ^^^^^^^^
+  File "/Users/taicheng/dev/source/taicheng/keeplune/scripts/verify_single_destination_gui.py", line 57, in verify
+    if header[2:4] != header_before[2:4] or {k:v for k,v in kdf.items() if k != b'S'} != {k:v for k,v in kdf_before.items() if k != b'S'}:
+       ~~~~~~^^^^^
+KeyError: slice(2, 4, None)
