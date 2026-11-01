@@ -1,3 +1,8 @@
+## 2026-11-01：安装已验收Release60
+
+- 来源b041e3c逐项source hash、主二进制/App.framework、主ABI15和严格签名匹配；正式58确认未运行，Release60覆盖 `~/Applications/Keeplune.app` 并注册。最新归档已打包，按既有策略只保留当前与上一份。
+- 隔离59/60与旧正式58、源构建包均正常退出、注销移入废纸篓；库/密钥/容器未删，正式应用未启动访问真实库。typed编辑授权和设置同候选重授权保存随本版交付。固定30/37完成、7项未完成，完整V1关卡仍开放。
+
 ## 2026-11-01：A-05at编辑授权/重新授权迁Rust
 
 - 删除Swift旧authorizeEditing路由及生产reconcile/reauthorized多步业务，九处Flutter调用转typed authorize/confirm/abandon；Native仅目录面板/书签/能力/观察者接纳。主ABI15不变，scope持有未确认授权，Core冻结所见revision/source/旧cookie与自己的reconcile转换回执；复用writer共享owner，取消只撤销本次authority，保留候选。
