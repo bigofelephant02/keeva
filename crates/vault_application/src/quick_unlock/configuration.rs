@@ -132,6 +132,17 @@ impl EnrollmentConfigurationRecord {
 /// Exact per-source CAS. Prepare/check/sync outside publication; the publication
 /// closure performs only a synchronous sealed namespace mutation.
 pub trait EnrollmentConfigurationStore: Send + Sync {
+    /// Acquire a scoped filesystem lock, verify the complete expected durable
+    /// row, then call publication once while holding that same lock. Do not hold
+    /// any Core lock during disk preparation, and never hold this FS lock across
+    /// platform authentication or KDF. A load-only adapter must fail closed.
+    fn with_exact_current(
+        &self,
+        _expected: EnrollmentConfigurationRecord,
+        _publication: &QuickUnlockConfigurationPublication<'_>,
+    ) -> Result<SessionToken, CoreError> {
+        Err(CoreError::UnsupportedFormat)
+    }
     fn load(&self) -> Result<Vec<EnrollmentConfigurationRecord>, CoreError>;
     fn persist(
         &self,
@@ -145,6 +156,7 @@ pub struct EnrollmentConfigurationOwner {
     rows: Mutex<BTreeMap<[u8; 32], EnrollmentConfigurationRecord>>,
     credential_busy: Mutex<std::collections::BTreeSet<[u8; 32]>>,
     durable: Mutex<BTreeMap<[u8; 32], EnrollmentConfigurationRecord>>,
+    rejected: Mutex<BTreeMap<[u8; 32], [u8; 32]>>,
 }
 impl EnrollmentConfigurationOwner {
     pub fn load(store: Arc<dyn EnrollmentConfigurationStore>) -> Result<Arc<Self>, CoreError> {
@@ -164,6 +176,7 @@ impl EnrollmentConfigurationOwner {
             durable: Mutex::new(rows.clone()),
             rows: Mutex::new(rows),
             credential_busy: Mutex::default(),
+            rejected: Mutex::default(),
         }))
     }
     /// Only durable exact Enabled metadata counts as configured. A namespace
@@ -171,9 +184,11 @@ impl EnrollmentConfigurationOwner {
     pub fn is_enabled(&self, source: EnrollmentSourceIdentity) -> Result<bool, CoreError> {
         let rows = self.rows.lock().map_err(|_| CoreError::Internal)?;
         let durable = self.durable.lock().map_err(|_| CoreError::Internal)?;
+        let rejected = self.rejected.lock().map_err(|_| CoreError::Internal)?;
         Ok(rows.get(&source.bytes()).is_some_and(|row| {
             row.phase == EnrollmentConfigurationPhase::Enabled
                 && durable.get(&source.bytes()) == Some(row)
+                && rejected.get(&source.bytes()) != Some(&row.record)
         }))
     }
     /// Metadata witness, possibly awaiting durable replay; use is_enabled for status.
@@ -245,11 +260,12 @@ pub(crate) fn publish_auth<T>(
     state: &mut HostState,
     source: u64,
     witness: &Option<AuthenticationConfigurationWitness>,
+    required: Option<EnrollmentConfigurationRecord>,
     operation: impl FnOnce(&mut HostState) -> Result<T, CoreError>,
 ) -> Result<T, CoreError> {
     let current = state.configuration_bindings.get(&source).cloned();
     match (witness, current) {
-        (None, None) => operation(state),
+        (None, None) if required.is_none() => operation(state),
         (Some(old), Some(bound))
             if old.binding.source == bound.source
                 && Arc::ptr_eq(&old.binding.owner, &bound.owner) =>
@@ -259,6 +275,25 @@ pub(crate) fn publish_auth<T>(
             if row.map_or(1, |r| r.version) != old.version
                 || row.is_some_and(|r| r.phase == EnrollmentConfigurationPhase::RevocationPending)
                     != old.was_pending
+            {
+                return Err(CoreError::StaleEpoch);
+            }
+            if let Some(required) = required
+                && (row.copied() != Some(required)
+                    || bound
+                        .owner
+                        .durable
+                        .lock()
+                        .map_err(|_| CoreError::Internal)?
+                        .get(&bound.source.bytes())
+                        != Some(&required)
+                    || bound
+                        .owner
+                        .rejected
+                        .lock()
+                        .map_err(|_| CoreError::Internal)?
+                        .get(&bound.source.bytes())
+                        == Some(&required.record))
             {
                 return Err(CoreError::StaleEpoch);
             }
@@ -363,6 +398,10 @@ pub(crate) fn begin_credentials(
     }))
 }
 enum Gate<'a> {
+    FailedQuick {
+        host: &'a CoreHost,
+        context: &'a QuickConfigurationContext,
+    },
     Enable {
         host: &'a CoreHost,
         entry: Arc<Entry>,
@@ -395,7 +434,9 @@ impl EnrollmentConfigurationPublication<'_> {
         operation: impl FnOnce() -> Result<T, CoreError>,
     ) -> Result<T, CoreError> {
         let host = match &self.gate {
-            Gate::Enable { host, .. } | Gate::Disable { host, .. } => Some(*host),
+            Gate::Enable { host, .. }
+            | Gate::Disable { host, .. }
+            | Gate::FailedQuick { host, .. } => Some(*host),
             #[cfg(feature = "local-write")]
             Gate::Revoke { host, .. } => Some(*host),
             #[cfg(feature = "local-write")]
@@ -403,6 +444,9 @@ impl EnrollmentConfigurationPublication<'_> {
         };
         let state = host.map(|h| h.state()).transpose()?;
         match &self.gate {
+            Gate::FailedQuick { context, .. } => {
+                context.check_source(state.as_ref().ok_or(CoreError::Internal)?)?;
+            }
             Gate::Enable { entry, .. } => {
                 if !state.as_ref().is_some_and(|s| valid(s, entry))
                     || entry.revoked.load(Ordering::SeqCst)
@@ -476,6 +520,17 @@ impl EnrollmentConfigurationPublication<'_> {
             return Err(CoreError::Conflict);
         }
         let mut rows = self.owner.rows.lock().map_err(|_| CoreError::Internal)?;
+        if matches!(self.gate, Gate::Enable { .. })
+            && self
+                .owner
+                .rejected
+                .lock()
+                .map_err(|_| CoreError::Internal)?
+                .get(&self.next.source.bytes())
+                == Some(&self.next.record)
+        {
+            return Err(CoreError::AuthenticationFailed);
+        }
         if rows.len() >= MAX_RECORDS && !rows.contains_key(&self.next.source.bytes()) {
             return Err(CoreError::ResourceLimit);
         }
@@ -886,4 +941,128 @@ pub(super) fn stable_for_test(host: &CoreHost, source: u64) -> EnrollmentSourceI
         .get(&source)
         .unwrap()
         .source
+}
+
+// An exact durable configuration witness; no key material or new authority.
+pub(super) struct QuickConfigurationContext {
+    pub(super) intent: EnrollmentIntent,
+    pub(super) row: EnrollmentConfigurationRecord,
+    owner: Arc<EnrollmentConfigurationOwner>,
+    source: u64,
+    source_epoch: u64,
+    generation: u64,
+}
+impl QuickConfigurationContext {
+    pub(super) fn configuration_store(&self) -> Arc<dyn EnrollmentConfigurationStore> {
+        self.owner.store.clone()
+    }
+    fn check_source(&self, state: &HostState) -> Result<(), CoreError> {
+        if state.closed
+            || state.generation != self.generation
+            || state.recovery_retirements.contains_key(&self.source)
+        {
+            return Err(CoreError::StaleEpoch);
+        }
+        let source = state
+            .sources
+            .get(&self.source)
+            .ok_or(CoreError::StaleEpoch)?;
+        let bound = state
+            .configuration_bindings
+            .get(&self.source)
+            .ok_or(CoreError::StaleEpoch)?;
+        if source.epoch != self.source_epoch
+            || source.pending.is_some()
+            || !source.has_snapshot
+            || bound.source != self.row.source
+            || !Arc::ptr_eq(&bound.owner, &self.owner)
+        {
+            return Err(CoreError::StaleEpoch);
+        }
+        Ok(())
+    }
+    pub(super) fn check(&self, state: &HostState) -> Result<(), CoreError> {
+        self.check_source(state)?;
+        if self.owner.current(self.row.source)? != Some(self.row)
+            || !self.owner.is_enabled(self.row.source)?
+        {
+            return Err(CoreError::StaleEpoch);
+        }
+        Ok(())
+    }
+}
+pub(super) fn quick_context(
+    state: &HostState,
+    source: u64,
+) -> Result<QuickConfigurationContext, CoreError> {
+    let bound = state
+        .configuration_bindings
+        .get(&source)
+        .ok_or(CoreError::InvalidHandle)?;
+    let row = bound
+        .owner
+        .current(bound.source)?
+        .ok_or(CoreError::NotFound)?;
+    if !bound.owner.is_enabled(bound.source)? {
+        return Err(CoreError::Conflict);
+    }
+    let current = state.sources.get(&source).ok_or(CoreError::InvalidHandle)?;
+    let context = QuickConfigurationContext {
+        intent: EnrollmentIntent {
+            source: row.source,
+            record: EnrollmentRecord(row.record),
+            ownership: row.ownership,
+            credential_version: row.version,
+        },
+        row,
+        owner: bound.owner.clone(),
+        source,
+        source_epoch: current.epoch,
+        generation: state.generation,
+    };
+    context.check(state)?;
+    Ok(context)
+}
+impl CoreHost {
+    pub(super) fn configuration_reject_quick(
+        &self,
+        context: &QuickConfigurationContext,
+    ) -> Result<(), CoreError> {
+        {
+            let state = self.state()?;
+            context.check(&state)?;
+            context
+                .owner
+                .rejected
+                .lock()
+                .map_err(|_| CoreError::Internal)?
+                .insert(context.row.source.bytes(), context.row.record);
+        }
+        let next = EnrollmentConfigurationRecord {
+            phase: EnrollmentConfigurationPhase::Disabled,
+            epoch: next_epoch(Some(context.row))?,
+            version: context
+                .row
+                .version
+                .checked_add(1)
+                .ok_or(CoreError::ResourceLimit)?,
+            pending: 0,
+            record: [0; 32],
+            ownership: [0; 32],
+            ..context.row
+        };
+        let result = publish(
+            context.owner.clone(),
+            Some(context.row),
+            next,
+            Gate::FailedQuick {
+                host: self,
+                context,
+            },
+        );
+        if context.owner.current(context.row.source)? == Some(next) {
+            retire_owned(context.row);
+        }
+        result
+    }
 }

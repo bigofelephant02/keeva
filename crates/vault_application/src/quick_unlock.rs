@@ -3,8 +3,13 @@
 //! Process-owned cleanup obligations survive host shutdown and destruction.
 //! Persistent journals contain only source/record/ownership/version metadata.
 use super::*;
+mod authentication;
 pub(crate) mod configuration;
 mod journal;
+pub use authentication::{
+    QuickUnlockConfigurationPublication, QuickUnlockError, QuickUnlockReadOutcome,
+    QuickUnlockReadProvider, QuickUnlockRevocation,
+};
 pub use configuration::{
     CONFIGURATION_RECORD_BYTES, EnrollmentConfigurationOwner, EnrollmentConfigurationPhase,
     EnrollmentConfigurationPublication, EnrollmentConfigurationRecord,
@@ -1430,9 +1435,55 @@ mod tests {
         rows: Mutex<BTreeMap<[u8; 32], EnrollmentConfigurationRecord>>,
         fault: AtomicU8,
         calls: AtomicUsize,
+        exact_calls: AtomicUsize,
+        exact_fault: AtomicU8,
         revoke: Mutex<Option<Arc<CoreHost>>>,
     }
     impl EnrollmentConfigurationStore for ConfigStore {
+        fn with_exact_current(
+            &self,
+            expected: EnrollmentConfigurationRecord,
+            publication: &QuickUnlockConfigurationPublication<'_>,
+        ) -> Result<SessionToken, CoreError> {
+            self.exact_calls.fetch_add(1, Ordering::SeqCst);
+            // Mirrors filesystem lock -> complete read/check -> Core gate. No
+            // Core mutex is held while taking this authoritative store lock.
+            let rows = self.rows.lock().unwrap();
+            if rows.get(&expected.source().bytes()) != Some(&expected) {
+                return Err(CoreError::Conflict);
+            }
+            match self.exact_fault.load(Ordering::SeqCst) {
+                1 => Ok(SessionToken {
+                    handle: 0,
+                    epoch: 0,
+                }),
+                2 => {
+                    let token = publication.publish()?;
+                    let _ = publication.publish();
+                    Ok(token)
+                }
+                3 => {
+                    let _ = publication.publish()?;
+                    Err(CoreError::Conflict)
+                }
+                4 => {
+                    let _ = publication.publish()?;
+                    drop(rows);
+                    panic!("synthetic exact-current tail failure")
+                }
+                5 => std::thread::scope(|scope| {
+                    scope.spawn(|| publication.publish()).join().unwrap()
+                }),
+                6 => {
+                    let token = publication.publish()?;
+                    Ok(SessionToken {
+                        handle: token.handle,
+                        epoch: token.epoch + 1,
+                    })
+                }
+                _ => publication.publish(),
+            }
+        }
         fn load(&self) -> Result<Vec<EnrollmentConfigurationRecord>, CoreError> {
             Ok(self.rows.lock().unwrap().values().copied().collect())
         }
@@ -1481,6 +1532,7 @@ mod tests {
         store: Arc<ConfigStore>,
         owner: Arc<EnrollmentConfigurationOwner>,
         request: EnrollmentRequest,
+        journal: Arc<Journal>,
     }
     fn config_fixture() -> ConfigFixture {
         let mut id = [0; 32];
@@ -1491,14 +1543,9 @@ mod tests {
         let (host, binding, _) = bound_setup(stable, owner.clone());
         host.bind_enrollment_configuration(binding.source, binding.token, stable, owner.clone())
             .unwrap();
+        let journal = Arc::new(Journal::default());
         let request = host
-            .enrollment_prepare_persistent(
-                binding,
-                stable,
-                1,
-                &Entropy,
-                Arc::new(Journal::default()),
-            )
+            .enrollment_prepare_persistent(binding, stable, 1, &Entropy, journal.clone())
             .unwrap();
         host.enrollment_dispatch(request, Arc::new(Provider::default()))
             .unwrap();
@@ -1509,6 +1556,7 @@ mod tests {
             store,
             owner,
             request,
+            journal,
         }
     }
     #[test]
@@ -1879,5 +1927,579 @@ mod tests {
             assert!(second.enrollment_finish(request).is_err());
             let _ = first_receipt;
         }
+    }
+    struct QuickDocument;
+    impl VaultDocument for QuickDocument {
+        fn authentication_origin(&self) -> AuthenticationOrigin {
+            AuthenticationOrigin::QuickUnlock
+        }
+        fn format_restrictions(&self) -> Vec<ReadOnlyReason> {
+            vec![ReadOnlyReason::FormatNotFullyValidated]
+        }
+        fn page(&self, _: u64, _: u32) -> Result<(u64, Vec<EntrySummary>), CoreError> {
+            Ok((0, vec![]))
+        }
+    }
+    type QuickHook = Mutex<Option<Box<dyn FnOnce() + Send>>>;
+    #[derive(Default)]
+    struct QuickCodec {
+        calls: AtomicUsize,
+        error: Mutex<Option<CoreError>>,
+        hook: QuickHook,
+    }
+    impl VaultCodec for QuickCodec {
+        fn unlock(&self, _: &[u8], _: &str) -> Result<Box<dyn VaultDocument>, CoreError> {
+            Err(CoreError::UnsupportedFormat)
+        }
+        fn unlock_with_password_digest(
+            &self,
+            _: &[u8],
+            digest: &[u8],
+        ) -> Result<Box<dyn VaultDocument>, CoreError> {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            if let Some(hook) = self.hook.lock().unwrap().take() {
+                hook();
+            }
+            if let Some(error) = *self.error.lock().unwrap() {
+                return Err(error);
+            }
+            if digest != [17; 32] {
+                return Err(CoreError::AuthenticationFailed);
+            }
+            Ok(Box::new(QuickDocument))
+        }
+    }
+    #[derive(Default)]
+    struct ReadProvider {
+        calls: AtomicUsize,
+        mode: AtomicU8,
+        hook: QuickHook,
+        delivery: Mutex<bool>,
+    }
+    impl QuickUnlockReadProvider for ReadProvider {
+        fn read_protected(
+            &self,
+            _: EnrollmentIntent,
+            receive: &mut dyn FnMut(&[u8]) -> Result<(), CoreError>,
+        ) -> QuickUnlockReadOutcome {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            let mode = self.mode.load(Ordering::SeqCst);
+            match mode {
+                1 => return QuickUnlockReadOutcome::Cancelled,
+                2 => return QuickUnlockReadOutcome::Unavailable,
+                3 => return QuickUnlockReadOutcome::Uncertain,
+                4 => return QuickUnlockReadOutcome::Foreign,
+                5 => return QuickUnlockReadOutcome::Delivered,
+                _ => {}
+            }
+            if mode == 7 {
+                let _ = receive(&[17; 31]);
+            } else {
+                let _ = receive(&[17; 32]);
+            }
+            if mode == 6 {
+                let _ = receive(&[17; 32]);
+            }
+            if let Some(hook) = self.hook.lock().unwrap().take() {
+                hook();
+            }
+            QuickUnlockReadOutcome::Delivered
+        }
+        fn publish_if_current(
+            &self,
+            publish: &mut dyn FnMut() -> Result<SessionToken, CoreError>,
+        ) -> Result<SessionToken, CoreError> {
+            let canceled = self.delivery.lock().unwrap();
+            if *canceled {
+                return Err(CoreError::StaleEpoch);
+            }
+            publish()
+        }
+    }
+    fn enabled_quick_fixture() -> ConfigFixture {
+        let f = config_fixture();
+        f.host.enrollment_finish(f.request).unwrap();
+        f.host.configuration_enable(f.request).unwrap();
+        f
+    }
+    #[test]
+    fn configured_quick_source_uses_codec_and_never_grants_reader_writer_or_enrollment() {
+        let f = enabled_quick_fixture();
+        f.host.lock_sessions().unwrap();
+        let codec = QuickCodec::default();
+        let read = ReadProvider::default();
+        let token = f
+            .host
+            .unlock_source_quick(&codec, f.binding.source, f.journal.as_ref(), &read)
+            .unwrap_or_else(|_| panic!("synthetic quick unlock failed"));
+        assert!(codec.calls.load(Ordering::SeqCst) == 1 && read.calls.load(Ordering::SeqCst) == 1);
+        let document = f.host.document(token).unwrap();
+        let model = document.lock().unwrap();
+        assert!(model.authentication_origin() == AuthenticationOrigin::QuickUnlock);
+        #[cfg(feature = "local-write")]
+        assert!(!model.supports_recovery_save());
+        drop(model);
+        assert!(
+            f.host
+                .enrollment_prepare_persistent(
+                    EnrollmentBinding { token, ..f.binding },
+                    f.stable,
+                    1,
+                    &Entropy,
+                    Arc::new(Journal::default())
+                )
+                .is_err()
+        );
+        f.host
+            .configuration_disable(f.binding.source, token)
+            .unwrap();
+    }
+    #[test]
+    fn quick_read_cancel_unavailable_foreign_and_callback_violations_preserve_configuration() {
+        for mode in 1..=7 {
+            let f = enabled_quick_fixture();
+            let read = ReadProvider::default();
+            read.mode.store(mode, Ordering::SeqCst);
+            let codec = QuickCodec::default();
+            assert!(
+                f.host
+                    .unlock_source_quick(&codec, f.binding.source, f.journal.as_ref(), &read)
+                    .is_err()
+            );
+            assert!(codec.calls.load(Ordering::SeqCst) == 0);
+            assert!(f.owner.is_enabled(f.stable).unwrap());
+            let token = f
+                .host
+                .unlock_source(
+                    &Codec {
+                        drops: Arc::new(AtomicUsize::new(0)),
+                        origin: AuthenticationOrigin::MasterPassword,
+                    },
+                    f.binding.source,
+                    UnlockCredentials {
+                        password: Some("synthetic-only"),
+                        keyfile: None,
+                    },
+                )
+                .unwrap();
+            f.host
+                .configuration_disable(f.binding.source, token)
+                .unwrap();
+        }
+    }
+    #[test]
+    fn quick_kdbx_authentication_failure_disables_but_resource_failure_does_not() {
+        for error in [
+            CoreError::AuthenticationFailed,
+            CoreError::ResourceLimit,
+            CoreError::UnsupportedFormat,
+        ] {
+            let f = enabled_quick_fixture();
+            let codec = QuickCodec::default();
+            *codec.error.lock().unwrap() = Some(error);
+            let result = f.host.unlock_source_quick(
+                &codec,
+                f.binding.source,
+                f.journal.as_ref(),
+                &ReadProvider::default(),
+            );
+            assert!(result.is_err());
+            assert!(
+                f.owner.is_enabled(f.stable).unwrap() == (error != CoreError::AuthenticationFailed)
+            );
+            let token = f
+                .host
+                .unlock_source(
+                    &Codec {
+                        drops: Arc::new(AtomicUsize::new(0)),
+                        origin: AuthenticationOrigin::MasterPassword,
+                    },
+                    f.binding.source,
+                    UnlockCredentials {
+                        password: Some("synthetic-only"),
+                        keyfile: None,
+                    },
+                )
+                .unwrap();
+            f.host
+                .configuration_disable(f.binding.source, token)
+                .unwrap();
+        }
+    }
+    #[test]
+    fn quick_read_and_kdf_late_results_cannot_publish_after_lock_or_config_change() {
+        for during_kdf in [false, true] {
+            for change_config in [false, true] {
+                let f = enabled_quick_fixture();
+                let codec = QuickCodec::default();
+                let read = ReadProvider::default();
+                let host = f.host.clone();
+                let binding = f.binding;
+                let hook: Box<dyn FnOnce() + Send> = Box::new(move || {
+                    if change_config {
+                        host.configuration_disable(binding.source, binding.token)
+                            .unwrap();
+                    } else {
+                        host.lock_sessions().unwrap();
+                    }
+                });
+                if during_kdf {
+                    *codec.hook.lock().unwrap() = Some(hook);
+                } else {
+                    *read.hook.lock().unwrap() = Some(hook);
+                }
+                assert!(
+                    f.host
+                        .unlock_source_quick(&codec, f.binding.source, f.journal.as_ref(), &read)
+                        .is_err()
+                );
+                assert!(codec.calls.load(Ordering::SeqCst) == if during_kdf { 1 } else { 0 });
+                if !change_config {
+                    let token = f
+                        .host
+                        .unlock_source(
+                            &Codec {
+                                drops: Arc::new(AtomicUsize::new(0)),
+                                origin: AuthenticationOrigin::MasterPassword,
+                            },
+                            f.binding.source,
+                            UnlockCredentials {
+                                password: Some("synthetic-only"),
+                                keyfile: None,
+                            },
+                        )
+                        .unwrap();
+                    f.host
+                        .configuration_disable(f.binding.source, token)
+                        .unwrap();
+                }
+            }
+        }
+    }
+    struct LoadedJournal(Vec<EnrollmentJournalRecord>);
+    impl EnrollmentJournal for LoadedJournal {
+        fn persist(
+            &self,
+            _: EnrollmentJournalRecord,
+            _: &EnrollmentJournalPublication<'_>,
+        ) -> Result<(), CoreError> {
+            Err(CoreError::Conflict)
+        }
+        fn load(&self) -> Result<Vec<EnrollmentJournalRecord>, CoreError> {
+            Ok(self.0.clone())
+        }
+    }
+    #[test]
+    fn quick_requires_unique_exact_committed_journal_and_durable_enabled() {
+        let f = enabled_quick_fixture();
+        let row = f.journal.load().unwrap()[0];
+        let read = ReadProvider::default();
+        let codec = QuickCodec::default();
+        for rows in [vec![], vec![row, row]] {
+            assert!(
+                f.host
+                    .unlock_source_quick(&codec, f.binding.source, &LoadedJournal(rows), &read)
+                    .is_err()
+            );
+        }
+        let mut bytes = row.encode();
+        bytes[16] ^= 1;
+        {
+            use sha2::Digest;
+            let hash = sha2::Sha256::digest(&bytes[..120]);
+            bytes[120..].copy_from_slice(&hash);
+        }
+        let foreign = EnrollmentJournalRecord::decode(&bytes).unwrap();
+        assert!(
+            f.host
+                .unlock_source_quick(
+                    &codec,
+                    f.binding.source,
+                    &LoadedJournal(vec![foreign]),
+                    &read
+                )
+                .is_err()
+        );
+        assert!(read.calls.load(Ordering::SeqCst) == 0);
+        f.host
+            .configuration_disable(f.binding.source, f.binding.token)
+            .unwrap();
+    }
+    #[test]
+    fn cold_configured_quick_auth_needs_no_prior_process_receipt_or_primary_session() {
+        let f = enabled_quick_fixture();
+        let stable = f.stable;
+        let store = f.store.clone();
+        let journal = f.journal.clone();
+        crash_fixture(&f.host, f.request);
+        drop(f);
+        let owner = EnrollmentConfigurationOwner::load(store).unwrap();
+        let host = CoreHost::default();
+        let source = host.source_create().unwrap();
+        host.attach_enrollment_configuration(source, stable, owner.clone())
+            .unwrap();
+        let read = host.source_read_begin(source).unwrap();
+        host.source_read_publish(read, b"synthetic-ciphertext")
+            .unwrap();
+        let token = host
+            .unlock_source_quick(
+                &QuickCodec::default(),
+                source,
+                journal.as_ref(),
+                &ReadProvider::default(),
+            )
+            .unwrap_or_else(|_| panic!("cold synthetic quick unlock failed"));
+        assert!(host.session_revision(token).unwrap() == 0);
+        host.configuration_disable(source, token).unwrap();
+    }
+    #[test]
+    fn failed_quick_revocation_storage_is_quarantined_without_false_durable_success() {
+        let f = enabled_quick_fixture();
+        f.store.fault.store(1, Ordering::SeqCst);
+        let codec = QuickCodec::default();
+        *codec.error.lock().unwrap() = Some(CoreError::AuthenticationFailed);
+        assert!(matches!(
+            f.host.unlock_source_quick(
+                &codec,
+                f.binding.source,
+                f.journal.as_ref(),
+                &ReadProvider::default()
+            ),
+            Err(QuickUnlockError::AuthenticationFailed(
+                QuickUnlockRevocation::PersistenceUncertain
+            ))
+        ));
+        assert!(!f.owner.is_enabled(f.stable).unwrap());
+        assert!(f.host.configuration_enable(f.request).is_err());
+        let read = ReadProvider::default();
+        assert!(
+            f.host
+                .unlock_source_quick(&codec, f.binding.source, f.journal.as_ref(), &read)
+                .is_err()
+        );
+        assert!(read.calls.load(Ordering::SeqCst) == 0);
+        f.store.fault.store(0, Ordering::SeqCst);
+        f.host
+            .configuration_disable(f.binding.source, f.binding.token)
+            .unwrap();
+    }
+    #[test]
+    fn provider_only_cancel_during_kdf_refuses_session_without_host_or_configuration_change() {
+        let f = enabled_quick_fixture();
+        let read = Arc::new(ReadProvider::default());
+        let codec = Arc::new(QuickCodec::default());
+        let (started, wait) = mpsc::channel();
+        let (release, gate) = mpsc::channel();
+        *codec.hook.lock().unwrap() = Some(Box::new(move || {
+            started.send(()).unwrap();
+            gate.recv().unwrap();
+        }));
+        let host = f.host.clone();
+        let source = f.binding.source;
+        let journal = f.journal.clone();
+        let worker_read = read.clone();
+        let worker_codec = codec.clone();
+        let before = f.host.state().unwrap().sessions.len();
+        let generation = f.host.state().unwrap().generation;
+        let worker = std::thread::spawn(move || {
+            host.unlock_source_quick(
+                worker_codec.as_ref(),
+                source,
+                journal.as_ref(),
+                worker_read.as_ref(),
+            )
+        });
+        wait.recv_timeout(std::time::Duration::from_secs(3))
+            .unwrap();
+        *read.delivery.lock().unwrap() = true;
+        assert!(f.owner.is_enabled(f.stable).unwrap());
+        assert!(f.host.state().unwrap().generation == generation);
+        release.send(()).unwrap();
+        assert!(worker.join().unwrap().is_err());
+        assert!(f.host.state().unwrap().sessions.len() == before);
+        assert!(codec.calls.load(Ordering::SeqCst) == 1);
+        f.host
+            .configuration_disable(f.binding.source, f.binding.token)
+            .unwrap();
+    }
+    struct BadDelivery {
+        mode: u8,
+        read: ReadProvider,
+    }
+    impl QuickUnlockReadProvider for BadDelivery {
+        fn read_protected(
+            &self,
+            intent: EnrollmentIntent,
+            receive: &mut dyn FnMut(&[u8]) -> Result<(), CoreError>,
+        ) -> QuickUnlockReadOutcome {
+            self.read.read_protected(intent, receive)
+        }
+        fn publish_if_current(
+            &self,
+            publish: &mut dyn FnMut() -> Result<SessionToken, CoreError>,
+        ) -> Result<SessionToken, CoreError> {
+            match self.mode {
+                0 => Ok(SessionToken {
+                    handle: 0,
+                    epoch: 0,
+                }),
+                1 => {
+                    let token = publish()?;
+                    let _ = publish();
+                    Ok(token)
+                }
+                2 => {
+                    let _ = publish()?;
+                    Err(CoreError::Conflict)
+                }
+                _ => {
+                    let _ = publish()?;
+                    panic!("synthetic publication failure")
+                }
+            }
+        }
+    }
+    #[test]
+    fn invalid_delivery_receipts_reclaim_only_this_publication_token() {
+        for mode in 0..4 {
+            let f = enabled_quick_fixture();
+            let before = f.host.state().unwrap().sessions.len();
+            assert!(
+                f.host
+                    .unlock_source_quick(
+                        &QuickCodec::default(),
+                        f.binding.source,
+                        f.journal.as_ref(),
+                        &BadDelivery {
+                            mode,
+                            read: ReadProvider::default()
+                        }
+                    )
+                    .is_err()
+            );
+            assert!(f.host.state().unwrap().sessions.len() == before);
+            assert!(f.host.session_revision(f.binding.token).is_ok());
+            assert!(f.owner.is_enabled(f.stable).unwrap());
+            f.host
+                .configuration_disable(f.binding.source, f.binding.token)
+                .unwrap();
+        }
+    }
+    #[test]
+    fn hot_cached_enabled_cannot_unlock_after_independent_store_disabled() {
+        let f = enabled_quick_fixture();
+        let codec = QuickCodec::default();
+        let read = ReadProvider::default();
+        let expected = f.owner.current(f.stable).unwrap().unwrap();
+        let store = f.store.clone();
+        let stable = f.stable;
+        *codec.hook.lock().unwrap() = Some(Box::new(move || {
+            store.rows.lock().unwrap().insert(
+                stable.bytes(),
+                EnrollmentConfigurationRecord::disabled(
+                    stable,
+                    expected.epoch() + 1,
+                    expected.credential_version() + 1,
+                )
+                .unwrap(),
+            );
+        }));
+        let before = f.host.state().unwrap().sessions.len();
+        assert!(matches!(
+            f.host
+                .unlock_source_quick(&codec, f.binding.source, f.journal.as_ref(), &read),
+            Err(QuickUnlockError::Core(CoreError::Conflict))
+        ));
+        assert!(codec.calls.load(Ordering::SeqCst) == 1 && read.calls.load(Ordering::SeqCst) == 1);
+        assert!(f.owner.is_enabled(f.stable).unwrap()); // Deliberately stale cache.
+        assert!(f.host.state().unwrap().sessions.len() == before);
+        assert!(f.store.exact_calls.load(Ordering::SeqCst) == 1);
+        // Internal fixture teardown restores the disk solely to drive normal
+        // authenticated disable; no production cache-reset bypass is exported.
+        f.store
+            .rows
+            .lock()
+            .unwrap()
+            .insert(f.stable.bytes(), expected);
+        f.host
+            .configuration_disable(f.binding.source, f.binding.token)
+            .unwrap();
+    }
+    #[test]
+    fn malformed_or_lost_exact_current_receipts_close_only_the_new_token() {
+        for fault in 1..=6 {
+            let f = enabled_quick_fixture();
+            f.store.exact_fault.store(fault, Ordering::SeqCst);
+            let before = f.host.state().unwrap().sessions.len();
+            assert!(
+                f.host
+                    .unlock_source_quick(
+                        &QuickCodec::default(),
+                        f.binding.source,
+                        f.journal.as_ref(),
+                        &ReadProvider::default()
+                    )
+                    .is_err()
+            );
+            assert!(f.host.state().unwrap().sessions.len() == before);
+            assert!(f.host.session_revision(f.binding.token).is_ok());
+            assert!(f.owner.is_enabled(f.stable).unwrap());
+            f.host
+                .configuration_disable(f.binding.source, f.binding.token)
+                .unwrap();
+        }
+    }
+    struct LoadOnlyConfiguration(Arc<ConfigStore>);
+    impl EnrollmentConfigurationStore for LoadOnlyConfiguration {
+        fn load(&self) -> Result<Vec<EnrollmentConfigurationRecord>, CoreError> {
+            self.0.load()
+        }
+        fn persist(
+            &self,
+            expected: Option<EnrollmentConfigurationRecord>,
+            next: EnrollmentConfigurationRecord,
+            publication: &EnrollmentConfigurationPublication<'_>,
+        ) -> Result<(), CoreError> {
+            self.0.persist(expected, next, publication)
+        }
+    }
+    #[test]
+    fn store_without_exact_current_capability_fails_closed_after_real_auth_flow() {
+        let f = enabled_quick_fixture();
+        let stable = f.stable;
+        let store = f.store.clone();
+        let journal = f.journal.clone();
+        drop(f);
+        let owner =
+            EnrollmentConfigurationOwner::load(Arc::new(LoadOnlyConfiguration(store))).unwrap();
+        let host = CoreHost::default();
+        let source = host.source_create().unwrap();
+        host.attach_enrollment_configuration(source, stable, owner)
+            .unwrap();
+        let read = host.source_read_begin(source).unwrap();
+        host.source_read_publish(read, b"synthetic-ciphertext")
+            .unwrap();
+        let codec = QuickCodec::default();
+        assert!(matches!(
+            host.unlock_source_quick(&codec, source, journal.as_ref(), &ReadProvider::default()),
+            Err(QuickUnlockError::Core(CoreError::UnsupportedFormat))
+        ));
+        assert!(
+            codec.calls.load(Ordering::SeqCst) == 1 && host.state().unwrap().sessions.is_empty()
+        );
+        let token = host
+            .unlock_source(
+                &Codec {
+                    drops: Arc::new(AtomicUsize::new(0)),
+                    origin: AuthenticationOrigin::MasterPassword,
+                },
+                source,
+                UnlockCredentials {
+                    password: Some("synthetic-only"),
+                    keyfile: None,
+                },
+            )
+            .unwrap();
+        host.configuration_disable(source, token).unwrap();
     }
 }

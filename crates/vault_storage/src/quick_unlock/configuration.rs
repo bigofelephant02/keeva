@@ -3,7 +3,7 @@
 use super::*;
 use vault_application::quick_unlock::{
     EnrollmentConfigurationPublication, EnrollmentConfigurationRecord as Config,
-    EnrollmentConfigurationStore,
+    EnrollmentConfigurationStore, QuickUnlockConfigurationPublication,
 };
 const BYTES: usize = 168;
 
@@ -255,6 +255,26 @@ impl<'a> FileEnrollmentConfiguration<'a> {
     }
 }
 impl EnrollmentConfigurationStore for FileEnrollmentConfiguration<'_> {
+    fn with_exact_current(
+        &self,
+        expected: Config,
+        publication: &QuickUnlockConfigurationPublication<'_>,
+    ) -> Result<vault_application::SessionToken, CoreError> {
+        // Acquire the same interprocess lock as config persistence before Core
+        // takes host/config/delivery locks. No file IO or KDF enters publish.
+        self.io.locked(|| {
+            let rows = self.scan()?;
+            let current = rows
+                .get(&source(expected))
+                .and_then(|g| g.final_row.as_ref())
+                .map(|(r, _)| *r);
+            if current != Some(expected) {
+                return Err(CoreError::Conflict);
+            }
+            publication.publish()
+        })
+    }
+
     fn load(&self) -> Result<Vec<Config>, CoreError> {
         self.io.locked(|| {
             Ok(self

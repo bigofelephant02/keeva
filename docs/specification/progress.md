@@ -1,3 +1,9 @@
+## 2026-11-02：配置后的Core快速认证与最终磁盘资格门
+
+Core真实source认证复用原快照/KDF预算/epoch/session发布；只接受durable Enabled+唯一Committed journal，冷开不依赖旧进程token。Quick来源不得再次登记、readonly不升writer；只有实际认证失败撤销配置，平台取消/资源/格式不误撤，撤销落盘失败quarantine而不假称OS删除。补provider-only KDF期间取消delivery门，以及磁盘exact-current文件锁门，修复热缓存跨进程禁用后仍可认证的问题。
+
+36项定向及严格全特性Clippy通过；异常回执精确收回本次token，旧适配器默认failclosed。见quick-unlock-source-authentication.md及evidence/quick-unlock-source-core-2026-11-02/。Native平台接线与实际联合/应用构建证据另项记录；本Core切片不启用产品UI或关闭父关卡。固定 **30/37完成、7未完成**。
+
 ## 2026-11-02：持久配置、认证见证与改密撤销（产品接线待完成）
 
 - Core稳定source唯一owner，持久Disabled/Enabled/RevocationPending；receipt不等于Enabled，发布后同步失败不能显示配置成功。原改密接受路径直接接入：所有bound（含None/Disabled）先持久推进generation，再既有恢复密文，原门内接纳新文档，门外收尾；unbound旧产品不新增IO。

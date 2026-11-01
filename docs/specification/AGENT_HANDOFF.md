@@ -1,3 +1,7 @@
+## 2026-11-02 Core快速source认证已验证
+
+Core36定向与严格Clippy通过，见quick-unlock-source-authentication.md。普通source流程已提公共预算/快照/发布；快速认证要求Enabled+Committed，KDF后必须走Store exact-current磁盘租约再进host→config→provider delivery门，不能用缓存或仅认证前load授权。provider-only取消与所有错误回执均精确拒/回收新token，普通主密码fallback仍可。平台实际接线、70阶段Foundation/Release90共同候选证据在后续平台记录，不用本Core小项关闭F-04b；固定30/37、7未完成。
+
 ## 2026-11-02 最新已验证：配置归属、认证见证与改密撤销
 
 已实现持久配置owner/Disabled-Enabled-RevocationPending、真实改密接受点接线；发现并修复旧主密码会话跨host重标版本漏洞。Native须在unlock前attach配置，KDF前捕获且发布session时同owner门复核；认证后bind不补权，prepare/在途/Committed/enable全程检查。所有bound改密（含None/Disabled）接受前持久推进generation，旧generation在途和未配置receipt精确清理。只有完全unbound产品改密不新增配置IO。

@@ -725,6 +725,22 @@ impl CoreHost {
         source: u64,
         credentials: UnlockCredentials<'_>,
     ) -> Result<SessionToken, CoreError> {
+        self.unlock_source_using(
+            source,
+            None,
+            |bytes| codec.unlock_with_credentials(bytes, credentials),
+            None,
+            None,
+        )
+    }
+    fn unlock_source_using(
+        &self,
+        source: u64,
+        required_configuration: Option<quick_unlock::EnrollmentConfigurationRecord>,
+        decode: impl FnOnce(&[u8]) -> Result<Box<dyn VaultDocument>, CoreError>,
+        delivery_gate: Option<&dyn quick_unlock::QuickUnlockReadProvider>,
+        configuration_store: Option<Arc<dyn quick_unlock::EnrollmentConfigurationStore>>,
+    ) -> Result<SessionToken, CoreError> {
         let permit = self.begin_unlock()?;
         let (generation, source_epoch, provider, configuration_auth) = {
             let state = self.state()?;
@@ -753,48 +769,106 @@ impl CoreHost {
         // The immutable view owns the ciphertext and budget independently.
         // Do not pin a provider's later replacement cache through an old decode.
         drop(provider);
-        let document = codec.unlock_with_credentials(snapshot.bytes(), credentials)?;
+        let document = decode(snapshot.bytes())?;
         #[cfg(any(test, feature = "dev-fixtures", feature = "local-write"))]
         let encrypted_identity = save::EncryptedIdentity::of(snapshot.bytes());
-        let mut state = self.state()?;
-        let current = state.sources.get(&source).ok_or(CoreError::StaleEpoch)?;
-        if generation != state.generation
-            || current.epoch != source_epoch
-            || state.recovery_retirements.contains_key(&source)
-            || current.pending.is_some()
-            || !current.has_snapshot
-        {
-            return Err(CoreError::StaleEpoch);
+        // No host/config mutex is held while the trusted store takes its file
+        // lock and reads/verifies current persistent metadata after the KDF.
+        let publish = move || {
+            let mut state = self.state()?;
+            let current = state.sources.get(&source).ok_or(CoreError::StaleEpoch)?;
+            if generation != state.generation
+                || current.epoch != source_epoch
+                || state.recovery_retirements.contains_key(&source)
+                || current.pending.is_some()
+                || !current.has_snapshot
+            {
+                return Err(CoreError::StaleEpoch);
+            }
+            let retained_configuration_auth = configuration_auth.clone();
+            let token = quick_unlock::configuration::publish_auth(
+                &mut state,
+                source,
+                &configuration_auth,
+                required_configuration,
+                |state| {
+                    if state.sessions.len() >= 64 {
+                        return Err(CoreError::ResourceLimit);
+                    }
+                    let mut document = Some(document);
+                    let mut calls = 0usize;
+                    let mut inserted = None;
+                    let result = {
+                        let mut insert = || {
+                            calls += 1;
+                            if calls != 1 {
+                                return Err(CoreError::Conflict);
+                            }
+                            let document = document.take().ok_or(CoreError::Conflict)?;
+                            let handle = allocate_handle()?;
+                            let token = SessionToken { handle, epoch: 1 };
+                            state.sessions.insert(
+                                handle,
+                                Session {
+                                    configuration_auth: retained_configuration_auth.clone(),
+                                    epoch: 1,
+                                    document: Some(Arc::new(Mutex::new(document))),
+                                    revision: 0,
+                                    #[cfg(any(
+                                        test,
+                                        feature = "dev-fixtures",
+                                        feature = "local-write"
+                                    ))]
+                                    encrypted_identity,
+                                    #[cfg(any(
+                                        test,
+                                        feature = "dev-fixtures",
+                                        feature = "local-write"
+                                    ))]
+                                    saved_revision: 0,
+                                    source: Some(source),
+                                },
+                            );
+                            inserted = Some(token);
+                            Ok(token)
+                        };
+                        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                            if let Some(gate) = delivery_gate {
+                                gate.publish_if_current(&mut insert)
+                            } else {
+                                insert()
+                            }
+                        }))
+                        .unwrap_or(Err(CoreError::Internal))
+                    };
+                    if calls != 1
+                        || result.as_ref().is_ok_and(|token| Some(*token) != inserted)
+                        || result.is_err()
+                    {
+                        if let Some(token) = inserted {
+                            state.sessions.remove(&token.handle);
+                        }
+                        return Err(result.err().unwrap_or(CoreError::Conflict));
+                    }
+                    result
+                },
+            )?;
+            state.changed()?;
+            Ok(token)
+        };
+        match (required_configuration, configuration_store) {
+            (None, None) => publish(),
+            (Some(expected), Some(store)) => {
+                let publication =
+                    quick_unlock::QuickUnlockConfigurationPublication::new(self, publish);
+                let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    store.with_exact_current(expected, &publication)
+                }))
+                .unwrap_or(Err(CoreError::Internal));
+                publication.complete(result)
+            }
+            _ => Err(CoreError::InvalidArgument),
         }
-        let retained_configuration_auth = configuration_auth.clone();
-        let token = quick_unlock::configuration::publish_auth(
-            &mut state,
-            source,
-            &configuration_auth,
-            |state| {
-                if state.sessions.len() >= 64 {
-                    return Err(CoreError::ResourceLimit);
-                }
-                let handle = allocate_handle()?;
-                state.sessions.insert(
-                    handle,
-                    Session {
-                        configuration_auth: retained_configuration_auth,
-                        epoch: 1,
-                        document: Some(Arc::new(Mutex::new(document))),
-                        revision: 0,
-                        #[cfg(any(test, feature = "dev-fixtures", feature = "local-write"))]
-                        encrypted_identity,
-                        #[cfg(any(test, feature = "dev-fixtures", feature = "local-write"))]
-                        saved_revision: 0,
-                        source: Some(source),
-                    },
-                );
-                Ok(SessionToken { handle, epoch: 1 })
-            },
-        )?;
-        state.changed()?;
-        Ok(token)
     }
 
     fn document(&self, token: SessionToken) -> Result<SharedDocument, CoreError> {
