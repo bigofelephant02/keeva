@@ -72,4 +72,13 @@ final class NativeRestoreScopeRegistration: @unchecked Sendable {
             vaultAccess: provider.vaultAccess, vault: provider.vault,
             recoveryAccess: provider.recoveryAccess, recovery: provider.recovery)
     }
+    func adoptEditing(token: KlSessionToken, writer: UInt64, authority: UInt64,
+                      previous: NativeLocalWriteBinding?) throws -> NativeLocalWriteBinding {
+        mutex.lock(); let available = !closed; mutex.unlock()
+        guard available else { throw FileAccessFailure.revoked }
+        return try NativeLocalWriteBinding.adoptEditing(host: host, token: token, context: writer, authority: authority,
+            previous: previous, vaultAccess: provider.vaultAccess, vault: provider.vault,
+            recoveryAccess: provider.recoveryAccess, recovery: provider.recovery)
+    }
+
 }

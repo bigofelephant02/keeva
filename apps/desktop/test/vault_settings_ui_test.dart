@@ -330,6 +330,43 @@ void main() {
     },
   );
 
+  for (final cancel in [false, true]) {
+    testWidgets(
+      'settings retry refreshes revoked authorization and ${cancel ? 'keeps candidate on cancel' : 'saves the accepted candidate'}',
+      (tester) async {
+        final core = SettingsCore()..failSave = true;
+        await prepare(tester, core);
+        await nativeSettings(tester);
+        await tester.enterText(
+          find.byKey(const Key('vault-settings-name')),
+          'Preserved settings',
+        );
+        await click(tester, find.widgetWithText(FilledButton, '保存'));
+        expect(core.mutations, 1);
+        expect(core.saves, 1);
+        final acceptedRevision = core.historyRevision;
+        final priorAuthorizations = core.authorizations;
+        core
+          ..authorized = false
+          ..failSave = false
+          ..cancelAuthorization = cancel;
+        await click(tester, find.widgetWithText(FilledButton, '重试保存'));
+        expect(core.authorizations, priorAuthorizations + 1);
+        expect(core.mutations, 1);
+        expect(core.historyRevision, acceptedRevision);
+        expect(core.saves, cancel ? 1 : 2);
+        if (cancel) {
+          expect(find.byType(VaultSettingsDialog), findsOneWidget);
+          expect(find.text('Preserved settings'), findsOneWidget);
+          expect(find.text('尚未授权保存，设置更改已保留'), findsOneWidget);
+        } else {
+          expect(find.byType(VaultSettingsDialog), findsNothing);
+        }
+        await finish(tester);
+      },
+    );
+  }
+
   testWidgets(
     'missing and non-MiB metadata are preserved in a name-only save',
     (tester) async {

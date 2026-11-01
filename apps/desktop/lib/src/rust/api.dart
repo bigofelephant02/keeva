@@ -8,7 +8,7 @@ import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `project_host_state`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
 
 Future<BridgeGeneratedPassword> generatePassword({
   required BigInt hostHandle,
@@ -470,6 +470,60 @@ Future<BridgeAttachmentExportResult> exportEntryAttachment({
   expectedRevision: expectedRevision,
 );
 
+Future<BridgeEditingAuthorization> authorizeVaultEditing({
+  required BigInt hostHandle,
+  required BigInt sourceHandle,
+  required BigInt registration,
+  required BigInt sessionHandle,
+  required BigInt epoch,
+  required BigInt expectedRevision,
+  BigInt? previousWriter,
+  BigInt? previousAuthority,
+}) => RustLib.instance.api.crateApiAuthorizeVaultEditing(
+  hostHandle: hostHandle,
+  sourceHandle: sourceHandle,
+  registration: registration,
+  sessionHandle: sessionHandle,
+  epoch: epoch,
+  expectedRevision: expectedRevision,
+  previousWriter: previousWriter,
+  previousAuthority: previousAuthority,
+);
+
+Future<void> confirmEditingAuthorization({
+  required BigInt hostHandle,
+  required BigInt sourceHandle,
+  required BigInt registration,
+  required BigInt sessionHandle,
+  required BigInt epoch,
+  required BigInt writer,
+  required BigInt authority,
+}) => RustLib.instance.api.crateApiConfirmEditingAuthorization(
+  hostHandle: hostHandle,
+  sourceHandle: sourceHandle,
+  registration: registration,
+  sessionHandle: sessionHandle,
+  epoch: epoch,
+  writer: writer,
+  authority: authority,
+);
+
+Future<void> abandonEditingAuthorization({
+  required BigInt hostHandle,
+  required BigInt sessionHandle,
+  required BigInt epoch,
+  required BigInt writer,
+  required BigInt authority,
+  required bool reusedWriter,
+}) => RustLib.instance.api.crateApiAbandonEditingAuthorization(
+  hostHandle: hostHandle,
+  sessionHandle: sessionHandle,
+  epoch: epoch,
+  writer: writer,
+  authority: authority,
+  reusedWriter: reusedWriter,
+);
+
 enum BridgeAttachmentExportError {
   invalidArgument,
   invalidHandle,
@@ -790,6 +844,80 @@ class BridgeBackupVerification {
           name == other.name &&
           total == other.total &&
           verifiedToken == other.verifiedToken;
+}
+
+class BridgeEditingAuthorization {
+  final BigInt host;
+  final BigInt source;
+  final BigInt sessionHandle;
+  final BigInt epoch;
+  final BigInt registration;
+  final BigInt writer;
+  final BigInt authority;
+  final BigInt revision;
+  final BigInt savedRevision;
+  final BigInt sourceEpoch;
+  final bool reusedWriter;
+
+  const BridgeEditingAuthorization({
+    required this.host,
+    required this.source,
+    required this.sessionHandle,
+    required this.epoch,
+    required this.registration,
+    required this.writer,
+    required this.authority,
+    required this.revision,
+    required this.savedRevision,
+    required this.sourceEpoch,
+    required this.reusedWriter,
+  });
+
+  @override
+  int get hashCode =>
+      host.hashCode ^
+      source.hashCode ^
+      sessionHandle.hashCode ^
+      epoch.hashCode ^
+      registration.hashCode ^
+      writer.hashCode ^
+      authority.hashCode ^
+      revision.hashCode ^
+      savedRevision.hashCode ^
+      sourceEpoch.hashCode ^
+      reusedWriter.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeEditingAuthorization &&
+          runtimeType == other.runtimeType &&
+          host == other.host &&
+          source == other.source &&
+          sessionHandle == other.sessionHandle &&
+          epoch == other.epoch &&
+          registration == other.registration &&
+          writer == other.writer &&
+          authority == other.authority &&
+          revision == other.revision &&
+          savedRevision == other.savedRevision &&
+          sourceEpoch == other.sourceEpoch &&
+          reusedWriter == other.reusedWriter;
+}
+
+enum BridgeEditingAuthorizationError {
+  invalidArgument,
+  invalidHandle,
+  locked,
+  staleEpoch,
+  unsupportedFormat,
+  conflict,
+  notFound,
+  resourceLimit,
+  storageUnavailable,
+  recoveryRequired,
+  commitUncertain,
+  internal,
 }
 
 class BridgeEntryContentMutation {

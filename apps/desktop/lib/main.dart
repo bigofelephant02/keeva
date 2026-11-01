@@ -13,6 +13,7 @@ import 'bridge/group_queries.dart';
 import 'bridge/backup_browser.dart';
 import 'bridge/backup_restore.dart' as backup_restore;
 import 'bridge/attachment_export.dart' as attachment_export;
+import 'bridge/editing_authorization.dart' as editing_authorization;
 import 'bridge/recovery_cleanup.dart' as recovery_cleanup;
 import 'backup_browser_dialog.dart';
 import 'application/action_registry.dart';
@@ -822,10 +823,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             isCurrent: valid,
             execute: () async {
               if (!authorized) {
-                final granted = await coreChannel.invokeMethod<bool>(
-                  'authorizeEditing',
-                  current,
-                );
+                final granted = await authorizeSelectedEditing(current);
                 if (!valid() || granted != true)
                   throw PlatformException(code: 'undo_cancelled');
                 await refreshEditingState();
@@ -1908,10 +1906,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           state.revision != observedRevision)
         throw PlatformException(code: 'core_10', message: '密码库状态已改变，请重新确认恢复');
       if (!state.canSave) {
-        final granted = await coreChannel.invokeMethod<bool>(
-          'authorizeEditing',
-          {...session!, 'selection': selection},
-        );
+        final granted = await authorizeSelectedEditing({
+          ...session!,
+          'selection': selection,
+        });
         if (!isCurrent() || granted != true) return;
         state = await state_bridge.readSessionWriteState(
           unlocked,
@@ -2372,10 +2370,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         preserveCopy = true;
         copyTicket = ticket;
       } else {
-        final allowed = await coreChannel.invokeMethod<bool>(
-          'authorizeEditing',
-          {'selection': sourceSelection},
-        );
+        final allowed = await authorizeSelectedEditing({
+          'selection': sourceSelection,
+        });
         if (allowed != true || !mounted || opened != operation) return;
         restore = true;
       }
@@ -5135,6 +5132,32 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
+  Future<bool> authorizeSelectedEditing(Map<String, dynamic>? args) async {
+    if (args == null || args['selection'] != sourceSelection) return false;
+    final started = operation, selection = sourceSelection;
+    final hasSession =
+        args.containsKey('handle') ||
+        args.containsKey('epoch') ||
+        args.containsKey('host');
+    final session = BridgeUnlockState.parse(args);
+    if (hasSession && session == null)
+      throw PlatformException(code: 'core_4', message: '操作已失效，请重新解锁密码库');
+    bool current() =>
+        mounted &&
+        started == operation &&
+        selection == sourceSelection &&
+        (session == null
+            ? token == null
+            : token?['host'] == session.host &&
+                  token?['handle'] == session.handle &&
+                  token?['epoch'] == session.epoch);
+    return editing_authorization.authorizeVaultEditing(
+      selection: selection,
+      session: session,
+      isCurrent: current,
+    );
+  }
+
   Future<bool> authorize() async {
     if (busy || editing || leaving) return false;
     final started = operation;
@@ -5143,10 +5166,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       error = null;
     });
     try {
-      final granted = await coreChannel.invokeMethod<bool>(
-        'authorizeEditing',
-        token,
-      );
+      final granted = await authorizeSelectedEditing(token);
       if (mounted && started == operation && granted == true) {
         await refreshEditingState();
         return mounted && started == operation && authorized;
@@ -5982,10 +6002,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           kind = kind == 'trash_group' ? 'delete_group' : 'delete_entry';
       }
       if (!authorized) {
-        final granted = await coreChannel.invokeMethod<bool>(
-          'authorizeEditing',
-          current,
-        );
+        final granted = await authorizeSelectedEditing(current);
         if (!valid() || granted != true || !matchesSelection()) return;
         await refreshEditingState();
         if (!valid() || !authorized || !matchesSelection()) return;
@@ -6261,11 +6278,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               if (!valid() || !dialog.mounted)
                 return VaultSettingsSaveResult(saved: false, staged: staged);
               try {
+                // Directory access may be revoked by the previous save. Read
+                // Rust's current qualification before retrying the same draft.
+                await refreshEditingState();
+                if (!valid() || !dialog.mounted)
+                  return VaultSettingsSaveResult(saved: false, staged: staged);
                 if (!authorized) {
-                  final granted = await coreChannel.invokeMethod<bool>(
-                    'authorizeEditing',
-                    current,
-                  );
+                  final granted = await authorizeSelectedEditing(current);
                   if (!valid() || !dialog.mounted)
                     return VaultSettingsSaveResult(
                       saved: false,
@@ -6570,10 +6589,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     if (!authorized) {
       setState(() => busy = true);
       try {
-        final granted = await coreChannel.invokeMethod<bool>(
-          'authorizeEditing',
-          current,
-        );
+        final granted = await authorizeSelectedEditing(current);
         if (!valid() || granted != true) return;
         setState(() => authorized = true);
       } on PlatformException catch (error) {
@@ -6951,10 +6967,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               );
             }
             if (!authorized) {
-              final granted = await coreChannel.invokeMethod<bool>(
-                'authorizeEditing',
-                current,
-              );
+              final granted = await authorizeSelectedEditing(current);
               if (!valid() || granted != true) return false;
               await refreshEditingState();
               if (!valid() || !authorized) return false;
@@ -7066,10 +7079,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 );
             }
             if (!authorized) {
-              final granted = await coreChannel.invokeMethod<bool>(
-                'authorizeEditing',
-                current,
-              );
+              final granted = await authorizeSelectedEditing(current);
               if (!valid() || !dialog.mounted) return failed();
               if (granted != true)
                 return failed(deleting ? '尚未授权保存，未删除历史版本' : '尚未授权保存，未恢复历史版本');

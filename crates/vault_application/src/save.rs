@@ -374,6 +374,7 @@ impl Drop for EncoderPermit<'_> {
     }
 }
 mod binding;
+pub mod editing_authorization;
 pub(crate) mod plan_budget;
 mod recovery;
 mod workflow;

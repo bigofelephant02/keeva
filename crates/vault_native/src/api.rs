@@ -2163,3 +2163,138 @@ pub fn export_entry_attachment(
         Err(BridgeAttachmentExportError::InvalidHandle)
     }
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BridgeEditingAuthorizationError {
+    InvalidArgument,
+    InvalidHandle,
+    Locked,
+    StaleEpoch,
+    UnsupportedFormat,
+    Conflict,
+    NotFound,
+    ResourceLimit,
+    StorageUnavailable,
+    RecoveryRequired,
+    CommitUncertain,
+    Internal,
+}
+pub struct BridgeEditingAuthorization {
+    pub host: u64,
+    pub source: u64,
+    pub session_handle: u64,
+    pub epoch: u64,
+    pub registration: u64,
+    pub writer: u64,
+    pub authority: u64,
+    pub revision: u64,
+    pub saved_revision: u64,
+    pub source_epoch: u64,
+    pub reused_writer: bool,
+}
+#[allow(clippy::too_many_arguments)]
+pub fn authorize_vault_editing(
+    host_handle: u64,
+    source_handle: u64,
+    registration: u64,
+    session_handle: u64,
+    epoch: u64,
+    expected_revision: u64,
+    previous_writer: Option<u64>,
+    previous_authority: Option<u64>,
+) -> Result<BridgeEditingAuthorization, BridgeEditingAuthorizationError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        super::local::authorize_vault_editing_typed(
+            host_handle,
+            source_handle,
+            registration,
+            session_handle,
+            epoch,
+            expected_revision,
+            previous_writer,
+            previous_authority,
+        )
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (
+            host_handle,
+            source_handle,
+            registration,
+            session_handle,
+            epoch,
+            expected_revision,
+            previous_writer,
+            previous_authority,
+        );
+        Err(BridgeEditingAuthorizationError::UnsupportedFormat)
+    }
+}
+pub fn confirm_editing_authorization(
+    host_handle: u64,
+    source_handle: u64,
+    registration: u64,
+    session_handle: u64,
+    epoch: u64,
+    writer: u64,
+    authority: u64,
+) -> Result<(), BridgeEditingAuthorizationError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        super::local::confirm_editing_authorization_typed(
+            host_handle,
+            source_handle,
+            registration,
+            session_handle,
+            epoch,
+            writer,
+            authority,
+        )
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (
+            host_handle,
+            source_handle,
+            registration,
+            session_handle,
+            epoch,
+            writer,
+            authority,
+        );
+        Err(BridgeEditingAuthorizationError::UnsupportedFormat)
+    }
+}
+pub fn abandon_editing_authorization(
+    host_handle: u64,
+    session_handle: u64,
+    epoch: u64,
+    writer: u64,
+    authority: u64,
+    reused_writer: bool,
+) -> Result<(), BridgeEditingAuthorizationError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        super::local::abandon_editing_authorization_typed(
+            host_handle,
+            session_handle,
+            epoch,
+            writer,
+            authority,
+            reused_writer,
+        )
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (
+            host_handle,
+            session_handle,
+            epoch,
+            writer,
+            authority,
+            reused_writer,
+        );
+        Err(BridgeEditingAuthorizationError::UnsupportedFormat)
+    }
+}

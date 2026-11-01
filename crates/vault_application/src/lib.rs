@@ -9,6 +9,8 @@ pub mod copy_upgrade;
 
 #[cfg(feature = "local-write")]
 pub mod creation;
+#[cfg(any(test, feature = "dev-fixtures", feature = "local-write"))]
+pub use save::editing_authorization;
 #[cfg(feature = "local-write")]
 pub mod save_as;
 

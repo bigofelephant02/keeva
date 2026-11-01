@@ -621,7 +621,10 @@ uint32_t kl_local_recovery_retire(KlLocalScope recovery, const uint8_t *source_i
  * on its calling thread while both leases remain valid, propagates its status,
  * never stores action/context, and fails if directory selection changes.
  * Registration is source/epoch/host-generation bound. unregister revokes inflight
- * results; lock/shutdown also revoke. No passwords cross this capability ABI. */
+ * results; lock/shutdown also revoke. Unconfirmed typed editing authorization
+ * is owned by this registration: unregister/drop abandons its exact authority;
+ * confirm transfers ownership after platform observer adoption. Existing dirty
+ * candidates are retained. No passwords cross this capability ABI. */
 typedef uint32_t (*KlRestoreScopeAction)(void *, KlLocalScope, KlLocalScope);
 typedef struct {
     uint32_t abi_version; uint32_t reserved; void *context;

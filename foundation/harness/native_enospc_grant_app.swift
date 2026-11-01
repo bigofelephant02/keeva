@@ -89,7 +89,7 @@ private func exercise(_ root: URL, pinned: String, evidence: inout Evidence) thr
         try check(unlinkat(directory, ".keeplune-enospc-filler", 0) == 0)
         try check(fsync(directory) == 0)
     } }
-    try binding.reconcile()
+    try binding.reconcile(using: access, capability: grant)
     try check(reads.read(read).bytes == before)
     evidence.stages.append("space_released_and_reconciled")
     try binding.save()

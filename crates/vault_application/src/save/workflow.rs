@@ -905,6 +905,36 @@ impl CoreHost {
         attempt_id: u64,
         observed: &EncryptedSnapshot,
     ) -> Result<SaveResolution, CoreError> {
+        self.reconcile_inner(id, attempt_id, observed, None)
+            .map(|receipt| receipt.0)
+    }
+    pub fn reconcile_editing_authorization(
+        &self,
+        w: crate::editing_authorization::EditingAuthorizationWitness,
+        id: u64,
+        attempt_id: u64,
+        observed: &EncryptedSnapshot,
+    ) -> Result<crate::editing_authorization::EditingReconciliation, CoreError> {
+        let (_, w, status) = self.reconcile_inner(id, attempt_id, observed, Some(w))?;
+        Ok(crate::editing_authorization::EditingReconciliation {
+            witness: w.ok_or(CoreError::Internal)?,
+            status,
+        })
+    }
+    fn reconcile_inner(
+        &self,
+        id: u64,
+        attempt_id: u64,
+        observed: &EncryptedSnapshot,
+        witness: Option<crate::editing_authorization::EditingAuthorizationWitness>,
+    ) -> Result<
+        (
+            SaveResolution,
+            Option<crate::editing_authorization::EditingAuthorizationWitness>,
+            SaveStatus,
+        ),
+        CoreError,
+    > {
         if observed.bytes.len() > MAX_SNAPSHOT_BYTES {
             return Err(CoreError::ResourceLimit);
         }
@@ -914,6 +944,12 @@ impl CoreHost {
             version: observed.version,
         };
         let mut state = self.state()?;
+        if let Some(w) = witness {
+            crate::editing_authorization::check(&state, &w)?;
+            if w.binding.is_none_or(|(binding, _)| binding != id) {
+                return Err(CoreError::InvalidHandle);
+            }
+        }
         let record = state
             .saves
             .attempts
@@ -989,6 +1025,19 @@ impl CoreHost {
         }
         state.saves.attempts.remove(&attempt_id);
         state.changed()?;
-        Ok(resolution)
+        let status = state.saves.status(id)?;
+        let witness = match witness {
+            Some(mut w) => {
+                let (source, epoch) = updated_source.ok_or(CoreError::StaleEpoch)?;
+                if source != w.source {
+                    return Err(CoreError::StaleEpoch);
+                }
+                w.source_epoch = epoch;
+                crate::editing_authorization::check(&state, &w)?;
+                Some(w)
+            }
+            None => None,
+        };
+        Ok((resolution, witness, status))
     }
 }

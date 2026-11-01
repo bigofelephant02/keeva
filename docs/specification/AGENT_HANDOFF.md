@@ -129,3 +129,7 @@ A-05ar已完成cleanup_saved_recovery与源独占ticket，删除旧Swift清理�
 ## 2026-11-01：附件导出接续
 
 A-05as已交付候选58的typed附件导出，Swift旧exportAttachment业务已删；主ABI15/OutputScopePort1，readonly不需writer。Native130/Foundation66/strictClippy、Swift6四只读凭据provider、Flutter853/analyze与58真实只授权目标目录/成功/lock/冷开、独立XC字节/0600及原cipher不变通过。见typed-attachment-export-contract.md；frb-gap.md已按当前路由重列剩余创建/另存/私有副本/丢弃记录与导入/权限边界，不能据旧历史重复已迁项目。父A-05、B/F/G仍开，固定30/37、7项剩余，正式版本看current-application-installation.json。
+
+### 最新切片 A-05at（2026-11-01）
+
+编辑授权/重新授权已迁typed Rust，删除Swift旧生产authorizeEditing/reconcile/reauthorized业务；60实机修复设置重试资格缓存、保留接受版本，完整证据见typed-editing-authorization-contract.md。Native136/Foundation66/Flutter869与独立2产物比较通过，59失败已保留。余下以frb-gap.md当前路由为准，勿重复授权迁移；顶层仍30/37、7项未完成，完整V1不可称完成。

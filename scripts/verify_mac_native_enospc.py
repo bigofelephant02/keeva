@@ -40,7 +40,7 @@ def prepare():
     executable.parent.mkdir(parents=True, exist_ok=True)
     sources = ['FileAccess.swift', 'WriteDirectoryAccess.swift', 'ReadSourceBinding.swift', 'LocalWriteBinding.swift', 'RecoveryWorkspace.swift']
     run(['swiftc', '-swift-version', '6', '-warnings-as-errors', '-parse-as-library',
-         *[ROOT/'native/apple'/name for name in sources], ROOT/'foundation/harness/native_enospc_grant_app.swift',
+         *[ROOT/'native/apple'/name for name in sources], ROOT/'foundation/harness/legacy_editing_authorization.swift', ROOT/'foundation/harness/native_enospc_grant_app.swift',
          '-I', ROOT/'crates/vault_native/include', ROOT/'target/local-product/release/libvault_native.a', '-o', executable])
     (APP/'Contents/Info.plist').write_bytes(plistlib.dumps({'CFBundleIdentifier': BUNDLE_ID,
         'CFBundleName': 'Keeplune Sandbox Disk Full Harness', 'CFBundleExecutable': 'DiskFullHarness',

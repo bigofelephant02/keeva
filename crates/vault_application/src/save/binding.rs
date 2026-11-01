@@ -317,11 +317,46 @@ impl CoreHost {
         token: SessionToken,
         observed: &EncryptedSnapshot,
     ) -> Result<(), CoreError> {
+        self.reauthorize_inner(id, token, observed, None)
+            .map(|_| ())
+    }
+    pub fn reauthorize_editing_authorization(
+        &self,
+        w: crate::editing_authorization::EditingAuthorizationWitness,
+        id: u64,
+        token: SessionToken,
+        observed: &EncryptedSnapshot,
+    ) -> Result<crate::editing_authorization::EditingReconciliation, CoreError> {
+        let (w, status) = self.reauthorize_inner(id, token, observed, Some(w))?;
+        Ok(crate::editing_authorization::EditingReconciliation {
+            witness: w.ok_or(CoreError::Internal)?,
+            status,
+        })
+    }
+    fn reauthorize_inner(
+        &self,
+        id: u64,
+        token: SessionToken,
+        observed: &EncryptedSnapshot,
+        witness: Option<crate::editing_authorization::EditingAuthorizationWitness>,
+    ) -> Result<
+        (
+            Option<crate::editing_authorization::EditingAuthorizationWitness>,
+            SaveStatus,
+        ),
+        CoreError,
+    > {
         if observed.bytes.len() > MAX_SNAPSHOT_BYTES {
             return Err(CoreError::ResourceLimit);
         }
         let identity = EncryptedIdentity::of(&observed.bytes);
         let mut state = self.state()?;
+        if let Some(w) = witness {
+            crate::editing_authorization::check(&state, &w)?;
+            if w.token != token || w.binding.is_none_or(|(binding, _)| binding != id) {
+                return Err(CoreError::InvalidHandle);
+            }
+        }
         if other_dirty_source_model(&state, token)? {
             return Err(CoreError::Conflict);
         }
@@ -357,7 +392,17 @@ impl CoreHost {
         } else {
             SavePhase::Dirty
         };
-        state.changed()
+        state.changed()?;
+        let status = state.saves.status(id)?;
+        let witness = match witness {
+            Some(mut w) => {
+                w.binding = Some((id, status.authority));
+                crate::editing_authorization::check(&state, &w)?;
+                Some(w)
+            }
+            None => None,
+        };
+        Ok((witness, status))
     }
 
     pub fn save_reattach(

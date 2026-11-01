@@ -1,3 +1,9 @@
+## 2026-11-01：A-05at编辑授权/重新授权迁Rust
+
+- 删除Swift旧authorizeEditing路由及生产reconcile/reauthorized多步业务，九处Flutter调用转typed authorize/confirm/abandon；Native仅目录面板/书签/能力/观察者接纳。主ABI15不变，scope持有未确认授权，Core冻结所见revision/source/旧cookie与自己的reconcile转换回执；复用writer共享owner，取消只撤销本次authority，保留候选。
+- Native136、strictClippy/Foundation66、Swift6 ownership与Flutter869/49/analyze、Release60签名/部署通过。59实机发现设置authorized缓存滞后复用失效scope；60每次重试先读Rust资格后重新授权，已接受版本不重发mutation。真实首次授权/backup失败/目录权限失败/撤权/取消保留/重新授权保存/锁定冷开通过，失败cipher exact不变、每日点exact原cipher及2独立完整Canonical/重存/XC附件历史参数比较通过。所有注入恢复；隔离59/60正常退出注销移Trash，未碰真实库或数据容器。
+- 历史C合同验证helper仍只在harness，不把搬文件当全部Swift删除；剩余创建/另存/私有恢复副本/丢弃/记录管理/导入继续。固定30/37完成、7项未完成。正式安装另记；合同与有限证据见typed-editing-authorization-contract.md。
+
 ## 2026-11-01：安装已验收Release58
 
 - 来源ab0f797逐项源码hash与已验收候选一致，严格签名和主二进制/App.framework匹配；正式57确认未运行后，Release58覆盖 `~/Applications/Keeplune.app` 并重新注册，主ABI15、OutputScopePort1。

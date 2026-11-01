@@ -1,0 +1,89 @@
+{
+  "synthetic_only": true,
+  "source_sha256": "bf4fdf728f382ce9a5690231034f609221c45b29d67522205e30fcf7c5a6f06c",
+  "engine": {
+    "assembly_sha256": "d69a7bb2f144a3d2ea8c7fcc7bb0f81f66722b23f0d0170078e011d6c248dde2",
+    "sources": {
+      "foundation/interop/keepass/Headless.cs": "ce0e6be8b64778dcfdfafe05dca848b110225ccc478c92cab1ec83826ea89379",
+      "foundation/interop/keepass/HistoryAttachmentsGuiFixture.cs": "90aa74a402567e5834df853edcb27d528c48d49d2139495cd9b9b59eb999f443",
+      "foundation/interop/keepass/Program.cs": "322bd06b5aeb7a86998c7ef25531247770071073bb996bed43de4456bcc4b8a2",
+      "foundation/interop/keepass/StructuralUndo.cs": "13c1b09019a95ba0ae938aa64ea838e32fb00240f4d4c5eead47130ffcbe7727",
+      "foundation/interop/keepass/TotpGuiFixture.cs": "af50b08ebe85a59953e9b5a19a0360019c8a26480ca8de1fc77f627aaca60afd",
+      "foundation/interop/keepass/TypedBackupRestore.cs": "844063827a6ef7bba245dc0f84f6a1f960253bb6106a7ef6b97696b82862101b",
+      "foundation/interop/keepass/TypedEditingAuthorization.cs": "6ba84c1e586996ab7dec946c15d9fc34e521992de67ed9433a78601fcfa2650e",
+      "foundation/interop/keepass/TypedEntryWorkspace.cs": "6a52d837a9e630cc28c7886f5c629f1b671382d0cd34cddc7a6579fb2c57153b",
+      "foundation/interop/keepass/TypedRecovery.cs": "82820c97681a4b21098412e79e68bdf7abb4d55dea837857694b93eb688b7b29",
+      "foundation/interop/keepass/TypedRecoveryCleanup.cs": "b13914d390fa98b8d0163a8a54e0f8de3cb579b4101ccb4e07ca7d8868319e59",
+      "foundation/interop/keepass/VaultSettingsFaults.cs": "716b1a5f8fc337c867bb97d1f900819eb9f410705d8ea8de5e4c5454cd6ff03c",
+      "foundation/interop/keepass/EngineProbe.csproj": "115df82557d7bed72c8d34ea07d64df22bb32e6cd1f5bd9874ea8aad5813a725"
+    }
+  },
+  "source_counts": {
+    "groups": 3,
+    "current_entries": 2,
+    "history_versions": 3,
+    "per_entry_history_counts": [
+      0,
+      3
+    ],
+    "current_fields": 14,
+    "historical_fields": 21,
+    "current_attachments": 3,
+    "historical_attachments": 5,
+    "protected_current_and_history_fields": 10,
+    "custom_icons": 1,
+    "deleted_objects": 1,
+    "metadata_element_counts": {
+      "CustomData/Item": 3,
+      "CustomIcons/Icon": 1,
+      "Binaries/Binary": 0,
+      "MemoryProtection": 1,
+      "HistoryMaxItems": 1,
+      "HistoryMaxSize": 1
+    }
+  },
+  "gui": {
+    "ordinary_unlock_succeeded": true,
+    "initial_typed_authorization_succeeded": true,
+    "initial_name_saved": true,
+    "candidate_accepted_save_blocked": true,
+    "grant_revoked": true,
+    "explicit_reauthorization_succeeded": true,
+    "fixed_revision_retry_saved": true,
+    "cold_reopen_confirmed": true
+  },
+  "normalizer_changed": false,
+  "prepared_at_utc": "2026-11-01T00:32:42.556638+00:00",
+  "fault": {
+    "backup_path": "/Users/taicheng/Library/Containers/dev.keeplune.editing.authorization.typed.acceptance60/Data/Library/Application Support/Keeplune/Backups",
+    "held_backup_path": "/Users/taicheng/Library/Containers/dev.keeplune.editing.authorization.typed.acceptance60/Data/Library/Application Support/Keeplune/Backups-authorization60-held",
+    "original_directory_mode": 448,
+    "restored": true,
+    "backup_restored": true,
+    "directory_mode_restored": true
+  },
+  "additional_observations": {
+    "reauthorization_cancel_keeps_candidate": true,
+    "quit_before_first_writer_keeps_form": true,
+    "release_build": 60,
+    "fixed_revision_evidence": "GUI retained accepted candidate; typed coordinator/widget and Rust exact revision checks establish no restaging."
+  },
+  "engine_before_fixed_path60": {
+    "assembly_sha256": "7ff335c2ecbcde734ecdbf2b2709a8bd36972f47afc0e626d33248581ead4a0d",
+    "sources": {
+      "foundation/interop/keepass/Headless.cs": "ce0e6be8b64778dcfdfafe05dca848b110225ccc478c92cab1ec83826ea89379",
+      "foundation/interop/keepass/HistoryAttachmentsGuiFixture.cs": "90aa74a402567e5834df853edcb27d528c48d49d2139495cd9b9b59eb999f443",
+      "foundation/interop/keepass/Program.cs": "322bd06b5aeb7a86998c7ef25531247770071073bb996bed43de4456bcc4b8a2",
+      "foundation/interop/keepass/StructuralUndo.cs": "13c1b09019a95ba0ae938aa64ea838e32fb00240f4d4c5eead47130ffcbe7727",
+      "foundation/interop/keepass/TotpGuiFixture.cs": "af50b08ebe85a59953e9b5a19a0360019c8a26480ca8de1fc77f627aaca60afd",
+      "foundation/interop/keepass/TypedBackupRestore.cs": "844063827a6ef7bba245dc0f84f6a1f960253bb6106a7ef6b97696b82862101b",
+      "foundation/interop/keepass/TypedEditingAuthorization.cs": "39a9fe5a67e43b904e7e4c50dd08c5d726d6a4570a04d4077f39693d9559da53",
+      "foundation/interop/keepass/TypedEntryWorkspace.cs": "6a52d837a9e630cc28c7886f5c629f1b671382d0cd34cddc7a6579fb2c57153b",
+      "foundation/interop/keepass/TypedRecovery.cs": "82820c97681a4b21098412e79e68bdf7abb4d55dea837857694b93eb688b7b29",
+      "foundation/interop/keepass/TypedRecoveryCleanup.cs": "b13914d390fa98b8d0163a8a54e0f8de3cb579b4101ccb4e07ca7d8868319e59",
+      "foundation/interop/keepass/VaultSettingsFaults.cs": "716b1a5f8fc337c867bb97d1f900819eb9f410705d8ea8de5e4c5454cd6ff03c",
+      "foundation/interop/keepass/EngineProbe.csproj": "115df82557d7bed72c8d34ea07d64df22bb32e6cd1f5bd9874ea8aad5813a725"
+    }
+  },
+  "engine_change_reason": "Only fixed synthetic acceptance path 59 to 60; Canonical unchanged. Initial verifier refused old path before comparison."
+}

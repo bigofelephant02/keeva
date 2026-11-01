@@ -10,8 +10,9 @@ pub(super) use backup_read::{
     query_backup_list_typed, restore_verified_backup_typed, verify_backup_typed,
 };
 pub(super) use restore_unlock::{
-    abandon_typed as abandon_recovery_unlock_typed, cleanup_saved_recovery_typed,
-    restore as restore_vault_typed,
+    abandon_editing_authorization_typed, abandon_typed as abandon_recovery_unlock_typed,
+    authorize_vault_editing_typed, cleanup_saved_recovery_typed,
+    confirm_editing_authorization_typed, restore as restore_vault_typed,
 };
 pub(super) fn clear_backup_read_host(owner: Option<u64>) {
     backup_read::clear(owner);
@@ -1614,22 +1615,48 @@ pub unsafe extern "C" fn kl_local_reconcile(
 ) -> u32 {
     guard(|| {
         let c = context(host_handle, handle)?;
-        let (fd, fence) = unsafe { scope(vault)? };
-        let provider = c.file.bind(fd, &fence).map_err(storage)?;
-        provider.recover(&c.name).map_err(storage)?;
-        let observed = provider.read_snapshot(&c.name).map_err(storage)?;
-        let status = c.host.save_status(c.binding).map_err(Status::from)?;
-        if let Some(attempt) = status.attempt {
-            c.host
-                .save_reconcile(c.binding, attempt, &observed)
-                .map_err(Status::from)?;
-        } else {
-            c.host
-                .save_check_base(c.binding, &observed)
-                .map_err(Status::from)?;
-        }
+        unsafe { reconcile_context(&c, vault, None) }?;
         Ok(())
     })
+}
+unsafe fn reconcile_context(
+    c: &Context,
+    vault: KlLocalScope,
+    witness: Option<vault_application::editing_authorization::EditingAuthorizationWitness>,
+) -> Result<Option<vault_application::editing_authorization::EditingReconciliation>, Status> {
+    let (fd, fence) = unsafe { scope(vault)? };
+    let provider = c.file.bind(fd, &fence).map_err(storage)?;
+    provider.recover(&c.name).map_err(storage)?;
+    let observed = provider.read_snapshot(&c.name).map_err(storage)?;
+    let status = c.host.save_status(c.binding).map_err(Status::from)?;
+    if let Some(attempt) = status.attempt {
+        if let Some(w) = witness {
+            return c
+                .host
+                .reconcile_editing_authorization(w, c.binding, attempt, &observed)
+                .map(Some)
+                .map_err(Status::from);
+        }
+        c.host
+            .save_reconcile(c.binding, attempt, &observed)
+            .map_err(Status::from)?;
+    } else {
+        c.host
+            .save_check_base(c.binding, &observed)
+            .map_err(Status::from)?;
+    }
+    if let Some(w) = witness {
+        c.host
+            .check_editing_authorization(w)
+            .map_err(Status::from)?;
+        return Ok(Some(
+            vault_application::editing_authorization::EditingReconciliation {
+                witness: w,
+                status: c.host.save_status(c.binding).map_err(Status::from)?,
+            },
+        ));
+    }
+    Ok(None)
 }
 /// # Safety
 /// Fresh Native grant must cover the same directory; preserves all dirty state.
@@ -1648,32 +1675,59 @@ pub unsafe extern "C" fn kl_local_reauthorize(
             authority.write(0);
         }
         let c = context(host_handle, handle)?;
-        let (fd, fence) = unsafe { scope(vault)? };
-        let observed = c
-            .file
-            .bind(fd, &fence)
-            .map_err(storage)?
-            .read_snapshot(&c.name)
-            .map_err(storage)?;
-        let previous_authority = c
-            .host
-            .save_status(c.binding)
-            .map_err(Status::from)?
-            .authority;
-        c.host
-            .save_reauthorize(c.binding, c.token, &observed)
-            .map_err(Status::from)?;
-        platform_save_port::remove_authority(handle, previous_authority);
-        let cookie = c
-            .host
-            .save_status(c.binding)
-            .map_err(Status::from)?
-            .authority;
+        let (cookie, _) = unsafe { reauthorize_context(&c, handle, vault, None) }?;
         unsafe {
             authority.write(cookie);
         }
         Ok(())
     })
+}
+unsafe fn reauthorize_context(
+    c: &Context,
+    writer: u64,
+    vault: KlLocalScope,
+    witness: Option<vault_application::editing_authorization::EditingAuthorizationWitness>,
+) -> Result<
+    (
+        u64,
+        Option<vault_application::editing_authorization::EditingReconciliation>,
+    ),
+    Status,
+> {
+    let (fd, fence) = unsafe { scope(vault)? };
+    let observed = c
+        .file
+        .bind(fd, &fence)
+        .map_err(storage)?
+        .read_snapshot(&c.name)
+        .map_err(storage)?;
+    let previous_authority = c
+        .host
+        .save_status(c.binding)
+        .map_err(Status::from)?
+        .authority;
+    let receipt = if let Some(w) = witness {
+        Some(
+            c.host
+                .reauthorize_editing_authorization(w, c.binding, c.token, &observed)
+                .map_err(Status::from)?,
+        )
+    } else {
+        c.host
+            .save_reauthorize(c.binding, c.token, &observed)
+            .map_err(Status::from)?;
+        None
+    };
+    platform_save_port::remove_authority(writer, previous_authority);
+    let cookie = if let Some(receipt) = &receipt {
+        receipt.status.authority
+    } else {
+        c.host
+            .save_status(c.binding)
+            .map_err(Status::from)?
+            .authority
+    };
+    Ok((cookie, receipt))
 }
 /// # Safety
 /// Recover original sidecars before a new context/source is opened. Explicit user

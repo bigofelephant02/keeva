@@ -454,7 +454,40 @@ class SyntheticCore {
           'authorized': authorized,
           if (!missingCredentialRevision) 'revision': historyRevision,
         };
-      case 'authorizeEditing':
+      case 'selectVaultWriteScope':
+        final allowed = await handle(
+          MethodCall('syntheticSelectWriteDirectory', call.arguments),
+        );
+        if (allowed != true) return null;
+        if (args['handle'] == null)
+          return {'grantOnly': true, 'selection': expectedSource};
+        return {
+          'host': 2,
+          'source': 1,
+          'handle': 1,
+          'epoch': 1,
+          'registration': 61,
+          'selection': expectedSource,
+          'ticket': 'synthetic-editing-authorization',
+        };
+      case 'adoptEditingAuthorization':
+        expectSync(args['registration'], 61);
+        expectSync(args['writer'], 17);
+        expectSync(args['authority'], 23);
+        return true;
+      case 'closeEditingAuthorizationScope':
+        expectSync(args['registration'], 61);
+        return true;
+      case 'syntheticTypedEditingAuthorization':
+        expectSync(args['host'], 2);
+        expectSync(args['source'], 1);
+        expectSync(args['registration'], 61);
+        expectSync(args['handle'], 1);
+        expectSync(args['epoch'], 1);
+        if (args['revision'] != historyRevision)
+          throw PlatformException(code: 'core_10');
+        return true;
+      case 'syntheticSelectWriteDirectory':
         authorizations++;
         if (cancelAuthorization) return false;
         authorized = true;

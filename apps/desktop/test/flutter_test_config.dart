@@ -95,6 +95,69 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  Future<frb.BridgeEditingAuthorization> crateApiAuthorizeVaultEditing({
+    required BigInt hostHandle,
+    required BigInt sourceHandle,
+    required BigInt registration,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt expectedRevision,
+    BigInt? previousWriter,
+    BigInt? previousAuthority,
+  }) async {
+    try {
+      await coreChannel.invokeMethod<void>(
+        'syntheticTypedEditingAuthorization',
+        {
+          'host': hostHandle.toInt(),
+          'source': sourceHandle.toInt(),
+          'registration': registration.toInt(),
+          'handle': sessionHandle.toInt(),
+          'epoch': epoch.toInt(),
+          'revision': expectedRevision.toInt(),
+        },
+      );
+    } on PlatformException catch (e) {
+      if (e.code == 'core_10')
+        throw frb.BridgeEditingAuthorizationError.conflict;
+      rethrow;
+    }
+    return frb.BridgeEditingAuthorization(
+      host: hostHandle,
+      source: sourceHandle,
+      registration: registration,
+      sessionHandle: sessionHandle,
+      epoch: epoch,
+      writer: previousWriter ?? BigInt.from(17),
+      authority: BigInt.from(23),
+      revision: expectedRevision,
+      savedRevision: expectedRevision,
+      sourceEpoch: BigInt.one,
+      reusedWriter: previousWriter != null,
+    );
+  }
+
+  @override
+  Future<void> crateApiConfirmEditingAuthorization({
+    required BigInt hostHandle,
+    required BigInt sourceHandle,
+    required BigInt registration,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt writer,
+    required BigInt authority,
+  }) async {}
+  @override
+  Future<void> crateApiAbandonEditingAuthorization({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt writer,
+    required BigInt authority,
+    required bool reusedWriter,
+  }) async {}
+
+  @override
   Future<frb.BridgeAttachmentExportResult> crateApiExportEntryAttachment({
     required BigInt hostHandle,
     required BigInt sessionHandle,

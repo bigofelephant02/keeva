@@ -44,6 +44,38 @@ class CoreBridge {
         }
         deinit { scope.close(); access.shutdown() }
     }
+    private final class EditingAuthorizationSelection: @unchecked Sendable {
+        let scope: NativeRestoreScopeRegistration?
+        let writes: NativeWriteDirectoryAccess
+        let grant: WriteDirectoryCapability
+        let previousGrant: WriteDirectoryCapability?
+        let previous: NativeLocalWriteBinding?
+        let token: KlSessionToken?
+        let selection: String
+        let source: UInt64
+        let ticket = UUID().uuidString
+        var candidate: NativeLocalWriteBinding?
+        var transferred = false
+        init(scope: NativeRestoreScopeRegistration?, writes: NativeWriteDirectoryAccess, grant: WriteDirectoryCapability,
+             previousGrant: WriteDirectoryCapability?, previous: NativeLocalWriteBinding?, token: KlSessionToken?,
+             selection: String, source: UInt64) {
+            self.scope = scope; self.writes = writes; self.grant = grant; self.previousGrant = previousGrant
+            self.previous = previous; self.token = token; self.selection = selection; self.source = source
+        }
+        private let closeMutex = NSLock()
+        private var closed = false
+        func close() {
+            closeMutex.lock()
+            guard !closed else { closeMutex.unlock(); return }
+            closed = true
+            let revoke = !transferred
+            closeMutex.unlock()
+            scope?.close()
+            if revoke { candidate?.revokeBoundAuthority(); writes.revoke(grant) }
+        }
+        deinit { close() }
+    }
+    private var editingAuthorizationSelection: EditingAuthorizationSelection?
     private var recoveryCleanupCapability: RecoveryCleanupCapability?
     private var restoreUnlockScope: NativeRestoreScopeRegistration?
     private var unlockPublication: (ticket: String, selection: String, source: UInt64)?
@@ -135,6 +167,7 @@ class CoreBridge {
         if let inactiveObserver { NSWorkspace.shared.notificationCenter.removeObserver(inactiveObserver) }
         clearClipboard()
         recoveryCleanupCapability = nil
+        editingAuthorizationSelection?.close(); editingAuthorizationSelection = nil
         backupReadScope?.close()
         attachmentRead?.shutdown(); attachmentExportScope?.close()
         pendingRecoveryCopy?.cancel()
@@ -241,6 +274,7 @@ class CoreBridge {
 
     private func reset() {
         recoveryCleanupCapability = nil
+        editingAuthorizationSelection?.close(); editingAuthorizationSelection = nil
         backupReadScope?.close(); backupReadScope = nil
         generation += 1
         unlockPublication = nil
@@ -274,6 +308,7 @@ class CoreBridge {
     // unlock. Closing the library uses reset() instead.
     private func revokeSessionPresentation(invalidatePending: Bool = true) {
         recoveryCleanupCapability = nil
+        editingAuthorizationSelection?.close(); editingAuthorizationSelection = nil
         backupReadScope?.close(); backupReadScope = nil
         if invalidatePending {
             generation += 1
@@ -464,7 +499,11 @@ class CoreBridge {
     }
     func requestClose(_ completion: @escaping (Bool) -> Void) {
         guard !closePending else { completion(false); return }
-        if local == nil { reset(); completion(true); return }
+        // A provisional or absent writer does not mean the Flutter form has no
+        // draft. Only an idle unauthenticated platform view may close directly.
+        if activeSession == nil && !interfaceBlocked && editingAuthorizationSelection == nil {
+            reset(); completion(true); return
+        }
         closePending = true
         channel?.invokeMethod("requestClose", arguments: nil) { value in
             self.closePending = false
@@ -473,54 +512,120 @@ class CoreBridge {
             completion(allowed)
         }
     }
-    private func authorizeEditing(_ args: [String: Any], _ result: @escaping FlutterResult) {
-        guard args["selection"] as? String == selectionID else { result(FlutterError(code: "stale", message: "密码库已切换，请重试", details: nil)); return }
-        guard let url = vaultURL, let workspace, let sourceID, let readBookmark, let writes = writeAccess else {
-            result(FlutterError(code: "closed", message: "请重新打开密码库", details: nil)); return
+    private func selectVaultWriteScope(_ args: [String: Any], _ result: @escaping FlutterResult) {
+        guard args["selection"] as? String == selectionID, let selectionID,
+              editingAuthorizationSelection == nil,
+              let url = vaultURL, let workspace, let sourceID, let readBookmark, let writes = writeAccess,
+              let source = binding else {
+            result(FlutterError(code: "stale", message: "密码库已切换，请重新打开后重试", details: nil)); return
         }
-        if let local {
-            guard let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
-                  local.acceptsSession(handle: handle, epoch: epoch) else {
+        let token: KlSessionToken?
+        if args["handle"] != nil || args["epoch"] != nil || args["host"] != nil {
+            guard args["host"] as? UInt64 == host,
+                  let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
+                  activeSession?.handle == handle, activeSession?.epoch == epoch,
+                  attachmentSessionIsCurrent(handle, epoch) else {
+                result(FlutterError(code: "stale", message: "操作已失效，请重新解锁密码库", details: nil)); return
+            }
+            token = KlSessionToken(handle: handle, epoch: epoch)
+        } else {
+            guard activeSession == nil, local == nil else {
+                result(FlutterError(code: "stale", message: "请重新检查密码库状态", details: nil)); return
+            }
+            token = nil
+        }
+        let previous = local, previousGrant = writeCapability, started = generation
+        if let previous {
+            let identity = previous.transportIdentity
+            guard let token, identity.host == host, identity.handle == token.handle, identity.epoch == token.epoch else {
                 result(FlutterError(code: "stale", message: "操作已失效，请重新解锁密码库", details: nil)); return
             }
         }
-        let started = generation
         let panel = NSOpenPanel()
         panel.title = "允许保存密码库"
         panel.message = "选择密码库所在文件夹，以便安全保存文件并保留备份。"
         panel.canChooseDirectories = true; panel.canChooseFiles = false; panel.allowsMultipleSelection = false
         panel.directoryURL = url.deletingLastPathComponent()
-        guard panel.runModal() == .OK, let selected = panel.url else { result(false); return }
+        guard panel.runModal() == .OK, let selected = panel.url else { result(nil); return }
         do {
             guard started == generation, selected.standardizedFileURL == url.deletingLastPathComponent().standardizedFileURL else {
                 throw FileAccessFailure.invalidGrant
             }
             let bookmark = try DirectoryWriteBookmark.forSelectedDirectory(selected)
-            let capability = try writes.openBookmark(bookmark), previousBinding = local
-            let handle = args["handle"] as? UInt64, epoch = args["epoch"] as? UInt64
+            let capability = try writes.openBookmark(bookmark)
             work(result, publish: { payload in
-                let old = self.writeCapability
-                self.writeCapability = capability
-                if let old, old != capability { writes.revoke(old) }
-                if let local = payload as? NativeLocalWriteBinding { self.local = local }
-                return true
+                guard let choice = payload as? EditingAuthorizationSelection,
+                      self.editingAuthorizationSelection == nil, self.local === previous,
+                      self.selectionID == selectionID, self.binding?.source == source.source else { throw FileAccessFailure.revoked }
+                if token == nil {
+                    guard self.activeSession == nil, self.local == nil else { throw FileAccessFailure.revoked }
+                    let old = self.writeCapability
+                    self.writeCapability = capability
+                    choice.transferred = true
+                    if let old, old != capability { writes.revoke(old) }
+                    return ["grantOnly": true, "selection": selectionID]
+                }
+                guard let scope = choice.scope, let token else { throw FileAccessFailure.invalidGrant }
+                self.editingAuthorizationSelection = choice
+                var transport: [String: Any] = ["host": self.host, "source": source.source, "registration": scope.registration,
+                    "handle": token.handle, "epoch": token.epoch, "selection": selectionID, "ticket": choice.ticket]
+                if let previous {
+                    transport["previousWriter"] = previous.writerHandle
+                    transport["previousAuthority"] = previous.boundAuthority
+                }
+                return transport
             }) {
                 do {
-                let previous = try workspace.location(sourceID: sourceID)
-                try workspace.rememberSelection(.init(sourceID: sourceID, filename: url.lastPathComponent,
-                    readBookmark: readBookmark, writeDirectoryBookmark: bookmark.storedData(), lastOpened: Date()), replacing: previous?.version)
-                if let previousBinding {
-                    return try previousBinding.reauthorized(vaultAccess: writes, vault: capability,
-                        recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
-                }
-                if let handle, let epoch {
-                    return try NativeLocalWriteBinding(host: self.host, token: KlSessionToken(handle: handle, epoch: epoch), name: url.lastPathComponent,
-                        sourceID: sourceID, vaultAccess: writes, vault: capability, recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
-                }
-                return true
+                    let saved = try workspace.location(sourceID: sourceID)
+                    try workspace.rememberSelection(.init(sourceID: sourceID, filename: url.lastPathComponent,
+                        readBookmark: readBookmark, writeDirectoryBookmark: bookmark.storedData(), lastOpened: Date()), replacing: saved?.version)
+                    let scope = try token.map { _ in
+                        try NativeRestoreScopeRegistration(host: self.host, source: source.source, sourceID: sourceID,
+                            name: url.lastPathComponent, vaultAccess: writes, vault: capability,
+                            recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
+                    }
+                    return EditingAuthorizationSelection(scope: scope, writes: writes, grant: capability,
+                        previousGrant: previousGrant, previous: previous, token: token,
+                        selection: selectionID, source: source.source)
                 } catch { writes.revoke(capability); throw error }
             }
         } catch { result(failure(error)) }
+    }
+
+    private func adoptEditingAuthorization(_ args: [String: Any], _ result: @escaping FlutterResult) {
+        guard let choice = editingAuthorizationSelection, let scope = choice.scope, let token = choice.token,
+              args["ticket"] as? String == choice.ticket, args["registration"] as? UInt64 == scope.registration,
+              args["selection"] as? String == choice.selection, selectionID == choice.selection,
+              args["host"] as? UInt64 == host, args["source"] as? UInt64 == choice.source, binding?.source == choice.source,
+              args["handle"] as? UInt64 == token.handle, args["epoch"] as? UInt64 == token.epoch,
+              let writer = args["writer"] as? UInt64, let authority = args["authority"] as? UInt64,
+              let reused = args["reusedWriter"] as? Bool, reused == (choice.previous != nil),
+              choice.previous == nil || choice.previous?.writerHandle == writer,
+              local === choice.previous, attachmentSessionIsCurrent(token.handle, token.epoch) else { result(false); return }
+        do {
+            choice.candidate = try scope.adoptEditing(token: token, writer: writer, authority: authority, previous: choice.previous)
+            result(true)
+        } catch { result(failure(error)) }
+    }
+
+    private func closeEditingAuthorizationScope(_ args: [String: Any], _ result: @escaping FlutterResult) {
+        guard let choice = editingAuthorizationSelection, let scope = choice.scope,
+              args["registration"] as? UInt64 == scope.registration else { result(false); return }
+        if args["complete"] as? Bool == true {
+            guard let token = choice.token, let candidate = choice.candidate, local === choice.previous,
+                  selectionID == choice.selection, binding?.source == choice.source,
+                  attachmentSessionIsCurrent(token.handle, token.epoch),
+                  let state = try? candidate.state(), state.authority == candidate.boundAuthority else {
+                choice.close(); editingAuthorizationSelection = nil; result(false); return
+            }
+            candidate.claimEditingOwnership()
+            local = candidate
+            writeCapability = choice.grant
+            choice.transferred = true
+            if let old = choice.previousGrant, old != choice.grant { choice.writes.revoke(old) }
+        }
+        editingAuthorizationSelection?.close(); editingAuthorizationSelection = nil
+        result(true)
     }
 
     private func activateCreated(_ location: NewLocation, bookmark: Data, _ result: @escaping FlutterResult) {
@@ -1194,7 +1299,9 @@ class CoreBridge {
             guard args["registration"] as? UInt64 == attachmentExportScope?.registration else { result(false); return }
             attachmentExportScope?.close(); attachmentExportScope = nil
             result(true)
-        case "authorizeEditing": authorizeEditing(args, result)
+        case "selectVaultWriteScope": selectVaultWriteScope(args, result)
+        case "adoptEditingAuthorization": adoptEditingAuthorization(args, result)
+        case "closeEditingAuthorizationScope": closeEditingAuthorizationScope(args, result)
         case "saveScopeIdentity":
             guard let local, let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
                   activeSession?.handle == handle, activeSession?.epoch == epoch,

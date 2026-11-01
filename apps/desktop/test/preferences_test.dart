@@ -121,7 +121,23 @@ class PreferencesBackend {
         vaultCore.snapshotUnlocked = false;
         await native('sessionRevoked');
         return true;
-      case 'authorizeEditing':
+      case 'selectVaultWriteScope':
+        final allowed = await handle(
+          MethodCall('syntheticSelectWriteDirectory', call.arguments),
+        );
+        if (allowed != true) return null;
+        if ((call.arguments as Map)['handle'] == null)
+          return {'grantOnly': true, 'selection': vaultCore.expectedSource};
+        return {
+          'host': 2,
+          'source': 1,
+          'handle': 1,
+          'epoch': 1,
+          'registration': 61,
+          'selection': vaultCore.expectedSource,
+          'ticket': 'synthetic-editing-authorization',
+        };
+      case 'syntheticSelectWriteDirectory':
         vaultCore.authorizations++;
         if (pendingRestoreAuthorization != null)
           return pendingRestoreAuthorization!.future;

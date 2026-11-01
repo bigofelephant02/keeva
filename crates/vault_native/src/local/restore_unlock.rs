@@ -23,6 +23,7 @@ impl Drop for OwnedPort {
     }
 }
 struct Registration {
+    pending_authorization: Mutex<Option<editing_authorization::PendingAuthorization>>,
     owner: u64,
     source: u64,
     host: Arc<CoreHost>,
@@ -49,6 +50,7 @@ pub(super) fn clear(owner: Option<u64>) {
     };
     for r in removed {
         r.active.store(false, Ordering::SeqCst);
+        editing_authorization::withdraw(&r);
     }
 }
 fn validate(r: &Registration) -> Result<(), Status> {
@@ -133,6 +135,7 @@ pub unsafe extern "C" fn kl_restore_scope_register(
         let generation = state.generation;
         unsafe { port.retain.expect("validated provider")(port.context) };
         let r = Arc::new(Registration {
+            pending_authorization: Mutex::new(None),
             owner,
             source,
             host,
@@ -173,6 +176,7 @@ pub extern "C" fn kl_restore_scope_unregister(owner: u64, id: u64) -> u32 {
             ports.remove(&id).ok_or(Status::InvalidHandle)?
         };
         r.active.store(false, Ordering::SeqCst);
+        editing_authorization::withdraw(&r);
         Ok(())
     })
 }
@@ -382,3 +386,15 @@ pub(crate) fn abandon_typed(
 #[path = "recovery_cleanup.rs"]
 mod recovery_cleanup;
 pub(crate) use recovery_cleanup::cleanup as cleanup_saved_recovery_typed;
+
+#[path = "editing_authorization.rs"]
+mod editing_authorization;
+pub(crate) use editing_authorization::{
+    abandon as abandon_editing_authorization_typed, authorize as authorize_vault_editing_typed,
+    confirm as confirm_editing_authorization_typed,
+};
+impl Drop for Registration {
+    fn drop(&mut self) {
+        editing_authorization::withdraw(self);
+    }
+}

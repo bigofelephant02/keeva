@@ -358,8 +358,16 @@ private final class LocalHandle: @unchecked Sendable {
     let host: UInt64
     let context: UInt64
     let token: KlSessionToken
-    init(host: UInt64, context: UInt64, token: KlSessionToken) { self.host = host; self.context = context; self.token = token }
-    deinit { _ = kl_local_close(host, context) }
+    private let ownershipMutex = NSLock()
+    private var ownsContext: Bool
+    init(host: UInt64, context: UInt64, token: KlSessionToken, ownsContext: Bool = true) {
+        self.host = host; self.context = context; self.token = token; self.ownsContext = ownsContext
+    }
+    func claimContextOwnership() { ownershipMutex.lock(); ownsContext = true; ownershipMutex.unlock() }
+    deinit {
+        ownershipMutex.lock(); let close = ownsContext; ownershipMutex.unlock()
+        if close { _ = kl_local_close(host, context) }
+    }
     func revoke(_ authority: UInt64) { _ = kl_local_revoke(host, context, authority) }
 }
 
@@ -407,10 +415,19 @@ struct NativeRecoveryRetirementObservation: Sendable {
     }
 }
 
+struct NativeWriterTransportIdentity: Sendable {
+    let host: UInt64
+    let writer: UInt64
+    let handle: UInt64
+    let epoch: UInt64
+    let authority: UInt64
+}
+
 // Rust owns Dirty, revision, candidate identity and uncertain outcomes. This
 // object holds scoped Native capabilities and exact observer cookies only.
 final class NativeLocalWriteBinding: @unchecked Sendable {
     private let owner: LocalHandle
+    let boundAuthority: UInt64
     private let vaultAccess: NativeWriteDirectoryAccess
     private let vault: WriteDirectoryCapability
     private let recoveryAccess: NativeWriteDirectoryAccess
@@ -426,7 +443,7 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
         let first = try vaultAccess.observeRevocation(vault) { owner.revoke(authority) }
         do {
             let second = try recoveryAccess.observeRevocation(recovery) { owner.revoke(authority) }
-            self.owner = owner; self.vaultAccess = vaultAccess; self.vault = vault
+            self.owner = owner; self.boundAuthority = authority; self.vaultAccess = vaultAccess; self.vault = vault
             self.recoveryAccess = recoveryAccess; self.recovery = recovery
             self.vaultObserver = first; self.recoveryObserver = second
         } catch {
@@ -461,6 +478,39 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
               session.unlocked == 1, session.epoch == token.epoch else { throw FileAccessFailure.revoked }
         return try Self(owner: LocalHandle(host: host, context: context, token: token), authority: authority,
                         vaultAccess: vaultAccess, vault: vault, recoveryAccess: recoveryAccess, recovery: recovery)
+    }
+    var writerHandle: UInt64 { owner.context }
+    var transportIdentity: NativeWriterTransportIdentity {
+        NativeWriterTransportIdentity(host: owner.host, writer: owner.context,
+            handle: owner.token.handle, epoch: owner.token.epoch, authority: boundAuthority)
+    }
+    func claimEditingOwnership() { owner.claimContextOwnership() }
+    func revokeBoundAuthority() { owner.revoke(boundAuthority) }
+    static func adoptEditing(host: UInt64, token: KlSessionToken, context: UInt64, authority: UInt64,
+                             previous: NativeLocalWriteBinding?,
+                             vaultAccess: NativeWriteDirectoryAccess, vault: WriteDirectoryCapability,
+                             recoveryAccess: NativeWriteDirectoryAccess, recovery: WriteDirectoryCapability) throws -> NativeLocalWriteBinding {
+        guard context != 0, authority != 0 else { throw FileAccessFailure.invalidGrant }
+        var state = KlLocalState(), session = KlSessionStatus()
+        let code = kl_local_state(host, context, &state)
+        guard code == KL_OK else { throw NativeCoreFailure(status: code) }
+        guard state.authority == authority,
+              kl_session_status(host, token.handle, &session) == KL_OK,
+              session.unlocked == 1, session.epoch == token.epoch else { throw FileAccessFailure.revoked }
+        let owner: LocalHandle
+        if let previous {
+            guard previous.owner.host == host, previous.owner.context == context,
+                  previous.owner.token.handle == token.handle, previous.owner.token.epoch == token.epoch else {
+                throw FileAccessFailure.invalidGrant
+            }
+            owner = previous.owner
+        } else {
+            // Rust retains provisional ownership until confirm. Failed observer
+            // installation must not close a later authority unconditionally.
+            owner = LocalHandle(host: host, context: context, token: token, ownsContext: false)
+        }
+        return try Self(owner: owner, authority: authority, vaultAccess: vaultAccess, vault: vault,
+                        recoveryAccess: recoveryAccess, recovery: recovery)
     }
     deinit {
         vaultAccess.removeRevocationObserver(vaultObserver)
@@ -808,28 +858,6 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
             if attempted && (code == KL_OK || code == KL_COMMIT_UNCERTAIN) { throw NativeCoreFailure(status: UInt32(KL_COMMIT_UNCERTAIN)) }
             throw error
         }
-    }
-    func reconcile() throws { try reconcile(using: vaultAccess, capability: vault) }
-    func reconcile(using access: NativeWriteDirectoryAccess, capability: WriteDirectoryCapability) throws {
-        let code = try access.withDirectory(capability) { lease in try withLocalDirectoryScope(lease) { scope in
-            kl_local_reconcile(owner.host, owner.context, scope)
-        } }
-        guard code == KL_OK else { throw NativeCoreFailure(status: code) }
-    }
-    func reauthorized(vaultAccess: NativeWriteDirectoryAccess, vault: WriteDirectoryCapability,
-                      recoveryAccess: NativeWriteDirectoryAccess, recovery: WriteDirectoryCapability) throws -> NativeLocalWriteBinding {
-        // The caller explicitly chose reauthorization/recovery. Retire the old
-        // cookie first, reconcile only known old/new bytes under the fresh grant,
-        // then ask Core to rebind the still-unlocked model without marking saved.
-        owner.revoke(try state().authority)
-        try reconcile(using: vaultAccess, capability: vault)
-        var authority: UInt64 = 0
-        let code = try vaultAccess.withDirectory(vault) { lease in try withLocalDirectoryScope(lease) { scope in
-            kl_local_reauthorize(owner.host, owner.context, scope, &authority)
-        } }
-        guard code == KL_OK else { throw NativeCoreFailure(status: code) }
-        return try Self(owner: owner, authority: authority, vaultAccess: vaultAccess, vault: vault,
-                        recoveryAccess: recoveryAccess, recovery: recovery)
     }
     static func restore(host: UInt64, source: UInt64, name: String, sourceID: Data,
                         password: Data?, keyfile: Data?, vaultAccess: NativeWriteDirectoryAccess,

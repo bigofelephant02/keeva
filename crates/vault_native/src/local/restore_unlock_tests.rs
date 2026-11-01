@@ -28,6 +28,41 @@ unsafe extern "C" fn restore_scopes(
     if p.fault.load(Ordering::SeqCst) == 10 {
         return Status::StorageUnavailable as u32;
     }
+    if p.fault.load(Ordering::SeqCst) == 11 {
+        return 0;
+    }
+    if p.fault.load(Ordering::SeqCst) == 12 {
+        let pointer = context as usize;
+        let vault = p.provider.vault.as_raw_fd();
+        let recovery = p.provider.recovery.as_raw_fd();
+        return std::thread::spawn(move || unsafe {
+            action(
+                pointer as *mut c_void,
+                KlLocalScope {
+                    descriptor: vault,
+                    reserved: 0,
+                    callbacks: KlLocalCallbacks {
+                        context: std::ptr::null_mut(),
+                        check: Some(check),
+                        publish: Some(publish),
+                        io_denied: None,
+                    },
+                },
+                KlLocalScope {
+                    descriptor: recovery,
+                    reserved: 0,
+                    callbacks: KlLocalCallbacks {
+                        context: std::ptr::null_mut(),
+                        check: Some(check),
+                        publish: Some(publish),
+                        io_denied: None,
+                    },
+                },
+            )
+        })
+        .join()
+        .unwrap_or(255);
+    }
     let result = unsafe {
         action(
             context,
@@ -583,3 +618,6 @@ fn typed_saved_recovery_cleanup_outer_failure_before_action_preserves_draft_and_
     assert!(matches!(f.recovery_blob(), Err(StorageError::NotFound)));
     let _ = kl_restore_scope_unregister(f.request.host_handle, retry);
 }
+
+#[path = "editing_authorization_tests.rs"]
+mod editing_authorization_tests;
