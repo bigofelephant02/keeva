@@ -1,0 +1,537 @@
+{
+  "schema": 1,
+  "started_at": "2026-11-01T07:51:53.248599+00:00",
+  "status": "passed",
+  "elapsed_seconds": 230.781,
+  "measurement": "command wall time, including compilation, lock waits, process startup and tests; not compiler-only time",
+  "stages": [
+    {
+      "number": 1,
+      "label": "python3 verify_vendor.py",
+      "category": "verification_script",
+      "status": "passed",
+      "started_at": "2026-11-01T07:51:53.249128+00:00",
+      "elapsed_seconds": 0.145
+    },
+    {
+      "number": 2,
+      "label": "production dependency graph",
+      "category": "rust_graph",
+      "status": "passed",
+      "started_at": "2026-11-01T07:51:53.394864+00:00",
+      "elapsed_seconds": 0.258
+    },
+    {
+      "number": 3,
+      "label": "cargo fmt",
+      "category": "rust",
+      "status": "passed",
+      "started_at": "2026-11-01T07:51:53.653702+00:00",
+      "elapsed_seconds": 0.516
+    },
+    {
+      "number": 4,
+      "label": "cargo test --workspace",
+      "category": "rust",
+      "status": "passed",
+      "started_at": "2026-11-01T07:51:54.169907+00:00",
+      "elapsed_seconds": 4.825
+    },
+    {
+      "number": 5,
+      "label": "cargo test -p vault_storage --features dev-fixtures",
+      "category": "rust",
+      "status": "passed",
+      "started_at": "2026-11-01T07:51:58.995884+00:00",
+      "elapsed_seconds": 4.794
+    },
+    {
+      "number": 6,
+      "label": "cargo test -p vault_storage --features authorized-storage",
+      "category": "rust",
+      "status": "passed",
+      "started_at": "2026-11-01T07:52:03.790964+00:00",
+      "elapsed_seconds": 3.012
+    },
+    {
+      "number": 7,
+      "label": "cargo test -p vault_storage --features copy-upgrade",
+      "category": "rust",
+      "status": "passed",
+      "started_at": "2026-11-01T07:52:06.803821+00:00",
+      "elapsed_seconds": 3.399
+    },
+    {
+      "number": 8,
+      "label": "cargo test -p vault_storage --features recovery-store",
+      "category": "rust",
+      "status": "passed",
+      "started_at": "2026-11-01T07:52:10.203951+00:00",
+      "elapsed_seconds": 3.769
+    },
+    {
+      "number": 9,
+      "label": "cargo test -p vault_storage --features backup-store",
+      "category": "rust",
+      "status": "passed",
+      "started_at": "2026-11-01T07:52:13.973361+00:00",
+      "elapsed_seconds": 3.923
+    },
+    {
+      "number": 10,
+      "label": "cargo clippy -p vault_storage --features recovery-store --all-targets",
+      "category": "rust",
+      "status": "passed",
+      "started_at": "2026-11-01T07:52:17.896608+00:00",
+      "elapsed_seconds": 0.77
+    },
+    {
+      "number": 11,
+      "label": "cargo clippy -p vault_storage --features authorized-storage --all-targets",
+      "category": "rust",
+      "status": "passed",
+      "started_at": "2026-11-01T07:52:18.666980+00:00",
+      "elapsed_seconds": 0.553
+    },
+    {
+      "number": 12,
+      "label": "cargo test -p vault_kdbx --features dev-fixtures",
+      "category": "rust",
+      "status": "passed",
+      "started_at": "2026-11-01T07:52:19.220591+00:00",
+      "elapsed_seconds": 4.641
+    },
+    {
+      "number": 13,
+      "label": "cargo test -p vault_kdbx --features local-write",
+      "category": "rust",
+      "status": "passed",
+      "started_at": "2026-11-01T07:52:23.862468+00:00",
+      "elapsed_seconds": 12.16
+    },
+    {
+      "number": 14,
+      "label": "cargo test -p vault_application --features copy-upgrade",
+      "category": "rust",
+      "status": "passed",
+      "started_at": "2026-11-01T07:52:36.027751+00:00",
+      "elapsed_seconds": 1.16
+    },
+    {
+      "number": 15,
+      "label": "cargo test -p vault_kdbx --features copy-upgrade",
+      "category": "rust",
+      "status": "passed",
+      "started_at": "2026-11-01T07:52:37.188662+00:00",
+      "elapsed_seconds": 11.978
+    },
+    {
+      "number": 16,
+      "label": "cargo test -p vault_native --features local-product",
+      "category": "rust",
+      "status": "passed",
+      "started_at": "2026-11-01T07:52:49.167469+00:00",
+      "elapsed_seconds": 16.02
+    },
+    {
+      "number": 17,
+      "label": "cargo test -p vault_native --features copy-product",
+      "category": "rust",
+      "status": "passed",
+      "started_at": "2026-11-01T07:53:05.189096+00:00",
+      "elapsed_seconds": 14.321
+    },
+    {
+      "number": 18,
+      "label": "cargo test -p vault_native --features acceptance-storage-probe",
+      "category": "rust",
+      "status": "passed",
+      "started_at": "2026-11-01T07:53:19.511292+00:00",
+      "elapsed_seconds": 15.297
+    },
+    {
+      "number": 19,
+      "label": "cargo test --features save_kdbx4 --lib manifest=keepass",
+      "category": "rust",
+      "status": "passed",
+      "started_at": "2026-11-01T07:53:34.809535+00:00",
+      "elapsed_seconds": 0.51
+    },
+    {
+      "number": 20,
+      "label": "cargo test --features save_kdbx4 --lib manifest=keepass",
+      "category": "rust",
+      "status": "passed",
+      "started_at": "2026-11-01T07:53:35.319866+00:00",
+      "elapsed_seconds": 0.073
+    },
+    {
+      "number": 21,
+      "label": "cargo clippy --workspace --all-features --all-targets",
+      "category": "rust",
+      "status": "passed",
+      "started_at": "2026-11-01T07:53:35.393988+00:00",
+      "elapsed_seconds": 2.785
+    },
+    {
+      "number": 22,
+      "label": "cargo build -p vault_native --release",
+      "category": "rust",
+      "status": "passed",
+      "started_at": "2026-11-01T07:53:38.179510+00:00",
+      "elapsed_seconds": 0.181
+    },
+    {
+      "number": 23,
+      "label": "python3 verify_acceptance_probe.py",
+      "category": "verification_script",
+      "status": "passed",
+      "started_at": "2026-11-01T07:53:38.361312+00:00",
+      "elapsed_seconds": 15.983
+    },
+    {
+      "number": 24,
+      "label": "cargo fmt manifest=fixture_bridge",
+      "category": "rust",
+      "status": "passed",
+      "started_at": "2026-11-01T07:53:54.345486+00:00",
+      "elapsed_seconds": 0.092
+    },
+    {
+      "number": 25,
+      "label": "cargo test manifest=fixture_bridge",
+      "category": "rust",
+      "status": "passed",
+      "started_at": "2026-11-01T07:53:54.437816+00:00",
+      "elapsed_seconds": 1.721
+    },
+    {
+      "number": 26,
+      "label": "cargo clippy --all-targets manifest=fixture_bridge",
+      "category": "rust",
+      "status": "passed",
+      "started_at": "2026-11-01T07:53:56.159532+00:00",
+      "elapsed_seconds": 0.424
+    },
+    {
+      "number": 27,
+      "label": "cargo build manifest=fixture_bridge",
+      "category": "rust",
+      "status": "passed",
+      "started_at": "2026-11-01T07:53:56.584066+00:00",
+      "elapsed_seconds": 0.093
+    },
+    {
+      "number": 28,
+      "label": "production archive symbols",
+      "category": "archive_check",
+      "status": "passed",
+      "started_at": "2026-11-01T07:53:56.677973+00:00",
+      "elapsed_seconds": 0.142
+    },
+    {
+      "number": 29,
+      "label": "python3 verify_local_product.py",
+      "category": "verification_script",
+      "status": "passed",
+      "started_at": "2026-11-01T07:53:56.820406+00:00",
+      "elapsed_seconds": 32.479
+    },
+    {
+      "number": 30,
+      "label": "python3 verify_scoped_backup.py",
+      "category": "verification_script",
+      "status": "passed",
+      "started_at": "2026-11-01T07:54:29.300896+00:00",
+      "elapsed_seconds": 4.344
+    },
+    {
+      "number": 31,
+      "label": "python3 verify_restore.py",
+      "category": "verification_script",
+      "status": "passed",
+      "started_at": "2026-11-01T07:54:33.645510+00:00",
+      "elapsed_seconds": 5.556
+    },
+    {
+      "number": 32,
+      "label": "python3 verify_restore.py",
+      "category": "verification_script",
+      "status": "passed",
+      "started_at": "2026-11-01T07:54:39.202763+00:00",
+      "elapsed_seconds": 5.424
+    },
+    {
+      "number": 33,
+      "label": "cargo build -p vault_kdbx --features dev-fixtures --example make_fixture",
+      "category": "rust",
+      "status": "passed",
+      "started_at": "2026-11-01T07:54:44.628556+00:00",
+      "elapsed_seconds": 0.1
+    },
+    {
+      "number": 34,
+      "label": "make_fixture",
+      "category": "native_probe",
+      "status": "passed",
+      "started_at": "2026-11-01T07:54:44.729440+00:00",
+      "elapsed_seconds": 0.276
+    },
+    {
+      "number": 35,
+      "label": "make_fixture",
+      "category": "native_probe",
+      "status": "passed",
+      "started_at": "2026-11-01T07:54:45.007046+00:00",
+      "elapsed_seconds": 0.009
+    },
+    {
+      "number": 36,
+      "label": "cargo run -p vault_storage --features dev-fixtures,authorized-storage --example storage_fault_harness",
+      "category": "rust",
+      "status": "passed",
+      "started_at": "2026-11-01T07:54:45.016918+00:00",
+      "elapsed_seconds": 4.499
+    },
+    {
+      "number": 37,
+      "label": "make_fixture",
+      "category": "native_probe",
+      "status": "passed",
+      "started_at": "2026-11-01T07:54:49.517127+00:00",
+      "elapsed_seconds": 0.008
+    },
+    {
+      "number": 38,
+      "label": "make_fixture",
+      "category": "native_probe",
+      "status": "passed",
+      "started_at": "2026-11-01T07:54:49.526396+00:00",
+      "elapsed_seconds": 0.008
+    },
+    {
+      "number": 39,
+      "label": "make_fixture",
+      "category": "native_probe",
+      "status": "passed",
+      "started_at": "2026-11-01T07:54:49.534911+00:00",
+      "elapsed_seconds": 0.007
+    },
+    {
+      "number": 40,
+      "label": "swiftc window_geometry_smoke.swift",
+      "category": "swift_compile",
+      "status": "passed",
+      "started_at": "2026-11-01T07:54:49.542151+00:00",
+      "elapsed_seconds": 0.355
+    },
+    {
+      "number": 41,
+      "label": "window-geometry",
+      "category": "native_probe",
+      "status": "passed",
+      "started_at": "2026-11-01T07:54:49.897788+00:00",
+      "elapsed_seconds": 0.841
+    },
+    {
+      "number": 42,
+      "label": "swiftc preferences_smoke.swift",
+      "category": "swift_compile",
+      "status": "passed",
+      "started_at": "2026-11-01T07:54:50.740746+00:00",
+      "elapsed_seconds": 0.63
+    },
+    {
+      "number": 43,
+      "label": "preferences",
+      "category": "native_probe",
+      "status": "passed",
+      "started_at": "2026-11-01T07:54:51.371428+00:00",
+      "elapsed_seconds": 0.662
+    },
+    {
+      "number": 44,
+      "label": "swiftc entry_metadata_store_smoke.swift",
+      "category": "swift_compile",
+      "status": "passed",
+      "started_at": "2026-11-01T07:54:52.035905+00:00",
+      "elapsed_seconds": 0.503
+    },
+    {
+      "number": 45,
+      "label": "entry-metadata",
+      "category": "native_probe",
+      "status": "passed",
+      "started_at": "2026-11-01T07:54:52.539262+00:00",
+      "elapsed_seconds": 0.433
+    },
+    {
+      "number": 46,
+      "label": "swiftc system_lock_events_smoke.swift",
+      "category": "swift_compile",
+      "status": "passed",
+      "started_at": "2026-11-01T07:54:52.974178+00:00",
+      "elapsed_seconds": 0.367
+    },
+    {
+      "number": 47,
+      "label": "system-lock-events",
+      "category": "native_probe",
+      "status": "passed",
+      "started_at": "2026-11-01T07:54:53.342077+00:00",
+      "elapsed_seconds": 1.167
+    },
+    {
+      "number": 48,
+      "label": "swiftc website_link_smoke.swift",
+      "category": "swift_compile",
+      "status": "passed",
+      "started_at": "2026-11-01T07:54:54.511346+00:00",
+      "elapsed_seconds": 0.66
+    },
+    {
+      "number": 49,
+      "label": "website-link",
+      "category": "native_probe",
+      "status": "passed",
+      "started_at": "2026-11-01T07:54:55.171811+00:00",
+      "elapsed_seconds": 0.429
+    },
+    {
+      "number": 50,
+      "label": "swiftc secure_input_lifecycle_smoke.swift",
+      "category": "swift_compile",
+      "status": "passed",
+      "started_at": "2026-11-01T07:54:55.602787+00:00",
+      "elapsed_seconds": 0.383
+    },
+    {
+      "number": 51,
+      "label": "secure-input-lifecycle",
+      "category": "native_probe",
+      "status": "passed",
+      "started_at": "2026-11-01T07:54:55.986121+00:00",
+      "elapsed_seconds": 0.431
+    },
+    {
+      "number": 52,
+      "label": "swiftc protected_clipboard_smoke.swift",
+      "category": "swift_compile",
+      "status": "passed",
+      "started_at": "2026-11-01T07:54:56.420633+00:00",
+      "elapsed_seconds": 1.041
+    },
+    {
+      "number": 53,
+      "label": "clipboard",
+      "category": "native_probe",
+      "status": "passed",
+      "started_at": "2026-11-01T07:54:57.462855+00:00",
+      "elapsed_seconds": 32.992
+    },
+    {
+      "number": 54,
+      "label": "swiftc native_smoke.swift",
+      "category": "swift_compile",
+      "status": "passed",
+      "started_at": "2026-11-01T07:55:30.459988+00:00",
+      "elapsed_seconds": 0.998
+    },
+    {
+      "number": 55,
+      "label": "native-static",
+      "category": "native_probe",
+      "status": "passed",
+      "started_at": "2026-11-01T07:55:31.458940+00:00",
+      "elapsed_seconds": 0.458
+    },
+    {
+      "number": 56,
+      "label": "swiftc native_smoke.swift",
+      "category": "swift_compile",
+      "status": "passed",
+      "started_at": "2026-11-01T07:55:31.918659+00:00",
+      "elapsed_seconds": 0.824
+    },
+    {
+      "number": 57,
+      "label": "native-dynamic",
+      "category": "native_probe",
+      "status": "passed",
+      "started_at": "2026-11-01T07:55:32.743197+00:00",
+      "elapsed_seconds": 0.405
+    },
+    {
+      "number": 58,
+      "label": "swiftc file_access_smoke.swift",
+      "category": "swift_compile",
+      "status": "passed",
+      "started_at": "2026-11-01T07:55:33.149575+00:00",
+      "elapsed_seconds": 1.215
+    },
+    {
+      "number": 59,
+      "label": "file-access",
+      "category": "native_probe",
+      "status": "passed",
+      "started_at": "2026-11-01T07:55:34.365699+00:00",
+      "elapsed_seconds": 1.358
+    },
+    {
+      "number": 60,
+      "label": "swiftc write_directory_smoke.swift",
+      "category": "swift_compile",
+      "status": "passed",
+      "started_at": "2026-11-01T07:55:35.726091+00:00",
+      "elapsed_seconds": 1.227
+    },
+    {
+      "number": 61,
+      "label": "write-directory",
+      "category": "native_probe",
+      "status": "passed",
+      "started_at": "2026-11-01T07:55:36.954281+00:00",
+      "elapsed_seconds": 0.949
+    },
+    {
+      "number": 62,
+      "label": "swiftc write_transaction_smoke.swift",
+      "category": "swift_compile",
+      "status": "passed",
+      "started_at": "2026-11-01T07:55:37.907992+00:00",
+      "elapsed_seconds": 1.45
+    },
+    {
+      "number": 63,
+      "label": "write-transaction",
+      "category": "native_probe",
+      "status": "passed",
+      "started_at": "2026-11-01T07:55:39.359378+00:00",
+      "elapsed_seconds": 1.418
+    },
+    {
+      "number": 64,
+      "label": "swiftc core_save_smoke.swift",
+      "category": "swift_compile",
+      "status": "passed",
+      "started_at": "2026-11-01T07:55:40.779118+00:00",
+      "elapsed_seconds": 1.302
+    },
+    {
+      "number": 65,
+      "label": "core-save",
+      "category": "native_probe",
+      "status": "passed",
+      "started_at": "2026-11-01T07:55:42.081755+00:00",
+      "elapsed_seconds": 1.928
+    },
+    {
+      "number": 66,
+      "label": "otool",
+      "category": "archive_check",
+      "status": "passed",
+      "started_at": "2026-11-01T07:55:44.010254+00:00",
+      "elapsed_seconds": 0.018
+    }
+  ]
+}

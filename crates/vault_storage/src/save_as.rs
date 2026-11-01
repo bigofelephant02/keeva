@@ -115,7 +115,7 @@ impl SaveAsDestination {
             platform,
         };
         let provider = self.file.bind(descriptor, &joint)?;
-        provider.recover(&self.name)?;
+        provider.recover_create_only(&self.name, publication.encrypted())?;
         let observed = match provider.read_snapshot(&self.name) {
             Ok(snapshot) => Some(snapshot),
             Err(StorageError::NotFound) => None,

@@ -425,6 +425,9 @@ fn run_registered(
         }
     }
     drop(bound);
+    if reconcile {
+        save_as::copy_reconcile_after_lost_receipt(owner, request)?;
+    }
     invoke(purpose, r, Some(request), revision, reconcile)?;
     let mut phase = 0;
     backup_read::raw_status(unsafe { save_as::kl_save_as_state(owner, request, &mut phase) })

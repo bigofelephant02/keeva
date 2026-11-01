@@ -834,3 +834,42 @@ fn typed_session_copy_absence_requires_explicit_create_and_rejects_stale_or_othe
     manual_confirm(&f, &r);
     crate::api::cancel_manual_backup(f.owner, r.request).unwrap();
 }
+
+#[test]
+fn typed_copy_lost_success_receipt_reconciles_actual_target_for_manual_and_session() {
+    let _gate = gate();
+    let f = Fixture::with_editable(true);
+    let r = manual_prepare(&f);
+    manual_confirm(&f, &r);
+    assert_eq!(
+        manual_run(&f, &r, false).unwrap().outcome,
+        crate::api::BridgeManualBackupOutcome::Created
+    );
+    // Treat the first result as lost. Reconciliation must work without a new scope.
+    assert_eq!(
+        manual_run(&f, &r, true).unwrap().outcome,
+        crate::api::BridgeManualBackupOutcome::Created
+    );
+    std::fs::write(f.path(), b"foreign bytes after successful backup").unwrap();
+    assert!(manual_run(&f, &r, true).is_err());
+    assert_eq!(
+        std::fs::read(f.path()).unwrap(),
+        b"foreign bytes after successful backup"
+    );
+    crate::api::cancel_manual_backup(f.owner, r.request).unwrap();
+    let f = Fixture::with_editable(true);
+    let r = copy_prepare(&f);
+    copy_confirm(&f, &r);
+    assert_eq!(
+        copy_run(&f, &r, false).unwrap().outcome,
+        crate::api::BridgeSessionCopyOutcome::Created
+    );
+    assert_eq!(
+        copy_run(&f, &r, true).unwrap().outcome,
+        crate::api::BridgeSessionCopyOutcome::Created
+    );
+    assert_eq!(f.host.session_revision(f.token).unwrap(), 0);
+    assert_eq!(crate::kl_host_lock_all(f.owner), 0);
+    assert!(copy_run(&f, &r, true).is_err());
+    crate::api::cancel_session_copy(f.owner, r.request).unwrap();
+}

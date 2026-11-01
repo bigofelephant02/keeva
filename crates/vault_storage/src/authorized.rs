@@ -81,6 +81,14 @@ impl AuthorizedFileProvider<'_> {
     pub fn recover(&self, name: &str) -> Result<Recovery, StorageError> {
         self.inner.recover(name)
     }
+    /// Same candidate, create-only reconciliation. Never restores an old target.
+    pub fn recover_create_only(
+        &self,
+        name: &str,
+        candidate: &[u8],
+    ) -> Result<Recovery, StorageError> {
+        self.inner.recover_create_only(name, candidate)
+    }
     /// Only internal validation builds expose fault injection.
     #[cfg(feature = "dev-fixtures")]
     pub fn commit_with_hook(

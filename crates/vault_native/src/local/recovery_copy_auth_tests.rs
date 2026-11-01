@@ -738,3 +738,32 @@ fn recovery_copy_confirm_wrong_real_plan_cannot_authorize_it_source_or_detached(
         crate::api::cancel_recovery_copy(f.owner, pending.request).unwrap();
     }
 }
+
+#[test]
+fn recovery_copy_execute_lost_created_receipt_rechecks_exact_target_without_regrant() {
+    let _g = gate();
+    for detached in [false, true] {
+        let f = Fixture::new(detached);
+        let r = f.prepare("fixture-only").unwrap();
+        crate::api::confirm_recovery_copy(f.owner, f.source, f.registration, r.request).unwrap();
+        let p = output_provider(&f, "lost-ack-output");
+        let reg = output_register(&f, r.request, &p, "copy.kdbx").unwrap();
+        assert_eq!(
+            run_copy(&f, &r, reg, false).unwrap().outcome,
+            crate::api::BridgeRecoveryCopyOutcome::Created
+        );
+        assert_eq!(
+            run_copy(&f, &r, reg, true).unwrap().outcome,
+            crate::api::BridgeRecoveryCopyOutcome::Created
+        );
+        let path = f.root.path().join("lost-ack-output/copy.kdbx");
+        fs::write(&path, b"foreign exact target replacement").unwrap();
+        assert!(run_copy(&f, &r, reg, true).is_err());
+        assert_eq!(
+            fs::read(&path).unwrap(),
+            b"foreign exact target replacement"
+        );
+        assert!(f.path().exists());
+        crate::api::cancel_recovery_copy(f.owner, r.request).unwrap();
+    }
+}

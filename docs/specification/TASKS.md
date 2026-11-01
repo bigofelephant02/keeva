@@ -380,3 +380,5 @@
 - [x] **A-05bd** 单文件同步能力有限排除：实际Sandbox整卷fullsync与O_EVTONLY父目录open均EPERM，不允许降级持久化或冒充产品资格；采用同一系统面板内文件名+目录一次确认，继续复用原事务。见interaction-simplification.md。
 
 - [x] **B-06ax** 统一单次目标选择与已有授权自动恢复：5个输出入口删除第二面板；关联恢复副本及手动备份单窗口/取消/冷开、两次冷编辑不再选目录、4独立完整比较通过。共享completion tuple及cold授权恢复实机缺陷已修。新建/普通另存/附件完整新UI、detached与目标故障尚缺，不关闭B-06/A-05bb；见interaction-simplification.md及evidence/single-destination-2026-11-01/。
+
+- [x] **A-05be** 真实复制成功回执丢失后可完整重验，create-only核对只处理当前候选而拒foreign事务；Storage18/Native177/Foundation66及24独立配置通过。UI自动协调另记，完整A-05bb/G-01未关闭。见owned-copy-reconciliation.md。

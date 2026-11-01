@@ -346,9 +346,56 @@ impl<D: Directory> Transaction<D> {
 
     /// Explicit reconciliation. Unknown external content is never overwritten automatically.
     pub fn recover(&self, name: &str) -> Result<Recovery, StorageError> {
+        self.recover_inner(name, None)
+    }
+    /// Reconcile only this create-only candidate. Validate before cleanup or
+    /// namespace recovery; a foreign replace transaction must remain untouched.
+    #[cfg(feature = "authorized-storage")]
+    pub fn recover_create_only(
+        &self,
+        name: &str,
+        candidate: &[u8],
+    ) -> Result<Recovery, StorageError> {
+        if candidate.is_empty() || candidate.len() > MAX_SNAPSHOT_BYTES {
+            return Err(StorageError::ResourceLimit);
+        }
+        self.recover_inner(name, Some(candidate))
+    }
+    fn recover_inner(
+        &self,
+        name: &str,
+        candidate: Option<&[u8]>,
+    ) -> Result<Recovery, StorageError> {
         let paths = self.directory.paths(name)?;
         let _lock = self.directory.lock(&paths.lock)?;
-        let Some(journal) = self.directory.load(&paths.intent, JOURNAL_BYTES)? else {
+        let journal = self.directory.load(&paths.intent, JOURNAL_BYTES)?;
+        if let Some(candidate) = candidate {
+            let expected: Hash = Sha256::digest(candidate).into();
+            let pending_intent = self.directory.load(&paths.intent_new, JOURNAL_BYTES)?;
+            for encoded in [journal.as_ref(), pending_intent.as_ref()]
+                .into_iter()
+                .flatten()
+            {
+                let intent = Intent::decode(&encoded.bytes)?;
+                if intent.scope != paths.scope || intent.old.is_some() || intent.new != expected {
+                    return Err(StorageError::Conflict);
+                }
+            }
+            // These files belong to replace/restore, never create-only copies.
+            for foreign in [&paths.backup_new, &paths.restore] {
+                if self.directory.exists(foreign)? {
+                    return Err(StorageError::Conflict);
+                }
+            }
+            for location in [&paths.new, &paths.target] {
+                if let Some(observed) = self.directory.load(location, MAX_SNAPSHOT_BYTES)?
+                    && observed.bytes.as_slice() != candidate
+                {
+                    return Err(StorageError::Conflict);
+                }
+            }
+        }
+        let Some(journal) = journal else {
             let dirty = [
                 &paths.new,
                 &paths.backup_new,
@@ -598,4 +645,154 @@ pub(crate) fn unavailable(_: impl std::fmt::Debug) -> StorageError {
 }
 pub(crate) fn uncertain(_: impl std::fmt::Debug) -> StorageError {
     StorageError::CommitUncertain
+}
+
+#[cfg(all(test, feature = "authorized-storage"))]
+mod create_only_recovery_tests {
+    use super::*;
+    use crate::authorized::{AuthorizedFileState, NamespaceFence, NamespaceMutation};
+    use std::{fs, os::fd::AsFd};
+    struct Fence;
+    impl NamespaceFence for Fence {
+        fn check(&self) -> io::Result<()> {
+            Ok(())
+        }
+        fn publish(&self, m: NamespaceMutation<'_>) -> io::Result<()> {
+            m.execute()
+        }
+    }
+    fn snapshot(dir: &std::path::Path) -> BTreeMap<String, Vec<u8>> {
+        fs::read_dir(dir)
+            .unwrap()
+            .map(|e| {
+                let p = e.unwrap().path();
+                (
+                    p.file_name().unwrap().to_str().unwrap().to_owned(),
+                    fs::read(p).unwrap(),
+                )
+            })
+            .collect()
+    }
+    const NAME: &str = "synthetic-copy.kdbx";
+    const NEW: &[u8] = b"synthetic exact encrypted candidate";
+    #[test]
+    fn create_only_recovery_rejects_foreign_replace_or_candidate_without_touching_files() {
+        for kind in ["replace", "other", "wrong-stage", "malformed", "orphan"] {
+            let dir = tempfile::tempdir().unwrap();
+            let paths = Paths::authorized(NAME).unwrap();
+            let mut intent = Intent {
+                scope: paths.scope,
+                old: None,
+                new: Sha256::digest(NEW).into(),
+            };
+            if kind == "replace" {
+                intent.old = Some(Sha256::digest(b"old protected bytes").into());
+                fs::write(dir.path().join(&paths.backup), b"old protected bytes").unwrap();
+            }
+            if kind == "other" || kind == "orphan" {
+                intent.new = Sha256::digest(b"other candidate").into();
+            }
+            let journal = if kind == "malformed" {
+                b"not an intent".to_vec()
+            } else {
+                intent.encode()
+            };
+            fs::write(
+                dir.path().join(if kind == "orphan" {
+                    &paths.intent_new
+                } else {
+                    &paths.intent
+                }),
+                journal,
+            )
+            .unwrap();
+            fs::write(
+                dir.path().join(&paths.new),
+                if kind == "wrong-stage" {
+                    b"different stage".as_slice()
+                } else {
+                    NEW
+                },
+            )
+            .unwrap();
+            fs::write(dir.path().join(&paths.lock), b"").unwrap();
+            let before = snapshot(dir.path());
+            let file = File::open(dir.path()).unwrap();
+            let state = AuthorizedFileState::new(file.as_fd(), NAME, &Fence).unwrap();
+            let provider = state.bind(file.as_fd(), &Fence).unwrap();
+            assert!(provider.recover_create_only(NAME, NEW).is_err(), "{kind}");
+            assert_eq!(snapshot(dir.path()), before, "{kind}");
+            assert!(!dir.path().join(NAME).exists());
+        }
+    }
+    #[test]
+    fn create_only_recovery_own_missing_target_only_aborts_staging_never_creates() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = Paths::authorized(NAME).unwrap();
+        let intent = Intent {
+            scope: paths.scope,
+            old: None,
+            new: Sha256::digest(NEW).into(),
+        };
+        fs::write(dir.path().join(&paths.intent), intent.encode()).unwrap();
+        fs::write(dir.path().join(&paths.new), NEW).unwrap();
+        let file = File::open(dir.path()).unwrap();
+        let state = AuthorizedFileState::new(file.as_fd(), NAME, &Fence).unwrap();
+        let provider = state.bind(file.as_fd(), &Fence).unwrap();
+        assert_eq!(
+            provider.recover_create_only(NAME, NEW),
+            Ok(Recovery::Aborted)
+        );
+        assert!(!dir.path().join(NAME).exists());
+        assert!(!dir.path().join(&paths.new).exists());
+        assert!(!dir.path().join(&paths.intent).exists());
+    }
+    #[test]
+    fn create_only_recovery_own_orphan_intent_cleans_without_creating_target() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = Paths::authorized(NAME).unwrap();
+        let intent = Intent {
+            scope: paths.scope,
+            old: None,
+            new: Sha256::digest(NEW).into(),
+        };
+        fs::write(dir.path().join(&paths.intent_new), intent.encode()).unwrap();
+        fs::write(dir.path().join(&paths.new), NEW).unwrap();
+        let file = File::open(dir.path()).unwrap();
+        let state = AuthorizedFileState::new(file.as_fd(), NAME, &Fence).unwrap();
+        let provider = state.bind(file.as_fd(), &Fence).unwrap();
+        assert_eq!(
+            provider.recover_create_only(NAME, NEW),
+            Ok(Recovery::Aborted)
+        );
+        assert!(!dir.path().join(NAME).exists());
+        assert!(!dir.path().join(&paths.intent_new).exists());
+        assert!(!dir.path().join(&paths.new).exists());
+    }
+    #[test]
+    fn create_only_recovery_own_published_target_checks_exact_bytes() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = Paths::authorized(NAME).unwrap();
+        let intent = Intent {
+            scope: paths.scope,
+            old: None,
+            new: Sha256::digest(NEW).into(),
+        };
+        fs::write(dir.path().join(&paths.intent), intent.encode()).unwrap();
+        fs::write(dir.path().join(NAME), NEW).unwrap();
+        let file = File::open(dir.path()).unwrap();
+        let state = AuthorizedFileState::new(file.as_fd(), NAME, &Fence).unwrap();
+        let provider = state.bind(file.as_fd(), &Fence).unwrap();
+        assert_eq!(
+            provider.recover_create_only(NAME, NEW),
+            Ok(Recovery::Published)
+        );
+        assert_eq!(fs::read(dir.path().join(NAME)).unwrap(), NEW);
+        assert!(!dir.path().join(&paths.intent).exists());
+        assert_eq!(
+            provider.recover_create_only(NAME, b"foreign"),
+            Err(StorageError::Conflict)
+        );
+        assert_eq!(fs::read(dir.path().join(NAME)).unwrap(), NEW);
+    }
 }

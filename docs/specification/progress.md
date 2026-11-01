@@ -1,3 +1,10 @@
+## 2026-11-01：A-05be 同候选结果核对与成功回执丢失
+
+- typed manual/session/recovery复制在真实成功但回执丢失后可用原request/lease重新核验Created，不能直接把缓存phase当结果。target完整读验与原source/revision/epoch/generation/权限门禁保持。
+- Storage新增仅处理本次candidate的create-only recover：先验intent/intent_new scope+oldNone+hash及new/target完整字节，再借原恢复内核；foreign replace/异候选/异常残留不被清理。缺失只返回可重试，不发布第二候选。一般replace recovery未改。
+- Storage18、Native copy-product177、最终Foundation66（230.782s）/严格Clippy与24配置独立完整保真通过。初次orphan测试误把own记录当foreign已修真实输入并补own正例；初轮Clippy写法要求亦修，失败日志保留。证据见evidence/owned-copy-reconciliation-2026-11-01/。
+- ABI19不变；Flutter自动协调另一个小步提交。真实GUI丢回执注入及完整A-05bb/G-01不据此关闭。正式65保持，顶层30/37、7未完成。
+
 ## 2026-11-01：B-06ax 一次目标确认与自动恢复已有授权
 
 - 新建/普通另存/恢复副本/手动备份/附件导出统一NativeDestinationPanel：一个系统目录面板内填写文件名并选位置，保存一次即取得明确目录授权；删除各自第二授权窗口。仅系统文件面板控件与路径边界防护，内容表单仍Flutter、保存业务仍Rust。ABI19不变。

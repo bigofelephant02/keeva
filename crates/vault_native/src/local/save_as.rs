@@ -592,6 +592,22 @@ pub(super) fn recovery_copy_completion_identity(
     }
     recovery_copy_finalization(owner, request, || ())
 }
+/// A lost typed success DTO leaves Created. Reconciliation must still verify
+/// the destination, never return success merely from a cached phase.
+pub(super) fn copy_reconcile_after_lost_receipt(owner: u64, request: u64) -> Result<(), Status> {
+    let c = get(owner, request)?;
+    let _io = c.io.try_lock().map_err(|_| Status::Conflict)?;
+    c.host.save_as_candidate(&c.plan).map_err(Status::from)?;
+    if c.host.save_as_phase(&c.plan).map_err(Status::from)? == SaveAsPhase::Created {
+        c.destination
+            .get()
+            .ok_or(Status::InvalidArgument)?
+            .accessor_failed(&c.plan)
+            .map_err(failure)?;
+    }
+    Ok(())
+}
+
 pub(super) fn any_copy_finalization<T>(
     owner: u64,
     request: u64,
