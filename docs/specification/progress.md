@@ -1,3 +1,8 @@
+## 2026-11-01：安装已验收Release61
+
+- 来源6ad30c5的代码hash、主二进制/App.framework、ABI16与严格签名匹配；正式60确认未运行，Release61覆盖 `~/Applications/Keeplune.app` 并注册。归档只保当前与上一份，旧正式60及源构建包注销移Trash；隔离61此前已正常退出退休。
+- typed原文件恢复状态检查及失败阻解锁随本版交付；没有启动正式应用读取真实库，没有删库/密钥/容器。固定30/37完成、7项未完成，完整V1未放行。
+
 ## 2026-11-01：A-05au恢复状态检查迁Rust
 
 - 删除Swift旧lockedRecovery、openLocation恢复业务投影及生产inspect/saved helper；ABI16/RecoveryReadScopePort1只借私有目录，Core锁外借有界原密文且前后门禁。Rust返回四种恢复状态；Flutter在原文件解锁KDF前检查，失败保锁定/输入，私有能力不可用也先刷新原文件。detached、放弃票据/记录列表与副本仍未迁，不把整个恢复组标完。
