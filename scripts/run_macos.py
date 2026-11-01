@@ -6,6 +6,7 @@ import os
 import shlex
 import subprocess
 from macos_build_environment import macos_build_environment, verify_macos_deployment
+from macos_build_source_guard import MacosBuildSourceGuard
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / 'apps/desktop'
 
@@ -27,15 +28,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--build-only', action='store_true')
     args = parser.parse_args()
-    cargo = shlex.split(os.environ.get('KEEPLUNE_CARGO_ARGS', ''))
-    run(['cargo', 'build', *cargo, '--locked', '-p', 'vault_native', '--features', 'local-product', '--release', '--target-dir', 'target/local-product'])
-    verify_macos_deployment(ROOT / 'target/local-product/release/libvault_native.a')
-    run(['fvm', 'flutter', '--no-version-check', 'pub', 'get'], APP)
-    # Dependency resolution just succeeded above; do not ask build to repeat it.
-    run(['fvm', 'flutter', '--no-version-check', 'build', 'macos', '--release', '--no-pub'], APP)
     bundle = APP / 'build/macos/Build/Products/Release/Keeplune.app'
-    verify_macos_deployment(bundle / 'Contents/MacOS/Keeplune')
-    seal(bundle)
+    with MacosBuildSourceGuard(ROOT) as guard:
+        run(['fvm', 'flutter', '--no-version-check', 'pub', 'get'], APP)
+        guard.capture()
+        cargo = shlex.split(os.environ.get('KEEPLUNE_CARGO_ARGS', ''))
+        run(['cargo', 'build', *cargo, '--locked', '-p', 'vault_native', '--features', 'local-product', '--release', '--target-dir', 'target/local-product'])
+        verify_macos_deployment(ROOT / 'target/local-product/release/libvault_native.a')
+        # Resolve once, then compile only while the captured inputs stay frozen.
+        run(['fvm', 'flutter', '--no-version-check', 'build', 'macos', '--release', '--no-pub'], APP)
+        guard.verify()
+        verify_macos_deployment(bundle / 'Contents/MacOS/Keeplune')
+        seal(bundle)
+        guard.finish()
     print(f'Built {bundle}')
     if not args.build_only:
         run(['open', '-n', bundle])

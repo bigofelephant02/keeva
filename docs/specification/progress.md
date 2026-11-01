@@ -1,3 +1,10 @@
+## 2026-11-01：G-02k 构建源码冻结与中断缓存保护
+
+- 针对A-05bh实机发现的源码/Flutter增量产物不一致，run_macos现以独占锁串行化构建；pub get更新注册文件后冻结Git跟踪及未忽略新增的Rust/Flutter/平台源码、资源与依赖配置。签名前和成功收尾再次比较内容/身份/mtime/ctime；变更、删除、新增或改回旧字节均拒绝产物，不自动启动。
+- 成功保留缓存并写输入摘要证明；失败/中断保留incomplete标记，下次仅刷新Dart assemble缓存，不删Rust缓存/SDK/依赖。拒绝缓存/状态symlink，不会清外部目录。原子proof写入残留可恢复。
+- 11项针对性单测通过，包括真实runner注入源码变化后不签名/不启动、pub get生成代码在capture前完成、并发拒绝、失败后局部缓存刷新、原字节回退仍拒绝和symlink保护。当前工作树361项源清单读取通过。此切片没有重新编译或声称新应用实机验收；下一次创建库候选构建会实际使用guard。
+- 证据evidence/build-source-guard-2026-11-01/。不关闭G-02，固定30/37完成、7未完成；正式65保持。创建库typed迁移另一个未提交切片并行推进，未混入此提交。
+
 ## 2026-11-01：A-05bh 删除重复恢复观察，实机选择无副作用
 
 - openRecovery旧业务路由删除。Swift selectRecoveryLocation仅校验已接纳locator、切换平台workspace/selection，返回名称与selection；Flutter明确进入恢复认证屏，不由Swift返回恢复分类。Rust列表检查、opaque见证与真正认证仍是唯一业务校验，选择本身不修复或归档。

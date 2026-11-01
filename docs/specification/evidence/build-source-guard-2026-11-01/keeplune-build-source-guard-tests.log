@@ -1,0 +1,13 @@
+test_active_second_builder_cannot_delete_cache (test_macos_build_source_guard.BuildGuardTests.test_active_second_builder_cannot_delete_cache) ... ok
+test_cache_symlink_is_refused_without_touching_external_files (test_macos_build_source_guard.BuildGuardTests.test_cache_symlink_is_refused_without_touching_external_files) ... ok
+test_changed_source_rejects_and_next_attempt_refreshes_only_dart_cache (test_macos_build_source_guard.BuildGuardTests.test_changed_source_rejects_and_next_attempt_refreshes_only_dart_cache) ... ok
+test_changed_then_restored_bytes_still_reject_mixed_build (test_macos_build_source_guard.BuildGuardTests.test_changed_then_restored_bytes_still_reject_mixed_build) ... ok
+test_failed_builder_marks_next_assembly_for_refresh (test_macos_build_source_guard.BuildGuardTests.test_failed_builder_marks_next_assembly_for_refresh) ... ok
+test_generated_ignored_output_does_not_invalidate (test_macos_build_source_guard.BuildGuardTests.test_generated_ignored_output_does_not_invalidate) ... ok
+test_new_untracked_source_and_deletion_are_detected (test_macos_build_source_guard.BuildGuardTests.test_new_untracked_source_and_deletion_are_detected) ... ok
+test_success_keeps_cache_and_records_frozen_inputs (test_macos_build_source_guard.BuildGuardTests.test_success_keeps_cache_and_records_frozen_inputs) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.448s
+
+OK

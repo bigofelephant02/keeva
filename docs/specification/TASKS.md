@@ -391,3 +391,5 @@
 - [ ] **A-05bg（原A-05产品验收子关卡）** Release70真实放弃确认/取消、当前修改变化与执行失败/锁定矩阵，以及恢复副本opaque票据关联/脱离原件组合验收。不得由上述自动化与构建替代，不新增37项总数，正式65保持。见typed-explicit-discard-contract.md。
 
 - [x] **A-05bh** 删除openRecovery重复业务观察：Rust列表检查与恢复认证保留；Swift selectRecoveryLocation仅做locator选择/平台生命周期，Flutter负责恢复认证屏导航。旧观察/归档Swift包装移内部harness；Flutter114/analyze、四凭据local-product、3组Swift6 typecheck与签名71通过。隔离71实际选择记录到恢复认证屏前后文件/命名空间完全一致且无事务锁。构建期间改源导致首轮AOT不一致，单独重建Flutter缓存后实机通过；证据recovery-selection-contract.md。源码只余创建3入口；产品验收待办9入口，顶层仍30/37。
+
+- [x] **G-02k（构建工具）** 源码冻结/独占构建锁、签名前后输入核对、失败后仅刷新Dart assemble缓存，11项回归通过（含runner不签名/不启动混合源产物）。实际候选构建使用另记录，不替代G-02实机验收。见progress.md与evidence/build-source-guard-2026-11-01/。
