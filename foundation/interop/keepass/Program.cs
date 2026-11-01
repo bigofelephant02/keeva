@@ -1091,6 +1091,9 @@ partial class Program
             else if (args[0] == "compare-management") CompareManagement(work, mode);
             else if (args[0] == "compare-management-resaved") CompareManagement(work, mode, "independent.kdbx");
             else if (args[0] == "compare") Compare(work, mode);
+            else if (args[0] == "compare-unmodified-gui") Compare(work, "gui-password");
+            else if (args[0] == "resave-unmodified-gui") SaveNew(Load(work, "rust.kdbx", "gui-password"), Path.Combine(work, "independent.kdbx"));
+            else if (args[0] == "compare-unmodified-gui-resaved") Compare(work, "gui-password", "independent.kdbx");
             else if (args[0] == "resave") SaveNew(Load(work, "rust.kdbx", mode), Path.Combine(work, "independent.kdbx"));
             else if (args[0] == "compare-resaved") Compare(work, mode, "independent.kdbx");
             else if (args[0] == "compare-edit") CompareEdited(work, mode);

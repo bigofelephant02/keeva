@@ -29,7 +29,7 @@ void main() {
         ..sessionCopyReconcileAbsent = true;
       await prepare(tester, core);
       await beginCopy(tester);
-      expect(find.text('检查另存结果'), findsOneWidget);
+      expect(find.text('保存未完成'), findsOneWidget);
       expect(core.sessionCopyCreateRuns, 1);
       expect(core.sessionCopyReconcileRuns, 1);
       expectNoCompletion(core);
@@ -47,7 +47,7 @@ void main() {
       await tester.tap(find.text('重试保存'));
       await tester.pumpAndSettle();
       expect(core.sessionCopyCreateRuns, 2);
-      expect(core.sessionCopyReconcileRuns, 1);
+      expect(core.sessionCopyReconcileRuns, 2);
       expect(core.sessionCopyHideCalls, 1);
       expect(core.sessionCopyFinishCalls, 1);
       expect(core.sessionCopyOpenCalls, 1);
@@ -69,13 +69,13 @@ void main() {
         ..sessionCopyCancelCheck = true;
       await prepare(tester, core);
       await beginCopy(tester);
-      await tester.tap(find.text('检查保存结果'));
+      await tester.tap(find.text('重试保存'));
       await tester.pumpAndSettle();
       expect(core.saveAsChecks, 1);
       expect(core.sessionCopyCreateRuns, 1);
       expect(core.sessionCopyReconcileRuns, 1);
-      expect(find.textContaining('尚未检查保存结果'), findsOneWidget);
-      expect(find.text('重试保存'), findsNothing);
+      expect(find.textContaining('保存暂时无法完成'), findsOneWidget);
+      expect(find.text('重试保存'), findsOneWidget);
       expectNoCompletion(core);
       await tester.tap(find.text('取消另存'));
       await tester.pumpAndSettle();

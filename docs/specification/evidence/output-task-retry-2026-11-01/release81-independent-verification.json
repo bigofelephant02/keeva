@@ -1,0 +1,59 @@
+{
+  "synthetic_only": true,
+  "counts": {
+    "groups": 3,
+    "current_entries": 2,
+    "history_versions": 3,
+    "per_entry_history_counts": [
+      0,
+      3
+    ],
+    "current_fields": 14,
+    "historical_fields": 21,
+    "current_attachments": 3,
+    "historical_attachments": 5,
+    "protected_current_and_history_fields": 10,
+    "custom_icons": 1,
+    "deleted_objects": 1,
+    "metadata_element_counts": {
+      "CustomData/Item": 3,
+      "CustomIcons/Icon": 1,
+      "Binaries/Binary": 0,
+      "MemoryProtection": 1,
+      "HistoryMaxItems": 1,
+      "HistoryMaxSize": 1
+    }
+  },
+  "snapshots": [
+    {
+      "case": "backup",
+      "snapshot": "rust.kdbx",
+      "sha256": "cc4486a35682ef7312998fdbdcbd42596a8b2639ad16531ee880a701fcd59b66",
+      "complete_canonical": "passed",
+      "xc_histories_attachment_bytes_parameters": "passed"
+    },
+    {
+      "case": "backup",
+      "snapshot": "independent.kdbx",
+      "sha256": "ee95f91487486119879ecbb51733bab1591ca49024511f70765d904727a1c18a",
+      "complete_canonical": "passed",
+      "xc_histories_attachment_bytes_parameters": "passed"
+    },
+    {
+      "case": "copy",
+      "snapshot": "rust.kdbx",
+      "sha256": "3b2b5c115393f603c3a62aea246bdaf93241100a461af6d3e6ed16e3d9c15c12",
+      "complete_canonical": "passed",
+      "xc_histories_attachment_bytes_parameters": "passed"
+    },
+    {
+      "case": "copy",
+      "snapshot": "independent.kdbx",
+      "sha256": "14ff10fccd7789d6af1a9ca2174155b867293ebc0e17a078e4de74ead14b421e",
+      "complete_canonical": "passed",
+      "xc_histories_attachment_bytes_parameters": "passed"
+    }
+  ],
+  "expected_content_changes": false,
+  "normalizer_changed": false
+}

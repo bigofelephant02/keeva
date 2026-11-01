@@ -108,6 +108,92 @@ void main() {
     );
     expect(count, 1);
   });
+  for (final checked in ['ready', 'created', 'foreign']) {
+    test(
+      'one explicit retry checks before deciding to create: $checked',
+      () async {
+        final calls = <bool>[];
+        final value = await runOutputWithReconciliation(
+          run: (check) async {
+            calls.add(check);
+            return check ? checked : 'created';
+          },
+          reconcile: false,
+          explicitRetry: true,
+          readyToCreate: (value) => value == 'ready',
+          isCurrent: () => true,
+        );
+        expect(calls, checked == 'ready' ? [true, false] : [true]);
+        expect(value, checked == 'ready' ? 'created' : checked);
+      },
+    );
+  }
+  for (final failure in ['pending', 'core_4', 'cancelled']) {
+    test('failed explicit retry check never creates: $failure', () async {
+      final calls = <bool>[];
+      await expectLater(
+        runOutputWithReconciliation<String>(
+          run: (check) async {
+            calls.add(check);
+            throw PlatformException(code: failure);
+          },
+          reconcile: false,
+          explicitRetry: true,
+          readyToCreate: (value) => value == 'ready',
+          isCurrent: () => true,
+        ),
+        throwsA(isA<PlatformException>()),
+      );
+      expect(calls, [true]);
+    });
+  }
+  test('lock after missing result prevents retry creation', () async {
+    var current = true;
+    final calls = <bool>[];
+    await expectLater(
+      runOutputWithReconciliation(
+        run: (check) async {
+          calls.add(check);
+          current = false;
+          return 'ready';
+        },
+        reconcile: false,
+        explicitRetry: true,
+        readyToCreate: (value) => value == 'ready',
+        isCurrent: () => current,
+      ),
+      throwsA(isA<PlatformException>()),
+    );
+    expect(calls, [true]);
+  });
+  for (final afterCreate in ['created', 'ready', 'unknown']) {
+    test(
+      'explicit retry create ACK loss checks once without a second write: $afterCreate',
+      () async {
+        final calls = <bool>[];
+        final result = runOutputWithReconciliation(
+          run: (check) async {
+            calls.add(check);
+            if (!check) throw PlatformException(code: 'pending');
+            if (calls.length == 1) return 'ready';
+            if (afterCreate == 'unknown')
+              throw PlatformException(code: 'pending');
+            return afterCreate;
+          },
+          reconcile: false,
+          explicitRetry: true,
+          readyToCreate: (value) => value == 'ready',
+          isCurrent: () => true,
+        );
+        if (afterCreate == 'unknown') {
+          await expectLater(result, throwsA(isA<PlatformException>()));
+        } else {
+          expect(await result, afterCreate);
+        }
+        expect(calls, [true, false, true]);
+      },
+    );
+  }
   test('already verified output finishes once on ordinary success', () async {
     var calls = 0;
     await finishOutputWithRetry(

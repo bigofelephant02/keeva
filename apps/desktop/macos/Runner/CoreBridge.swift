@@ -1566,7 +1566,7 @@ class CoreBridge {
         case "prepareManualBackupScope": prepareOutputScope(args, result, copy: false)
         case "adoptManualBackupRequest": adoptOutputRequest(args, result, copy: false)
         case "prepareManualBackupCheckScope": prepareOutputCheckScope(args, result, copy: false)
-        case "endOutputSelection":
+        case "endManualBackupSelection":
             guard let choice = manualBackupSelection, args["ticket"] as? String == choice.ticket else { result(false); return }
             choice.close(); manualBackupSelection = nil
             result(true)

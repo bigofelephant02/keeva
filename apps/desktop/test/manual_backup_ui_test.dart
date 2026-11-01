@@ -54,7 +54,7 @@ void main() {
       final core = RetryBackupCore();
       await prepare(tester, core);
       await begin(tester);
-      expect(find.text('检查备份结果'), findsOneWidget);
+      expect(find.text('保存未完成'), findsOneWidget);
       expect(core.attempts, ['create', 'check'], reason: core.calls.join(', '));
       expect(core.saveAsChecks, 0);
       expect(find.text('重试保存'), findsOneWidget);
@@ -62,7 +62,7 @@ void main() {
       expect(find.text('备份已保存，当前密码库保持打开。'), findsNothing);
       await tester.tap(find.text('重试保存'));
       await tester.pumpAndSettle();
-      expect(core.attempts, ['create', 'check', 'create']);
+      expect(core.attempts, ['create', 'check', 'check', 'create']);
       expect(find.text('备份已保存，当前密码库保持打开。'), findsOneWidget);
       expect(find.text('Synthetic title'), findsWidgets);
       expect(
@@ -79,11 +79,11 @@ void main() {
       final core = RetryBackupCore()..cancelCheck = true;
       await prepare(tester, core);
       await begin(tester);
-      await tester.tap(find.text('检查保存结果'));
+      await tester.tap(find.text('重试保存'));
       await tester.pumpAndSettle();
       expect(core.attempts, ['create', 'check']);
-      expect(find.textContaining('尚未检查备份结果'), findsOneWidget);
-      await tester.tap(find.text('结束备份'));
+      expect(find.textContaining('备份暂时无法完成'), findsOneWidget);
+      await tester.tap(find.text('稍后'));
       await tester.pumpAndSettle();
       expect(core.attempts, ['create', 'check']);
       expect(find.text('Synthetic title'), findsWidgets);

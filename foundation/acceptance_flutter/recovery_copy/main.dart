@@ -4,10 +4,14 @@
 // boundaries or external-IO gates, not mock business responses or product UI.
 //
 // control.json: {"marker":"KEEPLUNE_SYNTHETIC_RECOVERY_COPY_PROBE_V1",
-//   "scenario":"detached-ack-1","mode":"run_ack_lost","armed":true}
+//   "scenario":"detached-ack-1","mode":"run_ack_lost",
+//   "family":"recovery","armed":true}
 // Gates publish ready-<scenario>.json and await release-<scenario>.json with the
 // same marker/scenario for at most 60 seconds. Use a fresh scenario name per run.
-// observe records auth/run/reconcile/finish counts without injecting a fault.
+// family is recovery (default), copy, or backup. Backup has no separate finish.
+// observe records safe call counts without a fault. run_and_reconcile_ack_lost
+// drops two genuine Created responses (create, then first reconciliation); its
+// consumed file persists drops=1/complete=false, then drops=2/complete=true.
 // HOME must resolve to the copy77 helper sandbox; there is no real-user fallback.
 // Reports contain no task arguments, credentials, tokens or decrypted models.
 import 'dart:convert';
@@ -25,6 +29,7 @@ const _marker = 'KEEPLUNE_SYNTHETIC_RECOVERY_COPY_PROBE_V1';
 const _modes = {
   'observe',
   'run_ack_lost',
+  'run_and_reconcile_ack_lost',
   'finish_ack_lost',
   'finish_before_gate',
   'run_before_gate',
@@ -32,9 +37,28 @@ const _modes = {
   'lock_before_run',
   'lock_after_run',
 };
-const _auth = 'prepare_recovery_copy';
-const _run = 'run_recovery_copy';
-const _finish = 'finish_recovery_copy';
+
+class _Family {
+  const _Family(this.prepare, this.run, this.finish);
+  final String prepare, run;
+  final String? finish;
+  bool contains(String name) =>
+      name == prepare || name == run || name == finish;
+}
+
+const _families = {
+  'recovery': _Family(
+    'prepare_recovery_copy',
+    'run_recovery_copy',
+    'finish_recovery_copy',
+  ),
+  'copy': _Family(
+    'prepare_session_copy',
+    'run_session_copy',
+    'finish_session_copy',
+  ),
+  'backup': _Family('prepare_manual_backup', 'run_manual_backup', null),
+};
 const _maximumControlBytes = 4096;
 
 class _ProbeTransportFailure implements Exception {
@@ -42,17 +66,21 @@ class _ProbeTransportFailure implements Exception {
 }
 
 class _Control {
-  const _Control(this.scenario, this.mode);
-  final String scenario, mode;
+  const _Control(this.scenario, this.mode, this.family);
+  final String scenario, mode, family;
+  _Family get methods => _families[family]!;
 }
 
 class _Scenario {
   _Scenario(this.control);
   final _Control control;
   bool consumed = false;
+  int dropCount = 0;
   Future<void> initialized = Future<void>.value();
   final counts = <String, int>{
     'auth': 0,
+    'prepare': 0,
+    'drop': 0,
     'run': 0,
     'reconcile': 0,
     'finish': 0,
@@ -86,26 +114,51 @@ class RecoveryCopyProbeHandler extends BaseHandler {
       return null;
     }
     final scenario = value['scenario'], mode = value['mode'];
+    final family = value['family'] ?? 'recovery';
     if (scenario is! String ||
         !RegExp(r'^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$').hasMatch(scenario) ||
         mode is! String ||
-        !_modes.contains(mode)) {
+        !_modes.contains(mode) ||
+        family is! String ||
+        !_families.containsKey(family)) {
       return null;
     }
     final previous = _scenarios[scenario];
     // A scenario cannot change its meaning after an operation has begun.
     if (previous != null) {
       await previous.initialized;
-      return previous.control.mode == mode ? previous : null;
+      return previous.control.mode == mode && previous.control.family == family
+          ? previous
+          : null;
     }
     if (_scenarios.length >= 64) return null;
-    final state = _Scenario(_Control(scenario, mode));
+    final state = _Scenario(_Control(scenario, mode, family));
     // Consumption persists through helper restart; no accidental second fault.
-    state.initialized = _file('consumed-$scenario.json')
-        .exists()
-        .then((exists) {
-          state.consumed = exists;
-        });
+    state.initialized = (() async {
+      final file = _file('consumed-$scenario.json');
+      if (!await file.exists()) return;
+      final saved = await _readObject(file);
+      // A malformed or foreign consumption marker fails closed: never reinject.
+      if (saved == null ||
+          saved['marker'] != _marker ||
+          saved['scenario'] != scenario ||
+          saved['mode'] != mode ||
+          (saved['family'] ?? 'recovery') != family) {
+        state.consumed = true;
+        return;
+      }
+      final drops = saved['drops'];
+      if (mode == 'run_and_reconcile_ack_lost' && drops != 1 && drops != 2) {
+        state.consumed = true;
+        return;
+      }
+      state.dropCount = drops is int && drops >= 0 && drops <= 2 ? drops : 0;
+      state.counts['drop'] = state.dropCount;
+      state.consumed =
+          mode != 'run_and_reconcile_ack_lost' ||
+          saved['complete'] != false ||
+          state.dropCount >= 2;
+    })();
     _scenarios[scenario] = state;
     await state.initialized;
     return state;
@@ -142,28 +195,71 @@ class RecoveryCopyProbeHandler extends BaseHandler {
       'marker': _marker,
       'scenario': state.control.scenario,
       'mode': state.control.mode,
+      'family': state.control.family,
       'counts': state.counts,
       'events': state.events,
     });
   }
 
+  Future<void> _persistConsumption(
+    _Scenario state,
+    String debugName,
+    bool? reconcile,
+  ) => _writeObject(_file('consumed-${state.control.scenario}.json'), {
+    'marker': _marker,
+    'scenario': state.control.scenario,
+    'mode': state.control.mode,
+    'family': state.control.family,
+    'debugName': debugName,
+    'reconcile': reconcile,
+    'drops': state.dropCount,
+    'complete': state.consumed,
+  });
+
   Future<bool> _consume(
+    _Scenario state,
+    String debugName,
+    bool? reconcile, {
+    int drops = 0,
+  }) async {
+    if (state.consumed) return false;
+    // Mutate before await so concurrent completions cannot consume twice.
+    state.consumed = true;
+    state.dropCount = drops;
+    state.counts['drop'] = drops;
+    await _persistConsumption(state, debugName, reconcile);
+    await _event(state, 'fault_consumed', debugName, reconcile, 'armed');
+    return true;
+  }
+
+  Future<bool> _dropCreateAndReconcileAck(
     _Scenario state,
     String debugName,
     bool? reconcile,
   ) async {
-    if (state.consumed) return false;
-    // Set before the first await: overlapping futures in this isolate cannot
-    // consume the same armed scenario twice.
-    state.consumed = true;
-    await _writeObject(_file('consumed-${state.control.scenario}.json'), {
-      'marker': _marker,
-      'scenario': state.control.scenario,
-      'mode': state.control.mode,
-      'debugName': debugName,
-      'reconcile': reconcile,
-    });
-    await _event(state, 'fault_consumed', debugName, reconcile, 'armed');
+    if (state.consumed ||
+        (state.dropCount == 0 ? reconcile != false : reconcile != true))
+      return false;
+    state.dropCount += 1;
+    state.counts['drop'] = state.dropCount;
+    state.consumed = state.dropCount == 2;
+    await _persistConsumption(state, debugName, reconcile);
+    await _event(
+      state,
+      'ack_dropped',
+      debugName,
+      reconcile,
+      'drop_${state.dropCount}_of_2',
+    );
+    if (state.consumed) {
+      await _event(
+        state,
+        'fault_consumed',
+        debugName,
+        reconcile,
+        'dropped_2_of_2',
+      );
+    }
     return true;
   }
 
@@ -173,6 +269,7 @@ class RecoveryCopyProbeHandler extends BaseHandler {
       'marker': _marker,
       'scenario': scenario,
       'mode': state.control.mode,
+      'family': state.control.family,
       'debugName': debugName,
       'reconcile': reconcile,
       'ready': true,
@@ -191,30 +288,41 @@ class RecoveryCopyProbeHandler extends BaseHandler {
     throw const _ProbeTransportFailure();
   }
 
-  bool? _reconcile<S, E extends Object>(NormalTask<S, E> task) {
-    if (task.constMeta.debugName != _run) return null;
+  bool? _reconcile<S, E extends Object>(NormalTask<S, E> task, _Family family) {
+    // Authentication/prepare arguments, including credentials, are never read.
+    if (task.constMeta.debugName != family.run) return null;
     final index = task.constMeta.argNames.indexOf('reconcile');
     if (index < 0 || index >= task.argValues.length) return null;
     final value = task.argValues[index];
     return value is bool ? value : null;
   }
 
-  String _outcome(Object? value, String debugName) {
+  String _outcome(Object? value, String debugName, _Control control) {
     if (value is frb.BridgeRecoveryCopyResult) {
-      return switch (value.outcome) {
-        frb.BridgeRecoveryCopyOutcome.created => 'created',
-        frb.BridgeRecoveryCopyOutcome.readyToCreate => 'ready_to_create',
-      };
+      return value.outcome == frb.BridgeRecoveryCopyOutcome.created
+          ? 'created'
+          : 'ready_to_create';
     }
-    return debugName == _finish
-        ? 'finished'
-        : debugName == _auth
-        ? 'authenticated'
-        : 'returned';
+    if (value is frb.BridgeSessionCopyResult) {
+      return value.outcome == frb.BridgeSessionCopyOutcome.created
+          ? 'created'
+          : 'ready_to_create';
+    }
+    if (value is frb.BridgeManualBackupResult) {
+      return value.outcome == frb.BridgeManualBackupOutcome.created
+          ? 'created'
+          : 'ready_to_create';
+    }
+    if (debugName == control.methods.finish) return 'finished';
+    if (debugName == control.methods.prepare)
+      return control.family == 'recovery' ? 'authenticated' : 'prepared';
+    return 'returned';
   }
 
   String _errorOutcome(Object error) {
     if (error is frb.BridgeRecoveryCopyError) return error.name;
+    if (error is frb.BridgeSessionCopyError) return error.name;
+    if (error is frb.BridgeManualBackupError) return error.name;
     return error is _ProbeTransportFailure
         ? 'injected_transport_loss'
         : 'error';
@@ -230,16 +338,20 @@ class RecoveryCopyProbeHandler extends BaseHandler {
   @override
   Future<S> executeNormal<S, E extends Object>(NormalTask<S, E> task) async {
     final name = task.constMeta.debugName;
-    if (name != _auth && name != _run && name != _finish) {
+    if (!_families.values.any((family) => family.contains(name))) {
       return super.executeNormal(task);
     }
     final state = await _control();
-    if (state == null) return super.executeNormal(task);
-    final reconcile = _reconcile(task);
-    final firstCreate = name == _run && reconcile == false;
-    final countKey = name == _auth
-        ? 'auth'
-        : name == _finish
+    if (state == null || !state.control.methods.contains(name))
+      return super.executeNormal(task);
+    final family = state.control.methods;
+    final reconcile = _reconcile(task, family);
+    final firstCreate = name == family.run && reconcile == false;
+    final countKey = name == family.prepare
+        ? state.control.family == 'recovery'
+              ? 'auth'
+              : 'prepare'
+        : name == family.finish
         ? 'finish'
         : reconcile == true
         ? 'reconcile'
@@ -257,7 +369,7 @@ class RecoveryCopyProbeHandler extends BaseHandler {
           await _lock(state, name, reconcile);
         }
       }
-      if (name == _finish &&
+      if (name == family.finish &&
           mode == 'finish_before_gate' &&
           await _consume(state, name, reconcile)) {
         await _gate(state, name, reconcile);
@@ -265,21 +377,37 @@ class RecoveryCopyProbeHandler extends BaseHandler {
       // Genuine generated FFI dispatch and Rust decode, including all Native
       // scope callbacks and real file IO. Never fabricate a success projection.
       final result = await super.executeNormal<S, E>(task);
-      final outcome = _outcome(result, name);
+      final outcome = _outcome(result, name, state.control);
       await _event(state, 'real_return', name, reconcile, outcome);
+      if (name == family.run &&
+          outcome == 'created' &&
+          mode == 'run_and_reconcile_ack_lost' &&
+          await _dropCreateAndReconcileAck(state, name, reconcile)) {
+        throw const _ProbeTransportFailure();
+      }
       if (firstCreate &&
           outcome == 'created' &&
           (mode == 'run_ack_lost' || mode == 'lock_after_run') &&
-          await _consume(state, name, reconcile)) {
+          await _consume(
+            state,
+            name,
+            reconcile,
+            drops: mode == 'run_ack_lost' ? 1 : 0,
+          )) {
         if (mode == 'lock_after_run') {
           await _lock(state, name, reconcile);
         } else {
           throw const _ProbeTransportFailure();
         }
       }
-      if (name == _finish &&
+      if (name == family.finish &&
           (mode == 'finish_ack_lost' || mode == 'open_before_gate') &&
-          await _consume(state, name, reconcile)) {
+          await _consume(
+            state,
+            name,
+            reconcile,
+            drops: mode == 'finish_ack_lost' ? 1 : 0,
+          )) {
         if (mode == 'open_before_gate') {
           await _gate(state, name, reconcile);
         } else {

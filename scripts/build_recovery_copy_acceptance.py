@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build a separate, synthetic-only Flutter fault host; never install or launch it."""
 import hashlib
+import argparse
 import json
 from pathlib import Path
 import plistlib
@@ -29,6 +30,11 @@ def digest(path):
 
 
 def main():
+    global WORK
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--candidate', choices=['77', '80', '81'], default='81')
+    args = parser.parse_args()
+    WORK = ROOT / f'target/ui-acceptance/recovery-copy{args.candidate}-build'
     if WORK.exists() or not ENTRY.is_file() or ENTRY.is_symlink():
         raise RuntimeError('New owned build workspace and regular internal entry required')
     WORK.mkdir(parents=True, mode=0o700)

@@ -1,0 +1,27 @@
+{
+  "packages": [
+    {
+      "role": "product",
+      "build": "81",
+      "signature": "passed",
+      "aot_sha256": "65ebff9efd53ba4672ccdd61ce943d5c146975155eff11e383122f297caeb949",
+      "probe_marker_present": false
+    },
+    {
+      "role": "helper",
+      "build": "81",
+      "signature": "passed",
+      "aot_sha256": "95e0801bb01f019e0dcb1d17ed78ef86fbaf78194a84b52ec312a248baba55cd",
+      "probe_marker_present": true
+    },
+    {
+      "role": "build-helper",
+      "build": "81",
+      "signature": "passed",
+      "aot_sha256": "95e0801bb01f019e0dcb1d17ed78ef86fbaf78194a84b52ec312a248baba55cd",
+      "probe_marker_present": true
+    }
+  ],
+  "formal_build_unchanged": "65",
+  "product_helper_aot_equal": false
+}

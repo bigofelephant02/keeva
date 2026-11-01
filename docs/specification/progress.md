@@ -1,3 +1,11 @@
+## 2026-11-02：其他输出功能统一任务重试，修复备份后另存阻塞
+
+- 备份、普通另存、恢复副本删除“检查结果”用户动作。结果不明自动核对；明确重试仍先核对，仅typed ReadyToCreate允许唯一创建，其回执失败再自动核对一次。已保存只接续打开，不重新写入/KDF/选址；取消/锁定拒绝迟到结果。
+- 实机80发现Dart endManualBackupSelection与Native旧endOutputSelection不匹配，备份结束未清平台选择对象，阻塞下一次另存。修正路由且保留精确ticket，新增四路静态合同与6负向测试并纳入Foundation。Swift未增加业务编排，ABI26/FRB2不变。
+- Flutter全量1242，最后补强后相关323及analyze通过；Foundation全流程67关/499.136s通过，签名81/source guard通过。真实内部故障入口在实际写入/核对Created返回后连续丢两回执，同一解锁会话备份→另存均一次重试完成、无第二面板，各prepare1/run1/reconcile2/drop2，copy finish1且副本可解锁。首次copy试验自动锁定未计成功；80缺陷证据保留。
+- 两输出/独立重存共4完整Canonical比较及XC历史/附件bytes/参数核对通过，原始合成文件未变。正常AOT排除内部probe，内部AOT不同不称完全等价。81三个app正常退出注销移Trash，合成数据/容器保留，正式65未更新。
+- 见output-task-retry.md。完整恢复副本故障/真实失效续权/VoiceOver/P0仍开放，固定 **30/37完成、7未完成**；不将内部修复累计为顶层完成数。
+
 ## 2026-11-01：全产品任务流程简化——授权、备份与普通另存
 
 - 删除宽/紧凑界面常驻“允许编辑/重新授权”，同时删Dart ActionRegistry孤立action和Native白名单key，保留实际编辑按需授权及真实只读原因。命令合同严格17项，obsolete授权key拒绝。

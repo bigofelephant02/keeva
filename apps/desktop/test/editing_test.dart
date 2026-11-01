@@ -1506,6 +1506,37 @@ Future<void> openCredentials(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+class TaskOutputRetryCore extends SyntheticCore {
+  TaskOutputRetryCore(this.output, this.checked);
+  final String output, checked;
+  final outputRuns = <bool>[];
+  @override
+  Future<Object?> handle(MethodCall call) async {
+    if (call.method == output) {
+      final check = (call.arguments as Map)['reconcile'] == true;
+      outputRuns.add(check);
+      if (outputRuns.length <= 2) throw PlatformException(code: 'core_13');
+      if (outputRuns.length == 4 && checked.startsWith('retry-')) {
+        automaticCheckSucceeds = true;
+        await super.handle(call);
+        throw PlatformException(code: 'core_13');
+      }
+      if (outputRuns.length == 5 && checked == 'retry-unknown')
+        throw PlatformException(code: 'core_13');
+      if (check) {
+        if (checked == 'foreign') return {'unexpected': true};
+        if (checked == 'locked') throw PlatformException(code: 'core_4');
+        if (checked == 'missing' ||
+            (outputRuns.length == 3 && checked.startsWith('retry-')))
+          return {'readyToCreate': true};
+      }
+      automaticCheckSucceeds = true;
+      return super.handle(call);
+    }
+    return super.handle(call);
+  }
+}
+
 Future<void> prepare(
   WidgetTester tester,
   SyntheticCore core, {
@@ -1907,15 +1938,15 @@ void main() {
       );
       await tester.pumpAndSettle();
       if (mode == 'pending') {
-        expect(find.text('检查备份结果'), findsOneWidget);
-        await tester.tap(find.text('检查保存结果'));
+        expect(find.text('保存未完成'), findsOneWidget);
+        await tester.tap(find.text('重试保存'));
         await tester.pumpAndSettle();
         expect(core.saveAsChecks, 1);
       }
       if (mode == 'invalid') {
-        expect(find.text('检查备份结果'), findsOneWidget);
+        expect(find.text('保存未完成'), findsOneWidget);
         expect(find.text('备份已保存，当前密码库保持打开。'), findsNothing);
-        await tester.tap(find.text('结束备份'));
+        await tester.tap(find.text('稍后'));
         await tester.pumpAndSettle();
       }
       expect(core.manualBackups, mode == 'state-error' ? 0 : 1);
@@ -1959,7 +1990,7 @@ void main() {
         expect(core.manualBackups, 1);
         expect(core.automaticOutputChecks, 1);
         expect(core.saveAsChecks, 0);
-        expect(find.text('检查备份结果'), invalid ? findsOneWidget : findsNothing);
+        expect(find.text('保存未完成'), invalid ? findsOneWidget : findsNothing);
         expect(
           find.text('备份已保存，当前密码库保持打开。'),
           invalid ? findsNothing : findsOneWidget,
@@ -2203,7 +2234,7 @@ void main() {
       await prepare(tester, core);
       await stageGroup(tester, core);
       await chooseSaveAs(tester);
-      expect(find.text('检查另存结果'), findsNothing);
+      expect(find.text('保存未完成'), findsNothing);
       expect(core.sessionCopyFinishCalls, 2);
       expect(core.sessionCopyCreateRuns, 1);
       expect(find.text('Synthetic title'), findsNothing);
@@ -2222,9 +2253,9 @@ void main() {
     expect(core.sessionCopyFinishCalls, 2);
     expect(core.sessionCopyCreateRuns, 1);
     expect(core.saveAsChecks, 0);
-    expect(find.text('检查另存结果'), findsOneWidget);
+    expect(find.text('副本已保存但暂时无法打开'), findsOneWidget);
     expect(find.text('打开已保存副本'), findsOneWidget);
-    await tester.tap(find.text('取消另存'));
+    await tester.tap(find.text('稍后'));
     await tester.pumpAndSettle();
   });
   for (final conflict in [false, true]) {
@@ -2310,7 +2341,7 @@ void main() {
       expect(core.saveAsChecks, 0);
       expect(core.sessionCopyFinishCalls, 1);
       expect(core.sessionCopyOpenCalls, 1);
-      expect(find.text('检查另存结果'), findsNothing);
+      expect(find.text('保存未完成'), findsNothing);
     },
   );
   testWidgets('automatic absence check waits for a separate retry gesture', (
@@ -2329,7 +2360,7 @@ void main() {
     await tester.tap(find.text('重试保存'));
     await tester.pumpAndSettle();
     expect(core.sessionCopyCreateRuns, 2);
-    expect(core.sessionCopyReconcileRuns, 1);
+    expect(core.sessionCopyReconcileRuns, 2);
     expect(core.sessionCopyOpenCalls, 1);
   });
   testWidgets(
@@ -2375,15 +2406,17 @@ void main() {
     },
   );
   testWidgets(
-    'failure opening a saved copy ends the old request instead of looping against it',
+    'failure opening a saved copy offers task retry or later without writing again',
     (tester) async {
       final core = SyntheticCore()
         ..savedCopyHandoffFailed = true
         ..failSavedCopyOpen = true;
       await prepare(tester, core);
       await chooseSaveAs(tester);
-      expect(find.byType(AlertDialog), findsNothing);
-      expect(find.text('副本暂时无法打开，请重新选择文件'), findsOneWidget);
+      expect(find.text('副本已保存但暂时无法打开'), findsOneWidget);
+      expect(find.text('重试打开'), findsOneWidget);
+      await tester.tap(find.text('稍后'));
+      await tester.pumpAndSettle();
       expect(core.savedCopyOpens, 1);
       expect(core.saveAsChecks + core.discards, 0);
     },
@@ -2418,6 +2451,86 @@ void main() {
       await tester.pump();
     }
     if (expectPrompt) expect(find.text('密码库文件已改变'), findsOneWidget);
+  }
+
+  for (final output in [
+    'syntheticRunManualBackup',
+    'syntheticRunSessionCopy',
+    'syntheticRunRecoveryCopy',
+  ]) {
+    for (final checked in [
+      'missing',
+      'created',
+      'foreign',
+      'locked',
+      'retry-ack',
+      'retry-unknown',
+    ]) {
+      testWidgets('one task retry finishes same target: $output/$checked', (
+        tester,
+      ) async {
+        final core = TaskOutputRetryCore(output, checked);
+        if (output == 'syntheticRunRecoveryCopy') {
+          core.recoveryDisposition = 3;
+          await lockedRecovery(tester, core);
+          await tester.tap(find.text('保留修改另存'));
+          await tester.pumpAndSettle();
+        } else {
+          await prepare(tester, core);
+          if (output == 'syntheticRunSessionCopy') {
+            await chooseSaveAs(tester);
+          } else {
+            unawaited(
+              TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+                  .handlePlatformMessage(
+                    coreChannel.name,
+                    const StandardMethodCodec().encodeMethodCall(
+                      const MethodCall('manualBackupRequested'),
+                    ),
+                    (_) {},
+                  ),
+            );
+            await tester.pumpAndSettle();
+          }
+        }
+        expect(core.outputRuns, [false, true]);
+        expect(find.text('检查保存结果'), findsNothing);
+        expect(find.text('检查另存结果'), findsNothing);
+        expect(find.text('检查备份结果'), findsNothing);
+        await tester.tap(find.text('重试保存'));
+        await tester.pumpAndSettle();
+        expect(
+          core.outputRuns,
+          checked.startsWith('retry-')
+              ? [false, true, true, false, true]
+              : checked == 'missing'
+              ? [false, true, true, false]
+              : [false, true, true],
+        );
+        expect(core.saveAsCalls + core.recoveryCopies + core.manualBackups, 1);
+        if (checked == 'missing' ||
+            checked == 'created' ||
+            checked == 'retry-ack') {
+          expect(find.text('保存未完成'), findsNothing);
+          if (output != 'syntheticRunManualBackup')
+            expect(find.byKey(const Key('password')), findsOneWidget);
+        } else {
+          expect(
+            core.sessionCopyFinishCalls +
+                core.sessionCopyOpenCalls +
+                core.recoveryFinishCalls,
+            0,
+          );
+          if (checked != 'locked') {
+            await tester.tap(
+              find.text(output == 'syntheticRunManualBackup' ? '稍后' : '取消另存'),
+            );
+            await tester.pumpAndSettle();
+          }
+        }
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+    }
   }
 
   testWidgets(
@@ -2907,7 +3020,7 @@ void main() {
       expect(core.automaticOutputChecks, 1);
       expect(core.saveAsChecks, 0);
       expect(core.savedCopyOpens, 1);
-      expect(find.text('检查另存结果'), findsNothing);
+      expect(find.text('保存未完成'), findsNothing);
     },
   );
   testWidgets(
@@ -2926,8 +3039,8 @@ void main() {
       expect(core.recoveryCopyRuns, 1);
       expect(core.savedCopyOpens, 1);
       expect(core.saveAsChecks + core.unlocks + core.discards, 0);
-      expect(find.text('检查另存结果'), findsNothing);
-      expect(find.text('检查保存结果'), findsNothing);
+      expect(find.text('保存未完成'), findsNothing);
+      expect(find.text('重试保存'), findsNothing);
       expect(find.byKey(const Key('password')), findsOneWidget);
     },
   );
@@ -2947,7 +3060,7 @@ void main() {
       expect(core.recoveryCopyRuns, 1);
       expect(core.savedCopyOpens, 1);
       expect(core.saveAsChecks, 0);
-      expect(find.text('检查另存结果'), findsNothing);
+      expect(find.text('保存未完成'), findsNothing);
     },
   );
   testWidgets(
@@ -2996,7 +3109,7 @@ void main() {
       expect(core.recoveryFinishCalls, 1);
       expect(core.savedCopyOpens, 0);
       expect(core.recoveryCopyRuns, 1);
-      expect(find.text('检查另存结果'), findsNothing);
+      expect(find.text('保存未完成'), findsNothing);
       expect(find.byKey(const Key('password')), findsOneWidget);
     },
   );
@@ -3043,17 +3156,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(core.recoveryCopies, 1);
       expect(core.recoveryCopyRuns, 2);
-      await tester.tap(find.text('检查保存结果'));
+      await tester.tap(find.text('重试保存'));
       await tester.pumpAndSettle();
-      expect(find.text('检查另存结果'), findsOneWidget);
+      expect(find.text('保存未完成'), findsOneWidget);
       expect(core.saveAsChecks, 1);
       expect(core.recoveryCopyRuns, 2);
       expect(core.saveAsCancels, 0);
       core.recoveryCheckScopeError = null;
       core.uncertainSaveAs = false;
-      await tester.tap(find.text('检查保存结果'));
+      await tester.tap(find.text('重试保存'));
       await tester.pumpAndSettle();
-      expect(find.text('检查另存结果'), findsNothing);
+      expect(find.text('保存未完成'), findsNothing);
       expect(core.saveAsChecks, 2);
       expect(core.recoveryCopyRuns, 3);
       expect(core.recoveryCopies, 1);
@@ -3404,9 +3517,9 @@ void main() {
     await stageGroup(tester, core);
     final confirmedRevision = core.historyRevision;
     await chooseSaveAs(tester);
-    expect(find.text('检查另存结果'), findsOneWidget);
+    expect(find.text('保存未完成'), findsOneWidget);
     core.historyRevision++;
-    await tester.tap(find.text('检查保存结果'));
+    await tester.tap(find.text('重试保存'));
     await tester.pumpAndSettle();
     expect(core.observedCopyRevisions, [
       confirmedRevision,
@@ -3450,9 +3563,9 @@ void main() {
       await prepare(tester, core);
       await stageGroup(tester, core);
       await chooseSaveAs(tester);
-      expect(find.text('检查另存结果'), findsOneWidget);
+      expect(find.text('保存未完成'), findsOneWidget);
       expect(core.dirty, isTrue);
-      await tester.tap(find.text('检查保存结果'));
+      await tester.tap(find.text('重试保存'));
       await tester.pumpAndSettle();
       expect(core.saveAsChecks, 1);
       expect(core.saveAsCalls, 1);

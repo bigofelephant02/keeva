@@ -5110,14 +5110,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         isCurrent: isCurrent,
       );
       if (request == null || !isCurrent()) return;
-      var execute = true, reconcile = false, readyToCreate = false;
+      var execute = true, explicitRetry = false;
       var message = '';
       while (isCurrent()) {
         if (execute) {
           try {
             final outcome = await runOutputWithReconciliation(
               run: (check) => request!.run(reconcile: check),
-              reconcile: reconcile,
+              reconcile: false,
+              explicitRetry: explicitRetry,
+              readyToCreate: (value) =>
+                  value == BridgeManualBackupOutcome.readyToCreate,
               isCurrent: isCurrent,
             );
             if (!isCurrent()) return;
@@ -5127,52 +5130,44 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               ).showSnackBar(const SnackBar(content: Text('备份已保存，当前密码库保持打开。')));
               return;
             }
-            readyToCreate = true;
             message = '尚未生成备份。可以在刚才选择的位置重试保存。';
           } on PlatformException catch (e) {
             if (!isCurrent()) return;
             if (e.code != 'manual_backup_pending') rethrow;
-            readyToCreate = false;
-            message = e.message ?? '无法确认备份结果，请检查所选文件。';
+            message = '暂时无法完成备份，可以重试保存。';
           }
           execute = false;
         }
         final choice = await showSettingsSubdialog<String>((prompt) {
           editorContext = prompt;
           return AlertDialog(
-            title: const Text('检查备份结果'),
+            title: const Text('保存未完成'),
             content: Text('$message\n结束备份不会删除已经保存的文件。'),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(prompt, 'end'),
-                child: const Text('结束备份'),
+                child: const Text('稍后'),
               ),
               FilledButton(
-                onPressed: () =>
-                    Navigator.pop(prompt, readyToCreate ? 'retry' : 'check'),
-                child: Text(readyToCreate ? '重试保存' : '检查保存结果'),
+                onPressed: () => Navigator.pop(prompt, 'retry'),
+                child: const Text('重试保存'),
               ),
             ],
           );
         });
         editorContext = null;
         if (!isCurrent() || choice == null || choice == 'end') return;
-        if (choice == 'retry') {
-          reconcile = false;
-          execute = true;
-          continue;
-        }
         try {
           if (await request.selectCheckScope()) {
-            reconcile = true;
+            explicitRetry = true;
             execute = true;
           } else {
-            message = '尚未检查备份结果。可以重新选择刚才的文件夹，或结束备份。';
+            message = '备份暂时无法完成，可以重试保存或稍后处理。';
           }
         } on PlatformException catch (e) {
           if (!isCurrent()) return;
           if (e.code != 'manual_backup_pending') rethrow;
-          message = e.message ?? '无法检查备份结果，请核对所选文件。';
+          message = e.message ?? '暂时无法完成备份，请检查保存位置的连接和权限后重试。';
         }
       }
     } on PlatformException catch (e) {
@@ -5251,7 +5246,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       );
       if (request == null || !isCurrent()) return;
       var execute = true,
-          reconcile = false,
+          explicitRetry = false,
           created = false,
           readyToCreate = false;
       var message = '';
@@ -5262,7 +5257,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             if (!created) {
               final outcome = await runOutputWithReconciliation(
                 run: (check) => request!.run(reconcile: check),
-                reconcile: reconcile,
+                reconcile: false,
+                explicitRetry: explicitRetry,
+                readyToCreate: (value) =>
+                    value == BridgeSessionCopyOutcome.readyToCreate,
                 isCurrent: isCurrent,
               );
               if (!isCurrent()) return;
@@ -5288,25 +5286,25 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             }
           } on PlatformException catch (e) {
             if (!isCurrent()) return;
-            if (e.code == 'core_4' || e.code == 'saved_not_opened') {
+            if (e.code == 'core_4') {
               setState(() => failure(e));
               return;
             }
             message = created
-                ? '副本已保存，暂时无法完成切换。可以检查并继续完成，或打开已保存副本；原文件不会被覆盖。'
-                : (e.message ?? '另存结果尚未确认，请检查同一位置的文件。');
+                ? '副本已保存，暂时无法打开。可以重试打开或稍后处理；原文件不会被覆盖。'
+                : '暂时无法完成保存，可以重试；原文件不会被覆盖。';
           }
         }
         execute = false;
         final choice = await showSettingsSubdialog<String>((context) {
           editorContext = context;
           return AlertDialog(
-            title: const Text('检查另存结果'),
+            title: Text(created ? '副本已保存但暂时无法打开' : '保存未完成'),
             content: Text('$message\n取消不会删除已经保存的文件。'),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, 'cancel'),
-                child: const Text('取消另存'),
+                child: Text(created ? '稍后' : '取消另存'),
               ),
               if (request!.copyAvailable)
                 TextButton(
@@ -5314,9 +5312,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                   child: const Text('打开已保存副本'),
                 ),
               FilledButton(
-                onPressed: () =>
-                    Navigator.pop(context, readyToCreate ? 'retry' : 'check'),
-                child: Text(readyToCreate ? '重试保存' : '检查保存结果'),
+                onPressed: () => Navigator.pop(context, 'retry'),
+                child: Text(created ? '重试打开' : '重试保存'),
               ),
             ],
           );
@@ -5327,22 +5324,26 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           await openCopy();
           return;
         }
-        if (choice == 'retry') {
-          readyToCreate = false;
-          reconcile = false;
-          execute = true;
-          continue;
-        }
-        if (choice != 'check') return;
+        if (choice != 'retry') return;
         if (created && request.copyAvailable) {
           execute = true;
           continue;
         }
-        if (await request.selectCheckScope()) {
-          execute = true;
-          reconcile = true;
-        } else
-          message = '尚未检查保存结果。可以重新选择刚才的文件夹，或取消另存。';
+        try {
+          if (await request.selectCheckScope()) {
+            execute = true;
+            explicitRetry = true;
+          } else {
+            message = '保存暂时无法完成，可以重试保存或稍后处理。';
+          }
+        } on PlatformException catch (error) {
+          if (!isCurrent()) return;
+          if (error.code == 'core_4') {
+            setState(() => failure(error));
+            return;
+          }
+          message = '保存暂时无法完成，请检查保存位置的连接和权限后重试。';
+        }
       }
     } on PlatformException catch (e) {
       if (mounted && started == operation) setState(() => failure(e));
@@ -5390,7 +5391,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       if (!isCurrent() || !await request.selectDestination() || !isCurrent())
         return;
       var execute = true,
-          reconcile = false,
+          explicitRetry = false,
           created = false,
           readyToCreate = false,
           presentationClosed = false;
@@ -5401,7 +5402,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             if (!created) {
               final outcome = await runOutputWithReconciliation(
                 run: (check) => request.run(reconcile: check),
-                reconcile: reconcile,
+                reconcile: false,
+                explicitRetry: explicitRetry,
+                readyToCreate: (value) =>
+                    value == BridgeRecoveryCopyOutcome.readyToCreate,
                 isCurrent: isCurrent,
               );
               if (!isCurrent()) return;
@@ -5428,25 +5432,25 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             }
           } on PlatformException catch (e) {
             if (!isCurrent()) return;
-            if (e.code == 'core_4' || e.code == 'saved_not_opened') {
+            if (e.code == 'core_4') {
               setState(() => failure(e));
               return;
             }
             message = created
-                ? '副本已保存，暂时无法完成切换。可以检查并继续完成，或打开已保存副本；原文件不会被覆盖。'
-                : (e.message ?? '另存结果尚未确认，请检查同一位置的文件。');
+                ? '副本已保存，暂时无法打开。可以重试打开或稍后处理；原文件不会被覆盖。'
+                : '暂时无法完成保存，可以重试；原文件不会被覆盖。';
           }
         }
         execute = false;
         final choice = await showSettingsSubdialog<String>((context) {
           editorContext = context;
           return AlertDialog(
-            title: const Text('检查另存结果'),
+            title: Text(created ? '副本已保存但暂时无法打开' : '保存未完成'),
             content: Text('$message\n取消不会删除已经保存的文件。'),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, 'cancel'),
-                child: const Text('取消另存'),
+                child: Text(created ? '稍后' : '取消另存'),
               ),
               if (request.copyAvailable)
                 TextButton(
@@ -5454,9 +5458,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                   child: const Text('打开已保存副本'),
                 ),
               FilledButton(
-                onPressed: () =>
-                    Navigator.pop(context, readyToCreate ? 'retry' : 'check'),
-                child: Text(readyToCreate ? '重试保存' : '检查保存结果'),
+                onPressed: () => Navigator.pop(context, 'retry'),
+                child: Text(created ? '重试打开' : '重试保存'),
               ),
             ],
           );
@@ -5467,13 +5470,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           await openCopy();
           return;
         }
-        if (choice == 'retry') {
-          readyToCreate = false;
-          reconcile = false;
-          execute = true;
-          continue;
-        }
-        if (choice != 'check') return;
+        if (choice != 'retry') return;
         if (created && request.copyAvailable) {
           execute = true;
           continue;
@@ -5481,9 +5478,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         try {
           if (await request.selectCheckScope()) {
             execute = true;
-            reconcile = true;
+            explicitRetry = true;
           } else {
-            message = '尚未检查保存结果。可以重新选择刚才的文件夹，或取消另存。';
+            message = '保存暂时无法完成，可以重试保存或稍后处理。';
           }
         } on PlatformException catch (e) {
           if (!isCurrent()) return;
@@ -5492,8 +5489,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             return;
           }
           // A lost regrant ACK never means the pinned copy was absent or
-          // created. Keep this request until an explicit check or cancellation.
-          message = e.message ?? '尚未检查保存结果，请重新选择同一文件夹后检查。';
+          // created. Keep this request for a task retry or cancellation.
+          message = e.message ?? '保存暂时无法完成，请检查保存位置的连接和权限后重试。';
         }
       }
     } on PlatformException catch (e) {
