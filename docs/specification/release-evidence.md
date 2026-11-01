@@ -58,3 +58,7 @@
 - 部分 macOS 辅助功能与 App Sandbox 场景尚未完成实机验收。
 - 自动备份/恢复默认开启；真实磁盘满、外部非协作写入与恢复后自动重开仍需实机验证。
 - 所有当前证据来自合成库；不得把测试凭据或 fixture 打包进用户应用。
+
+## 2026-11-01：普通另存限定验收（Release64）
+
+见[合同](typed-session-copy-contract.md)与[evidence/typed-session-copy-2026-11-01/release64-verification.json](evidence/typed-session-copy-2026-11-01/release64-verification.json)。63失败被保留，64的真实普通/失败重试/冷开和4独立完整比较通过；这不是完整V1发布关卡通过，正式安装另以current-application-installation.json为准。

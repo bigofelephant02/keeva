@@ -307,6 +307,23 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeSaveState dco_decode_bridge_save_state(dynamic raw);
 
   @protected
+  BridgeSessionCopyCompletion dco_decode_bridge_session_copy_completion(
+    dynamic raw,
+  );
+
+  @protected
+  BridgeSessionCopyError dco_decode_bridge_session_copy_error(dynamic raw);
+
+  @protected
+  BridgeSessionCopyOutcome dco_decode_bridge_session_copy_outcome(dynamic raw);
+
+  @protected
+  BridgeSessionCopyReceipt dco_decode_bridge_session_copy_receipt(dynamic raw);
+
+  @protected
+  BridgeSessionCopyResult dco_decode_bridge_session_copy_result(dynamic raw);
+
+  @protected
   BridgeSessionWriteState dco_decode_bridge_session_write_state(dynamic raw);
 
   @protected
@@ -821,6 +838,31 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeSaveState sse_decode_bridge_save_state(SseDeserializer deserializer);
+
+  @protected
+  BridgeSessionCopyCompletion sse_decode_bridge_session_copy_completion(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeSessionCopyError sse_decode_bridge_session_copy_error(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeSessionCopyOutcome sse_decode_bridge_session_copy_outcome(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeSessionCopyReceipt sse_decode_bridge_session_copy_receipt(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeSessionCopyResult sse_decode_bridge_session_copy_result(
+    SseDeserializer deserializer,
+  );
 
   @protected
   BridgeSessionWriteState sse_decode_bridge_session_write_state(
@@ -1473,6 +1515,36 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_save_state(
     BridgeSaveState self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_session_copy_completion(
+    BridgeSessionCopyCompletion self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_session_copy_error(
+    BridgeSessionCopyError self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_session_copy_outcome(
+    BridgeSessionCopyOutcome self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_session_copy_receipt(
+    BridgeSessionCopyReceipt self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_session_copy_result(
+    BridgeSessionCopyResult self,
     SseSerializer serializer,
   );
 

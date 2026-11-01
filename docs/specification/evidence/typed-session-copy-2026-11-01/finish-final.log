@@ -1,0 +1,20 @@
+   Compiling vault_application v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_application)
+   Compiling vault_kdbx v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_kdbx)
+   Compiling vault_storage v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_storage)
+   Compiling vault_host v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_host)
+   Compiling vault_native v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_native)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.70s
+     Running unittests src/lib.rs (target/debug/deps/vault_native-777ca914423e2cbc)
+
+running 8 tests
+test local::recovery_mutation::tests::recovery_mutation_clean_completion_closes_only_original_and_retries_same_scope ... ok
+test local::recovery_mutation::tests::recovery_mutation_different_stored_record_is_retained_after_session_closure ... ok
+test local::recovery_mutation::tests::recovery_mutation_dirty_exact_draft_archives_and_preserves_original_cipher ... ok
+test local::recovery_mutation::tests::recovery_mutation_newer_candidate_and_wrong_identity_never_archive ... ok
+test local::recovery_mutation::tests::recovery_mutation_outer_failure_then_explicit_repeat_is_idempotent ... ok
+test local::recovery_mutation::tests::recovery_mutation_provider_contract_rejections_and_duplicate_uncertainty ... ok
+test local::recovery_mutation::tests::recovery_mutation_retry_rejects_replacement_directory_even_with_exact_blob ... ok
+test local::recovery_mutation::tests::recovery_mutation_wrong_purpose_scope_revocation_request_close_and_lock ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 153 filtered out; finished in 0.48s
+

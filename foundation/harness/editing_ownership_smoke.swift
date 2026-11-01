@@ -39,7 +39,7 @@ private func regrant(_ host: UInt64, _ writer: UInt64, _ authority: UInt64,
         catch { FileHandle.standardError.write(Data("EDITING_OWNER_FAILURE\n".utf8)); exit(1) }
     }
     static func run() throws {
-        try check(CommandLine.arguments.count == 2 && kl_abi_version() == 16)
+        try check(CommandLine.arguments.count == 2 && kl_abi_version() == 17)
         let input = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1]))
         try check(!input.isEmpty && input.count <= 32 * 1024 * 1024)
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("keeplune-editing-owner-" + UUID().uuidString, isDirectory: true)

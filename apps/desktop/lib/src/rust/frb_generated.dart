@@ -67,7 +67,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 1887908116;
+  int get rustContentHash => 2088059036;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -126,6 +126,11 @@ abstract class RustLibApi extends BaseApi {
     required BigInt request,
   });
 
+  Future<void> crateApiCancelSessionCopy({
+    required BigInt hostHandle,
+    required BigInt request,
+  });
+
   Future<BridgeSaveState> crateApiChangeMasterPassword({
     required BridgeSafeSaveRequest request,
     required BigInt expectedRevision,
@@ -164,6 +169,15 @@ abstract class RustLibApi extends BaseApi {
     required BigInt expectedRevision,
   });
 
+  Future<void> crateApiConfirmSessionCopy({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt registration,
+    required BigInt request,
+    required BigInt expectedRevision,
+  });
+
   Future<void> crateApiDiscardStagedAttachments({
     required BridgeSafeSaveRequest request,
     required List<String> tokens,
@@ -190,6 +204,15 @@ abstract class RustLibApi extends BaseApi {
     required BigInt registration,
     required String entryId,
     required String attachmentName,
+    required BigInt expectedRevision,
+  });
+
+  Future<BridgeSessionCopyCompletion> crateApiFinishSessionCopy({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt request,
+    required BigInt registration,
     required BigInt expectedRevision,
   });
 
@@ -246,6 +269,14 @@ abstract class RustLibApi extends BaseApi {
   });
 
   Future<BridgeManualBackupReceipt> crateApiPrepareManualBackup({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt registration,
+    required BigInt expectedRevision,
+  });
+
+  Future<BridgeSessionCopyReceipt> crateApiPrepareSessionCopy({
     required BigInt hostHandle,
     required BigInt sessionHandle,
     required BigInt epoch,
@@ -381,6 +412,16 @@ abstract class RustLibApi extends BaseApi {
   });
 
   Future<BridgeManualBackupResult> crateApiRunManualBackup({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt request,
+    required BigInt registration,
+    required BigInt expectedRevision,
+    required bool reconcile,
+  });
+
+  Future<BridgeSessionCopyResult> crateApiRunSessionCopy({
     required BigInt hostHandle,
     required BigInt sessionHandle,
     required BigInt epoch,
@@ -717,6 +758,40 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<void> crateApiCancelSessionCopy({
+    required BigInt hostHandle,
+    required BigInt request,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_64(hostHandle, serializer);
+          sse_encode_u_64(request, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 8,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_bridge_session_copy_error,
+        ),
+        constMeta: kCrateApiCancelSessionCopyConstMeta,
+        argValues: [hostHandle, request],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiCancelSessionCopyConstMeta => const TaskConstMeta(
+    debugName: "cancel_session_copy",
+    argNames: ["hostHandle", "request"],
+  );
+
+  @override
   Future<BridgeSaveState> crateApiChangeMasterPassword({
     required BridgeSafeSaveRequest request,
     required BigInt expectedRevision,
@@ -734,7 +809,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 8,
+            funcId: 9,
             port: port_,
           );
         },
@@ -771,7 +846,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 9,
+            funcId: 10,
             port: port_,
           );
         },
@@ -808,7 +883,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 10,
+            funcId: 11,
             port: port_,
           );
         },
@@ -853,7 +928,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 11,
+            funcId: 12,
             port: port_,
           );
         },
@@ -912,7 +987,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 12,
+            funcId: 13,
             port: port_,
           );
         },
@@ -948,6 +1023,62 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<void> crateApiConfirmSessionCopy({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt registration,
+    required BigInt request,
+    required BigInt expectedRevision,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_64(hostHandle, serializer);
+          sse_encode_u_64(sessionHandle, serializer);
+          sse_encode_u_64(epoch, serializer);
+          sse_encode_u_64(registration, serializer);
+          sse_encode_u_64(request, serializer);
+          sse_encode_u_64(expectedRevision, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 14,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_bridge_session_copy_error,
+        ),
+        constMeta: kCrateApiConfirmSessionCopyConstMeta,
+        argValues: [
+          hostHandle,
+          sessionHandle,
+          epoch,
+          registration,
+          request,
+          expectedRevision,
+        ],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiConfirmSessionCopyConstMeta => const TaskConstMeta(
+    debugName: "confirm_session_copy",
+    argNames: [
+      "hostHandle",
+      "sessionHandle",
+      "epoch",
+      "registration",
+      "request",
+      "expectedRevision",
+    ],
+  );
+
+  @override
   Future<void> crateApiDiscardStagedAttachments({
     required BridgeSafeSaveRequest request,
     required List<String> tokens,
@@ -961,7 +1092,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 13,
+            funcId: 15,
             port: port_,
           );
         },
@@ -998,7 +1129,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 14,
+            funcId: 16,
             port: port_,
           );
         },
@@ -1038,7 +1169,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 15,
+            funcId: 17,
             port: port_,
           );
         },
@@ -1089,7 +1220,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 16,
+            funcId: 18,
             port: port_,
           );
         },
@@ -1127,6 +1258,62 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<BridgeSessionCopyCompletion> crateApiFinishSessionCopy({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt request,
+    required BigInt registration,
+    required BigInt expectedRevision,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_64(hostHandle, serializer);
+          sse_encode_u_64(sessionHandle, serializer);
+          sse_encode_u_64(epoch, serializer);
+          sse_encode_u_64(request, serializer);
+          sse_encode_u_64(registration, serializer);
+          sse_encode_u_64(expectedRevision, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 19,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bridge_session_copy_completion,
+          decodeErrorData: sse_decode_bridge_session_copy_error,
+        ),
+        constMeta: kCrateApiFinishSessionCopyConstMeta,
+        argValues: [
+          hostHandle,
+          sessionHandle,
+          epoch,
+          request,
+          registration,
+          expectedRevision,
+        ],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiFinishSessionCopyConstMeta => const TaskConstMeta(
+    debugName: "finish_session_copy",
+    argNames: [
+      "hostHandle",
+      "sessionHandle",
+      "epoch",
+      "request",
+      "registration",
+      "expectedRevision",
+    ],
+  );
+
+  @override
   Future<BridgeGeneratedPassword> crateApiGeneratePassphrase({
     required BigInt hostHandle,
     required BigInt sessionHandle,
@@ -1144,7 +1331,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 17,
+            funcId: 20,
             port: port_,
           );
         },
@@ -1182,7 +1369,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 18,
+            funcId: 21,
             port: port_,
           );
         },
@@ -1212,7 +1399,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 19,
+            funcId: 22,
             port: port_,
           );
         },
@@ -1250,7 +1437,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 20,
+            funcId: 23,
             port: port_,
           );
         },
@@ -1291,7 +1478,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 21,
+            funcId: 24,
             port: port_,
           );
         },
@@ -1329,7 +1516,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 22,
+            funcId: 25,
             port: port_,
           );
         },
@@ -1370,7 +1557,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 23,
+            funcId: 26,
             port: port_,
           );
         },
@@ -1410,7 +1597,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 24,
+            funcId: 27,
             port: port_,
           );
         },
@@ -1463,7 +1650,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 25,
+            funcId: 28,
             port: port_,
           );
         },
@@ -1497,6 +1684,58 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<BridgeSessionCopyReceipt> crateApiPrepareSessionCopy({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt registration,
+    required BigInt expectedRevision,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_64(hostHandle, serializer);
+          sse_encode_u_64(sessionHandle, serializer);
+          sse_encode_u_64(epoch, serializer);
+          sse_encode_u_64(registration, serializer);
+          sse_encode_u_64(expectedRevision, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 29,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bridge_session_copy_receipt,
+          decodeErrorData: sse_decode_bridge_session_copy_error,
+        ),
+        constMeta: kCrateApiPrepareSessionCopyConstMeta,
+        argValues: [
+          hostHandle,
+          sessionHandle,
+          epoch,
+          registration,
+          expectedRevision,
+        ],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPrepareSessionCopyConstMeta => const TaskConstMeta(
+    debugName: "prepare_session_copy",
+    argNames: [
+      "hostHandle",
+      "sessionHandle",
+      "epoch",
+      "registration",
+      "expectedRevision",
+    ],
+  );
+
+  @override
   Future<BridgeBackupList> crateApiQueryBackupList({
     required BridgeBackupReadRequest request,
     required BigInt offset,
@@ -1515,7 +1754,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 26,
+            funcId: 30,
             port: port_,
           );
         },
@@ -1559,7 +1798,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 27,
+            funcId: 31,
             port: port_,
           );
         },
@@ -1614,7 +1853,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 28,
+            funcId: 32,
             port: port_,
           );
         },
@@ -1656,7 +1895,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 29,
+            funcId: 33,
             port: port_,
           );
         },
@@ -1714,7 +1953,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 30,
+            funcId: 34,
             port: port_,
           );
         },
@@ -1771,7 +2010,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 31,
+            funcId: 35,
             port: port_,
           );
         },
@@ -1813,7 +2052,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 32,
+            funcId: 36,
             port: port_,
           );
         },
@@ -1865,7 +2104,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 33,
+            funcId: 37,
             port: port_,
           );
         },
@@ -1907,7 +2146,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 34,
+            funcId: 38,
             port: port_,
           );
         },
@@ -1965,7 +2204,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 35,
+            funcId: 39,
             port: port_,
           );
         },
@@ -2017,7 +2256,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 36,
+            funcId: 40,
             port: port_,
           );
         },
@@ -2049,7 +2288,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 37,
+            funcId: 41,
             port: port_,
           );
         },
@@ -2083,7 +2322,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 38,
+            funcId: 42,
             port: port_,
           );
         },
@@ -2116,7 +2355,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 39,
+            funcId: 43,
             port: port_,
           );
         },
@@ -2153,7 +2392,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 40,
+            funcId: 44,
             port: port_,
           );
         },
@@ -2191,7 +2430,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 41,
+            funcId: 45,
             port: port_,
           );
         },
@@ -2233,7 +2472,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 42,
+            funcId: 46,
             port: port_,
           );
         },
@@ -2292,7 +2531,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 43,
+            funcId: 47,
             port: port_,
           );
         },
@@ -2329,6 +2568,66 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<BridgeSessionCopyResult> crateApiRunSessionCopy({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt request,
+    required BigInt registration,
+    required BigInt expectedRevision,
+    required bool reconcile,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_64(hostHandle, serializer);
+          sse_encode_u_64(sessionHandle, serializer);
+          sse_encode_u_64(epoch, serializer);
+          sse_encode_u_64(request, serializer);
+          sse_encode_u_64(registration, serializer);
+          sse_encode_u_64(expectedRevision, serializer);
+          sse_encode_bool(reconcile, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 48,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bridge_session_copy_result,
+          decodeErrorData: sse_decode_bridge_session_copy_error,
+        ),
+        constMeta: kCrateApiRunSessionCopyConstMeta,
+        argValues: [
+          hostHandle,
+          sessionHandle,
+          epoch,
+          request,
+          registration,
+          expectedRevision,
+          reconcile,
+        ],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiRunSessionCopyConstMeta => const TaskConstMeta(
+    debugName: "run_session_copy",
+    argNames: [
+      "hostHandle",
+      "sessionHandle",
+      "epoch",
+      "request",
+      "registration",
+      "expectedRevision",
+      "reconcile",
+    ],
+  );
+
+  @override
   Future<BridgeSaveState> crateApiSafeSave({
     required BridgeSafeSaveRequest request,
     required BridgeSafeSavePolicy policy,
@@ -2344,7 +2643,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 44,
+            funcId: 49,
             port: port_,
           );
         },
@@ -2382,7 +2681,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 45,
+            funcId: 50,
             port: port_,
           );
         },
@@ -2412,7 +2711,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 46,
+            funcId: 51,
             port: port_,
           );
         },
@@ -2449,7 +2748,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 47,
+            funcId: 52,
             port: port_,
           );
         },
@@ -3369,6 +3668,69 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       revision: dco_decode_u_64(arr[1]),
       savedRevision: dco_decode_u_64(arr[2]),
       phase: dco_decode_bridge_save_phase(arr[3]),
+    );
+  }
+
+  @protected
+  BridgeSessionCopyCompletion dco_decode_bridge_session_copy_completion(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    return BridgeSessionCopyCompletion(
+      host: dco_decode_u_64(arr[0]),
+      sessionHandle: dco_decode_u_64(arr[1]),
+      epoch: dco_decode_u_64(arr[2]),
+      request: dco_decode_u_64(arr[3]),
+      registration: dco_decode_u_64(arr[4]),
+      revision: dco_decode_u_64(arr[5]),
+    );
+  }
+
+  @protected
+  BridgeSessionCopyError dco_decode_bridge_session_copy_error(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return BridgeSessionCopyError.values[raw as int];
+  }
+
+  @protected
+  BridgeSessionCopyOutcome dco_decode_bridge_session_copy_outcome(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return BridgeSessionCopyOutcome.values[raw as int];
+  }
+
+  @protected
+  BridgeSessionCopyReceipt dco_decode_bridge_session_copy_receipt(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    return BridgeSessionCopyReceipt(
+      host: dco_decode_u_64(arr[0]),
+      sessionHandle: dco_decode_u_64(arr[1]),
+      epoch: dco_decode_u_64(arr[2]),
+      registration: dco_decode_u_64(arr[3]),
+      request: dco_decode_u_64(arr[4]),
+      revision: dco_decode_u_64(arr[5]),
+    );
+  }
+
+  @protected
+  BridgeSessionCopyResult dco_decode_bridge_session_copy_result(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    return BridgeSessionCopyResult(
+      host: dco_decode_u_64(arr[0]),
+      sessionHandle: dco_decode_u_64(arr[1]),
+      epoch: dco_decode_u_64(arr[2]),
+      registration: dco_decode_u_64(arr[3]),
+      request: dco_decode_u_64(arr[4]),
+      revision: dco_decode_u_64(arr[5]),
+      outcome: dco_decode_bridge_session_copy_outcome(arr[6]),
     );
   }
 
@@ -4799,6 +5161,89 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BridgeSessionCopyCompletion sse_decode_bridge_session_copy_completion(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_host = sse_decode_u_64(deserializer);
+    var var_sessionHandle = sse_decode_u_64(deserializer);
+    var var_epoch = sse_decode_u_64(deserializer);
+    var var_request = sse_decode_u_64(deserializer);
+    var var_registration = sse_decode_u_64(deserializer);
+    var var_revision = sse_decode_u_64(deserializer);
+    return BridgeSessionCopyCompletion(
+      host: var_host,
+      sessionHandle: var_sessionHandle,
+      epoch: var_epoch,
+      request: var_request,
+      registration: var_registration,
+      revision: var_revision,
+    );
+  }
+
+  @protected
+  BridgeSessionCopyError sse_decode_bridge_session_copy_error(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return BridgeSessionCopyError.values[inner];
+  }
+
+  @protected
+  BridgeSessionCopyOutcome sse_decode_bridge_session_copy_outcome(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return BridgeSessionCopyOutcome.values[inner];
+  }
+
+  @protected
+  BridgeSessionCopyReceipt sse_decode_bridge_session_copy_receipt(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_host = sse_decode_u_64(deserializer);
+    var var_sessionHandle = sse_decode_u_64(deserializer);
+    var var_epoch = sse_decode_u_64(deserializer);
+    var var_registration = sse_decode_u_64(deserializer);
+    var var_request = sse_decode_u_64(deserializer);
+    var var_revision = sse_decode_u_64(deserializer);
+    return BridgeSessionCopyReceipt(
+      host: var_host,
+      sessionHandle: var_sessionHandle,
+      epoch: var_epoch,
+      registration: var_registration,
+      request: var_request,
+      revision: var_revision,
+    );
+  }
+
+  @protected
+  BridgeSessionCopyResult sse_decode_bridge_session_copy_result(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_host = sse_decode_u_64(deserializer);
+    var var_sessionHandle = sse_decode_u_64(deserializer);
+    var var_epoch = sse_decode_u_64(deserializer);
+    var var_registration = sse_decode_u_64(deserializer);
+    var var_request = sse_decode_u_64(deserializer);
+    var var_revision = sse_decode_u_64(deserializer);
+    var var_outcome = sse_decode_bridge_session_copy_outcome(deserializer);
+    return BridgeSessionCopyResult(
+      host: var_host,
+      sessionHandle: var_sessionHandle,
+      epoch: var_epoch,
+      registration: var_registration,
+      request: var_request,
+      revision: var_revision,
+      outcome: var_outcome,
+    );
+  }
+
+  @protected
   BridgeSessionWriteState sse_decode_bridge_session_write_state(
     SseDeserializer deserializer,
   ) {
@@ -6202,6 +6647,67 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_64(self.revision, serializer);
     sse_encode_u_64(self.savedRevision, serializer);
     sse_encode_bridge_save_phase(self.phase, serializer);
+  }
+
+  @protected
+  void sse_encode_bridge_session_copy_completion(
+    BridgeSessionCopyCompletion self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_64(self.host, serializer);
+    sse_encode_u_64(self.sessionHandle, serializer);
+    sse_encode_u_64(self.epoch, serializer);
+    sse_encode_u_64(self.request, serializer);
+    sse_encode_u_64(self.registration, serializer);
+    sse_encode_u_64(self.revision, serializer);
+  }
+
+  @protected
+  void sse_encode_bridge_session_copy_error(
+    BridgeSessionCopyError self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_bridge_session_copy_outcome(
+    BridgeSessionCopyOutcome self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_bridge_session_copy_receipt(
+    BridgeSessionCopyReceipt self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_64(self.host, serializer);
+    sse_encode_u_64(self.sessionHandle, serializer);
+    sse_encode_u_64(self.epoch, serializer);
+    sse_encode_u_64(self.registration, serializer);
+    sse_encode_u_64(self.request, serializer);
+    sse_encode_u_64(self.revision, serializer);
+  }
+
+  @protected
+  void sse_encode_bridge_session_copy_result(
+    BridgeSessionCopyResult self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_64(self.host, serializer);
+    sse_encode_u_64(self.sessionHandle, serializer);
+    sse_encode_u_64(self.epoch, serializer);
+    sse_encode_u_64(self.registration, serializer);
+    sse_encode_u_64(self.request, serializer);
+    sse_encode_u_64(self.revision, serializer);
+    sse_encode_bridge_session_copy_outcome(self.outcome, serializer);
   }
 
   @protected

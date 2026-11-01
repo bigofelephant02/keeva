@@ -123,11 +123,11 @@ void main() {
       'copy ${failure ? 'failure' : 'panel cancel'} keeps unaccepted form',
       (tester) async {
         final core = PreacceptConflictCore()..cancelSaveAsPanel = !failure;
-        if (failure) core.saveAsCompletion = Completer<Object?>();
+        if (failure) core.sessionCopyPrepareCompletion = Completer<void>();
         await conflict(tester, core);
         await click(tester, find.text('另存副本后继续'));
         if (failure) {
-          core.saveAsCompletion!.completeError(
+          core.sessionCopyPrepareCompletion!.completeError(
             PlatformException(code: 'file_access', message: '无法写入'),
           );
           await tester.pumpAndSettle();

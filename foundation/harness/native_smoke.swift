@@ -128,7 +128,7 @@ func checkGeneratedPasswords(_ host: UInt64, _ token: KlSessionToken) throws {
 
 func run() throws {
     try require(CommandLine.arguments.count == 4, "expected three synthetic fixture paths")
-    try require(kl_abi_version() == 16, "ABI version mismatch")
+    try require(kl_abi_version() == 17, "ABI version mismatch")
     let encrypted = [UInt8](try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
     var host: UInt64 = 0
     try expect(kl_host_create(&host), Int(KL_OK), "create host")

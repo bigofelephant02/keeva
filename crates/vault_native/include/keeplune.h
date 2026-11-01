@@ -777,7 +777,7 @@ uint32_t kl_local_attachment_add(uint64_t host, uint64_t local, KlLocalScope rec
  * cross this capability ABI. Basename<=255 UTF8 bytes, no path/control chars.
  * One registration per host; replacement/lock/close/shutdown revokes old scope.
  * First legitimate typed dispatch binds the capability exclusively, even on
- * failure. Attachment export is single-use. A manual-backup prepare retains its
+ * failure. Attachment export is single-use. A manual-backup or ordinary-copy prepare retains its
  * exact pending SaveAsPlan until typed confirm transfers ownership to the caller;
  * unregister/replacement/drop cancels only unconfirmed plans. Confirmed plans
  * survive scope retirement and require explicit typed cancel (or owner C close).
@@ -795,6 +795,25 @@ uint32_t kl_output_scope_register(uint64_t host, KlSessionToken token,
  const uint8_t *basename, size_t basename_len, KlOutputScopePort port,
  uint64_t *out_registration);
 uint32_t kl_output_scope_unregister(uint64_t host, uint64_t registration);
+/* Owned private recovery-directory mutation capability. ABI1/reserved0, same
+ * synchronous same-thread exactly-once action and retain/release contract as
+ * OutputScopePort. Binds one exact ordinary session-copy request, not manual or
+ * recovery-origin plans. No original-file writer needed. May survive successful
+ * old-session closure for exact idempotent archival retry; host/source changes,
+ * lock/shutdown, request close, unregister or replacement revoke it. One per host.
+ * Rust alone checks completion proof/fingerprint and fences short namespace IO;
+ * no plaintext/ciphertext crosses this provider. Outer failure after invoking
+ * completion is uncertain. Provider release occurs outside global registries. */
+typedef uint32_t (*KlRecoveryMutationScopeAction)(void *, KlLocalScope);
+typedef struct {
+ uint32_t abi_version; uint32_t reserved; void *context;
+ void (*retain)(void *); void (*release)(void *);
+ uint32_t (*with_scope)(void *, KlRecoveryMutationScopeAction, void *);
+} KlRecoveryMutationScopePort;
+uint32_t kl_recovery_mutation_scope_register(uint64_t host, uint64_t request,
+ KlRecoveryMutationScopePort port, uint64_t *out_registration);
+uint32_t kl_recovery_mutation_scope_unregister(uint64_t host, uint64_t registration);
+
 
 uint32_t kl_attachment_export(uint64_t host, KlSessionToken token,
     const uint8_t *id, size_t id_len, const uint8_t *name, size_t name_len, uint64_t revision,

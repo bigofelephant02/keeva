@@ -96,7 +96,7 @@ platform/
 ### 仍未完成
 
 - **A-04已于2026-10-31通过有限关卡**：四模式×8阶段32例、当前ABI10资格、独立保真/未知拒写、ENOSPC/外改/备份失败及pre/post主GUI组合，见A04-write-recovery-acceptance.md。不要重复旧泛化缺口或新增算法×阶段×GUI笛卡尔积；完整G关仍开放。
-- **A-05**：单静态库FRB已接HostState、列表/分组、详情/字段、历史/附件/TOTP/生成器、修改/普通保存/主密码及条目工作区等合同；旧详情/字段待迁说法已过期。main ABI15，备份浏览/校验typed、所见文件/目录/revision恢复保护见typed-backup-browser-contract.md。普通/恢复解锁已由A-05ao/ap迁typed；整库备份恢复及已保存记录清理已由A-05aq/ar迁typed并删除Swift旧路由；打开/创建、私有恢复副本/记录管理/另存/文件切换仍待收敛；Swift平台能力保留。具体以frb-gap.md与最新进度为准，父项未关闭；
+- **A-05**：单静态库FRB已接HostState、列表/分组、详情/字段、历史/附件/TOTP/生成器、修改/普通保存/主密码及条目工作区等合同；旧详情/字段待迁说法已过期。main ABI17，普通另存/文件切换及备份浏览/校验typed、所见文件/目录/revision恢复保护见typed-backup-browser-contract.md。普通/恢复解锁已由A-05ao/ap迁typed；整库备份恢复及已保存记录清理已由A-05aq/ar迁typed并删除Swift旧路由；创建、私有恢复副本/记录管理/导入仍待收敛，普通另存与文件切换已由A-05ax验收；Swift平台能力保留。具体以frb-gap.md与最新进度为准，父项未关闭；
 - **B-06**：PRD逐屏视觉与旧入口清理、真实VoiceOver/完整焦点链仍缺；B-07于2026-10-31完成Riverpod/ActionRegistry有限闭环，见command-registry-acceptance.md；
 - **D-06** 已补齐：收藏/最近使用逐页读取全库摘要；真实 GUI/Sandbox 验收仍归 G 阶段；
 - **F-03/F-04b**：设置功能入口已实现，当前库设置四类有限故障/接受前冲突已由F-03x/y完成；仍缺主密码GUI完整失败/冲突、设置持久化联合复核及真实辅助功能；快速解锁仍有规格§3.3可选择实现与当前禁用决策的差距。不要把旧“设置未实现”重新列为开发任务；

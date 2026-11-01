@@ -30,7 +30,7 @@ struct Registration {
     port: Owned,
     active: Mutex<bool>,
     claimed: AtomicBool,
-    pending_manual: Mutex<Option<u64>>,
+    pending_manual: Mutex<Option<(manual_backup::Purpose, u64)>>,
     manual_request: Mutex<Option<u64>>,
 }
 impl Registration {
@@ -41,8 +41,8 @@ impl Registration {
             .lock()
             .unwrap_or_else(|p| p.into_inner())
             .take();
-        if let Some(request) = pending {
-            let _ = save_as::manual_cancel(self.owner, request);
+        if let Some((purpose, request)) = pending {
+            let _ = purpose.cancel(self.owner, request);
         }
     }
 }

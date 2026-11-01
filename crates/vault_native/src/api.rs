@@ -2490,3 +2490,194 @@ pub fn cancel_manual_backup(host_handle: u64, request: u64) -> Result<(), Bridge
         Err(BridgeManualBackupError::InvalidHandle)
     }
 }
+
+/// Exact ordinary session copy; Created does not close its original session. No file content or path is exposed.
+pub struct BridgeSessionCopyReceipt {
+    pub host: u64,
+    pub session_handle: u64,
+    pub epoch: u64,
+    pub registration: u64,
+    pub request: u64,
+    pub revision: u64,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BridgeSessionCopyOutcome {
+    Created,
+    ReadyToCreate,
+}
+pub struct BridgeSessionCopyResult {
+    pub host: u64,
+    pub session_handle: u64,
+    pub epoch: u64,
+    pub registration: u64,
+    pub request: u64,
+    pub revision: u64,
+    pub outcome: BridgeSessionCopyOutcome,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BridgeSessionCopyError {
+    InvalidArgument,
+    InvalidHandle,
+    Locked,
+    StaleEpoch,
+    UnsupportedFormat,
+    Conflict,
+    NotFound,
+    ResourceLimit,
+    StorageUnavailable,
+    RecoveryRequired,
+    CommitUncertain,
+    Internal,
+}
+pub fn prepare_session_copy(
+    host_handle: u64,
+    session_handle: u64,
+    epoch: u64,
+    registration: u64,
+    expected_revision: u64,
+) -> Result<BridgeSessionCopyReceipt, BridgeSessionCopyError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        super::local::manual_backup::session_prepare(
+            host_handle,
+            session_handle,
+            epoch,
+            registration,
+            expected_revision,
+        )
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (
+            host_handle,
+            session_handle,
+            epoch,
+            registration,
+            expected_revision,
+        );
+        Err(BridgeSessionCopyError::InvalidHandle)
+    }
+}
+/// Transfer exact pending-plan ownership only after the platform observer adopts it.
+pub fn confirm_session_copy(
+    host_handle: u64,
+    session_handle: u64,
+    epoch: u64,
+    registration: u64,
+    request: u64,
+    expected_revision: u64,
+) -> Result<(), BridgeSessionCopyError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        super::local::manual_backup::session_confirm(
+            host_handle,
+            session_handle,
+            epoch,
+            registration,
+            request,
+            expected_revision,
+        )
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (
+            host_handle,
+            session_handle,
+            epoch,
+            registration,
+            request,
+            expected_revision,
+        );
+        Err(BridgeSessionCopyError::InvalidHandle)
+    }
+}
+/// Reconciliation is explicit and restricted to the original pinned destination.
+pub fn run_session_copy(
+    host_handle: u64,
+    session_handle: u64,
+    epoch: u64,
+    request: u64,
+    registration: u64,
+    expected_revision: u64,
+    reconcile: bool,
+) -> Result<BridgeSessionCopyResult, BridgeSessionCopyError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        super::local::manual_backup::session_run(
+            host_handle,
+            session_handle,
+            epoch,
+            request,
+            registration,
+            expected_revision,
+            reconcile,
+        )
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (
+            host_handle,
+            session_handle,
+            epoch,
+            request,
+            registration,
+            expected_revision,
+            reconcile,
+        );
+        Err(BridgeSessionCopyError::InvalidHandle)
+    }
+}
+/// Idempotent resource release, including after lock/shutdown or lost confirm ACK.
+pub fn cancel_session_copy(host_handle: u64, request: u64) -> Result<(), BridgeSessionCopyError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        super::local::manual_backup::session_cancel(host_handle, request)
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (host_handle, request);
+        Err(BridgeSessionCopyError::InvalidHandle)
+    }
+}
+
+/// Receipt of exact ordinary-copy session closure and private draft archival.
+pub struct BridgeSessionCopyCompletion {
+    pub host: u64,
+    pub session_handle: u64,
+    pub epoch: u64,
+    pub request: u64,
+    pub registration: u64,
+    pub revision: u64,
+}
+pub fn finish_session_copy(
+    host_handle: u64,
+    session_handle: u64,
+    epoch: u64,
+    request: u64,
+    registration: u64,
+    expected_revision: u64,
+) -> Result<BridgeSessionCopyCompletion, BridgeSessionCopyError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        super::local::finish_session_copy_typed(
+            host_handle,
+            session_handle,
+            epoch,
+            request,
+            registration,
+            expected_revision,
+        )
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (
+            host_handle,
+            session_handle,
+            epoch,
+            request,
+            registration,
+            expected_revision,
+        );
+        Err(BridgeSessionCopyError::InvalidHandle)
+    }
+}

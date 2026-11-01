@@ -104,6 +104,142 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  Future<frb.BridgeSessionCopyReceipt> crateApiPrepareSessionCopy({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt registration,
+    required BigInt expectedRevision,
+  }) async {
+    await coreChannel.invokeMethod<void>('syntheticPrepareSessionCopy', {
+      'host': hostHandle.toInt(),
+      'handle': sessionHandle.toInt(),
+      'epoch': epoch.toInt(),
+      'registration': registration.toInt(),
+      'revision': expectedRevision.toInt(),
+    });
+    return frb.BridgeSessionCopyReceipt(
+      host: hostHandle,
+      sessionHandle: sessionHandle,
+      epoch: epoch,
+      registration: registration,
+      request: BigInt.from(71),
+      revision: expectedRevision,
+    );
+  }
+
+  @override
+  Future<void> crateApiConfirmSessionCopy({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt registration,
+    required BigInt request,
+    required BigInt expectedRevision,
+  }) async {
+    await coreChannel.invokeMethod<void>('syntheticConfirmSessionCopy', {
+      'host': hostHandle.toInt(),
+      'handle': sessionHandle.toInt(),
+      'epoch': epoch.toInt(),
+      'registration': registration.toInt(),
+      'request': request.toInt(),
+      'revision': expectedRevision.toInt(),
+    });
+  }
+
+  @override
+  Future<frb.BridgeSessionCopyResult> crateApiRunSessionCopy({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt request,
+    required BigInt registration,
+    required BigInt expectedRevision,
+    required bool reconcile,
+  }) async {
+    Map<String, dynamic>? raw;
+    try {
+      raw = await coreChannel.invokeMapMethod<String, dynamic>(
+        'syntheticRunSessionCopy',
+        {
+          'host': hostHandle.toInt(),
+          'handle': sessionHandle.toInt(),
+          'epoch': epoch.toInt(),
+          'request': request.toInt(),
+          'registration': registration.toInt(),
+          'revision': expectedRevision.toInt(),
+          'reconcile': reconcile,
+        },
+      );
+    } on PlatformException catch (error) {
+      throw switch (error.code) {
+        'core_1' => frb.BridgeSessionCopyError.invalidArgument,
+        'core_2' => frb.BridgeSessionCopyError.invalidHandle,
+        'core_3' => frb.BridgeSessionCopyError.locked,
+        'core_4' => frb.BridgeSessionCopyError.staleEpoch,
+        'core_7' => frb.BridgeSessionCopyError.unsupportedFormat,
+        'core_10' => frb.BridgeSessionCopyError.conflict,
+        'core_11' => frb.BridgeSessionCopyError.notFound,
+        'core_9' => frb.BridgeSessionCopyError.resourceLimit,
+        'core_13' => frb.BridgeSessionCopyError.storageUnavailable,
+        'core_14' => frb.BridgeSessionCopyError.recoveryRequired,
+        _ => frb.BridgeSessionCopyError.commitUncertain,
+      };
+    }
+    return frb.BridgeSessionCopyResult(
+      host: hostHandle,
+      sessionHandle: sessionHandle,
+      epoch: epoch,
+      request: request,
+      registration: registration,
+      revision: raw?['copied'] == true || raw?['readyToCreate'] == true
+          ? expectedRevision
+          : expectedRevision + BigInt.one,
+      outcome: raw?['readyToCreate'] == true
+          ? frb.BridgeSessionCopyOutcome.readyToCreate
+          : frb.BridgeSessionCopyOutcome.created,
+    );
+  }
+
+  @override
+  Future<void> crateApiCancelSessionCopy({
+    required BigInt hostHandle,
+    required BigInt request,
+  }) async {
+    await coreChannel.invokeMethod<void>('syntheticCancelSessionCopy', {
+      'host': hostHandle.toInt(),
+      'request': request.toInt(),
+    });
+  }
+
+  @override
+  Future<frb.BridgeSessionCopyCompletion> crateApiFinishSessionCopy({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt request,
+    required BigInt registration,
+    required BigInt expectedRevision,
+  }) async {
+    await coreChannel.invokeMethod<void>('syntheticFinishSessionCopy', {
+      'host': hostHandle.toInt(),
+      'handle': sessionHandle.toInt(),
+      'epoch': epoch.toInt(),
+      'request': request.toInt(),
+      'registration': registration.toInt(),
+      'revision': expectedRevision.toInt(),
+    });
+    return frb.BridgeSessionCopyCompletion(
+      host: hostHandle,
+      sessionHandle: sessionHandle,
+      epoch: epoch,
+      request: request,
+      registration: registration,
+      revision: expectedRevision,
+    );
+  }
+
+  @override
   Future<frb.BridgeRecoveryState> crateApiQueryRecoveryState({
     required BigInt hostHandle,
     required BigInt sourceHandle,

@@ -17,6 +17,7 @@ import 'bridge/editing_authorization.dart' as editing_authorization;
 import 'bridge/recovery_cleanup.dart' as recovery_cleanup;
 import 'bridge/recovery_state.dart' as recovery_state;
 import 'bridge/manual_backup.dart' as manual_backup;
+import 'bridge/session_copy.dart' as session_copy;
 import 'backup_browser_dialog.dart';
 import 'application/action_registry.dart';
 import 'application/entry_shortcuts.dart';
@@ -2415,7 +2416,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         setState(() {
           busy = false;
         });
-        await runSaveAs('saveRecoveryCopy', {'selection': sourceSelection});
+        await runRecoveryCopy({'selection': sourceSelection});
         return;
       }
       final result = await unlockSelectedVault(
@@ -5038,14 +5039,155 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         token?['editable'] != true)
       return;
     final arguments = {...token!, 'selection': sourceSelection};
-    await runSaveAs('saveAs', arguments);
+    await runSessionCopy(arguments);
   }
 
-  Future<void> runSaveAs(
-    String initialMethod,
+  Future<void> runSessionCopy(
     Map<String, dynamic> arguments, {
     void Function(String selection)? onCopied,
   }) async {
+    final session = BridgeUnlockState.parse(arguments), started = operation;
+    if (session == null) return;
+    bool isCurrent() =>
+        mounted && started == operation && sourceSelection == session.selection;
+    session_copy.SessionCopyRequest? request;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    Future<void> openCopy() async {
+      final result = await request!.openSavedCopy();
+      if (!mounted || started != operation) return;
+      final selection = result['selection'] as String;
+      if (sourceSelection != session.selection && sourceSelection != selection)
+        throw PlatformException(
+          code: 'saved_not_opened',
+          message: '无法确认副本位置，请重新打开密码库核对',
+        );
+      setState(() {
+        clearView();
+        name = result['name'] as String;
+        sourceSelection = selection;
+        recovery = result['recovery'] as int? ?? 0;
+        sourceNotice = result['readOnlyNotice'] as String?;
+      });
+      onCopied?.call(selection);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('副本已保存，请解锁后继续使用。')));
+    }
+
+    try {
+      final state = await state_bridge.readSessionWriteState(
+        session,
+        isCurrent: () =>
+            isCurrent() &&
+            token?['handle'] == session.handle &&
+            token?['epoch'] == session.epoch,
+      );
+      if (!isCurrent()) return;
+      request = await session_copy.prepareSessionCopy(
+        session: session,
+        expectedRevision: state.revision,
+        isCurrent: isCurrent,
+      );
+      if (request == null || !isCurrent()) return;
+      var execute = true,
+          reconcile = false,
+          created = false,
+          readyToCreate = false;
+      var message = '';
+      while (isCurrent()) {
+        if (execute) {
+          try {
+            if (!created) {
+              final outcome = await request.run(reconcile: reconcile);
+              if (!isCurrent()) return;
+              created = outcome == BridgeSessionCopyOutcome.created;
+              readyToCreate = outcome == BridgeSessionCopyOutcome.readyToCreate;
+              if (readyToCreate) message = '尚未生成副本。可以在刚才选择的位置重试保存。';
+            }
+            if (created) {
+              await request.finish(
+                onClosing: () {
+                  if (isCurrent()) setState(clearView);
+                },
+              );
+              if (!isCurrent()) return;
+              await openCopy();
+              return;
+            }
+          } on PlatformException catch (e) {
+            if (!isCurrent()) return;
+            if (e.code == 'core_4' || e.code == 'saved_not_opened') {
+              setState(() => failure(e));
+              return;
+            }
+            message = created
+                ? '副本已保存，暂时无法完成切换。可以检查并继续完成，或打开已保存副本；原文件不会被覆盖。'
+                : (e.message ?? '另存结果尚未确认，请检查同一位置的文件。');
+          }
+        }
+        execute = false;
+        final choice = await showSettingsSubdialog<String>((context) {
+          editorContext = context;
+          return AlertDialog(
+            title: const Text('检查另存结果'),
+            content: Text('$message\n取消不会删除已经保存的文件。'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, 'cancel'),
+                child: const Text('取消另存'),
+              ),
+              if (request!.copyAvailable)
+                TextButton(
+                  onPressed: () => Navigator.pop(context, 'open'),
+                  child: const Text('打开已保存副本'),
+                ),
+              FilledButton(
+                onPressed: () =>
+                    Navigator.pop(context, readyToCreate ? 'retry' : 'check'),
+                child: Text(readyToCreate ? '重试保存' : '检查保存结果'),
+              ),
+            ],
+          );
+        });
+        editorContext = null;
+        if (!isCurrent()) return;
+        if (choice == 'open') {
+          await openCopy();
+          return;
+        }
+        if (choice == 'retry') {
+          readyToCreate = false;
+          reconcile = false;
+          execute = true;
+          continue;
+        }
+        if (choice != 'check') return;
+        if (created && request.copyAvailable) {
+          execute = true;
+          continue;
+        }
+        if (await request.selectCheckScope()) {
+          execute = true;
+          reconcile = true;
+        } else
+          message = '尚未检查保存结果。可以重新选择刚才的文件夹，或取消另存。';
+      }
+    } on PlatformException catch (e) {
+      if (mounted && started == operation) setState(() => failure(e));
+    } finally {
+      await request?.close();
+      if (mounted && started == operation) {
+        setState(() => busy = false);
+        await synchronize();
+        await loadRecentVaults();
+      }
+    }
+  }
+
+  Future<void> runRecoveryCopy(Map<String, dynamic> arguments) async {
+    const initialMethod = 'saveRecoveryCopy';
     final started = operation;
     setState(() {
       busy = true;
@@ -5054,25 +5196,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     var method = initialMethod;
     var savedCopyAvailable = false;
     try {
-      if (initialMethod == 'saveAs') {
-        final session = BridgeUnlockState.parse(arguments);
-        bool isCurrent() =>
-            mounted &&
-            started == operation &&
-            sourceSelection == arguments['selection'] &&
-            token?['handle'] == session?.handle &&
-            token?['epoch'] == session?.epoch;
-        if (session == null || !isCurrent())
-          throw PlatformException(code: 'core_4', message: '密码库状态已改变，请重新打开');
-        final state = await state_bridge.readSessionWriteState(
-          session,
-          isCurrent: isCurrent,
-        );
-        if (!isCurrent()) return;
-        // Freeze before the system picker. Checks and retries retain this exact
-        // revision; only Rust may accept the candidate or reject a later edit.
-        arguments = {...arguments, 'expectedRevision': state.revision.toInt()};
-      }
       while (mounted && started == operation) {
         String? message;
         try {
@@ -5082,20 +5205,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           );
           if (!mounted || started != operation) return;
           if (result != null) {
-            final copiedSelection = result['selection'];
-            if (onCopied != null &&
-                (copiedSelection is! String ||
-                    copiedSelection.isEmpty ||
-                    copiedSelection == arguments['selection'] ||
-                    result['name'] is! String ||
-                    (result['name'] as String).isEmpty ||
-                    (sourceSelection != arguments['selection'] &&
-                        sourceSelection != copiedSelection))) {
-              throw PlatformException(
-                code: 'invalid',
-                message: '无法确认副本位置，请重新打开密码库核对',
-              );
-            }
             setState(() {
               clearView();
               name = result['name'] as String?;
@@ -5103,10 +5212,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               recovery = result['recovery'] as int? ?? 0;
               sourceNotice = result['readOnlyNotice'] as String?;
             });
-            if (onCopied != null &&
-                copiedSelection is String &&
-                sourceSelection == copiedSelection)
-              onCopied(copiedSelection);
             ScaffoldMessenger.of(context)
                 .showSnackBar(const SnackBar(content: Text('副本已保存，请解锁后继续使用。')));
             return;
@@ -5115,7 +5220,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           message = '尚未检查保存结果。可以重新选择刚才的文件夹，或取消另存。';
         } on PlatformException catch (e) {
           if (!mounted || started != operation) return;
-          if (method == 'openSavedCopy') {
+          if (method == 'openSavedRecoveryCopy') {
             setState(() => failure(e));
             return;
           }
@@ -5153,14 +5258,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         editorContext = null;
         if (!mounted || started != operation) return;
         if (choice == 'open') {
-          method = 'openSavedCopy';
+          method = 'openSavedRecoveryCopy';
           continue;
         }
         if (choice != 'check') {
-          await coreChannel.invokeMethod<void>('cancelSaveAs', arguments);
+          await coreChannel.invokeMethod<void>('cancelRecoveryCopy', arguments);
           return;
         }
-        method = 'checkSaveAs';
+        method = 'checkRecoveryCopy';
       }
     } on PlatformException catch (e) {
       if (mounted && started == operation) setState(() => failure(e));
@@ -6551,8 +6656,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                     }
                   } else if (choice == 'copy' && capturedDraft != null) {
                     final draft = capturedDraft!;
-                    await runSaveAs(
-                      'saveAs',
+                    await runSessionCopy(
                       {...current!, 'selection': originalSelection},
                       onCopied: (selection) {
                         // Only this successful, operation-bound copy may carry the

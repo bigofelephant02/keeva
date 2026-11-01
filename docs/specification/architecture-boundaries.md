@@ -15,7 +15,7 @@
 ## 当前迁移债务
 
 - 应用设置内容已迁至 Flutter SettingsWindowApp；AppDelegate/SettingsWindowHost仅承载独立原生窗口、系统菜单与平台能力。F-03仍有完整辅助功能/设置能力验收缺口，不能把内容迁移等同完整设置验收。
-- 当前已交付typed普通保存/每日备份、组织与条目修改/风险分类、主密码、普通及恢复解锁、备份浏览/验证/恢复、已保存恢复记录清理及附件导出；对应Swift产品业务入口已删。剩余创建、另存、私有恢复副本、丢弃/记录管理等依据当前CoreBridge继续迁移，同一Rust HostRegistry/Application保持唯一状态源。
+- 当前已交付typed普通保存/每日备份、组织与条目修改/风险分类、主密码、普通及恢复解锁、备份浏览/验证/恢复、已保存恢复记录清理及附件导出；对应Swift产品业务入口已删。普通另存与文件切换已由A-05ax迁typed并删除旧Swift普通入口，见typed-session-copy-contract.md；剩余创建、私有恢复副本、丢弃/记录管理等依据当前CoreBridge继续迁移，同一Rust HostRegistry/Application保持唯一状态源。
 - 通用mutation与条目工作区的风险分类/候选接受已由Rust承担，不能再在Swift增加业务分类；本文件后面的时间线仅是历史快照，不可据旧段落重复开发已经迁移的命令。
 - Flutter 侧已有类型化 HostState、列表、分组及设置读取；其他查询/写入仍有 MethodChannel 路径。界面改成 Flutter 不等于 FRB 迁移已完成。
 

@@ -13,6 +13,7 @@ struct SaveAsContext {
     destination: std::sync::OnceLock<SaveAsDestination>,
     io: Mutex<()>,
     finished: Mutex<Option<FinishState>>,
+    recovery_state: std::sync::OnceLock<RecoveryFileState>,
 }
 static SAVES_AS: Mutex<BTreeMap<u64, Arc<SaveAsContext>>> = Mutex::new(BTreeMap::new());
 pub(super) fn drain() {
@@ -171,6 +172,7 @@ fn register_request(
             destination: target,
             io: Mutex::new(()),
             finished: Mutex::new(None),
+            recovery_state: std::sync::OnceLock::new(),
         }),
     );
     Ok(handle)
@@ -356,7 +358,11 @@ pub unsafe extern "C" fn kl_save_as_finish(owner: u64, handle: u64, recovery: Kl
         let Some(proof) = &finished.recovery else {
             return Ok(());
         };
-        let state = RecoveryFileState::new(fd, proof.source(), &fence).map_err(storage)?;
+        if c.recovery_state.get().is_none() {
+            let state = RecoveryFileState::new(fd, proof.source(), &fence).map_err(storage)?;
+            c.recovery_state.set(state).map_err(|_| Status::Conflict)?;
+        }
+        let state = c.recovery_state.get().ok_or(Status::Internal)?;
         let store = state.bind(fd, &fence).map_err(storage)?;
         if finished.fingerprint.is_none() {
             let blob = store.read().map_err(|e| fence.error(storage(e)))?;
@@ -471,6 +477,49 @@ pub(super) fn session_copy_check(
     c.host.save_as_candidate(&c.plan).map_err(Status::from)?;
     Ok(())
 }
+pub(super) fn session_copy_name_matches(
+    owner: u64,
+    request: u64,
+    name: &str,
+) -> Result<(), Status> {
+    let c = get(owner, request)?;
+    if c.plan.session_copy_identity().is_none()
+        || c.destination.get().is_none_or(|d| d.basename() != name)
+    {
+        return Err(Status::InvalidArgument);
+    }
+    Ok(())
+}
+
+pub(super) fn session_copy_finalization_check(owner: u64, request: u64) -> Result<(), Status> {
+    session_copy_finalization(owner, request, || ())
+}
+pub(super) fn session_copy_finalization<T>(
+    owner: u64,
+    request: u64,
+    action: impl FnOnce() -> T,
+) -> Result<T, Status> {
+    let c = get(owner, request)?;
+    if !Arc::ptr_eq(&hosts().get(owner).map_err(Status::from)?, &c.host) {
+        return Err(Status::InvalidHandle);
+    }
+    c.host
+        .session_copy_finalization(&c.plan, action)
+        .map_err(Status::from)
+}
+pub(super) fn session_copy_completion_identity(
+    owner: u64,
+    request: u64,
+    token: SessionToken,
+    revision: u64,
+) -> Result<(), Status> {
+    let c = get(owner, request)?;
+    if c.plan.session_copy_identity() != Some((token, revision)) {
+        return Err(Status::StaleEpoch);
+    }
+    session_copy_finalization_check(owner, request)
+}
+
 pub(super) fn session_copy_cancel(owner: u64, request: u64) -> Result<(), Status> {
     let c = {
         let mut requests = SAVES_AS.lock().map_err(|_| Status::Internal)?;
@@ -482,6 +531,7 @@ pub(super) fn session_copy_cancel(owner: u64, request: u64) -> Result<(), Status
         }
         requests.remove(&request).ok_or(Status::Internal)?
     };
+    super::recovery_mutation::remove_request(owner, request);
     // Exact removal precedes best-effort cancellation, so lock/shutdown cannot
     // strand ciphertext quota or make cancellation touch a newer request.
     let _ = c.host.cancel_save_as(&c.plan);

@@ -642,3 +642,195 @@ fn manual_backup_late_lock_never_reports_created_and_exact_cancel_is_safe() {
     crate::api::cancel_manual_backup(f.owner, r.request).unwrap();
     assert!(f.host.session_revision(f.token).is_err());
 }
+
+fn copy_prepare(f: &Fixture) -> crate::api::BridgeSessionCopyReceipt {
+    crate::api::prepare_session_copy(f.owner, f.token.handle, f.token.epoch, f.registration, 0)
+        .unwrap()
+}
+fn copy_confirm(f: &Fixture, r: &crate::api::BridgeSessionCopyReceipt) {
+    crate::api::confirm_session_copy(
+        f.owner,
+        f.token.handle,
+        f.token.epoch,
+        f.registration,
+        r.request,
+        r.revision,
+    )
+    .unwrap();
+}
+fn copy_run(
+    f: &Fixture,
+    r: &crate::api::BridgeSessionCopyReceipt,
+    reconcile: bool,
+) -> Result<crate::api::BridgeSessionCopyResult, crate::api::BridgeSessionCopyError> {
+    crate::api::run_session_copy(
+        f.owner,
+        f.token.handle,
+        f.token.epoch,
+        r.request,
+        f.registration,
+        r.revision,
+        reconcile,
+    )
+}
+#[test]
+fn typed_session_copy_created_keeps_session_until_separate_finish_and_is_purpose_exact() {
+    let _gate = gate();
+    let f = Fixture::with_editable(true);
+    let r = copy_prepare(&f);
+    assert!(copy_run(&f, &r, false).is_err());
+    assert!(
+        crate::api::confirm_manual_backup(
+            f.owner,
+            f.token.handle,
+            f.token.epoch,
+            f.registration,
+            r.request,
+            0
+        )
+        .is_err()
+    );
+    assert!(crate::api::cancel_manual_backup(f.owner, r.request).is_err());
+    copy_confirm(&f, &r);
+    assert!(
+        crate::api::run_manual_backup(
+            f.owner,
+            f.token.handle,
+            f.token.epoch,
+            r.request,
+            f.registration,
+            0,
+            false
+        )
+        .is_err()
+    );
+    assert_eq!(
+        copy_run(&f, &r, false).unwrap().outcome,
+        crate::api::BridgeSessionCopyOutcome::Created
+    );
+    assert_eq!(f.host.session_revision(f.token).unwrap(), 0);
+    let bytes = std::fs::read(f.path()).unwrap();
+    keepass::Database::parse(
+        &bytes,
+        keepass::DatabaseKey::new().with_password("fixture-only"),
+    )
+    .unwrap();
+    crate::api::cancel_session_copy(f.owner, r.request).unwrap();
+    assert_eq!(f.host.session_revision(f.token).unwrap(), 0);
+}
+#[test]
+fn typed_session_copy_pending_scope_retirement_and_lost_outer_prepare_release_plan() {
+    let _gate = gate();
+    let f = Fixture::with_editable(true);
+    let r = copy_prepare(&f);
+    assert_eq!(kl_output_scope_unregister(f.owner, f.registration), 0);
+    assert!(save_as::session_copy_check(f.owner, r.request, f.token, 0).is_err());
+    assert!(!f.path().exists());
+    crate::api::cancel_session_copy(f.owner, r.request).unwrap();
+    let f = Fixture::with_editable(true);
+    f.provider.mode.store(5, Ordering::SeqCst);
+    assert!(
+        crate::api::prepare_session_copy(f.owner, f.token.handle, f.token.epoch, f.registration, 0)
+            .is_err()
+    );
+    assert!(
+        get(f.owner, f.registration, f.token)
+            .unwrap()
+            .pending_manual
+            .lock()
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(f.host.session_revision(f.token).unwrap(), 0);
+}
+#[test]
+fn typed_session_copy_uncertain_regrant_reconcile_is_explicit_and_same_destination() {
+    let _gate = gate();
+    let mut f = Fixture::with_editable(true);
+    let r = copy_prepare(&f);
+    copy_confirm(&f, &r);
+    f.provider.mode.store(5, Ordering::SeqCst);
+    assert!(matches!(
+        copy_run(&f, &r, false),
+        Err(crate::api::BridgeSessionCopyError::CommitUncertain)
+    ));
+    let bytes = std::fs::read(f.path()).unwrap();
+    f.provider.mode.store(0, Ordering::SeqCst);
+    assert!(copy_run(&f, &r, false).is_err());
+    let mut next = 0;
+    assert_eq!(
+        unsafe {
+            kl_output_scope_register(
+                f.owner,
+                KlSessionToken {
+                    handle: f.token.handle,
+                    epoch: f.token.epoch,
+                },
+                b"export.bin".as_ptr(),
+                10,
+                Provider::port(&f.provider),
+                &mut next,
+            )
+        },
+        0
+    );
+    f.registration = next;
+    assert_eq!(
+        copy_run(&f, &r, true).unwrap().outcome,
+        crate::api::BridgeSessionCopyOutcome::Created
+    );
+    assert_eq!(std::fs::read(f.path()).unwrap(), bytes);
+    assert_eq!(f.host.session_revision(f.token).unwrap(), 0);
+    assert!(f.export().is_err());
+    crate::api::cancel_session_copy(f.owner, r.request).unwrap();
+}
+#[test]
+fn typed_session_copy_absence_requires_explicit_create_and_rejects_stale_or_other_purpose() {
+    let _gate = gate();
+    let f = Fixture::with_editable(true);
+    assert!(
+        crate::api::prepare_session_copy(f.owner, f.token.handle, f.token.epoch, f.registration, 1)
+            .is_err()
+    );
+    let r = copy_prepare(&f);
+    copy_confirm(&f, &r);
+    assert!(
+        crate::api::run_session_copy(
+            f.owner,
+            f.token.handle,
+            f.token.epoch + 1,
+            r.request,
+            f.registration,
+            0,
+            false
+        )
+        .is_err()
+    );
+    assert_eq!(save_as::kl_save_as_scope_failed(f.owner, r.request), 0);
+    assert_eq!(
+        copy_run(&f, &r, true).unwrap().outcome,
+        crate::api::BridgeSessionCopyOutcome::ReadyToCreate
+    );
+    assert!(!f.path().exists());
+    assert_eq!(
+        copy_run(&f, &r, false).unwrap().outcome,
+        crate::api::BridgeSessionCopyOutcome::Created
+    );
+    crate::api::cancel_session_copy(f.owner, r.request).unwrap();
+    let f = Fixture::with_editable(true);
+    let r = manual_prepare(&f);
+    assert!(
+        crate::api::confirm_session_copy(
+            f.owner,
+            f.token.handle,
+            f.token.epoch,
+            f.registration,
+            r.request,
+            0
+        )
+        .is_err()
+    );
+    assert!(crate::api::cancel_session_copy(f.owner, r.request).is_err());
+    manual_confirm(&f, &r);
+    crate::api::cancel_manual_backup(f.owner, r.request).unwrap();
+}

@@ -127,6 +127,7 @@
 - [x] **A-05au** 打开/锁定后的恢复状态查询迁typed Rust：ABI16/RecoveryReadScopePort1、Core密文快照前后门禁，删除Swift旧检查及业务投影；失败不KDF，私有能力不可用也先刷新原文件。Native141/Application115/strictClippy/Foundation66、Flutter887/analyze、新Swift6 provider与Release61真实None/Unsaved/Conflict/损坏阻断/恢复保存/AlreadySaved清理/冷开、exact原cipher和归档及2完整独立比较通过。放弃票据/恢复列表/副本仍开，见typed-recovery-state-contract.md。
 - [x] **A-05av** 手动备份执行/检查迁typed Rust：同一ManualBackup SaveAsPlan、OutputScope1未确认候选归属/精确接纳取消与显式reconcile；Swift旧manualBackup/状态分支和Flutter runSaveAs备份分支删除，ReadyToCreate需明确重试。Native148/Foundation66/strictClippy、Flutter905+最终19/analyze、62真实取消/无原writer正常备份/权限失败保会话/同位置检查/明确重试/冷开、原cipher及自动索引不变、4完整独立产物比较通过。普通另存等父A-05仍开，见typed-manual-backup-contract.md。
 - [x] **A-05aw** 普通另存候选版本与请求边界：面板前读取typed Rust revision，删除Swift面板后取最新revision；Rust区分普通会话副本/手动备份/恢复来源，锁后精确取消释放请求且保留进度可观察合同。Native149/Core身份矩阵、strictClippy/Foundation66（360.410s）、Flutter239定向/908全量/analyze及Swift语法检查通过；不代表saveAs/check/finish/openSavedCopy完整typed迁移完成。
+- [x] **A-05ax** 普通另存完整typed迁移：Rust复用候选/执行/核对/完成/取消，新增私有恢复mutation scope；Flutter明确检查/重试/切换，删除Swift普通业务路由。Native161/新4+8组、Core真实竞争gate、strictClippy/Foundation66、Flutter938/最终269/analyze及四凭据Swift目录授权转移通过；Release63实机发现能力注销误撤交接grant，64修复后正常/权限失败/显式检查缺失/单独重试/两副本解锁及冷开通过，4独立完整比较通过；不关闭私有恢复副本或A-05父项，见typed-session-copy-contract.md。
 
 ### B — macOS 原生窗口与 Flutter Shell
 

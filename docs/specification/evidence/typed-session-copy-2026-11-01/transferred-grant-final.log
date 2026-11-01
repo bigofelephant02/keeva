@@ -1,0 +1,1 @@
+{"synthetic_only": true, "main_abi": 17, "archive_sha256": "990df192b5fe4b96ea76c1cafdb499f1a737a0bc98569e23dc0005f9a8542b79", "provider_owned_callbacks": "passed", "borrowed_scope_lifetime": "passed", "four_credentials_readonly_registration": "passed", "replacement_exact_close": "passed", "attachment_export_business_invoked": false}

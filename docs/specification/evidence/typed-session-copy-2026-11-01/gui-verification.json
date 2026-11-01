@@ -1,0 +1,71 @@
+{
+  "synthetic_only": true,
+  "source_sha256": "bf4fdf728f382ce9a5690231034f609221c45b29d67522205e30fcf7c5a6f06c",
+  "engine": {
+    "assembly_sha256": "410048344b63ab1f54724abb9d758ab9356e78483b4a6adb40125faec7968c66",
+    "sources": {
+      "foundation/interop/keepass/Headless.cs": "ce0e6be8b64778dcfdfafe05dca848b110225ccc478c92cab1ec83826ea89379",
+      "foundation/interop/keepass/HistoryAttachmentsGuiFixture.cs": "90aa74a402567e5834df853edcb27d528c48d49d2139495cd9b9b59eb999f443",
+      "foundation/interop/keepass/Program.cs": "248ddbe41ee09181aa9f600bbed6906db9a1ac7fa313221f312cd3a00128badb",
+      "foundation/interop/keepass/StructuralUndo.cs": "13c1b09019a95ba0ae938aa64ea838e32fb00240f4d4c5eead47130ffcbe7727",
+      "foundation/interop/keepass/TotpGuiFixture.cs": "af50b08ebe85a59953e9b5a19a0360019c8a26480ca8de1fc77f627aaca60afd",
+      "foundation/interop/keepass/TypedBackupRestore.cs": "844063827a6ef7bba245dc0f84f6a1f960253bb6106a7ef6b97696b82862101b",
+      "foundation/interop/keepass/TypedEditingAuthorization.cs": "6ba84c1e586996ab7dec946c15d9fc34e521992de67ed9433a78601fcfa2650e",
+      "foundation/interop/keepass/TypedEntryWorkspace.cs": "6a52d837a9e630cc28c7886f5c629f1b671382d0cd34cddc7a6579fb2c57153b",
+      "foundation/interop/keepass/TypedManualBackup.cs": "59dbef887cc0d4a601995db2008e4c8fe292f0acc7099dfcea986669df086fcd",
+      "foundation/interop/keepass/TypedRecovery.cs": "0be498f8e66b5660d97bfe62a2ad127819947775081130b1c295d1f2512f2985",
+      "foundation/interop/keepass/TypedRecoveryCleanup.cs": "b13914d390fa98b8d0163a8a54e0f8de3cb579b4101ccb4e07ca7d8868319e59",
+      "foundation/interop/keepass/TypedSessionCopy.cs": "9fd2dfea91374eb0333d58fc06a645542ec9fbf342338e8a555533e346a98aa4",
+      "foundation/interop/keepass/VaultSettingsFaults.cs": "716b1a5f8fc337c867bb97d1f900819eb9f410705d8ea8de5e4c5454cd6ff03c",
+      "foundation/interop/keepass/EngineProbe.csproj": "6c1cabbb6ebd86ff5a7c2b60fcc5027d7d1f9a66e5b029949975dac399906cf7"
+    }
+  },
+  "normalizer_changed": false,
+  "source_unchanged": true,
+  "snapshots": [
+    {
+      "file": "output/copy-success.kdbx",
+      "sha256": "faf76d4fa2219f42f6a26335ea6d3cbf38576d478b943b846879c7b82f197d7e",
+      "complete_canonical": "passed",
+      "xc_attachment_bytes": "passed",
+      "all_history_and_metadata": "passed",
+      "cipher_compression_kdf": "passed"
+    },
+    {
+      "file": "independent-success.kdbx",
+      "sha256": "2b9179766c4bf925dabd9ec704c08bb843b1cf4c533882b221c91b83fa1d5f08",
+      "complete_canonical": "passed",
+      "xc_attachment_bytes": "passed",
+      "all_history_and_metadata": "passed",
+      "cipher_compression_kdf": "passed"
+    },
+    {
+      "file": "output/copy-retry.kdbx",
+      "sha256": "bc948ec73a470a60e30c6d1d11bb220a79755a2c6c19eb20d68e8c4190cdd696",
+      "complete_canonical": "passed",
+      "xc_attachment_bytes": "passed",
+      "all_history_and_metadata": "passed",
+      "cipher_compression_kdf": "passed"
+    },
+    {
+      "file": "independent-retry.kdbx",
+      "sha256": "98ce2c8ad12998d4ea2b5ab0a6d2a9c6fd7f7a9cb34bce738341e2e9356caf9a",
+      "complete_canonical": "passed",
+      "xc_attachment_bytes": "passed",
+      "all_history_and_metadata": "passed",
+      "cipher_compression_kdf": "passed"
+    }
+  ],
+  "snapshot_count": 4,
+  "gui_observations": {
+    "ordinary_unlock": true,
+    "canceled_destination_unchanged": true,
+    "created_copy_switches_locked": true,
+    "permission_failure_keeps_source": true,
+    "explicit_same_folder_check": true,
+    "absence_not_success": true,
+    "explicit_retry_created": true,
+    "original_unchanged": true,
+    "copied_unlock_and_cold_reopen": true
+  }
+}

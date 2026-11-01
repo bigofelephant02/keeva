@@ -35,3 +35,7 @@ Swift旧普通unlock入口、普通密码Data及codec/fallback编排删除；Rus
 ## Release55恢复解锁
 
 旧restoreUnlock分支、恢复密码Data、事务恢复/认证/writer创建编排及unlockPayload库名JSON helper已删除；普通与恢复解锁均直达Rust typed API。新增RestoreScopeBinding只实现双目录lease、owned注册/注销和现有writer平台绑定，属于必要系统能力；不以Swift净行数判断业务是否迁完。旧四凭据C/内部harness保留，不作产品fallback。当前待迁集中于打开/创建、私有恢复副本、恢复记录检查/归档、另存/文件切换及备份恢复C传输/重开；不重新列已完成的条目/TOTP/生成器/备份浏览等。验证见typed-recovery-unlock-contract.md。
+
+## Release64普通另存与文件切换
+
+普通saveAs业务case、候选准备及普通检查/收尾业务已从产品Swift删除并接typed Rust；旧NativeSaveAsBinding.prepare仅内部兼容harness。私有恢复副本仍有旧C认证/写入编排，现明确命名为recoveryCopy，不将其伪装成已迁完；创建、恢复记录与导入继续。新增Swift仅私有目录owned scope与系统选址/书签/opaque所有权/展示撤销，普通与备份共用平台适配。64修复实际交接时注销scope误关目录grant的问题；四凭据实际同grant借权和GUI副本立即/冷开通过。具体范围与证据见typed-session-copy-contract.md，父A-05仍开放。

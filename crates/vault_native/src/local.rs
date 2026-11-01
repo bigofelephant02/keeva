@@ -2,9 +2,11 @@
 use super::*;
 mod attachments;
 mod output_scope;
+mod recovery_mutation;
 mod recovery_read;
 pub(super) use output_scope::export_entry_attachment_typed;
 pub(super) use output_scope::manual_backup;
+pub(super) use recovery_mutation::finish as finish_session_copy_typed;
 pub(super) use recovery_read::query_recovery_state_typed;
 mod backup;
 mod backup_read;
@@ -21,6 +23,7 @@ pub(super) fn clear_backup_read_host(owner: Option<u64>) {
     backup_read::clear(owner);
     output_scope::clear(owner);
     recovery_read::clear(owner);
+    recovery_mutation::clear(owner);
     restore_unlock::clear(owner);
 }
 #[cfg(feature = "copy-product")]
@@ -98,6 +101,7 @@ pub(super) fn drain() {
     backup_read::clear(None);
     output_scope::clear(None);
     recovery_read::clear(None);
+    recovery_mutation::clear(None);
     restore_unlock::clear(None);
     creation::drain();
     save_as::drain();
@@ -110,6 +114,7 @@ pub(super) fn remove_host(host: u64) {
     backup_read::clear(Some(host));
     output_scope::clear(Some(host));
     recovery_read::clear(Some(host));
+    recovery_mutation::clear(Some(host));
     restore_unlock::clear(Some(host));
     creation::remove_host(host);
     save_as::remove_host(host);

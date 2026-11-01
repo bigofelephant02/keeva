@@ -1,5 +1,13 @@
 ## 2026-11-01：安装已验收Release62
 
+## 2026-11-01：A-05ax 普通另存与文件切换迁typed Rust
+
+- prepare/confirm/run/finish/cancel复用唯一SaveAsPlan和手动备份执行内核，固定原revision/身份/目标；删除Swift普通saveAs产品入口与Native旧prepare包装，后者仅内部harness。Flutter负责检查、缺失后单独重试、完成与明确打开副本；Swift只保系统选址/授权/书签、opaque owner、展示撤销与通用文件切换。私有恢复副本旧流程明确命名并保留待迁，不做普通fallback。
+- 主ABI17新增RecoveryMutationScopePort1，只借私有恢复目录；Rust缓存完成proof/fingerprint和目录身份，旧session已关闭后仍可精确幂等收尾。Core门禁拒绝新会话/源刷新/lock/cancel及真实在途unlock permit、恢复退休ticket竞争；Core锁内仅短namespace发布。Native161（新4输出+8归档组）、strict全特性Clippy、最终Foundation66（240.699s）、四凭据Swift owned租期/授权转移、Flutter938全量及最终269/analyze通过。既有普通/恢复/脱离源副本24组独立完整互操作仍通过。
+- Release63实际另存/权限失败/显式缺失重试可写副本，但解锁发现output scope close顺带shutdown已交接目录grant，拒绝接受；64拆分能力注销/目录撤销并加同grant真实借用+重复close回归，重新从新合成库验证正常/取消、0500失败保原库、0700恢复/同目录核对/缺失不自动写/单独重试、两副本立即解锁与冷启动解锁通过。原working密文exact，输出0600；4完整独立Canonical/重存/XC当前与历史附件/metadata/cipher/KDF比较通过，normalizer未改。修正一次错误的测试安全scope计数假设，保留真实借权断言。所有故障恢复，隔离63/64正常退出/注销移Trash，未触及真实库/新凭据/数据容器。
+- 任务清单已勾选A-05ax，固定30/37完成、7项未完成。创建/私有恢复副本/恢复列表与放弃/导入仍归A-05；完整视觉/VoiceOver/P0/安全性能/发布不冒称通过。正式仍Release62，64安装另记。合同typed-session-copy-contract.md；完整证据evidence/typed-session-copy-2026-11-01/。
+
+
 ## 2026-11-01：A-05aw 普通另存候选版本与锁后请求释放
 
 - Flutter在系统面板前读取typed Rust版本并绑定原selection/session/epoch/operation，检查和重试沿用同一版本；删除Swift面板后kl_session_revision采样。Rust普通Session Copy身份严格排除备份和恢复来源，注册后复核精确请求，锁后关闭仍释放Native请求；保留锁后只查进度、不能访问候选的合同。ABI16布局不变，header补生命周期说明。

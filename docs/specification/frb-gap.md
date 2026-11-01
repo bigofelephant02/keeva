@@ -4,9 +4,9 @@
 
 ## 当前代码状态
 
-- FRB 2.13 与 C ABI 使用同一 `vault_native` 静态库、同一 `vault_host::HostRegistry`；FRB 协议2，当前恢复状态只读能力切片的主ABI16。生成绑定位于 apps/desktop/lib/src/rust/ 和 crates/vault_native/src/frb_generated.rs；启动先验证真实FRB协议，不回退旧桥接。
+- FRB 2.13 与 C ABI 使用同一 `vault_native` 静态库、同一 `vault_host::HostRegistry`；FRB 协议2，当前普通另存切片的主ABI17。生成绑定位于 apps/desktop/lib/src/rust/ 和 crates/vault_native/src/frb_generated.rs；启动先验证真实FRB协议，不回退旧桥接。
 - 已迁的读取：HostState、统一全部/搜索/分组/标签/收藏最近扫描、分组树、条目详情/字段、历史与附件、当前库设置、结构历史、TOTP/生成器、备份浏览/验证及原文件恢复状态。HostState与字段读取的旧JSON/MethodChannel回退均已删除，不能据下面的历史段落重复实现。
-- 已迁的业务命令：组织/库元数据/历史/回收站、结构撤销、条目工作区及Rust附件暂存消费、普通安全保存/每日备份、手动备份执行/检查、主密码、普通及恢复解锁、整库备份恢复、已保存恢复记录清理及编辑授权/重新授权。附件导出已由A-05as经58真实导出/锁定/冷开及独立字节比较验收，正式安装以最新进度为准；A-05整体仍未完成。
+- 已迁的业务命令：组织/库元数据/历史/回收站、结构撤销、条目工作区及Rust附件暂存消费、普通安全保存/每日备份、手动备份执行/检查、普通另存/完成/文件切换、主密码、普通及恢复解锁、整库备份恢复、已保存恢复记录清理及编辑授权/重新授权。附件导出已由A-05as经58真实导出/锁定/冷开及独立字节比较验收，正式安装以最新进度为准；A-05整体仍未完成。
 - Flutter/Riverpod保存窗口导航、输入草稿和最小会话引用，统一ActionRegistry覆盖菜单/Toolbar/快捷键。Swift保留窗口、系统菜单、文件面板、书签/租约、剪贴板、安全输入、系统事件及本地平台存储；这些平台适配本身不是待迁密码库业务。
 
 ## 仍需完成的合同
@@ -16,8 +16,7 @@
 | 业务范围 | 当前仍需迁移或收敛的调用 | 要求 |
 | --- | --- | --- |
 | 新库创建 | createVault / recoverCreation / cancelCreate | 类型化候选/提交/恢复，Swift只选址与接纳平台位置。 |
-| 另存与文件切换 | saveAs / checkSaveAs / openSavedCopy（手动备份已由A-05av迁typed） | Rust决定请求状态、写入与不确定结果，Flutter决定确认/核对/切换，平台只持目标能力。 |
-| 私有恢复副本 | prepareRecoveryCopy / saveRecoveryCopy | 密码、认证、复制及结果状态进入Rust typed；不得由Swift继续组织业务。 |
+| 私有恢复副本 | prepareRecoveryCopy / saveRecoveryCopy / checkRecoveryCopy / openSavedRecoveryCopy / cancelRecoveryCopy | 密码、认证、复制及结果状态进入Rust typed；不得由Swift继续组织业务。 |
 | 恢复记录与放弃修改 | recoveryDrafts / openRecovery / prepareDiscard / discard 中的状态查询和归档编排 | 原文件/记录见证、确认票据与撤销由Rust，平台保留书签和记录文件定位。 |
 | 附件导入边界 | stageAttachment的旧C暂存传输（编辑授权/重新授权已由A-05at迁typed Rust） | 保留系统授权/文件选择/借权读取；继续核对Rust权威状态、typed入口与锁定在途撤销，不能为消除通道而把业务搬到Dart。 |
 | 其余恢复状态与副本 | detached openRecovery及记录列表/放弃流程中的旧C状态与认证/复制编排 | 普通原文件openLocation/lockedRecovery检查已由A-05au删除并接typed；继续收敛其余恢复流程，不重写已迁普通解锁。 |
@@ -84,3 +83,5 @@
 - 2026-11-01 A-05av：手动备份typed prepare/confirm/run/cancel复用同一Coreplan，OutputScope1持未确认候选、确认后可精确同目标重授；ReadyToCreate等待用户明确重试。删除Swift旧manualBackup/状态分支和Flutter旧共用备份分支，平台仅选址/能力/opaque owner。Native148/Foundation66/strictClippy、Flutter905+最终19/analyze、62真实取消/正常与权限失败检查重试/冷开、原cipher/自动存储不变及4完整独立保真通过；普通另存、私有恢复副本及其它A-05仍开放。见typed-manual-backup-contract.md。
 
 - 2026-11-01 A-05aw：普通另存固定typed所见revision，删除Swift面板后重新采样；Rust普通Session Copy身份隔离与锁后精确释放已补，锁后进度查询合同保留。仅前置边界切片，不宣称saveAs/check/finish/openSavedCopy已typed；见save-as-request-boundary.md。
+
+- 2026-11-01 A-05ax：普通另存prepare/confirm/run/finish/cancel完整typed，删除Swift普通业务路由/prepare包装，平台系统选址/书签/展示/文件接纳保留；ABI17/私有恢复mutation scope只借private目录，复用原plan/finishproof且不依赖已关闭旧session。Foundation66/Native161、938+最终269/analyze、四凭据授权转移、64实际权限失败/检查缺失/明确重试/副本解锁冷开及4独立完整比较通过。63误撤交接grant失败记录保留，64已修；私有恢复副本及创建/记录管理/导入仍缺，父A-05开放。见typed-session-copy-contract.md。

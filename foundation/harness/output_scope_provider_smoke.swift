@@ -63,7 +63,7 @@ private func readonly(_ owner: UInt64, _ input: Data, _ mode: Int) throws -> KlS
         catch { FileHandle.standardError.write(Data("OUTPUT_SCOPE_FAILURE\n".utf8)); exit(1) }
     }
     static func run() throws {
-        try check(CommandLine.arguments.count == 5 && kl_abi_version() == 16)
+        try check(CommandLine.arguments.count == 5 && kl_abi_version() == 17)
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("keeplune-output-scope-provider-" + UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         defer { try? FileManager.default.removeItem(at: root) }
@@ -99,6 +99,30 @@ private func readonly(_ owner: UInt64, _ input: Data, _ mode: Int) throws -> KlS
             try check(kl_output_scope_unregister(owner, second.registration) == KL_OK)
             second.close(); second.close()
             try check(firstBackend.balanced && secondBackend.balanced)
+            try check(!firstAccess.isCurrent(firstGrant) && !secondAccess.isCurrent(secondGrant))
+            // A completed copy transfers this exact directory capability to
+            // the new location. Retiring the old output registration must not
+            // revoke that separately owned grant, even on later default close.
+            let (transferredAccess, transferredGrant, transferredBackend) = try access(root)
+            let transferred = try NativeOutputScopeRegistration(host: owner, token: token,
+                name: "synthetic-transferred-copy.kdbx", access: transferredAccess, capability: transferredGrant)
+            transferred.close(revokeDirectoryGrant: false)
+            try check(kl_output_scope_unregister(owner, transferred.registration) == KL_INVALID_HANDLE)
+            try check(transferredAccess.isCurrent(transferredGrant))
+            transferred.close(revokeDirectoryGrant: false)
+            transferred.close()
+            try check(transferredAccess.isCurrent(transferredGrant))
+            let transferredObservation = Observation()
+            try transferredAccess.withDirectory(transferredGrant) { lease in
+                try withLocalDirectoryScope(lease) { scope in
+                    try check(observe(Unmanaged.passUnretained(transferredObservation).toOpaque(), scope) == KL_OK)
+                }
+            }
+            try check(transferredObservation.calls == 1)
+            try check(fcntl(transferredObservation.descriptor, F_GETFD) == -1 && errno == EBADF)
+            try check(transferredAccess.isCurrent(transferredGrant))
+            transferredAccess.shutdown()
+            try check(!transferredAccess.isCurrent(transferredGrant) && transferredBackend.balanced)
             var session = KlSessionStatus()
             try check(kl_session_status(owner, token.handle, &session) == KL_OK && session.unlocked == 1 && session.epoch == token.epoch)
         }

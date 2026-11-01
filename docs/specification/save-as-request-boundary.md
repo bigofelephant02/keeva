@@ -1,6 +1,6 @@
 # 普通另存候选版本与请求边界
 
-本切片属于 A-05，保留现有另存流程，尚未完成整个 typed 迁移。
+本文件保留 A-05aw 前置切片记录；普通另存现已由 A-05ax 完成 typed 迁移，当前合同与验收见 [typed-session-copy-contract.md](typed-session-copy-contract.md)。下文旧桥接说明属于当时状态。
 
 ## 当前行为
 

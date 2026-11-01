@@ -19,6 +19,7 @@ pub struct SaveAsPlan {
     _reservation: ByteReservation,
     publication: std::sync::Mutex<CopyPublicationState>,
     canceled: std::sync::atomic::AtomicBool,
+    completed: std::sync::atomic::AtomicBool,
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum SaveAsPurpose {
@@ -87,12 +88,47 @@ impl CoreHost {
         plan.canceled
             .store(true, std::sync::atomic::Ordering::SeqCst);
         state.changed()?;
+        plan.completed
+            .store(true, std::sync::atomic::Ordering::SeqCst);
         Ok(proof.map(|(source, candidate)| CopiedRecovery {
             source,
             candidate,
             revision: plan.revision,
         }))
     }
+    /// Synchronous finalization fence for one ordinary copy. After completion,
+    /// the old session is deliberately absent; source/host authority and absence
+    /// of replacement unlocked work still gate exact recovery archival.
+    pub fn session_copy_finalization<T>(
+        &self,
+        plan: &SaveAsPlan,
+        action: impl FnOnce() -> T,
+    ) -> Result<T, CoreError> {
+        if plan.session_copy_identity().is_none() {
+            return Err(CoreError::InvalidArgument);
+        }
+        let state = self.state()?;
+        if !plan.completed.load(std::sync::atomic::Ordering::SeqCst) {
+            self.save_as_check_locked(&state, plan)?;
+        } else {
+            if state.journal.stream != plan.host_stream || state.generation != plan.generation {
+                return Err(CoreError::StaleEpoch);
+            }
+            if state.unlocks_in_flight != 0
+                || plan
+                    .source_epoch
+                    .is_some_and(|(source, _)| state.recovery_retirements.contains_key(&source))
+            {
+                return Err(CoreError::Conflict);
+            }
+            match plan.source_epoch {
+                Some((source, epoch)) => Self::check_recovery_copy_source(&state, source, epoch)?,
+                None => Self::check_detached_recovery_host(&state)?,
+            }
+        }
+        Ok(action())
+    }
+
     fn check_recovery_copy_source(
         state: &crate::HostState,
         id: u64,
@@ -222,6 +258,7 @@ impl CoreHost {
             encrypted,
             _reservation: reservation,
             canceled: std::sync::atomic::AtomicBool::new(false),
+            completed: std::sync::atomic::AtomicBool::new(false),
             publication: std::sync::Mutex::new(CopyPublicationState {
                 target: None,
                 phase: SaveAsPhase::Prepared,
@@ -241,6 +278,8 @@ impl CoreHost {
         if state.journal.stream != plan.host_stream {
             return Err(CoreError::InvalidHandle);
         }
+        plan.completed
+            .store(false, std::sync::atomic::Ordering::SeqCst);
         plan.canceled
             .store(true, std::sync::atomic::Ordering::SeqCst);
         Ok(())
@@ -332,6 +371,7 @@ impl CoreHost {
             encrypted,
             _reservation: reservation,
             canceled: std::sync::atomic::AtomicBool::new(false),
+            completed: std::sync::atomic::AtomicBool::new(false),
             publication: std::sync::Mutex::new(CopyPublicationState {
                 target: None,
                 phase: SaveAsPhase::Prepared,
@@ -440,6 +480,99 @@ mod tests {
             resume: Arc::new((Mutex::new(true), Condvar::new())),
             dropped: Arc::new(AtomicUsize::new(0)),
             oversized: false,
+        }
+    }
+    #[test]
+    fn completed_copy_finalization_fence_retains_exact_source_authority() {
+        for change in [
+            "unlock",
+            "source_read",
+            "retirement",
+            "lock",
+            "cancel",
+            "manual",
+            "recovery",
+        ] {
+            let host = CoreHost::default();
+            let source = host.source_create().unwrap();
+            host.source_read_publish(host.source_read_begin(source).unwrap(), b"synthetic")
+                .unwrap();
+            let token = host
+                .unlock_source(
+                    &codec(),
+                    source,
+                    crate::UnlockCredentials {
+                        password: Some("synthetic"),
+                        keyfile: None,
+                    },
+                )
+                .unwrap();
+            let mut plan = host.prepare_save_as(token, 0).unwrap();
+            let publication = host
+                .begin_save_as(&plan, crate::allocate_handle().unwrap())
+                .unwrap();
+            let observed = crate::storage::EncryptedSnapshot {
+                bytes: publication.encrypted().to_vec(),
+                version: crate::storage::StorageVersion(1),
+            };
+            publication.complete(Some(observed)).unwrap();
+            host.finish_save_as(&plan).unwrap();
+            assert!(host.page(token, 0, 1).is_err());
+            host.session_copy_finalization(&plan, || ()).unwrap();
+            // A real admission permit models an authenticated KDF still in
+            // flight, before its replacement session can be published.
+            let permit = host.begin_unlock().unwrap();
+            assert!(
+                host.session_copy_finalization(&plan, || panic!("in-flight unlock namespace"))
+                    .is_err()
+            );
+            drop(permit);
+            host.session_copy_finalization(&plan, || ()).unwrap();
+            match change {
+                "unlock" => {
+                    host.unlock_source(
+                        &codec(),
+                        source,
+                        crate::UnlockCredentials {
+                            password: Some("synthetic"),
+                            keyfile: None,
+                        },
+                    )
+                    .unwrap();
+                }
+                "source_read" => {
+                    host.source_read_begin(source).unwrap();
+                }
+                "retirement" => {
+                    let (source, epoch) = plan.source_epoch.unwrap();
+                    let ticket = host
+                        .prepare_recovery_retirement(source, epoch, plan.generation)
+                        .unwrap();
+                    host.check_recovery_retirement(ticket).unwrap();
+                }
+                "lock" => {
+                    host.lock_all().unwrap();
+                }
+                "cancel" => {
+                    host.cancel_save_as(&plan).unwrap();
+                }
+                "manual" => {
+                    plan.purpose = SaveAsPurpose::ManualBackup;
+                }
+                _ => {
+                    plan.origin = SaveAsOrigin::Recovery(CopiedRecovery {
+                        source: save::RecoveryId::new([8; 32]).unwrap(),
+                        candidate: save::EncryptedIdentity::of(b"synthetic"),
+                        revision: 0,
+                    });
+                }
+            }
+            // Failed fences never run the namespace action.
+            assert!(
+                host.session_copy_finalization(&plan, || panic!("revoked completion namespace"))
+                    .is_err(),
+                "{change}"
+            );
         }
     }
     #[test]
