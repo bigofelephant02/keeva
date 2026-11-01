@@ -1,0 +1,33 @@
+{
+  "access_control_object_creation_only": true,
+  "biometric_prompts": false,
+  "cancellation_unavailability_and_osstatus_preserved": true,
+  "current_biometric_set_only": true,
+  "data_protection_keychain_queries": true,
+  "duplicate_never_overwrites": true,
+  "exact_record_delete": true,
+  "limits": [
+    "Real signed-app Keychain/biometric behavior is not exercised",
+    "Security owns returned immutable CFData; its physical zeroization is not proven",
+    "Swift closure pointer-borrow lifetime is a caller contract, not a Rust lifetime proof"
+  ],
+  "material_borrow_and_error_cleanup": true,
+  "minimum_macos": "12.0",
+  "noninteractive_read_context": true,
+  "ownership_delete_reads_material": false,
+  "ownership_tag_attribute_and_conditional_delete": "injected matching only",
+  "product_ui_channel_abi_wired": false,
+  "real_keychain_item_reads_writes_deletes": false,
+  "real_keychain_ownership_matching_verified": false,
+  "security_item_operations": "injected memory-only backend",
+  "source_hashes": {
+    "foundation/harness/biometric_key_store_smoke.swift": "13cfe6390f6edce0273fc0e36e99fa96c10a3a5ce4feb1ab4ff78cb401177371",
+    "native/apple/BiometricKeyStore.swift": "4b6533bd28066e98047b7c8cc3770471c5edb7ea23bcef4ecf296575789699e2"
+  },
+  "status": "passed",
+  "store_success_is_enrollment_success": false,
+  "swift6_warnings_as_errors": true,
+  "synchronizable": false,
+  "synthetic_only": true,
+  "this_device_only": true
+}

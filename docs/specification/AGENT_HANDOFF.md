@@ -1,3 +1,9 @@
+## 2026-11-02 最新接续：持久日志已完成有限验证
+
+以本段更新下文历史“无跨进程日志/Swift裸delete”描述：Core持久Intent/Committed/Retired、Storage真实macOS私有文件后端和Native固定payload/owner协议已实现，Swift操作必须携带owner，无条件删除路径已删。默认16/可写16、Native provider5、macOS文件5（含父测试实际运行的三次直接退出子进程）、严格Swift注入及verifier3通过；Foundation67/338.013s、严格全特性Clippy通过。详见quick-unlock-durable-journal.md、quick-unlock-journal-storage.md、quick-unlock-keychain-ownership.md与progress.md。没有真实Keychain/生物识别/C或FRB产品接入，不设Enabled。
+
+下一步：稳定source配置索引实现Disabled/Enabled/RevocationPending，确保同source唯一Enabled；credential version只用非秘密随机值/计数，不得把密码摘要或预KDF派生值落盘。修改主密码在接受新文档之前持久写RevocationPending，并在同Core接受门禁内禁用旧快速能力；失败保留可恢复修改，后台精确清理旧owner。enrollment receipt本身不等于Enabled。save-as新source不复制配置，普通lock不删除已登记配置。随后接C取消/原bytes系统桥、typed Flutter开启/回主密码与正确profile真机验证。固定30/37，7未完成；正式65保持。
+
 ## 2026-11-02 当前接续
 
 Core登记所有权已实现并通过默认11/可写11及Foundation67/336.505s：随机record、exact来源/epoch/generation/revision、typed验证/幂等receipt、lock/cancel迟到清理、有界process-owned债务及foreign不误删。见quick-unlock-enrollment.md；不是inspect-only，也不设configured。下一步必须跨进程日志与稳定库身份/credentialgeneration配置owner、改密撤销，再接Native rawbytes/provider真实readback与请求取消、typed UI和profile真机。薄Swift裸delete仅在Rust证明per-request所有权后可用，不能直接满足foreign清理合同。旧创建/放弃等源码路由已清零，A-05余9入口为产品矩阵勿重复迁移；正式65不覆盖，固定30/37、7未完成。

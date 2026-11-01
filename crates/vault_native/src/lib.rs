@@ -19,11 +19,14 @@ mod api;
 mod frb_generated;
 
 mod attachments;
+#[cfg(all(unix, feature = "local-product"))]
+pub mod enrollment_namespace;
 mod history;
 #[cfg(all(unix, feature = "local-product"))]
 mod local;
 mod panic_boundary;
 mod password;
+pub mod protected_keychain;
 mod typed_generator;
 mod typed_history_reads;
 mod typed_totp;

@@ -15,7 +15,7 @@ from macos_build_environment import macos_build_environment
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / 'target/native-biometric-key-store'
 SOURCES = ('native/apple/BiometricKeyStore.swift', 'foundation/harness/biometric_key_store_smoke.swift')
-EXPECTED = b'PASS: synthetic biometric Keychain attributes, exact records, borrowed bytes, cancellation and failures; no real Keychain operations or biometric prompts\n'
+EXPECTED = b'PASS: synthetic biometric Keychain attributes, exact records, conditional ownership, borrowed bytes, cancellation and failures; no real Keychain operations or biometric prompts\n'
 
 
 def verify():
@@ -58,6 +58,10 @@ def verify():
               'data_protection_keychain_queries': True, 'synchronizable': False,
               'this_device_only': True, 'current_biometric_set_only': True,
               'duplicate_never_overwrites': True, 'exact_record_delete': True,
+              'ownership_tag_attribute_and_conditional_delete': 'injected matching only',
+              'ownership_delete_reads_material': False,
+              'noninteractive_read_context': True,
+              'real_keychain_ownership_matching_verified': False,
               'store_success_is_enrollment_success': False,
               'material_borrow_and_error_cleanup': True,
               'cancellation_unavailability_and_osstatus_preserved': True,

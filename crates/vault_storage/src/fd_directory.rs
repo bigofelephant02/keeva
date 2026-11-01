@@ -18,6 +18,65 @@ enum MutationKind<'a> {
     Rename(&'a str, &'a str),
     Link(&'a str, &'a str),
     Remove(&'a str),
+    #[cfg(feature = "quick-unlock-store")]
+    Enrollment {
+        operation: EnrollmentNamespace<'a>,
+        namespace: Option<&'a dyn crate::quick_unlock::EnrollmentAtomicNamespace>,
+        success: &'a std::sync::atomic::AtomicBool,
+    },
+}
+#[cfg(feature = "quick-unlock-store")]
+pub(crate) enum EnrollmentNamespace<'a> {
+    Rename {
+        from: &'a str,
+        to: &'a str,
+        create_only: bool,
+    },
+    Remove(&'a str),
+}
+#[cfg(feature = "quick-unlock-store")]
+pub(crate) fn enrollment_namespace<'a>(
+    directory: BorrowedFd<'a>,
+    operation: EnrollmentNamespace<'a>,
+    namespace: Option<&'a dyn crate::quick_unlock::EnrollmentAtomicNamespace>,
+    success: &'a std::sync::atomic::AtomicBool,
+) -> NamespaceMutation<'a> {
+    NamespaceMutation {
+        directory,
+        operation: MutationKind::Enrollment {
+            operation,
+            namespace,
+            success,
+        },
+    }
+}
+#[cfg(feature = "quick-unlock-store")]
+fn enrollment_rename_new(
+    directory: BorrowedFd<'_>,
+    from: &str,
+    to: &str,
+    create_only: bool,
+) -> io::Result<()> {
+    #[cfg(any(target_os = "linux", target_os = "android", target_os = "redox"))]
+    {
+        fs::renameat_with(
+            directory,
+            from,
+            directory,
+            to,
+            if create_only {
+                fs::RenameFlags::NOREPLACE
+            } else {
+                fs::RenameFlags::EXCHANGE
+            },
+        )
+        .map_err(Into::into)
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "android", target_os = "redox")))]
+    {
+        let _ = (directory, from, to, create_only);
+        Err(io::Error::from(io::ErrorKind::Unsupported))
+    }
 }
 impl NamespaceMutation<'_> {
     pub fn execute(self) -> io::Result<()> {
@@ -29,6 +88,30 @@ impl NamespaceMutation<'_> {
                 fs::linkat(self.directory, from, self.directory, to, AtFlags::empty())
             }
             MutationKind::Remove(name) => fs::unlinkat(self.directory, name, AtFlags::empty()),
+            #[cfg(feature = "quick-unlock-store")]
+            MutationKind::Enrollment {
+                operation,
+                namespace,
+                success,
+            } => {
+                let result: io::Result<()> = match operation {
+                    EnrollmentNamespace::Rename {
+                        from,
+                        to,
+                        create_only,
+                    } => match namespace {
+                        Some(namespace) => namespace.rename(self.directory, from, to, create_only),
+                        None => enrollment_rename_new(self.directory, from, to, create_only),
+                    },
+                    EnrollmentNamespace::Remove(name) => {
+                        fs::unlinkat(self.directory, name, AtFlags::empty()).map_err(Into::into)
+                    }
+                };
+                if result.is_ok() {
+                    success.store(true, std::sync::atomic::Ordering::SeqCst);
+                }
+                return result;
+            }
         }
         .map_err(Into::into)
     }

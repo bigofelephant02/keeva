@@ -3,6 +3,9 @@ import Security
 import LocalAuthentication
 
 // Apple contracts (markdown reviewed for this adapter):
+// https://developer.apple.com/tutorials/data/documentation/security/ksecattrgeneric.md
+// https://developer.apple.com/tutorials/data/documentation/security/secitemdelete(_:).md
+// https://developer.apple.com/tutorials/data/documentation/security/search-attribute-keys-and-values.md
 // https://developer.apple.com/tutorials/data/documentation/security/ksecusedataprotectionkeychain.md
 // https://developer.apple.com/tutorials/data/documentation/security/secaccesscontrolcreateflags/biometrycurrentset.md
 // https://developer.apple.com/tutorials/data/documentation/security/ksecattraccessiblewhenpasscodesetthisdeviceonly.md
@@ -59,17 +62,20 @@ final class NativeBiometricKeyStore {
     private let calls: NativeBiometricKeyStoreCalls
     init(calls: NativeBiometricKeyStoreCalls = NativeSystemBiometricKeyStoreCalls()) { self.calls = calls }
 
-    private func locator(_ record: Data) throws -> [String: Any] {
-        guard !record.isEmpty, record.count <= Self.maximumRecordBytes else {
+    private func locator(_ record: Data, ownership: Data) throws -> [String: Any] {
+        guard !record.isEmpty, record.count <= Self.maximumRecordBytes,
+              ownership.count == 32 else {
             throw NativeBiometricKeyStoreFailure(status: errSecParam)
         }
         // Only the opaque, non-secret record locator becomes a Keychain account
         // string. Key material is never encoded, normalized or converted to text.
-        return [kSecClass as String: kSecClassGenericPassword,
+        var query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
                 kSecAttrService as String: Self.service,
                 kSecAttrAccount as String: record.map { String(format: "%02x", $0) }.joined(),
                 kSecAttrSynchronizable as String: false,
                 kSecUseDataProtectionKeychain as String: true]
+        query[kSecAttrGeneric as String] = ownership as CFData
+        return query
     }
     private func context(reason: String, interactive: Bool) -> LAContext {
         let context = calls.authenticationContext()
@@ -90,8 +96,8 @@ final class NativeBiometricKeyStore {
     // returned material before treating biometric configuration as complete.
     // The provider never performs that business verification automatically.
     @discardableResult
-    func store(record: Data, material: UnsafeRawBufferPointer) throws -> OSStatus {
-        var query = try locator(record)
+    func store(record: Data, material: UnsafeRawBufferPointer, ownership: Data) throws -> OSStatus {
+        var query = try locator(record, ownership: ownership)
         guard !material.isEmpty, material.count <= Self.maximumMaterialBytes,
               let bytes = material.baseAddress?.assumingMemoryBound(to: UInt8.self) else {
             throw NativeBiometricKeyStoreFailure(status: errSecParam)
@@ -114,13 +120,13 @@ final class NativeBiometricKeyStore {
     // The Security-owned CFData is borrowed synchronously and released on every
     // path. No Swift Data/String result or plaintext cache crosses this API.
     // The consumer must not retain the pointer beyond this closure.
-    func withMaterial<T>(record: Data, reason: String,
+    func withMaterial<T>(record: Data, reason: String, ownership: Data, interactive: Bool = true,
                          _ consume: (UnsafeRawBufferPointer) throws -> T) throws -> T {
-        var query = try locator(record)
-        guard !reason.isEmpty, reason.utf8.count <= 512 else {
+        var query = try locator(record, ownership: ownership)
+        guard (!interactive || !reason.isEmpty), reason.utf8.count <= 512 else {
             throw NativeBiometricKeyStoreFailure(status: errSecParam)
         }
-        let context = context(reason: reason, interactive: true)
+        let context = context(reason: reason, interactive: interactive)
         defer { context.invalidate() }
         query[kSecUseAuthenticationContext as String] = context
         query[kSecReturnData as String] = true
@@ -139,11 +145,11 @@ final class NativeBiometricKeyStore {
         return try consume(UnsafeRawBufferPointer(start: bytes, count: count))
     }
 
-    // Exact namespace and complete opaque account only; never a broad wipe,
-    // migration search, synchronizable-any query or legacy file-keychain fallback.
+    // A single OS conditional delete: no prior material read and no fallback to
+    // an account-only delete if the opaque, non-secret ownership tag differs.
     @discardableResult
-    func delete(record: Data) throws -> OSStatus {
-        var query = try locator(record)
+    func deleteOwned(record: Data, ownership: Data) throws -> OSStatus {
+        var query = try locator(record, ownership: ownership)
         let context = context(reason: "", interactive: false)
         defer { context.invalidate() }
         query[kSecUseAuthenticationContext as String] = context
@@ -151,4 +157,5 @@ final class NativeBiometricKeyStore {
         try check(status)
         return status
     }
+
 }

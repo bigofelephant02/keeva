@@ -1,3 +1,5 @@
+> 2026-11-02 接续：持久登记日志、真实macOS文件适配及强制owner系统协议已补有限验证，见 [持久日志](quick-unlock-durable-journal.md)、[文件后端](quick-unlock-journal-storage.md)、[系统所有权](quick-unlock-keychain-ownership.md)。下文是原切片证据；旧“无跨进程日志”及“裸delete”缺口已由新切片替代，持久配置owner/改密撤销、C/FRB与真实Keychain仍未完成。
+
 # 快速解锁登记的 Core 所有权与撤销
 
 2026-11-02，F-04b 的 Rust Application 合同。尚未接 Native、Flutter 或真实系统 provider，不发布“已配置”产品状态。

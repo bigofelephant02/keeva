@@ -1,3 +1,5 @@
+> 2026-11-02 接续：持久登记日志、真实macOS文件适配及强制owner系统协议已补有限验证，见 [持久日志](quick-unlock-durable-journal.md)、[文件后端](quick-unlock-journal-storage.md)、[系统所有权](quick-unlock-keychain-ownership.md)。下文是原切片证据；旧“无跨进程日志”及“裸delete”缺口已由新切片替代，持久配置owner/改密撤销、C/FRB与真实Keychain仍未完成。
+
 # 快速解锁：macOS 安全存储能力
 
 2026-11-02，F-04b 的系统适配切片，尚未接产品。Rust 登记/撤销状态、来源绑定和 Flutter 授权流程不在本适配器中重建。

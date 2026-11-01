@@ -1,3 +1,11 @@
+## 2026-11-02：持久登记日志与 macOS 文件/受保护存储协议（产品未启用）
+
+- Core 将 durable Intent/Committed/Retired 接入既有登记生命周期；固定152字节非秘密日志，IO在门外，发布与撤销同门。默认16、local-write16通过。冷恢复只重建归属/精确清理责任，不恢复认证或Enabled。
+- Storage私有目录/文件、无跟随、有界扫描、保留被替换对象；Native窄renameatx_np适配真实macOS EXCL/SWAP。macOS五组通过，含三次独立子进程在Intent、已同步stage、Committed边界直接退出后重开；一个ignored入口是父测试实际调用的子进程helper。Linux专属测试未执行，断电/恶意同UID写入不由此证明。
+- Rust负责固定payload、完整常量时间readback和所有权；Swift三个系统操作全部强制owner，删除无条件delete和可选owner路径。Native五组、严格Swift6/macOS12注入验证及verifier三项通过；没有真实Keychain读写删或生物提示。实际系统owner匹配仍未证明。
+- 完整Foundation **67项/338.013s**、allworkspace/allfeatures/alltargets Clippy及fmt通过；三个锁文件在线审计通过。初次Clippy两轮失败与修正后日志保留。证据见evidence/quick-unlock-persistent-2026-11-02/，合同见quick-unlock-durable-journal.md、quick-unlock-journal-storage.md、quick-unlock-keychain-ownership.md。
+- 仍缺同稳定库身份唯一Enabled的持久配置owner、改密接受前持久禁用及精确清理、Native C/typed Flutter接入、正确profile与实际系统/硬件验收。ABI26/FRB2未变，无新应用安装，正式65保持。固定 **30/37完成、7未完成**；F-04b不关闭。
+
 ## 2026-11-02：Core-owned 快速解锁登记、撤销与清理责任
 
 - Application新quick_unlock ledger绑定source/hostgeneration/sourceepoch/token/epoch/revision/文档实例，仅主密码来源可取one-shot材料。可信熵32byte record拒全零/碰撞，provider调用前预留全局最多64所有权；固定同provider/record，typed存储结果与readback验证，finish幂等交opaque receipt但不设产品configured。跨OS不持host mutex，原scope准入默认拒绝。

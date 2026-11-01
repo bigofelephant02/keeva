@@ -1,0 +1,23 @@
+   Compiling vault_application v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_application)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.71s
+     Running unittests src/lib.rs (target/debug/deps/vault_application-801cd660d40cd895)
+
+running 16 tests
+test quick_unlock::tests::broken_entropy_does_not_consume_primary_material ... ok
+test quick_unlock::tests::canceled_and_notstored_outcomes_do_not_produce_receipts ... ok
+test quick_unlock::tests::cleanup_failure_survives_shutdown_and_is_explicitly_retryable ... ok
+test quick_unlock::tests::cold_corruption_is_rejected_before_touching_provider_and_foreign_debt_retained ... ok
+test quick_unlock::tests::cold_pending_rebuilds_only_cleanup_and_committed_only_metadata ... ok
+test quick_unlock::tests::durable_intent_precedes_provider_and_commit_receipt_uses_publication ... ok
+test quick_unlock::tests::every_untransferred_lifecycle_revocation_removes_exact_record ... ok
+test quick_unlock::tests::first_foreign_record_is_never_deleted_or_claimed ... ok
+test quick_unlock::tests::foreign_after_uncertain_keeps_ownership_debt_without_deleting_foreign_item ... ok
+test quick_unlock::tests::host_destruction_preserves_failed_cleanup_for_process_maintenance ... ok
+test quick_unlock::tests::inflight_cancel_lock_and_shutdown_wait_to_delete_until_late_store_returns ... ok
+test quick_unlock::tests::journal_failures_cannot_publish_or_create_and_lost_commit_is_recoverable ... ok
+test quick_unlock::tests::revoke_during_journal_preparation_blocks_sealed_intent_and_provider ... ok
+test quick_unlock::tests::source_tuple_and_primary_authentication_are_required ... ok
+test quick_unlock::tests::uncertain_retry_reconciles_same_record_and_cannot_swap_provider ... ok
+test quick_unlock::tests::verified_receipt_lost_responses_and_foreign_host_retirement ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 85 filtered out; finished in 0.01s

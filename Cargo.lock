@@ -1262,12 +1262,14 @@ dependencies = [
 name = "vault_native"
 version = "0.1.0"
 dependencies = [
+ "ctutils",
  "flutter_rust_bridge",
  "getrandom",
  "keepass",
  "libc",
  "serde",
  "serde_json",
+ "sha2",
  "tempfile",
  "vault_application",
  "vault_domain",

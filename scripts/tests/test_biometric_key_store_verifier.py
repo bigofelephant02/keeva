@@ -58,6 +58,10 @@ class SyntheticBiometricVerifierTest(unittest.TestCase):
             self.assertFalse(result['biometric_prompts'])
             self.assertFalse(result['product_ui_channel_abi_wired'])
             self.assertFalse(result['store_success_is_enrollment_success'])
+            self.assertEqual(result['ownership_tag_attribute_and_conditional_delete'], 'injected matching only')
+            self.assertFalse(result['ownership_delete_reads_material'])
+            self.assertFalse(result['real_keychain_ownership_matching_verified'])
+            self.assertTrue(result['noninteractive_read_context'])
 
 
 if __name__ == '__main__':

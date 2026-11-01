@@ -16,6 +16,8 @@ pub mod copy_upgrade;
 pub mod creation;
 #[cfg(all(unix, any(feature = "dev-fixtures", feature = "authorized-storage")))]
 mod fd_directory;
+#[cfg(all(unix, feature = "quick-unlock-store"))]
+pub mod quick_unlock;
 #[cfg(all(unix, feature = "recovery-store"))]
 pub mod recovery;
 #[cfg(all(unix, feature = "recovery-store"))]

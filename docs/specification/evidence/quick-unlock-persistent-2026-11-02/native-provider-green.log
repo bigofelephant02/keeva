@@ -1,0 +1,12 @@
+   Compiling vault_native v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_native)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.17s
+     Running unittests src/lib.rs (target/debug/deps/vault_native-f4927a1b63128060)
+
+running 5 tests
+test protected_keychain::tests::authenticated_kdbx_material_drives_core_journal_and_os_adapter_without_dart ... ok
+test protected_keychain::tests::framed_readback_is_required_and_exact_retries_do_not_overwrite ... ok
+test protected_keychain::tests::invalid_material_and_legacy_calls_never_reach_os_port ... ok
+test protected_keychain::tests::malformed_or_unconfirmed_readback_cannot_verify_and_cancel_is_distinct ... ok
+test protected_keychain::tests::mismatched_nonce_or_credential_version_never_deletes_foreign_record ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 231 filtered out; finished in 0.01s
