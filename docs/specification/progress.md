@@ -1,5 +1,11 @@
 ## 2026-11-01：安装已验收Release62
 
+## 2026-11-01：安装已验收Release64
+
+- 来源65e6d09运行时代码逐项hash与验收候选一致，主二进制/App.framework匹配、严格签名通过。正式62确认未运行后，64覆盖 `~/Applications/Keeplune.app` 并重新注册；主ABI17、OutputScopePort1、RecoveryMutationScopePort1。归档仅保64和上一份62。
+- 普通另存/显式核对/完成/副本切换typed迁移与交接目录grant修复随本版交付。失败63与验收64 helper均正常退出/注销移Trash，旧正式62和源构建64包亦退休；没有启动正式应用读取真实库，没有删除密码库/密钥/数据容器。固定30/37完成、7项未完成，完整V1未放行。
+
+
 ## 2026-11-01：A-05ax 普通另存与文件切换迁typed Rust
 
 - prepare/confirm/run/finish/cancel复用唯一SaveAsPlan和手动备份执行内核，固定原revision/身份/目标；删除Swift普通saveAs产品入口与Native旧prepare包装，后者仅内部harness。Flutter负责检查、缺失后单独重试、完成与明确打开副本；Swift只保系统选址/授权/书签、opaque owner、展示撤销与通用文件切换。私有恢复副本旧流程明确命名并保留待迁，不做普通fallback。
