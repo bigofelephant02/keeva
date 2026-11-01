@@ -1,0 +1,11 @@
+PASS: Cargo.lock
+..FAIL: Cargo.lock
+.FAIL: Cargo.lock
+.FAIL: Cargo.lock
+.FAIL: Cargo.lock
+.FAIL: Cargo.lock
+.
+----------------------------------------------------------------------
+Ran 7 tests in 0.009s
+
+OK

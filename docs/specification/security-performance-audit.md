@@ -2,6 +2,8 @@
 
 日期：2026-10-27。审计对象为本地 Release 构建、ad-hoc 签名、合成数据环境。
 
+2026-11-02 依赖扫描已补做并发现、修复已知依赖漏洞，详见 [dependency-audit.md](dependency-audit.md)。以下权限、体积与性能数字仍是 10 月 27 日的历史样本，不能当作当前版本的验收证据。
+
 ## Release 权限
 
 `codesign -d --entitlements :-` 显示：
@@ -25,7 +27,7 @@
 
 ## 依赖
 
-- 未安装 `cargo audit`，本轮无法做 RustSec 在线扫描；
+- 10 月 27 日未安装 `cargo audit`，当时未做在线扫描；11 月 2 日三个 Rust 锁文件的修复及在线复扫结果见上方增量记录；
 - `cargo tree -d` 发现：
   - `base64` 0.22（vendored keepass）与 0.23 并存；
   - 该重复来自 vendor 依赖，不直接引入网络/序列化面；记录为后续依赖收敛项。
@@ -47,4 +49,4 @@
 - 真实 ENOSPC、外部写入时序；
 - 内存泄漏、长时间运行、超大库性能；
 - Developer ID 签名、公证、Gatekeeper 首次启动；
-- 在线依赖漏洞扫描与第三方安全审计。
+- Dart/系统依赖扫描与第三方安全审计；Rust 在线扫描已补充，但不替代完整安全验收。

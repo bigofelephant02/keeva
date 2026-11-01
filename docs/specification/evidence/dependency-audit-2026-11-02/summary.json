@@ -1,0 +1,42 @@
+{
+  "tool": "cargo-audit 0.22.2",
+  "scopes": [
+    {
+      "lockfile": "Cargo.lock",
+      "sha256": "681303a6beb973e05c7982ab5fc3e42bc20db1dd1dfe9c638f87cdcc5e5aafd1",
+      "passed": true,
+      "returncode": 0,
+      "database": {
+        "advisory-count": 1395,
+        "last-commit": "2295466c4e9df26647fd67d8fa1c705ac2fc7f81",
+        "last-updated": "2026-10-30T12:12:39+01:00"
+      },
+      "verified_database_commit": "2295466c4e9df26647fd67d8fa1c705ac2fc7f81"
+    },
+    {
+      "lockfile": "vendor/keepass/Cargo.lock",
+      "sha256": "802f20c47aee25f14ce61e6ad5c33d00022f9daa14e1e99d6e0fe3ab6941a667",
+      "passed": true,
+      "returncode": 0,
+      "database": {
+        "advisory-count": 1395,
+        "last-commit": null,
+        "last-updated": null
+      },
+      "verified_database_commit": "2295466c4e9df26647fd67d8fa1c705ac2fc7f81"
+    },
+    {
+      "lockfile": "foundation/fixture_bridge/Cargo.lock",
+      "sha256": "6b39040ba64131dfe52ccc3ffc29e85bbd9eac508ce504fbc4b8eab2a4550a1a",
+      "passed": true,
+      "returncode": 0,
+      "database": {
+        "advisory-count": 1395,
+        "last-commit": null,
+        "last-updated": null
+      },
+      "verified_database_commit": "2295466c4e9df26647fd67d8fa1c705ac2fc7f81"
+    }
+  ],
+  "passed": true
+}
