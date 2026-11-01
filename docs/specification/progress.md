@@ -1,3 +1,11 @@
+## 2026-11-01：A-05bn 首次解锁回执丢失的精确回收
+
+- 普通prepare总先登记Rust owned attempt（只读/无grant也适用），typed unlock必须传此ID，无产品旁路。结果返回前由Rust Receipt持有，Native activate exactclaim后接纳；未接纳的响应丢失仍用client-known ticket结束scope，回收未知token。KDF期间不持attempt锁，重复请求不重复认证；取消/源变化/lock/destroy/panic拒绝迟到结果。
+- 受限registry每host/source新登记撤销旧attempt；claim/close互斥，foreign tuple/staleepoch不触碰其它会话。claim后publish失败仅epoch-exact close。C ABI25/FRB2，真实codegen同步；恢复解锁保持独立范围。
+- Native typed_unlock11（新增6组），严格Clippy、Swift隔离、Flutter全量1162/定向100/analyze首轮通过；Foundation66/243.299s。Release76源码冻结和签名通过。
+- 隔离76实际首次解锁/保存、lock/reunlock、冷开后直接保存通过，后续不重复授权；两次保存各经完整Canonical比较、独立重存再比较及XC双文件读取。source/helper签名、主text与Flutter等价，正常退出注销移Trash，合成库/容器保留、正式65未变。故障丢ACK仅Rust/Flutter定向证据，不冒充桌面故障注入。见typed-unlock-attempt-contract.md及evidence/typed-unlock-attempt-2026-11-01/。
+- A-05bn子项完成，完整创建/恢复副本/放弃矩阵仍3组9入口；下一批优先集中A-05bb关联/脱离来源恢复副本全矩阵，按原清单收口，不新增顶层项。V1固定 **30/37完成、7未完成**，A-05未关闭。
+
 ## 2026-11-01：A-05bm 普通解锁写入资格统一 typed 授权
 
 - 普通解锁复用现有目录grant与typed authorize→平台观察器接纳→confirm→Rust claim；无grant先正常解锁，首次保存时才请求目录。已授权库冷开不增加文件面板或重复KDF。删除产品kl_local_bind constructor与通用state()读取，旧入口仅内部harness编译。

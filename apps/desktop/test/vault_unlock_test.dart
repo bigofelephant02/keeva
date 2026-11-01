@@ -46,11 +46,13 @@ void main() {
                         ? 'another-source'
                         : 'synthetic',
                     'ticket': attempt,
+                    'unlockAttempt': 73,
                     'requestEditable': mode != 'readonly-mismatch',
                   };
                 case 'testUnlockSelection':
                   return {'selection': 'synthetic'};
                 case 'unlock':
+                  expect((call.arguments as Map)['unlockAttempt'], 73);
                   expect(
                     (call.arguments as Map)['password'],
                     mode == 'empty-password' ? '' : 'synthetic-only',
@@ -77,6 +79,7 @@ void main() {
                     false,
                   );
                   expect((call.arguments as Map)['ticket'], attempt);
+                  expect((call.arguments as Map)['unlockAttempt'], 73);
                   if (mode == 'late-platform') current = false;
                   return mode != 'platform-refused';
                 case 'abandonUnlock':

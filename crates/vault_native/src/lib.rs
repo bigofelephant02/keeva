@@ -100,6 +100,7 @@ fn guard(action: impl FnOnce() -> Result<(), Status>) -> u32 {
         Err(_) => {
             // Do not continue using possibly inconsistent state after an unwind.
             let drained = hosts().drain();
+            typed_unlock::attempts::clear(None);
             typed_website::clear_host(None);
             #[cfg(all(unix, feature = "local-product"))]
             local::drain();
@@ -181,7 +182,7 @@ pub struct KlSessionStatus {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_abi_version() -> u32 {
-    24
+    25
 }
 
 /// # Safety
@@ -209,6 +210,7 @@ pub extern "C" fn kl_host_destroy(handle: u64) -> u32 {
     guard(|| {
         let host = hosts().remove(handle).map_err(Status::from)?;
         typed_website::clear_host(Some(handle));
+        typed_unlock::attempts::clear(Some(handle));
         #[cfg(all(unix, feature = "local-product"))]
         local::remove_host(handle);
         host.shutdown();
@@ -451,6 +453,7 @@ fn backup_status(error: vault_storage::backup::BackupError) -> Status {
 pub extern "C" fn kl_host_lock_all(handle: u64) -> u32 {
     guard(|| {
         typed_website::clear_host(Some(handle));
+        typed_unlock::attempts::clear(Some(handle));
         #[cfg(all(unix, feature = "local-product"))]
         {
             local::attachment_lifecycle(|| {
@@ -458,6 +461,7 @@ pub extern "C" fn kl_host_lock_all(handle: u64) -> u32 {
                 local::clear_staged_host(Some(handle));
                 local::clear_backup_read_host(Some(handle));
                 typed_website::clear_host(Some(handle));
+                typed_unlock::attempts::clear(Some(handle));
                 result
             })
         }
@@ -465,6 +469,7 @@ pub extern "C" fn kl_host_lock_all(handle: u64) -> u32 {
         {
             let result = host(handle)?.lock_all().map_err(Status::from);
             typed_website::clear_host(Some(handle));
+            typed_unlock::attempts::clear(Some(handle));
             result
         }
     })
@@ -475,6 +480,7 @@ pub extern "C" fn kl_host_lock_all(handle: u64) -> u32 {
 pub extern "C" fn kl_host_lock_sessions(handle: u64) -> u32 {
     guard(|| {
         typed_website::clear_host(Some(handle));
+        typed_unlock::attempts::clear(Some(handle));
         #[cfg(all(unix, feature = "local-product"))]
         {
             local::attachment_lifecycle(|| {
@@ -482,6 +488,7 @@ pub extern "C" fn kl_host_lock_sessions(handle: u64) -> u32 {
                 local::clear_staged_host(Some(handle));
                 local::clear_backup_read_host(Some(handle));
                 typed_website::clear_host(Some(handle));
+                typed_unlock::attempts::clear(Some(handle));
                 result
             })
         }
@@ -489,6 +496,7 @@ pub extern "C" fn kl_host_lock_sessions(handle: u64) -> u32 {
         {
             let result = host(handle)?.lock_sessions().map_err(Status::from);
             typed_website::clear_host(Some(handle));
+            typed_unlock::attempts::clear(Some(handle));
             result
         }
     })
@@ -546,6 +554,7 @@ pub unsafe extern "C" fn kl_source_read_begin(
         let ticket = host(host_handle)?
             .source_read_begin(source)
             .map_err(Status::from)?;
+        typed_unlock::attempts::clear_source(host_handle, source);
         unsafe {
             out_ticket.write(KlSourceReadTicket {
                 source: ticket.source,
@@ -598,6 +607,7 @@ pub unsafe extern "C" fn kl_source_read_publish(
 pub extern "C" fn kl_source_revoke(host_handle: u64, source: u64) -> u32 {
     guard(|| {
         typed_website::clear_host(Some(host_handle));
+        typed_unlock::attempts::clear_source(host_handle, source);
         #[cfg(all(unix, feature = "local-product"))]
         {
             local::attachment_lifecycle(|| {
@@ -607,6 +617,7 @@ pub extern "C" fn kl_source_revoke(host_handle: u64, source: u64) -> u32 {
                 local::clear_staged_host(Some(host_handle));
                 local::clear_backup_read_host(Some(host_handle));
                 typed_website::clear_host(Some(host_handle));
+                typed_unlock::attempts::clear_source(host_handle, source);
                 result
             })
         }
@@ -616,6 +627,7 @@ pub extern "C" fn kl_source_revoke(host_handle: u64, source: u64) -> u32 {
                 .source_revoke(source)
                 .map_err(Status::from);
             typed_website::clear_host(Some(host_handle));
+            typed_unlock::attempts::clear_source(host_handle, source);
             result
         }
     })
@@ -904,6 +916,34 @@ pub extern "C" fn kl_session_close(host_handle: u64, session: u64) -> u32 {
             let result = host(host_handle)?.close(session).map_err(Status::from);
             typed_website::clear_session(host_handle, session);
             result
+        }
+    })
+}
+
+/// Close only the exact accepted epoch after a platform adoption failure. A
+/// stale cleanup never closes a later session epoch or clears its capabilities.
+#[unsafe(no_mangle)]
+pub extern "C" fn kl_session_close_token(host_handle: u64, token: KlSessionToken) -> u32 {
+    guard(|| {
+        let close = || {
+            host(host_handle)?
+                .close_token(SessionToken {
+                    handle: token.handle,
+                    epoch: token.epoch,
+                })
+                .map_err(Status::from)?;
+            typed_website::clear_session(host_handle, token.handle);
+            #[cfg(all(unix, feature = "local-product"))]
+            local::clear_staged_session(host_handle, token.handle);
+            Ok(())
+        };
+        #[cfg(all(unix, feature = "local-product"))]
+        {
+            local::attachment_lifecycle(close)
+        }
+        #[cfg(not(all(unix, feature = "local-product")))]
+        {
+            close()
         }
     })
 }
@@ -1728,7 +1768,7 @@ mod tests {
                 Status::InvalidArgument as u32
             );
             assert_eq!(token.handle, 0);
-            assert_eq!(kl_abi_version(), 24);
+            assert_eq!(kl_abi_version(), 25);
             let mut lifecycle_len = 99;
             assert_eq!(
                 kl_session_write_status(handle, token, std::ptr::null_mut(), 1, &mut lifecycle_len),

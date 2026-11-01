@@ -69,11 +69,13 @@ Future<BridgeVaultUnlock> unlockVault({
   required BigInt sourceHandle,
   required String password,
   required bool requestEditable,
+  required BigInt unlockAttempt,
 }) => RustLib.instance.api.crateApiUnlockVault(
   hostHandle: hostHandle,
   sourceHandle: sourceHandle,
   password: password,
   requestEditable: requestEditable,
+  unlockAttempt: unlockAttempt,
 );
 
 /// Caller uses only when platform acceptance failed or its UI intent expired.

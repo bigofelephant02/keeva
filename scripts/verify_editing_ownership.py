@@ -27,7 +27,7 @@ def main():
     (work/'editing-ownership-run.log').write_bytes(result.stdout+result.stderr)
     if result.returncode or result.stdout!=b'PASS: editing shared owner, old-cookie isolation, provisional observer failure and confirmed last-owner close\n':
         raise RuntimeError('Swift ownership verification failed; internal log retained')
-    print(json.dumps({'synthetic_only':True,'main_abi':24,'archive_sha256':hashlib.sha256(archive.read_bytes()).hexdigest(),
+    print(json.dumps({'synthetic_only':True,'main_abi':25,'archive_sha256':hashlib.sha256(archive.read_bytes()).hexdigest(),
                       'reused_writer_shared_owner':'passed','old_cookie_isolation':'passed',
                       'provisional_observer_failure':'passed','claimed_last_owner_close':'passed',
                       'typed_authorization_business_executed':False}))

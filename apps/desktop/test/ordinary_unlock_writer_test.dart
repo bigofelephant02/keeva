@@ -9,7 +9,8 @@ import 'flutter_test_config.dart';
 class OrdinaryUnlockApi extends SyntheticRustApi {
   final events = <String>[];
   Object? unlockError, readError, authorizeError, confirmError;
-  bool editable = true;
+  bool editable = true, lostUnlockReply = false, attemptOwnsToken = false;
+  int cancelledUnclaimedTokens = 0;
   frb.BridgeEditingAuthorization? authorization;
   Future<void> Function()? duringUnlock,
       duringRead,
@@ -19,14 +20,18 @@ class OrdinaryUnlockApi extends SyntheticRustApi {
   Future<frb.BridgeVaultUnlock> crateApiUnlockVault({
     required BigInt hostHandle,
     required BigInt sourceHandle,
+    required BigInt unlockAttempt,
     required String password,
     required bool requestEditable,
   }) async {
     events.add('unlock');
     expect([hostHandle, sourceHandle], [2, 3].map(BigInt.from));
     expect(password == 'synthetic-only', true);
+    expect(unlockAttempt, BigInt.from(73));
     await duringUnlock?.call();
     if (unlockError != null) throw unlockError!;
+    attemptOwnsToken = true;
+    if (lostUnlockReply) throw PlatformException(code: 'lost-unlock-response');
     return frb.BridgeVaultUnlock(
       host: hostHandle,
       source: sourceHandle,
@@ -198,6 +203,7 @@ void main() {
       'selection': 'synthetic',
       'requestEditable': true,
       'existingGrantRegistration': 4,
+      'unlockAttempt': 73,
     };
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
@@ -236,6 +242,7 @@ void main() {
               expect(args['ticket'], attempt);
               expect(args['host'], 2);
               expect(args['source'], 3);
+              expect(args['unlockAttempt'], 73);
               expect(args['handle'], 1);
               expect(args['epoch'], 1);
               if (api.editable && scope['existingGrantRegistration'] != null) {
@@ -248,6 +255,7 @@ void main() {
               }
               await duringActivate?.call();
               if (activateError != null) throw activateError!;
+              if (activateAccepted) api.attemptOwnsToken = false;
               return activateAccepted;
             case 'endUnlockEditingScope':
               api.events.add('native:end');
@@ -260,6 +268,10 @@ void main() {
               expect(args['ticket'], attempt);
               expect(args['registration'], anyOf(null, 0, 4));
               if (endError != null) throw endError!;
+              if (api.attemptOwnsToken) {
+                api.cancelledUnclaimedTokens++;
+                api.attemptOwnsToken = false;
+              }
               // A successfully claimed scope may already have been closed.
               return false;
             case 'revokeUnlocked':
@@ -296,6 +308,8 @@ void main() {
     final result = await unlock();
     expect(result['writer'], 17);
     expect(result['authority'], 23);
+    expect(api.cancelledUnclaimedTokens, 0);
+    expect(api.attemptOwnsToken, false);
     expect(api.events, [
       'native:prepare',
       'unlock',
@@ -347,6 +361,64 @@ void main() {
       expect((native.last.arguments as Map)['registration'], null);
     },
   );
+  test('missing unlock attempt rejects before KDF and closes the caller-known ticket', () async {
+    scope.remove('unlockAttempt');
+    await expectLater(unlock(), throwsA(failure('invalid')));
+    expect(api.events, ['native:prepare', 'native:end']);
+    expect((native.last.arguments as Map)['registration'], null);
+  });
+  for (final invalid in [0, -1, '73', true, 0x8000000000000000]) {
+    test(
+      'invalid unlock attempt $invalid rejects before KDF and closes exactly',
+      () async {
+        scope['unlockAttempt'] = invalid;
+        await expectLater(unlock(), throwsA(failure('invalid')));
+        expect(api.events, ['native:prepare', 'native:end']);
+        expect(calls('unlock'), 0);
+        expect((native.last.arguments as Map)['registration'], null);
+      },
+    );
+  }
+  for (final mode in [
+    'editable-grant',
+    'readonly-grant',
+    'editable-no-grant',
+    'readonly-no-grant',
+  ]) {
+    test(
+      'lost first successful unlock reply is scope-owned in $mode without a second KDF',
+      () async {
+        if (mode.startsWith('readonly')) api.editable = false;
+        if (mode.endsWith('no-grant'))
+          scope.remove('existingGrantRegistration');
+        api.lostUnlockReply = true;
+        await expectLater(unlock(), throwsA(failure('lost-unlock-response')));
+        expect(calls('unlock'), 1);
+        expect(calls('authorize'), 0);
+        expect(calls('native:activate'), 0);
+        expect(calls('native:end'), 1);
+        expect(api.cancelledUnclaimedTokens, 1);
+        expect(api.attemptOwnsToken, false);
+        // No result was decoded, so cleanup must not invent a token identity.
+        expect(calls('abandon-token'), 0);
+        expect(
+          (native.last.arguments as Map)['registration'],
+          mode.endsWith('no-grant') ? 0 : 4,
+        );
+      },
+    );
+  }
+  test('a lost first unlock reply cannot close a newer Native token', () async {
+    api.lostUnlockReply = true;
+    api.duringUnlock = () async {
+      newerNativeToken = true;
+    };
+    await expectLater(unlock(), throwsA(failure('lost-unlock-response')));
+    expect(api.cancelledUnclaimedTokens, 1);
+    expect(newerNativeToken, true);
+    expect(calls('native:revoke'), 0);
+    expect(calls('unlock'), 1);
+  });
   test(
     'invalid registration closes only original attempt and never starts KDF',
     () async {

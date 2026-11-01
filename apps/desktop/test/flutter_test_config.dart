@@ -585,6 +585,7 @@ class SyntheticRustApi implements RustLibApi {
   Future<frb.BridgeVaultUnlock> crateApiUnlockVault({
     required BigInt hostHandle,
     required BigInt sourceHandle,
+    required BigInt unlockAttempt,
     required String password,
     required bool requestEditable,
   }) async {
@@ -597,6 +598,7 @@ class SyntheticRustApi implements RustLibApi {
         'selection': scope?['selection'] ?? 'synthetic',
         'password': password,
         'restore': false,
+        'unlockAttempt': unlockAttempt.toInt(),
       });
     } on PlatformException catch (e) {
       if (e.code == 'core_5') throw frb.BridgeUnlockError.authenticationFailed;

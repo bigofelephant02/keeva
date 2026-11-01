@@ -403,4 +403,4 @@
 
 - [x] **A-05bl** 保存后位置证明/元数据rename门迁Rust，删Swift阶段/版本判断与库名业务JSON；typed名称失败仍刷新书签、不重写保存。Core4/Native3、Foundation66、Flutter1114/定向124/analyze、签名74通过；两次实际改名/冷解锁且第二次保存无授权面板，4次独立完整比较（两原件+两重存）及XC检查通过。普通unlock writer准入保留待下一步，原A-05/37项总数不变。见saved-location-proof-contract.md。
 - [x] **A-05bm** 普通解锁writer统一typed授权与Rust原子claim；产品旧bind/state入口移内部harness。Foundation66/Flutter1151/签名75、两次实际保存冷开和完整独立比较通过。见typed-unlock-writer-contract.md；A-05不关闭。
-- [ ] **A-05bn** 首次typed unlock成功但响应丢失时，以客户端已知attempt拥有解锁receipt，精确回收未知token（含只读/无grant）；补故障/撤销验证，不盲重试KDF、不全host lock。原A-05生命周期范围。
+- [x] **A-05bn** 首次typed unlock成功但响应丢失时，Rust attempt拥有未接纳receipt并精确回收未知token（含只读/无grant）；Native11/Flutter1162/定向100/Foundation66/签名76及实际两次保存冷开和独立完整比较通过。丢ACK为Rust/Flutter定向证据，非桌面注入；原A-05完整9入口仍待验收。见typed-unlock-attempt-contract.md。

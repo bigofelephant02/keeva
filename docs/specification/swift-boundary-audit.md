@@ -2,7 +2,7 @@
 
 ## A-05bm 当前状态
 
-c9955a4复审三项实现均已处理：保存证明/typed库名、普通writer typed授权与Rust claim、旧包装内部隔离。产品不编译旧bind constructor或通用state读取；保留平台身份/observer接纳门禁。签名75实机两次保存冷开和独立比较通过。首次unlock响应丢失仍缺attempt-owned receipt，属于原A-05生命周期；旧9入口完整矩阵未验收，30/37、7未完成。以下分节为历史证据。
+c9955a4复审三项实现均已处理：保存证明/typed库名、普通writer typed授权与Rust claim、旧包装内部隔离。产品不编译旧bind constructor或通用state读取；保留平台身份/observer接纳门禁。签名75实机两次保存冷开和独立比较通过。首次unlock响应丢失已由A-05bn以Rust attempt-owned receipt处理，Native只管理opaque能力生命周期，76实际冷保存通过；旧9入口完整矩阵未验收，30/37、7未完成。以下分节为历史证据。
 
 ## A-05bl 后当前活跃边界
 

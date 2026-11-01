@@ -40,7 +40,29 @@ impl Fixture {
         password: &str,
         editable: bool,
     ) -> Result<BridgeVaultUnlock, BridgeUnlockError> {
-        crate::api::unlock_vault(self.owner, self.source, password.into(), editable)
+        let mut attempt = 0;
+        assert_eq!(
+            unsafe { attempts::kl_unlock_attempt_register(self.owner, self.source, &mut attempt) },
+            0
+        );
+        let result =
+            crate::api::unlock_vault(self.owner, self.source, password.into(), editable, attempt);
+        if let Ok(value) = &result {
+            assert_eq!(
+                attempts::kl_unlock_attempt_claim(
+                    self.owner,
+                    self.source,
+                    attempt,
+                    crate::KlSessionToken {
+                        handle: value.session_handle,
+                        epoch: value.epoch
+                    }
+                ),
+                0
+            );
+        }
+        let _ = attempts::kl_unlock_attempt_close(self.owner, self.source, attempt);
+        result
     }
 }
 impl Drop for Fixture {
@@ -281,4 +303,254 @@ fn decoding_lock_and_abandon_are_exact_to_host_session_and_epoch() {
         abandon(f.owner, second.session_handle, second.epoch),
         Err(BridgeUnlockError::InvalidHandle)
     ));
+}
+
+fn register_attempt(f: &Fixture) -> u64 {
+    let mut attempt = 0;
+    assert_eq!(
+        unsafe { attempts::kl_unlock_attempt_register(f.owner, f.source, &mut attempt) },
+        0
+    );
+    assert_ne!(attempt, 0);
+    attempt
+}
+fn result_token(v: &BridgeVaultUnlock) -> crate::KlSessionToken {
+    crate::KlSessionToken {
+        handle: v.session_handle,
+        epoch: v.epoch,
+    }
+}
+#[test]
+fn unlock_attempt_success_lost_reply_and_readonly_no_grant_are_owned_until_claim() {
+    let _g = gate();
+    for editable in [false, true] {
+        let f = Fixture::new("fixture-only");
+        let attempt = register_attempt(&f);
+        let value =
+            crate::api::unlock_vault(f.owner, f.source, "fixture-only".into(), editable, attempt)
+                .unwrap();
+        assert_eq!(
+            value.editable,
+            editable && cfg!(all(unix, feature = "local-product"))
+        );
+        assert_eq!(f.host.host_snapshot().unwrap().sessions.len(), 1);
+        assert_eq!(
+            attempts::kl_unlock_attempt_close(f.owner, f.source, attempt),
+            0
+        );
+        assert!(f.host.host_snapshot().unwrap().sessions.is_empty());
+    }
+    let f = Fixture::new("fixture-only");
+    let attempt = register_attempt(&f);
+    let value =
+        crate::api::unlock_vault(f.owner, f.source, "fixture-only".into(), false, attempt).unwrap();
+    assert_eq!(
+        attempts::kl_unlock_attempt_claim(f.owner, f.source, attempt, result_token(&value)),
+        0
+    );
+    assert_eq!(
+        attempts::kl_unlock_attempt_close(f.owner, f.source, attempt),
+        0
+    );
+    assert!(f.host.status(value.session_handle).unwrap().unlocked);
+    assert_ne!(
+        crate::kl_session_close_token(
+            f.owner,
+            crate::KlSessionToken {
+                handle: value.session_handle,
+                epoch: value.epoch + 1
+            }
+        ),
+        0
+    );
+    assert!(f.host.status(value.session_handle).unwrap().unlocked);
+    assert_eq!(
+        crate::kl_session_close_token(f.owner, result_token(&value)),
+        0
+    );
+}
+#[test]
+fn unlock_attempt_foreign_tuple_and_claim_close_race_cannot_close_transferred_token() {
+    let _g = gate();
+    for _ in 0..8 {
+        let f = Fixture::new("fixture-only");
+        let other = Fixture::new("fixture-only");
+        let attempt = register_attempt(&f);
+        let value =
+            crate::api::unlock_vault(f.owner, f.source, "fixture-only".into(), false, attempt)
+                .unwrap();
+        assert_ne!(
+            attempts::kl_unlock_attempt_claim(other.owner, f.source, attempt, result_token(&value)),
+            0
+        );
+        assert_ne!(
+            attempts::kl_unlock_attempt_close(f.owner, other.source, attempt),
+            0
+        );
+        assert_ne!(
+            attempts::kl_unlock_attempt_claim(
+                f.owner,
+                f.source,
+                attempt,
+                crate::KlSessionToken {
+                    handle: value.session_handle,
+                    epoch: value.epoch + 1
+                }
+            ),
+            0
+        );
+        let (claimed, closed) = std::thread::scope(|s| {
+            let claim = s.spawn(|| {
+                attempts::kl_unlock_attempt_claim(f.owner, f.source, attempt, result_token(&value))
+            });
+            let close = s.spawn(|| attempts::kl_unlock_attempt_close(f.owner, f.source, attempt));
+            (claim.join().unwrap(), close.join().unwrap())
+        });
+        assert_eq!(closed, 0);
+        assert_eq!(f.host.status(value.session_handle).is_ok(), claimed == 0);
+    }
+}
+#[test]
+fn unlock_attempt_duplicate_and_failed_requests_never_repeat_codec_work() {
+    let _g = gate();
+    let f = Fixture::new("fixture-only");
+    let attempt = register_attempt(&f);
+    let codec = Codec::new(Some(CoreError::AuthenticationFailed));
+    assert!(
+        attempts::execute_for_test(f.owner, f.source, attempt, "fixture-only", None, &codec)
+            .is_err()
+    );
+    assert!(matches!(
+        attempts::execute_for_test(f.owner, f.source, attempt, "fixture-only", None, &codec),
+        Err(BridgeUnlockError::StaleEpoch)
+    ));
+    assert_eq!(codec.calls.load(Ordering::SeqCst), 1);
+    let attempt = register_attempt(&f);
+    let codec = Codec::new(None);
+    let value =
+        attempts::execute_for_test(f.owner, f.source, attempt, "fixture-only", None, &codec)
+            .unwrap();
+    assert!(
+        attempts::execute_for_test(f.owner, f.source, attempt, "fixture-only", None, &codec)
+            .is_err()
+    );
+    assert_eq!(codec.calls.load(Ordering::SeqCst), 1);
+    assert_eq!(
+        attempts::kl_unlock_attempt_close(f.owner, f.source, attempt),
+        0
+    );
+    assert!(f.host.status(value.session_handle).is_err());
+}
+#[test]
+fn unlock_attempt_cancel_inflight_is_nonblocking_and_closes_only_its_late_token() {
+    let _g = gate();
+    let f = Fixture::new("fixture-only");
+    let attempt = register_attempt(&f);
+    let codec = Arc::new(Codec::new(None));
+    let (entered, wait) = std::sync::mpsc::channel();
+    let (resume, resumed) = std::sync::mpsc::channel();
+    *codec.hook.lock().unwrap() = Some(Box::new(move || {
+        entered.send(()).unwrap();
+        resumed.recv().unwrap();
+    }));
+    let owner = f.owner;
+    let source = f.source;
+    let work = codec.clone();
+    let worker = std::thread::spawn(move || {
+        attempts::execute_for_test(owner, source, attempt, "fixture-only", None, work.as_ref())
+    });
+    wait.recv_timeout(std::time::Duration::from_secs(5))
+        .unwrap();
+    let duplicate = Codec::new(None);
+    assert!(
+        attempts::execute_for_test(f.owner, f.source, attempt, "fixture-only", None, &duplicate)
+            .is_err()
+    );
+    assert_eq!(duplicate.calls.load(Ordering::SeqCst), 0);
+    assert_eq!(
+        attempts::kl_unlock_attempt_close(f.owner, f.source, attempt),
+        0
+    );
+    let unrelated = execute(f.owner, f.source, "fixture-only", None, &Codec::new(None)).unwrap();
+    resume.send(()).unwrap();
+    assert!(matches!(
+        worker.join().unwrap(),
+        Err(BridgeUnlockError::StaleEpoch)
+    ));
+    assert_eq!(codec.calls.load(Ordering::SeqCst), 1);
+    assert!(f.host.status(unrelated.session_handle).unwrap().unlocked);
+    assert_eq!(f.host.host_snapshot().unwrap().sessions.len(), 1);
+}
+#[test]
+fn unlock_attempt_replacement_queued_lock_and_source_change_reject_old_work() {
+    let _g = gate();
+    let f = Fixture::new("fixture-only");
+    let old = register_attempt(&f);
+    let value =
+        crate::api::unlock_vault(f.owner, f.source, "fixture-only".into(), false, old).unwrap();
+    let fresh = register_attempt(&f);
+    assert!(f.host.status(value.session_handle).is_err());
+    let codec = Codec::new(None);
+    assert!(
+        attempts::execute_for_test(f.owner, f.source, old, "fixture-only", None, &codec).is_err()
+    );
+    assert_eq!(codec.calls.load(Ordering::SeqCst), 0);
+    let next =
+        attempts::execute_for_test(f.owner, f.source, fresh, "fixture-only", None, &codec).unwrap();
+    assert_ne!(attempts::kl_unlock_attempt_close(f.owner, f.source, old), 0);
+    assert!(f.host.status(next.session_handle).unwrap().unlocked);
+    assert_eq!(crate::kl_host_lock_sessions(f.owner), 0);
+    assert!(f.host.host_snapshot().unwrap().sessions.is_empty());
+    assert_ne!(
+        attempts::kl_unlock_attempt_close(f.owner, f.source, fresh),
+        0
+    );
+    let attempt = register_attempt(&f);
+    let read = f.host.source_read_begin(f.source).unwrap();
+    f.host.source_read_publish(read, &f.bytes).unwrap();
+    let codec = Codec::new(None);
+    assert!(
+        attempts::execute_for_test(f.owner, f.source, attempt, "fixture-only", None, &codec)
+            .is_err()
+    );
+    assert_eq!(codec.calls.load(Ordering::SeqCst), 0);
+    let _ = attempts::kl_unlock_attempt_close(f.owner, f.source, attempt);
+}
+#[test]
+fn unlock_attempt_canceled_fallback_and_destroy_never_publish_a_receipt() {
+    let _g = gate();
+    let f = Fixture::new("fixture-only");
+    let attempt = register_attempt(&f);
+    let editable = Codec::new(Some(CoreError::UnsupportedFormat));
+    let readonly = Codec::new(None);
+    let owner = f.owner;
+    let source = f.source;
+    *editable.hook.lock().unwrap() = Some(Box::new(move || {
+        assert_eq!(attempts::kl_unlock_attempt_close(owner, source, attempt), 0);
+    }));
+    assert!(
+        attempts::execute_for_test(
+            f.owner,
+            f.source,
+            attempt,
+            "fixture-only",
+            Some(&editable),
+            &readonly
+        )
+        .is_err()
+    );
+    assert_eq!(readonly.calls.load(Ordering::SeqCst), 0);
+    let attempt = register_attempt(&f);
+    AFTER_NAME.with(|h| {
+        *h.borrow_mut() = Some(Box::new(move |_, _| {
+            assert_eq!(crate::kl_host_destroy(owner), 0);
+        }))
+    });
+    assert!(
+        crate::api::unlock_vault(f.owner, f.source, "fixture-only".into(), false, attempt).is_err()
+    );
+    assert_ne!(
+        attempts::kl_unlock_attempt_close(f.owner, f.source, attempt),
+        0
+    );
 }

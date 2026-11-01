@@ -141,3 +141,7 @@ A-05as已交付候选58的typed附件导出，Swift旧exportAttachment业务已�
 ### 最新切片 A-05av（2026-11-01）
 
 手动备份执行/检查已迁typed Rust，同一ManualBackup计划与显式absence→重试，Swift旧备份状态分支实删；ABI16保持。Native148/Foundation66/Flutter905+最终19、62真实成功/权限失败/重授权检查/明确重试/冷开与4完整独立比较通过。普通SaveAs、创建、恢复副本/票据/列表、导入继续按frb-gap当前路由推进，不重复手动备份。见typed-manual-backup-contract.md，固定30/37完成、7项未完成，全V1仍未通过。
+
+## 2026-11-01：候选76接续
+
+A-05bm普通writer已统一typed授权/确认/claim，旧Swift bind/state仅内部harness；A-05bn首次普通unlock返回前由Rust attempt拥有receipt，readonly/no grant均可按clientticket精确回收未知响应，ABI25/FRB2。Native11/Foundation66/Flutter1162及76首次保存、lock/reunlock、冷保存/独立完整比较通过；正式65不变。详见typed-unlock-attempt-contract.md。下一批集中已有A-05bb恢复副本关联/脱离来源全产品故障矩阵，复用现有fixture和一次构建，勿继续拆新顶层清单。完整3组9入口及V1 30/37、7项未完成保持。

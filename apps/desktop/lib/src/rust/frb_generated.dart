@@ -524,6 +524,7 @@ abstract class RustLibApi extends BaseApi {
     required BigInt sourceHandle,
     required String password,
     required bool requestEditable,
+    required BigInt unlockAttempt,
   });
 
   Future<BridgeTotpMetadata?> crateApiValidateTotpUri({required String uri});
@@ -3261,6 +3262,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required BigInt sourceHandle,
     required String password,
     required bool requestEditable,
+    required BigInt unlockAttempt,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -3270,6 +3272,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_u_64(sourceHandle, serializer);
           sse_encode_String(password, serializer);
           sse_encode_bool(requestEditable, serializer);
+          sse_encode_u_64(unlockAttempt, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
@@ -3282,7 +3285,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_bridge_unlock_error,
         ),
         constMeta: kCrateApiUnlockVaultConstMeta,
-        argValues: [hostHandle, sourceHandle, password, requestEditable],
+        argValues: [
+          hostHandle,
+          sourceHandle,
+          password,
+          requestEditable,
+          unlockAttempt,
+        ],
         apiImpl: this,
       ),
     );
@@ -3290,7 +3299,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   TaskConstMeta get kCrateApiUnlockVaultConstMeta => const TaskConstMeta(
     debugName: "unlock_vault",
-    argNames: ["hostHandle", "sourceHandle", "password", "requestEditable"],
+    argNames: [
+      "hostHandle",
+      "sourceHandle",
+      "password",
+      "requestEditable",
+      "unlockAttempt",
+    ],
   );
 
   @override

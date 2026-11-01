@@ -1,0 +1,18 @@
+   Compiling vault_native v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_native)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.77s
+     Running unittests src/lib.rs (target/debug/deps/vault_native-777ca914423e2cbc)
+
+running 11 tests
+test typed_unlock::tests::decoding_lock_and_abandon_are_exact_to_host_session_and_epoch ... ok
+test typed_unlock::tests::only_unsupported_format_falls_back_and_never_after_source_replacement ... ok
+test typed_unlock::tests::real_password_and_explicit_empty_password_share_host_and_readonly_boundary ... ok
+test typed_unlock::tests::real_authentication_budget_and_foreign_source_errors_are_stable ... ok
+test typed_unlock::tests::late_lifecycle_results_and_name_failure_never_publish_new_session ... ok
+test typed_unlock::tests::unlock_attempt_canceled_fallback_and_destroy_never_publish_a_receipt ... ok
+test typed_unlock::tests::unlock_attempt_cancel_inflight_is_nonblocking_and_closes_only_its_late_token ... ok
+test typed_unlock::tests::unlock_attempt_duplicate_and_failed_requests_never_repeat_codec_work ... ok
+test typed_unlock::tests::unlock_attempt_foreign_tuple_and_claim_close_race_cannot_close_transferred_token ... ok
+test typed_unlock::tests::unlock_attempt_replacement_queued_lock_and_source_change_reject_old_work ... ok
+test typed_unlock::tests::unlock_attempt_success_lost_reply_and_readonly_no_grant_are_owned_until_claim ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 211 filtered out; finished in 0.04s

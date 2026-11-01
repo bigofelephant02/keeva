@@ -1,0 +1,24 @@
+[
+  {
+    "case": "unlock-attempt76",
+    "canonical_original": "passed",
+    "canonical_resaved": "passed",
+    "xc_both": "passed",
+    "encrypted_hashes": {
+      "input.kdbx": "ca17ff2fe397ab637a878a7f29d1eb23be45d48ecd61648bbc12c86835147560",
+      "renamed.kdbx": "c7ce5ad26c196711dbfa36ea190b02238641de6a68f3355e54689975c8f92aea",
+      "independent-renamed.kdbx": "8c5de1e80f1927ec98a99dc02d9a2bbdbe06626f62d3937abd16817491b6df22"
+    }
+  },
+  {
+    "case": "second",
+    "canonical_original": "passed",
+    "canonical_resaved": "passed",
+    "xc_both": "passed",
+    "encrypted_hashes": {
+      "input.kdbx": "c7ce5ad26c196711dbfa36ea190b02238641de6a68f3355e54689975c8f92aea",
+      "renamed.kdbx": "3ab6411d0db7dcdd8a46053aac373103a3a65d1c0a7494cb5b5b8c085d84e6b2",
+      "independent-renamed.kdbx": "51cf29e4141484258f74a4a24cf244af5d1f3ac304839c3ce5cadc4a80914741"
+    }
+  }
+]

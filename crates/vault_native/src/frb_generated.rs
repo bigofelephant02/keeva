@@ -2624,6 +2624,7 @@ fn wire__crate__api__unlock_vault_impl(
             let api_source_handle = <u64>::sse_decode(&mut deserializer);
             let api_password = <String>::sse_decode(&mut deserializer);
             let api_request_editable = <bool>::sse_decode(&mut deserializer);
+            let api_unlock_attempt = <u64>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, crate::api::BridgeUnlockError>((move || {
@@ -2632,6 +2633,7 @@ fn wire__crate__api__unlock_vault_impl(
                         api_source_handle,
                         api_password,
                         api_request_editable,
+                        api_unlock_attempt,
                     )?;
                     std::result::Result::Ok(output_ok)
                 })())

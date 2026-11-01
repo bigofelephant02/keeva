@@ -69,6 +69,7 @@ Future<Map<String, dynamic>> unlockSelectedVault({
       (scope['ticket'] as String).isEmpty ||
       (scope['ticket'] as String).length > 256 ||
       (!restore && scope['ticket'] != attempt) ||
+      (!restore && !_positive(scope['unlockAttempt'])) ||
       (!restore &&
           scope['existingGrantRegistration'] != null &&
           !_positive(scope['existingGrantRegistration'])) ||
@@ -106,6 +107,7 @@ Future<Map<String, dynamic>> unlockSelectedVault({
       unlocked = await frb.unlockVault(
         hostHandle: BigInt.from(scope['host'] as int),
         sourceHandle: BigInt.from(scope['source'] as int),
+        unlockAttempt: BigInt.from(scope['unlockAttempt'] as int),
         password: password,
         requestEditable: scope['requestEditable'] as bool,
       );
@@ -153,6 +155,7 @@ Future<Map<String, dynamic>> unlockSelectedVault({
       'epoch': unlocked.epoch.toInt(),
       'editable': unlocked.editable,
       'vaultName': unlocked.vaultName,
+      if (!restore) 'unlockAttempt': scope['unlockAttempt'],
       if (restored != null) ...{
         'registration': restored.registration.toInt(),
         'writer': restored.writer.toInt(),

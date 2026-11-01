@@ -272,6 +272,19 @@ uint32_t kl_source_read_cancel(uint64_t host, KlSourceReadTicket ticket);
 uint32_t kl_source_read_publish(uint64_t host, KlSourceReadTicket ticket,
     const uint8_t *encrypted, size_t encrypted_len, uint64_t *out_version);
 uint32_t kl_source_revoke(uint64_t host, uint64_t source);
+/* Native-known owner for one ordinary FRB unlock, including readonly/no-grant.
+ * register captures host/source epoch and generation before dispatch. Every
+ * request must pass its attempt to unlock_vault exactly once. Same-source new
+ * registration cancels its preceding unclaimed attempt. No lock held over KDF.
+ * claim transfers ONLY its exact successfully returned token. close recovers
+ * even a successful token whose FRB response was lost; close after claim does
+ * not close the transferred session. Foreign tuples never consume an attempt.
+ * Source changes, host lock and destroy reject/reclaim late results. */
+uint32_t kl_unlock_attempt_register(uint64_t host, uint64_t source, uint64_t *out_attempt);
+uint32_t kl_unlock_attempt_claim(uint64_t host, uint64_t source, uint64_t attempt, KlSessionToken token);
+uint32_t kl_unlock_attempt_close(uint64_t host, uint64_t source, uint64_t attempt);
+/* Epoch-exact cleanup after claim if native presentation adoption fails. */
+uint32_t kl_session_close_token(uint64_t host, KlSessionToken token);
 uint32_t kl_source_unlock(uint64_t host, uint64_t source,
     const uint8_t *password, size_t password_len, const uint8_t *keyfile, size_t keyfile_len,
     uint32_t credential_flags, KlSessionToken *out_token);

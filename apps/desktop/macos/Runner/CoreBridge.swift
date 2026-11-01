@@ -85,15 +85,16 @@ class CoreBridge {
         let selection: String
         let source: UInt64
         let generation: UInt64
+        let attempt: NativeUnlockAttemptRegistration
         let scope: NativeRestoreScopeRegistration?
         var candidate: NativeLocalWriteBinding?
         var token: KlSessionToken?
         init(ticket: String, selection: String, source: UInt64, generation: UInt64,
-             scope: NativeRestoreScopeRegistration?) {
+             attempt: NativeUnlockAttemptRegistration, scope: NativeRestoreScopeRegistration?) {
             self.ticket = ticket; self.selection = selection; self.source = source
-            self.generation = generation; self.scope = scope
+            self.generation = generation; self.attempt = attempt; self.scope = scope
         }
-        func close() { scope?.close() }
+        func close() { scope?.close(); attempt.close() }
         deinit { close() }
     }
     private var unlockEditingSelection: UnlockEditingSelection?
@@ -1169,7 +1170,7 @@ class CoreBridge {
     }
 
     private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
-        guard host != 0, kl_abi_version() == 24 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
+        guard host != 0, kl_abi_version() == 25 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
         let args = call.arguments as? [String: Any] ?? [:]
         switch call.method {
         case "systemAccent":
@@ -1692,6 +1693,9 @@ class CoreBridge {
             unlockEditingSelection?.close(); unlockEditingSelection = nil
             unlockPublication = nil
             do {
+                // Own the Rust receipt before optional directory setup. No-grant
+                // and read-only unlocks need the same lost-response cleanup.
+                let ownership = try NativeUnlockAttemptRegistration(host: host, source: source.source)
                 let scope: NativeRestoreScopeRegistration?
                 if let recovery = workspace, let id = sourceID, let url = vaultURL,
                    let writes = writeAccess, let write = writeCapability, writes.isCurrent(write) {
@@ -1700,11 +1704,12 @@ class CoreBridge {
                         recoveryAccess: recovery.recoveryAccess, recovery: recovery.recovery)
                 } else { scope = nil }
                 let choice = UnlockEditingSelection(ticket: attempt, selection: selectionID,
-                    source: source.source, generation: generation, scope: scope)
+                    source: source.source, generation: generation, attempt: ownership, scope: scope)
                 unlockEditingSelection = choice
                 unlockPublication = (attempt, selectionID, source.source)
                 var transport: [String: Any] = ["host": host, "source": source.source, "selection": selectionID,
-                    "requestEditable": workspace != nil && sourceID != nil, "ticket": attempt]
+                    "requestEditable": workspace != nil && sourceID != nil, "ticket": attempt,
+                    "unlockAttempt": ownership.registration]
                 if let scope { transport["existingGrantRegistration"] = scope.registration }
                 result(transport)
             } catch { result(failure(error)) }
@@ -1756,7 +1761,9 @@ class CoreBridge {
             let vaultName = args["vaultName"] as? String
             if let choice = unlockEditingSelection {
                 guard choice.ticket == publication.ticket, choice.selection == selectionID,
+                      args["unlockAttempt"] as? UInt64 == choice.attempt.registration,
                       choice.generation == generation, activeSession == nil, local == nil else { result(false); return }
+                var claimed = false
                 do {
                     let candidate: NativeLocalWriteBinding?
                     if editable, let scope = choice.scope {
@@ -1768,18 +1775,25 @@ class CoreBridge {
                               choice.token?.handle == handle, choice.token?.epoch == epoch else {
                             throw FileAccessFailure.revoked
                         }
+                        try choice.attempt.claim(token: token)
+                        claimed = true
                         try scope.claimEditing(token: token, writer: writer, authority: authority)
                         owned.claimEditingOwnership()
                         candidate = owned
                     } else {
                         guard choice.candidate == nil, args["registration"] == nil,
                               args["writer"] == nil, args["authority"] == nil else { throw FileAccessFailure.revoked }
+                        try choice.attempt.claim(token: token)
+                        claimed = true
                         candidate = nil
                     }
                     try publishUnlocked(UnlockPayload(token: token, editable: editable, local: candidate, vaultName: vaultName))
                     unlockPublication = nil; unlockEditingSelection = nil; choice.close()
                     result(true)
                 } catch {
+                    // Only a successful claim proves that this caller token is
+                    // ours to close. Epoch-safe close cannot touch a later token.
+                    if claimed { _ = kl_session_close_token(host, token) }
                     unlockPublication = nil; unlockEditingSelection = nil; choice.close()
                     result(failure(error))
                 }

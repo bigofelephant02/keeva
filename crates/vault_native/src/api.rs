@@ -380,9 +380,16 @@ pub fn unlock_vault(
     source_handle: u64,
     password: String,
     request_editable: bool,
+    unlock_attempt: u64,
 ) -> Result<BridgeVaultUnlock, BridgeUnlockError> {
     let password = zeroize::Zeroizing::new(password);
-    super::typed_unlock::unlock(host_handle, source_handle, &password, request_editable)
+    super::typed_unlock::attempts::unlock(
+        host_handle,
+        source_handle,
+        unlock_attempt,
+        &password,
+        request_editable,
+    )
 }
 /// Caller uses only when platform acceptance failed or its UI intent expired.
 /// This is epoch-exact cleanup, not an inference about Native publication.

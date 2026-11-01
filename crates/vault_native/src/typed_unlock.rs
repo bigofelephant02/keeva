@@ -23,6 +23,7 @@ fn error(error: CoreError) -> BridgeUnlockError {
         CoreError::Internal => BridgeUnlockError::Internal,
     }
 }
+#[derive(Clone)]
 struct SourceFence {
     owner: u64,
     host: Arc<CoreHost>,
@@ -90,9 +91,19 @@ impl SourceFence {
         Ok(())
     }
 }
+#[cfg(test)]
 pub(crate) fn unlock(
     owner: u64,
     source: u64,
+    password: &str,
+    request_editable: bool,
+) -> Result<BridgeVaultUnlock, BridgeUnlockError> {
+    let fence = SourceFence::capture(owner, source).map_err(error)?;
+    unlock_codecs(&fence, &|| Ok(()), password, request_editable)
+}
+fn unlock_codecs(
+    fence: &SourceFence,
+    current: &dyn Fn() -> Result<(), CoreError>,
     password: &str,
     request_editable: bool,
 ) -> Result<BridgeVaultUnlock, BridgeUnlockError> {
@@ -107,8 +118,9 @@ pub(crate) fn unlock(
         let _ = request_editable;
         None
     };
-    execute(owner, source, password, editable, &vault_kdbx::KdbxCodec)
+    execute_fenced(fence, password, editable, &vault_kdbx::KdbxCodec, current)
 }
+#[cfg(test)]
 fn execute(
     owner: u64,
     source: u64,
@@ -116,10 +128,34 @@ fn execute(
     editable: Option<&dyn VaultCodec>,
     readonly: &dyn VaultCodec,
 ) -> Result<BridgeVaultUnlock, BridgeUnlockError> {
+    let fence = SourceFence::capture(owner, source).map_err(error)?;
+    execute_fenced(&fence, password, editable, readonly, &|| Ok(()))
+}
+struct PendingUnlock<'a> {
+    host: &'a CoreHost,
+    token: SessionToken,
+    accepted: bool,
+}
+impl Drop for PendingUnlock<'_> {
+    fn drop(&mut self) {
+        if !self.accepted {
+            let _ = self.host.close_token(self.token);
+        }
+    }
+}
+fn execute_fenced(
+    fence: &SourceFence,
+    password: &str,
+    editable: Option<&dyn VaultCodec>,
+    readonly: &dyn VaultCodec,
+    current: &dyn Fn() -> Result<(), CoreError>,
+) -> Result<BridgeVaultUnlock, BridgeUnlockError> {
     if password.len() > vault_kdbx::MAX_PASSWORD_BYTES {
         return Err(BridgeUnlockError::ResourceLimit);
     }
-    let fence = SourceFence::capture(owner, source).map_err(error)?;
+    current().map_err(error)?;
+    fence.check(None).map_err(error)?;
+    let source = fence.source;
     let credentials = || UnlockCredentials {
         password: Some(password),
         keyfile: None,
@@ -129,6 +165,7 @@ fn execute(
             Ok(token) => Ok((token, true)),
             Err(CoreError::UnsupportedFormat) => {
                 fence.check(None).map_err(error)?;
+                current().map_err(error)?;
                 fence
                     .host
                     .unlock_source(readonly, source, credentials())
@@ -146,23 +183,31 @@ fn execute(
         Ok(value) => value,
         Err(failure) => {
             fence.check(None).map_err(error)?;
+            current().map_err(error)?;
             return Err(error(failure));
         }
+    };
+    let mut pending = PendingUnlock {
+        host: &fence.host,
+        token,
+        accepted: false,
     };
     let publication = (|| {
         #[cfg(test)]
         if let Some(inject) = AFTER_UNLOCK.with(|hook| hook.borrow_mut().take()) {
             inject(&fence.host, token);
         }
+        current()?;
         fence.check(Some(token))?;
         let vault_name = fence.host.vault_name(token)?;
         #[cfg(test)]
         if let Some(inject) = AFTER_NAME.with(|hook| hook.borrow_mut().take()) {
             inject(&fence.host, token);
         }
+        current()?;
         fence.check(Some(token))?;
         Ok(BridgeVaultUnlock {
-            host: owner,
+            host: fence.owner,
             source,
             session_handle: token.handle,
             epoch: token.epoch,
@@ -170,9 +215,7 @@ fn execute(
             vault_name,
         })
     })();
-    if publication.is_err() {
-        let _ = fence.host.close_token(token);
-    }
+    pending.accepted = publication.is_ok();
     publication.map_err(error)
 }
 pub(crate) fn abandon(owner: u64, session: u64, epoch: u64) -> Result<(), BridgeUnlockError> {
@@ -186,3 +229,6 @@ pub(crate) fn abandon(owner: u64, session: u64, epoch: u64) -> Result<(), Bridge
 #[cfg(test)]
 #[path = "typed_unlock_tests.rs"]
 mod tests;
+
+#[path = "unlock_attempts.rs"]
+pub(crate) mod attempts;

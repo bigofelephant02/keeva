@@ -68,6 +68,7 @@ void main() {
                 case 'activateUnlocked':
                   final args = call.arguments as Map;
                   expect(args.containsKey('password'), false);
+                  expect(args.containsKey('unlockAttempt'), false);
                   expect(args['registration'], 55);
                   expect(args['writer'], 19);
                   expect(args['authority'], 23);
