@@ -39,6 +39,10 @@ required-features = ["dev-fixtures"]
 name = "roundtrip_synthetic_fixture"
 required-features = ["dev-fixtures"]
 
+[[example]]
+name = "quick_unlock_synthetic_fixture"
+required-features = ["dev-fixtures", "local-write"]
+
 [dev-dependencies]
 keepass = { workspace = true, features = ["save_kdbx4"] }
 serde_json.workspace = true

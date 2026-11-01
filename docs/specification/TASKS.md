@@ -339,7 +339,8 @@
 
 - [x] **F-04b系统存储适配（有限合成验证）** 独立DP Keychain/biometryCurrentSet/ThisDeviceOnly provider，精确add-only/借bytes/read/delete与错误分类；strictSwift6/macOS12编译、内存假SecItem harness和verifier3测试通过。未接产品/ABI，未真实Keychain或生物识别，store成功不是登记完成。见quick-unlock-provider.md。
 - [x] **F-04b认证适配（有限自动化验证）** 独立零化one-shot材料与普通/quick/其他来源；摘要使用原KDF/认证/预算，readonly不升writer，quick/stage/改密不继承登记材料。默认1/local-write3、Foundation67/330.509s通过；4.0仅头拒绝非真实认证，未接Native/FRB/UI或系统授权。见quick-unlock-authentication.md。
-- [ ] **F-04b** 解决规格 §3.3 与当前禁用决策的差距：设计并验证可选择开启的安全快速解锁，或由产品需求明确批准调整 V1 范围；不得仅凭“设备支持生物识别”就存储主密码或声称已启用。认证材料与系统provider有限切片已实现，Rust登记/撤销与来源生命周期、typed产品接入、正确签名profile、快速路径独立互操作和真机合成库仍待完成。
+- [x] **F-04b摘要路径互操作（六组合成验证）** KeePass独立输入→新摘要解锁/编码→KeePass完整比较/重存与KeePassXC语义/附件bytes，三KDF×两cipher均通过；旧普通24组另行回归，原件/已有输出不变。仅dev probe，无4.0/系统/GUI验收；见quick-unlock-interop.md。
+- [ ] **F-04b** 解决规格 §3.3 与当前禁用决策的差距：设计并验证可选择开启的安全快速解锁，或由产品需求明确批准调整 V1 范围；不得仅凭“设备支持生物识别”就存储主密码或声称已启用。认证材料、系统provider及新摘要4.1六组互操作有限切片已实现；Rust登记/撤销与来源生命周期、typed产品接入、正确签名profile和真机合成库仍待完成。
 
 ### G — V1 发布门槛
 

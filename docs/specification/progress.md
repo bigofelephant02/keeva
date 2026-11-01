@@ -1,3 +1,9 @@
+## 2026-11-02：新摘要路径六组独立互操作
+
+- 新增仅dev-fixtures+local-write可编译的显式合成probe：普通主密码只读认证→one-shot材料→新摘要可编辑解锁→编码；检查readonly不升权、quick不再登记及错误摘要拒绝。固定合成凭据/标记工作区、create-only，不进入产品；旧probe只提取公共有界输入读取，未改KDF或cipher。
+- KeePassLib2.61.1独立生成三KDF×两cipher六份富结构输入，新路径往返后完整canonical/历史附件比较、独立重存比较、KeePassXC2.7.12语义/当前附件bytes均通过，原件与已有输出不变、无标记拒绝。既有普通四凭据24组矩阵也回归通过，分开记账不冒充同一路径30组。全features严格clippy通过；原始JSON/stderr见quick-unlock-interop.md及证据目录，秘密仅内存比较不落日志。
+- 不覆盖4.0、组合快速认证、系统provider、登记/撤销或GUI；这些仍归F-04b。正式65不覆盖，顶层固定 **30/37完成、7未完成**。Core登记生命周期另项验证，不用互操作证明真实钥匙串配置。
+
 ## 2026-11-02：快速解锁 Rust 认证材料与摘要适配（未接产品）
 
 - Application新增不依赖具体codec的AuthenticationOrigin/QuickUnlockMaterial及默认无能力trait口；KDBX主密码成功后才附独立Zeroizing32bytes owner，one-shot同步借用，不Debug/Clone/serde。quick摘要走原KDF/认证/预算/解析，标QuickUnlock且不产登记材料；readonly不设session_key、不升writer资格，可编辑仍原4.1资格。stage/creation/改密显式不继承登记材料/来源，旧摘要不能解锁改密后文件。无Native/FRB/C ABI/UI新增路径，平台门禁未完成前不暴露材料。

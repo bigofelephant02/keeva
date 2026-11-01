@@ -20,6 +20,11 @@ pub fn roundtrip(
     profile: &str,
     mode: &str,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    let encrypted = read_input(workspace)?;
+    roundtrip_bytes(workspace, profile, mode, encrypted)
+}
+
+fn read_input(workspace: &Path) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
     if std::fs::read(workspace.join(".keeplune-interop-fixture"))? != b"synthetic-only-v1\n" {
         return Err("missing synthetic workspace marker".into());
     }
@@ -36,6 +41,15 @@ pub fn roundtrip(
     if encrypted.len() > MAX_DATABASE_BYTES {
         return Err("synthetic input exceeds budget".into());
     }
+    Ok(encrypted)
+}
+
+fn roundtrip_bytes(
+    workspace: &Path,
+    profile: &str,
+    mode: &str,
+    encrypted: Vec<u8>,
+) -> Result<(), Box<dyn std::error::Error>> {
     preflight::check(&encrypted).map_err(|_| "synthetic header rejected")?;
     crate::write_safety::header(&encrypted).map_err(|_| "synthetic write policy rejected")?;
     let _permit = crate::DECODE_GATE.lock().map_err(|_| "codec unavailable")?;
@@ -115,6 +129,55 @@ pub fn roundtrip(
         return Err("synthetic output exceeds budget".into());
     }
     // An experiment may reveal loss: never overwrite the independently produced input.
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(workspace.join("rust.kdbx"))?;
+    file.write_all(&output)?;
+    Ok(())
+}
+
+/// Exercise the new password-factor path against independent synthetic inputs.
+/// No host lifecycle or platform authorization acceptance is implied by this probe.
+#[cfg(feature = "local-write")]
+pub fn quick_roundtrip(workspace: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    use vault_application::{AuthenticationOrigin, VaultCodec};
+    let encrypted = read_input(workspace)?;
+    let mut primary = crate::KdbxCodec
+        .unlock(&encrypted, "fixture-only")
+        .map_err(|_| "synthetic primary authentication failed")?;
+    if primary.authentication_origin() != AuthenticationOrigin::MasterPassword
+        || primary.supports_recovery_save()
+    {
+        return Err("synthetic primary permissions changed".into());
+    }
+    let material = primary
+        .take_quick_unlock_material()
+        .ok_or("missing synthetic material")?;
+    if primary.take_quick_unlock_material().is_some() {
+        return Err("synthetic material was reusable".into());
+    }
+    let mut decoded = None;
+    material.with_bytes(&mut |digest| {
+        decoded = Some(crate::EditableKdbxCodec.unlock_with_password_digest(&encrypted, digest));
+    });
+    let mut quick = decoded
+        .ok_or("synthetic material was unavailable")?
+        .map_err(|_| "synthetic quick authentication failed")?;
+    if quick.authentication_origin() != AuthenticationOrigin::QuickUnlock
+        || quick.take_quick_unlock_material().is_some()
+    {
+        return Err("synthetic quick authentication gained enrollment".into());
+    }
+    if crate::KdbxCodec
+        .unlock_with_password_digest(&encrypted, &[0; 32])
+        .is_ok()
+    {
+        return Err("synthetic wrong digest was accepted".into());
+    }
+    let output = quick
+        .encode_session()
+        .map_err(|_| "synthetic quick encoding failed")?;
     let mut file = OpenOptions::new()
         .write(true)
         .create_new(true)

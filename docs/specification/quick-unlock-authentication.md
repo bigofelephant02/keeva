@@ -16,7 +16,7 @@ KDBX 适配器在 password-only 主密码成功认证后，才把独立 `Zeroizi
 
 默认特性认证测试 1 项通过；local-write 3 项通过，覆盖空/非空合成密码、错误摘要/长度、one-shot 提取、只读权限、4.1 快速认证再编码/主密码重解密，以及普通/快速会话改密后旧摘要拒绝、stage 不继承登记来源。
 
-首轮第三项试图让现有 writer 生成 4.0 fixture，writer 正确返回 UnsupportedVersion；修正为仅改版本头检查 Editable 入口提前 UnsupportedFormat。此头已失效认证，**不是实际 4.0 快速解锁证据**；真实 4.0 摘要读取及三 KDF/两 cipher 的新路径独立客户端矩阵仍须补。现有正常密码互操作矩阵不能冒充新快速路径实机/独立证明。所有低成本 KDF 只在显式单元合成 fixture 中，产品仍读取文件真实 KDF 参数。
+首轮第三项试图让现有 writer 生成 4.0 fixture，writer 正确返回 UnsupportedVersion；修正为仅改版本头检查 Editable 入口提前 UnsupportedFormat。此头已失效认证，**不是实际 4.0 快速解锁证据**。后续三 KDF/两 cipher 的新摘要 4.1 独立客户端矩阵已由 [quick-unlock-interop.md](quick-unlock-interop.md) 补齐，真实 4.0 及系统验收仍缺；正常密码矩阵不能冒充新路径证据。低成本 KDF 只在显式合成 fixture 中，产品仍读取文件真实 KDF 参数。
 
 完整 Foundation 最终结果见 progress.md，原始日志见 evidence/quick-unlock-authentication-2026-11-02/。未改 Native ABI、产品 UI、Swift、签名或安装应用；真实钥匙串/生物识别尚未接入。
 

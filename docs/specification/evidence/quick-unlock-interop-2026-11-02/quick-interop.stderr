@@ -1,0 +1,12 @@
+   Compiling vault_application v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_application)
+warning: unused variable: `entry`
+   --> crates/vault_application/src/quick_unlock.rs:283:31
+    |
+283 |             if let Some((&id, entry)) = state
+    |                               ^^^^^ help: if this is intentional, prefix it with an underscore: `_entry`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+   Compiling vault_kdbx v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_kdbx)
+warning: `vault_application` (lib) generated 1 warning (run `cargo fix --lib -p vault_application` to apply 1 suggestion)
+    Finished `release` profile [optimized] target(s) in 6.61s

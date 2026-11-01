@@ -1,5 +1,7 @@
 ## 2026-11-02 当前接续
 
+新摘要路径独立KeePass/KeePassXC六组（三KDF×两cipher、password-only 4.1）已通过语义/历史附件/独立重存与原件不变，普通24组也另行回归通过；dev-only probe不进产品，见quick-unlock-interop.md。4.0与系统/生命周期不由此证明，Core登记另项验证中，固定30/37、7未完成。
+
 F-04b Rust认证材料基础已通过默认1/local-write3及Foundation67/330.509s：独立Zeroizing owner、MasterPassword/QuickUnlock/Other来源、one-shot提取、原KDF摘要解锁与readonly不升权，stage/改密不复制登记能力。见quick-unlock-authentication.md。未接Native/FRB/UI，下一步必须Core-owned准确来源/epoch/generation/revision登记与撤销/未知回执合同，再接已验证的窄OS provider/typed UI和真机profile；4.0只做头拒绝，快速路径独立互操作仍需补。勿把两底层切片声称已启用产品功能；固定30/37、7未完成。
 
 F-04b新增独立BiometricKeyStore（DP/current-set/ThisDeviceOnly/add-only/原bytes同步借用/精确删除），strictSwift6/macOS12编译及memory-only harness、verifier3测试通过；未接产品/ABI、无真实Keychain或生物操作，单store成功不算配置完成。见quick-unlock-provider.md。后续仍须Core来源/生命周期/登记撤销、typed UI与正确签名profile真实合成库验证；不扩Swift业务。已有AppleDevelopment identity，两标准profile目录0不能推断所有Keychain不可用。固定30/37、7项未完成，正式65不覆盖。
