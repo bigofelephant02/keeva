@@ -1,3 +1,8 @@
+## 2026-11-01：安装已验收Release62
+
+- 来源3ad5cab逐项code hash、主二进制/App.framework、主ABI16与严格签名匹配；正式61确认未运行，Release62覆盖 `~/Applications/Keeplune.app` 并注册。最新归档按策略仅保当前与上一份，旧正式61及源构建包注销移Trash；隔离62已正常退出退休。
+- typed手动备份执行/检查/明确重试随本版交付。没有启动正式应用读取真实库，没有删库/密钥/容器。固定30/37完成、7项未完成；普通SaveAs及其余A-05/B/F/G完整关卡仍开放。
+
 ## 2026-11-01：A-05av手动备份执行/检查迁Rust
 
 - 删除Swift旧manualBackup业务、savingAsIsBackup/completeSaveAs备份状态与旧manual prepare分支，Flutter旧runSaveAs备份分支亦删。Rust复用同一Core ManualBackup计划/create-only/finish，ABI16与OutputScope1不变；未确认候选由scope持有，确认后精确同目标重授，发布后未知不得假报失败或成功。ReadyToCreate只显示未生成，等用户明确重试。
