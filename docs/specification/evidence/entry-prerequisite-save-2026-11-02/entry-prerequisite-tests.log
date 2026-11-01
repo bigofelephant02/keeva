@@ -1,0 +1,90 @@
+Legacy environment variables detected:
+  FVM_HOME → Consider using FVM_CACHE_PATH
+
+Resolving dependencies...
+Downloading packages...
+  material_color_utilities 0.13.0 (0.13.1 available)
+  test_api 0.7.12 (0.7.15 available)
+  vector_math 2.4.3 (2.4.4 available)
+  web 1.1.1 (1.1.2 available)
+Got dependencies!
+4 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+00:00 +0: loading /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_prerequisite_save_test.dart
+00:00 +0: edit automatically finishes previously submitted save
+00:00 +1: edit failed prerequisite retains content and prevents the next mutation
+00:01 +2: edit lock during prerequisite rejects the late continuation
+00:01 +3: create automatically finishes previously submitted save
+00:01 +4: create failed prerequisite retains content and prevents the next mutation
+00:01 +5: create lock during prerequisite rejects the late continuation
+00:02 +6: attachment-add automatically finishes previously submitted save
+00:02 +7: attachment-add failed prerequisite retains content and prevents the next mutation
+00:02 +8: attachment-add lock during prerequisite rejects the late continuation
+══╡ EXCEPTION CAUGHT BY FLUTTER TEST FRAMEWORK ╞════════════════════════════════════════════════════
+The following assertion was thrown running a test:
+pumpAndSettle timed out
+
+When the exception was thrown, this was the stack:
+#0      WidgetTester.pumpAndSettle.<anonymous closure> (package:flutter_test/src/widget_tester.dart:717:11)
+<asynchronous suspension>
+#1      TestAsyncUtils.guard.<anonymous closure> (package:flutter_test/src/test_async_utils.dart:130:27)
+<asynchronous suspension>
+#2      trigger (file:///Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_prerequisite_save_test.dart:41:3)
+<asynchronous suspension>
+#3      main.<anonymous closure> (file:///Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_prerequisite_save_test.dart:100:9)
+<asynchronous suspension>
+#4      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)
+<asynchronous suspension>
+#5      TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1953:5)
+<asynchronous suspension>
+<asynchronous suspension>
+(elided one frame from package:stack_trace)
+
+The test description was:
+  attachment-add lock during prerequisite rejects the late continuation
+════════════════════════════════════════════════════════════════════════════════════════════════════
+00:04 +8 -1: attachment-add lock during prerequisite rejects the late continuation [E]
+  Test failed. See exception logs above.
+  The test description was: attachment-add lock during prerequisite rejects the late continuation
+
+00:04 +8 -1: attachment-delete automatically finishes previously submitted save
+00:04 +9 -1: attachment-delete failed prerequisite retains content and prevents the next mutation
+00:04 +10 -1: attachment-delete lock during prerequisite rejects the late continuation
+══╡ EXCEPTION CAUGHT BY FLUTTER TEST FRAMEWORK ╞════════════════════════════════════════════════════
+The following assertion was thrown running a test:
+pumpAndSettle timed out
+
+When the exception was thrown, this was the stack:
+#0      WidgetTester.pumpAndSettle.<anonymous closure> (package:flutter_test/src/widget_tester.dart:717:11)
+<asynchronous suspension>
+#1      TestAsyncUtils.guard.<anonymous closure> (package:flutter_test/src/test_async_utils.dart:130:27)
+<asynchronous suspension>
+#2      trigger (file:///Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_prerequisite_save_test.dart:41:3)
+<asynchronous suspension>
+#3      main.<anonymous closure> (file:///Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_prerequisite_save_test.dart:100:9)
+<asynchronous suspension>
+#4      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)
+<asynchronous suspension>
+#5      TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1953:5)
+<asynchronous suspension>
+<asynchronous suspension>
+(elided one frame from package:stack_trace)
+
+The test description was:
+  attachment-delete lock during prerequisite rejects the late continuation
+════════════════════════════════════════════════════════════════════════════════════════════════════
+00:05 +10 -2: attachment-delete lock during prerequisite rejects the late continuation [E]
+  Test failed. See exception logs above.
+  The test description was: attachment-delete lock during prerequisite rejects the late continuation
+
+00:05 +10 -2: history-restore automatically finishes previously submitted save
+00:06 +11 -2: history-restore failed prerequisite retains content and prevents the next mutation
+00:06 +12 -2: history-restore lock during prerequisite rejects the late continuation
+00:06 +13 -2: history-delete automatically finishes previously submitted save
+00:06 +14 -2: history-delete failed prerequisite retains content and prevents the next mutation
+00:06 +15 -2: history-delete lock during prerequisite rejects the late continuation
+00:07 +16 -2: Some tests failed.
+
+Failing tests:
+  /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_prerequisite_save_test.dart: attachment-add lock during prerequisite rejects the late continuation
+  /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/entry_prerequisite_save_test.dart: attachment-delete lock during prerequisite rejects the late continuation

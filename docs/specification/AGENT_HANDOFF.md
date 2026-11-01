@@ -1,5 +1,7 @@
 ## 2026-11-02 当前接续
 
+编辑/新建亦先自动完成已提交保存；附件新增/删除与历史恢复/删除在确认时按所见exactrevision自动存旧修改再执行唯一新操作，浏览不写盘，版本变更需刷新；相关63/全量Flutter1309/analyze通过，见entry-prerequisite-save.md。三批新增前置分支尚未构建/实机联合验收，不把自动化当GUI证据；后续集中一次候选验证，正式65不覆盖，固定30/37、7未完成。
+
 移动/回收站/批量操作入口现同样自动safe-save已提交修改，不再请用户先保存；选择/来源/会话等待后复核、失败停止及永久删除确认/备份保留。相关49/全量Flutter1287/analyze通过，新增分支GUI待补；见organization-prerequisite-save.md。后续继续编辑/附件/历史入口简化，不重复这些三路及设置入口，不声称全产品已简化完成。
 
 当前密码库设置入口已复用原自动保存门禁，删除unsaved禁用分支与先保存提示；相关39/全量Flutter1278通过，新增前置保存分支GUI/VoiceOver待补，勿重建旧按钮。见automatic-save-before-vault-settings.md。上一提交6eab82b已修三个锁ctutils与vendor测试Tokio漏洞，在线复扫、Foundation67及24组独立保真通过，详见dependency-audit.md。正式65不覆盖，隔离89设置窗口仍为待人工朗读使用，固定30/37、7项未完成；优先继续其他入口简化/原缺口，旧文本所称已完成路径不要重复实现。

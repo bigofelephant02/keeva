@@ -349,17 +349,17 @@ void main() {
   );
 
   testWidgets(
-    'unrelated unsaved changes are not implicitly saved by restoring history',
+    'history restoration automatically saves submitted changes first',
     (tester) async {
       final core = HistoryCore();
       await prepare(tester, core);
       await openHistory(tester);
       core.dirty = true;
       await confirmRestore(tester);
-      expect(find.text('请先保存或处理尚未写入的修改，再恢复历史版本'), findsOneWidget);
-      expect(core.mutations, 0);
-      expect(core.saves, 0);
-      expect(core.historyTotal, 2);
+      expect(core.mutations, 1);
+      expect(core.saves, 2);
+      expect(core.historyTotal, 3);
+      expect(core.dirty, isFalse);
       await finish(tester);
     },
   );

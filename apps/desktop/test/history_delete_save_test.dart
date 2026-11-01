@@ -135,17 +135,17 @@ void main() {
     },
   );
   testWidgets(
-    'existing dirty state blocks deletion before mutation or snapshot',
+    'history deletion automatically saves submitted changes before deleting',
     (tester) async {
       final core = HistoryCore();
       await prepare(tester, core);
       await openHistory(tester);
       core.dirty = true;
       await confirmDelete(tester);
-      expect(core.mutations, 0);
-      expect(core.saves, 0);
-      expect(core.historyTotal, 2);
-      expect(find.textContaining('再删除历史版本'), findsOneWidget);
+      expect(core.mutations, 1);
+      expect(core.saves, 2);
+      expect(core.historyTotal, 1);
+      expect(core.dirty, isFalse);
       await finish(tester);
     },
   );

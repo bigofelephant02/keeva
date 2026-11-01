@@ -4181,10 +4181,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       if (!valid()) return false;
       if (state.phase != BridgeSavePhase.clean ||
           state.revision != state.savedRevision)
-        throw PlatformException(
-          code: 'dirty',
-          message: '请先保存或处理尚未写入的修改，再打开编辑器',
-        );
+        throw PlatformException(code: 'dirty', message: '密码库状态已改变，请重试打开编辑器');
       if (observed != null && state.revision != BigInt.from(observed))
         throw PlatformException(code: 'core_10', message: '条目已改变，请重新选择条目后编辑');
       workspaceBaseRevision = state.revision.toInt();
@@ -4214,9 +4211,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         selectedRecycled ||
         token?['editable'] != true)
       return;
+    final selectionStamp = selectionRequest;
+    bool valid() =>
+        mounted &&
+        started == operation &&
+        identical(current, token) &&
+        selected == id &&
+        selectionRequest == selectionStamp;
+    if (!await mayLeave() || !valid()) return;
     if (!authorized) {
       await authorize();
-      if (!mounted || started != operation || !authorized) return;
+      if (!valid() || !authorized) return;
     }
     if (!await prepareWorkspaceRevision(
       current,
@@ -4224,6 +4229,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       observed: detailRevision,
     ))
       return;
+    if (!valid()) return;
     final instance = draftLifecycleController.begin(creating: false);
     final metadata = List<Map<String, dynamic>>.from(fields);
     setState(() {
@@ -4375,6 +4381,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         editing ||
         leaving ||
         recycledGroup)
+      return;
+    if (!await mayLeave() ||
+        !mounted ||
+        started != operation ||
+        !identical(current, token))
       return;
     if (!authorized) {
       await authorize();
@@ -5016,6 +5027,31 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       'authorized': true,
       'revision': saved.revision.toInt(),
     };
+  }
+
+  Future<void> saveSubmittedChangesForTask(
+    Map<String, dynamic> current,
+    int observedRevision,
+    bool Function() isCurrent,
+  ) async {
+    requireConfirmedMutationState();
+    final session = BridgeUnlockState.parse(current);
+    if (session == null)
+      throw PlatformException(code: 'core_4', message: '请重新解锁密码库');
+    final state = await state_bridge.readSessionWriteState(
+      session,
+      isCurrent: isCurrent,
+    );
+    setState(() {
+      dirty = state.dirty;
+      authorized = state.canSave && !state.needsRecovery;
+    });
+    if (state.revision != BigInt.from(observedRevision))
+      throw PlatformException(code: 'core_10', message: '条目已改变，请刷新后重试');
+    if (!state.dirty) return;
+    await saveBoundSession(current, expectedRevision: observedRevision);
+    if (!isCurrent()) throw PlatformException(code: 'core_4', message: '操作已失效');
+    setState(() => dirty = false);
   }
 
   Future<bool> save() async {
@@ -7287,7 +7323,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       if (!isCurrent()) return null;
       if (state.phase != BridgeSavePhase.clean ||
           state.revision != state.savedRevision)
-        throw PlatformException(code: 'dirty', message: '请先保存或处理尚未写入的修改，再添加附件');
+        throw PlatformException(code: 'dirty', message: '密码库状态已改变，请刷新附件列表后重试');
       if (state.revision != BigInt.from(revision))
         throw PlatformException(code: 'core_10', message: '条目已改变，请刷新附件列表后重试');
       Map<String, dynamic>? raw;
@@ -7478,12 +7514,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               );
               return valid() && exported == true;
             }
-            if (dirty) {
-              throw PlatformException(
-                code: 'unsaved_changes',
-                message: '请先保存或处理尚未写入的修改，再修改附件',
-              );
-            }
+            await saveSubmittedChangesForTask(
+              current,
+              args['revision'] as int,
+              valid,
+            );
+            if (!valid()) return false;
             if (!authorized) {
               final granted = await authorizeSelectedEditing(current);
               if (!valid() || granted != true) return false;
@@ -7584,17 +7620,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           );
           if (!valid() || !dialog.mounted) return failed();
           if (staged && stagedHistory != (deleting, index, revision))
-            return failed('请先保存已保留的历史修改');
+            return failed('上次历史修改尚未完成，请重试保存');
           try {
             if (!staged) {
-              await refreshEditingState();
+              await saveSubmittedChangesForTask(
+                current,
+                revision,
+                () => valid() && dialog.mounted,
+              );
               if (!valid() || !dialog.mounted) return failed();
-              if (dirty)
-                return failed(
-                  deleting
-                      ? '请先保存或处理尚未写入的修改，再删除历史版本'
-                      : '请先保存或处理尚未写入的修改，再恢复历史版本',
-                );
             }
             if (!authorized) {
               final granted = await authorizeSelectedEditing(current);
