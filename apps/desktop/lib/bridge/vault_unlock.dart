@@ -185,17 +185,21 @@ Future<Map<String, dynamic>> unlockSelectedVault({
     };
   } on frb.BridgeRecoveryUnlockError catch (error) {
     throw switch (error) {
+      frb.BridgeRecoveryUnlockError.conflict => PlatformException(
+        code: 'core_10',
+        message: '密码库文件已改变，保留的修改尚未写入原文件。',
+      ),
       frb.BridgeRecoveryUnlockError.authenticationFailed => PlatformException(
         code: 'core_5',
-        message: '无法验证恢复记录，请使用最后一次设置的主密码',
+        message: '无法用该主密码打开上次修改，请使用最后一次设置的主密码',
       ),
       frb.BridgeRecoveryUnlockError.resourceLimit => PlatformException(
         code: 'core_9',
-        message: '恢复记录超出当前安全处理范围',
+        message: '上次修改超出当前可处理范围',
       ),
       frb.BridgeRecoveryUnlockError.storageUnavailable => PlatformException(
         code: 'core_13',
-        message: '无法读取恢复记录，请检查磁盘空间和文件授权后重试',
+        message: '无法读取上次修改，请检查磁盘空间和权限后重试',
       ),
       frb.BridgeRecoveryUnlockError.commitUncertain => PlatformException(
         code: 'core_15',
@@ -275,6 +279,17 @@ Future<Map<String, dynamic>> unlockSelectedVault({
         ticket: attempt,
         registration: ordinaryRegistration ?? 0,
       );
+    }
+    if (restore) {
+      try {
+        await channel.invokeMethod<bool>('endRestoreUnlockScope', {
+          'selection': selection,
+          'ticket': scope['ticket'],
+          'registration': scope['registration'],
+        });
+      } catch (_) {
+        // A successful activation or later source already closed this scope.
+      }
     }
     if (!published &&
         unlocked != null &&

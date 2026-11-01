@@ -2283,12 +2283,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
-  Future<void> unlockWithRecovery({String? suppliedSecret}) async {
+  Future<void> unlockWithRecovery({
+    String? suppliedSecret,
+    bool recheckedConflict = false,
+  }) async {
     recovery_discard.RecoveryDiscardRequest? discardConfirmation;
+    final initialOperation = operation;
     try {
       final opened = operation;
-      // Detached recovery retains its separate workflow until that API migrates.
-      // For an original file, Rust must inspect recovery before any unlock KDF.
+      // The hint is not a disk-write permission: typed restore and safeSave
+      // still re-read the original and enforce their source/revision gates.
       if (recovery != 4) {
         setState(() {
           busy = true;
@@ -2301,8 +2305,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         }
         if (!mounted || opened != operation) return;
       }
-      bool restore = false, preserveCopy = false;
-      final cleanupSelection = sourceSelection;
+      final selection = sourceSelection;
+      bool openedCurrent() =>
+          mounted && opened == operation && sourceSelection == selection;
       if (recovery == 2) {
         setState(() {
           busy = true;
@@ -2310,21 +2315,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         });
         try {
           await recovery_cleanup.cleanupSavedRecovery(
-            selection: cleanupSelection,
-            isCurrent: () =>
-                mounted &&
-                opened == operation &&
-                sourceSelection == cleanupSelection,
+            selection: selection,
+            isCurrent: openedCurrent,
           );
-          if (!mounted ||
-              opened != operation ||
-              sourceSelection != cleanupSelection)
-            return;
+          if (!openedCurrent()) return;
           setState(() => recovery = 0);
         } on PlatformException {
-          if (mounted &&
-              opened == operation &&
-              sourceSelection == cleanupSelection) {
+          if (openedCurrent()) {
             setState(() {
               busy = false;
               error = '暂时无法确认上次修改是否已保存，请重新打开密码库后重试。';
@@ -2333,80 +2330,79 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           return;
         }
       }
-      int? copyTicket;
-      if (recovery == 1 || recovery == 3 || recovery == 4) {
-        final selection = sourceSelection;
-        if (recovery != 4) {
-          try {
-            discardConfirmation = await recovery_discard.prepareRecoveryDiscard(
-              selection: selection,
-              isCurrent: () =>
-                  mounted &&
-                  opened == operation &&
-                  sourceSelection == selection,
-            );
-          } on PlatformException {
-            // Recovery does not depend on the ability to abandon an exact draft.
-          }
+      if (!openedCurrent()) return;
+      setState(() => busy = true);
+      final resumeSubmittedSave = recovery == 1;
+      var restore = false, preserveCopy = recovery == 4;
+      if (resumeSubmittedSave) {
+        // The user already submitted these changes. Resume that save without
+        // asking them to choose how to handle an internal recovery record.
+        final allowed = await authorizeSelectedEditing({
+          'selection': selection,
+        });
+        if (!openedCurrent() || allowed != true) return;
+        restore = true;
+      } else if (recovery == 3) {
+        // Only a real external-file conflict needs a content decision. Bind a
+        // discard witness before the explicit reload choice, never for case 1.
+        try {
+          discardConfirmation = await recovery_discard.prepareRecoveryDiscard(
+            selection: selection,
+            isCurrent: openedCurrent,
+          );
+        } on PlatformException {
+          // Preserving a copy and canceling do not require a discard witness.
         }
-        if (!mounted || opened != operation || sourceSelection != selection)
-          return;
+        if (!openedCurrent()) return;
         final choice = await showDialog<String>(
           context: context,
-          builder: (context) {
-            editorContext = context;
+          builder: (dialog) {
+            editorContext = dialog;
             return AlertDialog(
-              title: const Text('发现未保存的修改'),
-              content: Text(
-                recovery == 4
-                    ? '这份修改可以恢复到新密码库。请使用最后一次设置的主密码验证。原文件不会被打开或替换。'
-                    : recovery == 3
-                    ? '原文件已改变。可以使用最后一次设置的主密码验证保留的修改，再另存为新密码库；也可以放弃修改并打开当前文件。'
-                    : '上次修改已安全保留。恢复时请使用最后一次设置的主密码。是否恢复后继续？',
+              title: const Text('密码库文件已改变'),
+              content: const Text(
+                '文件已被其他应用更新。可以将本次修改另存为副本，保留两边的内容；重新载入会放弃本次修改，打开磁盘上的文件。',
               ),
               actions: [
                 TextButton(
-                  onPressed: () => Navigator.pop(context, 'cancel'),
+                  onPressed: () => Navigator.pop(dialog, 'cancel'),
                   child: const Text('取消'),
                 ),
-                if (recovery != 4)
-                  TextButton(
-                    onPressed: discardConfirmation == null
-                        ? null
-                        : () => Navigator.pop(context, 'discard'),
-                    child: const Text('放弃修改'),
-                  ),
                 TextButton(
-                  onPressed: () => Navigator.pop(context, 'copy'),
+                  onPressed: discardConfirmation == null
+                      ? null
+                      : () => Navigator.pop(dialog, 'reload'),
+                  child: const Text('重新载入'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialog, 'copy'),
                   child: const Text('保留修改另存'),
                 ),
-                if (recovery == 1)
-                  FilledButton(
-                    onPressed: () => Navigator.pop(context, 'restore'),
-                    child: const Text('恢复修改'),
-                  ),
               ],
             );
           },
         );
         editorContext = null;
-        if (!mounted ||
-            opened != operation ||
-            sourceSelection != selection ||
-            choice == null ||
-            choice == 'cancel')
-          return;
-        if (choice == 'discard') {
+        if (!openedCurrent() || choice == null || choice == 'cancel') return;
+        if (choice == 'reload') {
           try {
-            final selection = sourceSelection;
             await discardConfirmation!.execute();
-            if (!mounted || opened != operation || sourceSelection != selection)
-              return;
+            if (!openedCurrent()) return;
             final reopened = await coreChannel.invokeMapMethod<String, dynamic>(
               'reload',
               {'selection': selection},
             );
             if (!mounted || opened != operation || reopened == null) return;
+            final reloadedSelection = reopened['selection'];
+            if (reloadedSelection is! String ||
+                reloadedSelection.isEmpty ||
+                (sourceSelection != selection &&
+                    sourceSelection != reloadedSelection)) {
+              throw PlatformException(
+                code: 'core_4',
+                message: '文件位置已改变，请重新打开密码库',
+              );
+            }
             setState(() {
               clearView();
               name = reopened['name'] as String?;
@@ -2415,107 +2411,181 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               sourceNotice = reopened['readOnlyNotice'] as String?;
             });
             ScaffoldMessenger.of(context)
-                .showSnackBar(SnackBar(content: Text('已放弃修改，请解锁当前文件。')));
-          } on PlatformException catch (e) {
-            if (mounted && opened == operation) setState(() => failure(e));
+                .showSnackBar(const SnackBar(content: Text('已重新载入，请解锁后继续。')));
+          } on PlatformException catch (error) {
+            if (openedCurrent()) setState(() => failure(error));
           }
           return;
-        } else if (choice == 'copy') {
-          preserveCopy = true;
-          discardConfirmation ??= await recovery_discard.prepareRecoveryDiscard(
-            selection: selection,
-            isCurrent: () =>
-                mounted && opened == operation && sourceSelection == selection,
-          );
-          if (!mounted || opened != operation || sourceSelection != selection)
-            return;
-          copyTicket = discardConfirmation.ticket;
-        } else {
-          final allowed = await authorizeSelectedEditing({
-            'selection': sourceSelection,
-          });
-          if (allowed != true || !mounted || opened != operation) return;
-          restore = true;
         }
+        preserveCopy = choice == 'copy';
+      }
+      int? copyTicket;
+      if (preserveCopy) {
+        discardConfirmation ??= await recovery_discard.prepareRecoveryDiscard(
+          selection: selection,
+          isCurrent: openedCurrent,
+        );
+        if (!openedCurrent()) return;
+        copyTicket = discardConfirmation.ticket;
       }
       final started = sessionController.advance(),
           secret = suppliedSecret ?? password.text;
+      bool current() =>
+          mounted && started == operation && sourceSelection == selection;
       password.clear();
       setState(() {
         busy = true;
         error = null;
       });
-      Map<String, dynamic>? acceptedUnlock;
+      Map<String, dynamic>? acceptedUnlock, restoredReference;
+      var keepRestoredSession = false, resumedSaved = false;
+      var resumedSaveConflict = false;
+      PlatformException? resumeIssue;
+      String resumedMessage(PlatformException issue) {
+        if (resumedSaved)
+          return '上次修改已保存，但暂时无法刷新界面。${issue.message ?? '请稍后重试。'}';
+        if (issue.code == 'core_10')
+          return '已找回上次修改，但文件随后被其他应用更新，未覆盖原文件。修改仍保留。';
+        if (issue.code == 'core_15' || issue.code == 'save_unconfirmed') {
+          return '已找回上次修改，但暂时无法确认保存结果。内容仍保留，请稍后重试。';
+        }
+        return '已找回上次修改，但暂时无法保存。${issue.message ?? '请稍后重试。'} 内容仍保留。';
+      }
+
       try {
         if (preserveCopy) {
-          final selection = sourceSelection;
-          if (selection == null || copyTicket == null)
-            throw PlatformException(
-              code: 'core_4',
-              message: '恢复选择已失效，请重新打开密码库',
-            );
+          if (selection == null || copyTicket == null) {
+            throw PlatformException(code: 'core_4', message: '操作已失效，请重新打开密码库');
+          }
           final prepared = await recovery_copy.prepareSelectedRecoveryCopy(
             channel: coreChannel,
             selection: selection,
             confirmationTicket: copyTicket,
             password: secret,
-            isCurrent: () =>
-                mounted && started == operation && sourceSelection == selection,
+            isCurrent: current,
           );
-          if (!mounted || started != operation) {
+          if (!current()) {
             await prepared.close();
             return;
           }
-          setState(() {
-            busy = false;
-          });
+          setState(() => busy = false);
           await runRecoveryCopy(prepared);
           return;
         }
         final result = await unlockSelectedVault(
           channel: coreChannel,
-          selection: sourceSelection,
+          selection: selection,
           password: secret,
           restore: restore,
-          isCurrent: () => mounted && started == operation,
+          isCurrent: current,
         );
-        if (!mounted || started != operation) return;
-        if (BridgeUnlockState.parse(result) == null) {
+        if (!current()) return;
+        final session = BridgeUnlockState.parse(result);
+        if (session == null)
           throw PlatformException(code: 'invalid', message: '解锁结果无效，请重试');
-        }
         acceptedUnlock = result;
-        await state_bridge.readSessionWriteState(
-          BridgeUnlockState.parse(result)!,
-          isCurrent: () => mounted && started == operation,
-        );
-        if (!mounted || started != operation) return;
+        if (!resumeSubmittedSave) {
+          await state_bridge.readSessionWriteState(session, isCurrent: current);
+          if (!current()) return;
+        }
         setState(() {
-          sessionController.publish(
-            BridgeUnlockState.parse(result)!,
-            operation: started,
-          );
+          sessionController.publish(session, operation: started);
           vaultName = (result['vaultName'] as String?)?.trim();
+          if (resumeSubmittedSave) {
+            dirty = true;
+            authorized = false;
+          }
         });
+        if (resumeSubmittedSave) {
+          keepRestoredSession = true;
+          restoredReference = token;
+          bool sameRestoredSession() =>
+              current() && identical(token, restoredReference);
+          try {
+            final state = await state_bridge.readSessionWriteState(
+              session,
+              isCurrent: sameRestoredSession,
+            );
+            if (!sameRestoredSession()) return;
+            await saveBoundSession(
+              restoredReference!,
+              expectedRevision: state.revision.toInt(),
+            );
+            if (!sameRestoredSession()) return;
+            resumedSaved = true;
+            setState(() {
+              dirty = false;
+              recovery = 0;
+            });
+          } on PlatformException catch (issue) {
+            if (!sameRestoredSession()) return;
+            resumeIssue = issue;
+            resumedSaveConflict = issue.code == 'core_10';
+          }
+        }
+        if (!current()) return;
         await loadEntryMetadata();
-        await refreshEditingState();
+        try {
+          await refreshEditingState();
+        } on PlatformException catch (issue) {
+          if (!keepRestoredSession) rethrow;
+          resumeIssue ??= issue;
+        }
+        if (!current()) return;
         await loadGroups();
         await restoreNavigationLocation(started);
         await page(0, started: started);
-      } on PlatformException catch (e) {
-        if (acceptedUnlock != null)
-          await revokeVaultUnlockResult(coreChannel, acceptedUnlock);
-        if (mounted && started == operation) {
-          setState(() {
-            sessionController.clearSession();
-            failure(e);
-          });
+        if (current() && resumeIssue != null) {
+          setState(() => error = resumedMessage(resumeIssue!));
+        }
+      } on PlatformException catch (issue) {
+        if (keepRestoredSession) {
+          // A submitted save has already been recovered. Keep its sole live
+          // model on IO/view failure; lock/source changes revoke it separately.
+          if (current() && identical(token, restoredReference)) {
+            setState(() => error = resumedMessage(issue));
+          }
+        } else if (resumeSubmittedSave &&
+            acceptedUnlock == null &&
+            issue.code == 'core_10' &&
+            !recheckedConflict &&
+            current()) {
+          // Re-read the actual file after the restore gate refused the hint.
+          // Only a proved AlreadySaved result may clean up and unlock normally;
+          // a different original must enter the real external-conflict choice.
+          await refreshLockedRecovery(requireResult: true);
+          if (!current()) return;
+          if (recovery == 2 || recovery == 3) {
+            setState(() => busy = false);
+            await unlockWithRecovery(
+              suppliedSecret: secret,
+              recheckedConflict: true,
+            );
+            return;
+          }
+          setState(() => failure(issue));
+        } else {
+          if (acceptedUnlock != null)
+            await revokeVaultUnlockResult(coreChannel, acceptedUnlock);
+          if (current()) {
+            setState(() {
+              sessionController.clearSession();
+              failure(issue);
+            });
+          }
         }
       } finally {
-        if (mounted && started == operation)
-          setState(() {
-            busy = false;
-          });
+        if (current()) setState(() => busy = false);
       }
+      if (current() &&
+          keepRestoredSession &&
+          identical(token, restoredReference) &&
+          resumedSaveConflict) {
+        await resolveSaveConflict(started);
+      }
+      // This tuple is populated only by an unstaged settings-copy conflict. It
+      // represents form input that was never submitted to Rust, not the accepted
+      // candidate just saved above. Reopen it for editing, never apply it here.
       final retained = pendingVaultSettingsDraft;
       if (mounted &&
           started == operation &&
@@ -2528,6 +2598,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       }
     } finally {
       await discardConfirmation?.close();
+      if (mounted && initialOperation == operation)
+        setState(() => busy = false);
     }
   }
 
@@ -5298,7 +5370,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       var execute = true,
           reconcile = false,
           created = false,
-          readyToCreate = false;
+          readyToCreate = false,
+          presentationClosed = false;
       var message = '';
       while (isCurrent()) {
         if (execute) {
@@ -5316,10 +5389,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               if (readyToCreate) message = '尚未生成副本。可以在刚才选择的位置重试保存。';
             }
             if (created) {
-              await request.finish(
-                onClosing: () {
-                  if (isCurrent()) setState(clearView);
-                },
+              await finishOutputWithRetry(
+                finish: () => request.finish(
+                  onClosing: () {
+                    if (!presentationClosed && isCurrent()) {
+                      presentationClosed = true;
+                      setState(clearView);
+                    }
+                  },
+                ),
+                isCurrent: isCurrent,
               );
               if (!isCurrent()) return;
               await openCopy();

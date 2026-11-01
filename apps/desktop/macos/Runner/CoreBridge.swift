@@ -80,6 +80,7 @@ class CoreBridge {
     private var editingAuthorizationSelection: EditingAuthorizationSelection?
     private var recoveryCleanupCapability: RecoveryCleanupCapability?
     private var restoreUnlockScope: NativeRestoreScopeRegistration?
+    private var restoreUnlockTicket: (ticket: String, selection: String, source: UInt64)?
     private final class UnlockEditingSelection: @unchecked Sendable {
         let ticket: String
         let selection: String
@@ -181,6 +182,19 @@ class CoreBridge {
         }
     }
     private struct UnlockPayload { let token: KlSessionToken; let editable: Bool; let local: NativeLocalWriteBinding?; let vaultName: String? }
+    // A restored token is claimed on the worker before MainActor publication.
+    // If the work result is revoked or discarded, release that exact token;
+    // another source/session can never be closed by a late payload destructor.
+    private final class RestoredUnlockPublication: @unchecked Sendable {
+        let host: UInt64
+        let payload: UnlockPayload
+        private var transferred = false
+        init(host: UInt64, payload: UnlockPayload) { self.host = host; self.payload = payload }
+        func transfer() { transferred = true }
+        deinit {
+            if !transferred { _ = kl_session_close_token(host, payload.token) }
+        }
+    }
     private struct SavedLocationPresentation { let bookmark: Data?; let vaultName: String?; let vaultNameVerified: Bool }
     private var generation: UInt64 = 0
     private var displayVaultName: String?
@@ -354,7 +368,7 @@ class CoreBridge {
         backupReadScope?.close(); backupReadScope = nil
         generation += 1
         unlockPublication = nil
-        restoreUnlockScope?.close(); restoreUnlockScope = nil
+        restoreUnlockScope?.close(); restoreUnlockScope = nil; restoreUnlockTicket = nil
         clipboardContext = UUID().uuidString
         revokeInputs()
         channel?.invokeMethod("clipboardContextChanged", arguments: nil)
@@ -394,7 +408,7 @@ class CoreBridge {
         if invalidatePending {
             generation += 1
             unlockPublication = nil
-            restoreUnlockScope?.close(); restoreUnlockScope = nil
+            restoreUnlockScope?.close(); restoreUnlockScope = nil; restoreUnlockTicket = nil
         }
         clipboardContext = UUID().uuidString
         revokeInputs()
@@ -1170,7 +1184,7 @@ class CoreBridge {
     }
 
     private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
-        guard host != 0, kl_abi_version() == 25 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
+        guard host != 0, kl_abi_version() == 26 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
         let args = call.arguments as? [String: Any] ?? [:]
         switch call.method {
         case "systemAccent":
@@ -1646,7 +1660,7 @@ class CoreBridge {
             // presentation; never lock again or touch a subsequently unlocked session.
             generation += 1
             unlockPublication = nil
-            restoreUnlockScope?.close(); restoreUnlockScope = nil
+            restoreUnlockScope?.close(); restoreUnlockScope = nil; restoreUnlockTicket = nil
             unlockEditingSelection?.close(); unlockEditingSelection = nil
             clipboardContext = UUID().uuidString
             revokeInputs()
@@ -1670,7 +1684,7 @@ class CoreBridge {
                 result(FlutterError(code: "stale", message: "请重新打开密码库并确认恢复权限", details: nil)); return
             }
             do {
-                restoreUnlockScope?.close(); restoreUnlockScope = nil
+                restoreUnlockScope?.close(); restoreUnlockScope = nil; restoreUnlockTicket = nil
                 unlockEditingSelection?.close(); unlockEditingSelection = nil
                 unlockPublication = nil
                 let scope = try NativeRestoreScopeRegistration(host: host, source: source.source, sourceID: id,
@@ -1678,10 +1692,26 @@ class CoreBridge {
                     recoveryAccess: recovery.recoveryAccess, recovery: recovery.recovery)
                 let ticket = UUID().uuidString
                 restoreUnlockScope = scope
+                restoreUnlockTicket = (ticket, selectionID, source.source)
                 unlockPublication = (ticket, selectionID, source.source)
                 result(["host": host, "source": source.source, "selection": selectionID,
                     "requestEditable": true, "ticket": ticket, "registration": scope.registration])
             } catch { result(failure(error)) }
+        case "endRestoreUnlockScope":
+            guard Set(args.keys) == Set(["selection", "ticket", "registration"]),
+                  let scope = restoreUnlockScope, let choice = restoreUnlockTicket,
+                  args["selection"] as? String == choice.selection,
+                  args["ticket"] as? String == choice.ticket,
+                  args["registration"] as? UInt64 == scope.registration,
+                  scope.source == choice.source,
+                  unlockPublication == nil || (unlockPublication?.ticket == choice.ticket &&
+                    unlockPublication?.selection == choice.selection && unlockPublication?.source == choice.source) else {
+                result(false); return
+            }
+            restoreUnlockScope = nil; restoreUnlockTicket = nil
+            scope.close()
+            if unlockPublication?.ticket == choice.ticket { unlockPublication = nil }
+            result(true)
         case "prepareUnlock":
             guard Set(args.keys) == Set(["selection", "attempt"]),
                   args["selection"] as? String == selectionID, let selectionID, let source = binding,
@@ -1689,7 +1719,7 @@ class CoreBridge {
                   activeSession == nil, local == nil else {
                 result(FlutterError(code: "stale", message: "密码库已切换，请重新打开", details: nil)); return
             }
-            restoreUnlockScope?.close(); restoreUnlockScope = nil
+            restoreUnlockScope?.close(); restoreUnlockScope = nil; restoreUnlockTicket = nil
             unlockEditingSelection?.close(); unlockEditingSelection = nil
             unlockPublication = nil
             do {
@@ -1799,8 +1829,8 @@ class CoreBridge {
                 }
                 return
             }
-            // Restoring a durable recovery record already returns its Rust writer.
-            // Keep that separate authentication/adoption path unchanged.
+            // Recovery authentication returns a provisional Rust-owned receipt.
+            // Native takes ownership only after its observers and exact claim.
             unlockPublication = nil
             guard let restoreScope = restoreUnlockScope,
                   args["registration"] as? UInt64 == restoreScope.registration,
@@ -1810,16 +1840,27 @@ class CoreBridge {
                 result(FlutterError(code: "stale", message: "恢复操作已失效，请重试", details: nil)); return
             }
             work(result, publish: { payload in
-                guard let value = payload as? UnlockPayload else { throw FileAccessFailure.unavailable }
-                try self.publishUnlocked(value)
+                guard let owned = payload as? RestoredUnlockPublication,
+                      self.restoreUnlockScope === restoreScope,
+                      self.selectionID == publication.selection,
+                      self.binding?.source == publication.source,
+                      self.activeSession == nil, self.local == nil else { throw FileAccessFailure.revoked }
+                try self.publishUnlocked(owned.payload)
+                // Scope close no longer owns this claimed receipt. Transfer the
+                // token only after synchronous Native presentation succeeds.
+                owned.transfer()
                 restoreScope.close()
-                if self.restoreUnlockScope === restoreScope { self.restoreUnlockScope = nil }
+                if self.restoreUnlockScope === restoreScope {
+                    self.restoreUnlockScope = nil; self.restoreUnlockTicket = nil
+                }
                 return true
             }) {
                 guard self.attachmentSessionIsCurrent(token.handle, token.epoch) else { throw FileAccessFailure.revoked }
                 let local = try restoreScope.adopt(token: token, writer: writer, authority: authority)
+                let owned = RestoredUnlockPublication(host: self.host,
+                    payload: UnlockPayload(token: token, editable: editable, local: local, vaultName: vaultName))
                 guard self.attachmentSessionIsCurrent(token.handle, token.epoch) else { throw FileAccessFailure.revoked }
-                return UnlockPayload(token: token, editable: editable, local: local, vaultName: vaultName)
+                return owned
             }
         default: result(FlutterMethodNotImplemented)
         }

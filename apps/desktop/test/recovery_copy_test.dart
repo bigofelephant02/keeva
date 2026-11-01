@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/bridge/recovery_copy.dart';
+import 'package:keeplune/bridge/reconcile_output.dart';
 import 'package:keeplune/src/rust/api.dart' as frb;
 import 'package:keeplune/src/rust/frb_generated.dart';
 
@@ -151,7 +152,7 @@ void main() {
   bool? hidden;
   late Map<String, dynamic> outputScope, checkScope, completionScope;
   Map<String, dynamic>? opened;
-  Future<void> Function()? duringOutput, duringOpen;
+  Future<void> Function()? duringOutput, duringOpen, duringCompletion;
   Future<void> Function()? duringScope, duringAdopt;
   setUp(() {
     api = RecoveryCopyApi();
@@ -174,6 +175,7 @@ void main() {
     cancelCheck = false;
     hidden = true;
     duringOutput = null;
+    duringCompletion = null;
     duringOpen = null;
     outputScope = {};
     checkScope = {};
@@ -270,6 +272,7 @@ void main() {
                       ...checkScope,
                     };
             case 'prepareRecoveryCopyCompletion':
+              await duringCompletion?.call();
               expect(args, {'ticket': 'copy-output', 'request': 81});
               if (completionError != null) throw completionError!;
               return {
@@ -770,6 +773,200 @@ void main() {
         expect(routes(), isNot(contains('openRecoveryCopy')));
         await request.close();
         expect(api.events.last, 'cancel');
+      },
+    );
+  }
+  Future<void> finishAutomatically(RecoveryCopyRequest request) =>
+      finishOutputWithRetry(
+        finish: () => request.finish(onClosing: () {}),
+        isCurrent: () => current,
+      );
+
+  for (final source in [0, 1]) {
+    test(
+      'source $source lost finish ACK completes on the same request without another create or chooser',
+      () async {
+        api.source = source;
+        scope['source'] = source;
+        final request = await prepare();
+        await request.selectDestination();
+        await request.run(reconcile: false);
+        api.duringFinish = () async {
+          api.finishError =
+              api.events.where((event) => event == 'finish').length == 1
+              ? StateError('synthetic lost finish ACK')
+              : null;
+        };
+        await finishAutomatically(request);
+        expect(api.events, [
+          'prepare',
+          'confirm',
+          'create',
+          'finish',
+          'finish',
+        ]);
+        expect(
+          routes()
+              .where((route) => route == 'prepareRecoveryCopyOutputScope')
+              .length,
+          1,
+        );
+        expect(
+          routes()
+              .where((route) => route == 'prepareRecoveryCopyCompletion')
+              .length,
+          2,
+        );
+        expect(routes(), isNot(contains('prepareRecoveryCopyCheckScope')));
+        expect((await request.openSavedCopy())['selection'], 'saved-copy');
+        await request.close();
+      },
+    );
+  }
+  test('transient completion-scope failure is retried without another output destination', () async {
+    final request = await prepare();
+    await request.selectDestination();
+    await request.run(reconcile: false);
+    duringCompletion = () async {
+      completionError =
+          routes()
+                  .where((route) => route == 'prepareRecoveryCopyCompletion')
+                  .length ==
+              1
+          ? PlatformException(code: 'file_access')
+          : null;
+    };
+    await finishAutomatically(request);
+    expect(api.events.where((event) => event == 'finish').length, 1);
+    expect(
+      routes()
+          .where((route) => route == 'prepareRecoveryCopyCompletion')
+          .length,
+      2,
+    );
+    expect(
+      routes()
+          .where((route) => route == 'prepareRecoveryCopyOutputScope')
+          .length,
+      1,
+    );
+    expect(routes(), isNot(contains('prepareRecoveryCopyCheckScope')));
+    await request.close();
+  });
+  test('persistent finish failure retains explicit saved-copy opening after two attempts', () async {
+    final request = await prepare();
+    await request.selectDestination();
+    await request.run(reconcile: false);
+    api.finishError = StateError('synthetic persistent finish failure');
+    await expectLater(
+      finishAutomatically(request),
+      throwsA(isA<PlatformException>()),
+    );
+    expect(api.events.where((event) => event == 'finish').length, 2);
+    expect(api.events.where((event) => event == 'create').length, 1);
+    expect(request.copyAvailable, true);
+    expect((await request.openSavedCopy())['selection'], 'saved-copy');
+    await request.close();
+  });
+  test('persistent preflight failure never invents a completed private scope or opens a copy', () async {
+    final request = await prepare();
+    await request.selectDestination();
+    await request.run(reconcile: false);
+    completionError = PlatformException(code: 'file_access');
+    await expectLater(
+      finishAutomatically(request),
+      throwsA(isA<PlatformException>()),
+    );
+    expect(
+      routes()
+          .where((route) => route == 'prepareRecoveryCopyCompletion')
+          .length,
+      2,
+    );
+    expect(api.events.where((event) => event == 'finish'), isEmpty);
+    expect(request.copyAvailable, false);
+    expect(routes(), isNot(contains('openRecoveryCopy')));
+    await request.close();
+  });
+  for (final error in [
+    frb.BridgeRecoveryCopyError.invalidHandle,
+    frb.BridgeRecoveryCopyError.locked,
+    frb.BridgeRecoveryCopyError.staleEpoch,
+  ]) {
+    test(
+      'typed revoked finish $error is normalized and never retried',
+      () async {
+        final request = await prepare();
+        await request.selectDestination();
+        await request.run(reconcile: false);
+        api.finishError = error;
+        await expectLater(
+          finishAutomatically(request),
+          throwsA(
+            isA<PlatformException>().having((e) => e.code, 'code', 'core_4'),
+          ),
+        );
+        expect(api.events.where((event) => event == 'finish').length, 1);
+        expect(
+          routes()
+              .where((route) => route == 'prepareRecoveryCopyCompletion')
+              .length,
+          1,
+        );
+        expect(routes(), isNot(contains('openRecoveryCopy')));
+        await request.close();
+      },
+    );
+  }
+  for (final code in ['stale', 'closed', 'locked']) {
+    test(
+      'Native revoked finish $code never requests another private scope',
+      () async {
+        final request = await prepare();
+        await request.selectDestination();
+        await request.run(reconcile: false);
+        completionError = PlatformException(code: code);
+        await expectLater(
+          finishAutomatically(request),
+          throwsA(
+            isA<PlatformException>().having((e) => e.code, 'code', 'core_4'),
+          ),
+        );
+        expect(
+          routes()
+              .where((route) => route == 'prepareRecoveryCopyCompletion')
+              .length,
+          1,
+        );
+        expect(api.events.where((event) => event == 'finish'), isEmpty);
+        await request.close();
+      },
+    );
+  }
+  for (final lockOn in [1, 2]) {
+    test(
+      'lock on finish attempt $lockOn stops retry and prevents opening',
+      () async {
+        final request = await prepare();
+        await request.selectDestination();
+        await request.run(reconcile: false);
+        api.duringFinish = () async {
+          final calls = api.events.where((event) => event == 'finish').length;
+          if (calls == lockOn) current = false;
+          api.finishError = calls == 1
+              ? StateError('synthetic lost finish ACK')
+              : null;
+        };
+        await expectLater(
+          finishAutomatically(request),
+          throwsA(
+            isA<PlatformException>().having((e) => e.code, 'code', 'core_4'),
+          ),
+        );
+        expect(api.events.where((event) => event == 'finish').length, lockOn);
+        expect(routes(), isNot(contains('openRecoveryCopy')));
+        expect(api.events.where((event) => event == 'create').length, 1);
+        await request.close();
       },
     );
   }

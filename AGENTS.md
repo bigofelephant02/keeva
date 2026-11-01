@@ -11,6 +11,7 @@
 - 常规验证：`python3 scripts/verify_foundation.py`。中国网络可使用 `KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml'`；代理由进程环境传入，不提交本机地址/凭据。
 - Flutter 使用仓库固定版本和 `fvm flutter`。真实扩展、真机运行、独立 KDBX 客户端验证、性能与安全审计分别记录，不能由构建或单元测试代替。
 - Flutter 界面设计、实现或验收时使用项目 skill：`.agents/skills/flutter-cross-platform-uiux/SKILL.md`；按任务只读取相关 reference，并以本文件和实际产品决策为准。
+- 全产品遵守 `docs/specification/interaction-simplification.md`：参考 1Password 的简洁任务流程，应用能安全完成的校验、保存、核对、异常接续和收尾不交给用户管理。正常成功直接完成，失败保留输入/可用内容；仅真实冲突、目标位置、内容损失或系统权限等必要决策才要求选择。不得为内部验收保留工程按钮或恢复四选一，未点击保存的表单不得自动提交。
 
 - 产品界面不得提供测试/示例密码库、测试密码、调试入口、内部诊断面板或工程验收信息（如 Foundation、Rust Core、ABI、epoch、写入资格码）。只展示用户任务、必要的只读状态和可操作的错误说明。自动化测试与合成 fixture 仅存在于内部开发验证，不打包进用户应用，也不通过隐藏开关暴露。
 

@@ -648,6 +648,7 @@ class SyntheticRustApi implements RustLibApi {
     } on PlatformException catch (e) {
       if (e.code == 'core_5')
         throw frb.BridgeRecoveryUnlockError.authenticationFailed;
+      if (e.code == 'core_10') throw frb.BridgeRecoveryUnlockError.conflict;
       if (e.code == 'core_13')
         throw frb.BridgeRecoveryUnlockError.storageUnavailable;
       if (e.code == 'core_15')

@@ -68,9 +68,16 @@ final class NativeRestoreScopeRegistration: @unchecked Sendable {
     func adopt(token: KlSessionToken, writer: UInt64, authority: UInt64) throws -> NativeLocalWriteBinding {
         mutex.lock(); let available = !closed; mutex.unlock()
         guard available else { throw FileAccessFailure.revoked }
-        return try NativeLocalWriteBinding.adoptRestored(host: host, token: token, context: writer, authority: authority,
+        // Install observers without taking context ownership. Rust still owns
+        // the exact restored receipt until the one-use claim succeeds.
+        let candidate = try NativeLocalWriteBinding.adoptEditing(host: host, token: token,
+            context: writer, authority: authority, previous: nil,
             vaultAccess: provider.vaultAccess, vault: provider.vault,
             recoveryAccess: provider.recoveryAccess, recovery: provider.recovery)
+        let code = kl_restore_scope_unlock_claim(host, source, registration, token, writer, authority)
+        guard code == KL_OK else { throw NativeCoreFailure(status: code) }
+        candidate.claimEditingOwnership()
+        return candidate
     }
     func checkEditing(token: KlSessionToken, writer: UInt64, authority: UInt64) throws {
         mutex.lock(); let available = !closed; mutex.unlock()

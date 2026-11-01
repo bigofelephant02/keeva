@@ -1,0 +1,9 @@
+{
+  "synthetic_only": true,
+  "selected_original": "working-source.kdbx",
+  "original_ciphertext_unchanged": true,
+  "sha256": "bf4fdf728f382ce9a5690231034f609221c45b29d67522205e30fcf7c5a6f06c",
+  "content_visible_after_automatic_restore": true,
+  "recovery_modal_shown": false,
+  "grant_panel_shown": false
+}

@@ -30,3 +30,37 @@ Future<T> runOutputWithReconciliation<T>({
     return result;
   }
 }
+
+/// Finish only an already verified output. One retry uses the caller's same
+/// request and capabilities; it never authenticates, creates, or selects a path.
+Future<void> finishOutputWithRetry({
+  required Future<void> Function() finish,
+  required bool Function() isCurrent,
+}) async {
+  void checkCurrent() {
+    if (!isCurrent()) throw PlatformException(code: 'core_4');
+  }
+
+  checkCurrent();
+  try {
+    await finish();
+    checkCurrent();
+  } on PlatformException catch (error) {
+    checkCurrent();
+    if ({
+      'core_2',
+      'core_3',
+      'core_4',
+      'stale',
+      'closed',
+      'locked',
+      'saved_not_opened',
+      'cancelled',
+      'canceled',
+    }.contains(error.code)) {
+      rethrow;
+    }
+    await finish();
+    checkCurrent();
+  }
+}

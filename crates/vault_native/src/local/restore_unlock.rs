@@ -22,7 +22,14 @@ impl Drop for OwnedPort {
         unsafe { self.0.release.expect("validated provider")(self.0.context) }
     }
 }
+struct PendingRestore {
+    context: Arc<Context>,
+    writer: u64,
+    authority: u64,
+    witness: vault_application::editing_authorization::EditingAuthorizationWitness,
+}
 struct Registration {
+    pending_restore: Mutex<Option<PendingRestore>>,
     pending_authorization: Mutex<Option<editing_authorization::PendingAuthorization>>,
     confirmed_authorization: Mutex<Option<editing_authorization::PendingAuthorization>>,
     owner: u64,
@@ -51,8 +58,88 @@ pub(super) fn clear(owner: Option<u64>) {
     };
     for r in removed {
         r.active.store(false, Ordering::SeqCst);
-        editing_authorization::withdraw(&r);
+        withdraw(&r);
     }
+}
+fn cleanup_owned(p: PendingRestore) {
+    // Token and writer handles are globally unique; a later epoch cannot be
+    // closed by this exact receipt. Retained Context supports lost-reply cleanup
+    // even after a transport context was independently removed.
+    let _ = p.context.host.close_token(p.context.token);
+    let removed = {
+        let mut contexts = CONTEXTS.lock().unwrap_or_else(|p| p.into_inner());
+        if contexts
+            .get(&p.writer)
+            .is_some_and(|c| Arc::ptr_eq(c, &p.context))
+        {
+            contexts.remove(&p.writer)
+        } else {
+            None
+        }
+    };
+    platform_save_port::remove_writer(p.writer);
+    let _ = p
+        .context
+        .host
+        .save_revoke_authority(p.context.binding, p.authority);
+    let _ = p.context.host.save_abandon(p.context.binding);
+    drop(removed);
+}
+fn withdraw(r: &Registration) {
+    let pending = r
+        .pending_restore
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .take();
+    if let Some(pending) = pending {
+        cleanup_owned(pending);
+    }
+    editing_authorization::withdraw(r);
+}
+fn own_restored(r: &Registration, value: &BridgeRecoveryUnlock) -> Result<(), Status> {
+    let c = context(r.owner, value.writer)?;
+    if c.token
+        != (SessionToken {
+            handle: value.session_handle,
+            epoch: value.epoch,
+        })
+        || !Arc::ptr_eq(&c.host, &r.host)
+    {
+        return Err(Status::StaleEpoch);
+    }
+    let state = r.host.save_status(c.binding).map_err(Status::from)?;
+    let witness = r
+        .host
+        .prepare_editing_authorization(
+            c.token,
+            r.source,
+            r.source_epoch,
+            r.generation,
+            state.revision,
+            Some((c.binding, value.authority)),
+        )
+        .map_err(Status::from)?;
+    let mut pending = r.pending_restore.lock().map_err(|_| Status::Internal)?;
+    if pending.is_some() {
+        return Err(Status::Conflict);
+    }
+    r.host
+        .publish_live_editing_authorization(witness, || {
+            if !r.active.load(Ordering::SeqCst)
+                || !Arc::ptr_eq(&hosts().get(r.owner).map_err(Status::from)?, &r.host)
+                || !Arc::ptr_eq(&context(r.owner, value.writer)?, &c)
+            {
+                return Err(Status::StaleEpoch);
+            }
+            *pending = Some(PendingRestore {
+                context: c.clone(),
+                writer: value.writer,
+                authority: value.authority,
+                witness,
+            });
+            Ok(())
+        })
+        .map_err(Status::from)?
 }
 fn validate(r: &Registration) -> Result<(), Status> {
     if !r.active.load(Ordering::SeqCst) {
@@ -136,6 +223,7 @@ pub unsafe extern "C" fn kl_restore_scope_register(
         let generation = state.generation;
         unsafe { port.retain.expect("validated provider")(port.context) };
         let r = Arc::new(Registration {
+            pending_restore: Mutex::new(None),
             pending_authorization: Mutex::new(None),
             confirmed_authorization: Mutex::new(None),
             owner,
@@ -178,7 +266,7 @@ pub extern "C" fn kl_restore_scope_unregister(owner: u64, id: u64) -> u32 {
             ports.remove(&id).ok_or(Status::InvalidHandle)?
         };
         r.active.store(false, Ordering::SeqCst);
-        editing_authorization::withdraw(&r);
+        withdraw(&r);
         Ok(())
     })
 }
@@ -283,6 +371,14 @@ pub(crate) fn restore(
             return Err(Status::InvalidHandle);
         }
         let _operation = reg.operation.try_lock().map_err(|_| Status::Conflict)?;
+        if reg
+            .pending_restore
+            .lock()
+            .map_err(|_| Status::Internal)?
+            .is_some()
+        {
+            return Err(Status::Conflict);
+        }
         let call = Invocation {
             reg: &reg,
             password,
@@ -331,10 +427,59 @@ pub(crate) fn restore(
             cleanup(&reg, &value);
             return Err(error);
         }
+        if let Err(error) = own_restored(&reg, &value) {
+            cleanup(&reg, &value);
+            return Err(error);
+        }
         value.registration = registration;
         Ok(value)
     };
     run().map_err(bridge)
+}
+/// Transfer only the exact restore receipt after native observer installation.
+/// The operation lock is never waited on: close may cancel a KDF immediately.
+#[unsafe(no_mangle)]
+pub extern "C" fn kl_restore_scope_unlock_claim(
+    owner: u64,
+    source: u64,
+    registration: u64,
+    token: KlSessionToken,
+    writer: u64,
+    authority: u64,
+) -> u32 {
+    guard(|| {
+        let reg = get(owner, registration)?;
+        if reg.source != source {
+            return Err(Status::InvalidHandle);
+        }
+        let _operation = reg.operation.try_lock().map_err(|_| Status::Conflict)?;
+        let mut pending = reg.pending_restore.lock().map_err(|_| Status::Internal)?;
+        let p = pending.as_ref().ok_or(Status::NotFound)?;
+        if p.writer != writer
+            || p.authority != authority
+            || p.context.token
+                != (SessionToken {
+                    handle: token.handle,
+                    epoch: token.epoch,
+                })
+        {
+            return Err(Status::StaleEpoch);
+        }
+        let witness = p.witness;
+        let c = p.context.clone();
+        reg.host
+            .publish_live_editing_authorization(witness, || {
+                if !reg.active.load(Ordering::SeqCst)
+                    || !Arc::ptr_eq(&hosts().get(owner).map_err(Status::from)?, &reg.host)
+                    || !Arc::ptr_eq(&context(owner, writer)?, &c)
+                {
+                    return Err(Status::StaleEpoch);
+                }
+                pending.take();
+                Ok(())
+            })
+            .map_err(Status::from)?
+    })
 }
 pub(super) fn abandon(owner: u64, session: u64, epoch: u64, writer: u64) -> Result<(), Status> {
     let c = context(owner, writer)?;
@@ -397,7 +542,7 @@ pub(crate) use editing_authorization::{
 };
 impl Drop for Registration {
     fn drop(&mut self) {
-        editing_authorization::withdraw(self);
+        withdraw(self);
     }
 }
 

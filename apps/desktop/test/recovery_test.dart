@@ -42,10 +42,7 @@ class RecoveryCore extends SyntheticCore {
       expect((call.arguments as Map)['id'], base64Encode(List.filled(32, 7)));
       if (selection != null) return selection!.future;
       expectedSource = 'detached-source';
-      return {
-        'name': 'retained.kdbx',
-        'selection': expectedSource,
-      };
+      return {'name': 'retained.kdbx', 'selection': expectedSource};
     }
     return super.handle(call);
   }
@@ -90,8 +87,8 @@ Future<void> authenticateRecovery(WidgetTester tester) async {
   await tester.pumpAndSettle();
   expect(find.text('放弃修改'), findsNothing);
   expect(find.text('恢复修改'), findsNothing);
-  await tester.tap(find.text('保留修改另存'));
-  await tester.pumpAndSettle();
+  expect(find.text('发现未保存的修改'), findsNothing);
+  expect(find.text('密码库文件已改变'), findsNothing);
 }
 
 void main() {

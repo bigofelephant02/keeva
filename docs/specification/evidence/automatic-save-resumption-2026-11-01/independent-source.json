@@ -1,0 +1,45 @@
+{
+  "synthetic_only": true,
+  "source_path": "working-source.kdbx",
+  "original_available": true,
+  "expected_name_change_only": true,
+  "counts": {
+    "groups": 3,
+    "current_entries": 2,
+    "history_versions": 3,
+    "per_entry_history_counts": [
+      0,
+      3
+    ],
+    "current_fields": 14,
+    "historical_fields": 21,
+    "current_attachments": 3,
+    "historical_attachments": 5,
+    "protected_current_and_history_fields": 10,
+    "custom_icons": 1,
+    "deleted_objects": 1,
+    "metadata_element_counts": {
+      "CustomData/Item": 3,
+      "CustomIcons/Icon": 1,
+      "Binaries/Binary": 0,
+      "MemoryProtection": 1,
+      "HistoryMaxItems": 1,
+      "HistoryMaxSize": 1
+    }
+  },
+  "snapshots": [
+    {
+      "file": "renamed.kdbx",
+      "sha256": "142649bab4bdfcdc7b7f4db5948e6eb8f461286016959a1dcc66703b9aa5814f",
+      "complete_canonical": "passed",
+      "xc_history_attachment_parameters": "passed"
+    },
+    {
+      "file": "independent-renamed.kdbx",
+      "sha256": "ecc761b45a98aa7ef4e1cbab278ff9c427075a50daad3691d2340acc9b41a5cb",
+      "complete_canonical": "passed",
+      "xc_history_attachment_parameters": "passed"
+    }
+  ],
+  "product_output_unchanged_during_verification": true
+}

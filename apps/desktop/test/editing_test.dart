@@ -30,6 +30,9 @@ class SyntheticCore {
   String? recoveryCopyAttempt;
   Object? recoveryCheckScopeError;
   int recoveryCopyRuns = 0;
+  int recoveryFinishCalls = 0, recoveryCompletionPreparations = 0;
+  int recoveryFinishFailures = 0, recoveryCompletionFailures = 0;
+  Completer<void>? recoveryFinishCompletion;
   int authorizations = 0;
   bool failRecoveryAuthentication = false;
   Completer<Object?>? recoveryPreparationCompletion;
@@ -120,6 +123,14 @@ class SyntheticCore {
   Completer<Object?>? mutationCompletion;
   int mutations = 0;
   int creates = 0, unlocks = 0, creationChecks = 0;
+  int ordinaryUnlocks = 0, restoreUnlocks = 0, savedPublications = 0;
+  bool restoredSessionActive = false, existingRecoveryWriteGrant = true;
+  bool failRestoreAuthentication = false, conflictOnRestore = false;
+  bool failStateAfterResumeSave = false;
+  int restoreConflictDisposition = 3;
+  Completer<void>? restoreUnlockCompletion;
+  String? forcedSaveError;
+  List<Map<String, dynamic>>? restoredEntries;
   int creationTargetSelections = 0,
       creationActivations = 0,
       creationScopeCloses = 0;
@@ -542,6 +553,11 @@ class SyntheticCore {
           );
         return {'copied': true};
       case 'prepareRecoveryCopyCompletion':
+        recoveryCompletionPreparations++;
+        if (recoveryCompletionFailures > 0) {
+          recoveryCompletionFailures--;
+          throw PlatformException(code: 'file_access');
+        }
         expectSync(args, {
           'ticket': 'synthetic-recovery-copy-output',
           'request': 81,
@@ -563,6 +579,13 @@ class SyntheticCore {
         });
         return true;
       case 'syntheticFinishRecoveryCopy':
+        recoveryFinishCalls++;
+        if (recoveryFinishCompletion != null)
+          await recoveryFinishCompletion!.future;
+        if (recoveryFinishFailures > 0) {
+          recoveryFinishFailures--;
+          throw PlatformException(code: 'core_15');
+        }
         expectSync(args, {
           'host': 2,
           'source': recoveryCopyFrozenSource,
@@ -775,6 +798,7 @@ class SyntheticCore {
         authorized = true;
         return true;
       case 'endUnlockEditingScope':
+      case 'endRestoreUnlockScope':
         return true;
       case 'activateUnlocked':
         expectSync(args['selection'], expectedSource);
@@ -807,6 +831,23 @@ class SyntheticCore {
         return null;
       case 'unlock':
         unlocks++;
+        if (args['restore'] == true) {
+          restoreUnlocks++;
+          if (restoreUnlockCompletion != null)
+            await restoreUnlockCompletion!.future;
+          if (conflictOnRestore) {
+            recoveryDisposition = restoreConflictDisposition;
+            throw PlatformException(code: 'core_10');
+          }
+          if (failRestoreAuthentication)
+            throw PlatformException(code: 'core_5');
+          dirty = true;
+          authorized = true;
+          restoredSessionActive = true;
+          if (restoredEntries != null) pagedEntries = restoredEntries;
+        } else {
+          ordinaryUnlocks++;
+        }
         unlockArguments = args;
         expectSync(args['selection'] == expectedSource, isTrue);
         return {
@@ -816,6 +857,7 @@ class SyntheticCore {
           'editable': !readOnly && !metadataUnavailable,
           'selection': expectedSource,
           'vaultName': unlockVaultName,
+          if (args['restore'] == true) ...{'writer': 17, 'authority': 23},
         };
       case 'prepareRecoveryReadScope':
         expectSync(args['selection'], expectedSource);
@@ -933,6 +975,9 @@ class SyntheticCore {
           if (!missingCredentialRevision) 'revision': historyRevision,
         };
       case 'selectVaultWriteScope':
+        if (args['handle'] == null && existingRecoveryWriteGrant) {
+          return {'grantOnly': true, 'selection': expectedSource};
+        }
         final allowed = await handle(
           MethodCall('syntheticSelectWriteDirectory', call.arguments),
         );
@@ -1356,11 +1401,18 @@ class SyntheticCore {
         expectSync(args['handle'] == 1 && args['epoch'] == 1, isTrue);
         saves++;
         if (saveCompletion != null) await saveCompletion!.future;
+        if (forcedSaveError != null)
+          throw PlatformException(code: forcedSaveError!);
         if (conflictSave)
           throw PlatformException(code: 'core_10', message: '文件状态已改变');
         if (failSave)
           throw PlatformException(code: 'storage', message: '保存失败，请重试');
         dirty = false;
+        savedPublications++;
+        if (restoredSessionActive) {
+          recoveryDisposition = 2;
+          if (failStateAfterResumeSave) failEditingStateRead = true;
+        }
         return {
           'dirty': false,
           'authorized': true,
@@ -2257,6 +2309,7 @@ void main() {
     WidgetTester tester,
     SyntheticCore core, {
     bool expectPrompt = true,
+    bool settle = true,
   }) async {
     tester.view.physicalSize = const Size(1120, 760);
     tester.view.devicePixelRatio = 1;
@@ -2276,30 +2329,331 @@ void main() {
       'synthetic-latest',
     );
     await tester.tap(find.byKey(const Key('unlock')));
-    await tester.pumpAndSettle();
-    if (expectPrompt) expect(find.text('发现未保存的修改'), findsOneWidget);
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      await tester.pump();
+    }
+    if (expectPrompt) expect(find.text('密码库文件已改变'), findsOneWidget);
   }
 
   testWidgets(
-    'unavailable discard inspection does not block restoring retained changes',
+    'unchanged submitted changes restore and save once without any recovery decision or discard witness',
     (tester) async {
       final core = SyntheticCore()
         ..recoveryDisposition = 1
         ..denyDiscardInspection = true;
-      await lockedRecovery(tester, core);
+      await lockedRecovery(tester, core, expectPrompt: false);
+      expect(core.restoreUnlocks, 1);
+      expect(core.ordinaryUnlocks, 0);
+      expect(core.saves, 1);
+      expect(core.savedPublications, 1);
       expect(
-        tester
-            .widget<TextButton>(find.widgetWithText(TextButton, '放弃修改'))
-            .onPressed,
-        isNull,
+        core.discardPreparations +
+            core.discards +
+            core.recoveryPreparations +
+            core.authorizations,
+        0,
       );
-      await tester.tap(find.text('恢复修改'));
-      await tester.pumpAndSettle();
-      expect(core.unlocks, 1);
-      expect(core.discards, 0);
-      expect(core.discardScopeCloses, 1);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('发现未保存的修改'), findsNothing);
+      expect(find.text('恢复修改'), findsNothing);
+      expect(find.byKey(const Key('entry-0')), findsOneWidget);
+      expect(core.abandonedUnlocks + core.revokedUnlocks, 0);
     },
   );
+  testWidgets(
+    'failed resumed save keeps the recovered session and visible contents without a recovery dialog',
+    (tester) async {
+      final core = SyntheticCore()
+        ..recoveryDisposition = 1
+        ..failSave = true
+        ..restoredEntries = [
+          {
+            'id': 'recovered-only',
+            'title': 'Recovered submitted contents',
+            'username': 'Synthetic user',
+          },
+        ];
+      await lockedRecovery(tester, core, expectPrompt: false);
+      expect(core.restoreUnlocks, 1);
+      expect(core.ordinaryUnlocks, 0);
+      expect(core.saves, 1);
+      expect(core.savedPublications, 0);
+      expect(core.dirty, true);
+      expect(
+        core.abandonedUnlocks + core.revokedUnlocks + core.discardPreparations,
+        0,
+      );
+      expect(find.byKey(const Key('entry-0')), findsOneWidget);
+      expect(find.text('Recovered submitted contents'), findsOneWidget);
+      expect(find.text('Synthetic title'), findsNothing);
+      expect(find.textContaining('已找回上次修改，但暂时无法保存'), findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
+    },
+  );
+  testWidgets(
+    'an uncertain resumed save retains content and never blindly submits it again',
+    (tester) async {
+      final core = SyntheticCore()
+        ..recoveryDisposition = 1
+        ..forcedSaveError = 'core_15';
+      await lockedRecovery(tester, core, expectPrompt: false);
+      expect(core.restoreUnlocks, 1);
+      expect(core.saves, 1);
+      expect(core.savedPublications, 0);
+      expect(core.abandonedUnlocks + core.revokedUnlocks, 0);
+      expect(find.byKey(const Key('entry-0')), findsOneWidget);
+      expect(find.textContaining('暂时无法确认保存结果'), findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
+    },
+  );
+  testWidgets(
+    'canceling a genuinely missing OS grant does not discard submitted changes or force a content choice',
+    (tester) async {
+      final core = SyntheticCore()
+        ..recoveryDisposition = 1
+        ..existingRecoveryWriteGrant = false
+        ..cancelAuthorization = true;
+      await lockedRecovery(tester, core, expectPrompt: false);
+      expect(core.restoreUnlocks + core.saves + core.discardPreparations, 0);
+      expect(find.byKey(const Key('password')), findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(
+        tester
+                .widget<TextField>(find.byKey(const Key('password')))
+                .controller!
+                .text ==
+            'synthetic-latest',
+        true,
+      );
+    },
+  );
+  testWidgets(
+    'resumed save succeeds before a view-read failure and is never submitted again',
+    (tester) async {
+      final core = SyntheticCore()
+        ..recoveryDisposition = 1
+        ..failStateAfterResumeSave = true;
+      await lockedRecovery(tester, core, expectPrompt: false);
+      expect(core.restoreUnlocks, 1);
+      expect(core.saves, 1);
+      expect(core.savedPublications, 1);
+      expect(core.abandonedUnlocks + core.revokedUnlocks, 0);
+      expect(find.byKey(const Key('entry-0')), findsOneWidget);
+      expect(find.textContaining('上次修改已保存，但暂时无法刷新界面'), findsOneWidget);
+    },
+  );
+  testWidgets(
+    'failed restored-state read retains the recovered model instead of revoking its only session',
+    (tester) async {
+      final core = SyntheticCore()
+        ..recoveryDisposition = 1
+        ..failEditingStateRead = true;
+      await lockedRecovery(tester, core, expectPrompt: false);
+      expect(core.restoreUnlocks, 1);
+      expect(core.saves, 0);
+      expect(core.abandonedUnlocks + core.revokedUnlocks, 0);
+      expect(find.byKey(const Key('entry-0')), findsOneWidget);
+      expect(find.textContaining('已找回上次修改，但暂时无法保存'), findsOneWidget);
+    },
+  );
+  testWidgets(
+    'incorrect latest password never falls back to ordinary original-file unlock',
+    (tester) async {
+      final core = SyntheticCore()
+        ..recoveryDisposition = 1
+        ..failRestoreAuthentication = true;
+      await lockedRecovery(tester, core, expectPrompt: false);
+      expect(core.restoreUnlocks, 1);
+      expect(core.ordinaryUnlocks + core.saves + core.discardPreparations, 0);
+      expect(find.byKey(const Key('unlock')), findsOneWidget);
+      expect(find.text('无法用该主密码打开上次修改，请使用最后一次设置的主密码'), findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
+    },
+  );
+  testWidgets(
+    'a fresh original-file conflict is shown as a real conflict without ordinary fallback or overwrite',
+    (tester) async {
+      final core = SyntheticCore()
+        ..recoveryDisposition = 1
+        ..conflictOnRestore = true;
+      await lockedRecovery(tester, core, expectPrompt: false);
+      expect(core.restoreUnlocks, 1);
+      expect(core.ordinaryUnlocks + core.saves + core.savedPublications, 0);
+      expect(find.text('密码库文件已改变'), findsOneWidget);
+      expect(find.text('发现未保存的修改'), findsNothing);
+      expect(find.text('恢复修改'), findsNothing);
+      expect(find.text('重新载入'), findsOneWidget);
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      expect(core.discards, 0);
+    },
+  );
+  testWidgets(
+    'fresh AlreadySaved after a refused recovery cleans up and unlocks without replaying the save',
+    (tester) async {
+      final core = SyntheticCore()
+        ..recoveryDisposition = 1
+        ..conflictOnRestore = true
+        ..restoreConflictDisposition = 2;
+      await lockedRecovery(tester, core, expectPrompt: false);
+      expect(core.restoreUnlocks, 1);
+      expect(core.ordinaryUnlocks, 1);
+      expect(core.savedCleanupCalls, 1);
+      expect(core.saves + core.savedPublications + core.discardPreparations, 0);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byKey(const Key('entry-0')), findsOneWidget);
+    },
+  );
+  testWidgets(
+    'a conflict after recovery retains the recovered contents and never overwrites the changed file',
+    (tester) async {
+      final core = SyntheticCore()
+        ..recoveryDisposition = 1
+        ..conflictSave = true;
+      await lockedRecovery(tester, core, expectPrompt: false);
+      expect(core.restoreUnlocks, 1);
+      expect(core.saves, 1);
+      expect(core.savedPublications, 0);
+      expect(core.abandonedUnlocks + core.revokedUnlocks, 0);
+      expect(find.text('密码库文件已改变'), findsOneWidget);
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      expect(core.dirty, true);
+      expect(find.byKey(const Key('entry-0')), findsOneWidget);
+      expect(find.textContaining('未覆盖原文件'), findsOneWidget);
+    },
+  );
+  testWidgets(
+    'one busy automatic recovery cannot start a second restore or save',
+    (tester) async {
+      final core = SyntheticCore()
+        ..recoveryDisposition = 1
+        ..restoreUnlockCompletion = Completer<void>();
+      await lockedRecovery(tester, core, expectPrompt: false, settle: false);
+      expect(core.restoreUnlocks, 1);
+      await tester.tap(find.byKey(const Key('unlock')));
+      await tester.pump();
+      expect(core.restoreUnlocks, 1);
+      core.restoreUnlockCompletion!.complete();
+      await tester.pumpAndSettle();
+      expect(core.restoreUnlocks, 1);
+      expect(core.saves, 1);
+      expect(core.savedPublications, 1);
+    },
+  );
+  testWidgets(
+    'lock during automatic resumed save stops late UI publication and does not retry',
+    (tester) async {
+      final core = SyntheticCore()
+        ..recoveryDisposition = 1
+        ..saveCompletion = Completer<Object?>();
+      await lockedRecovery(tester, core, expectPrompt: false, settle: false);
+      expect(core.restoreUnlocks, 1);
+      expect(core.saves, 1);
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(
+            coreChannel.name,
+            const StandardMethodCodec().encodeMethodCall(
+              const MethodCall('locked'),
+            ),
+            (_) {},
+          );
+      await tester.pump();
+      core.saveCompletion!.completeError(PlatformException(code: 'core_4'));
+      await tester.pumpAndSettle();
+      expect(core.saves, 1);
+      expect(core.savedPublications, 0);
+      expect(find.byKey(const Key('password')), findsOneWidget);
+      expect(find.byKey(const Key('entry-0')), findsNothing);
+      expect(find.byType(AlertDialog), findsNothing);
+    },
+  );
+  testWidgets(
+    'lock during automatic restore prevents any late safe save or recovered view',
+    (tester) async {
+      final core = SyntheticCore()
+        ..recoveryDisposition = 1
+        ..restoreUnlockCompletion = Completer<void>();
+      await lockedRecovery(tester, core, expectPrompt: false, settle: false);
+      expect(core.restoreUnlocks, 1);
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(
+            coreChannel.name,
+            const StandardMethodCodec().encodeMethodCall(
+              const MethodCall('locked'),
+            ),
+            (_) {},
+          );
+      await tester.pump();
+      core.restoreUnlockCompletion!.complete();
+      await tester.pumpAndSettle();
+      expect(core.saves + core.savedPublications, 0);
+      expect(find.byKey(const Key('entry-0')), findsNothing);
+      expect(find.byKey(const Key('password')), findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
+    },
+  );
+  testWidgets(
+    'source replacement during resumed save does not publish into or revoke the replacement view',
+    (tester) async {
+      final core = SyntheticCore()
+        ..recoveryDisposition = 1
+        ..saveCompletion = Completer<Object?>();
+      await lockedRecovery(tester, core, expectPrompt: false, settle: false);
+      expect(core.saves, 1);
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(
+            coreChannel.name,
+            const StandardMethodCodec().encodeMethodCall(
+              const MethodCall('sourceChanging', 'replacement-source'),
+            ),
+            (_) {},
+          );
+      await tester.pump();
+      core.saveCompletion!.completeError(PlatformException(code: 'core_4'));
+      await tester.pumpAndSettle();
+      expect(core.saves, 1);
+      expect(core.savedPublications, 0);
+      expect(core.abandonedUnlocks + core.revokedUnlocks, 0);
+      expect(find.byKey(const Key('entry-0')), findsNothing);
+      expect(find.textContaining('已找回上次修改'), findsNothing);
+    },
+  );
+  testWidgets(
+    'unsubmitted workspace input never becomes an automatic recovery save',
+    (tester) async {
+      final core = SyntheticCore();
+      await prepare(tester, core);
+      await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('workspace-Title')),
+        'Unsubmitted form text',
+      );
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(
+            coreChannel.name,
+            const StandardMethodCodec().encodeMethodCall(
+              const MethodCall('locked'),
+            ),
+            (_) {},
+          );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('password')),
+        'synthetic-only',
+      );
+      await tester.tap(find.byKey(const Key('unlock')));
+      await tester.pumpAndSettle();
+      expect(core.restoreUnlocks, 0);
+      expect(core.saves, 0);
+      expect(core.fieldEdits, 0);
+      expect(find.text('Unsubmitted form text'), findsNothing);
+    },
+  );
+
   testWidgets(
     'recovery copy can acquire a fresh witness after initial discard inspection failed',
     (tester) async {
@@ -2318,18 +2672,20 @@ void main() {
     },
   );
   testWidgets(
-    'canceling retained recovery never executes the prepared discard',
+    'submitted settings restored automatically do not reopen the already applied form',
     (tester) async {
-      final core = SyntheticCore()..recoveryDisposition = 1;
-      await lockedRecovery(tester, core);
-      await tester.tap(find.text('取消'));
-      await tester.pumpAndSettle();
-      expect(core.discardPreparations, 1);
-      expect(core.discardScopeCloses, 1);
-      expect(core.discards + core.unlocks + core.recoveryPreparations, 0);
+      final core = SyntheticCore()
+        ..recoveryDisposition = 1
+        ..unlockVaultName = 'Accepted settings title';
+      await lockedRecovery(tester, core, expectPrompt: false);
+      expect(core.restoreUnlocks, 1);
+      expect(core.saves, 1);
+      expect(core.discardPreparations, 0);
+      expect(find.text('Accepted settings title'), findsWidgets);
+      expect(find.byKey(const Key('vault-settings-name')), findsNothing);
+      expect(find.text('保存对密码库的修改？'), findsNothing);
     },
   );
-
   testWidgets(
     'saved recovery is cleaned automatically and the original unlock continues',
     (tester) async {
@@ -2472,6 +2828,97 @@ void main() {
     },
   );
   testWidgets(
+    'lost recovery finish ACK completes automatically without a check dialog or another target',
+    (tester) async {
+      final core = SyntheticCore()
+        ..recoveryDisposition = 3
+        ..recoveryFinishFailures = 1;
+      await lockedRecovery(tester, core);
+      await tester.tap(find.text('保留修改另存'));
+      await tester.pumpAndSettle();
+      expect(core.recoveryFinishCalls, 2);
+      expect(core.recoveryCompletionPreparations, 2);
+      expect(core.recoveryPreparations, 1);
+      expect(core.recoveryCopies, 1);
+      expect(core.recoveryCopyRuns, 1);
+      expect(core.savedCopyOpens, 1);
+      expect(core.saveAsChecks + core.unlocks + core.discards, 0);
+      expect(find.text('检查另存结果'), findsNothing);
+      expect(find.text('检查保存结果'), findsNothing);
+      expect(find.byKey(const Key('password')), findsOneWidget);
+    },
+  );
+  testWidgets(
+    'transient recovery completion preflight failure is completed without another user action',
+    (tester) async {
+      final core = SyntheticCore()
+        ..recoveryDisposition = 3
+        ..recoveryCompletionFailures = 1;
+      await lockedRecovery(tester, core);
+      await tester.tap(find.text('保留修改另存'));
+      await tester.pumpAndSettle();
+      expect(core.recoveryCompletionPreparations, 2);
+      expect(core.recoveryFinishCalls, 1);
+      expect(core.recoveryPreparations, 1);
+      expect(core.recoveryCopies, 1);
+      expect(core.recoveryCopyRuns, 1);
+      expect(core.savedCopyOpens, 1);
+      expect(core.saveAsChecks, 0);
+      expect(find.text('检查另存结果'), findsNothing);
+    },
+  );
+  testWidgets(
+    'persistent recovery completion failure keeps saved-copy fallback after one automatic retry',
+    (tester) async {
+      final core = SyntheticCore()
+        ..recoveryDisposition = 3
+        ..savedCopyHandoffFailed = true;
+      await lockedRecovery(tester, core);
+      await tester.tap(find.text('保留修改另存'));
+      await tester.pumpAndSettle();
+      expect(core.recoveryFinishCalls, 2);
+      expect(core.recoveryCopyRuns, 1);
+      expect(core.savedCopyOpens, 0);
+      expect(find.text('打开已保存副本'), findsOneWidget);
+      await tester.tap(find.text('打开已保存副本'));
+      await tester.pumpAndSettle();
+      expect(core.savedCopyOpens, 1);
+      expect(core.recoveryFinishCalls, 2);
+      expect(core.recoveryPreparations, 1);
+      expect(core.recoveryCopies, 1);
+      expect(core.saveAsChecks, 0);
+    },
+  );
+  testWidgets(
+    'lock while recovery finish is pending prevents retry and late copy opening',
+    (tester) async {
+      final core = SyntheticCore()
+        ..recoveryDisposition = 3
+        ..recoveryFinishCompletion = Completer<void>();
+      await lockedRecovery(tester, core);
+      await tester.tap(find.text('保留修改另存'));
+      await tester.pump();
+      expect(core.recoveryFinishCalls, 1);
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(
+            coreChannel.name,
+            const StandardMethodCodec().encodeMethodCall(
+              const MethodCall('locked'),
+            ),
+            (_) {},
+          );
+      await tester.pump();
+      core.recoveryFinishCompletion!.complete();
+      await tester.pumpAndSettle();
+      expect(core.recoveryFinishCalls, 1);
+      expect(core.savedCopyOpens, 0);
+      expect(core.recoveryCopyRuns, 1);
+      expect(find.text('检查另存结果'), findsNothing);
+      expect(find.byKey(const Key('password')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'wrong recovery credentials create no copy and clear the password input',
     (tester) async {
       final core = SyntheticCore()
@@ -2613,8 +3060,10 @@ void main() {
     await tester.enterText(find.byKey(const Key('password')), 'synthetic-only');
     await tester.tap(find.byKey(const Key('unlock')));
     await tester.pumpAndSettle();
-    expect(find.text('发现未保存的修改'), findsOneWidget);
-    expect(core.unlocks, 1);
+    expect(find.text('发现未保存的修改'), findsNothing);
+    expect(core.restoreUnlocks, 1);
+    expect(core.saves, 1);
+    expect(core.unlocks, 2);
   });
   testWidgets(
     'inspector shows expiry guidance only while a field is revealed',
@@ -2700,7 +3149,7 @@ void main() {
     (tester) async {
       final core = SyntheticCore()..recoveryDisposition = 3;
       await lockedRecovery(tester, core);
-      await tester.tap(find.text('放弃修改'));
+      await tester.tap(find.text('重新载入'));
       await tester.pumpAndSettle();
       expect(core.discards, 1);
       expect(core.reloads, 1);

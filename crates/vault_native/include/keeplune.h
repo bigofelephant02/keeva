@@ -708,6 +708,13 @@ uint32_t kl_restore_scope_editing_check(uint64_t host, uint64_t source,
  uint64_t registration, KlSessionToken token, uint64_t writer, uint64_t authority);
 uint32_t kl_restore_scope_editing_claim(uint64_t host, uint64_t source,
  uint64_t registration, KlSessionToken token, uint64_t writer, uint64_t authority);
+/* A successful typed restore remains owned by its scope until this exact
+ * receipt is claimed after native observer installation. Closing the scope
+ * reclaims an unclaimed token/writer even when the FRB reply was lost; it never
+ * archives/deletes the encrypted recovery record. Claim is one-shot and checks
+ * live source/generation/authority/revision. No mutex is held through KDF. */
+uint32_t kl_restore_scope_unlock_claim(uint64_t host, uint64_t source,
+ uint64_t registration, KlSessionToken token, uint64_t writer, uint64_t authority);
 uint32_t kl_restore_scope_unregister(uint64_t host, uint64_t registration);
 
 uint32_t kl_local_restore(uint64_t host, uint64_t source, KlLocalScope vault,

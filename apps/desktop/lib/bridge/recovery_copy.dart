@@ -209,7 +209,25 @@ class RecoveryCopyRequest {
           value.registration != BigInt.from(completion.registration) ||
           value.revision != revision)
         throw _pending();
-    } on PlatformException {
+    } on frb.BridgeRecoveryCopyError catch (error) {
+      if ({
+        frb.BridgeRecoveryCopyError.invalidHandle,
+        frb.BridgeRecoveryCopyError.locked,
+        frb.BridgeRecoveryCopyError.staleEpoch,
+      }.contains(error))
+        throw _stale();
+      throw _pending();
+    } on PlatformException catch (error) {
+      if ({
+        'stale',
+        'closed',
+        'locked',
+        'core_2',
+        'core_3',
+        'core_4',
+      }.contains(error.code)) {
+        throw _stale();
+      }
       rethrow;
     } catch (_) {
       throw _pending();

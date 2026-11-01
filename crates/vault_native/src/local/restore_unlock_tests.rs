@@ -1,11 +1,13 @@
 //! Real encrypted drafts, scoped authority, and late revocation cleanup.
 use super::*;
 use crate::local::restore_unlock::{
-    KlRestoreScopePort, kl_restore_scope_register, kl_restore_scope_unregister,
+    KlRestoreScopePort, kl_restore_scope_register, kl_restore_scope_unlock_claim,
+    kl_restore_scope_unregister,
 };
 type AfterRestore = Box<dyn FnOnce() -> Result<(), Status> + Send>;
 struct RestoreLease {
     provider: Arc<Provider>,
+    before: Mutex<Option<AfterRestore>>,
     after: Mutex<Option<AfterRestore>>,
     after_status: AtomicU32,
     owner: u64,
@@ -62,6 +64,15 @@ unsafe extern "C" fn restore_scopes(
         })
         .join()
         .unwrap_or(255);
+    }
+    let before = match p.before.lock() {
+        Ok(mut h) => h.take(),
+        Err(_) => return 255,
+    };
+    if let Some(before) = before
+        && let Err(code) = before()
+    {
+        return code as u32;
     }
     let result = unsafe {
         action(
@@ -155,6 +166,7 @@ fn prepared_mode(saved: bool) -> (Fixture, u64, Arc<RestoreLease>, u64) {
     host.source_read_publish(read, &source_bytes).unwrap();
     let p = Arc::new(RestoreLease {
         provider: f.provider.clone(),
+        before: Mutex::new(None),
         after: Mutex::new(None),
         fault: AtomicU32::new(0),
         after_status: AtomicU32::new(0),
@@ -624,3 +636,262 @@ mod editing_authorization_tests;
 
 #[path = "recovery_read_tests.rs"]
 mod recovery_read_tests;
+
+fn claim_restore(value: &BridgeRecoveryUnlock) -> u32 {
+    kl_restore_scope_unlock_claim(
+        value.host,
+        value.source,
+        value.registration,
+        KlSessionToken {
+            handle: value.session_handle,
+            epoch: value.epoch,
+        },
+        value.writer,
+        value.authority,
+    )
+}
+#[test]
+fn typed_recovery_success_reply_lost_scope_close_reclaims_exact_token_writer_keeps_cipher() {
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    let (f, source, _p, reg) = prepared();
+    let original = f.bytes();
+    let encrypted = f.recovery_blob().unwrap().encoded().to_vec();
+    let value = recover(&f, source, reg, PASSWORD).unwrap();
+    assert!(
+        f.owner()
+            .host
+            .status(value.session_handle)
+            .unwrap()
+            .unlocked
+    );
+    assert_eq!(kl_restore_scope_unregister(value.host, reg), 0);
+    assert!(context(value.host, value.writer).is_err());
+    assert!(f.owner().host.status(value.session_handle).is_err());
+    assert_eq!(f.bytes(), original);
+    assert!(f.recovery_blob().unwrap().encoded() == encrypted);
+}
+#[test]
+fn typed_recovery_claim_is_exact_one_shot_and_late_scope_close_keeps_transferred_session() {
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    let (f, source, _p, reg) = prepared();
+    let value = recover(&f, source, reg, PASSWORD).unwrap();
+    let token = KlSessionToken {
+        handle: value.session_handle,
+        epoch: value.epoch,
+    };
+    for (owner, source, registration, token, writer, authority) in [
+        (
+            value.host + 1,
+            value.source,
+            value.registration,
+            token,
+            value.writer,
+            value.authority,
+        ),
+        (
+            value.host,
+            value.source + 1,
+            value.registration,
+            token,
+            value.writer,
+            value.authority,
+        ),
+        (
+            value.host,
+            value.source,
+            value.registration + 1,
+            token,
+            value.writer,
+            value.authority,
+        ),
+        (
+            value.host,
+            value.source,
+            value.registration,
+            KlSessionToken {
+                handle: token.handle,
+                epoch: token.epoch + 1,
+            },
+            value.writer,
+            value.authority,
+        ),
+        (
+            value.host,
+            value.source,
+            value.registration,
+            token,
+            value.writer + 1,
+            value.authority,
+        ),
+        (
+            value.host,
+            value.source,
+            value.registration,
+            token,
+            value.writer,
+            value.authority + 1,
+        ),
+    ] {
+        assert_ne!(
+            kl_restore_scope_unlock_claim(owner, source, registration, token, writer, authority),
+            0
+        );
+    }
+    assert_eq!(claim_restore(&value), 0);
+    assert_ne!(claim_restore(&value), 0);
+    assert_eq!(kl_restore_scope_unregister(value.host, reg), 0);
+    assert!(context(value.host, value.writer).is_ok());
+    assert!(
+        f.owner()
+            .host
+            .status(value.session_handle)
+            .unwrap()
+            .unlocked
+    );
+    crate::api::abandon_recovery_unlock(
+        value.host,
+        value.session_handle,
+        value.epoch,
+        value.writer,
+    )
+    .unwrap();
+}
+#[test]
+fn typed_recovery_close_cancels_inflight_accessor_without_waiting_for_kdf_or_scope_operation() {
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    let (f, source, p, reg) = prepared();
+    let owner = f.request.host_handle;
+    let host = f.owner().host.clone();
+    let encoded = f.recovery_blob().unwrap().encoded().to_vec();
+    let (entered, ready) = std::sync::mpsc::channel();
+    let (resume, resumed) = std::sync::mpsc::channel();
+    *p.before.lock().unwrap() = Some(Box::new(move || {
+        entered.send(()).unwrap();
+        resumed.recv().unwrap();
+        Ok(())
+    }));
+    let worker =
+        std::thread::spawn(move || crate::api::restore_vault(owner, source, reg, PASSWORD.into()));
+    ready
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .unwrap();
+    let (closed, done) = std::sync::mpsc::channel();
+    let controller = std::thread::spawn(move || {
+        closed
+            .send(kl_restore_scope_unregister(owner, reg))
+            .unwrap()
+    });
+    let immediate = done.recv_timeout(std::time::Duration::from_secs(2));
+    resume.send(()).unwrap();
+    controller.join().unwrap();
+    assert_eq!(immediate.unwrap(), 0);
+    assert!(worker.join().unwrap().is_err());
+    assert!(
+        !host
+            .host_snapshot()
+            .unwrap()
+            .sessions
+            .iter()
+            .any(|s| s.source == Some(source) && s.unlocked)
+    );
+    assert!(f.recovery_blob().unwrap().encoded() == encoded);
+}
+#[test]
+fn typed_recovery_unclaimed_observer_failure_source_refresh_lock_and_shutdown_revoke() {
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    for action in 0..4 {
+        let (f, source, _p, reg) = prepared();
+        let value = recover(&f, source, reg, PASSWORD).unwrap();
+        let host = f.owner().host.clone();
+        let encrypted = f.recovery_blob().unwrap().encoded().to_vec();
+        match action {
+            0 => {
+                let c = context(value.host, value.writer).unwrap();
+                host.save_revoke_authority(c.binding, value.authority)
+                    .unwrap();
+            }
+            1 => {
+                // Refresh may not discard the newly recovered dirty model.
+                assert!(matches!(
+                    host.source_read_begin(source),
+                    Err(vault_domain::CoreError::Conflict)
+                ));
+                assert!(host.status(value.session_handle).unwrap().unlocked);
+                assert!(f.recovery_blob().unwrap().encoded() == encrypted);
+                // A real lifecycle boundary must revoke that session before
+                // replacing the cached source snapshot in this scenario.
+                host.lock(value.session_handle).unwrap();
+                let read = host.source_read_begin(source).unwrap();
+                host.source_read_publish(read, &f.bytes()).unwrap();
+            }
+            2 => {
+                host.lock_sessions().unwrap();
+            }
+            _ => {
+                host.shutdown();
+            }
+        }
+        assert_ne!(claim_restore(&value), 0);
+        let _ = kl_restore_scope_unregister(value.host, reg);
+        assert!(context(value.host, value.writer).is_err());
+        assert!(
+            host.status(value.session_handle).is_err()
+                || !host.status(value.session_handle).unwrap().unlocked
+        );
+        assert!(f.recovery_blob().unwrap().encoded() == encrypted);
+    }
+}
+#[test]
+fn typed_recovery_claim_close_race_has_one_owner_and_old_epoch_never_closes_new_session() {
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    for _ in 0..4 {
+        let (f, source, _p, reg) = prepared();
+        let value = recover(&f, source, reg, PASSWORD).unwrap();
+        let (claim, close) = std::thread::scope(|s| {
+            let claim = s.spawn(|| claim_restore(&value));
+            let close = s.spawn(|| kl_restore_scope_unregister(value.host, reg));
+            (claim.join().unwrap(), close.join().unwrap())
+        });
+        assert_eq!(close, 0);
+        assert_eq!(
+            f.owner().host.status(value.session_handle).is_ok(),
+            claim == 0
+        );
+        if claim == 0 {
+            crate::api::abandon_recovery_unlock(
+                value.host,
+                value.session_handle,
+                value.epoch,
+                value.writer,
+            )
+            .unwrap();
+        }
+    }
+    let (f, source, _p, reg) = prepared();
+    let value = recover(&f, source, reg, PASSWORD).unwrap();
+    let host = f.owner().host.clone();
+    host.lock(value.session_handle).unwrap();
+    let next = host
+        .unlock_source(
+            &vault_kdbx::EditableKdbxCodec,
+            source,
+            UnlockCredentials {
+                password: Some(PASSWORD),
+                keyfile: None,
+            },
+        )
+        .unwrap();
+    assert_eq!(kl_restore_scope_unregister(value.host, reg), 0);
+    assert!(host.status(next.handle).unwrap().unlocked);
+    assert!(context(value.host, value.writer).is_err());
+}

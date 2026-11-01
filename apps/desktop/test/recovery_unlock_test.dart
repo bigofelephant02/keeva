@@ -10,6 +10,8 @@ void main() {
     'authentication',
     'storage',
     'uncertain',
+    'conflict',
+    'reply-lost',
     'late-rust',
     'late-platform',
     'foreign-host',
@@ -19,7 +21,8 @@ void main() {
     test(
       'typed recovery $mode preserves scoped ownership without a password platform call',
       () async {
-        var current = true;
+        var current = true, pendingRestore = false;
+        var cancelledUnknown = 0;
         final calls = <MethodCall>[];
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(channel, (call) async {
@@ -55,6 +58,11 @@ void main() {
                       code: 'core_15',
                       message: 'internal transaction detail',
                     );
+                  if (mode == 'conflict')
+                    throw PlatformException(code: 'core_10');
+                  pendingRestore = true;
+                  if (mode == 'reply-lost')
+                    throw PlatformException(code: 'reply_lost');
                   if (mode == 'late-rust') current = false;
                   return {
                     'host': mode == 'foreign-host' ? 3 : 2,
@@ -73,6 +81,7 @@ void main() {
                   expect(args['writer'], 19);
                   expect(args['authority'], 23);
                   if (mode == 'late-platform') current = false;
+                  if (mode != 'platform-refused') pendingRestore = false;
                   return mode != 'platform-refused';
                 case 'abandonRecoveryUnlock':
                   expect(call.arguments, {
@@ -82,6 +91,17 @@ void main() {
                     'writer': 19,
                   });
                   return null;
+                case 'endRestoreUnlockScope':
+                  expect(call.arguments, {
+                    'selection': 'synthetic',
+                    'ticket': 'restore-ticket',
+                    'registration': 55,
+                  });
+                  if (pendingRestore) {
+                    cancelledUnknown++;
+                    pendingRestore = false;
+                  }
+                  return true;
                 case 'revokeUnlocked':
                   return true;
               }
@@ -134,10 +154,81 @@ void main() {
             cleanup ? 1 : 0,
           );
         }
+        expect(
+          calls.where((c) => c.method == 'endRestoreUnlockScope').length,
+          1,
+        );
+        if (mode == 'reply-lost') {
+          expect(cancelledUnknown, 1);
+          expect(pendingRestore, false);
+          expect(calls.where((c) => c.method == 'activateUnlocked'), isEmpty);
+          expect(
+            calls.where((c) => c.method == 'abandonRecoveryUnlock'),
+            isEmpty,
+          );
+        }
         expect(calls.where((c) => c.method == 'restoreUnlock'), isEmpty);
       },
     );
   }
+  test(
+    'ending a successful restore scope cannot close a later Native session',
+    () async {
+      var laterSession = false;
+      final calls = <MethodCall>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            calls.add(call);
+            switch (call.method) {
+              case 'prepareRestoreUnlock':
+                return {
+                  'host': 2,
+                  'source': 1,
+                  'selection': 'synthetic',
+                  'requestEditable': true,
+                  'ticket': 'restore-ticket',
+                  'registration': 55,
+                };
+              case 'testUnlockSelection':
+                return {'selection': 'synthetic'};
+              case 'unlock':
+                return {
+                  'host': 2,
+                  'handle': 7,
+                  'epoch': 4,
+                  'writer': 19,
+                  'authority': 23,
+                };
+              case 'activateUnlocked':
+                return true;
+              case 'endRestoreUnlockScope':
+                laterSession = true;
+                expect(call.arguments, {
+                  'selection': 'synthetic',
+                  'ticket': 'restore-ticket',
+                  'registration': 55,
+                });
+                return false;
+              default:
+                fail('Successful restore must not abandon any session');
+            }
+          });
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null),
+      );
+      final result = await unlockSelectedVault(
+        channel: channel,
+        selection: 'synthetic',
+        password: 'synthetic-only',
+        restore: true,
+        isCurrent: () => true,
+      );
+      expect(result['handle'], 7);
+      expect(laterSession, true);
+      expect(calls.where((call) => call.method == 'abandonUnlock'), isEmpty);
+    },
+  );
   test('recovery cleanup closes exact token even when Native already released writer', () async {
     final calls = <MethodCall>[];
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
