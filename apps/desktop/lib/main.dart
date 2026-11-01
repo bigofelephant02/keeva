@@ -6753,6 +6753,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       final session = BridgeUnlockState.parse(current);
       if (session == null || busy || editing || leaving) return;
       bool valid() => mounted && operation == started && token == current;
+      // Finish previously submitted changes before taking the settings snapshot.
+      // Failed/conflicting saves retain content and cancel this open attempt.
+      if (!await mayLeave() || !valid()) return;
       setState(() => editing = true);
       final coordinator = mutationCoordinator(current, started);
       bool staged = false, conflict = false;
@@ -6793,7 +6796,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               items: itemsController!,
               size: sizeController!,
               readOnly: !session.editable,
-              unsaved: dirty,
               apply: (mutation) async {
                 if (mutationBlocked)
                   return const VaultSettingsSaveResult(

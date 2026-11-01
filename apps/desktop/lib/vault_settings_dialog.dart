@@ -48,7 +48,6 @@ class VaultSettingsDialog extends StatefulWidget {
     required this.items,
     required this.size,
     required this.readOnly,
-    required this.unsaved,
     required this.apply,
     this.initialDraft,
     this.onDraftCaptured,
@@ -57,7 +56,7 @@ class VaultSettingsDialog extends StatefulWidget {
   final VaultSettingsDraft? initialDraft;
   final ValueChanged<VaultSettingsDraft>? onDraftCaptured;
   final TextEditingController name, items, size;
-  final bool readOnly, unsaved;
+  final bool readOnly;
   final Future<VaultSettingsSaveResult> Function(Map<String, dynamic>) apply;
 
   @override
@@ -72,8 +71,7 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
   String? error;
   Map<String, dynamic>? pending;
   bool get current => mounted && (ModalRoute.of(context)?.isCurrent ?? false);
-  bool get editable =>
-      !widget.readOnly && !widget.unsaved && !working && !staged;
+  bool get editable => !widget.readOnly && !working && !staged;
 
   @override
   void initState() {
@@ -143,7 +141,7 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
   });
 
   Future<void> save() async {
-    if (working || widget.readOnly || widget.unsaved) return;
+    if (working || widget.readOnly) return;
     if (!staged) {
       final name = widget.name.text;
       final items = limit(
@@ -358,11 +356,6 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
                   padding: EdgeInsets.only(bottom: 16),
                   child: Text('当前密码库为只读，可查看设置。'),
                 ),
-              if (widget.unsaved)
-                const Padding(
-                  padding: EdgeInsets.only(bottom: 16),
-                  child: Text('请先保存密码库中的修改，再调整设置。'),
-                ),
               Semantics(
                 label: '密码库名称',
                 child: TextField(
@@ -496,7 +489,7 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
                       : '关闭',
                 ),
               ),
-              if (!widget.readOnly && !widget.unsaved)
+              if (!widget.readOnly)
                 FilledButton(
                   onPressed: !working && (changed || staged) ? save : null,
                   child: Text(

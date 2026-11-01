@@ -429,9 +429,7 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('read-only and existing unsaved changes offer inspection only', (
-    tester,
-  ) async {
+  testWidgets('read-only settings offer inspection only', (tester) async {
     final core = SettingsCore()..readOnly = true;
     await prepare(tester, core);
     await nativeSettings(tester);
@@ -490,18 +488,121 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('existing unsaved model changes block settings mutation', (
+  testWidgets('settings automatically save submitted changes before reading', (
     tester,
   ) async {
     final core = SettingsCore();
     await prepare(tester, core);
     core.dirty = true;
     await nativeSettings(tester);
-    expect(find.text('请先保存密码库中的修改，再调整设置。'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, '保存'), findsNothing);
+    expect(core.saves, 1);
+    expect(core.dirty, isFalse);
+    // Safe-save reads the expected revision and verified title, then settings
+    // takes its own snapshot only after that save has completed.
+    expect(core.settingsReads, 3);
+    expect(find.byType(VaultSettingsDialog), findsOneWidget);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('vault-settings-name')))
+          .enabled,
+      isTrue,
+    );
     expect(core.mutations, 0);
     await finish(tester);
   });
+
+  testWidgets(
+    'settings save failure preserves content and retries on next open',
+    (tester) async {
+      final core = SettingsCore();
+      await prepare(tester, core);
+      core
+        ..dirty = true
+        ..failSave = true;
+      await nativeSettings(tester);
+      expect(core.saves, 1);
+      expect(core.dirty, isTrue);
+      expect(core.settingsReads, 1);
+      expect(core.mutations, 0);
+      expect(find.byType(VaultSettingsDialog), findsNothing);
+      core.failSave = false;
+      await nativeSettings(tester);
+      expect(core.saves, 2);
+      expect(core.settingsReads, 4);
+      expect(find.byType(VaultSettingsDialog), findsOneWidget);
+      await finish(tester);
+    },
+  );
+
+  testWidgets(
+    'settings wait for save and duplicate open cannot start another',
+    (tester) async {
+      final core = SettingsCore();
+      await prepare(tester, core);
+      core
+        ..dirty = true
+        ..saveCompletion = Completer<Object?>();
+      await nativeSettings(tester);
+      expect(core.saves, 1);
+      expect(core.settingsReads, 1);
+      expect(find.byType(VaultSettingsDialog), findsNothing);
+      await nativeSettings(tester);
+      expect(core.saves, 1);
+      core.saveCompletion!.complete(null);
+      await tester.pumpAndSettle();
+      expect(core.settingsReads, 3);
+      expect(find.byType(VaultSettingsDialog), findsOneWidget);
+      await finish(tester);
+    },
+  );
+
+  testWidgets('lock during prerequisite save never publishes settings', (
+    tester,
+  ) async {
+    final core = SettingsCore();
+    await prepare(tester, core);
+    core
+      ..dirty = true
+      ..saveCompletion = Completer<Object?>();
+    await nativeSettings(tester);
+    expect(core.saves, 1);
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+          coreChannel.name,
+          const StandardMethodCodec().encodeMethodCall(
+            const MethodCall('locked'),
+          ),
+          (_) {},
+        );
+    await tester.pumpAndSettle();
+    core.saveCompletion!.complete(null);
+    await tester.pumpAndSettle();
+    expect(core.settingsReads, 1);
+    expect(find.byType(VaultSettingsDialog), findsNothing);
+    expect(find.byKey(const Key('unlock')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await finish(tester);
+  });
+
+  testWidgets(
+    'conflicting prerequisite save cancels settings and keeps changes',
+    (tester) async {
+      final core = SettingsCore();
+      await prepare(tester, core);
+      core
+        ..dirty = true
+        ..conflictSave = true;
+      await nativeSettings(tester);
+      expect(find.text('密码库文件已改变'), findsOneWidget);
+      expect(find.byType(VaultSettingsDialog), findsNothing);
+      expect(core.mutations, 0);
+      await click(tester, find.widgetWithText(TextButton, '取消'));
+      expect(core.dirty, isTrue);
+      expect(core.saves, 1);
+      expect(find.byType(VaultSettingsDialog), findsNothing);
+      await finish(tester);
+    },
+  );
 
   testWidgets('lock revokes a settings query before its dialog is published', (
     tester,

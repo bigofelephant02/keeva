@@ -1,3 +1,7 @@
+## 2026-11-02 当前接续
+
+当前密码库设置入口已复用原自动保存门禁，删除unsaved禁用分支与先保存提示；相关39/全量Flutter1278通过，新增前置保存分支GUI/VoiceOver待补，勿重建旧按钮。见automatic-save-before-vault-settings.md。上一提交6eab82b已修三个锁ctutils与vendor测试Tokio漏洞，在线复扫、Foundation67及24组独立保真通过，详见dependency-audit.md。正式65不覆盖，隔离89设置窗口仍为待人工朗读使用，固定30/37、7项未完成；优先继续其他入口简化/原缺口，旧文本所称已完成路径不要重复实现。
+
 ## 候选79任务流程简化接续
 
 常驻授权action已从UI/Dart/Native实删；普通另存一次幂等finish重试；手动备份自动保存已提交exactrevision再备份；三路输出核对先原能力/自动恢复bookmark。Flutter1222/Foundation66/216.912s与79实际备份自动续存、另存冷开、6独立完整比较通过。ABI26/FRB2未变，正式65不覆盖。完整check scope失效/丢ACK桌面注入、异常“检查结果”任务重试语义仍待原A-05/B-06/G收口；不要重建已删除授权按钮。见product-operation-simplification.md，固定30/37、7项未完成。
