@@ -2,7 +2,7 @@
 use super::*;
 use crate::api::{BridgeSessionCopyCompletion, BridgeSessionCopyError};
 use std::sync::atomic::{AtomicBool, AtomicUsize};
-type MutationAction = unsafe extern "C" fn(*mut c_void, KlLocalScope) -> u32;
+pub(super) type MutationAction = unsafe extern "C" fn(*mut c_void, KlLocalScope) -> u32;
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct KlRecoveryMutationScopePort {

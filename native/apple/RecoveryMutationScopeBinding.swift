@@ -68,3 +68,39 @@ final class NativeRecoveryMutationScopeRegistration: @unchecked Sendable {
         _ = kl_recovery_mutation_scope_unregister(host, registration)
     }
 }
+
+// Explicit discard borrows the same private directory capability. The opaque
+// confirmation and its observation remain entirely in Rust.
+final class NativeRecoveryDiscardScopeRegistration: @unchecked Sendable {
+    let host: UInt64
+    let source: UInt64
+    let registration: UInt64
+    private let mutex = NSLock()
+    private var provider: NativeRecoveryMutationScopeProvider?
+    init(host: UInt64, source: UInt64, sourceID: Data,
+         access: NativeWriteDirectoryAccess, capability: WriteDirectoryCapability) throws {
+        guard sourceID.count == 32 else { throw NativeCoreFailure(status: UInt32(KL_INVALID_ARGUMENT)) }
+        let provider = NativeRecoveryMutationScopeProvider(access: access, capability: capability)
+        var registration: UInt64 = 0
+        let code = sourceID.withUnsafeBytes { identity in
+            kl_recovery_discard_scope_register(host, source,
+                identity.bindMemory(to: UInt8.self).baseAddress, provider.descriptor(), &registration)
+        }
+        guard code == KL_OK, registration != 0 else {
+            throw NativeCoreFailure(status: code == KL_OK ? UInt32(KL_INTERNAL) : code)
+        }
+        self.host = host; self.source = source; self.registration = registration; self.provider = provider
+    }
+    func executionRevoked(ticket: UInt64) -> Bool {
+        var revoked: UInt8 = 0
+        return kl_recovery_discard_execution_revoked(host, ticket, registration, &revoked) == KL_OK && revoked == 1
+    }
+    deinit { close() }
+    func close() {
+        mutex.lock()
+        guard let provider else { mutex.unlock(); return }
+        self.provider = nil; mutex.unlock()
+        provider.revoke()
+        _ = kl_recovery_discard_scope_unregister(host, registration)
+    }
+}

@@ -1,3 +1,11 @@
+## 2026-11-01：A-05bg 显式放弃业务移Rust，产品验收待补
+
+- 删除Swift prepareDiscard/discard与discardChoice。Rust持有fingerprint和opaque确认，以cursor/generation原子核对并撤销，再对同记录发布归档；cancel/execute/copy取票据互斥、二次锁定撤销、替换指纹拒绝，原文件不参与归档I/O。恢复副本认证改Rust内部opaque确认，不把指纹交Swift/Dart。ABI21同步header/harness/codegen与错误/生命周期。
+- Flutter所有4处调用替换，finally释放scope；准备放弃失败时仍允许普通恢复、保存和取消，detached不提前准备。结果丢失/坏元组自动尝试同owner权威撤展示一次，不重做放弃；Native仅凭C getter及原generation/session撤展示，不二次锁定后来会话。
+- Native新增10项（local-product总201）、Core新增1项（总80），严格Clippy、Foundation66（325.577s）、Flutter1067/定向323/analyze通过。首轮Clippy在codegen前报告未使用接口及测试嵌套if，生成绑定并修正测试后通过；首轮Flutter analyze一个多余非空断言已修，失败日志保留。签名Release70/minmacOS12构建通过。
+- 源码旧业务2组4入口：创建/创建恢复/取消3、openRecovery1。验收待办仍3组10入口：新删的放弃2和先前恢复副本4仍欠完整实机，不能据源码删除扣除。A-05bg产品子关卡明确未勾；不关闭A-05/B-06。固定30/37完成、7未完成。
+- 未启动70或更新正式65；源构建仅签名验证后注销移Trash，不清库/密钥/容器。见typed-explicit-discard-contract.md与evidence/typed-explicit-discard-2026-11-01/。下一步补真实放弃/opaque恢复认证的组合验收，再推进创建/打开恢复剩余业务。
+
 ## 2026-11-01：A-05bf 恢复列表类型化查询与只读实机验收
 
 - Rust负责恢复记录分类、加密信封/source检查、pending发现和分页；Flutter经FRB读取，删除Swift recoveryDrafts业务路由。ABI20同步header、Swift6包装、harness和生命周期清理。Swift只提供定位、只读借权及Rust成功投影ID的接纳；旧openRecovery仍需迁移。

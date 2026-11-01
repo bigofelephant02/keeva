@@ -60,7 +60,7 @@ def main():
         raise RuntimeError('Recovery copy scope verification failed; log retained')
     if before != [digest(path) for path in fixtures]:
         raise RuntimeError('Synthetic source changed')
-    print(json.dumps({'synthetic_only': True, 'main_abi': 20, 'recovery_copy_scope_abi': 1,
+    print(json.dumps({'synthetic_only': True, 'main_abi': 21, 'recovery_copy_scope_abi': 1,
                       'archive_sha256': digest(archive), 'source_sha256': {source: digest(ROOT / source) for source in SOURCES},
                       'owned_callbacks_same_thread_borrowed_lease_and_revoke': 'passed',
                       'four_locked_source_registrations': 'passed', 'detached_empty_host_registration': 'passed', 'invalid_shape_wrong_owner': 'refused',

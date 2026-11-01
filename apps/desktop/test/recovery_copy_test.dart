@@ -195,11 +195,15 @@ void main() {
           expect(args.containsKey('password'), isFalse);
           switch (call.method) {
             case 'prepareRecoveryCopyScope':
-              expect(args.keys.toSet(), {'selection', 'ticket', 'attempt'});
+              expect(args.keys.toSet(), {
+                'selection',
+                'confirmation',
+                'attempt',
+              });
               expect(args['selection'], 'synthetic-source');
-              expect(args['ticket'], 'observation-ticket');
+              expect(args['confirmation'], 97);
               attempt = args['attempt'] as String;
-              expect(attempt!.startsWith('observation-ticket-'), isTrue);
+              expect(attempt!.startsWith('recovery-copy-'), isTrue);
               await duringScope?.call();
               if (scopeError != null) throw scopeError!;
               return nullScope
@@ -310,7 +314,7 @@ void main() {
   Future<RecoveryCopyRequest> prepare() => prepareSelectedRecoveryCopy(
     channel: channel,
     selection: 'synthetic-source',
-    confirmationTicket: 'observation-ticket',
+    confirmationTicket: 97,
     password: 'synthetic-only',
     isCurrent: () => current,
   );
@@ -355,7 +359,7 @@ void main() {
         prepareSelectedRecoveryCopy(
           channel: channel,
           selection: '',
-          confirmationTicket: 'observation-ticket',
+          confirmationTicket: 97,
           password: 'synthetic-only',
           isCurrent: () => true,
         ),
@@ -365,7 +369,7 @@ void main() {
         prepareSelectedRecoveryCopy(
           channel: channel,
           selection: 'synthetic-source',
-          confirmationTicket: '',
+          confirmationTicket: 0,
           password: 'synthetic-only',
           isCurrent: () => true,
         ),

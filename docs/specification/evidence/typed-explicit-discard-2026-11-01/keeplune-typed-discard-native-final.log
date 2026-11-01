@@ -1,0 +1,17 @@
+   Compiling vault_native v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_native)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.66s
+     Running unittests src/lib.rs (target/debug/deps/vault_native-777ca914423e2cbc)
+
+running 10 tests
+test local::recovery_discard::tests::recovery_discard_changed_fingerprint_preserves_replacement_after_revoke ... ok
+test local::recovery_discard::tests::recovery_discard_concurrent_execute_and_cancel_are_single_consumer ... ok
+test local::recovery_discard::tests::recovery_discard_modified_revision_cannot_consume_confirmation ... ok
+test local::recovery_discard::tests::recovery_discard_missing_record_and_lock_before_confirmation_are_stable ... ok
+test local::recovery_discard::tests::recovery_discard_prepare_cancel_preserves_session_and_exact_record ... ok
+test local::recovery_discard::tests::recovery_discard_opaque_ticket_registers_copy_without_exporting_fingerprint ... ok
+test local::recovery_discard::tests::recovery_discard_scope_callback_contract_and_late_revocation ... ok
+test local::recovery_discard::tests::recovery_discard_confirmed_exact_record_revokes_and_archives_without_original_io ... ok
+test local::recovery_discard::tests::recovery_discard_second_lock_before_namespace_preserves_exact_draft ... ok
+test local::recovery_discard::tests::recovery_discard_wrong_owner_source_registration_and_unregistered_ticket ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 191 filtered out; finished in 0.41s

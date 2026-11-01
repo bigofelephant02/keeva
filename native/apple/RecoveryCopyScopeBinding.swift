@@ -66,6 +66,18 @@ final class NativeRecoveryCopyScopeRegistration: @unchecked Sendable {
         }
         self.host = host; self.registration = registration; self.provider = provider
     }
+    init(host: UInt64, source: UInt64, confirmation: UInt64,
+         access: NativeWriteDirectoryAccess, capability: WriteDirectoryCapability) throws {
+        guard confirmation != 0 else { throw NativeCoreFailure(status: UInt32(KL_INVALID_ARGUMENT)) }
+        let provider = NativeRecoveryCopyScopeProvider(access: access, capability: capability)
+        var registration: UInt64 = 0
+        let code = kl_recovery_copy_scope_register_discard(host, source, confirmation,
+            provider.descriptor(), &registration)
+        guard code == KL_OK, registration != 0 else {
+            throw NativeCoreFailure(status: code == KL_OK ? UInt32(KL_INTERNAL) : code)
+        }
+        self.host = host; self.registration = registration; self.provider = provider
+    }
     deinit { close() }
     func close() {
         mutex.lock()

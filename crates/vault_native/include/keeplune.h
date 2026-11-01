@@ -842,6 +842,14 @@ typedef struct {
 } KlRecoveryMutationScopePort;
 uint32_t kl_recovery_mutation_scope_register(uint64_t host, uint64_t request,
  KlRecoveryMutationScopePort port, uint64_t *out_registration);
+/* Explicit discard: source=0 only for a detached host. ID32 is platform locator
+ * metadata; observation fingerprint and confirmation authority remain Rust-owned.
+ * Unregister cancels all pending confirmations. Scope is synchronous ABI1. */
+uint32_t kl_recovery_discard_scope_register(uint64_t host, uint64_t source,
+ const uint8_t *source_id, KlRecoveryMutationScopePort port, uint64_t *out_registration);
+uint32_t kl_recovery_discard_scope_unregister(uint64_t host, uint64_t registration);
+uint32_t kl_recovery_discard_execution_revoked(uint64_t host, uint64_t ticket,
+ uint64_t registration, uint8_t *out_revoked);
 uint32_t kl_recovery_mutation_scope_unregister(uint64_t host, uint64_t registration);
 /* Private recovery-copy authentication/transaction capability, ABI1/reserved0.
  * Same owned synchronous, same-thread exactly-once lease contract as above.
@@ -864,6 +872,8 @@ typedef struct {
 uint32_t kl_recovery_copy_scope_register(uint64_t host, uint64_t source,
  const uint8_t *recovery_id32, const uint8_t *expected_fingerprint32,
  KlRecoveryCopyScopePort port, uint64_t *out_registration);
+uint32_t kl_recovery_copy_scope_register_discard(uint64_t host, uint64_t source,
+ uint64_t confirmation, KlRecoveryCopyScopePort port, uint64_t *out_registration);
 uint32_t kl_recovery_copy_scope_unregister(uint64_t host, uint64_t registration);
 
 

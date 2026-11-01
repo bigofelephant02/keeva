@@ -34,6 +34,7 @@ class SyntheticCore {
   bool failRecoveryAuthentication = false;
   Completer<Object?>? recoveryPreparationCompletion;
   int opens = 0, saves = 0, discards = 0, reloads = 0;
+  int discardPreparations = 0, discardScopeCloses = 0;
   int reloadExpectedDiscards = 1;
   int abandonedUnlocks = 0, revokedUnlocks = 0;
   bool conflictSave = false, denyDiscardInspection = false, failDiscard = false;
@@ -175,9 +176,9 @@ class SyntheticCore {
           'Legacy recovery authentication business route forbidden',
         );
       case 'prepareRecoveryCopyScope':
-        expectSync(args.keys.toSet(), {'selection', 'ticket', 'attempt'});
+        expectSync(args.keys.toSet(), {'selection', 'confirmation', 'attempt'});
         expectSync(args['selection'], expectedSource);
-        expectSync(args['ticket'], 'synthetic-observation-ticket');
+        expectSync(args['confirmation'], 97);
         recoveryCopyAttempt = args['attempt'] as String;
         recoveryCopyFrozenSource = recoveryCopySource;
         return {
@@ -1262,12 +1263,35 @@ class SyntheticCore {
         recoveryDisposition = 0;
         return true;
       case 'prepareDiscard':
+      case 'discard':
+        throw StateError('Legacy discard business route forbidden');
+      case 'prepareRecoveryDiscardScope':
+        expectSync(args.keys.toSet(), {'selection', 'attempt'});
+        expectSync(args['selection'], expectedSource);
+        return {
+          'host': 2,
+          'source': recoveryCopySource,
+          'registration': 96,
+          'selection': expectedSource,
+          'ticket': args['attempt'],
+        };
+      case 'endRecoveryDiscardScope':
+        discardScopeCloses++;
+        return true;
+      case 'syntheticPrepareRecoveryDiscard':
+        discardPreparations++;
         if (denyDiscardInspection)
           throw PlatformException(code: 'file_access', message: '无法读取原文件');
-        return 'synthetic-observation-ticket';
-      case 'discard':
+        return true;
+      case 'syntheticExecuteRecoveryDiscard':
         if (failDiscard)
           throw PlatformException(code: 'core_10', message: '确认已失效，较新的修改仍保留');
+        expectSync(args['ticket'], 97);
+        dirty = false;
+        discards++;
+        return true;
+      case 'revokeDiscardPresentation':
+        expectSync(args['ticket'], 97);
         if (notifyRevocation)
           await TestDefaultBinaryMessengerBinding
               .instance
@@ -1279,9 +1303,6 @@ class SyntheticCore {
                 ),
                 (_) {},
               );
-        expectSync(args['ticket'] == 'synthetic-observation-ticket', isTrue);
-        dirty = false;
-        discards++;
         return true;
       case 'snapshot':
         snapshotReads++;
@@ -2137,6 +2158,56 @@ void main() {
   }
 
   testWidgets(
+    'unavailable discard inspection does not block restoring retained changes',
+    (tester) async {
+      final core = SyntheticCore()
+        ..recoveryDisposition = 1
+        ..denyDiscardInspection = true;
+      await lockedRecovery(tester, core);
+      expect(
+        tester
+            .widget<TextButton>(find.widgetWithText(TextButton, '放弃修改'))
+            .onPressed,
+        isNull,
+      );
+      await tester.tap(find.text('恢复修改'));
+      await tester.pumpAndSettle();
+      expect(core.unlocks, 1);
+      expect(core.discards, 0);
+      expect(core.discardScopeCloses, 1);
+    },
+  );
+  testWidgets(
+    'recovery copy can acquire a fresh witness after initial discard inspection failed',
+    (tester) async {
+      final core = SyntheticCore()
+        ..recoveryDisposition = 3
+        ..denyDiscardInspection = true;
+      await lockedRecovery(tester, core);
+      core.denyDiscardInspection = false;
+      await tester.tap(find.text('保留修改另存'));
+      await tester.pumpAndSettle();
+      expect(core.discardPreparations, 2);
+      expect(core.recoveryPreparations, 1);
+      expect(core.recoveryCopies, 1);
+      expect(core.discards, 0);
+      expect(core.discardScopeCloses, 2);
+    },
+  );
+  testWidgets(
+    'canceling retained recovery never executes the prepared discard',
+    (tester) async {
+      final core = SyntheticCore()..recoveryDisposition = 1;
+      await lockedRecovery(tester, core);
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      expect(core.discardPreparations, 1);
+      expect(core.discardScopeCloses, 1);
+      expect(core.discards + core.unlocks + core.recoveryPreparations, 0);
+    },
+  );
+
+  testWidgets(
     'saved recovery is cleaned automatically and the original unlock continues',
     (tester) async {
       final core = SyntheticCore()..recoveryDisposition = 2;
@@ -2603,7 +2674,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(core.reloads, 0);
     expect(core.dirty, isTrue);
-    expect(find.text('确认已失效，较新的修改仍保留'), findsOneWidget);
+    expect(find.text('保留的修改已改变，较新的内容仍会保留。请重新确认。'), findsOneWidget);
   });
   testWidgets('locking a conflict dialog cannot later reload or copy', (
     tester,
@@ -5120,6 +5191,30 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+  testWidgets(
+    'unavailable discard inspection still allows saving before leaving',
+    (tester) async {
+      final core = SyntheticCore()..denyDiscardInspection = true;
+      await prepare(tester, core);
+      await stageGroup(tester, core);
+      await tester.tap(find.byKey(const Key('open')));
+      await tester.pumpAndSettle();
+      expect(find.text('保存对密码库的修改？'), findsOneWidget);
+      expect(
+        tester
+            .widget<TextButton>(find.widgetWithText(TextButton, '放弃修改'))
+            .onPressed,
+        isNull,
+      );
+      await tester.tap(find.widgetWithText(FilledButton, '保存'));
+      await tester.pumpAndSettle();
+      expect(core.saves, 1);
+      expect(core.discards, 0);
+      expect(core.opens, 2);
+      expect(core.discardScopeCloses, 1);
+    },
+  );
+
   testWidgets('discard uses reviewed observation before switching vault', (
     tester,
   ) async {

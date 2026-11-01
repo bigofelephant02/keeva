@@ -1,0 +1,179 @@
+    Checking vault_application v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_application)
+    Checking vault_kdbx v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_kdbx)
+    Checking vault_storage v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_storage)
+    Checking vault_host v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_host)
+    Checking vault_native v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_native)
+error: enum `BridgeRecoveryDiscardError` is never used
+    --> crates/vault_native/src/api.rs:2881:10
+     |
+2881 | pub enum BridgeRecoveryDiscardError {
+     |          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+     = note: `-D dead-code` implied by `-D warnings`
+     = help: to override `-D warnings` add `#[allow(dead_code)]`
+
+error: struct `BridgeRecoveryDiscardTicket` is never constructed
+    --> crates/vault_native/src/api.rs:2893:12
+     |
+2893 | pub struct BridgeRecoveryDiscardTicket {
+     |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: struct `BridgeRecoveryDiscardExecution` is never constructed
+    --> crates/vault_native/src/api.rs:2899:12
+     |
+2899 | pub struct BridgeRecoveryDiscardExecution {
+     |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: function `prepare_recovery_discard` is never used
+    --> crates/vault_native/src/api.rs:2906:8
+     |
+2906 | pub fn prepare_recovery_discard(
+     |        ^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: function `cancel_recovery_discard` is never used
+    --> crates/vault_native/src/api.rs:2921:8
+     |
+2921 | pub fn cancel_recovery_discard(
+     |        ^^^^^^^^^^^^^^^^^^^^^^^
+
+error: function `execute_recovery_discard` is never used
+    --> crates/vault_native/src/api.rs:2935:8
+     |
+2935 | pub fn execute_recovery_discard(
+     |        ^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: field `port` is never read
+  --> crates/vault_native/src/local/recovery_discard.rs:38:5
+   |
+33 | struct Registration {
+   |        ------------ field in this struct
+...
+38 |     port: Owned,
+   |     ^^^^
+
+error: function `status_error` is never used
+  --> crates/vault_native/src/local/recovery_discard.rs:60:4
+   |
+60 | fn status_error(s: Status) -> Error {
+   |    ^^^^^^^^^^^^
+
+error: struct `Lease` is never constructed
+   --> crates/vault_native/src/local/recovery_discard.rs:198:8
+    |
+198 | struct Lease<'a> {
+    |        ^^^^^
+
+error: function `check` is never used
+   --> crates/vault_native/src/local/recovery_discard.rs:203:22
+    |
+203 | unsafe extern "C" fn check(raw: *mut c_void) -> u32 {
+    |                      ^^^^^
+
+error: function `publish` is never used
+   --> crates/vault_native/src/local/recovery_discard.rs:212:22
+    |
+212 | unsafe extern "C" fn publish(raw: *mut c_void, action: Action, context: *mut c_void) -> u32 {
+    |                      ^^^^^^^
+
+error: function `denied` is never used
+   --> crates/vault_native/src/local/recovery_discard.rs:233:22
+    |
+233 | unsafe extern "C" fn denied(raw: *mut c_void) {
+    |                      ^^^^^^
+
+error: enum `Work` is never used
+   --> crates/vault_native/src/local/recovery_discard.rs:240:6
+    |
+240 | enum Work {
+    |      ^^^^
+
+error: struct `Call` is never constructed
+   --> crates/vault_native/src/local/recovery_discard.rs:244:8
+    |
+244 | struct Call<'a> {
+    |        ^^^^
+
+error: function `action` is never used
+   --> crates/vault_native/src/local/recovery_discard.rs:252:22
+    |
+252 | unsafe extern "C" fn action(raw: *mut c_void, value: KlLocalScope) -> u32 {
+    |                      ^^^^^^
+
+error: function `run` is never used
+   --> crates/vault_native/src/local/recovery_discard.rs:306:4
+    |
+306 | fn run(r: &Registration, stamp: Stamp, work: Work) -> Result<Option<[u8; 32]>, Status> {
+    |    ^^^
+
+error: function `prepare` is never used
+   --> crates/vault_native/src/local/recovery_discard.rs:336:15
+    |
+336 | pub(crate) fn prepare(owner: u64, source: u64, registration: u64) -> Result<Ticket, Error> {
+    |               ^^^^^^^
+
+error: function `cancel` is never used
+   --> crates/vault_native/src/local/recovery_discard.rs:416:15
+    |
+416 | pub(crate) fn cancel(owner: u64, ticket: u64) -> Result<(), Error> {
+    |               ^^^^^^
+
+error: function `execute` is never used
+   --> crates/vault_native/src/local/recovery_discard.rs:429:15
+    |
+429 | pub(crate) fn execute(owner: u64, ticket: u64, registration: u64) -> Execution {
+    |               ^^^^^^^
+
+error: could not compile `vault_native` (lib) due to 19 previous errors
+warning: build failed, waiting for other jobs to finish...
+error: fields `host`, `source`, and `registration` are never read
+    --> crates/vault_native/src/api.rs:2894:9
+     |
+2893 | pub struct BridgeRecoveryDiscardTicket {
+     |            --------------------------- fields in this struct
+2894 |     pub host: u64,
+     |         ^^^^
+2895 |     pub source: u64,
+     |         ^^^^^^
+2896 |     pub registration: u64,
+     |         ^^^^^^^^^^^^
+     |
+     = note: `-D dead-code` implied by `-D warnings`
+     = help: to override `-D warnings` add `#[allow(dead_code)]`
+
+error: fields `host`, `ticket`, and `registration` are never read
+    --> crates/vault_native/src/api.rs:2900:9
+     |
+2899 | pub struct BridgeRecoveryDiscardExecution {
+     |            ------------------------------ fields in this struct
+2900 |     pub host: u64,
+     |         ^^^^
+2901 |     pub ticket: u64,
+     |         ^^^^^^
+2902 |     pub registration: u64,
+     |         ^^^^^^^^^^^^
+
+error: this `if` statement can be collapsed
+  --> crates/vault_native/src/local/recovery_discard_tests.rs:79:5
+   |
+79 | /     if mode == 6 {
+80 | |         if let Some(hook) = p.after.lock().unwrap().take() {
+81 | |             let code = hook();
+82 | |             if code != 0 {
+...  |
+86 | |     }
+   | |_____^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.92.0/index.html#collapsible_if
+   = note: `-D clippy::collapsible-if` implied by `-D warnings`
+   = help: to override `-D warnings` add `#[allow(clippy::collapsible_if)]`
+help: collapse nested if block
+   |
+79 ~     if mode == 6
+80 ~         && let Some(hook) = p.after.lock().unwrap().take() {
+81 |             let code = hook();
+...
+84 |             }
+85 ~         }
+   |
+
+error: could not compile `vault_native` (lib test) due to 4 previous errors

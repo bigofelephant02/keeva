@@ -258,21 +258,20 @@ class RecoveryCopyRequest {
 }
 
 /// Fresh authentication goes directly to Rust. Native receives only exact
-/// capability/opaque-owner metadata; its saved C observation pins the UI choice.
+/// capability/opaque-owner metadata; Rust’s opaque confirmation pins the UI choice.
 Future<RecoveryCopyRequest> prepareSelectedRecoveryCopy({
   required MethodChannel channel,
   required String selection,
-  required String confirmationTicket,
+  required int confirmationTicket,
   required String password,
   required bool Function() isCurrent,
 }) async {
   if (!isCurrent() ||
       selection.isEmpty ||
-      confirmationTicket.isEmpty ||
-      confirmationTicket.length > 80 ||
+      !_positive(confirmationTicket) ||
       _attempt == _maximum)
     throw _stale();
-  final attempt = '$confirmationTicket-${++_attempt}';
+  final attempt = 'recovery-copy-${++_attempt}';
   int? host, source, registration, request;
   var transferred = false;
   try {
@@ -280,7 +279,7 @@ Future<RecoveryCopyRequest> prepareSelectedRecoveryCopy({
       'prepareRecoveryCopyScope',
       {
         'selection': selection,
-        'ticket': confirmationTicket,
+        'confirmation': confirmationTicket,
         'attempt': attempt,
       },
     );

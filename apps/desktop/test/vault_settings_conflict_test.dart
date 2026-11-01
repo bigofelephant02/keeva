@@ -22,7 +22,7 @@ class PreacceptConflictCore extends SettingsCore {
   final attempts = <String>[];
   @override
   Future<Object?> handle(MethodCall call) async {
-    if (call.method == 'prepareDiscard') {
+    if (call.method == 'syntheticPrepareRecoveryDiscard') {
       discardInspections++;
       if (savedReceipt) return super.handle(call);
       throw PlatformException(code: 'core_11', message: '没有恢复记录');

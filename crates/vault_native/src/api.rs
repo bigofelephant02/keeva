@@ -2876,3 +2876,79 @@ pub fn query_recovery_catalog(
         Err(BridgeRecoveryCatalogError::InvalidHandle)
     }
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BridgeRecoveryDiscardError {
+    InvalidArgument,
+    InvalidHandle,
+    StaleEpoch,
+    Conflict,
+    NotFound,
+    ResourceLimit,
+    StorageUnavailable,
+    RecoveryRequired,
+    CommitUncertain,
+    Internal,
+}
+pub struct BridgeRecoveryDiscardTicket {
+    pub host: u64,
+    pub source: u64,
+    pub registration: u64,
+    pub ticket: u64,
+}
+pub struct BridgeRecoveryDiscardExecution {
+    pub host: u64,
+    pub ticket: u64,
+    pub registration: u64,
+    pub revoked: bool,
+    pub error: Option<BridgeRecoveryDiscardError>,
+}
+pub fn prepare_recovery_discard(
+    host_handle: u64,
+    source: u64,
+    registration: u64,
+) -> Result<BridgeRecoveryDiscardTicket, BridgeRecoveryDiscardError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        super::local::recovery_discard::prepare(host_handle, source, registration)
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (host_handle, source, registration);
+        Err(BridgeRecoveryDiscardError::InvalidHandle)
+    }
+}
+pub fn cancel_recovery_discard(
+    host_handle: u64,
+    ticket: u64,
+) -> Result<(), BridgeRecoveryDiscardError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        super::local::recovery_discard::cancel(host_handle, ticket)
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (host_handle, ticket);
+        Err(BridgeRecoveryDiscardError::InvalidHandle)
+    }
+}
+pub fn execute_recovery_discard(
+    host_handle: u64,
+    ticket: u64,
+    registration: u64,
+) -> BridgeRecoveryDiscardExecution {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        super::local::recovery_discard::execute(host_handle, ticket, registration)
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        BridgeRecoveryDiscardExecution {
+            host: host_handle,
+            ticket,
+            registration,
+            revoked: false,
+            error: Some(BridgeRecoveryDiscardError::InvalidHandle),
+        }
+    }
+}

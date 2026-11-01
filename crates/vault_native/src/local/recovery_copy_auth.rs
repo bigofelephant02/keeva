@@ -450,3 +450,47 @@ pub(crate) fn cancel(owner: u64, request: u64) -> Result<(), Error> {
 #[cfg(test)]
 #[path = "recovery_copy_auth_tests.rs"]
 mod tests;
+
+/// # Safety
+/// Owned synchronous provider and aligned writable output. Confirmation is an
+/// opaque Rust observation, never a caller-provided fingerprint or model.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_recovery_copy_scope_register_discard(
+    owner: u64,
+    source: u64,
+    confirmation: u64,
+    port: KlRecoveryCopyScopePort,
+    out: *mut u64,
+) -> u32 {
+    guard(|| {
+        if out.is_null() {
+            return Err(Status::InvalidArgument);
+        }
+        unsafe { out.write(0) };
+        let result = super::recovery_discard::with_copy_confirmation(
+            owner,
+            source,
+            confirmation,
+            |id, fingerprint| {
+                backup_read::raw_status(unsafe {
+                    kl_recovery_copy_scope_register(
+                        owner,
+                        source,
+                        id.as_ptr(),
+                        fingerprint.as_ptr(),
+                        port,
+                        out,
+                    )
+                })
+            },
+        );
+        if result.is_err() {
+            let registration = unsafe { out.read() };
+            if registration != 0 {
+                let _ = kl_recovery_copy_scope_unregister(owner, registration);
+            }
+            unsafe { out.write(0) };
+        }
+        result
+    })
+}
