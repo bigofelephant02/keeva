@@ -340,7 +340,8 @@
 - [x] **F-04b系统存储适配（有限合成验证）** 独立DP Keychain/biometryCurrentSet/ThisDeviceOnly provider，精确add-only/借bytes/read/delete与错误分类；strictSwift6/macOS12编译、内存假SecItem harness和verifier3测试通过。未接产品/ABI，未真实Keychain或生物识别，store成功不是登记完成。见quick-unlock-provider.md。
 - [x] **F-04b认证适配（有限自动化验证）** 独立零化one-shot材料与普通/quick/其他来源；摘要使用原KDF/认证/预算，readonly不升writer，quick/stage/改密不继承登记材料。默认1/local-write3、Foundation67/330.509s通过；4.0仅头拒绝非真实认证，未接Native/FRB/UI或系统授权。见quick-unlock-authentication.md。
 - [x] **F-04b摘要路径互操作（六组合成验证）** KeePass独立输入→新摘要解锁/编码→KeePass完整比较/重存与KeePassXC语义/附件bytes，三KDF×两cipher均通过；旧普通24组另行回归，原件/已有输出不变。仅dev probe，无4.0/系统/GUI验收；见quick-unlock-interop.md。
-- [ ] **F-04b** 解决规格 §3.3 与当前禁用决策的差距：设计并验证可选择开启的安全快速解锁，或由产品需求明确批准调整 V1 范围；不得仅凭“设备支持生物识别”就存储主密码或声称已启用。认证材料、系统provider及新摘要4.1六组互操作有限切片已实现；Rust登记/撤销与来源生命周期、typed产品接入、正确签名profile和真机合成库仍待完成。
+- [x] **F-04b Core登记所有权（有限自动化验证）** exact来源/epoch/generation/revision登记、随机record/全局有界owner、typed readback结果、幂等receipt及迟到精确清理/失败债务/foreign不误删；默认11/可写11与Foundation67/336.505s通过。未接Native/真实系统，无跨进程日志或产品configured；见quick-unlock-enrollment.md。
+- [ ] **F-04b** 解决规格 §3.3 与当前禁用决策的差距：设计并验证可选择开启的安全快速解锁，或由产品需求明确批准调整 V1 范围；不得仅凭“设备支持生物识别”就存储主密码或声称已启用。认证材料、Core登记/撤销、系统provider及新摘要4.1六组互操作有限切片已实现；跨进程日志/持久配置owner及改密撤销、Native/typed产品接入、正确签名profile和真机合成库仍待完成。
 
 ### G — V1 发布门槛
 
@@ -374,7 +375,7 @@
 
 1. **B-06 / F-03 联合验收**：按当前源码复核，§12设置入口已实现，旧“这些设置尚未实现/写命令未迁”只作历史，不再重复开发。用同一正式候选完成逐屏入口/按钮/品牌与中性色、三种布局及关键对话框截图；真实系统高对比/大文本、主窗口与两类设置的实际Tab/Shift-Tab/VoiceOver朗读及错误/锁定清除。AX节点存在或进程启动不能替代实际朗读。
 2. **F-03 有限故障验收**：当前库设置上述四类有限故障及接受前冲突三选已由F-03x/y通过，不再重复；主密码补保护点失败/已接受后保存失败/锁定撤销（复用Release32成功及独立新开旧拒）；设置冷重开与跨窗口持久化联合复核。已有独立保真与备份目录离线证据可复用，不扩成所有设置同时提交的新需求。
-3. **A-05 / F-04b**：普通及恢复解锁已由A-05ao/ap迁移；剩余创建、私有恢复副本及恢复记录/放弃流程的编排继续迁Rust/typed合同后实删Swift旧路径；快速解锁仍须填补§3.3的条件性实现差距。备份浏览迁移的当前精确边界以最新合同/进度为准，不能因原生选址适配存在而重复认定业务还在Swift。
+3. **A-05 / F-04b**：旧业务路由及活跃writer/保存证明边界已由A-05bi/bk/bl/bm/bn迁移，创建、恢复副本、显式放弃不要重复开发或重建已取消四选一流程。剩余3组9入口的完整产品故障验收以frb-gap/swift-boundary-audit及最新简化合同为准。快速解锁材料、Core登记、窄系统provider和六组新路径互操作已有限验证，继续跨进程日志/持久配置owner、Native/typed与正确profile实机接入；不能因系统选址或钥匙串适配本身仍用Swift就认定业务未迁。
 4. **G-01 / G-02 / G-03**：补全部P0产品验收、安全/性能与签名公证；A-04有限关已通过，避免重复其32阶段矩阵，边界见A04-write-recovery-acceptance.md。B/F不额外承担完整F2/公证父项的关闭条件。
 
 工作树可能存在其他 Agent 的未提交改动；接手者先确认其归属，不要混入自己的任务提交。正式应用可能正在运行，不要强制退出；实机验证只用隔离 Release + 合成库。

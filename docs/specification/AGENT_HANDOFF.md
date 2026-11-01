@@ -1,6 +1,8 @@
 ## 2026-11-02 当前接续
 
-新摘要路径独立KeePass/KeePassXC六组（三KDF×两cipher、password-only 4.1）已通过语义/历史附件/独立重存与原件不变，普通24组也另行回归通过；dev-only probe不进产品，见quick-unlock-interop.md。4.0与系统/生命周期不由此证明，Core登记另项验证中，固定30/37、7未完成。
+Core登记所有权已实现并通过默认11/可写11及Foundation67/336.505s：随机record、exact来源/epoch/generation/revision、typed验证/幂等receipt、lock/cancel迟到清理、有界process-owned债务及foreign不误删。见quick-unlock-enrollment.md；不是inspect-only，也不设configured。下一步必须跨进程日志与稳定库身份/credentialgeneration配置owner、改密撤销，再接Native rawbytes/provider真实readback与请求取消、typed UI和profile真机。薄Swift裸delete仅在Rust证明per-request所有权后可用，不能直接满足foreign清理合同。旧创建/放弃等源码路由已清零，A-05余9入口为产品矩阵勿重复迁移；正式65不覆盖，固定30/37、7未完成。
+
+新摘要路径独立KeePass/KeePassXC六组（三KDF×两cipher、password-only 4.1）已通过语义/历史附件/独立重存与原件不变，普通24组也另行回归通过；dev-only probe不进产品，见quick-unlock-interop.md。4.0与真实系统/生命周期不由此证明，Core登记另项见上，固定30/37、7未完成。
 
 F-04b Rust认证材料基础已通过默认1/local-write3及Foundation67/330.509s：独立Zeroizing owner、MasterPassword/QuickUnlock/Other来源、one-shot提取、原KDF摘要解锁与readonly不升权，stage/改密不复制登记能力。见quick-unlock-authentication.md。未接Native/FRB/UI，下一步必须Core-owned准确来源/epoch/generation/revision登记与撤销/未知回执合同，再接已验证的窄OS provider/typed UI和真机profile；4.0只做头拒绝，快速路径独立互操作仍需补。勿把两底层切片声称已启用产品功能；固定30/37、7未完成。
 

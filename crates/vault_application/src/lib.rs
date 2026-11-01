@@ -22,6 +22,7 @@ mod cache_budget;
 pub mod events;
 pub mod explicit_discard;
 pub mod password;
+pub mod quick_unlock;
 pub mod recovery_retirement;
 pub mod source;
 mod source_snapshot;
@@ -402,6 +403,7 @@ struct RegisteredSource {
 
 #[derive(Default)]
 struct HostState {
+    enrollments: quick_unlock::Ledger,
     generation: u64,
     closed: bool,
     sessions: BTreeMap<u64, Session>,
@@ -418,10 +420,12 @@ struct HostState {
 
 impl HostState {
     fn changed(&mut self) -> Result<(), CoreError> {
+        quick_unlock::prune(self);
         if let Err(error) = self.journal.changed() {
             // Exhaustion cannot wrap/reuse a cursor. Fail closed even if the
             // mutation already happened; no partially observed host is reused.
             self.closed = true;
+            quick_unlock::clear(self);
             self.sessions.clear();
             self.recovery_retirements.clear();
             self.sources.clear();
@@ -452,6 +456,7 @@ impl Default for CoreHost {
 impl CoreHost {
     fn state(&self) -> Result<MutexGuard<'_, HostState>, CoreError> {
         let mut state = self.state.lock().map_err(|_| CoreError::Internal)?;
+        quick_unlock::prune(&mut state);
         if state.closed {
             return Err(CoreError::InvalidHandle);
         }
@@ -1383,6 +1388,7 @@ impl CoreHost {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         state.closed = true;
+        quick_unlock::clear(&mut state);
         #[cfg(any(test, feature = "dev-fixtures", feature = "local-write"))]
         state.saves.invalidate_all();
         state.sessions.clear();

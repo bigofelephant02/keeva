@@ -1,3 +1,10 @@
+## 2026-11-02：Core-owned 快速解锁登记、撤销与清理责任
+
+- Application新quick_unlock ledger绑定source/hostgeneration/sourceepoch/token/epoch/revision/文档实例，仅主密码来源可取one-shot材料。可信熵32byte record拒全零/碰撞，provider调用前预留全局最多64所有权；固定同provider/record，typed存储结果与readback验证，finish幂等交opaque receipt但不设产品configured。跨OS不持host mutex，原scope准入默认拒绝。
+- cancel/lock/close/source刷新/revision变化等撤销未交接请求，在途写入返回后才精确cleanup；成功交接不因普通lock误删，显式退休凭owned receipt。未知/取消先保留可能发布责任，失败清理进process-owned有界债务，shutdown/host销毁后可重试。首次Foreign绝不删；Uncertain后Foreign不能抹掉旧责任，清理也须per-request所有权证明、不能只比locator；新底层Swift裸delete不能直接当完整provider清理。
+- 默认11/可写11生命周期/并发故障组通过，涵盖回执丢失/同请求重试/七种撤销/来源认证错误/坏熵/foreign不误删/host销毁债务。首轮Foundation在两处collapsible_if严格Clippy停止，修正后先allfeatures/alltargets Clippy通过，再完整Foundation67/336.505s通过。首次unused变量也已修；失败日志与最终证据均保留，见quick-unlock-enrollment.md。
+- 无Native/FRB/ABI/UI接入、未真实Keychain/生物识别；仍缺跨进程崩溃清理日志、稳定库身份/credentialgeneration持久配置owner及改密撤销、Native请求取消/系统readback/typed开启回退和正确profile实机验收。未改Flutter，不重复1309全量，正式65不覆盖；固定 **30/37完成、7未完成**，F-04b保持开放。另纠正优先队列旧“创建/放弃仍待迁”措辞为现有9入口产品故障验收，避免重复已删除的Swift业务。
+
 ## 2026-11-02：新摘要路径六组独立互操作
 
 - 新增仅dev-fixtures+local-write可编译的显式合成probe：普通主密码只读认证→one-shot材料→新摘要可编辑解锁→编码；检查readonly不升权、quick不再登记及错误摘要拒绝。固定合成凭据/标记工作区、create-only，不进入产品；旧probe只提取公共有界输入读取，未改KDF或cipher。

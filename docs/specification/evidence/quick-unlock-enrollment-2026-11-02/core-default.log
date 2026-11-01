@@ -1,0 +1,27 @@
+   Compiling vault_application v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_application)
+warning: unused variable: `entry`
+   --> crates/vault_application/src/quick_unlock.rs:283:31
+    |
+283 |             if let Some((&id, entry)) = state
+    |                               ^^^^^ help: if this is intentional, prefix it with an underscore: `_entry`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: `vault_application` (lib test) generated 1 warning (run `cargo fix --lib -p vault_application --tests` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.65s
+     Running unittests src/lib.rs (target/debug/deps/vault_application-801cd660d40cd895)
+
+running 11 tests
+test quick_unlock::tests::broken_entropy_does_not_consume_primary_material ... ok
+test quick_unlock::tests::canceled_and_notstored_outcomes_do_not_produce_receipts ... ok
+test quick_unlock::tests::cleanup_failure_survives_shutdown_and_is_explicitly_retryable ... ok
+test quick_unlock::tests::every_untransferred_lifecycle_revocation_removes_exact_record ... ok
+test quick_unlock::tests::first_foreign_record_is_never_deleted_or_claimed ... ok
+test quick_unlock::tests::foreign_after_uncertain_keeps_ownership_debt_without_deleting_foreign_item ... ok
+test quick_unlock::tests::host_destruction_preserves_failed_cleanup_for_process_maintenance ... ok
+test quick_unlock::tests::inflight_cancel_lock_and_shutdown_wait_to_delete_until_late_store_returns ... ok
+test quick_unlock::tests::source_tuple_and_primary_authentication_are_required ... ok
+test quick_unlock::tests::uncertain_retry_reconciles_same_record_and_cannot_swap_provider ... ok
+test quick_unlock::tests::verified_receipt_lost_responses_and_foreign_host_retirement ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 85 filtered out; finished in 0.01s

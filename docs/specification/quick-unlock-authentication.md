@@ -22,6 +22,6 @@ KDBX 适配器在 password-only 主密码成功认证后，才把独立 `Zeroizi
 
 ## 下一步必须接入
 
-Core owned 登记/认证 request 须绑定准确 source、host generation、source/session epoch、所见 revision 和稳定库身份；锁定、切库、注销及凭据变化撤销。系统存储成功后还需交互读取和验证材料才能确认配置完成；丢回执/迟到存储必须有精确 record 回收，不能全局猜删。材料不得经过 Dart/FRB 普通序列化。
+Core-owned 登记请求及内进程撤销/清理责任已由 [quick-unlock-enrollment.md](quick-unlock-enrollment.md) 有限验证，绑定准确 source、host generation、source/session epoch、所见 revision 和文档实例；持久稳定库身份/credential generation、跨进程日志及完整配置 owner 仍缺。系统存储成功后还需实际交互读取和验证，不能把合成 provider 的 Verified 当成系统配置证明；材料不得经过 Dart/FRB 普通序列化。
 
 随后接 Native 与 typed Flutter 的明确开启/禁用、快速失败回主密码，以及受正确 profile 授权签名的合成库开启、冷开、取消、锁定中断、改密、撤销、更新身份及辅助功能验收。复用 [系统 provider](quick-unlock-provider.md)，不在 Swift 再造登记业务状态。F-04b 保持开放；固定 30/37 完成、7 项未完成。
