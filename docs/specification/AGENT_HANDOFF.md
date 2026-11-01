@@ -137,3 +137,7 @@ A-05as已交付候选58的typed附件导出，Swift旧exportAttachment业务已�
 ### 最新切片 A-05au（2026-11-01）
 
 普通原文件的open/lock恢复状态已迁typed Rust，旧Swift检查和生产helper实删；ABI16/RecoveryReadScopePort1。Native141/Application115/Foundation66/Flutter887及61真实四状态/损坏阻断/恢复保存/清理冷开、2完整独立比较通过。下一步继续放弃票据/恢复列表/detached副本、创建/另存/导入；勿重复普通检查。见typed-recovery-state-contract.md，顶层仍30/37完成、7项未完成，V1全关卡仍未通过。
+
+### 最新切片 A-05av（2026-11-01）
+
+手动备份执行/检查已迁typed Rust，同一ManualBackup计划与显式absence→重试，Swift旧备份状态分支实删；ABI16保持。Native148/Foundation66/Flutter905+最终19、62真实成功/权限失败/重授权检查/明确重试/冷开与4完整独立比较通过。普通SaveAs、创建、恢复副本/票据/列表、导入继续按frb-gap当前路由推进，不重复手动备份。见typed-manual-backup-contract.md，固定30/37完成、7项未完成，全V1仍未通过。

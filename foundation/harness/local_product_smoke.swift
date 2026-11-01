@@ -110,10 +110,21 @@ private func manualBackupRoundtrip(_ original: Data, _ mode: Int) throws {
     let (prepared, request) = try prepareManualBackup(owner, token, 0, access, capability, "manual-clean.kdbx")
     try check(prepared == KL_OK && request != 0)
     defer { _ = kl_save_as_close(owner, request) }
-    let created = try access.withDirectory(capability) { lease in try withLocalDirectoryScope(lease) { kl_save_as_create(owner, request, $0) } }
+    var adopted: NativeSaveAsBinding? = try .adoptOpaque(host: owner, context: request, access: access, capability: capability)
+    let freshAccess = NativeWriteDirectoryAccess(backend: Scope(root))
+    defer { freshAccess.shutdown() }
+    let freshGrant = try freshAccess.openBookmark(bookmark())
+    var replacement: NativeSaveAsBinding? = try adopted!.replacingPlatformGrant(access: freshAccess, capability: freshGrant)
+    adopted = nil
+    access.revoke(capability)
+    var phase: UInt32 = 99
+    try check(replacement?.opaqueContext == request && kl_save_as_state(owner, request, &phase) == KL_OK && phase == 0)
+    let created = try freshAccess.withDirectory(freshGrant) { lease in try withLocalDirectoryScope(lease) { kl_save_as_create(owner, request, $0) } }
     try check(created == KL_OK)
     let finished = try recoveryAccess.withDirectory(recovery) { lease in try withLocalDirectoryScope(lease) { kl_save_as_finish(owner, request, $0) } }
     try check(finished == KL_OK)
+    replacement = nil
+    try check(kl_save_as_state(owner, request, &phase) == KL_INVALID_HANDLE)
     var status = KlSessionStatus()
     try check(kl_session_status(owner, token.handle, &status) == KL_OK && status.unlocked == 1 && status.epoch == token.epoch)
     let copied = try Data(contentsOf: root.appendingPathComponent("manual-clean.kdbx"))

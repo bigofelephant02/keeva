@@ -446,6 +446,57 @@ pub extern "C" fn kl_save_as_close(owner: u64, handle: u64) -> u32 {
     })
 }
 
+// Narrow typed manual-backup access: the existing SaveAsPlan remains the only
+// candidate/publication state. No second encrypted candidate or phase cache.
+pub(super) fn manual_check(
+    owner: u64,
+    request: u64,
+    token: SessionToken,
+    revision: u64,
+) -> Result<(), Status> {
+    let c = get(owner, request)?;
+    if c.plan.manual_backup_identity() != Some((token, revision)) {
+        return Err(Status::StaleEpoch);
+    }
+    if !Arc::ptr_eq(&hosts().get(owner).map_err(Status::from)?, &c.host) {
+        return Err(Status::InvalidHandle);
+    }
+    c.host.save_as_candidate(&c.plan).map_err(Status::from)?;
+    Ok(())
+}
+pub(super) fn manual_finish(owner: u64, request: u64) -> Result<(), Status> {
+    let c = get(owner, request)?;
+    let _io = c.io.try_lock().map_err(|_| Status::Conflict)?;
+    if !c.plan.is_manual_backup() {
+        return Err(Status::InvalidArgument);
+    }
+    c.host.finish_save_as(&c.plan).map_err(Status::from)?;
+    Ok(())
+}
+pub(super) fn manual_cancel(owner: u64, request: u64) -> Result<(), Status> {
+    let c = {
+        let mut requests = SAVES_AS.lock().map_err(|_| Status::Internal)?;
+        let Some(c) = requests.get(&request) else {
+            return Ok(());
+        };
+        if c.owner != owner || !c.plan.is_manual_backup() {
+            return Err(Status::InvalidHandle);
+        }
+        requests.remove(&request).ok_or(Status::Internal)?
+    };
+    // Removal releases quota even if lifecycle already revoked the Core plan.
+    let _ = c.host.cancel_save_as(&c.plan);
+    Ok(())
+}
+
+pub(super) fn manual_name_matches(owner: u64, request: u64, name: &str) -> Result<(), Status> {
+    let c = get(owner, request)?;
+    if !c.plan.is_manual_backup() || c.destination.get().is_none_or(|d| d.basename() != name) {
+        return Err(Status::InvalidArgument);
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

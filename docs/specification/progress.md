@@ -1,3 +1,9 @@
+## 2026-11-01：A-05av手动备份执行/检查迁Rust
+
+- 删除Swift旧manualBackup业务、savingAsIsBackup/completeSaveAs备份状态与旧manual prepare分支，Flutter旧runSaveAs备份分支亦删。Rust复用同一Core ManualBackup计划/create-only/finish，ABI16与OutputScope1不变；未确认候选由scope持有，确认后精确同目标重授，发布后未知不得假报失败或成功。ReadyToCreate只显示未生成，等用户明确重试。
+- Native148/7新组/strictClippy/Foundation66及Swift6四凭据opaque共享owner、Flutter905+最后空selection修订后的19专项/analyze、最终62签名/部署通过。62真实取消、无原writer正常备份、输出权限失败保原会话、恢复后同目录检查/未生成不自动写/明确重试成功、锁定冷开通过；原cipher exact/自动存储不变、4完整独立Canonical/重存/XC附件历史参数保真通过。
+- 所有故障恢复，helper正常退出注销移Trash，未读真实库或更改凭据。任务清单勾选A-05av；固定30/37完成、7项未完成，普通另存/创建/恢复副本/放弃与记录列表/导入仍待迁，B/F/G完整关卡仍缺。正式安装另记，见typed-manual-backup-contract.md。
+
 ## 2026-11-01：安装已验收Release61
 
 - 来源6ad30c5的代码hash、主二进制/App.framework、ABI16与严格签名匹配；正式60确认未运行，Release61覆盖 `~/Applications/Keeplune.app` 并注册。归档只保当前与上一份，旧正式60及源构建包注销移Trash；隔离61此前已正常退出退休。

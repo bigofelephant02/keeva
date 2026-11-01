@@ -772,7 +772,14 @@ uint32_t kl_local_attachment_add(uint64_t host, uint64_t local, KlLocalScope rec
  * call, never retains action/context. retain/release thread-safe. No file bytes
  * cross this capability ABI. Basename<=255 UTF8 bytes, no path/control chars.
  * One registration per host; replacement/lock/close/shutdown revokes old scope.
- * First legitimate typed dispatch consumes the capability even on failure.
+ * First legitimate typed dispatch binds the capability exclusively, even on
+ * failure. Attachment export is single-use. A manual-backup prepare retains its
+ * exact pending SaveAsPlan until typed confirm transfers ownership to the caller;
+ * unregister/replacement/drop cancels only unconfirmed plans. Confirmed plans
+ * survive scope retirement and require explicit typed cancel (or owner C close).
+ * Regrant may run only that plan at its pinned directory identity+basename;
+ * reconcile and subsequent create are separate explicit user operations.
+ * Post-publication accessor failure is uncertain, never confirmed success.
  * unregister is owner-exact. Release is never invoked under registry locks. */
 typedef uint32_t (*KlOutputScopeAction)(void *, KlLocalScope);
 typedef struct {

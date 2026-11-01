@@ -102,7 +102,20 @@ class CoreBridge {
     private struct NewLocation { let url: URL; let access: NativeWriteDirectoryAccess; let capability: WriteDirectoryCapability; let bookmark: DirectoryWriteBookmark }
     private var creationLocation: NewLocation?
     private var pendingRecoveryCopy: NativeRecoverySaveAsRequest?
-    private var savingAsIsBackup = false
+    private final class ManualBackupSelection {
+        let ticket = UUID().uuidString
+        let selection: String
+        let token: KlSessionToken
+        var location: NewLocation
+        var scope: NativeOutputScopeRegistration
+        var owner: NativeSaveAsBinding?
+        init(selection: String, token: KlSessionToken, location: NewLocation, scope: NativeOutputScopeRegistration) {
+            self.selection = selection; self.token = token; self.location = location; self.scope = scope
+        }
+        func close() { owner?.cancel(); owner = nil; scope.close(); location.access.shutdown() }
+        deinit { close() }
+    }
+    private var manualBackupSelection: ManualBackupSelection?
     private var savingAs: NativeSaveAsBinding?
     private var saveAsLocation: NewLocation?
     private var savedCopyBookmark: Data?
@@ -168,6 +181,7 @@ class CoreBridge {
         clearClipboard()
         recoveryCleanupCapability = nil
         recoveryReadScope?.close(); recoveryReadScope = nil
+        manualBackupSelection?.close(); manualBackupSelection = nil
         editingAuthorizationSelection?.close(); editingAuthorizationSelection = nil
         backupReadScope?.close()
         attachmentRead?.shutdown(); attachmentExportScope?.close()
@@ -276,6 +290,7 @@ class CoreBridge {
     private func reset() {
         recoveryCleanupCapability = nil
         recoveryReadScope?.close(); recoveryReadScope = nil
+        manualBackupSelection?.close(); manualBackupSelection = nil
         editingAuthorizationSelection?.close(); editingAuthorizationSelection = nil
         backupReadScope?.close(); backupReadScope = nil
         generation += 1
@@ -291,7 +306,7 @@ class CoreBridge {
         editableToken = nil; activeSession = nil
         displayVaultName = nil
         pendingRecoveryCopy?.cancel(); pendingRecoveryCopy = nil
-        savingAs?.cancel(); savingAs = nil; savingAsIsBackup = false
+        savingAs?.cancel(); savingAs = nil
         saveAsLocation?.access.shutdown(); saveAsLocation = nil; savedCopyBookmark = nil
         attachmentRead?.shutdown(); attachmentRead = nil
         attachmentExportScope?.close(); attachmentExportScope = nil
@@ -311,6 +326,7 @@ class CoreBridge {
     private func revokeSessionPresentation(invalidatePending: Bool = true) {
         recoveryCleanupCapability = nil
         recoveryReadScope?.close(); recoveryReadScope = nil
+        manualBackupSelection?.close(); manualBackupSelection = nil
         editingAuthorizationSelection?.close(); editingAuthorizationSelection = nil
         backupReadScope?.close(); backupReadScope = nil
         if invalidatePending {
@@ -328,7 +344,7 @@ class CoreBridge {
         editableToken = nil; activeSession = nil
         displayVaultName = nil
         pendingRecoveryCopy?.cancel(); pendingRecoveryCopy = nil
-        savingAs?.cancel(); savingAs = nil; savingAsIsBackup = false
+        savingAs?.cancel(); savingAs = nil
         saveAsLocation?.access.shutdown(); saveAsLocation = nil; savedCopyBookmark = nil
         attachmentRead?.shutdown(); attachmentRead = nil
         attachmentExportScope?.close(); attachmentExportScope = nil
@@ -789,22 +805,18 @@ class CoreBridge {
         }
     }
 
-    private func saveAs(_ args: [String: Any], _ result: @escaping FlutterResult, backup: Bool = false) {
+    private func saveAs(_ args: [String: Any], _ result: @escaping FlutterResult) {
         guard args["selection"] as? String == selectionID, savingAs == nil,
               let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
               attachmentSessionIsCurrent(handle, epoch), vaultURL != nil, pendingRecoveryCopy == nil else {
             result(FlutterError(code: "stale", message: "请先解锁密码库，或完成当前另存操作", details: nil)); return
         }
         do {
-            let backupRevision = args["revision"] as? UInt64
-            if backup && backupRevision == nil { throw NativeCoreFailure(status: UInt32(KL_CONFLICT)) }
-            guard let location = try chooseSaveAsLocation(backup: backup) else { result(nil); return }
-            savingAsIsBackup = backup
+            guard let location = try chooseSaveAsLocation() else { result(nil); return }
             let writes = location.access, grant = location.capability
             saveAsLocation = location
             let prepared: FlutterResult = { payload in
                 if payload is FlutterError, self.savingAs == nil {
-                    self.savingAsIsBackup = false
                     if self.saveAsLocation?.access === writes { self.saveAsLocation = nil }
                     writes.shutdown()
                 }
@@ -816,20 +828,15 @@ class CoreBridge {
                 self.completeSaveAs(request, location: location, result)
                 return DeferredResult.pending
             }) {
-                var revision = backupRevision ?? 0
-                if !backup {
-                    let code = kl_session_revision(self.host, KlSessionToken(handle: handle, epoch: epoch), &revision)
-                    guard code == KL_OK else { throw NativeCoreFailure(status: code) }
-                }
-                return try NativeSaveAsBinding.prepare(host: self.host, token: KlSessionToken(handle: handle, epoch: epoch), revision: revision, manualBackup: backup,
+                var revision: UInt64 = 0
+                let code = kl_session_revision(self.host, KlSessionToken(handle: handle, epoch: epoch), &revision)
+                guard code == KL_OK else { throw NativeCoreFailure(status: code) }
+                return try NativeSaveAsBinding.prepare(host: self.host, token: KlSessionToken(handle: handle, epoch: epoch), revision: revision,
                     access: writes, capability: grant, name: location.url.lastPathComponent)
             }
-        } catch { savingAsIsBackup = false; saveAsLocation?.access.shutdown(); saveAsLocation = nil; result(failure(error)) }
+        } catch { saveAsLocation?.access.shutdown(); saveAsLocation = nil; result(failure(error)) }
     }
     private func pendingSaveAsFailure(_ error: FlutterError) -> FlutterError {
-        if savingAsIsBackup {
-            return FlutterError(code: "save_as_pending", message: "备份结果尚未确认。请检查同一位置的文件；原密码库保持不变。", details: nil)
-        }
         if savedCopyBookmark != nil {
             return FlutterError(code: "save_as_saved", message: "副本已保存，暂时无法完成切换。可以打开副本继续使用，原库的未保存修改仍会保留。", details: nil)
         }
@@ -840,33 +847,14 @@ class CoreBridge {
               let bookmark = savedCopyBookmark, let location = saveAsLocation else {
             result(FlutterError(code: "stale", message: "请使用“打开密码库”重新选择副本", details: nil)); return
         }
-        savingAs = nil; savingAsIsBackup = false; saveAsLocation = nil; savedCopyBookmark = nil
+        savingAs = nil; saveAsLocation = nil; savedCopyBookmark = nil
         openLocation(url: location.url, bookmark: bookmark, selectedWrites: location, result: result)
     }
     private func completeSaveAs(_ request: NativeSaveAsBinding, location: NewLocation, _ result: @escaping FlutterResult) {
-        if savingAsIsBackup {
-            guard let workspace else { result(FlutterError(code: "closed", message: "请重新打开密码库", details: nil)); return }
-            let completion: FlutterResult = { payload in
-                if let error = payload as? FlutterError { result(self.pendingSaveAsFailure(error)) }
-                else { result(payload) }
-            }
-            work(completion, publish: { _ in
-                request.cancel()
-                self.savingAs = nil; self.savingAsIsBackup = false
-                self.saveAsLocation = nil; location.access.shutdown()
-                return ["backedUp": true]
-            }) {
-                if try request.state() == 0 { try request.create() }
-                guard try request.state() == 4 else { throw NativeCoreFailure(status: UInt32(KL_COMMIT_UNCERTAIN)) }
-                try request.finish(recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
-                return true
-            }
-            return
-        }
         guard let workspace else { result(FlutterError(code: "closed", message: "请重新打开密码库", details: nil)); return }
         let completion: FlutterResult = { payload in
             if let bookmark = payload as? Data {
-                self.savingAs = nil; self.savingAsIsBackup = false; self.saveAsLocation = nil; self.savedCopyBookmark = nil
+                self.savingAs = nil; self.saveAsLocation = nil; self.savedCopyBookmark = nil
                 self.openLocation(url: location.url, bookmark: bookmark, selectedWrites: location) { value in
                     if var opened = value as? [String: Any] { opened["savedAs"] = true; result(opened) }
                     else if value is FlutterError { result(FlutterError(code: "saved_not_opened", message: "副本已写入，但未能打开。请检查所选文件，或使用“打开密码库”重新打开它。", details: nil)) }
@@ -901,7 +889,7 @@ class CoreBridge {
         do {
             if try request.state() == 4 { completeSaveAs(request, location: previous, result); return }
             let started = generation, panel = NSOpenPanel()
-            panel.title = savingAsIsBackup ? "检查备份结果" : "检查另存结果"; panel.message = "选择刚才保存的文件夹。已有文件不会被覆盖。"
+            panel.title = "检查另存结果"; panel.message = "选择刚才保存的文件夹。已有文件不会被覆盖。"
             panel.canChooseFiles = false; panel.canChooseDirectories = true; panel.allowsMultipleSelection = false
             panel.directoryURL = previous.url.deletingLastPathComponent()
             guard panel.runModal() == .OK, let directory = panel.url else { result(nil); return }
@@ -960,6 +948,75 @@ class CoreBridge {
             }
         } catch { result(failure(error)) }
     }
+    private func manualBackupScopeTransport(_ choice: ManualBackupSelection) -> [String: Any] {
+        ["host": host, "handle": choice.token.handle, "epoch": choice.token.epoch,
+         "registration": choice.scope.registration, "selection": choice.selection, "ticket": choice.ticket]
+    }
+    private func prepareManualBackupScope(_ args: [String: Any], _ result: @escaping FlutterResult) {
+        guard args["selection"] as? String == selectionID, let selectionID,
+              let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
+              args["host"] as? UInt64 == host, attachmentSessionIsCurrent(handle, epoch),
+              savingAs == nil, pendingRecoveryCopy == nil, manualBackupSelection?.owner == nil else {
+            result(FlutterError(code: "stale", message: "操作已失效，请重新打开密码库", details: nil)); return
+        }
+        manualBackupSelection?.close(); manualBackupSelection = nil
+        do {
+            guard let location = try chooseSaveAsLocation(backup: true) else { result(nil); return }
+            do {
+                let token = KlSessionToken(handle: handle, epoch: epoch)
+                let scope = try NativeOutputScopeRegistration(host: host, token: token, name: location.url.lastPathComponent,
+                    access: location.access, capability: location.capability)
+                let choice = ManualBackupSelection(selection: selectionID, token: token, location: location, scope: scope)
+                manualBackupSelection = choice
+                result(manualBackupScopeTransport(choice))
+            } catch { location.access.shutdown(); throw error }
+        } catch { result(failure(error)) }
+    }
+    private func adoptManualBackupRequest(_ args: [String: Any], _ result: @escaping FlutterResult) {
+        guard let choice = manualBackupSelection, args["ticket"] as? String == choice.ticket,
+              choice.selection == selectionID, args["registration"] as? UInt64 == choice.scope.registration,
+              args["host"] as? UInt64 == host, args["handle"] as? UInt64 == choice.token.handle,
+              args["epoch"] as? UInt64 == choice.token.epoch, choice.owner == nil,
+              attachmentSessionIsCurrent(choice.token.handle, choice.token.epoch),
+              let request = args["request"] as? UInt64, request != 0 else {
+            result(FlutterError(code: "stale", message: "文件授权已失效，请重新选择备份位置", details: nil)); return
+        }
+        do {
+            choice.owner = try NativeSaveAsBinding.adoptOpaque(host: host, context: request,
+                access: choice.location.access, capability: choice.location.capability)
+            result(true)
+        } catch { result(failure(error)) }
+    }
+    private func prepareManualBackupCheckScope(_ args: [String: Any], _ result: @escaping FlutterResult) {
+        guard let choice = manualBackupSelection, args["ticket"] as? String == choice.ticket,
+              args["request"] as? UInt64 == choice.owner?.opaqueContext, let owner = choice.owner,
+              choice.selection == selectionID, attachmentSessionIsCurrent(choice.token.handle, choice.token.epoch) else {
+            result(FlutterError(code: "stale", message: "备份操作已失效，请检查已选择的文件", details: nil)); return
+        }
+        do {
+            let started = generation, panel = NSOpenPanel()
+            panel.title = "检查备份结果"; panel.message = "选择刚才保存的文件夹。已有文件不会被覆盖。"
+            panel.canChooseFiles = false; panel.canChooseDirectories = true; panel.allowsMultipleSelection = false
+            panel.directoryURL = choice.location.url.deletingLastPathComponent()
+            guard panel.runModal() == .OK, let directory = panel.url else { result(nil); return }
+            guard started == generation, manualBackupSelection === choice,
+                  directory.standardizedFileURL == choice.location.url.deletingLastPathComponent().standardizedFileURL else {
+                throw FileAccessFailure.invalidGrant
+            }
+            let writes = NativeWriteDirectoryAccess(), bookmark = try DirectoryWriteBookmark.forSelectedDirectory(directory)
+            let grant = try writes.openBookmark(bookmark)
+            do {
+                let scope = try NativeOutputScopeRegistration(host: host, token: choice.token, name: choice.location.url.lastPathComponent,
+                    access: writes, capability: grant)
+                let replacement = try owner.replacingPlatformGrant(access: writes, capability: grant)
+                choice.scope.close(); choice.location.access.shutdown()
+                choice.location = NewLocation(url: choice.location.url, access: writes, capability: grant, bookmark: bookmark)
+                choice.scope = scope; choice.owner = replacement
+                result(manualBackupScopeTransport(choice))
+            } catch { writes.shutdown(); throw error }
+        } catch { result(failure(error)) }
+    }
+
     private func prepareAttachmentExportScope(_ args: [String: Any], _ result: @escaping FlutterResult) {
         guard args["host"] as? UInt64 == host, args["selection"] as? String == selectionID,
               let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
@@ -1268,13 +1325,12 @@ class CoreBridge {
             }
         case "prepareRecoveryCopy": prepareRecoveryCopy(args, result)
         case "saveRecoveryCopy": saveRecoveryCopy(args, result)
-        case "manualBackup": saveAs(args, result, backup: true)
         case "saveAs": saveAs(args, result)
         case "checkSaveAs": checkSaveAs(args, result)
         case "openSavedCopy": openSavedCopy(args, result)
         case "cancelSaveAs":
             guard args["selection"] as? String == selectionID else { result(false); return }
-            savingAs?.cancel(); savingAs = nil; savingAsIsBackup = false
+            savingAs?.cancel(); savingAs = nil
             saveAsLocation?.access.shutdown(); saveAsLocation = nil; savedCopyBookmark = nil; result(true)
         case "createVault": createVault(args, result)
         case "recoverCreation": recoverCreation(result)
@@ -1308,6 +1364,13 @@ class CoreBridge {
             }
             do { try local?.discardStagedAttachment(token); result(nil) }
             catch { result(failure(error)) }
+        case "prepareManualBackupScope": prepareManualBackupScope(args, result)
+        case "adoptManualBackupRequest": adoptManualBackupRequest(args, result)
+        case "prepareManualBackupCheckScope": prepareManualBackupCheckScope(args, result)
+        case "endManualBackupSelection":
+            guard let choice = manualBackupSelection, args["ticket"] as? String == choice.ticket else { result(false); return }
+            choice.close(); manualBackupSelection = nil
+            result(true)
         case "prepareAttachmentExportScope": prepareAttachmentExportScope(args, result)
         case "closeAttachmentExportScope":
             guard args["registration"] as? UInt64 == attachmentExportScope?.registration else { result(false); return }

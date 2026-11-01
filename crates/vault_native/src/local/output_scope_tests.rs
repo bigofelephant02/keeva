@@ -127,6 +127,9 @@ struct Fixture {
 }
 impl Fixture {
     fn new() -> Self {
+        Self::with_editable(false)
+    }
+    fn with_editable(editable: bool) -> Self {
         let mut db = keepass::db::Database::new();
         db.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
         let entry = {
@@ -151,7 +154,11 @@ impl Fixture {
         host.source_read_publish(read, &bytes).unwrap();
         let token = host
             .unlock_source(
-                &vault_kdbx::KdbxCodec,
+                if editable {
+                    &vault_kdbx::EditableKdbxCodec as &dyn vault_application::VaultCodec
+                } else {
+                    &vault_kdbx::KdbxCodec
+                },
                 source,
                 UnlockCredentials {
                     password: Some("fixture-only"),
@@ -405,4 +412,233 @@ fn typed_output_lifecycle_before_dispatch_never_creates_plaintext() {
         assert!(!f.path().exists());
         assert_eq!(std::fs::read_dir(f.directory.path()).unwrap().count(), 0);
     }
+}
+
+fn manual_prepare(f: &Fixture) -> crate::api::BridgeManualBackupReceipt {
+    crate::api::prepare_manual_backup(f.owner, f.token.handle, f.token.epoch, f.registration, 0)
+        .unwrap()
+}
+fn manual_confirm(f: &Fixture, r: &crate::api::BridgeManualBackupReceipt) {
+    crate::api::confirm_manual_backup(
+        f.owner,
+        f.token.handle,
+        f.token.epoch,
+        r.registration,
+        r.request,
+        r.revision,
+    )
+    .unwrap();
+}
+fn manual_run(
+    f: &Fixture,
+    r: &crate::api::BridgeManualBackupReceipt,
+    reconcile: bool,
+) -> Result<crate::api::BridgeManualBackupResult, crate::api::BridgeManualBackupError> {
+    crate::api::run_manual_backup(
+        f.owner,
+        f.token.handle,
+        f.token.epoch,
+        r.request,
+        f.registration,
+        r.revision,
+        reconcile,
+    )
+}
+#[test]
+fn manual_backup_confirm_create_keeps_original_clean_and_live() {
+    let _gate = gate();
+    let f = Fixture::with_editable(true);
+    let r = manual_prepare(&f);
+    assert!(matches!(
+        manual_run(&f, &r, false),
+        Err(crate::api::BridgeManualBackupError::Conflict)
+    ));
+    manual_confirm(&f, &r);
+    let result = manual_run(&f, &r, false).unwrap();
+    assert_eq!(
+        result.outcome,
+        crate::api::BridgeManualBackupOutcome::Created
+    );
+    assert_eq!(f.host.session_revision(f.token).unwrap(), 0);
+    let bytes = std::fs::read(f.path()).unwrap();
+    keepass::Database::parse(
+        &bytes,
+        keepass::DatabaseKey::new().with_password("fixture-only"),
+    )
+    .unwrap();
+    assert_eq!(kl_output_scope_unregister(f.owner, f.registration), 0);
+    // Confirm transferred ownership: retiring the old scope must not cancel it.
+    save_as::manual_check(f.owner, r.request, f.token, 0).unwrap();
+    crate::api::cancel_manual_backup(f.owner, r.request).unwrap();
+    crate::api::cancel_manual_backup(f.owner, r.request).unwrap();
+    assert!(save_as::manual_check(f.owner, r.request, f.token, 0).is_err());
+    assert_eq!(f.host.session_revision(f.token).unwrap(), 0);
+}
+#[test]
+fn manual_backup_lost_prepare_and_replacement_cancel_only_unconfirmed_plan() {
+    let _gate = gate();
+    let f = Fixture::with_editable(true);
+    let r = manual_prepare(&f);
+    assert_eq!(kl_output_scope_unregister(f.owner, f.registration), 0);
+    assert!(save_as::manual_check(f.owner, r.request, f.token, 0).is_err());
+    assert!(!f.path().exists());
+    assert_eq!(f.host.session_revision(f.token).unwrap(), 0);
+    let f2 = Fixture::with_editable(true);
+    f2.provider.mode.store(5, Ordering::SeqCst);
+    assert!(
+        crate::api::prepare_manual_backup(
+            f2.owner,
+            f2.token.handle,
+            f2.token.epoch,
+            f2.registration,
+            0
+        )
+        .is_err()
+    );
+    assert!(
+        get(f2.owner, f2.registration, f2.token)
+            .unwrap()
+            .pending_manual
+            .lock()
+            .unwrap()
+            .is_none()
+    );
+}
+#[test]
+fn manual_backup_outer_failure_requires_explicit_same_target_reconciliation() {
+    let _gate = gate();
+    let mut f = Fixture::with_editable(true);
+    let r = manual_prepare(&f);
+    manual_confirm(&f, &r);
+    f.provider.mode.store(5, Ordering::SeqCst);
+    assert!(matches!(
+        manual_run(&f, &r, false),
+        Err(crate::api::BridgeManualBackupError::CommitUncertain)
+    ));
+    let bytes = std::fs::read(f.path()).unwrap();
+    f.provider.mode.store(0, Ordering::SeqCst);
+    assert!(manual_run(&f, &r, false).is_err());
+    // Regrant replaces the old registration without replacing the plan's pinned destination.
+    let mut next = 0;
+    assert_eq!(
+        unsafe {
+            kl_output_scope_register(
+                f.owner,
+                KlSessionToken {
+                    handle: f.token.handle,
+                    epoch: f.token.epoch,
+                },
+                b"export.bin".as_ptr(),
+                10,
+                Provider::port(&f.provider),
+                &mut next,
+            )
+        },
+        0
+    );
+    f.registration = next;
+    assert_eq!(
+        manual_run(&f, &r, true).unwrap().outcome,
+        crate::api::BridgeManualBackupOutcome::Created
+    );
+    assert_eq!(std::fs::read(f.path()).unwrap(), bytes);
+    assert!(f.export().is_err());
+    crate::api::cancel_manual_backup(f.owner, r.request).unwrap();
+}
+#[test]
+fn manual_backup_reconciliation_absence_is_not_success_and_needs_explicit_create() {
+    let _gate = gate();
+    let f = Fixture::with_editable(true);
+    let r = manual_prepare(&f);
+    manual_confirm(&f, &r);
+    assert_eq!(save_as::kl_save_as_scope_failed(f.owner, r.request), 0);
+    assert_eq!(
+        manual_run(&f, &r, true).unwrap().outcome,
+        crate::api::BridgeManualBackupOutcome::ReadyToCreate
+    );
+    assert!(!f.path().exists());
+    assert_eq!(
+        manual_run(&f, &r, false).unwrap().outcome,
+        crate::api::BridgeManualBackupOutcome::Created
+    );
+    crate::api::cancel_manual_backup(f.owner, r.request).unwrap();
+}
+#[test]
+fn manual_backup_existing_destination_wrong_revision_and_wrong_host_never_overwrite() {
+    let _gate = gate();
+    let f = Fixture::with_editable(true);
+    assert!(matches!(
+        crate::api::prepare_manual_backup(
+            f.owner,
+            f.token.handle,
+            f.token.epoch,
+            f.registration,
+            1
+        ),
+        Err(crate::api::BridgeManualBackupError::Conflict)
+    ));
+    let r = manual_prepare(&f);
+    manual_confirm(&f, &r);
+    std::fs::write(f.path(), b"synthetic-existing").unwrap();
+    assert!(manual_run(&f, &r, false).is_err());
+    assert_eq!(std::fs::read(f.path()).unwrap(), b"synthetic-existing");
+    assert!(crate::api::cancel_manual_backup(f.owner + 1, r.request).is_err());
+    save_as::manual_check(f.owner, r.request, f.token, 0).unwrap();
+    crate::api::cancel_manual_backup(f.owner, r.request).unwrap();
+}
+#[test]
+fn manual_backup_provider_callback_contract_fails_closed_without_writing() {
+    let _gate = gate();
+    for mode in [1, 2, 4] {
+        let f = Fixture::with_editable(true);
+        f.provider.mode.store(mode, Ordering::SeqCst);
+        assert!(
+            crate::api::prepare_manual_backup(
+                f.owner,
+                f.token.handle,
+                f.token.epoch,
+                f.registration,
+                0
+            )
+            .is_err()
+        );
+        assert!(!f.path().exists());
+        assert_eq!(f.host.session_revision(f.token).unwrap(), 0);
+    }
+    let f = Fixture::with_editable(true);
+    f.provider.mode.store(3, Ordering::SeqCst);
+    assert!(
+        crate::api::prepare_manual_backup(
+            f.owner,
+            f.token.handle,
+            f.token.epoch,
+            f.registration,
+            0
+        )
+        .is_err()
+    );
+    assert!(
+        get(f.owner, f.registration, f.token)
+            .unwrap()
+            .pending_manual
+            .lock()
+            .unwrap()
+            .is_none()
+    );
+}
+#[test]
+fn manual_backup_late_lock_never_reports_created_and_exact_cancel_is_safe() {
+    let _gate = gate();
+    let f = Fixture::with_editable(true);
+    let r = manual_prepare(&f);
+    manual_confirm(&f, &r);
+    let owner = f.owner;
+    *f.provider.after.lock().unwrap() = Some(Box::new(move || crate::kl_host_lock_all(owner)));
+    assert!(matches!(
+        manual_run(&f, &r, false),
+        Err(crate::api::BridgeManualBackupError::CommitUncertain)
+    ));
+    assert!(f.path().exists());
+    crate::api::cancel_manual_backup(f.owner, r.request).unwrap();
+    assert!(f.host.session_revision(f.token).is_err());
 }

@@ -1,5 +1,6 @@
 //! Owned create-only output capabilities; no vault writer authorization needed.
 use super::*;
+pub(crate) mod manual_backup;
 use crate::api::{BridgeAttachmentExportError, BridgeAttachmentExportResult};
 use std::sync::atomic::{AtomicBool, AtomicUsize};
 type OutputAction = unsafe extern "C" fn(*mut c_void, KlLocalScope) -> u32;
@@ -29,6 +30,26 @@ struct Registration {
     port: Owned,
     active: Mutex<bool>,
     claimed: AtomicBool,
+    pending_manual: Mutex<Option<u64>>,
+    manual_request: Mutex<Option<u64>>,
+}
+impl Registration {
+    fn retire(&self) {
+        *self.active.lock().unwrap_or_else(|p| p.into_inner()) = false;
+        let pending = self
+            .pending_manual
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .take();
+        if let Some(request) = pending {
+            let _ = save_as::manual_cancel(self.owner, request);
+        }
+    }
+}
+impl Drop for Registration {
+    fn drop(&mut self) {
+        self.retire();
+    }
 }
 static PORTS: Mutex<BTreeMap<u64, Arc<Registration>>> = Mutex::new(BTreeMap::new());
 pub(super) fn clear(owner: Option<u64>) {
@@ -44,7 +65,7 @@ pub(super) fn clear(owner: Option<u64>) {
             .collect::<Vec<_>>()
     };
     for r in removed {
-        *r.active.lock().unwrap_or_else(|p| p.into_inner()) = false;
+        r.retire();
     }
 }
 fn validate(r: &Registration) -> Result<u64, Status> {
@@ -122,6 +143,8 @@ pub unsafe extern "C" fn kl_output_scope_register(
             port: Owned(port),
             active: Mutex::new(true),
             claimed: AtomicBool::new(false),
+            pending_manual: Mutex::new(None),
+            manual_request: Mutex::new(None),
         });
         validate(&r)?;
         let id = allocate_handle().map_err(Status::from)?;
@@ -143,7 +166,7 @@ pub unsafe extern "C" fn kl_output_scope_register(
             old
         };
         for previous in old {
-            *previous.active.lock().map_err(|_| Status::Internal)? = false;
+            previous.retire();
         }
         if let Err(e) = validate(&r) {
             let removed = PORTS.lock().map_err(|_| Status::Internal)?.remove(&id);
@@ -164,7 +187,7 @@ pub extern "C" fn kl_output_scope_unregister(owner: u64, id: u64) -> u32 {
             }
             ports.remove(&id).ok_or(Status::InvalidHandle)?
         };
-        *r.active.lock().map_err(|_| Status::Internal)? = false;
+        r.retire();
         Ok(())
     })
 }

@@ -11,6 +11,7 @@
     <Compile Include="Program.cs" />
     <Compile Include="VaultSettingsFaults.cs" />
     <Compile Include="TypedRecovery.cs" />
+    <Compile Include="TypedManualBackup.cs" />
     <Compile Include="TypedBackupRestore.cs" />
     <Compile Include="TypedEditingAuthorization.cs" />
     <Compile Include="TypedRecoveryCleanup.cs" />

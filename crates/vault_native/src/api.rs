@@ -2341,3 +2341,152 @@ pub fn query_recovery_state(
         Err(BridgeRecoveryStateError::InvalidHandle)
     }
 }
+
+/// Exact create-only manual backup plan. No file content or path is exposed.
+pub struct BridgeManualBackupReceipt {
+    pub host: u64,
+    pub session_handle: u64,
+    pub epoch: u64,
+    pub registration: u64,
+    pub request: u64,
+    pub revision: u64,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BridgeManualBackupOutcome {
+    Created,
+    ReadyToCreate,
+}
+pub struct BridgeManualBackupResult {
+    pub host: u64,
+    pub session_handle: u64,
+    pub epoch: u64,
+    pub registration: u64,
+    pub request: u64,
+    pub revision: u64,
+    pub outcome: BridgeManualBackupOutcome,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BridgeManualBackupError {
+    InvalidArgument,
+    InvalidHandle,
+    Locked,
+    StaleEpoch,
+    UnsupportedFormat,
+    Conflict,
+    NotFound,
+    ResourceLimit,
+    StorageUnavailable,
+    RecoveryRequired,
+    CommitUncertain,
+    Internal,
+}
+pub fn prepare_manual_backup(
+    host_handle: u64,
+    session_handle: u64,
+    epoch: u64,
+    registration: u64,
+    expected_revision: u64,
+) -> Result<BridgeManualBackupReceipt, BridgeManualBackupError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        super::local::manual_backup::prepare(
+            host_handle,
+            session_handle,
+            epoch,
+            registration,
+            expected_revision,
+        )
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (
+            host_handle,
+            session_handle,
+            epoch,
+            registration,
+            expected_revision,
+        );
+        Err(BridgeManualBackupError::InvalidHandle)
+    }
+}
+/// Transfer exact pending-plan ownership only after the platform observer adopts it.
+pub fn confirm_manual_backup(
+    host_handle: u64,
+    session_handle: u64,
+    epoch: u64,
+    registration: u64,
+    request: u64,
+    expected_revision: u64,
+) -> Result<(), BridgeManualBackupError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        super::local::manual_backup::confirm(
+            host_handle,
+            session_handle,
+            epoch,
+            registration,
+            request,
+            expected_revision,
+        )
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (
+            host_handle,
+            session_handle,
+            epoch,
+            registration,
+            request,
+            expected_revision,
+        );
+        Err(BridgeManualBackupError::InvalidHandle)
+    }
+}
+/// Reconciliation is explicit and restricted to the original pinned destination.
+pub fn run_manual_backup(
+    host_handle: u64,
+    session_handle: u64,
+    epoch: u64,
+    request: u64,
+    registration: u64,
+    expected_revision: u64,
+    reconcile: bool,
+) -> Result<BridgeManualBackupResult, BridgeManualBackupError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        super::local::manual_backup::run(
+            host_handle,
+            session_handle,
+            epoch,
+            request,
+            registration,
+            expected_revision,
+            reconcile,
+        )
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (
+            host_handle,
+            session_handle,
+            epoch,
+            request,
+            registration,
+            expected_revision,
+            reconcile,
+        );
+        Err(BridgeManualBackupError::InvalidHandle)
+    }
+}
+/// Idempotent resource release, including after lock/shutdown or lost confirm ACK.
+pub fn cancel_manual_backup(host_handle: u64, request: u64) -> Result<(), BridgeManualBackupError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        super::local::manual_backup::cancel(host_handle, request)
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (host_handle, request);
+        Err(BridgeManualBackupError::InvalidHandle)
+    }
+}

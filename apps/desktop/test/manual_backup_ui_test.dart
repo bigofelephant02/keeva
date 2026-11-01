@@ -1,0 +1,94 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune/main.dart';
+
+import 'editing_test.dart' show SyntheticCore, prepare;
+
+class RetryBackupCore extends SyntheticCore {
+  final attempts = <String>[];
+  final calls = <String>[];
+  bool cancelCheck = false;
+  @override
+  Future<Object?> handle(MethodCall call) async {
+    calls.add(call.method);
+    if (call.method == 'prepareManualBackupCheckScope' && cancelCheck)
+      return null;
+    if (call.method == 'syntheticRunManualBackup') {
+      final args = call.arguments as Map;
+      expectSync(args['revision'], historyRevision);
+      if (args['reconcile'] == true) {
+        attempts.add('check');
+        return {'readyToCreate': true};
+      }
+      attempts.add('create');
+      if (attempts.length == 1) throw PlatformException(code: 'core_13');
+      return {'backedUp': true};
+    }
+    return super.handle(call);
+  }
+}
+
+Future<void> begin(WidgetTester tester) async {
+  unawaited(
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+          coreChannel.name,
+          const StandardMethodCodec().encodeMethodCall(
+            const MethodCall('manualBackupRequested'),
+          ),
+          (_) {},
+        ),
+  );
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets(
+    'confirmed missing backup requires explicit retry and keeps source open',
+    (tester) async {
+      final core = RetryBackupCore();
+      await prepare(tester, core);
+      await begin(tester);
+      expect(find.text('检查备份结果'), findsOneWidget);
+      expect(core.attempts, ['create'], reason: core.calls.join(', '));
+      await tester.tap(find.text('检查保存结果'));
+      await tester.pumpAndSettle();
+      expect(find.text('重试保存'), findsOneWidget);
+      expect(core.attempts, ['create', 'check']);
+      expect(find.text('备份已保存，当前密码库保持打开。'), findsNothing);
+      await tester.tap(find.text('重试保存'));
+      await tester.pumpAndSettle();
+      expect(core.attempts, ['create', 'check', 'create']);
+      expect(find.text('备份已保存，当前密码库保持打开。'), findsOneWidget);
+      expect(find.text('Synthetic title'), findsWidgets);
+      expect(
+        core.mutations + core.saves + core.saveAsCalls + core.savedCopyOpens,
+        0,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    },
+  );
+  testWidgets(
+    'canceling check panel keeps uncertainty and never creates again',
+    (tester) async {
+      final core = RetryBackupCore()..cancelCheck = true;
+      await prepare(tester, core);
+      await begin(tester);
+      await tester.tap(find.text('检查保存结果'));
+      await tester.pumpAndSettle();
+      expect(core.attempts, ['create']);
+      expect(find.textContaining('尚未检查备份结果'), findsOneWidget);
+      await tester.tap(find.text('结束备份'));
+      await tester.pumpAndSettle();
+      expect(core.attempts, ['create']);
+      expect(find.text('Synthetic title'), findsWidgets);
+      expect(find.text('备份已保存，当前密码库保持打开。'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    },
+  );
+}

@@ -16,6 +16,7 @@ import 'bridge/attachment_export.dart' as attachment_export;
 import 'bridge/editing_authorization.dart' as editing_authorization;
 import 'bridge/recovery_cleanup.dart' as recovery_cleanup;
 import 'bridge/recovery_state.dart' as recovery_state;
+import 'bridge/manual_backup.dart' as manual_backup;
 import 'backup_browser_dialog.dart';
 import 'application/action_registry.dart';
 import 'application/entry_shortcuts.dart';
@@ -4931,6 +4932,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         started == operation &&
         identical(current, token) &&
         selection == sourceSelection;
+    manual_backup.ManualBackupRequest? request;
     try {
       final state = await state_bridge.readSessionWriteState(
         session,
@@ -4942,13 +4944,86 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             .showSnackBar(const SnackBar(content: Text('请先保存或放弃当前修改，再创建备份')));
         return;
       }
-      await runSaveAs('manualBackup', {
-        ...current!,
-        'selection': selection,
-        'revision': state.revision.toInt(),
-      }, backup: true);
+      setState(() {
+        busy = true;
+        error = null;
+      });
+      request = await manual_backup.prepareManualBackup(
+        session: session,
+        expectedRevision: state.revision,
+        isCurrent: isCurrent,
+      );
+      if (request == null || !isCurrent()) return;
+      var execute = true, reconcile = false, readyToCreate = false;
+      var message = '';
+      while (isCurrent()) {
+        if (execute) {
+          try {
+            final outcome = await request.run(reconcile: reconcile);
+            if (!isCurrent()) return;
+            if (outcome == BridgeManualBackupOutcome.created) {
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(const SnackBar(content: Text('备份已保存，当前密码库保持打开。')));
+              return;
+            }
+            readyToCreate = true;
+            message = '尚未生成备份。可以在刚才选择的位置重试保存。';
+          } on PlatformException catch (e) {
+            if (!isCurrent()) return;
+            if (e.code != 'manual_backup_pending') rethrow;
+            readyToCreate = false;
+            message = e.message ?? '无法确认备份结果，请检查所选文件。';
+          }
+          execute = false;
+        }
+        final choice = await showSettingsSubdialog<String>((prompt) {
+          editorContext = prompt;
+          return AlertDialog(
+            title: const Text('检查备份结果'),
+            content: Text('$message\n结束备份不会删除已经保存的文件。'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(prompt, 'end'),
+                child: const Text('结束备份'),
+              ),
+              FilledButton(
+                onPressed: () =>
+                    Navigator.pop(prompt, readyToCreate ? 'retry' : 'check'),
+                child: Text(readyToCreate ? '重试保存' : '检查保存结果'),
+              ),
+            ],
+          );
+        });
+        editorContext = null;
+        if (!isCurrent() || choice == null || choice == 'end') return;
+        if (choice == 'retry') {
+          reconcile = false;
+          execute = true;
+          continue;
+        }
+        try {
+          if (await request.selectCheckScope()) {
+            reconcile = true;
+            execute = true;
+          } else {
+            message = '尚未检查备份结果。可以重新选择刚才的文件夹，或结束备份。';
+          }
+        } on PlatformException catch (e) {
+          if (!isCurrent()) return;
+          if (e.code != 'manual_backup_pending') rethrow;
+          message = e.message ?? '无法检查备份结果，请核对所选文件。';
+        }
+      }
     } on PlatformException catch (e) {
       if (isCurrent()) setState(() => failure(e));
+    } finally {
+      editorContext = null;
+      await request?.close();
+      if (isCurrent()) {
+        setState(() => busy = false);
+        await synchronize();
+      }
     }
   }
 
@@ -4969,7 +5044,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   Future<void> runSaveAs(
     String initialMethod,
     Map<String, dynamic> arguments, {
-    bool backup = false,
     void Function(String selection)? onCopied,
   }) async {
     final started = operation;
@@ -4989,17 +5063,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           );
           if (!mounted || started != operation) return;
           if (result != null) {
-            if (backup) {
-              if (result['backedUp'] != true)
-                throw PlatformException(
-                  code: 'invalid',
-                  message: '无法确认备份结果，请检查所选文件',
-                );
-              ScaffoldMessenger.of(
-                context,
-              ).showSnackBar(const SnackBar(content: Text('备份已保存，当前密码库保持打开。')));
-              return;
-            }
             final copiedSelection = result['selection'];
             if (onCopied != null &&
                 (copiedSelection is! String ||
@@ -5030,9 +5093,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             return;
           }
           if (method == initialMethod) return;
-          message = backup
-              ? '尚未确认备份结果。请重新选择刚才的文件夹，或结束备份。'
-              : '尚未检查保存结果。可以重新选择刚才的文件夹，或取消另存。';
+          message = '尚未检查保存结果。可以重新选择刚才的文件夹，或取消另存。';
         } on PlatformException catch (e) {
           if (!mounted || started != operation) return;
           if (method == 'openSavedCopy') {
@@ -5051,12 +5112,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         final choice = await showSettingsSubdialog<String>((context) {
           editorContext = context;
           return AlertDialog(
-            title: Text(backup ? '检查备份结果' : '检查另存结果'),
+            title: const Text('检查另存结果'),
             content: Text('$message\n取消不会删除已经保存的文件。'),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, 'cancel'),
-                child: Text(backup ? '结束备份' : '取消另存'),
+                child: const Text('取消另存'),
               ),
               if (savedCopyAvailable)
                 TextButton(

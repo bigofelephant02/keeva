@@ -162,11 +162,47 @@ class SyntheticCore {
             message: '无法用该主密码解锁。请确认主密码和密码库文件；当前版本不支持密钥文件或复合凭据。',
           );
         return true;
-      case 'manualBackup':
+      case 'prepareManualBackupScope':
         manualBackups++;
-        expectSync(args['revision'], historyRevision);
         expectSync(args['selection'], expectedSource);
         expectSync(args.containsKey('password'), isFalse);
+        if (manualBackupResult == null) return null;
+        return {
+          'host': 2,
+          'handle': 1,
+          'epoch': 1,
+          'registration': 69,
+          'ticket': 'synthetic-manual-backup',
+          'selection': expectedSource,
+        };
+      case 'adoptManualBackupRequest':
+        expectSync(args['request'], 71);
+        return true;
+      case 'prepareManualBackupCheckScope':
+        saveAsChecks++;
+        expectSync(args, {'request': 71, 'ticket': 'synthetic-manual-backup'});
+        return {
+          'host': 2,
+          'handle': 1,
+          'epoch': 1,
+          'registration': 70,
+          'ticket': 'synthetic-manual-backup',
+          'selection': expectedSource,
+        };
+      case 'endManualBackupSelection':
+        expectSync(args, {'ticket': 'synthetic-manual-backup'});
+        return true;
+      case 'syntheticPrepareManualBackup':
+        expectSync(args['revision'], historyRevision);
+        return null;
+      case 'syntheticConfirmManualBackup':
+      case 'syntheticCancelManualBackup':
+        expectSync(args['request'], 71);
+        return null;
+      case 'syntheticRunManualBackup':
+        expectSync(args['request'], 71);
+        expectSync(args['revision'], historyRevision);
+        if (args['reconcile'] == true) return {'backedUp': true};
         if (manualBackupPending)
           throw PlatformException(code: 'save_as_pending', message: '备份结果尚未确认');
         return manualBackupResult;
@@ -174,10 +210,6 @@ class SyntheticCore {
       case 'saveRecoveryCopy':
       case 'saveAs':
       case 'checkSaveAs':
-        if (call.method == 'checkSaveAs' && manualBackups > 0) {
-          saveAsChecks++;
-          return {'backedUp': true};
-        }
         expectSync(args['selection'], expectedSource);
         expectSync(args.containsKey('password'), isFalse);
         if (call.method == 'saveAs') {
@@ -1355,6 +1387,12 @@ void main() {
         await tester.pumpAndSettle();
         expect(core.saveAsChecks, 1);
       }
+      if (mode == 'invalid') {
+        expect(find.text('检查备份结果'), findsOneWidget);
+        expect(find.text('备份已保存，当前密码库保持打开。'), findsNothing);
+        await tester.tap(find.text('结束备份'));
+        await tester.pumpAndSettle();
+      }
       expect(
         core.manualBackups,
         mode == 'dirty' || mode == 'state-error' ? 0 : 1,
@@ -1362,9 +1400,7 @@ void main() {
       expect(core.saves + core.saveAsCalls + core.savedCopyOpens, 0);
       expect(
         find.byKey(const Key('error')),
-        mode == 'invalid' || mode == 'state-error'
-            ? findsOneWidget
-            : findsNothing,
+        mode == 'state-error' ? findsOneWidget : findsNothing,
       );
       expect(find.text('Synthetic title'), findsWidgets);
       expect(find.byKey(const Key('password')), findsNothing);

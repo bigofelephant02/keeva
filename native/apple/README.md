@@ -1,3 +1,5 @@
+> 手动备份更新（2026-11-01）：执行/检查/取消由typed Rust管理，Swift旧备份状态分支已删除；SaveAsBinding新增部分仅接纳opaque owner和替换平台grant。普通另存与恢复副本仍待迁移，不能据此称整个类只剩平台代码。见docs/specification/typed-manual-backup-contract.md。
+
 > 当前产品边界（2026-11-01）：主ABI16，原文件恢复状态经typed Rust查询，RecoveryReadScopeBinding仅借私有目录能力；Runner不再调用旧Swift恢复检查。当前实现与剩余债务以docs/specification/frb-gap.md及typed-recovery-state-contract.md为准；下文ADR编号内容为历史实现证据，不能当作仍需接线的当前计划。
 
 # Apple file capabilities

@@ -57,6 +57,11 @@ impl NamespaceFence for PublicationFence<'_> {
     }
 }
 impl SaveAsDestination {
+    /// Basename identity only; no pathname or file content is returned.
+    pub fn basename(&self) -> &str {
+        &self.name
+    }
+
     pub fn accessor_failed(&self, plan: &SaveAsPlan) -> Result<(), SaveAsError> {
         Ok(plan.require_save_as_reconciliation(self.identity)?)
     }

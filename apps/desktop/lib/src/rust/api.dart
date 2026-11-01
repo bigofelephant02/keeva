@@ -8,7 +8,7 @@ import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `project_host_state`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
 
 Future<BridgeGeneratedPassword> generatePassword({
   required BigInt hostHandle,
@@ -532,6 +532,65 @@ Future<BridgeRecoveryState> queryRecoveryState({
   hostHandle: hostHandle,
   sourceHandle: sourceHandle,
   registration: registration,
+);
+
+Future<BridgeManualBackupReceipt> prepareManualBackup({
+  required BigInt hostHandle,
+  required BigInt sessionHandle,
+  required BigInt epoch,
+  required BigInt registration,
+  required BigInt expectedRevision,
+}) => RustLib.instance.api.crateApiPrepareManualBackup(
+  hostHandle: hostHandle,
+  sessionHandle: sessionHandle,
+  epoch: epoch,
+  registration: registration,
+  expectedRevision: expectedRevision,
+);
+
+/// Transfer exact pending-plan ownership only after the platform observer adopts it.
+Future<void> confirmManualBackup({
+  required BigInt hostHandle,
+  required BigInt sessionHandle,
+  required BigInt epoch,
+  required BigInt registration,
+  required BigInt request,
+  required BigInt expectedRevision,
+}) => RustLib.instance.api.crateApiConfirmManualBackup(
+  hostHandle: hostHandle,
+  sessionHandle: sessionHandle,
+  epoch: epoch,
+  registration: registration,
+  request: request,
+  expectedRevision: expectedRevision,
+);
+
+/// Reconciliation is explicit and restricted to the original pinned destination.
+Future<BridgeManualBackupResult> runManualBackup({
+  required BigInt hostHandle,
+  required BigInt sessionHandle,
+  required BigInt epoch,
+  required BigInt request,
+  required BigInt registration,
+  required BigInt expectedRevision,
+  required bool reconcile,
+}) => RustLib.instance.api.crateApiRunManualBackup(
+  hostHandle: hostHandle,
+  sessionHandle: sessionHandle,
+  epoch: epoch,
+  request: request,
+  registration: registration,
+  expectedRevision: expectedRevision,
+  reconcile: reconcile,
+);
+
+/// Idempotent resource release, including after lock/shutdown or lost confirm ACK.
+Future<void> cancelManualBackup({
+  required BigInt hostHandle,
+  required BigInt request,
+}) => RustLib.instance.api.crateApiCancelManualBackup(
+  hostHandle: hostHandle,
+  request: request,
 );
 
 enum BridgeAttachmentExportError {
@@ -1675,6 +1734,106 @@ class BridgeHostState {
           runtimeType == other.runtimeType &&
           generation == other.generation &&
           sessions == other.sessions;
+}
+
+enum BridgeManualBackupError {
+  invalidArgument,
+  invalidHandle,
+  locked,
+  staleEpoch,
+  unsupportedFormat,
+  conflict,
+  notFound,
+  resourceLimit,
+  storageUnavailable,
+  recoveryRequired,
+  commitUncertain,
+  internal,
+}
+
+enum BridgeManualBackupOutcome { created, readyToCreate }
+
+/// Exact create-only manual backup plan. No file content or path is exposed.
+class BridgeManualBackupReceipt {
+  final BigInt host;
+  final BigInt sessionHandle;
+  final BigInt epoch;
+  final BigInt registration;
+  final BigInt request;
+  final BigInt revision;
+
+  const BridgeManualBackupReceipt({
+    required this.host,
+    required this.sessionHandle,
+    required this.epoch,
+    required this.registration,
+    required this.request,
+    required this.revision,
+  });
+
+  @override
+  int get hashCode =>
+      host.hashCode ^
+      sessionHandle.hashCode ^
+      epoch.hashCode ^
+      registration.hashCode ^
+      request.hashCode ^
+      revision.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeManualBackupReceipt &&
+          runtimeType == other.runtimeType &&
+          host == other.host &&
+          sessionHandle == other.sessionHandle &&
+          epoch == other.epoch &&
+          registration == other.registration &&
+          request == other.request &&
+          revision == other.revision;
+}
+
+class BridgeManualBackupResult {
+  final BigInt host;
+  final BigInt sessionHandle;
+  final BigInt epoch;
+  final BigInt registration;
+  final BigInt request;
+  final BigInt revision;
+  final BridgeManualBackupOutcome outcome;
+
+  const BridgeManualBackupResult({
+    required this.host,
+    required this.sessionHandle,
+    required this.epoch,
+    required this.registration,
+    required this.request,
+    required this.revision,
+    required this.outcome,
+  });
+
+  @override
+  int get hashCode =>
+      host.hashCode ^
+      sessionHandle.hashCode ^
+      epoch.hashCode ^
+      registration.hashCode ^
+      request.hashCode ^
+      revision.hashCode ^
+      outcome.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeManualBackupResult &&
+          runtimeType == other.runtimeType &&
+          host == other.host &&
+          sessionHandle == other.sessionHandle &&
+          epoch == other.epoch &&
+          registration == other.registration &&
+          request == other.request &&
+          revision == other.revision &&
+          outcome == other.outcome;
 }
 
 class BridgePasswordOptions {

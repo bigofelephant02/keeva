@@ -1,0 +1,33 @@
+Legacy environment variables detected:
+  FVM_HOME → Consider using FVM_CACHE_PATH
+
+Resolving dependencies...
+Downloading packages...
+  material_color_utilities 0.13.0 (0.13.1 available)
+  test_api 0.7.12 (0.7.15 available)
+  vector_math 2.4.3 (2.4.4 available)
+  web 1.1.1 (1.1.2 available)
+Got dependencies!
+4 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+00:00 +0: loading /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/manual_backup_test.dart
+00:00 +0: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/manual_backup_ui_test.dart: confirmed missing backup requires explicit retry and keeps source open
+00:00 +1: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/manual_backup_ui_test.dart: confirmed missing backup requires explicit retry and keeps source open
+00:00 +2: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/manual_backup_ui_test.dart: confirmed missing backup requires explicit retry and keeps source open
+00:00 +3: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/manual_backup_ui_test.dart: confirmed missing backup requires explicit retry and keeps source open
+00:00 +4: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/manual_backup_ui_test.dart: confirmed missing backup requires explicit retry and keeps source open
+00:00 +5: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/manual_backup_ui_test.dart: confirmed missing backup requires explicit retry and keeps source open
+00:00 +6: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/manual_backup_ui_test.dart: confirmed missing backup requires explicit retry and keeps source open
+00:00 +7: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/manual_backup_ui_test.dart: confirmed missing backup requires explicit retry and keeps source open
+00:00 +8: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/manual_backup_ui_test.dart: confirmed missing backup requires explicit retry and keeps source open
+00:00 +9: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/manual_backup_ui_test.dart: confirmed missing backup requires explicit retry and keeps source open
+00:00 +10: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/manual_backup_ui_test.dart: confirmed missing backup requires explicit retry and keeps source open
+00:00 +11: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/manual_backup_ui_test.dart: confirmed missing backup requires explicit retry and keeps source open
+00:00 +12: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/manual_backup_ui_test.dart: confirmed missing backup requires explicit retry and keeps source open
+00:00 +13: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/manual_backup_ui_test.dart: confirmed missing backup requires explicit retry and keeps source open
+00:00 +14: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/manual_backup_ui_test.dart: confirmed missing backup requires explicit retry and keeps source open
+00:00 +15: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/manual_backup_ui_test.dart: confirmed missing backup requires explicit retry and keeps source open
+00:00 +16: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/manual_backup_ui_test.dart: confirmed missing backup requires explicit retry and keeps source open
+00:00 +17: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/manual_backup_ui_test.dart: confirmed missing backup requires explicit retry and keeps source open
+00:02 +18: /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/test/manual_backup_ui_test.dart: canceling check panel keeps uncertainty and never creates again
+00:02 +19: All tests passed!

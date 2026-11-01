@@ -975,6 +975,16 @@ impl SaveAsPublication<'_> {
 }
 
 impl SaveAsPlan {
+    /// Opaque identity for exact manual-backup transport admission.
+    pub fn manual_backup_identity(&self) -> Option<(SessionToken, u64)> {
+        match self.origin {
+            SaveAsOrigin::Session(token) if self.purpose == SaveAsPurpose::ManualBackup => {
+                Some((token, self.revision))
+            }
+            _ => None,
+        }
+    }
+
     pub fn is_manual_backup(&self) -> bool {
         self.purpose == SaveAsPurpose::ManualBackup
     }

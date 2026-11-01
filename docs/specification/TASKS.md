@@ -125,6 +125,7 @@
 - [x] **A-05as** 附件导出迁typed Rust并实删Swift旧业务：ABI15/OutputScopePort1、只读无writer、一次性精确能力、Core原revision gate、0600/create-only及发布后uncertain；历史C helper仅harness。Native130/Foundation66/strictClippy、新Swift6四只读凭据provider、Flutter237/853/analyze、58实际只授权导出目录/成功/lock/冷开、独立XC附件bytes/0600与原cipher不变通过。剩余路由见frb-gap.md，父A-05开放；见typed-attachment-export-contract.md。
 - [x] **A-05at** 编辑授权/重新授权迁typed Rust并删除Swift旧生产编排；精确revision/source/旧authority、pending confirm/abandon及共享owner，设置保存重试刷新Rust资格且不重复修改。Native136/Foundation66/strictClippy、Flutter869/49/analyze，60真实首次授权/撤权/取消保留/重新授权保存/冷开、原cipher保护点及2完整独立比较通过；59失败保留，完整父A-05仍开。见typed-editing-authorization-contract.md。
 - [x] **A-05au** 打开/锁定后的恢复状态查询迁typed Rust：ABI16/RecoveryReadScopePort1、Core密文快照前后门禁，删除Swift旧检查及业务投影；失败不KDF，私有能力不可用也先刷新原文件。Native141/Application115/strictClippy/Foundation66、Flutter887/analyze、新Swift6 provider与Release61真实None/Unsaved/Conflict/损坏阻断/恢复保存/AlreadySaved清理/冷开、exact原cipher和归档及2完整独立比较通过。放弃票据/恢复列表/副本仍开，见typed-recovery-state-contract.md。
+- [x] **A-05av** 手动备份执行/检查迁typed Rust：同一ManualBackup SaveAsPlan、OutputScope1未确认候选归属/精确接纳取消与显式reconcile；Swift旧manualBackup/状态分支和Flutter runSaveAs备份分支删除，ReadyToCreate需明确重试。Native148/Foundation66/strictClippy、Flutter905+最终19/analyze、62真实取消/无原writer正常备份/权限失败保会话/同位置检查/明确重试/冷开、原cipher及自动索引不变、4完整独立产物比较通过。普通另存等父A-05仍开，见typed-manual-backup-contract.md。
 
 ### B — macOS 原生窗口与 Flutter Shell
 
