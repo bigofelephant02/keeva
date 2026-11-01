@@ -2089,7 +2089,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     });
     try {
       final opened = await coreChannel.invokeMapMethod<String, dynamic>(
-        'openRecovery',
+        'selectRecoveryLocation',
         {'selection': selection, 'id': id},
       );
       if (!mounted || request != operation || opened == null) return;
@@ -2097,7 +2097,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         clearView();
         name = opened['name'] as String?;
         sourceSelection = opened['selection'] as String?;
-        recovery = opened['recovery'] as int? ?? 0;
+        // This is the selected recovery screen, not a validity judgment.
+        // Rust authenticates the record before any recovery or output.
+        recovery = 4;
       });
     } on PlatformException catch (e) {
       if (mounted && request == operation) setState(() => failure(e));

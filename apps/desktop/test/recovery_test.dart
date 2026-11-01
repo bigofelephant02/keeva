@@ -37,7 +37,7 @@ class RecoveryCore extends SyntheticCore {
         ],
       };
     }
-    if (call.method == 'openRecovery') {
+    if (call.method == 'selectRecoveryLocation') {
       selected++;
       expect((call.arguments as Map)['id'], base64Encode(List.filled(32, 7)));
       if (selection != null) return selection!.future;
@@ -45,7 +45,6 @@ class RecoveryCore extends SyntheticCore {
       return {
         'name': 'retained.kdbx',
         'selection': expectedSource,
-        'recovery': 4,
       };
     }
     return super.handle(call);

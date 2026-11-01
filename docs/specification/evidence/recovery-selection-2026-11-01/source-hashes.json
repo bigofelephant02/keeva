@@ -1,0 +1,12 @@
+{
+  "apps/desktop/lib/main.dart": "2319b54185b3f4c78e94f951758858c3cf3f5630f86d0b07e8c8a1268881de66",
+  "apps/desktop/macos/Runner/CoreBridge.swift": "5bd409c591c1129c21adafb131479c53fa4777410a4e6b0a28965d5f0c0c448e",
+  "apps/desktop/pubspec.yaml": "77cd630583972d592a75e457df2dba9f9016e0e0a9dd4682cd2af6e76e16cede",
+  "apps/desktop/test/recovery_test.dart": "70248250e3a4a7265e8896314396069c0d048628275064e419ea36106da5d6cd",
+  "native/apple/LocalWriteBinding.swift": "448a3426aae0ac964ed431049d14d8616f0811b7a73df15d99d8b538eac01797",
+  "scripts/verify_local_product.py": "71322d2983f4903cd7a7b99eddc810be82bb2154ad4e8796507d0a1f2c5c4b59",
+  "scripts/verify_mac_local_product.py": "1337c9b46ce51222ed9f4ecdfe6e3249aace2e9babe98b673c61f678f28c8dc0",
+  "scripts/verify_restore.py": "95a3b4707d8b363ad18fc367a75d76bc0bba3ae0c7bc60433f23ff1779d41adc",
+  "scripts/verify_save_as.py": "6ea5ac5aaaed3187647e6b8e9d616ad4ca9f9adbd499ae00becf7866e5be8b24",
+  "foundation/harness/legacy_recovery_retirement.swift": "5c68e1dd20c7c1e980a61f901733a4405db408b29c4e2be93dd4a1c05251b2df"
+}

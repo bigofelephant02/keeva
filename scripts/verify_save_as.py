@@ -24,7 +24,7 @@ def main():
     checked(['cargo','build',*shlex.split(os.environ.get('KEEPLUNE_CARGO_ARGS','')),'--locked','-p','vault_native','--features','local-product','--release','--target-dir',str(target)])
     binary=target/'save-as-smoke'
     sources=['FileAccess.swift','WriteDirectoryAccess.swift','ReadSourceBinding.swift','LocalWriteBinding.swift','RecoveryWorkspace.swift','SaveAsBinding.swift']
-    checked(['swiftc','-swift-version','6','-warnings-as-errors','-parse-as-library',*[str(ROOT/'native/apple'/s) for s in sources],str(ROOT/'foundation/harness/legacy_saved_recovery_cleanup.swift'),str(ROOT/'foundation/harness/legacy_session_copy_prepare.swift'),str(ROOT/'foundation/harness/legacy_recovery_copy_prepare.swift'),str(ROOT/'foundation/harness/save_as_smoke.swift'),'-I',str(ROOT/'crates/vault_native/include'),str(target/'release/libvault_native.a'),'-o',str(binary)])
+    checked(['swiftc','-swift-version','6','-warnings-as-errors','-parse-as-library',*[str(ROOT/'native/apple'/s) for s in sources],str(ROOT/'foundation/harness/legacy_recovery_retirement.swift'),str(ROOT/'foundation/harness/legacy_saved_recovery_cleanup.swift'),str(ROOT/'foundation/harness/legacy_session_copy_prepare.swift'),str(ROOT/'foundation/harness/legacy_recovery_copy_prepare.swift'),str(ROOT/'foundation/harness/save_as_smoke.swift'),'-I',str(ROOT/'crates/vault_native/include'),str(target/'release/libvault_native.a'),'-o',str(binary)])
     cases=[]
     with tempfile.TemporaryDirectory(prefix='keeplune-save-as-') as temporary:
         for kdf in ['aes','argon2d','argon2id']:

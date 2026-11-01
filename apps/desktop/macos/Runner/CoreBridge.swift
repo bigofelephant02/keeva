@@ -1371,8 +1371,9 @@ class CoreBridge {
             }
             if let selections { recoveryListing = selections }
             recoveryCatalog = nil; catalog.scope?.close(); result(selections != nil)
-        case "openRecovery":
-            guard args["selection"] as? String == selectionID, let encoded = args["id"] as? String, encoded.utf8.count <= 64,
+        case "selectRecoveryLocation":
+            guard Set(args.keys) == Set(["selection", "id"]),
+                  args["selection"] as? String == selectionID, let encoded = args["id"] as? String, encoded.utf8.count <= 64,
                   let id = Data(base64Encoded: encoded), let name = recoveryListing[id] else {
                 result(FlutterError(code: "stale", message: "恢复列表已改变，请重新选择", details: nil)); return
             }
@@ -1382,10 +1383,9 @@ class CoreBridge {
             work(result, publish: { payload in
                 guard let workspace = payload as? NativeRecoveryWorkspace else { throw FileAccessFailure.unavailable }
                 self.workspace = workspace; self.sourceID = id; self.detachedRecoveryName = name
-                return ["name": name, "selection": selection, "recovery": 4]
+                return ["name": name, "selection": selection]
             }) {
                 let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
-                _ = try NativeLocalWriteBinding.observeRecoveryForRetirement(sourceID: id, access: workspace.recoveryAccess, capability: workspace.recovery)
                 return workspace
             }
         case "prepareRecoveryCopyScope": prepareRecoveryCopyScope(args, result)

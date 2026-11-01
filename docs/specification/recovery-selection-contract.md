@@ -1,0 +1,13 @@
+# 恢复记录选择：删除重复业务观察（A-05bh）
+
+选择恢复记录只应把用户带到认证界面。Rust已通过typed catalog检查列表，认证前仍会取得新鲜opaque见证并认证完整恢复内容。删除Swift openRecovery中额外的observeRecoveryForRetirement，不为同一操作保留第二套检查与事务修复。
+
+selectRecoveryLocation严格接受selection/id，id必须来自Rust成功投影后接纳的当前页locator。Swift只切换平台workspace、清旧平台状态并生成新selection，返回名称与selection。Flutter进入恢复认证模式，这不是宣称内容有效；损坏/变化内容仍由Rust见证与认证拒绝。无需原文件授权，不新增业务C ABI，主ABI21/FRB2不变。
+
+旧NativeRecoveryRetirementObservation与observe/retire Swift包装只在foundation/harness/legacy_recovery_retirement.swift，未入Xcode产品。四个内部脚本补齐该source，不牺牲既有兼容测试。Flutter锁定期间忽略迟到列表/定位回执的测试继续通过。
+
+证据evidence/recovery-selection-2026-11-01/：Flutter114/analyze、四凭据local-product和restore/save-as/mac-local三组Swift6 typecheck、签名Release71。实际仅使用先前合成恢复信封，无原位置元数据，列表选择到“恢复保留的修改/验证并恢复”期间文件hash/命名空间完全一致且无事务锁；没有输入密码、修改凭据或读取原密码库。源/隔离版Flutter和主代码等价、源码hash冻结核对通过。临时app正常退出注销移Trash，合成库和容器保留，正式65保持。
+
+首轮构建期间源码仍被修改，出现测试通过但运行产物仍按旧返回字段选择普通解锁屏。仅touch未修正，单独移开Dart assemble缓存后AOT改变，实机复核正确；保留首次观察和前后hash，不把首次结果写成通过。后续构建期间必须冻结所有源文件；此处不采用每次删除Rust缓存。
+
+不代表完整恢复副本或显式放弃产品矩阵通过。源码旧Swift业务仅创建3入口；验收还剩创建3、恢复副本4、放弃2共9入口。V1顶层仍30/37，7未完成。

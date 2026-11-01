@@ -1,3 +1,11 @@
+## 2026-11-01：A-05bh 删除重复恢复观察，实机选择无副作用
+
+- openRecovery旧业务路由删除。Swift selectRecoveryLocation仅校验已接纳locator、切换平台workspace/selection，返回名称与selection；Flutter明确进入恢复认证屏，不由Swift返回恢复分类。Rust列表检查、opaque见证与真正认证仍是唯一业务校验，选择本身不修复或归档。
+- 产品NativeRecoveryRetirementObservation、observeRecoveryForRetirement、retireRecovery移至foundation/harness/legacy_recovery_retirement.swift，4个依赖编译脚本同步。产品无旧Swift观察/归档包装引用。
+- Flutter恢复/列表/放弃/副本114及analyze通过，四凭据local-product完整兼容harness通过，restore/save-as/mac-local三组严格Swift6 typecheck通过，签名71/minmacOS12构建通过。Rust未改，不重复上一切片Foundation66/Native201；该既有结果不替代此次GUI。
+- 隔离71实际列表选择有效合成记录，正确出现恢复认证屏；选择前后全体恢复文件hash/命名空间一致且无.lock，没有输入密码或打开原库。首轮构建期间修改源码导致AOT呈现与源码/测试不一致；touch重建未解决，单独移开Flutter assemble缓存重建后通过，前后AOT hash与首次不一致观察保留。最终源冻结与source/helper代码等价核对通过。临时app正常退出注销移Trash，旧临时Dart缓存删除，合成记录/容器保留，正式65未更新。
+- 源码旧业务仅1组3入口（createVault/recoverCreation/cancelCreate）；产品验收仍3组9入口（创建3、恢复副本4、放弃2）。固定30/37完成、7未完成，A-05/B-06不据此关闭。见recovery-selection-contract.md及evidence/recovery-selection-2026-11-01/。
+
 ## 2026-11-01：A-05bg 显式放弃业务移Rust，产品验收待补
 
 - 删除Swift prepareDiscard/discard与discardChoice。Rust持有fingerprint和opaque确认，以cursor/generation原子核对并撤销，再对同记录发布归档；cancel/execute/copy取票据互斥、二次锁定撤销、替换指纹拒绝，原文件不参与归档I/O。恢复副本认证改Rust内部opaque确认，不把指纹交Swift/Dart。ABI21同步header/harness/codegen与错误/生命周期。
