@@ -1,0 +1,8 @@
+test_exact_mock_suite_records_only_limited_synthetic_acceptance (test_biometric_key_store_verifier.SyntheticBiometricVerifierTest.test_exact_mock_suite_records_only_limited_synthetic_acceptance) ... ok
+test_failed_compile_invalidates_old_receipt_and_never_runs_binary (test_biometric_key_store_verifier.SyntheticBiometricVerifierTest.test_failed_compile_invalidates_old_receipt_and_never_runs_binary) ... ok
+test_nonmatching_harness_output_cannot_issue_acceptance (test_biometric_key_store_verifier.SyntheticBiometricVerifierTest.test_nonmatching_harness_output_cannot_issue_acceptance) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.008s
+
+OK

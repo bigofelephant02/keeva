@@ -1,0 +1,154 @@
+import Foundation
+import Security
+import LocalAuthentication
+
+// Apple contracts (markdown reviewed for this adapter):
+// https://developer.apple.com/tutorials/data/documentation/security/ksecusedataprotectionkeychain.md
+// https://developer.apple.com/tutorials/data/documentation/security/secaccesscontrolcreateflags/biometrycurrentset.md
+// https://developer.apple.com/tutorials/data/documentation/security/ksecattraccessiblewhenpasscodesetthisdeviceonly.md
+// https://developer.apple.com/tutorials/data/documentation/localauthentication/accessing-keychain-items-with-face-id-or-touch-id.md
+
+// OS capability only. Rust chooses opaque record IDs, material provenance,
+// enrollment eligibility, epochs and revocation. Never call through Dart.
+struct NativeBiometricKeyStoreFailure: Error, Equatable {
+    enum Kind: Equatable { case canceled, unavailable, notFound, duplicate, authenticationFailed, system }
+    let status: OSStatus
+    var kind: Kind {
+        switch status {
+        case errSecUserCanceled: return .canceled
+        case errSecNotAvailable, errSecInteractionNotAllowed, errSecMissingEntitlement, errSecUnimplemented:
+            return .unavailable
+        case errSecItemNotFound: return .notFound
+        case errSecDuplicateItem: return .duplicate
+        case errSecAuthFailed: return .authenticationFailed
+        default: return .system
+        }
+    }
+}
+
+// All Security operations are injectable. The synthetic harness never invokes
+// the system implementation's add/copy/delete methods or an authentication UI.
+protocol NativeBiometricKeyStoreCalls {
+    func accessControl(accessibility: CFString, flags: SecAccessControlCreateFlags) throws -> SecAccessControl
+    func add(_ attributes: CFDictionary) -> OSStatus
+    func copyMatching(_ query: CFDictionary, result: inout CFTypeRef?) -> OSStatus
+    func delete(_ query: CFDictionary) -> OSStatus
+    func authenticationContext() -> LAContext
+}
+
+struct NativeSystemBiometricKeyStoreCalls: NativeBiometricKeyStoreCalls {
+    func accessControl(accessibility: CFString, flags: SecAccessControlCreateFlags) throws -> SecAccessControl {
+        var failure: Unmanaged<CFError>?
+        guard let control = SecAccessControlCreateWithFlags(nil, accessibility, flags, &failure) else {
+            let error = failure?.takeRetainedValue()
+            let code = error.flatMap { OSStatus(exactly: CFErrorGetCode($0)) } ?? errSecParam
+            throw NativeBiometricKeyStoreFailure(status: code)
+        }
+        return control
+    }
+    func add(_ attributes: CFDictionary) -> OSStatus { SecItemAdd(attributes, nil) }
+    func copyMatching(_ query: CFDictionary, result: inout CFTypeRef?) -> OSStatus { SecItemCopyMatching(query, &result) }
+    func delete(_ query: CFDictionary) -> OSStatus { SecItemDelete(query) }
+    func authenticationContext() -> LAContext { LAContext() }
+}
+
+final class NativeBiometricKeyStore {
+    private static let service = "dev.keeplune.biometric-key.v1"
+    private static let maximumRecordBytes = 128
+    private static let maximumMaterialBytes = 4096
+    private let calls: NativeBiometricKeyStoreCalls
+    init(calls: NativeBiometricKeyStoreCalls = NativeSystemBiometricKeyStoreCalls()) { self.calls = calls }
+
+    private func locator(_ record: Data) throws -> [String: Any] {
+        guard !record.isEmpty, record.count <= Self.maximumRecordBytes else {
+            throw NativeBiometricKeyStoreFailure(status: errSecParam)
+        }
+        // Only the opaque, non-secret record locator becomes a Keychain account
+        // string. Key material is never encoded, normalized or converted to text.
+        return [kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: Self.service,
+                kSecAttrAccount as String: record.map { String(format: "%02x", $0) }.joined(),
+                kSecAttrSynchronizable as String: false,
+                kSecUseDataProtectionKeychain as String: true]
+    }
+    private func context(reason: String, interactive: Bool) -> LAContext {
+        let context = calls.authenticationContext()
+        context.localizedReason = reason
+        context.localizedFallbackTitle = ""
+        context.touchIDAuthenticationAllowableReuseDuration = 0
+        context.interactionNotAllowed = !interactive
+        return context
+    }
+    private func check(_ status: OSStatus) throws {
+        guard status == errSecSuccess else { throw NativeBiometricKeyStoreFailure(status: status) }
+    }
+
+    // Add only: a duplicate is reported unchanged. Replacing a binding is a Rust
+    // decision and must never overwrite another record through an update query.
+    // This store is noninteractive: SecItemAdd success means only that OS storage
+    // accepted the item. Rust must request an interactive read and validate the
+    // returned material before treating biometric configuration as complete.
+    // The provider never performs that business verification automatically.
+    @discardableResult
+    func store(record: Data, material: UnsafeRawBufferPointer) throws -> OSStatus {
+        var query = try locator(record)
+        guard !material.isEmpty, material.count <= Self.maximumMaterialBytes,
+              let bytes = material.baseAddress?.assumingMemoryBound(to: UInt8.self) else {
+            throw NativeBiometricKeyStoreFailure(status: errSecParam)
+        }
+        guard let borrowed = CFDataCreateWithBytesNoCopy(kCFAllocatorDefault, bytes, material.count, kCFAllocatorNull) else {
+            throw NativeBiometricKeyStoreFailure(status: errSecAllocate)
+        }
+        let control = try calls.accessControl(accessibility: kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly,
+                                              flags: .biometryCurrentSet)
+        let context = context(reason: "", interactive: false)
+        defer { context.invalidate() }
+        query[kSecAttrAccessControl as String] = control
+        query[kSecUseAuthenticationContext as String] = context
+        query[kSecValueData as String] = borrowed
+        let status = calls.add(query as CFDictionary)
+        try check(status)
+        return status
+    }
+
+    // The Security-owned CFData is borrowed synchronously and released on every
+    // path. No Swift Data/String result or plaintext cache crosses this API.
+    // The consumer must not retain the pointer beyond this closure.
+    func withMaterial<T>(record: Data, reason: String,
+                         _ consume: (UnsafeRawBufferPointer) throws -> T) throws -> T {
+        var query = try locator(record)
+        guard !reason.isEmpty, reason.utf8.count <= 512 else {
+            throw NativeBiometricKeyStoreFailure(status: errSecParam)
+        }
+        let context = context(reason: reason, interactive: true)
+        defer { context.invalidate() }
+        query[kSecUseAuthenticationContext as String] = context
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var result: CFTypeRef?
+        defer { result = nil }
+        try check(calls.copyMatching(query as CFDictionary, result: &result))
+        guard let result, CFGetTypeID(result) == CFDataGetTypeID() else {
+            throw NativeBiometricKeyStoreFailure(status: errSecDecode)
+        }
+        let data = unsafeDowncast(result, to: CFData.self)
+        let count = CFDataGetLength(data)
+        guard count > 0, count <= Self.maximumMaterialBytes, let bytes = CFDataGetBytePtr(data) else {
+            throw NativeBiometricKeyStoreFailure(status: errSecDecode)
+        }
+        return try consume(UnsafeRawBufferPointer(start: bytes, count: count))
+    }
+
+    // Exact namespace and complete opaque account only; never a broad wipe,
+    // migration search, synchronizable-any query or legacy file-keychain fallback.
+    @discardableResult
+    func delete(record: Data) throws -> OSStatus {
+        var query = try locator(record)
+        let context = context(reason: "", interactive: false)
+        defer { context.invalidate() }
+        query[kSecUseAuthenticationContext as String] = context
+        let status = calls.delete(query as CFDictionary)
+        try check(status)
+        return status
+    }
+}

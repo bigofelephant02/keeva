@@ -1,3 +1,9 @@
+## 2026-11-02：快速解锁 macOS 安全存储适配（未接产品）
+
+- 新增独立BiometricKeyStore，固定service+完整opaqueaccount，仅DP Keychain/sync=false、biometryCurrentSet/WhenPasscodeSetThisDeviceOnly；add-only不覆盖，读取新LAContext/零reuse/无设备密码fallback，同步借Security CFData原bytes，精确delete。材料不经过Dart/String/SwiftData/普通偏好，未新增Swift业务编排。非交互store成功只代表存储接受，Rust尚须控制interactive读取验证和登记完成。
+- 独立strict Swift6/warnings-as-errors/macOS12编译与memory-only注入harness通过，verifier三个负向/正向测试通过、receipt与当前两个源hash精确匹配。没有执行真实SecItem读写删/生物提示、签名或profile变更，没有接产品UI/ABI；实际系统能力、Security CFData物理擦除与Rust生命周期均未由此证明。见quick-unlock-provider.md。
+- 只读签名预检有AppleDevelopment identity，两处标准profile目录0，不输出身份标识，也不据此断言所有Keychain不可用。F-04b后续仍须Rust来源/生命周期/登记撤销、typed UI、正确profile及真机合成库验收。正式65不覆盖；固定 **30/37完成、7未完成**，父项不关闭。
+
 ## 2026-11-02：编辑/新建/附件/历史前自动保存
 
 - 编辑/新建入口自动完成此前已提交保存再打开工作区，编辑在保存/授权/读取后复核selectionRequest/UUID/session。附件新增/删除、历史恢复/删除在确认操作时读取Rust权威状态，要求所见revision相同，再以exactrevision完成旧保存、执行唯一新修改及其保存；浏览本身不写盘，真实版本变化仍要求刷新。删普通先保存阻断，内部clean保护改说明状态变化，不改Rust/Swift/ABI。

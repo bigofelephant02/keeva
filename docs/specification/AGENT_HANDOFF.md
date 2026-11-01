@@ -1,5 +1,7 @@
 ## 2026-11-02 当前接续
 
+F-04b新增独立BiometricKeyStore（DP/current-set/ThisDeviceOnly/add-only/原bytes同步借用/精确删除），strictSwift6/macOS12编译及memory-only harness、verifier3测试通过；未接产品/ABI、无真实Keychain或生物操作，单store成功不算配置完成。见quick-unlock-provider.md。Rust材料能力另行验证中，后续仍须Core来源/生命周期/登记撤销、typed UI与正确签名profile真实合成库验证；不扩Swift业务。已有AppleDevelopment identity，两标准profile目录0不能推断所有Keychain不可用。固定30/37、7项未完成，正式65不覆盖。
+
 编辑/新建亦先自动完成已提交保存；附件新增/删除与历史恢复/删除在确认时按所见exactrevision自动存旧修改再执行唯一新操作，浏览不写盘，版本变更需刷新；相关63/全量Flutter1309/analyze通过，见entry-prerequisite-save.md。三批新增前置分支尚未构建/实机联合验收，不把自动化当GUI证据；后续集中一次候选验证，正式65不覆盖，固定30/37、7未完成。
 
 移动/回收站/批量操作入口现同样自动safe-save已提交修改，不再请用户先保存；选择/来源/会话等待后复核、失败停止及永久删除确认/备份保留。相关49/全量Flutter1287/analyze通过，新增分支GUI待补；见organization-prerequisite-save.md。后续继续编辑/附件/历史入口简化，不重复这些三路及设置入口，不声称全产品已简化完成。
