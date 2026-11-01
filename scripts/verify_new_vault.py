@@ -30,7 +30,8 @@ def main():
     target=ROOT/'target/local-product'
     checked(['cargo','build',*cargo,'--locked','-p','vault_native','--features','local-product','--release','--target-dir',str(target)])
     checked(['cargo','build',*cargo,'--locked','-p','vault_storage','-p','vault_kdbx','--features','vault_storage/dev-fixtures,vault_storage/authorized-storage,vault_kdbx/dev-fixtures','--examples','--release'])
-    sources=[str(ROOT/'native/apple'/s) for s in ['FileAccess.swift','WriteDirectoryAccess.swift','ReadSourceBinding.swift','LocalWriteBinding.swift','RecoveryWorkspace.swift','NewVaultBinding.swift']]
+    sources=[str(ROOT/'native/apple'/s) for s in ['FileAccess.swift','WriteDirectoryAccess.swift','ReadSourceBinding.swift','LocalWriteBinding.swift','RecoveryWorkspace.swift']]
+    sources.append(str(ROOT/'foundation/harness/legacy_new_vault_request.swift'))
     for name,harness in [('new-vault-smoke','new_vault_smoke.swift'),('management-smoke','management_smoke.swift')]:
         checked(['swiftc','-swift-version','6','-warnings-as-errors','-parse-as-library',*sources,str(ROOT/'foundation/harness'/harness),'-I',str(ROOT/'crates/vault_native/include'),str(target/'release/libvault_native.a'),'-o',str(target/name)])
     cases=[];faults=0

@@ -117,6 +117,13 @@ class SyntheticCore {
   Completer<Object?>? mutationCompletion;
   int mutations = 0;
   int creates = 0, unlocks = 0, creationChecks = 0;
+  int creationTargetSelections = 0,
+      creationActivations = 0,
+      creationScopeCloses = 0;
+  bool cancelCreationTarget = false, creationCheckReady = false;
+  bool creationConflict = false, creationActivationFailure = false;
+  int creationPreparations = 0;
+  String? creationAttempt;
   bool uncertainCreation = false;
   Map<dynamic, dynamic>? creationArguments, unlockArguments;
   Completer<Object?>? creationCompletion;
@@ -782,11 +789,73 @@ class SyntheticCore {
         expectSync(args, {'host': 2, 'source': 1, 'registration': 67});
         return recoveryDisposition;
       case 'createVault':
-        creates++;
+      case 'recoverCreation':
+      case 'cancelCreate':
+        throw StateError('Legacy creation business route forbidden');
+      case 'prepareCreationScope':
+        expectSync(args.keys.toSet(), {'selection', 'filename', 'attempt'});
+        expectSync(args['selection'], expectedSource);
+        creationTargetSelections++;
+        creationAttempt = args['attempt'] as String;
+        if (cancelCreationTarget) return null;
+        return {
+          'host': 2,
+          'registration': 103,
+          'basename': 'created.kdbx',
+          'selection': expectedSource,
+          'ticket': creationAttempt,
+        };
+      case 'renewCreationScope':
+        expectSync(args, {
+          'host': 2,
+          'request': 101,
+          'attempt': creationAttempt,
+        });
+        return {
+          'host': 2,
+          'registration': 103,
+          'basename': 'created.kdbx',
+          'selection': expectedSource,
+          'ticket': creationAttempt,
+        };
+      case 'syntheticPrepareVaultCreation':
+        creationPreparations++;
         creationArguments = args;
+        return true;
+      case 'syntheticQueryVaultCreation':
+        return true;
+      case 'syntheticRunVaultCreation':
+        if (creationConflict) throw PlatformException(code: 'core_10');
+        if (args['reconcile'] == true) {
+          creationChecks++;
+          return creationCheckReady
+              ? {'readyToCreate': true}
+              : {'created': true};
+        }
+        creates++;
         if (creationCompletion != null) return creationCompletion!.future;
         if (uncertainCreation)
           throw PlatformException(code: 'core_15', message: '创建未确认');
+        return {'created': true};
+      case 'syntheticCancelVaultCreation':
+        return true;
+      case 'endCreationScope':
+        creationScopeCloses++;
+        expectSync(args, {'attempt': creationAttempt});
+        return true;
+      case 'activateCreatedVault':
+        expectSync(args, {
+          'host': 2,
+          'request': 101,
+          'registration': 103,
+          'attempt': creationAttempt,
+        });
+        creationActivations++;
+        if (creationActivationFailure)
+          throw PlatformException(
+            code: 'created_not_opened',
+            message: '密码库已创建，但未能打开。请使用“打开密码库”选择它。',
+          );
         expectedSource = 'created-source';
         authorized = true;
         dirty = false;
@@ -798,12 +867,6 @@ class SyntheticCore {
               ),
               (_) {},
             );
-        return {'name': 'created.kdbx', 'selection': expectedSource};
-      case 'recoverCreation':
-        creationChecks++;
-        expectedSource = 'created-source';
-        authorized = true;
-        dirty = false;
         return {'name': 'created.kdbx', 'selection': expectedSource};
       case 'syntheticVaultSettings':
         return {
@@ -6078,7 +6141,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
   testWidgets(
-    'uncertain creation offers an explicit check instead of retrying file creation',
+    'uncertain creation automatically checks the same destination without another creation',
     (tester) async {
       final core = SyntheticCore()..uncertainCreation = true;
       await prepare(tester, core);
@@ -6094,14 +6157,127 @@ void main() {
       );
       await tester.tap(find.byKey(const Key('create-vault')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('check-created-vault')));
-      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('check-created-vault')), findsNothing);
       expect(core.creates, 1);
       expect(core.creationChecks, 1);
+      expect(core.creationTargetSelections, 1);
+      expect(core.creationPreparations, 1);
       expect(core.unlocks, 2);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+  Future<void> creationForm(WidgetTester tester, SyntheticCore core) async {
+    await prepare(tester, core);
+    await tester.tap(find.byKey(const Key('new-vault')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('vault-password')),
+      'synthetic-create-only',
+    );
+    await tester.enterText(
+      find.byKey(const Key('vault-confirmation')),
+      'synthetic-create-only',
+    );
+  }
+
+  testWidgets(
+    'canceling creation destination keeps the form and does not prepare credentials',
+    (tester) async {
+      final core = SyntheticCore()..cancelCreationTarget = true;
+      await creationForm(tester, core);
+      await tester.tap(find.byKey(const Key('create-vault')));
+      await tester.pumpAndSettle();
+      expect(core.creationPreparations + core.creates, 0);
+      expect(
+        tester
+                .widget<TextField>(find.byKey(const Key('vault-password')))
+                .controller!
+                .text ==
+            'synthetic-create-only',
+        true,
+      );
+      expect(
+        tester.widget<TextField>(find.byKey(const Key('vault-name'))).enabled,
+        true,
+      );
+      core.cancelCreationTarget = false;
+      await tester.tap(find.byKey(const Key('create-vault')));
+      await tester.pumpAndSettle();
+      expect(core.creates, 1);
+      expect(core.creationPreparations, 1);
+      expect(core.creationTargetSelections, 2);
+    },
+  );
+  testWidgets(
+    'confirmed missing creation waits for a simple explicit retry at the same destination',
+    (tester) async {
+      final core = SyntheticCore()
+        ..uncertainCreation = true
+        ..creationCheckReady = true;
+      await creationForm(tester, core);
+      await tester.tap(find.byKey(const Key('create-vault')));
+      await tester.pumpAndSettle();
+      expect(core.creates, 1);
+      expect(core.creationChecks, 1);
+      expect(core.creationActivations, 0);
+      expect(find.byKey(const Key('check-created-vault')), findsNothing);
+      expect(find.text('重试'), findsOneWidget);
+      expect(
+        tester.widget<TextField>(find.byKey(const Key('vault-name'))).enabled,
+        false,
+      );
+      core.uncertainCreation = false;
+      await tester.tap(find.byKey(const Key('create-vault')));
+      await tester.pumpAndSettle();
+      expect(core.creates, 2);
+      expect(core.creationTargetSelections, 1);
+      expect(core.creationPreparations, 1);
+      expect(core.creationActivations, 1);
+    },
+  );
+  testWidgets(
+    'a real creation conflict offers a new location without overwriting the existing file',
+    (tester) async {
+      final core = SyntheticCore()..creationConflict = true;
+      await creationForm(tester, core);
+      await tester.tap(find.byKey(const Key('create-vault')));
+      await tester.pumpAndSettle();
+      expect(core.creationActivations, 0);
+      expect(find.text('选择其他位置并创建'), findsOneWidget);
+      expect(
+        tester.widget<TextField>(find.byKey(const Key('vault-name'))).enabled,
+        true,
+      );
+      core.creationConflict = false;
+      await tester.tap(find.byKey(const Key('create-vault')));
+      await tester.pumpAndSettle();
+      expect(core.creationTargetSelections, 2);
+      expect(core.creationPreparations, 2);
+      expect(core.creationActivations, 1);
+    },
+  );
+  testWidgets(
+    'created file activation failure clears credentials and offers closing without recreating',
+    (tester) async {
+      final core = SyntheticCore()..creationActivationFailure = true;
+      await creationForm(tester, core);
+      final password = tester
+          .widget<TextField>(find.byKey(const Key('vault-password')))
+          .controller!;
+      await tester.tap(find.byKey(const Key('create-vault')));
+      await tester.pumpAndSettle();
+      expect(core.creates, 1);
+      expect(core.creationActivations, 1);
+      expect(password.text, isEmpty);
+      expect(find.byKey(const Key('create-vault')), findsNothing);
+      expect(find.text('关闭'), findsOneWidget);
+      await tester.tap(find.text('关闭'));
+      await tester.pumpAndSettle();
+      expect(core.creates, 1);
+      expect(core.unlocks, 1);
+    },
+  );
+
   testWidgets(
     'V1 creation requires its existing password confirmation and emits no alternate credential parameters',
     (tester) async {

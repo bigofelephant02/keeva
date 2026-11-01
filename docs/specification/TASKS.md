@@ -393,3 +393,6 @@
 - [x] **A-05bh** 删除openRecovery重复业务观察：Rust列表检查与恢复认证保留；Swift selectRecoveryLocation仅做locator选择/平台生命周期，Flutter负责恢复认证屏导航。旧观察/归档Swift包装移内部harness；Flutter114/analyze、四凭据local-product、3组Swift6 typecheck与签名71通过。隔离71实际选择记录到恢复认证屏前后文件/命名空间完全一致且无事务锁。构建期间改源导致首轮AOT不一致，单独重建Flutter缓存后实机通过；证据recovery-selection-contract.md。源码只余创建3入口；产品验收待办9入口，顶层仍30/37。
 
 - [x] **G-02k（构建工具）** 源码冻结/独占构建锁、签名前后输入核对、失败后仅刷新Dart assemble缓存，11项回归通过（含runner不签名/不启动混合源产物）。实际候选构建使用另记录，不替代G-02实机验收。见progress.md与evidence/build-source-guard-2026-11-01/。
+
+- [x] **A-05bi（实现与自动化）** 最后创建3业务路由迁typed Rust：保留原生产candidate/预算，同目标create-only完整重验，禁止generic recover+exists接纳。Swift只一次选址/借权/可信接纳；旧创建包装移内部harness，删除“检查并打开”。Native209/定向8（含真实生产KDF）、Core定向2、Foundation66、Flutter1101/定向271/analyze、严格Clippy/Swift6与签名72通过；真实typed输出经KeePass完整重存比较及XC双文件验证。
+- [ ] **A-05bi（原A-05产品子关卡）** Release72用户亲自设置合成主密码后的单次目标创建/自动解锁/冷开，以及创建失败/冲突/取消/锁定完整实机；表单与取消已通过，凭据提交已请求用户接手。源码旧业务路由清零不代表此关卡或整体A-05完成。见typed-vault-creation-contract.md。

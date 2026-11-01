@@ -1,0 +1,9 @@
+   Compiling vault_application v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_application)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.69s
+     Running unittests src/lib.rs (target/debug/deps/vault_application-76b087cbdb7c33e6)
+
+running 2 tests
+test creation::prepared_tests::prepared_new_vault_retains_one_candidate_for_success_and_lost_result_reconciliation ... ok
+test creation::prepared_tests::prepared_new_vault_missing_requires_explicit_create_and_cancel_lock_revoke ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 121 filtered out; finished in 0.00s

@@ -1,0 +1,59 @@
+   Compiling vault_application v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_application)
+   Compiling vault_storage v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_storage)
+   Compiling vault_host v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_host)
+   Compiling vault_kdbx v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_kdbx)
+   Compiling vault_native v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_native)
+warning: field `host` is never read
+    --> crates/vault_native/src/api.rs:2976:9
+     |
+2975 | pub struct BridgeVaultCreationReceipt {
+     |            -------------------------- field in this struct
+2976 |     pub host: u64,
+     |         ^^^^
+     |
+     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `prepare_vault_creation` is never used
+    --> crates/vault_native/src/api.rs:2981:8
+     |
+2981 | pub fn prepare_vault_creation(
+     |        ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `query_vault_creation` is never used
+    --> crates/vault_native/src/api.rs:2998:8
+     |
+2998 | pub fn query_vault_creation(
+     |        ^^^^^^^^^^^^^^^^^^^^
+
+warning: function `run_vault_creation` is never used
+    --> crates/vault_native/src/api.rs:3012:8
+     |
+3012 | pub fn run_vault_creation(
+     |        ^^^^^^^^^^^^^^^^^^
+
+warning: function `cancel_vault_creation` is never used
+    --> crates/vault_native/src/api.rs:3028:8
+     |
+3028 | pub fn cancel_vault_creation(
+     |        ^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `prepare` is never used
+   --> crates/vault_native/src/local/vault_creation.rs:271:15
+    |
+271 | pub(crate) fn prepare(
+    |               ^^^^^^^
+
+warning: `vault_native` (lib test) generated 6 warnings
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 10.18s
+     Running unittests src/lib.rs (target/debug/deps/vault_native-777ca914423e2cbc)
+
+running 7 tests
+test local::vault_creation::tests::typed_creation_prepare_query_single_encode_create_and_lost_ack_reconcile ... ok
+test local::vault_creation::tests::typed_creation_scope_callback_contract_cancel_lock_shutdown_revoke ... ok
+test local::vault_creation::tests::typed_creation_last_scope_close_cancels_and_wrong_ownership_never_consumes ... ok
+test local::vault_creation::tests::typed_creation_no_callback_missing_reconcile_never_creates_implicitly ... ok
+test local::vault_creation::tests::typed_creation_outer_ack_failure_requires_fresh_full_scope_reconcile ... ok
+test local::vault_creation::tests::typed_creation_rebinds_same_candidate_and_rejects_other_directory_or_name ... ok
+test local::vault_creation::tests::typed_creation_existing_target_or_foreign_candidate_is_never_adopted ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 201 filtered out; finished in 0.15s

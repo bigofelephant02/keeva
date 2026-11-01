@@ -9,6 +9,88 @@ import 'package:keeplune/src/rust/frb_generated.dart';
 /// Synthetic typed transport for Widget tests only; never bundled with the app.
 class SyntheticRustApi implements RustLibApi {
   @override
+  Future<frb.BridgeVaultCreationReceipt> crateApiPrepareVaultCreation({
+    required BigInt hostHandle,
+    required BigInt registration,
+    required String title,
+    required String password,
+  }) async {
+    await coreChannel.invokeMethod<void>('syntheticPrepareVaultCreation', {
+      'host': hostHandle.toInt(),
+      'registration': registration.toInt(),
+      'title': title,
+      'password': password,
+    });
+    return frb.BridgeVaultCreationReceipt(
+      host: hostHandle,
+      request: BigInt.from(101),
+      registration: registration,
+      phase: frb.BridgeVaultCreationPhase.readyToCreate,
+    );
+  }
+
+  @override
+  Future<frb.BridgeVaultCreationReceipt> crateApiQueryVaultCreation({
+    required BigInt hostHandle,
+    required BigInt registration,
+  }) async {
+    await coreChannel.invokeMethod<void>('syntheticQueryVaultCreation');
+    return frb.BridgeVaultCreationReceipt(
+      host: hostHandle,
+      request: BigInt.from(101),
+      registration: registration,
+      phase: frb.BridgeVaultCreationPhase.readyToCreate,
+    );
+  }
+
+  @override
+  Future<frb.BridgeVaultCreationReceipt> crateApiRunVaultCreation({
+    required BigInt hostHandle,
+    required BigInt request,
+    required BigInt registration,
+    required bool reconcile,
+  }) async {
+    Map<String, dynamic>? raw;
+    try {
+      raw = await coreChannel.invokeMapMethod<String, dynamic>(
+        'syntheticRunVaultCreation',
+        {
+          'host': hostHandle.toInt(),
+          'request': request.toInt(),
+          'registration': registration.toInt(),
+          'reconcile': reconcile,
+        },
+      );
+    } on PlatformException catch (error) {
+      throw switch (error.code) {
+        'core_4' => frb.BridgeVaultCreationError.staleEpoch,
+        'core_10' => frb.BridgeVaultCreationError.conflict,
+        'core_13' => frb.BridgeVaultCreationError.storageUnavailable,
+        _ => frb.BridgeVaultCreationError.commitUncertain,
+      };
+    }
+    return frb.BridgeVaultCreationReceipt(
+      host: hostHandle,
+      request: request,
+      registration: registration,
+      phase: raw?['readyToCreate'] == true
+          ? frb.BridgeVaultCreationPhase.readyToCreate
+          : frb.BridgeVaultCreationPhase.created,
+    );
+  }
+
+  @override
+  Future<void> crateApiCancelVaultCreation({
+    required BigInt hostHandle,
+    required BigInt request,
+  }) async {
+    await coreChannel.invokeMethod<void>('syntheticCancelVaultCreation', {
+      'host': hostHandle.toInt(),
+      'request': request.toInt(),
+    });
+  }
+
+  @override
   Future<frb.BridgeRecoveryDiscardTicket> crateApiPrepareRecoveryDiscard({
     required BigInt hostHandle,
     required BigInt source,

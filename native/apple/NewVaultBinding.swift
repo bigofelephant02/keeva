@@ -1,39 +1,37 @@
 import Foundation
 import KeepluneNative
 
-// One-use cancellation identity, captured on the caller before queue dispatch.
-// Does not hold a password, keyfile, model, descriptor, path or UI projection.
-final class NativeNewVaultRequest: @unchecked Sendable {
-    private let host: UInt64
-    private let request: UInt64
-    init(host: UInt64) throws {
-        var request: UInt64 = 0
-        let code = kl_local_new_begin(host, &request)
-        guard code == KL_OK else { throw NativeCoreFailure(status: code) }
-        self.host = host; self.request = request
-    }
-    deinit { _ = kl_local_new_close(host, request) }
-    func cancel() { _ = kl_local_new_cancel(host, request) }
-    func create(name: String, title: String, password: Data?, keyfile: Data?, access: NativeWriteDirectoryAccess, capability: WriteDirectoryCapability) throws {
-        var p = password ?? Data(), k = keyfile ?? Data()
-        defer { p.resetBytes(in: 0..<p.count); k.resetBytes(in: 0..<k.count) }
-        let filename = Array(name.utf8), label = Array(title.utf8)
-        let flags = (password == nil ? 0 : UInt32(KL_CREDENTIAL_PASSWORD)) | (keyfile == nil ? 0 : UInt32(KL_CREDENTIAL_KEY_FILE))
-        let observer = try access.observeRevocation(capability) { [self] in cancel() }
-        defer { access.removeRevocationObserver(observer) }
-        let code: UInt32
-        do {
-            code = try access.withDirectory(capability) { lease in try withLocalDirectoryScope(lease) { scope in
-                filename.withUnsafeBufferPointer { name in label.withUnsafeBufferPointer { title in p.withUnsafeBytes { password in k.withUnsafeBytes { key in
-                    kl_local_new_create(host, request, scope, name.baseAddress, name.count, title.baseAddress, title.count,
-                        flags & UInt32(KL_CREDENTIAL_PASSWORD) == 0 ? nil : password.bindMemory(to: UInt8.self).baseAddress, password.count,
-                        flags & UInt32(KL_CREDENTIAL_KEY_FILE) == 0 ? nil : key.bindMemory(to: UInt8.self).baseAddress, key.count, flags)
-                } } } }
-            } }
-        } catch {
-            cancel()
-            throw NativeCoreFailure(status: UInt32(KL_COMMIT_UNCERTAIN))
+// Only the destination lease and immutable basename cross the platform bridge.
+// Rust owns creation candidates, encryption, outcome checks and cancellation.
+final class NativeCreationScopeRegistration: @unchecked Sendable {
+    let host: UInt64
+    let registration: UInt64
+    private let provider: NativeOutputScopeProvider
+    private let mutex = NSLock()
+    private var closed = false
+    init(host: UInt64, request: UInt64 = 0, name: String,
+         access: NativeWriteDirectoryAccess, capability: WriteDirectoryCapability) throws {
+        let provider = NativeOutputScopeProvider(access: access, capability: capability)
+        let bytes = Array(name.utf8)
+        var registration: UInt64 = 0
+        let code = bytes.withUnsafeBufferPointer {
+            kl_creation_scope_register(host, request, $0.baseAddress, $0.count, provider.descriptor(), &registration)
         }
-        guard code == KL_OK else { throw NativeCoreFailure(status: code) }
+        guard code == KL_OK, registration != 0 else {
+            throw NativeCoreFailure(status: code == KL_OK ? UInt32(KL_INTERNAL) : code)
+        }
+        self.host = host; self.registration = registration; self.provider = provider
+    }
+    func created(request: UInt64) -> Bool {
+        var value: UInt8 = 0
+        return kl_creation_scope_created(host, request, registration, &value) == KL_OK && value == 1
+    }
+    deinit { close() }
+    func close() {
+        mutex.lock()
+        guard !closed else { mutex.unlock(); return }
+        closed = true; mutex.unlock()
+        _ = kl_creation_scope_unregister(host, registration)
+        // The location owner controls grant transfer or shutdown.
     }
 }

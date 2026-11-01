@@ -35,6 +35,15 @@ pub trait NewVaultStore: Send + Sync {
         encrypted: &[u8],
         publication: &NewVaultPublication<'_>,
     ) -> Result<EncryptedSnapshot, StorageError>;
+    /// Reconcile only this exact candidate at its sealed create-only target.
+    /// Missing permits an explicit retry; an unrelated file is a conflict.
+    fn reconcile(
+        &self,
+        _encrypted: &[u8],
+        _publication: &NewVaultPublication<'_>,
+    ) -> Result<Option<EncryptedSnapshot>, StorageError> {
+        Err(StorageError::Unavailable)
+    }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CreationError {
@@ -90,6 +99,16 @@ impl CoreHost {
             generation: state.generation,
             state: AtomicU8::new(0),
         })
+    }
+    pub fn check_new_vault_ticket(&self, ticket: &NewVaultTicket) -> Result<(), CoreError> {
+        let state = self.state()?;
+        if state.journal.stream != ticket.owner
+            || state.generation != ticket.generation
+            || ticket.state.load(Ordering::SeqCst) > 1
+        {
+            return Err(CoreError::StaleEpoch);
+        }
+        Ok(())
     }
     pub fn cancel_new_vault(&self, ticket: &NewVaultTicket) -> Result<(), CoreError> {
         let state = self.state.lock().map_err(|_| CoreError::Internal)?;
@@ -164,6 +183,132 @@ impl CoreHost {
             .with_fence(|| ())
             .map_err(|_| CreationError::Storage(StorageError::CommitUncertain))?;
         Ok(())
+    }
+}
+
+/// A single production-encoded candidate retained across uncertain receipts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NewVaultPhase {
+    ReadyToCreate,
+    NeedsReconciliation,
+    Created,
+}
+pub struct PreparedNewVault {
+    ticket: std::sync::Arc<NewVaultTicket>,
+    candidate: Candidate,
+    phase: NewVaultPhase,
+}
+impl PreparedNewVault {
+    pub fn phase(&self) -> NewVaultPhase {
+        self.phase
+    }
+    pub fn check(&self, host: &CoreHost) -> Result<(), CoreError> {
+        NewVaultPublication {
+            host,
+            ticket: &self.ticket,
+        }
+        .with_fence(|| ())
+    }
+    pub fn execute(
+        &mut self,
+        host: &CoreHost,
+        store: &dyn NewVaultStore,
+        reconcile: bool,
+    ) -> Result<NewVaultPhase, CreationError> {
+        let publication = NewVaultPublication {
+            host,
+            ticket: &self.ticket,
+        };
+        publication.with_fence(|| ())?;
+        let snapshot = if reconcile {
+            self.phase = NewVaultPhase::NeedsReconciliation;
+            match store.reconcile(&self.candidate.bytes, &publication)? {
+                Some(snapshot) => snapshot,
+                None => {
+                    publication.with_fence(|| ())?;
+                    self.phase = NewVaultPhase::ReadyToCreate;
+                    return Ok(self.phase);
+                }
+            }
+        } else {
+            if self.phase != NewVaultPhase::ReadyToCreate {
+                return Err(CoreError::Conflict.into());
+            }
+            self.phase = NewVaultPhase::NeedsReconciliation;
+            store.create(&self.candidate.bytes, &publication)?
+        };
+        if snapshot.version.0 == 0
+            || snapshot.bytes.capacity() > MAX_SNAPSHOT_BYTES
+            || snapshot.bytes != self.candidate.bytes
+        {
+            return Err(StorageError::CommitUncertain.into());
+        }
+        drop(snapshot);
+        publication
+            .with_fence(|| ())
+            .map_err(|_| CreationError::Storage(StorageError::CommitUncertain))?;
+        self.phase = NewVaultPhase::Created;
+        Ok(self.phase)
+    }
+}
+impl CoreHost {
+    pub fn prepare_new_vault(
+        &self,
+        ticket: std::sync::Arc<NewVaultTicket>,
+        codec: &dyn NewVaultCodec,
+        name: &str,
+        credentials: UnlockCredentials<'_>,
+    ) -> Result<PreparedNewVault, CreationError> {
+        if name.trim().is_empty() || name.len() > 4096 || name.contains('\0') {
+            return Err(CoreError::InvalidArgument.into());
+        }
+        {
+            let state = self.state()?;
+            if state.journal.stream != ticket.owner || state.generation != ticket.generation {
+                return Err(CoreError::StaleEpoch.into());
+            }
+            ticket
+                .state
+                .compare_exchange(0, 1, Ordering::SeqCst, Ordering::SeqCst)
+                .map_err(|_| CoreError::StaleEpoch)?;
+        }
+        let result = (|| {
+            let _permit = self.begin_unlock()?;
+            let reservation = self.plan_budget.reserve(
+                2 * MAX_SNAPSHOT_BYTES
+                    + std::mem::size_of::<Candidate>()
+                    + std::mem::size_of::<EncryptedSnapshot>(),
+            )?;
+            let mut candidate = Candidate {
+                bytes: codec.create(name, credentials)?,
+                _reservation: reservation,
+            };
+            if candidate.bytes.is_empty() || candidate.bytes.capacity() > MAX_SNAPSHOT_BYTES {
+                return Err(CoreError::ResourceLimit.into());
+            }
+            candidate._reservation.shrink_to(
+                candidate.bytes.capacity()
+                    + MAX_SNAPSHOT_BYTES
+                    + std::mem::size_of::<Candidate>()
+                    + std::mem::size_of::<EncryptedSnapshot>(),
+            )?;
+            NewVaultPublication {
+                host: self,
+                ticket: &ticket,
+            }
+            .with_fence(|| ())?;
+            Ok(PreparedNewVault {
+                ticket: ticket.clone(),
+                candidate,
+                phase: NewVaultPhase::ReadyToCreate,
+            })
+        })();
+        if result.is_err() {
+            let _ = ticket
+                .state
+                .compare_exchange(1, 3, Ordering::SeqCst, Ordering::SeqCst);
+        }
+        result
     }
 }
 
@@ -389,5 +534,127 @@ mod tests {
             control.join().unwrap();
             assert!(worker.join().unwrap().is_err());
         }
+    }
+}
+
+#[cfg(test)]
+mod prepared_tests {
+    use super::*;
+    use std::sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, AtomicUsize},
+    };
+    struct Codec(AtomicUsize);
+    impl NewVaultCodec for Codec {
+        fn create(&self, _: &str, _: UnlockCredentials<'_>) -> Result<Vec<u8>, CoreError> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            Ok(b"synthetic prepared encrypted bytes".to_vec())
+        }
+    }
+    struct Store {
+        file: Mutex<Option<Vec<u8>>>,
+        lose: AtomicBool,
+    }
+    impl NewVaultStore for Store {
+        fn create(
+            &self,
+            bytes: &[u8],
+            p: &NewVaultPublication<'_>,
+        ) -> Result<EncryptedSnapshot, StorageError> {
+            p.with_fence(|| {
+                let mut file = self.file.lock().unwrap();
+                if file.is_some() {
+                    return Err(StorageError::Conflict);
+                }
+                *file = Some(bytes.to_vec());
+                Ok(())
+            })
+            .map_err(|_| StorageError::Unavailable)??;
+            if self.lose.swap(false, Ordering::SeqCst) {
+                return Err(StorageError::CommitUncertain);
+            }
+            self.reconcile(bytes, p)?.ok_or(StorageError::NotFound)
+        }
+        fn reconcile(
+            &self,
+            bytes: &[u8],
+            p: &NewVaultPublication<'_>,
+        ) -> Result<Option<EncryptedSnapshot>, StorageError> {
+            p.with_fence(|| ()).map_err(|_| StorageError::Unavailable)?;
+            match self.file.lock().unwrap().as_ref() {
+                None => Ok(None),
+                Some(file) if file == bytes => Ok(Some(EncryptedSnapshot {
+                    bytes: file.clone(),
+                    version: crate::storage::StorageVersion(1),
+                })),
+                Some(_) => Err(StorageError::Conflict),
+            }
+        }
+    }
+    fn credentials() -> UnlockCredentials<'static> {
+        UnlockCredentials {
+            password: Some("synthetic-only"),
+            keyfile: None,
+        }
+    }
+    #[test]
+    fn prepared_new_vault_retains_one_candidate_for_success_and_lost_result_reconciliation() {
+        let host = CoreHost::default();
+        let codec = Codec(AtomicUsize::new(0));
+        let ticket = Arc::new(host.new_vault_ticket().unwrap());
+        let mut plan = host
+            .prepare_new_vault(ticket, &codec, "Synthetic", credentials())
+            .unwrap();
+        let store = Store {
+            file: Mutex::new(None),
+            lose: AtomicBool::new(true),
+        };
+        assert_eq!(
+            plan.execute(&host, &store, false),
+            Err(CreationError::Storage(StorageError::CommitUncertain))
+        );
+        assert_eq!(plan.phase(), NewVaultPhase::NeedsReconciliation);
+        assert!(plan.execute(&host, &store, false).is_err());
+        assert_eq!(
+            plan.execute(&host, &store, true),
+            Ok(NewVaultPhase::Created)
+        );
+        assert_eq!(
+            plan.execute(&host, &store, true),
+            Ok(NewVaultPhase::Created)
+        );
+        assert_eq!(codec.0.load(Ordering::SeqCst), 1);
+        *store.file.lock().unwrap() = Some(b"foreign encrypted bytes".to_vec());
+        assert_eq!(
+            plan.execute(&host, &store, true),
+            Err(CreationError::Storage(StorageError::Conflict))
+        );
+    }
+    #[test]
+    fn prepared_new_vault_missing_requires_explicit_create_and_cancel_lock_revoke() {
+        let host = CoreHost::default();
+        let codec = Codec(AtomicUsize::new(0));
+        let ticket = Arc::new(host.new_vault_ticket().unwrap());
+        let mut plan = host
+            .prepare_new_vault(ticket.clone(), &codec, "Synthetic", credentials())
+            .unwrap();
+        let store = Store {
+            file: Mutex::new(None),
+            lose: AtomicBool::new(false),
+        };
+        assert_eq!(
+            plan.execute(&host, &store, true),
+            Ok(NewVaultPhase::ReadyToCreate)
+        );
+        assert!(store.file.lock().unwrap().is_none());
+        host.cancel_new_vault(&ticket).unwrap();
+        assert!(plan.execute(&host, &store, false).is_err());
+        let ticket = Arc::new(host.new_vault_ticket().unwrap());
+        let mut plan = host
+            .prepare_new_vault(ticket, &codec, "Synthetic", credentials())
+            .unwrap();
+        host.lock_all().unwrap();
+        assert!(plan.execute(&host, &store, false).is_err());
+        assert!(store.file.lock().unwrap().is_none());
     }
 }

@@ -16,6 +16,7 @@ import 'bridge/attachment_export.dart' as attachment_export;
 import 'bridge/editing_authorization.dart' as editing_authorization;
 import 'bridge/recovery_cleanup.dart' as recovery_cleanup;
 import 'bridge/recovery_discard.dart' as recovery_discard;
+import 'bridge/vault_creation.dart' as vault_creation;
 import 'bridge/recovery_copy.dart' as recovery_copy;
 import 'bridge/recovery_state.dart' as recovery_state;
 import 'bridge/recovery_catalog.dart' as recovery_catalog;
@@ -5576,7 +5577,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     structureControllers = controllers;
     creatingVault = true;
     editing = true;
-    bool saving = false, hidden = true, needsCheck = false;
+    bool saving = false, hidden = true, renewScope = false;
+    bool selectAnother = false, createdNotOpened = false;
+    vault_creation.VaultCreationRequest? creation;
+    final originalSelection = sourceSelection;
+    bool valid() =>
+        mounted && started == operation && sourceSelection == originalSelection;
     String? dialogError;
     Map<String, dynamic>? created;
     final route = DialogRoute<Map<String, dynamic>>(
@@ -5586,7 +5592,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         editorContext = dialog;
         return StatefulBuilder(
           builder: (dialog, update) {
-            Future<void> submit({bool check = false}) async {
+            Future<void> submit() async {
               if (title.text.trim().isEmpty) {
                 update(() => dialogError = '请输入密码库名称');
                 return;
@@ -5609,33 +5615,63 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 dialogError = null;
               });
               try {
-                final result = await coreChannel
-                    .invokeMapMethod<String, dynamic>(
-                      check ? 'recoverCreation' : 'createVault',
-                      {
-                        'selection': sourceSelection,
-                        'name': title.text,
-                        'password': entered,
-                      },
-                    );
-                if (!mounted || started != operation || !dialog.mounted) return;
-                if (result == null) {
+                creation ??= await vault_creation.prepareVaultCreation(
+                  selection: originalSelection,
+                  title: title.text,
+                  password: entered,
+                  isCurrent: valid,
+                );
+                if (!valid() || !dialog.mounted) return;
+                if (creation == null) {
                   update(() => saving = false);
                   return;
                 }
+                if (renewScope) {
+                  await creation!.renewScope();
+                  renewScope = false;
+                }
+                final written = await creation!.createOrCheck();
+                if (!valid() || !dialog.mounted) return;
+                if (!written) {
+                  update(() {
+                    saving = false;
+                    dialogError = '文件尚未创建，可以重试。现有文件不会被覆盖。';
+                  });
+                  return;
+                }
+                final result = await creation!.openCreated();
+                if (!mounted ||
+                    started != operation ||
+                    !dialog.mounted ||
+                    (sourceSelection != originalSelection &&
+                        sourceSelection != result['selection']))
+                  return;
                 for (final controller in controllers) {
                   controller.clear();
                 }
                 Navigator.pop(dialog, {...result, 'entered': entered});
               } on PlatformException catch (e) {
-                if (mounted && started == operation && dialog.mounted)
+                if (e.code == 'core_10' && creation?.created != true) {
+                  await creation?.close();
+                  creation = null;
+                  selectAnother = true;
+                }
+                if (e.code == 'core_13' || e.code == 'file_access') {
+                  renewScope = true;
+                }
+                if (e.code == 'created_not_opened') {
+                  createdNotOpened = true;
+                  secret.clear();
+                  confirmation.clear();
+                }
+                if (mounted && started == operation && dialog.mounted) {
                   update(() {
                     saving = false;
-                    needsCheck = e.code == 'core_14' || e.code == 'core_15';
-                    dialogError = needsCheck
-                        ? '创建结果尚未确认。请检查文件后再继续，现有文件不会被覆盖。'
-                        : (e.message ?? '无法创建密码库，请重试');
+                    dialogError = e.code == 'cancelled'
+                        ? null
+                        : e.message ?? '无法创建密码库，请重试';
                   });
+                }
               }
             }
 
@@ -5662,7 +5698,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                               const SpellCheckConfiguration.disabled(),
                           key: const Key('vault-name'),
                           controller: title,
-                          enabled: !saving,
+                          enabled: !saving && creation == null,
                           autofocus: true,
                           decoration: const InputDecoration(
                             label: ExcludeSemantics(child: Text('密码库名称')),
@@ -5685,7 +5721,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                 const SpellCheckConfiguration.disabled(),
                             key: const Key('vault-password'),
                             controller: secret,
-                            enabled: !saving,
+                            enabled: !saving && creation == null,
                             obscureText: hidden,
                             decoration: InputDecoration(
                               label: ExcludeSemantics(child: Text('主密码')),
@@ -5695,7 +5731,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                           ),
                           visibilityControl: IconButton(
                             tooltip: hidden ? '显示密码' : '隐藏密码',
-                            onPressed: saving
+                            onPressed: saving || creation != null
                                 ? null
                                 : () => update(() => hidden = !hidden),
                             icon: Icon(
@@ -5722,7 +5758,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                 const SpellCheckConfiguration.disabled(),
                             key: const Key('vault-confirmation'),
                             controller: confirmation,
-                            enabled: !saving,
+                            enabled: !saving && creation == null,
                             obscureText: true,
                             decoration: const InputDecoration(
                               label: ExcludeSemantics(child: Text('确认主密码')),
@@ -5757,19 +5793,24 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                           }
                           Navigator.pop(dialog);
                         },
-                  child: const Text('取消'),
+                  child: Text(createdNotOpened ? '关闭' : '取消'),
                 ),
-                if (needsCheck)
-                  TextButton(
-                    key: const Key('check-created-vault'),
-                    onPressed: saving ? null : () => submit(check: true),
-                    child: const Text('检查并打开'),
+                if (!createdNotOpened)
+                  FilledButton(
+                    key: const Key('create-vault'),
+                    onPressed: saving ? null : submit,
+                    child: Text(
+                      saving
+                          ? '正在创建…'
+                          : creation?.created == true
+                          ? '打开密码库'
+                          : creation != null
+                          ? '重试'
+                          : selectAnother
+                          ? '选择其他位置并创建'
+                          : '选择位置并创建',
+                    ),
                   ),
-                FilledButton(
-                  key: const Key('create-vault'),
-                  onPressed: saving || needsCheck ? null : submit,
-                  child: Text(saving ? '正在创建…' : '选择位置并创建'),
-                ),
               ],
             );
           },
@@ -5786,11 +5827,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         controller.clear();
         controller.dispose();
       }
-      try {
-        await coreChannel.invokeMethod<void>('cancelCreate');
-      } on PlatformException {
-        /* Native disposal also revokes the request. */
-      }
+      await creation?.close();
       creatingVault = false;
       if (mounted) await loadRecentVaults();
       if (mounted) {

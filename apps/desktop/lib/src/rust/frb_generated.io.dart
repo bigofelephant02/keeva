@@ -408,6 +408,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeUnlockError dco_decode_bridge_unlock_error(dynamic raw);
 
   @protected
+  BridgeVaultCreationError dco_decode_bridge_vault_creation_error(dynamic raw);
+
+  @protected
+  BridgeVaultCreationPhase dco_decode_bridge_vault_creation_phase(dynamic raw);
+
+  @protected
+  BridgeVaultCreationReceipt dco_decode_bridge_vault_creation_receipt(
+    dynamic raw,
+  );
+
+  @protected
   BridgeVaultMetadataMutation dco_decode_bridge_vault_metadata_mutation(
     dynamic raw,
   );
@@ -1025,6 +1036,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeUnlockError sse_decode_bridge_unlock_error(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeVaultCreationError sse_decode_bridge_vault_creation_error(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeVaultCreationPhase sse_decode_bridge_vault_creation_phase(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeVaultCreationReceipt sse_decode_bridge_vault_creation_receipt(
     SseDeserializer deserializer,
   );
 
@@ -1801,6 +1827,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_unlock_error(
     BridgeUnlockError self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_vault_creation_error(
+    BridgeVaultCreationError self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_vault_creation_phase(
+    BridgeVaultCreationPhase self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_vault_creation_receipt(
+    BridgeVaultCreationReceipt self,
     SseSerializer serializer,
   );
 

@@ -99,9 +99,31 @@ class CoreBridge {
     private var entryEditAvailable = false
     private var recycleSelectionAvailable = false
     private var entryActionStamp: UInt64?
-    private var creatingRequest: NativeNewVaultRequest?
     private struct NewLocation { let url: URL; let access: NativeWriteDirectoryAccess; let capability: WriteDirectoryCapability; let bookmark: DirectoryWriteBookmark }
-    private var creationLocation: NewLocation?
+    private final class CreationSelection: @unchecked Sendable {
+        let attempt: String
+        let selection: String?
+        let generation: UInt64
+        let location: NewLocation
+        let scope: NativeCreationScopeRegistration
+        var transferred = false
+        private let mutex = NSLock()
+        private var closed = false
+        init(attempt: String, selection: String?, generation: UInt64, location: NewLocation,
+             scope: NativeCreationScopeRegistration) {
+            self.attempt = attempt; self.selection = selection; self.generation = generation
+            self.location = location; self.scope = scope
+        }
+        func close() {
+            mutex.lock()
+            guard !closed else { mutex.unlock(); return }
+            closed = true; mutex.unlock()
+            scope.close()
+            if !transferred { location.access.shutdown() }
+        }
+        deinit { close() }
+    }
+    private var creationSelection: CreationSelection?
     private var pendingRecoveryCopy: NativeRecoverySaveAsRequest?
     private var recoveryCopyAuthentication: (selection: String, attempt: String, source: UInt64, scope: NativeRecoveryCopyScopeRegistration)?
     private final class OutputSelection {
@@ -203,7 +225,7 @@ class CoreBridge {
         attachmentRead?.shutdown(); attachmentExportScope?.close()
         pendingRecoveryCopy?.cancel()
         recoveryCopySelection?.close()
-        creatingRequest?.cancel(); creationLocation?.access.shutdown()
+        creationSelection?.close()
         access?.shutdown(); writeAccess?.shutdown(); workspace?.recoveryAccess.shutdown(); _ = kl_host_destroy(host)
     }
     private func applyAppearance() {
@@ -329,8 +351,7 @@ class CoreBridge {
         recoveryCopySelection?.close(); recoveryCopySelection = nil
         attachmentRead?.shutdown(); attachmentRead = nil
         attachmentExportScope?.close(); attachmentExportScope = nil
-        creatingRequest?.cancel(); creatingRequest = nil
-        creationLocation?.access.shutdown(); creationLocation = nil
+        creationSelection?.close(); creationSelection = nil
         clearClipboard()
         access?.shutdown(); access = nil; binding = nil
         writeAccess?.shutdown(); writeAccess = nil; writeCapability = nil
@@ -370,8 +391,7 @@ class CoreBridge {
         recoveryCopySelection?.close(); recoveryCopySelection = nil
         attachmentRead?.shutdown(); attachmentRead = nil
         attachmentExportScope?.close(); attachmentExportScope = nil
-        creatingRequest?.cancel(); creatingRequest = nil
-        creationLocation?.access.shutdown(); creationLocation = nil
+        creationSelection?.close(); creationSelection = nil
         clearClipboard()
         local = nil
     }
@@ -702,7 +722,6 @@ class CoreBridge {
     private func activateCreated(_ location: NewLocation, bookmark: Data, _ result: @escaping FlutterResult) {
         // All file work succeeded under the complete writer accessor. Switch
         // sources only now; old queued projections are canceled by generation.
-        creationLocation = nil; creatingRequest = nil
         reset()
         let selection = UUID().uuidString; selectionID = selection
         channel?.invokeMethod("sourceChanging", arguments: selection)
@@ -727,65 +746,105 @@ class CoreBridge {
             }
         } catch { result(FlutterError(code: "created_not_opened", message: "密码库已创建，请使用“打开密码库”重新打开它", details: nil)) }
     }
-    private func createVault(_ args: [String: Any], _ result: @escaping FlutterResult) {
-        guard args["selection"] as? String == selectionID, let title = args["name"] as? String else {
+    private func creationTransport(_ choice: CreationSelection) -> [String: Any] {
+        ["host": host, "registration": choice.scope.registration,
+         "basename": choice.location.url.lastPathComponent,
+         "selection": choice.selection.map { $0 as Any } ?? NSNull(), "ticket": choice.attempt]
+    }
+    private func prepareCreationScope(_ args: [String: Any], _ result: @escaping FlutterResult) {
+        guard Set(args.keys) == Set(["selection", "filename", "attempt"]),
+              args["selection"] is NSNull || args["selection"] is String,
+              args["selection"] as? String == selectionID,
+              let filename = args["filename"] as? String, !filename.isEmpty, filename.utf8.count <= 512,
+              let attempt = args["attempt"] as? String, !attempt.isEmpty, attempt.utf8.count <= 128 else {
             result(FlutterError(code: "stale", message: "当前窗口已改变，请重试", details: nil)); return
         }
-        let started = generation
+        let started = generation, selection = selectionID
         do {
-            guard let selected = try NativeDestinationPanel.choose(
-                suggestedFilename: String(title.prefix(80)).replacingOccurrences(of: "/", with: "-") + ".kdbx",
+            guard creationSelection == nil else { throw FileAccessFailure.revoked }
+            guard let selected = try NativeDestinationPanel.choose(suggestedFilename: filename,
                 title: "新建密码库", message: "选择保存位置并填写文件名。现有文件不会被覆盖。",
-                isCurrent: { self.generation == started }) else { result(nil); return }
-            let url = selected.url, writes = selected.access, bookmark = selected.bookmark, grant = selected.capability
-            let location = NewLocation(url: url, access: writes, capability: grant, bookmark: bookmark)
-            creationLocation?.access.shutdown(); creationLocation = location
-            let request = try NativeNewVaultRequest(host: host)
-            creatingRequest = request
-            let completion: FlutterResult = { value in
-                if let bookmark = value as? Data { self.activateCreated(location, bookmark: bookmark, result) }
-                else { result(value) }
-            }
-            work(completion) {
-                var secret = (args["password"] as? String).map { Data($0.utf8) }
-                defer { if secret != nil { secret!.resetBytes(in: 0..<secret!.count) } }
-                try request.create(name: url.lastPathComponent, title: title, password: secret, keyfile: nil, access: writes, capability: grant)
-                return try writes.withDirectory(grant) { lease in try lease.withDescriptor { _ in
-                    try SecurityScopedBookmarks.bookmarkForReadSelection(url)
-                } }
-            }
+                isCurrent: { self.generation == started && self.selectionID == selection }) else { result(nil); return }
+            let location = NewLocation(url: selected.url, access: selected.access, capability: selected.capability, bookmark: selected.bookmark)
+            do {
+                guard generation == started, selectionID == selection, creationSelection == nil else { throw FileAccessFailure.revoked }
+                let scope = try NativeCreationScopeRegistration(host: host, name: location.url.lastPathComponent,
+                    access: location.access, capability: location.capability)
+                let choice = CreationSelection(attempt: attempt, selection: selection, generation: started, location: location, scope: scope)
+                creationSelection = choice
+                result(creationTransport(choice))
+            } catch { location.access.shutdown(); throw error }
         } catch { result(failure(error)) }
     }
-    private func recoverCreation(_ result: @escaping FlutterResult) {
-        guard let previous = creationLocation else { result(FlutterError(code: "closed", message: "请重新选择要检查的密码库", details: nil)); return }
-        let started = generation
-        let panel = NSOpenPanel(); panel.title = "检查创建结果"; panel.message = "重新选择所创建密码库的文件夹，检查并恢复文件。"
-        panel.canChooseFiles = false; panel.canChooseDirectories = true; panel.allowsMultipleSelection = false
-        panel.directoryURL = previous.url.deletingLastPathComponent()
-        guard panel.runModal() == .OK, let directory = panel.url else { result(nil); return }
+    private func renewCreationScope(_ args: [String: Any], _ result: @escaping FlutterResult) {
+        guard Set(args.keys) == Set(["host", "request", "attempt"]), args["host"] as? UInt64 == host,
+              let choice = creationSelection, args["attempt"] as? String == choice.attempt,
+              let request = args["request"] as? UInt64, request != 0,
+              choice.selection == selectionID, choice.generation == generation else {
+            result(FlutterError(code: "stale", message: "创建操作已失效，请重试", details: nil)); return
+        }
+        if choice.location.access.isCurrent(choice.location.capability) { result(creationTransport(choice)); return }
         do {
-            guard started == generation, directory.standardizedFileURL == previous.url.deletingLastPathComponent().standardizedFileURL else { throw FileAccessFailure.invalidGrant }
-            let writes = NativeWriteDirectoryAccess(), bookmark = try DirectoryWriteBookmark.forSelectedDirectory(directory)
-            let capability = try writes.openBookmark(bookmark)
-            let location = NewLocation(url: previous.url, access: writes, capability: capability, bookmark: bookmark)
-            previous.access.shutdown(); creationLocation = location
-            let completion: FlutterResult = { value in
-                if let bookmark = value as? Data { self.activateCreated(location, bookmark: bookmark, result) } else { result(value) }
+            func open(_ bookmark: DirectoryWriteBookmark) throws -> NewLocation {
+                let writes = NativeWriteDirectoryAccess()
+                do {
+                    let capability = try writes.openBookmark(bookmark)
+                    let selected = try bookmark.currentReadSelection(filename: choice.location.url.lastPathComponent)
+                    guard selected.url.standardizedFileURL == choice.location.url.standardizedFileURL else { throw FileAccessFailure.invalidGrant }
+                    return NewLocation(url: choice.location.url, access: writes, capability: capability, bookmark: bookmark)
+                } catch { writes.shutdown(); throw error }
             }
-            work(completion) {
-                let name = Array(location.url.lastPathComponent.utf8)
-                let code = try writes.withDirectory(capability) { lease in try withLocalDirectoryScope(lease) { scope in
-                    name.withUnsafeBufferPointer { kl_local_file_recover(scope, $0.baseAddress, $0.count) }
-                } }
-                guard code == KL_OK else { throw NativeCoreFailure(status: code) }
-                return try writes.withDirectory(capability) { lease in try lease.withDescriptor { _ in
-                    guard FileManager.default.fileExists(atPath: location.url.path) else { throw FileAccessFailure.notFound }
-                    return try SecurityScopedBookmarks.bookmarkForReadSelection(location.url)
-                } }
+            let location: NewLocation
+            if let restored = try? open(DirectoryWriteBookmark.restore(choice.location.bookmark.storedData())) {
+                location = restored
+            } else {
+                guard creationSelection === choice, choice.generation == generation, choice.selection == selectionID else { throw FileAccessFailure.revoked }
+                let panel = NSOpenPanel(); panel.title = "允许保存密码库"
+                panel.message = "重新选择密码库所在文件夹，以便继续保存。"
+                panel.canChooseFiles = false; panel.canChooseDirectories = true; panel.allowsMultipleSelection = false
+                panel.directoryURL = choice.location.url.deletingLastPathComponent()
+                guard panel.runModal() == .OK, let directory = panel.url else { result(nil); return }
+                guard directory.standardizedFileURL == choice.location.url.deletingLastPathComponent().standardizedFileURL else { throw FileAccessFailure.invalidGrant }
+                location = try open(DirectoryWriteBookmark.forSelectedDirectory(directory))
             }
+            do {
+                guard creationSelection === choice, choice.generation == generation, choice.selection == selectionID else { throw FileAccessFailure.revoked }
+                // Register the same candidate first. Closing its last scope
+                // would cancel it, so replacement must precede old-scope release.
+                let scope = try NativeCreationScopeRegistration(host: host, request: request, name: location.url.lastPathComponent,
+                    access: location.access, capability: location.capability)
+                let replacement = CreationSelection(attempt: choice.attempt, selection: choice.selection,
+                    generation: choice.generation, location: location, scope: scope)
+                creationSelection = replacement; choice.close(); result(creationTransport(replacement))
+            } catch { location.access.shutdown(); throw error }
         } catch { result(failure(error)) }
     }
-
+    private func activateCreatedVault(_ args: [String: Any], _ result: @escaping FlutterResult) {
+        guard Set(args.keys) == Set(["host", "request", "registration", "attempt"]),
+              args["host"] as? UInt64 == host, let choice = creationSelection,
+              args["attempt"] as? String == choice.attempt,
+              args["registration"] as? UInt64 == choice.scope.registration,
+              let request = args["request"] as? UInt64, request != 0,
+              choice.selection == selectionID, choice.generation == generation else {
+            result(FlutterError(code: "stale", message: "创建操作已失效，请重试", details: nil)); return
+        }
+        work(result, publish: { payload in
+            guard let bookmark = payload as? Data, self.creationSelection === choice,
+                  choice.selection == self.selectionID, choice.generation == self.generation,
+                  choice.scope.created(request: request) else { throw FileAccessFailure.revoked }
+            choice.transferred = true; self.creationSelection = nil; choice.scope.close()
+            self.activateCreated(choice.location, bookmark: bookmark, result)
+            return DeferredResult.pending
+        }) {
+            guard choice.scope.created(request: request) else { throw FileAccessFailure.revoked }
+            return try choice.location.access.withDirectory(choice.location.capability) { lease in
+                try lease.withDescriptor { _ in
+                    guard choice.scope.created(request: request) else { throw FileAccessFailure.revoked }
+                    return try SecurityScopedBookmarks.bookmarkForReadSelection(choice.location.url)
+                }
+            }
+        }
+    }
     private func chooseSaveAsLocation(backup: Bool = false) throws -> NewLocation? {
         guard let filename = vaultURL?.lastPathComponent ?? detachedRecoveryName else { throw FileAccessFailure.invalidGrant }
         let started = generation
@@ -1101,7 +1160,7 @@ class CoreBridge {
     }
 
     private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
-        guard host != 0, kl_abi_version() == 21 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
+        guard host != 0, kl_abi_version() == 22 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
         let args = call.arguments as? [String: Any] ?? [:]
         switch call.method {
         case "systemAccent":
@@ -1397,12 +1456,13 @@ class CoreBridge {
         case "hideRecoveryCopyPresentation": hideSessionCopyPresentation(args, result, recovery: true)
         case "openRecoveryCopy": openSessionCopy(args, result, recovery: true)
         case "endRecoveryCopySelection": endRecoveryCopySelection(args, result)
-        case "createVault": createVault(args, result)
-        case "recoverCreation": recoverCreation(result)
-        case "cancelCreate":
-            creatingRequest?.cancel(); creatingRequest = nil
-                creationLocation?.access.shutdown(); creationLocation = nil
-            result(nil)
+        case "prepareCreationScope": prepareCreationScope(args, result)
+        case "renewCreationScope": renewCreationScope(args, result)
+        case "activateCreatedVault": activateCreatedVault(args, result)
+        case "endCreationScope":
+            guard Set(args.keys) == Set(["attempt"]), let attempt = args["attempt"] as? String,
+                  let choice = creationSelection, choice.attempt == attempt else { result(false); return }
+            creationSelection = nil; choice.close(); result(true)
         case "openPreparedWebsite":
             guard Set(args.keys) == Set(["handle", "epoch", "launchToken"]),
                   let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,

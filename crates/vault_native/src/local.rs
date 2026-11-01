@@ -35,6 +35,7 @@ pub(super) fn clear_backup_read_host(owner: Option<u64>) {
     recovery_read::clear(owner);
     recovery_catalog::clear(owner);
     recovery_discard::clear(owner);
+    vault_creation::clear(owner);
     recovery_copy_auth::clear(owner);
     recovery_mutation::clear(owner);
     restore_unlock::clear(owner);
@@ -45,6 +46,7 @@ mod creation;
 mod credentials;
 #[path = "platform_save_port.rs"]
 mod platform_save_port;
+pub(super) mod vault_creation;
 pub(super) use platform_save_port::{
     add_entry_attachment_typed, attachment_lifecycle, change_master_password_typed,
     clear_staged_host, clear_staged_session, commit_entry_workspace_typed,
@@ -116,6 +118,7 @@ pub(super) fn drain() {
     recovery_read::clear(None);
     recovery_catalog::clear(None);
     recovery_discard::clear(None);
+    vault_creation::clear(None);
     recovery_copy_auth::clear(None);
     recovery_mutation::clear(None);
     restore_unlock::clear(None);
@@ -132,6 +135,7 @@ pub(super) fn remove_host(host: u64) {
     recovery_read::clear(Some(host));
     recovery_catalog::clear(Some(host));
     recovery_discard::clear(Some(host));
+    vault_creation::clear(Some(host));
     recovery_copy_auth::clear(Some(host));
     recovery_mutation::clear(Some(host));
     restore_unlock::clear(Some(host));

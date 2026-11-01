@@ -1,3 +1,13 @@
+## 2026-11-01：A-05bi 创建库业务迁Rust，旧Swift路由源码清零
+
+- 删除createVault/recoverCreation/cancelCreate及NativeNewVaultRequest产品实现，旧类仅内部harness。平台只一次选址、真实OutputScope1借权/同目标授权恢复、Rust可信Created getter后的bookmark/来源接纳；主密码不再发Swift。
+- Core PreparedNewVault保留生产密文候选与预算，prepare编码一次，run/reconcile复用。Storage recover_create_only先匹配本候选事务与完整目标，拒foreign/其他目录/其他name；outer回执失败撤销接纳资格，必须完整重验。锁定/取消/host关闭撤销，最后scope关闭释放candidate。
+- Flutter准备回执丢失只查询原候选、不重复KDF；创建不明自动同目标核对一次；缺失才明确重试，真实冲突才新选位置，删除“检查并打开”。正常路径成功仍自动调用既有typed普通解锁，无二次用户输入；此自动解锁仍有既有第二次KDF，不宣称全流程只有一次KDF。无法接纳已创建文件时清空凭据、说明已写，不再次创建。
+- ABI22、FRB2；Native209/copy210/probe211，定向8含真实Argon2id64MiB/3/2生产创建+ACK丢失+新scope完整核对，Core local-write定向2，严格Clippy、Foundation66（278.478s）、Flutter1101/定向271/analyze、严格Swift6 legacy包装和签名72通过。首次Core未启local-write导致0测试，已显式feature重跑2；首轮Foundation因新增测试格式停止，统一fmt后完整66通过，保留日志。
+- 真正typed生产输出已由独立KeePass2.61.1检查默认参数/完整Canonical重存比较，KeePassXC检查原件与独立重存件的空库/历史10和6MiB；原件hash不变。自有oracle新增inspect-typed-creation，官方KeePass库源仍逐文件验证未改。
+- Release72首次实际使用G-02k源码冻结保护，输入未变proof通过；source/helper Flutter与主程序text等价。实机新建表单/取消返回通过。新凭据必须用户亲自输入提交，隔离72已准备Synthetic Typed Creation GUI表单并请求接手，成功/失败完整GUI仍待补；未输入或读取真实凭据。源app已注销移Trash，仅当前等待接手helper保留，正式65不更新。
+- 已识别旧Swift业务路由源码剩0；产品验收仍创建3/恢复副本4/放弃2共9入口。固定30/37完成、7未完成，不关闭A-05/B-06/G-01。见typed-vault-creation-contract.md及evidence/typed-vault-creation-2026-11-01/。
+
 ## 2026-11-01：G-02k 构建源码冻结与中断缓存保护
 
 - 针对A-05bh实机发现的源码/Flutter增量产物不一致，run_macos现以独占锁串行化构建；pub get更新注册文件后冻结Git跟踪及未忽略新增的Rust/Flutter/平台源码、资源与依赖配置。签名前和成功收尾再次比较内容/身份/mtime/ctime；变更、删除、新增或改回旧字节均拒绝产物，不自动启动。

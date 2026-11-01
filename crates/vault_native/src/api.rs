@@ -2952,3 +2952,90 @@ pub fn execute_recovery_discard(
         }
     }
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BridgeVaultCreationError {
+    InvalidArgument,
+    InvalidHandle,
+    StaleEpoch,
+    Conflict,
+    NotFound,
+    ResourceLimit,
+    StorageUnavailable,
+    RecoveryRequired,
+    CommitUncertain,
+    Internal,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BridgeVaultCreationPhase {
+    ReadyToCreate,
+    Created,
+    NeedsReconciliation,
+}
+pub struct BridgeVaultCreationReceipt {
+    pub host: u64,
+    pub request: u64,
+    pub registration: u64,
+    pub phase: BridgeVaultCreationPhase,
+}
+pub fn prepare_vault_creation(
+    host_handle: u64,
+    registration: u64,
+    title: String,
+    password: String,
+) -> Result<BridgeVaultCreationReceipt, BridgeVaultCreationError> {
+    let password = zeroize::Zeroizing::new(password);
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        super::local::vault_creation::prepare(host_handle, registration, &title, &password)
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (host_handle, registration, title, password);
+        Err(BridgeVaultCreationError::InvalidHandle)
+    }
+}
+pub fn query_vault_creation(
+    host_handle: u64,
+    registration: u64,
+) -> Result<BridgeVaultCreationReceipt, BridgeVaultCreationError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        super::local::vault_creation::query(host_handle, registration)
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (host_handle, registration);
+        Err(BridgeVaultCreationError::InvalidHandle)
+    }
+}
+pub fn run_vault_creation(
+    host_handle: u64,
+    request: u64,
+    registration: u64,
+    reconcile: bool,
+) -> Result<BridgeVaultCreationReceipt, BridgeVaultCreationError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        super::local::vault_creation::run(host_handle, request, registration, reconcile)
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (host_handle, request, registration, reconcile);
+        Err(BridgeVaultCreationError::InvalidHandle)
+    }
+}
+pub fn cancel_vault_creation(
+    host_handle: u64,
+    request: u64,
+) -> Result<(), BridgeVaultCreationError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        super::local::vault_creation::cancel(host_handle, request)
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (host_handle, request);
+        Err(BridgeVaultCreationError::InvalidHandle)
+    }
+}

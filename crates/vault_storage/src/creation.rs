@@ -46,4 +46,22 @@ impl NewVaultStore for NewVaultFile<'_> {
         provider.commit(self.name, encrypted, None)?;
         provider.read_snapshot(self.name)
     }
+    fn reconcile(
+        &self,
+        encrypted: &[u8],
+        publication: &NewVaultPublication<'_>,
+    ) -> Result<Option<EncryptedSnapshot>, StorageError> {
+        let fence = Fence {
+            publication,
+            platform: self.fence,
+        };
+        let provider = self.state.bind(self.descriptor, &fence)?;
+        provider.recover_create_only(self.name, encrypted)?;
+        match provider.read_snapshot(self.name) {
+            Ok(snapshot) if snapshot.bytes == encrypted => Ok(Some(snapshot)),
+            Ok(_) => Err(StorageError::Conflict),
+            Err(StorageError::NotFound) => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
 }

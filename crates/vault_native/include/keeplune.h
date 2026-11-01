@@ -824,6 +824,14 @@ uint32_t kl_output_scope_register(uint64_t host, KlSessionToken token,
 uint32_t kl_recovery_copy_output_scope_register(uint64_t host, uint64_t source,
  uint64_t request, const uint8_t *basename, size_t basename_len,
  KlOutputScopePort port, uint64_t *out_registration);
+/* New-vault candidates remain in Rust; initial request=0 captures generation.
+ * Rebinding a nonzero request keeps name and sealed directory identity. Last
+ * scope unregister cancels candidate; register replacement before closing old. */
+uint32_t kl_creation_scope_register(uint64_t host, uint64_t request,
+ const uint8_t *name, size_t name_len, KlOutputScopePort port, uint64_t *out_registration);
+uint32_t kl_creation_scope_unregister(uint64_t host, uint64_t registration);
+uint32_t kl_creation_scope_created(uint64_t host, uint64_t request,
+ uint64_t registration, uint8_t *out_created);
 uint32_t kl_output_scope_unregister(uint64_t host, uint64_t registration);
 /* Owned private recovery-directory mutation capability. ABI1/reserved0, same
  * synchronous same-thread exactly-once action and retain/release contract as
