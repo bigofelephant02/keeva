@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Four-mode synthetic Native atomic edit/recovery, independently read by XC."""
+from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS
 import copy
 import argparse
 import json
@@ -34,7 +35,7 @@ def main():
              "--locked", "-p", "vault_native", "--features", "local-product", "--release", "--target-dir", str(target)])
     binary = target / "atomic-attachments-smoke"
     sources = ["FileAccess.swift", "WriteDirectoryAccess.swift", "ReadSourceBinding.swift", "LocalWriteBinding.swift", "RecoveryWorkspace.swift"]
-    checked(["swiftc", "-swift-version", "6", "-warnings-as-errors", "-parse-as-library",
+    checked(["swiftc", *LEGACY_LOCAL_SWIFT_ARGS, "-swift-version", "6", "-warnings-as-errors", "-parse-as-library",
              *[str(ROOT / "native/apple" / source) for source in sources],
              str(ROOT / "foundation/harness/attachments_smoke.swift"), "-I", str(ROOT / "crates/vault_native/include"),
              str(target / "release/libvault_native.a"), "-o", str(binary)])

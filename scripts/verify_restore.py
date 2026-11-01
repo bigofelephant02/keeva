@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Synthetic Native/Swift backup restore with pre-restore snapshot and KeePassXC reopen."""
+from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS
 import hashlib
 import argparse
 import re
@@ -30,7 +31,7 @@ def main():
     binary = target / "restore-smoke"
     sources = ["FileAccess.swift", "WriteDirectoryAccess.swift", "ReadSourceBinding.swift",
                "LocalWriteBinding.swift", "RecoveryWorkspace.swift"]
-    checked(["swiftc", "-swift-version", "6", "-warnings-as-errors", "-parse-as-library",
+    checked(["swiftc", *LEGACY_LOCAL_SWIFT_ARGS, "-swift-version", "6", "-warnings-as-errors", "-parse-as-library",
              *[str(ROOT / "native/apple" / s) for s in sources],
              str(ROOT / "foundation/harness/legacy_recovery_retirement.swift"),
              str(ROOT / "foundation/harness/legacy_saved_recovery_cleanup.swift"),

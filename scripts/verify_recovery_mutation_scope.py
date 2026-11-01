@@ -4,6 +4,7 @@
 Pass four marked official synthetic fixture input files in password/combo/keyfile/
 empty-combo order. Only registration and lease lifecycle run, never recovery finish.
 """
+from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS
 import argparse
 import hashlib
 import json
@@ -46,7 +47,7 @@ def main():
     work = ROOT / 'target/local-product'
     work.mkdir(parents=True, exist_ok=True)
     binary = work / 'recovery-mutation-scope-smoke'
-    result = subprocess.run(['swiftc', '-swift-version', '6', '-warnings-as-errors', '-parse-as-library',
+    result = subprocess.run(['swiftc', *LEGACY_LOCAL_SWIFT_ARGS, '-swift-version', '6', '-warnings-as-errors', '-parse-as-library',
                              *[str(ROOT / source) for source in SOURCES], '-I', str(ROOT / 'crates/vault_native/include'),
                              str(archive), '-o', str(binary)], cwd=ROOT, capture_output=True, timeout=120)
     (work / 'recovery-mutation-scope-build.log').write_bytes(result.stdout + result.stderr)

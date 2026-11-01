@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Formal recycle snapshots, synthetic rich 4.1 only; no user app or vaults."""
+from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS
 import argparse
 import hashlib
 import json
@@ -134,7 +135,7 @@ def main():
     native_build = native_build_record(archive, args.native_archive_sha256 if args.reuse_native_build else None)
     binary = target/'recycle-smoke'
     sources = ['FileAccess.swift','WriteDirectoryAccess.swift','ReadSourceBinding.swift','LocalWriteBinding.swift','RecoveryWorkspace.swift']
-    checked(['swiftc','-swift-version','6','-warnings-as-errors','-parse-as-library',*[str(ROOT/'native/apple'/s) for s in sources],str(ROOT/'foundation/harness/recycle_smoke.swift'),'-I',str(ROOT/'crates/vault_native/include'),str(archive),'-o',str(binary)])
+    checked(['swiftc', *LEGACY_LOCAL_SWIFT_ARGS,'-swift-version','6','-warnings-as-errors','-parse-as-library',*[str(ROOT/'native/apple'/s) for s in sources],str(ROOT/'foundation/harness/recycle_smoke.swift'),'-I',str(ROOT/'crates/vault_native/include'),str(archive),'-o',str(binary)])
     if args.disabled_policy:
         cases = disabled_policy_cases(binary, selected_profiles, selected_modes)
         print(json.dumps({'synthetic_only': True, 'engine': engine, 'native_build': native_build, 'case_count': len(cases),

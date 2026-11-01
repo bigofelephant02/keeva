@@ -1,0 +1,1 @@
+PASS: native file bookmark/read, StorageProvider binding/revoke/refresh, Rust unlock/epoch, revocation, admission/size limits, observed permission denial/Core invalidation, scope lifecycle injection and actual cross-process NSFileCoordinator

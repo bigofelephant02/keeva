@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Internal formal Native save on a bounded APFS image with real Sandbox grants."""
+from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS
 import argparse
 import errno
 import hashlib
@@ -39,7 +40,7 @@ def prepare():
     executable = APP / 'Contents/MacOS/DiskFullHarness'
     executable.parent.mkdir(parents=True, exist_ok=True)
     sources = ['FileAccess.swift', 'WriteDirectoryAccess.swift', 'ReadSourceBinding.swift', 'LocalWriteBinding.swift', 'RecoveryWorkspace.swift']
-    run(['swiftc', '-swift-version', '6', '-warnings-as-errors', '-parse-as-library',
+    run(['swiftc', *LEGACY_LOCAL_SWIFT_ARGS, '-swift-version', '6', '-warnings-as-errors', '-parse-as-library',
          *[ROOT/'native/apple'/name for name in sources], ROOT/'foundation/harness/legacy_editing_authorization.swift', ROOT/'foundation/harness/native_enospc_grant_app.swift',
          '-I', ROOT/'crates/vault_native/include', ROOT/'target/local-product/release/libvault_native.a', '-o', executable])
     (APP/'Contents/Info.plist').write_bytes(plistlib.dumps({'CFBundleIdentifier': BUNDLE_ID,

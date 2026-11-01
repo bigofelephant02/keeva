@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Synthetic 17 MiB Native edit/export/recovery with two independent engines."""
+from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS
 import hashlib
 import json
 import os
@@ -22,7 +23,7 @@ def main():
                     '--target-dir', str(target)], cwd=ROOT, env=macos_build_environment(), check=True)
     binary = target / 'large-attachments-smoke'
     sources = ['FileAccess.swift', 'WriteDirectoryAccess.swift', 'ReadSourceBinding.swift', 'LocalWriteBinding.swift', 'RecoveryWorkspace.swift']
-    checked(['swiftc', '-swift-version', '6', '-warnings-as-errors', '-parse-as-library',
+    checked(['swiftc', *LEGACY_LOCAL_SWIFT_ARGS, '-swift-version', '6', '-warnings-as-errors', '-parse-as-library',
              *[str(ROOT / 'native/apple' / source) for source in sources],
              str(ROOT / 'foundation/harness/attachments_smoke.swift'), '-I', str(ROOT / 'crates/vault_native/include'),
              str(target / 'release/libvault_native.a'), '-o', str(binary)])

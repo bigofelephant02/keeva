@@ -2,6 +2,7 @@
 """Create real-cost KDBX4.1 through formal Native/Swift; independent empty and
 continued-management validation. Only newly marker-created synthetic workspaces.
 """
+from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS
 import hashlib
 import json
 import os
@@ -33,7 +34,7 @@ def main():
     sources=[str(ROOT/'native/apple'/s) for s in ['FileAccess.swift','WriteDirectoryAccess.swift','ReadSourceBinding.swift','LocalWriteBinding.swift','RecoveryWorkspace.swift']]
     sources.append(str(ROOT/'foundation/harness/legacy_new_vault_request.swift'))
     for name,harness in [('new-vault-smoke','new_vault_smoke.swift'),('management-smoke','management_smoke.swift')]:
-        checked(['swiftc','-swift-version','6','-warnings-as-errors','-parse-as-library',*sources,str(ROOT/'foundation/harness'/harness),'-I',str(ROOT/'crates/vault_native/include'),str(target/'release/libvault_native.a'),'-o',str(target/name)])
+        checked(['swiftc', *LEGACY_LOCAL_SWIFT_ARGS,'-swift-version','6','-warnings-as-errors','-parse-as-library',*sources,str(ROOT/'foundation/harness'/harness),'-I',str(ROOT/'crates/vault_native/include'),str(target/'release/libvault_native.a'),'-o',str(target/name)])
     cases=[];faults=0
     with tempfile.TemporaryDirectory(prefix='keeplune-new-vault-') as temporary:
         for mode in ['password','combo','keyfile','empty-combo']:

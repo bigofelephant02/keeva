@@ -1,3 +1,11 @@
+## 2026-11-01：A-05bk 未调用旧Swift业务包装移出产品编译
+
+- LocalWriteBinding的11个旧方法（8个实例业务名含restoreBackup两重载、unlockSource与restore静态入口）及NativeNewAttachment描述类型移foundation/harness/legacy_local_operations.swift；ReadSourceBinding旧unlock移legacy_read_source_unlock.swift。无产品callsite，未改活跃savedLocationState或writer准入。
+- private LocalHandle不外露；4个平台grant访问器只在KEEPLUNE_LEGACY_HARNESS编译条件下存在，普通产品完全不编译。无运行时开关。21个内部local脚本与Foundation file_access通过legacy_swift_sources.py统一测试source/flags，legacy不入Xcode。
+- 新verify_swift_legacy_isolation.py先正向编译实际产品适配器，再负向证明11个业务成员名、4个grant访问器及NativeNewAttachment不存在，防止只移动调用点而继续暴露旧能力。四凭据local-product完整验证通过，ReadSource独立严格Swift6编译及真实bookmark/读取/撤销/跨进程NSFileCoordinator验证通过；受影响脚本AST解析通过。
+- Rust未改，不重复此前Foundation66/Native209；签名Release73/minmacOS12及源码冻结proof通过。此切片未启动73，不把已验证72的GUI称为73实机通过。source73注销移Trash，正式65保持。
+- 旧路由0只统计旧清单；原A-05内部活跃保存证明/typed库名与普通writer准入仍需迁移，不声称Swift业务全部清零。完整迁移验收9入口/固定V1 30/37完成、7未完成。见evidence/legacy-swift-wrappers-2026-11-01/与swift-boundary-audit.md。
+
 ## 2026-11-01：A-05bj 创建库实机成功与冷保存闭环；边界复审补证据
 
 - 用户亲自完成Release72的新凭据输入与提交，实际用默认名称创建在Documents/我的密码库.kdbx（非预期英文名/项目目录）。已通过隔离helper唯一新location元数据确认它是本次新建合成库，没有扫描或读取其他用户库；文稿中的合成文件保留，不挪动或删除。

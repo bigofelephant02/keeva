@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Native/Swift batch transactions: one mutation, one save, KeePassXC reopen."""
+from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS
 import json, os
 from pathlib import Path
 import shlex
@@ -22,7 +23,7 @@ def main():
     binary = target / "batch-smoke"
     sources = ["FileAccess.swift", "WriteDirectoryAccess.swift", "ReadSourceBinding.swift",
                "LocalWriteBinding.swift", "RecoveryWorkspace.swift"]
-    checked(["swiftc", "-swift-version", "6", "-warnings-as-errors", "-parse-as-library",
+    checked(["swiftc", *LEGACY_LOCAL_SWIFT_ARGS, "-swift-version", "6", "-warnings-as-errors", "-parse-as-library",
              *[str(ROOT / "native/apple" / s) for s in sources],
              str(ROOT / "foundation/harness/batch_smoke.swift"),
              "-I", str(ROOT / "crates/vault_native/include"),

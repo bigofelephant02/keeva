@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Formal local-product ABI checks. Private synthetic directories only, no GUI."""
+from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS
 import hashlib
 import json
 import os
@@ -44,7 +45,7 @@ def main():
         raise RuntimeError('Unexpected private workspace probe output')
     sources = ['native/apple/FileAccess.swift','native/apple/WriteDirectoryAccess.swift','native/apple/ReadSourceBinding.swift','native/apple/LocalWriteBinding.swift','native/apple/SaveAsBinding.swift','native/apple/BackupReadScopeBinding.swift','native/apple/RecoveryWorkspace.swift','foundation/harness/legacy_recovery_retirement.swift','foundation/harness/legacy_saved_recovery_cleanup.swift','foundation/harness/legacy_editing_authorization.swift','foundation/harness/legacy_attachment_staging_cleanup.swift','foundation/harness/local_product_smoke.swift']
     binary = target / 'local-smoke'
-    checked(['swiftc','-swift-version','6','-warnings-as-errors','-parse-as-library',*sources,'-I','crates/vault_native/include',str(archive),'-o',str(binary)])
+    checked(['swiftc',*LEGACY_LOCAL_SWIFT_ARGS,'-swift-version','6','-warnings-as-errors','-parse-as-library',*sources,'-I','crates/vault_native/include',str(archive),'-o',str(binary)])
     with tempfile.TemporaryDirectory(prefix='keeplune-local-product-fixtures-') as temporary:
         paths=[]
         for mode in [None,'combo','keyfile-only','empty-combo']:

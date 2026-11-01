@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Strict formal copy Native/Swift qualification on independent synthetic 4.0 inputs."""
+from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS
 import argparse
 import hashlib
 import json
@@ -26,7 +27,7 @@ def main():
         raise RuntimeError('Development code entered copy Native archive')
     sources = ['native/apple/FileAccess.swift', 'native/apple/WriteDirectoryAccess.swift', 'native/apple/ReadSourceBinding.swift', 'native/apple/LocalWriteBinding.swift', 'native/apple/RecoveryWorkspace.swift', 'native/apple/UpgradeCopyBinding.swift', 'foundation/harness/copy_product_smoke.swift']
     binary = target / 'copy-smoke'
-    checked(['swiftc', '-swift-version', '6', '-warnings-as-errors', '-parse-as-library', *sources, '-I', 'crates/vault_native/include', str(archive), '-o', str(binary)])
+    checked(['swiftc', *LEGACY_LOCAL_SWIFT_ARGS, '-swift-version', '6', '-warnings-as-errors', '-parse-as-library', *sources, '-I', 'crates/vault_native/include', str(archive), '-o', str(binary)])
     if args.prepare_only:
         print(json.dumps({'binary': str(binary), 'archive_sha256': hashlib.sha256(archive.read_bytes()).hexdigest()}))
         return

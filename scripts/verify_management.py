@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Synthetic formal management Native/Swift -> independent full preservation."""
+from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS
 import hashlib
 import json
 import os
@@ -19,7 +20,7 @@ def main():
     checked(['cargo','build',*shlex.split(os.environ.get('KEEPLUNE_CARGO_ARGS','')),'--locked','-p','vault_native','--features','local-product','--release','--target-dir',str(target)])
     binary = target/'management-smoke'
     sources = ['FileAccess.swift','WriteDirectoryAccess.swift','ReadSourceBinding.swift','LocalWriteBinding.swift','RecoveryWorkspace.swift']
-    checked(['swiftc','-swift-version','6','-warnings-as-errors','-parse-as-library',*[str(ROOT/'native/apple'/s) for s in sources],str(ROOT/'foundation/harness/management_smoke.swift'),'-I',str(ROOT/'crates/vault_native/include'),str(target/'release/libvault_native.a'),'-o',str(binary)])
+    checked(['swiftc', *LEGACY_LOCAL_SWIFT_ARGS,'-swift-version','6','-warnings-as-errors','-parse-as-library',*[str(ROOT/'native/apple'/s) for s in sources],str(ROOT/'foundation/harness/management_smoke.swift'),'-I',str(ROOT/'crates/vault_native/include'),str(target/'release/libvault_native.a'),'-o',str(binary)])
     cases=[]
     with tempfile.TemporaryDirectory(prefix='keeplune-management-') as temporary:
         for kdf in ['aes','argon2d','argon2id']:

@@ -4,6 +4,7 @@
 Four credential modes, AES KDF/cipher. Does not prove GUI or App Sandbox acceptance.
 Decrypted XML and attachment bytes stay in memory/private temporary directories.
 """
+from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS
 import hashlib
 import json
 import os
@@ -28,7 +29,7 @@ def main():
     binary = target / "create-attachments-smoke"
     sources = ["FileAccess.swift", "WriteDirectoryAccess.swift", "ReadSourceBinding.swift",
                "LocalWriteBinding.swift", "RecoveryWorkspace.swift"]
-    checked(["swiftc", "-swift-version", "6", "-warnings-as-errors", "-parse-as-library",
+    checked(["swiftc", *LEGACY_LOCAL_SWIFT_ARGS, "-swift-version", "6", "-warnings-as-errors", "-parse-as-library",
              *[str(ROOT / "native/apple" / source) for source in sources],
              str(ROOT / "foundation/harness/management_smoke.swift"),
              "-I", str(ROOT / "crates/vault_native/include"),

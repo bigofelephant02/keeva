@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """All16 credential transitions across six rich synthetic4.1 algorithm profiles."""
+from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS
 import argparse,hashlib,json,os,re,shlex,subprocess,tempfile
 from pathlib import Path
 from verify_local_product import ROOT,checked
@@ -49,7 +50,7 @@ def main():
     native_build = native_build_record(archive, args.native_archive_sha256 if args.reuse_native_build else None)
     binary=target/'credentials-smoke'
     sources=['FileAccess.swift','WriteDirectoryAccess.swift','ReadSourceBinding.swift','LocalWriteBinding.swift','RecoveryWorkspace.swift']
-    checked(['swiftc','-swift-version','6','-warnings-as-errors','-parse-as-library',*[str(ROOT/'native/apple'/s) for s in sources],str(ROOT/'foundation/harness/credentials_smoke.swift'),'-I',str(ROOT/'crates/vault_native/include'),str(archive),'-o',str(binary)])
+    checked(['swiftc', *LEGACY_LOCAL_SWIFT_ARGS,'-swift-version','6','-warnings-as-errors','-parse-as-library',*[str(ROOT/'native/apple'/s) for s in sources],str(ROOT/'foundation/harness/credentials_smoke.swift'),'-I',str(ROOT/'crates/vault_native/include'),str(archive),'-o',str(binary)])
     cases=[]
     with tempfile.TemporaryDirectory(prefix='keeplune-credentials-') as temporary:
         for profile,old,new in planned_cases(args):

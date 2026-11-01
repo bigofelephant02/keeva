@@ -4,6 +4,7 @@
 This helper is never bundled with Keeplune. The generated directory is the only
 selection permitted. Two independent launches verify selection and cold restore.
 """
+from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS
 import argparse
 import hashlib
 import errno
@@ -36,7 +37,7 @@ def prepare(credential_mode="password", *, stage_probe=False):
     run(['cargo', 'build', *cargo, '--locked', '-p', 'vault_native', '--features', features, '--release', '--target-dir', target])
     executable = APP / 'Contents/MacOS/LocalProductHarness'
     executable.parent.mkdir(parents=True, exist_ok=True)
-    run(['swiftc', *swift_flags, '-swift-version', '6', '-warnings-as-errors', '-parse-as-library',
+    run(['swiftc', *LEGACY_LOCAL_SWIFT_ARGS, *swift_flags, '-swift-version', '6', '-warnings-as-errors', '-parse-as-library',
          ROOT/'native/apple/FileAccess.swift', ROOT/'native/apple/WriteDirectoryAccess.swift',
          ROOT/'native/apple/ReadSourceBinding.swift', ROOT/'native/apple/LocalWriteBinding.swift',
          ROOT/'native/apple/RecoveryWorkspace.swift', ROOT/'foundation/harness/legacy_recovery_retirement.swift', ROOT/'foundation/harness/legacy_saved_recovery_cleanup.swift', ROOT/'foundation/harness/legacy_editing_authorization.swift',

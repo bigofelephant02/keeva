@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Reproducible Foundation checks using synthetic credentials only."""
 from pathlib import Path
+from legacy_swift_sources import LEGACY_READ_SOURCE_SWIFT_ARGS
 import os
 import platform
 import subprocess
@@ -145,6 +146,7 @@ def main() -> None:
         run(str(work / "native-dynamic"), str(fixture), str(combo), str(keyfile_only))
         run("swiftc", "-swift-version", "6", "-warnings-as-errors", "-parse-as-library",
             str(ROOT / "native/apple/FileAccess.swift"), str(ROOT / "native/apple/ReadSourceBinding.swift"),
+            *LEGACY_READ_SOURCE_SWIFT_ARGS,
             str(ROOT / "foundation/harness/file_access_smoke.swift"),
             "-I", include, str(ROOT / "target/release/libvault_native.a"), "-o", str(work / "file-access"))
         run(str(work / "file-access"), str(fixture), timeout=60)

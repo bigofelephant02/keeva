@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Native/Swift save conflict after an external writer changes the vault."""
+from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS
 import hashlib
 import json
 import os
@@ -21,7 +22,7 @@ def main():
     binary = target / "conflict-smoke"
     sources = ["FileAccess.swift", "WriteDirectoryAccess.swift", "ReadSourceBinding.swift",
                "LocalWriteBinding.swift", "RecoveryWorkspace.swift"]
-    checked(["swiftc", "-swift-version", "6", "-warnings-as-errors", "-parse-as-library",
+    checked(["swiftc", *LEGACY_LOCAL_SWIFT_ARGS, "-swift-version", "6", "-warnings-as-errors", "-parse-as-library",
              *[str(ROOT / "native/apple" / s) for s in sources],
              str(ROOT / "foundation/harness/conflict_smoke.swift"),
              "-I", str(ROOT / "crates/vault_native/include"),
