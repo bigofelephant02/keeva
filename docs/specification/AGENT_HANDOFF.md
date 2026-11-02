@@ -237,3 +237,7 @@ VoiceOver专用支持及朗读验收已移出V1，替代此前暂缓，不再阻
 ## FRB panic实现交接（用户自行验证）
 
 frb_handler.rs已接生成器静态handler，panic_boundary共用C/FRB撤销，private marker防二次全host drain。不要恢复默认handler或只用NoOpListener替代编码脱敏。ABI27/FRB2不变，尚未构建/交付新应用；用户要求停止验证，后续只推进实现。
+
+## 设置自动核对实现交接（用户自行验证）
+
+SettingsWindowHost + settings_window.dart已接偏好/备份位置写入receipt与一次自动核对。正常偏好三键{preferences,presentation,operation}，位置两键{presentation,operation}；snapshot包含窄receipt。不能恢复裸旧ACK或按值相等就误认本次成功。源版本94未构建，用户自行验证；自动继续目标不代表恢复测试/构建授权。

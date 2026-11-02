@@ -13,6 +13,13 @@ class SettingsBackend {
   bool malformed = false, lostQuickActionReply = false, quickAvailable = true;
   String presentation = 'settings-a';
   Completer<bool>? quickReply;
+  Map<String, dynamic>? preferenceWrite;
+  bool lostSaveReply = false,
+      malformedSaveReply = false,
+      omitPreferenceReceipt = false;
+  bool failSnapshot = false;
+  Completer<Map<String, dynamic>>? reconciliation;
+
   Map<String, dynamic> quick = {
     'configured': false,
     'canEnable': false,
@@ -30,6 +37,7 @@ class SettingsBackend {
     'canBrowseBackups': canBrowseBackups ?? canUseVaultActions,
     'quickUnlockAvailable': quickAvailable,
     'presentation': presentation,
+    if (!omitPreferenceReceipt) 'preferenceWrite': preferenceWrite,
     'quickUnlock': quick,
     'accent': 0xff2878d7,
     'backupLocation': {
@@ -44,23 +52,35 @@ class SettingsBackend {
     switch (call.method) {
       case 'snapshot':
         if (initial != null) return initial!.future;
+        if (saves > 0 && reconciliation != null) return reconciliation!.future;
+        if (failSnapshot && saves > 0)
+          throw PlatformException(code: 'snapshot');
         return malformed
             ? {'preferences': 'synthetic private diagnostic'}
             : snapshot();
       case 'savePreferences':
-        final submitted = Map<String, dynamic>.from(call.arguments as Map);
+        final args = Map<String, dynamic>.from(call.arguments as Map);
+        expect(args.keys.toSet(), {'preferences', 'presentation', 'operation'});
+        expect(args['operation'], isA<String>());
+        final submitted = Map<String, dynamic>.from(args['preferences'] as Map);
         expect(
           submitted.keys.toSet(),
           const AppPreferences().toMap().keys.toSet(),
         );
         if (saving != null) await saving!.future;
-        if (failSave)
+        if (failSave || args['presentation'] != presentation)
           throw PlatformException(
             code: 'io',
             message: 'synthetic private diagnostic',
           );
         preferences = submitted;
-        return preferences;
+        preferenceWrite = {
+          'presentation': args['presentation'],
+          'operation': args['operation'],
+        };
+        if (lostSaveReply) throw PlatformException(code: 'lost-ack');
+        if (malformedSaveReply) return {'unexpected': true};
+        return {'preferences': preferences, ...preferenceWrite!};
       case 'vaultAction':
         return allowAction;
       case 'quickUnlockAction':
@@ -142,6 +162,183 @@ void main() {
     });
     return found;
   }
+
+  for (final malformedAck in [false, true]) {
+    testWidgets(
+      'preference write loss reconciles exact receipt once and restores focus: malformed=$malformedAck',
+      (tester) async {
+        final backend = SettingsBackend()
+          ..lostSaveReply = !malformedAck
+          ..malformedSaveReply = malformedAck;
+        await mount(tester, backend);
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.space);
+        await tester.pumpAndSettle();
+        expect(backend.saves, 1);
+        expect(
+          backend.calls.where((call) => call.method == 'snapshot').length,
+          2,
+        );
+        expect(backend.preferences['restoreRecentVault'], false);
+        expect(find.text('重试保存'), findsNothing);
+        expect(focusWithin('restore-recent-preference'), true);
+      },
+    );
+  }
+  for (final receipt in [
+    'missing',
+    'other-operation',
+    'other-presentation',
+    'different-values',
+    'unavailable',
+  ]) {
+    testWidgets(
+      'matching preferences alone never prove this operation saved: $receipt',
+      (tester) async {
+        final wait = Completer<Map<String, dynamic>>();
+        final backend = SettingsBackend()..saving = wait;
+        await mount(tester, backend);
+        await tap(
+          tester,
+          find.byKey(const Key('restore-navigation-preference')),
+        );
+        final args =
+            backend.calls
+                    .lastWhere((call) => call.method == 'savePreferences')
+                    .arguments
+                as Map;
+        backend.failSave = true;
+        backend.preferences = Map<String, dynamic>.from(
+          args['preferences'] as Map,
+        );
+        backend.preferenceWrite = {
+          'presentation': args['presentation'],
+          'operation': args['operation'],
+        };
+        if (receipt == 'missing') backend.omitPreferenceReceipt = true;
+        if (receipt == 'other-operation')
+          backend.preferenceWrite!['operation'] = 'foreign-write';
+        if (receipt == 'other-presentation')
+          backend.preferenceWrite!['presentation'] = 'settings-foreign';
+        if (receipt == 'different-values')
+          backend.preferences = const AppPreferences().toMap();
+        if (receipt == 'unavailable') backend.failSnapshot = true;
+        wait.complete(backend.preferences);
+        await tester.pumpAndSettle();
+        expect(backend.saves, 1);
+        expect(
+          backend.calls.where((call) => call.method == 'snapshot').length,
+          2,
+        );
+        expect(find.text('无法确认设置是否已保存，更改已保留，请重试。'), findsOneWidget);
+        expect(
+          tester
+              .widget<SwitchListTile>(
+                find.byKey(const Key('restore-navigation-preference')),
+              )
+              .value,
+          true,
+        );
+        expect(
+          find.textContaining('synthetic private diagnostic'),
+          findsNothing,
+        );
+      },
+    );
+  }
+  testWidgets(
+    'reopened settings revoke an old write and preserve the newer form and operation identity',
+    (tester) async {
+      final old = Completer<Map<String, dynamic>>();
+      final backend = SettingsBackend()..saving = old;
+      await mount(tester, backend);
+      await tap(tester, find.byKey(const Key('restore-navigation-preference')));
+      final original =
+          backend.calls
+                  .lastWhere((call) => call.method == 'savePreferences')
+                  .arguments
+              as Map;
+      backend.presentation = 'settings-b';
+      backend.preferences = const AppPreferences(appearance: 'dark').toMap();
+      await pushed(tester, backend.snapshot());
+      expect(
+        tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+        ThemeMode.dark,
+      );
+      old.complete(backend.preferences);
+      await tester.pumpAndSettle();
+      expect(find.text('重试保存'), findsNothing);
+      expect(
+        backend.calls.where((call) => call.method == 'snapshot').length,
+        1,
+      );
+      backend.saving = null;
+      await tap(tester, find.byKey(const Key('restore-navigation-preference')));
+      final latest =
+          backend.calls
+                  .lastWhere((call) => call.method == 'savePreferences')
+                  .arguments
+              as Map;
+      expect(latest['presentation'], 'settings-b');
+      expect(latest['operation'], isNot(original['operation']));
+      expect((latest['preferences'] as Map)['appearance'], 'dark');
+      expect(backend.saves, 2);
+    },
+  );
+  testWidgets(
+    'a newer pushed receipt defeats an older successful reconciliation snapshot without another write',
+    (tester) async {
+      final read = Completer<Map<String, dynamic>>();
+      final backend = SettingsBackend()
+        ..lostSaveReply = true
+        ..reconciliation = read;
+      await mount(tester, backend);
+      await tap(tester, find.byKey(const Key('restore-navigation-preference')));
+      final stale = backend.snapshot();
+      backend.preferenceWrite = {
+        'presentation': backend.presentation,
+        'operation': 'newer-write',
+      };
+      await pushed(tester, backend.snapshot());
+      read.complete(stale);
+      await tester.pumpAndSettle();
+      expect(backend.saves, 1);
+      expect(find.text('无法确认设置是否已保存，更改已保留，请重试。'), findsOneWidget);
+      expect(
+        tester
+            .widget<SwitchListTile>(
+              find.byKey(const Key('restore-navigation-preference')),
+            )
+            .value,
+        true,
+      );
+    },
+  );
+  testWidgets(
+    'a reconciliation snapshot from another presentation cannot replace the pending preference draft',
+    (tester) async {
+      final read = Completer<Map<String, dynamic>>();
+      final backend = SettingsBackend()
+        ..lostSaveReply = true
+        ..reconciliation = read;
+      await mount(tester, backend);
+      await tap(tester, find.byKey(const Key('restore-navigation-preference')));
+      final foreign = {
+        ...backend.snapshot(),
+        'presentation': 'settings-foreign',
+        'preferences': const AppPreferences(appearance: 'dark').toMap(),
+      };
+      read.complete(foreign);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+        ThemeMode.system,
+      );
+      expect(find.text('重试保存'), findsOneWidget);
+      expect(backend.saves, 1);
+    },
+  );
 
   testWidgets(
     'settings gestures echo their originating presentation and ignore stale acknowledgments after reopening',
@@ -450,7 +647,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(backend.saves, 1);
       expect(focusWithin('restore-recent-preference'), true);
-      expect(find.text('无法保存设置，更改尚未保存。请重试。'), findsOneWidget);
+      expect(find.text('无法确认设置是否已保存，更改已保留，请重试。'), findsOneWidget);
     },
   );
   testWidgets(
@@ -579,7 +776,7 @@ void main() {
       );
       expect(backend.preferences['restoreNavigation'], isFalse);
       expect(find.textContaining('synthetic private diagnostic'), findsNothing);
-      expect(find.text('无法保存设置，更改尚未保存。请重试。'), findsOneWidget);
+      expect(find.text('无法确认设置是否已保存，更改已保留，请重试。'), findsOneWidget);
       backend.failSave = false;
       await tap(tester, find.text('重试保存'));
       expect(backend.preferences['restoreNavigation'], isTrue);

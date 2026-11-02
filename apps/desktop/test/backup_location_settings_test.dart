@@ -29,16 +29,30 @@ class LocationBackend extends SettingsBackend {
       failLocation = false,
       malformedLocationReply = false;
   Completer<Object?>? choosing, refreshSnapshot;
-  bool failRefreshSnapshot = false;
+  bool failRefreshSnapshot = false,
+      lostLocationReply = false,
+      omitLocationReceipt = false,
+      badAckAfterWrite = false;
+  Map<String, dynamic>? locationWrite, pendingLocationArguments;
+  Map<String, dynamic> acknowledgeLocation() {
+    locationWrite = {
+      ...pendingLocationArguments!,
+      'path': currentLocation['path'],
+      'isDefault': currentLocation['isDefault'],
+    };
+    return snapshot();
+  }
+
   int chooses = 0, defaults = 0;
   @override
   Map<String, dynamic> snapshot() => {
     ...super.snapshot(),
     if (!omitLocation) 'backupLocation': currentLocation,
+    if (!omitLocationReceipt) 'backupLocationWrite': locationWrite,
   }..removeWhere((key, value) => omitLocation && key == 'backupLocation');
   @override
   Future<Object?> handle(MethodCall call) async {
-    if (call.method == 'snapshot' && chooses > 0) {
+    if (call.method == 'snapshot' && chooses + defaults > 0) {
       calls.add(call);
       if (failRefreshSnapshot)
         throw PlatformException(
@@ -53,7 +67,12 @@ class LocationBackend extends SettingsBackend {
       'useDefaultBackupLocation',
     ].contains(call.method)) {
       calls.add(call);
-      expectSync(call.arguments, isNull);
+      final args = Map<String, dynamic>.from(call.arguments as Map);
+      expectSync(args.keys.toSet(), {'presentation', 'operation'});
+      expectSync(args['operation'], isA<String>());
+      pendingLocationArguments = args;
+      if (args['presentation'] != presentation)
+        throw PlatformException(code: 'stale');
       if (call.method == 'chooseBackupLocation') {
         chooses++;
       } else {
@@ -79,7 +98,10 @@ class LocationBackend extends SettingsBackend {
       currentLocation = location(
         isDefault: call.method == 'useDefaultBackupLocation',
       );
-      return snapshot();
+      final result = acknowledgeLocation();
+      if (lostLocationReply) throw PlatformException(code: 'lost-ack');
+      if (badAckAfterWrite) return {'unexpected': true};
+      return result;
     }
     return super.handle(call);
   }
@@ -104,6 +126,204 @@ void main() {
       expect(BackupLocationSnapshot.parse(raw), isNull);
     }
   });
+  for (final useDefault in [false, true]) {
+    for (final badAck in [false, true]) {
+      testWidgets(
+        'location write is automatically confirmed once without choosing twice: default=$useDefault/bad=$badAck',
+        (tester) async {
+          final backend = LocationBackend()
+            ..currentLocation = location(isDefault: !useDefault)
+            ..lostLocationReply = !badAck
+            ..badAckAfterWrite = badAck;
+          await mount(tester, backend);
+          await tap(
+            tester,
+            find.byKey(
+              Key(
+                useDefault
+                    ? 'default-backup-location'
+                    : 'choose-backup-location',
+              ),
+            ),
+          );
+          expect(backend.chooses + backend.defaults, 1);
+          expect(
+            backend.calls.where((call) => call.method == 'snapshot').length,
+            2,
+          );
+          expect(
+            find.text(
+              useDefault
+                  ? '/synthetic/default/backups'
+                  : '/Volumes/Synthetic/Backups',
+            ),
+            findsOneWidget,
+          );
+          expect(find.text('已显示当前备份位置，但无法确认本次更改是否完成。'), findsNothing);
+          expect(backend.saves, 0);
+        },
+      );
+    }
+  }
+  testWidgets(
+    'fresh location without this operation receipt is shown without claiming completion',
+    (tester) async {
+      final backend = LocationBackend()
+        ..lostLocationReply = true
+        ..omitLocationReceipt = true;
+      await mount(tester, backend);
+      await tap(tester, find.byKey(const Key('choose-backup-location')));
+      expect(find.text('/Volumes/Synthetic/Backups'), findsOneWidget);
+      expect(find.text('已显示当前备份位置，但无法确认本次更改是否完成。'), findsOneWidget);
+      expect(backend.chooses, 1);
+      expect(
+        backend.calls.where((call) => call.method == 'snapshot').length,
+        2,
+      );
+    },
+  );
+  for (final wrong in ['operation', 'presentation', 'path', 'isDefault']) {
+    testWidgets(
+      'foreign location write receipt cannot confirm this selection: $wrong',
+      (tester) async {
+        final reply = Completer<Object?>();
+        final backend = LocationBackend()..choosing = reply;
+        await mount(tester, backend);
+        await tap(tester, find.byKey(const Key('choose-backup-location')));
+        backend.currentLocation = location(isDefault: false);
+        backend.acknowledgeLocation();
+        backend.locationWrite![wrong] = wrong == 'isDefault'
+            ? true
+            : 'foreign-value';
+        reply.complete({'unexpected': true});
+        await tester.pumpAndSettle();
+        expect(find.text('/Volumes/Synthetic/Backups'), findsOneWidget);
+        expect(find.text('已显示当前备份位置，但无法确认本次更改是否完成。'), findsOneWidget);
+        expect(backend.chooses, 1);
+      },
+    );
+  }
+  testWidgets(
+    'a newer location push defeats a stale reconciliation without overwriting current actual path',
+    (tester) async {
+      final read = Completer<Object?>();
+      final backend = LocationBackend()
+        ..lostLocationReply = true
+        ..refreshSnapshot = read;
+      await mount(tester, backend);
+      await tap(tester, find.byKey(const Key('choose-backup-location')));
+      final stale = backend.snapshot();
+      backend.currentLocation = location(
+        isDefault: false,
+        path: '/Volumes/Synthetic/Newer',
+      );
+      backend.locationWrite = {
+        'presentation': backend.presentation,
+        'operation': 'newer-location',
+        'path': '/Volumes/Synthetic/Newer',
+        'isDefault': false,
+      };
+      await pushed(tester, backend.snapshot());
+      read.complete(stale);
+      await tester.pumpAndSettle();
+      expect(find.text('/Volumes/Synthetic/Newer'), findsOneWidget);
+      expect(find.text('/Volumes/Synthetic/Backups'), findsNothing);
+      expect(find.text('已显示当前备份位置，但无法确认本次更改是否完成。'), findsOneWidget);
+      expect(backend.chooses, 1);
+    },
+  );
+  testWidgets(
+    'foreign reconciliation cannot replace the actual location or preferences of this presentation',
+    (tester) async {
+      final read = Completer<Object?>();
+      final backend = LocationBackend()
+        ..lostLocationReply = true
+        ..refreshSnapshot = read;
+      await mount(tester, backend);
+      await tap(tester, find.byKey(const Key('choose-backup-location')));
+      read.complete({
+        ...backend.snapshot(),
+        'presentation': 'settings-foreign',
+        'backupLocation': location(
+          isDefault: false,
+          path: '/Volumes/Synthetic/Foreign',
+        ),
+        'preferences': const AppPreferences(appearance: 'dark').toMap(),
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('/synthetic/default/backups'), findsOneWidget);
+      expect(find.text('/Volumes/Synthetic/Foreign'), findsNothing);
+      expect(
+        tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+        ThemeMode.system,
+      );
+      expect(find.textContaining('上次确认的位置'), findsOneWidget);
+      expect(backend.chooses, 1);
+    },
+  );
+  testWidgets(
+    'a reopened settings window ignores an old selection and its late receipt',
+    (tester) async {
+      final old = Completer<Object?>();
+      final backend = LocationBackend()..choosing = old;
+      await mount(tester, backend);
+      await tap(tester, find.byKey(const Key('choose-backup-location')));
+      final args = Map<String, dynamic>.from(backend.pendingLocationArguments!);
+      backend.presentation = 'settings-b';
+      backend.currentLocation = location(
+        isDefault: false,
+        path: '/Volumes/Synthetic/Current',
+      );
+      await pushed(tester, backend.snapshot());
+      old.complete({
+        ...backend.snapshot(),
+        'presentation': 'settings-a',
+        'backupLocationWrite': {
+          ...args,
+          'path': '/Volumes/Synthetic/Old',
+          'isDefault': false,
+        },
+        'backupLocation': location(
+          isDefault: false,
+          path: '/Volumes/Synthetic/Old',
+        ),
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('/Volumes/Synthetic/Current'), findsOneWidget);
+      expect(find.text('/Volumes/Synthetic/Old'), findsNothing);
+      expect(
+        backend.calls.where((call) => call.method == 'snapshot').length,
+        1,
+      );
+      expect(
+        tester
+            .widget<TextButton>(find.byKey(const Key('choose-backup-location')))
+            .onPressed,
+        isNotNull,
+      );
+      expect(backend.chooses, 1);
+    },
+  );
+  testWidgets(
+    'unavailable location reconciliation keeps only the last confirmed path and disables stale actions',
+    (tester) async {
+      final backend = LocationBackend()
+        ..lostLocationReply = true
+        ..failRefreshSnapshot = true;
+      await mount(tester, backend);
+      await tap(tester, find.byKey(const Key('choose-backup-location')));
+      expect(find.text('/synthetic/default/backups'), findsOneWidget);
+      expect(find.textContaining('上次确认的位置'), findsOneWidget);
+      expect(
+        tester
+            .widget<TextButton>(find.byKey(const Key('choose-backup-location')))
+            .onPressed,
+        isNull,
+      );
+      expect(backend.chooses, 1);
+    },
+  );
+
   testWidgets(
     'default location is visible without offering a redundant reset',
     (tester) async {
@@ -160,7 +380,7 @@ void main() {
       await mount(tester, backend);
       await tap(tester, find.byKey(const Key('choose-backup-location')));
       expect(find.text('/synthetic/default/backups'), findsOneWidget);
-      expect(find.text('无法确认备份位置更改，请重新选择或重新打开设置核对。'), findsOneWidget);
+      expect(find.text('已显示当前备份位置，但无法确认本次更改是否完成。'), findsOneWidget);
       expect(backend.saves, 0);
     },
   );
@@ -171,7 +391,7 @@ void main() {
     await mount(tester, backend);
     await tap(tester, find.byKey(const Key('choose-backup-location')));
     expect(find.textContaining('PRIVATE_LOCATION_DIAGNOSTIC'), findsNothing);
-    expect(find.text('无法更改备份位置，请检查文件夹与权限后重试。'), findsOneWidget);
+    expect(find.text('已显示当前备份位置，但无法确认本次更改是否完成。'), findsOneWidget);
     expect(find.text('/synthetic/default/backups'), findsOneWidget);
     expect(backend.saves, 0);
   });
@@ -252,7 +472,7 @@ void main() {
         isDefault: false,
         path: '/Volumes/Synthetic/Chosen',
       );
-      backend.choosing!.complete(backend.snapshot());
+      backend.choosing!.complete(backend.acknowledgeLocation());
       await tester.pumpAndSettle();
       expect(find.text('/Volumes/Synthetic/Chosen'), findsOneWidget);
       expect(backend.saves, 0);
@@ -290,7 +510,7 @@ void main() {
     await mount(tester, backend);
     await tap(tester, find.byKey(const Key('choose-backup-location')));
     await tester.pumpWidget(const SizedBox.shrink());
-    backend.choosing!.complete(backend.snapshot());
+    backend.choosing!.complete(backend.acknowledgeLocation());
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
@@ -350,7 +570,7 @@ void main() {
       await mount(tester, backend);
       await tap(tester, find.byKey(const Key('default-backup-location')));
       expect(find.text('/Volumes/Synthetic/Backups'), findsOneWidget);
-      expect(find.text('无法确认备份位置更改，请重新选择或重新打开设置核对。'), findsOneWidget);
+      expect(find.text('已显示当前备份位置，但无法确认本次更改是否完成。'), findsOneWidget);
       expect(backend.defaults, 1);
       expect(backend.saves, 0);
     },

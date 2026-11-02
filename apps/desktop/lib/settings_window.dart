@@ -17,6 +17,40 @@ AppPreferences? _preferences(Object? raw) {
   return mapEquals(result.toMap(), values) ? result : null;
 }
 
+// Decode without mutating presentation. A failed/foreign reconciliation must
+// never invalidate the current window or replace its pending form input.
+Map<String, dynamic>? _settingsSnapshot(Object? raw) {
+  if (raw is! Map || raw.keys.any((key) => key is! String)) return null;
+  final snapshot = Map<String, dynamic>.from(raw);
+  if (snapshot['canManualBackup'] is! bool ||
+      snapshot['canBrowseBackups'] is! bool ||
+      snapshot['quickUnlockAvailable'] is! bool ||
+      snapshot['presentation'] is! String ||
+      (snapshot['presentation'] as String).isEmpty ||
+      (snapshot['presentation'] as String).length > 128 ||
+      snapshot['accent'] is! int ||
+      _preferences(snapshot['preferences']) == null ||
+      BackupLocationSnapshot.parse(snapshot['backupLocation']) == null)
+    return null;
+  return snapshot;
+}
+
+bool _preferenceReceipt(Object? raw, String origin, String operation) =>
+    raw is Map &&
+    raw['presentation'] == origin &&
+    raw['operation'] == operation;
+
+bool _locationReceipt(
+  Object? raw,
+  String origin,
+  String operation,
+  BackupLocationSnapshot location,
+) =>
+    _preferenceReceipt(raw, origin, operation) &&
+    raw is Map &&
+    raw['path'] == location.path &&
+    raw['isDefault'] == location.isDefault;
+
 /// This engine owns settings presentation only. It never initializes FRB or a
 /// vault Host; vault actions route through the existing main-window registry.
 class SettingsWindowApp extends StatefulWidget {
@@ -42,6 +76,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
   Color accent = KeepluneTheme.fallbackAccent;
   String? loadError, saveError, actionError;
   int revision = 0, snapshotEvents = 0;
+  Map<String, dynamic>? latestSnapshot;
   Future<void>? pendingSave;
   FocusNode? lastFormFocus;
   final formFocus = {
@@ -98,34 +133,41 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
         canManualBackup = false;
         canBrowseBackups = false;
         quickUnlock = null;
-        presentation = null;
       });
       return false;
     }
 
-    if (raw is! Map ||
-        raw['canManualBackup'] is! bool ||
-        raw['canBrowseBackups'] is! bool ||
-        raw['quickUnlockAvailable'] is! bool ||
-        raw['presentation'] is! String ||
-        (raw['presentation'] as String).isEmpty ||
-        (raw['presentation'] as String).length > 128 ||
-        raw['accent'] is! int)
-      return reject();
-    final preferences = _preferences(raw['preferences']);
-    final location = BackupLocationSnapshot.parse(raw['backupLocation']);
-    if (preferences == null || location == null) return reject();
+    final snapshot = _settingsSnapshot(raw);
+    if (snapshot == null) return reject();
+    final preferences = _preferences(snapshot['preferences'])!;
+    final location = BackupLocationSnapshot.parse(snapshot['backupLocation'])!;
+    final newPresentation = snapshot['presentation'] as String;
+    final reopened = presentation != null && presentation != newPresentation;
     setState(() {
-      canManualBackup = raw['canManualBackup'] as bool;
-      canBrowseBackups = raw['canBrowseBackups'] as bool;
-      quickUnlockAvailable = raw['quickUnlockAvailable'] as bool;
-      quickUnlock = QuickUnlockPresentation.parse(raw['quickUnlock']);
-      presentation = raw['presentation'] as String;
-      accent = Color(raw['accent'] as int);
-      if (updatePreferences &&
-          !saving &&
-          (!changingLocation || locationAcknowledgment) &&
-          saveError == null)
+      if (reopened) {
+        revision++;
+        locationRevision++;
+        saving = false;
+        changingLocation = false;
+        pendingSave = null;
+        pendingLocation = null;
+        deferredLocation = null;
+        saveError = null;
+        locationError = null;
+        actionError = null;
+      }
+      latestSnapshot = snapshot;
+      canManualBackup = snapshot['canManualBackup'] as bool;
+      canBrowseBackups = snapshot['canBrowseBackups'] as bool;
+      quickUnlockAvailable = snapshot['quickUnlockAvailable'] as bool;
+      quickUnlock = QuickUnlockPresentation.parse(snapshot['quickUnlock']);
+      presentation = snapshot['presentation'] as String;
+      accent = Color(snapshot['accent'] as int);
+      if (reopened ||
+          (updatePreferences &&
+              !saving &&
+              (!changingLocation || locationAcknowledgment) &&
+              saveError == null))
         value = preferences;
       if (!changingLocation || locationAcknowledgment) {
         backupLocation = location;
@@ -188,8 +230,11 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
   }
 
   Future<void> persist(AppPreferences next) async {
-    final started = ++revision;
+    final origin = presentation;
+    if (origin == null) return;
+    final started = ++revision, operation = 'preferences-$revision';
     final previousFocus = lastFormFocus;
+    bool current() => mounted && started == revision && presentation == origin;
     setState(() {
       value = next;
       saving = true;
@@ -199,17 +244,48 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
     try {
       final raw = await settingsWindowChannel.invokeMapMethod<String, dynamic>(
         'savePreferences',
-        next.toMap(),
+        {
+          'preferences': next.toMap(),
+          'presentation': origin,
+          'operation': operation,
+        },
       );
-      final saved = _preferences(raw);
-      if (saved == null)
+      if (!current()) return;
+      final saved = _preferences(raw?['preferences']);
+      if (saved == null ||
+          !_preferenceReceipt(raw, origin, operation) ||
+          !mapEquals(saved.toMap(), next.toMap()))
         throw const FormatException('invalid preferences acknowledgment');
-      if (mounted && started == revision) setState(() => value = saved);
+      setState(() => value = saved);
     } catch (_) {
-      if (mounted && started == revision)
-        setState(() => saveError = '无法保存设置，更改尚未保存。请重试。');
+      if (!current()) return;
+      var confirmed = false;
+      try {
+        final events = snapshotEvents;
+        final raw = await settingsWindowChannel
+            .invokeMapMethod<String, dynamic>('snapshot');
+        if (!current()) return;
+        final read = _settingsSnapshot(raw);
+        final snapshot = events == snapshotEvents ? read : latestSnapshot;
+        if (snapshot != null && snapshot['presentation'] == origin) {
+          final actual = _preferences(snapshot['preferences'])!;
+          confirmed =
+              _preferenceReceipt(
+                snapshot['preferenceWrite'],
+                origin,
+                operation,
+              ) &&
+              mapEquals(actual.toMap(), next.toMap());
+          accept(snapshot, updatePreferences: false);
+          if (confirmed && current()) setState(() => value = actual);
+        }
+      } catch (_) {
+        // Exactly one read, never a second write or an automatic overwrite.
+      }
+      if (current() && !confirmed)
+        setState(() => saveError = '无法确认设置是否已保存，更改已保留，请重试。');
     } finally {
-      if (mounted && started == revision) {
+      if (current()) {
         final beforeEnable = FocusManager.instance.primaryFocus;
         setState(() => saving = false);
         restoreSavedFocus(previousFocus, started, beforeEnable);
@@ -231,8 +307,13 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
   }
 
   Future<void> performLocationChange(bool useDefault) async {
-    final started = ++locationRevision, original = backupLocation!;
-    bool current() => mounted && started == locationRevision;
+    final origin = presentation;
+    if (origin == null) return;
+    final started = ++locationRevision,
+        operation = 'backup-location-$locationRevision',
+        original = backupLocation!;
+    bool current() =>
+        mounted && started == locationRevision && presentation == origin;
     deferredLocation = null;
     setState(() {
       changingLocation = true;
@@ -241,17 +322,65 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
     try {
       final raw = await settingsWindowChannel.invokeMapMethod<String, dynamic>(
         useDefault ? 'useDefaultBackupLocation' : 'chooseBackupLocation',
+        {'presentation': origin, 'operation': operation},
       );
       if (!current()) return;
       if (raw == null && !useDefault) {
-        await refreshCancelledLocation(original, started);
+        await refreshCancelledLocation(original, started, origin);
         return;
       }
-      if (!accept(raw, locationAcknowledgment: true)) {
-        setState(() => locationError = '无法确认备份位置更改，请重新选择或重新打开设置核对。');
-      }
+      final snapshot = _settingsSnapshot(raw);
+      if (snapshot == null ||
+          snapshot['presentation'] != origin ||
+          !_locationReceipt(
+            snapshot['backupLocationWrite'],
+            origin,
+            operation,
+            BackupLocationSnapshot.parse(snapshot['backupLocation'])!,
+          ))
+        throw const FormatException('invalid backup location acknowledgment');
+      accept(snapshot, locationAcknowledgment: true);
     } catch (_) {
-      if (current()) setState(() => locationError = '无法更改备份位置，请检查文件夹与权限后重试。');
+      if (!current()) return;
+      try {
+        final events = snapshotEvents;
+        final raw = await settingsWindowChannel
+            .invokeMapMethod<String, dynamic>('snapshot');
+        if (!current()) return;
+        final read = _settingsSnapshot(raw);
+        final snapshot = events == snapshotEvents ? read : latestSnapshot;
+        if (snapshot == null || snapshot['presentation'] != origin)
+          throw const FormatException('invalid location reconciliation');
+        final location = BackupLocationSnapshot.parse(
+          snapshot['backupLocation'],
+        )!;
+        final confirmed = _locationReceipt(
+          snapshot['backupLocationWrite'],
+          origin,
+          operation,
+          location,
+        );
+        accept(
+          snapshot,
+          updatePreferences: false,
+          locationAcknowledgment: true,
+        );
+        if (current())
+          setState(
+            () => locationError = confirmed ? null : '已显示当前备份位置，但无法确认本次更改是否完成。',
+          );
+      } catch (_) {
+        if (current())
+          setState(() {
+            backupLocation = BackupLocationSnapshot(
+              isDefault: original.isDefault,
+              path: original.path,
+              available: original.available,
+              canChange: false,
+            );
+            locationError = '暂时无法读取当前备份位置；上方保留的是上次确认的位置，本次更改结果未确认。';
+          });
+      }
     } finally {
       if (current()) setState(() => changingLocation = false);
     }
@@ -260,8 +389,10 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
   Future<void> refreshCancelledLocation(
     BackupLocationSnapshot original,
     int started,
+    String origin,
   ) async {
-    bool current() => mounted && started == locationRevision;
+    bool current() =>
+        mounted && started == locationRevision && presentation == origin;
     try {
       final events = snapshotEvents;
       final raw = await settingsWindowChannel.invokeMapMethod<String, dynamic>(
@@ -269,6 +400,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
       );
       if (!current()) return;
       if (raw == null ||
+          raw['presentation'] != origin ||
           raw['canManualBackup'] is! bool ||
           raw['canBrowseBackups'] is! bool ||
           raw['quickUnlockAvailable'] is! bool ||
@@ -432,6 +564,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
                         focusNodes: formFocus,
                         onPreferenceEdited: (focus) => lastFormFocus = focus,
                         enabled:
+                            presentation != null &&
                             !saving &&
                             !changingLocation &&
                             quickUnlock?.working != true,

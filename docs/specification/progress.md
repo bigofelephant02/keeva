@@ -1,3 +1,7 @@
+## 2026-11-02：设置结果自动核对已实现，待用户验证
+
+设置及备份位置写入增加同窗口/同操作回执。丢回执后自动读取一次并精确核对实际结果，确认成功就完成，不重复写或再选目录；不能确认保留输入。旧窗口回执失效。Flutter交互/核对，Swift仅平台IO回执；新要求后未再验证或构建Release94，源版本94供用户自行构建验收。见product-operation-simplification.md末节；验收30/37与7未完成不变。
+
 ## 2026-11-02：FRB panic脱敏已实现，待用户验收
 
 类型化FRB接专用handler，解码/worker/sync/async poll统一保护，错误编码固定文案且不传原payload或回溯，复用C的host失效；private marker避免二次清理新host。生成代码已引用该handler，无DTO/C ABI变更。源代码及内部回归一起提交；遵照新要求不再追加验证或构建，尚未进入交付应用。见security-performance-audit.md末节；V1验收仍30/37、7未完成。

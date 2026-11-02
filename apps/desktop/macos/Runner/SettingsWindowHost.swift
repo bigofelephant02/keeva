@@ -12,6 +12,8 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
   private var quickUnlockAvailable = false
   private var quickPresentationID = UUID().uuidString
   private var lastSnapshot: [String: Any]?
+  private var preferenceWrite: [String: String]?
+  private var backupLocationWrite: [String: Any]?
   private var changingBackupLocation = false
   private var backupLocationPanel: NSOpenPanel?
 
@@ -46,12 +48,22 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
         guard !self.changingBackupLocation else {
           result(FlutterError(code: "busy", message: "请先完成文件夹选择", details: nil)); return
         }
-        guard let args = call.arguments as? [String: Any], let value = NativeAppPreferences(transport: args) else {
+        guard let args = call.arguments as? [String: Any],
+              Set(args.keys) == Set(["preferences", "presentation", "operation"]),
+              self.window.isVisible,
+              args["presentation"] as? String == self.quickPresentationID,
+              let operation = args["operation"] as? String,
+              !operation.isEmpty, operation.utf8.count <= 128,
+              let raw = args["preferences"] as? [String: Any],
+              let value = NativeAppPreferences(transport: raw) else {
           result(FlutterError(code: "invalid_preferences", message: nil, details: nil)); return
         }
         do {
           try main.updatePreferences(value)
-          result(main.currentPreferences.transport)
+          let receipt = ["presentation": self.quickPresentationID, "operation": operation]
+          self.preferenceWrite = receipt
+          result(["preferences": main.currentPreferences.transport,
+                  "presentation": self.quickPresentationID, "operation": operation])
           self.publishSnapshot()
         } catch { result(FlutterError(code: "preferences_io", message: nil, details: nil)) }
       case "vaultAction":
@@ -70,13 +82,19 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
               let action = payload["action"] as? String, ["enable", "disable"].contains(action),
               payload["presentation"] as? String == self.quickPresentationID else { result(false); return }
         result(main.requestQuickUnlockEvent("quickUnlockRequested", arguments: ["action": action, "presentation": self.quickPresentationID]))
-      case "chooseBackupLocation": self.chooseBackupLocation(main, result: result)
+      case "chooseBackupLocation":
+        guard let operation = self.backupOperation(call.arguments) else {
+          result(FlutterError(code: "stale", message: nil, details: nil)); return
+        }
+        self.chooseBackupLocation(main, operation: operation, result: result)
       case "useDefaultBackupLocation":
-        guard !self.changingBackupLocation, main.canUseCommands else {
+        guard let operation = self.backupOperation(call.arguments),
+              !self.changingBackupLocation, main.canUseCommands else {
           result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil)); return
         }
         do {
           try NativeBackupDirectory.useDefaultLocation()
+          self.recordBackupLocationWrite(operation)
           result(self.snapshot())
           self.publishSnapshot()
         } catch {
@@ -106,11 +124,27 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
     NativeBackupDirectory.refreshLocationAvailability()
   }
 
-  private func chooseBackupLocation(_ main: MainFlutterWindow, result: @escaping FlutterResult) {
+  private func backupOperation(_ payload: Any?) -> String? {
+    guard window.isVisible, let args = payload as? [String: Any],
+          Set(args.keys) == Set(["presentation", "operation"]),
+          args["presentation"] as? String == quickPresentationID,
+          let operation = args["operation"] as? String,
+          !operation.isEmpty, operation.utf8.count <= 128 else { return nil }
+    return operation
+  }
+
+  private func recordBackupLocationWrite(_ operation: String) {
+    let location = NativeBackupDirectory.locationSnapshot()
+    backupLocationWrite = ["presentation": quickPresentationID, "operation": operation,
+                           "path": location.path, "isDefault": location.isDefault]
+  }
+
+  private func chooseBackupLocation(_ main: MainFlutterWindow, operation: String, result: @escaping FlutterResult) {
     guard !changingBackupLocation, main.canUseCommands else {
       result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil)); return
     }
     changingBackupLocation = true
+    let presentation = quickPresentationID
     let panel = NSOpenPanel()
     backupLocationPanel = panel
     panel.title = "选择自动备份位置"
@@ -130,12 +164,14 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
       guard response == .OK, let url = panel.url else {
         result(nil); self.publishSnapshot(); return
       }
-      guard let main, main.canUseCommands else {
+      guard self.window.isVisible, self.quickPresentationID == presentation,
+            let main, main.canUseCommands else {
         result(FlutterError(code: "busy", message: "请等待当前操作完成后重新选择", details: nil))
         self.publishSnapshot(); return
       }
       do {
         try NativeBackupDirectory.chooseLocation(url)
+        self.recordBackupLocationWrite(operation)
         result(self.snapshot())
       } catch {
         result(FlutterError(code: "backup_location_unavailable", message: "无法使用此备份位置，请重新选择文件夹。", details: nil))
@@ -152,6 +188,8 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
     var location = NativeBackupDirectory.locationSnapshot().transport
     location["canChange"] = main.canUseCommands && !changingBackupLocation
     return ["presentation": quickPresentationID, "preferences": main.currentPreferences.transport,
+      "preferenceWrite": preferenceWrite as Any? ?? NSNull(),
+      "backupLocationWrite": backupLocationWrite as Any? ?? NSNull(),
       "canUseVaultActions": (main.commandIsEnabled("manualBackupRequested") || main.commandIsEnabled("backupListRequested")) && !changingBackupLocation,
       "canManualBackup": main.commandIsEnabled("manualBackupRequested") && !changingBackupLocation,
       "canBrowseBackups": main.commandIsEnabled("backupListRequested") && !changingBackupLocation,
@@ -167,7 +205,11 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
   }
 
   func show(_ sender: Any?) {
-    if !window.isVisible && !window.isMiniaturized { quickPresentationID = UUID().uuidString }
+    if !window.isVisible && !window.isMiniaturized {
+      quickPresentationID = UUID().uuidString
+      preferenceWrite = nil
+      backupLocationWrite = nil
+    }
     refreshCapabilities()
     vaultWindow?.requestQuickUnlockEvent("quickUnlockRefreshRequested")
     lastSnapshot = nil
