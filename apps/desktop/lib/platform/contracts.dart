@@ -1,0 +1,60 @@
+/// Platform-independent contracts. Never expose bookmarks, URIs, passwords or
+/// native handles to widgets. Selection identifiers are opaque, not file paths.
+enum PlatformCapability { vaultLocations, recentLocations, coreRuntime }
+
+class PlatformFailure implements Exception {
+  const PlatformFailure(this.code, this.message, {this.details});
+  final String code;
+  final String message;
+  final Object? details;
+}
+
+class VaultLocation {
+  const VaultLocation({
+    required this.selection,
+    required this.name,
+    required this.recovery,
+    this.readOnlyNotice,
+  });
+  final String selection, name;
+  // Compatibility projection supplied by existing Rust-backed host; not a
+  // platform decision about recovery eligibility.
+  final int recovery;
+  final String? readOnlyNotice;
+}
+
+class RecentLocation {
+  const RecentLocation({required this.id, required this.name});
+  final String id, name;
+}
+
+abstract interface class VaultLocations {
+  /// Null means user cancellation, never a successful empty selection.
+  Future<VaultLocation?> choose({required String? currentSelection});
+  Future<VaultLocation> reopen(String id, {required String? currentSelection});
+
+  /// Must compare the exact selection. False means it was already replaced.
+  /// Release access only: never delete a vault, recovery record or key.
+  Future<bool> close(String selection);
+  Future<List<RecentLocation>> recent();
+
+  /// Forget list membership only, not files or recovery metadata.
+  Future<void> clearRecent();
+}
+
+abstract interface class CoreRuntime {
+  Future<void> initialize();
+}
+
+class PlatformServices {
+  PlatformServices({
+    required Set<PlatformCapability> capabilities,
+    required this.locations,
+    required this.runtime,
+  }) : capabilities = Set.unmodifiable(capabilities);
+  final Set<PlatformCapability> capabilities;
+  final VaultLocations locations;
+  final CoreRuntime runtime;
+  bool supports(PlatformCapability capability) =>
+      capabilities.contains(capability);
+}

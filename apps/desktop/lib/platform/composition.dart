@@ -1,0 +1,52 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'contracts.dart';
+import 'macos_services.dart';
+
+/// The only platform selection point for these ports. Tests override this
+/// provider with synthetic implementations, not production channel mocks.
+final platformServicesProvider = Provider<PlatformServices>(
+  (ref) => createPlatformServices(defaultTargetPlatform),
+);
+
+PlatformServices createPlatformServices(TargetPlatform platform) {
+  if (platform == TargetPlatform.macOS) {
+    return PlatformServices(
+      capabilities: {PlatformCapability.vaultLocations, PlatformCapability.recentLocations, PlatformCapability.coreRuntime},
+      locations: const MacosVaultLocations(MethodChannel('dev.keeplune/core')),
+      runtime: MacosCoreRuntime(),
+    );
+  }
+  return PlatformServices(
+    capabilities: {},
+    locations: UnsupportedLocations(),
+    runtime: UnsupportedRuntime(),
+  );
+}
+
+Never unavailable() =>
+    throw const PlatformFailure('unsupported', '当前平台暂不支持此操作');
+
+class UnsupportedRuntime implements CoreRuntime {
+  @override
+  Future<void> initialize() async => unavailable();
+}
+
+class UnsupportedLocations implements VaultLocations {
+  @override
+  Future<VaultLocation?> choose({required String? currentSelection}) async =>
+      unavailable();
+  @override
+  Future<VaultLocation> reopen(
+    String id, {
+    required String? currentSelection,
+  }) async => unavailable();
+  @override
+  Future<bool> close(String selection) async => unavailable();
+  @override
+  Future<List<RecentLocation>> recent() async => unavailable();
+  @override
+  Future<void> clearRecent() async => unavailable();
+}

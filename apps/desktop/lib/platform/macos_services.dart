@@ -1,0 +1,109 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
+
+import '../bridge/open_result.dart';
+import '../src/rust/frb_generated.dart';
+import '../src/rust/api.dart';
+import 'contracts.dart';
+
+/// Compatibility adapter around the existing macOS capability bridge. Business
+/// admission and recovery remain in Rust; this adapter validates transport only.
+class MacosVaultLocations implements VaultLocations {
+  const MacosVaultLocations(this.channel);
+  final MethodChannel channel;
+  Future<T?> call<T>(String method, [Object? arguments]) async {
+    try {
+      return await channel.invokeMethod<T>(method, arguments);
+    } on PlatformException catch (e) {
+      throw PlatformFailure(
+        e.code,
+        e.message ?? '无法完成操作，请重试',
+        details: e.details,
+      );
+    } on MissingPluginException {
+      throw const PlatformFailure('unsupported', '当前平台暂不支持此操作');
+    }
+  }
+
+  VaultLocation decode(Object raw) {
+    final result = BridgeOpenResult.parse(raw);
+    if (result == null || result.selection.isEmpty || result.name.isEmpty) {
+      throw const PlatformFailure('invalid', '打开结果无效，请重试');
+    }
+    return VaultLocation(
+      selection: result.selection,
+      name: result.name,
+      recovery: result.recovery,
+      readOnlyNotice: result.readOnlyNotice,
+    );
+  }
+
+  @override
+  Future<VaultLocation?> choose({required String? currentSelection}) async {
+    final raw = await call<Object>('open', {'selection': currentSelection});
+    return raw == null ? null : decode(raw);
+  }
+
+  @override
+  Future<VaultLocation> reopen(
+    String id, {
+    required String? currentSelection,
+  }) async {
+    if (id.isEmpty) throw const PlatformFailure('invalid', '最近记录已失效，请重新选择密码库');
+    final raw = await call<Object>('openRecent', {
+      'selection': currentSelection,
+      'id': id,
+    });
+    if (raw == null) throw const PlatformFailure('invalid', '最近记录已失效，请重新选择密码库');
+    return decode(raw);
+  }
+
+  @override
+  Future<bool> close(String selection) async =>
+      await call<bool>('closeSelection', {'selection': selection}) == true;
+  @override
+  Future<List<RecentLocation>> recent() async {
+    final raw = await call<Object>('recentVaults');
+    if (raw is! List || raw.length > 10)
+      throw const PlatformFailure('invalid', '暂时无法读取最近记录');
+    final result = <RecentLocation>[];
+    final ids = <String>{};
+    for (final value in raw) {
+      if (value is! Map ||
+          value['id'] is! String ||
+          value['name'] is! String ||
+          (value['id'] as String).isEmpty ||
+          !ids.add(value['id'] as String)) {
+        throw const PlatformFailure('invalid', '暂时无法读取最近记录');
+      }
+      result.add(
+        RecentLocation(
+          id: value['id'] as String,
+          name: value['name'] as String,
+        ),
+      );
+    }
+    return List.unmodifiable(result);
+  }
+
+  @override
+  Future<void> clearRecent() async {
+    await call<Object>('clearRecentVaults');
+  }
+}
+
+class MacosCoreRuntime implements CoreRuntime {
+  @override
+  Future<void> initialize() async {
+    try {
+      await RustLib.init(
+        externalLibrary: ExternalLibrary.process(iKnowHowToUseIt: true),
+      );
+      if (await bridgeAbiVersion() != 2)
+        throw StateError('Unsupported bridge ABI');
+    } catch (_) {
+      RustLib.dispose();
+      rethrow;
+    }
+  }
+}

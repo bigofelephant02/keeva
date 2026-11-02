@@ -62,3 +62,7 @@ Release32由用户亲自提交合成新主密码后，官方完整比较/独立�
 仍应依据当前CoreBridge产品路由继续迁移库打开/解锁/创建、备份浏览/校验/恢复、另存及崩溃草稿流程；openURL内部仍有权威URL字段读取，不能只因已删除field/copyField通道就宣称Swift没有业务读取。Native书签、文件面板、剪贴板、安全输入、窗口和本地平台存储适配继续保留，但不得扩展业务策略。类型化生成器及已无调用的5个分页旧通道清理由A-05af完成，Release36与证据见typed-generator-contract.md；这不替代其余业务迁移。
 
 2026-11-01 系统目标选址收敛：文件名是原生系统文件面板的附属控件，和目录在同一窗口一次确认；只承载路径选择及授权，不扩展为库内容表单或Swift业务状态机。目录bookmark恢复是平台能力恢复，业务准入/冲突/提交仍由typed Rust处理，见interaction-simplification.md。
+
+## 2026-11-02：统一接口与注入
+
+Flutter业务用例同样不得按平台分叉。页面依赖应用接口，应用接口依赖Rust与类型化平台能力；实现仅在composition装配，缺失能力统一返回unsupported。当前接线和按页TODO见[平台接口迁移](platform-interface-migration.md)，不能据最小接线宣称全平台能力已迁移。

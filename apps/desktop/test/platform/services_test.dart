@@ -1,0 +1,101 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune/platform/contracts.dart';
+import 'package:keeplune/platform/composition.dart';
+import 'package:keeplune/platform/macos_services.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  const channel = MethodChannel('test/platform-contract');
+  const adapter = MacosVaultLocations(channel);
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  tearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+  test(
+    'cancel is distinct from malformed success; selection reaches adapter',
+    () async {
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        expect(call.method, 'open');
+        expect(call.arguments, {'selection': 'current'});
+        return null;
+      });
+      expect(await adapter.choose(currentSelection: 'current'), isNull);
+      messenger.setMockMethodCallHandler(
+        channel,
+        (_) async => {'name': 'Synthetic'},
+      );
+      await expectLater(
+        adapter.choose(currentSelection: null),
+        throwsA(isA<PlatformFailure>()),
+      );
+    },
+  );
+  test('transport error retains code and reselection details', () async {
+    messenger.setMockMethodCallHandler(
+      channel,
+      (_) async => throw PlatformException(
+        code: 'file_access',
+        message: '重新选择',
+        details: {'canReselect': true},
+      ),
+    );
+    await expectLater(
+      adapter.choose(currentSelection: null),
+      throwsA(
+        isA<PlatformFailure>()
+            .having((e) => e.code, 'code', 'file_access')
+            .having((e) => e.details, 'details', {'canReselect': true}),
+      ),
+    );
+  });
+  test('close preserves stale rejection and exact selection', () async {
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'closeSelection');
+      expect(call.arguments, {'selection': 'old'});
+      return false;
+    });
+    expect(await adapter.close('old'), isFalse);
+  });
+  test('recent records reject duplicate identities', () async {
+    messenger.setMockMethodCallHandler(
+      channel,
+      (_) async => [
+        {'id': 'same', 'name': 'Synthetic A'},
+        {'id': 'same', 'name': 'Synthetic B'},
+      ],
+    );
+    await expectLater(adapter.recent(), throwsA(isA<PlatformFailure>()));
+  });
+  test('unimplemented host never reports success or empty records', () async {
+    final services = createPlatformServices(TargetPlatform.android);
+    expect(services.capabilities, isEmpty);
+    await expectLater(
+      services.locations.recent(),
+      throwsA(isA<PlatformFailure>()),
+    );
+    await expectLater(
+      services.runtime.initialize(),
+      throwsA(isA<PlatformFailure>()),
+    );
+  });
+  test(
+    'composition can be replaced without host detection or runtime init',
+    () async {
+      final injected = PlatformServices(
+        capabilities: {},
+        locations: UnsupportedLocations(),
+        runtime: UnsupportedRuntime(),
+      );
+      final container = ProviderContainer(
+        overrides: [platformServicesProvider.overrideWithValue(injected)],
+      );
+      addTearDown(container.dispose);
+      expect(
+        identical(container.read(platformServicesProvider), injected),
+        isTrue,
+      );
+    },
+  );
+}

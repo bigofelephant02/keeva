@@ -2,6 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'welcome_page.dart';
+import 'platform/composition.dart';
+import 'platform/contracts.dart';
+
+import 'package:keeplune_ui/keeplune_ui.dart' show registerKeepluneFontLicenses;
+
 import 'vault_switch_menu.dart';
 
 import 'package:clock/clock.dart';
@@ -84,13 +89,9 @@ import 'src/rust/api.dart'
         BridgeHostSession,
         BridgeEntryPage,
         BridgeEntrySummary;
-import 'src/rust/frb_generated.dart';
-
-import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'bridge/host_state.dart';
 import 'bridge_bootstrap.dart';
-import 'bridge/open_result.dart';
 import 'keelune_theme.dart';
 
 typedef GroupDragData = ({String id, int operation, Object? session});
@@ -109,25 +110,17 @@ void discardNativeAttachmentTokens(Iterable<String> tokens) {
 DraftAttachmentsController createDraftAttachmentsController() =>
     DraftAttachmentsController(discard: discardNativeAttachmentTokens);
 
-Future<void> initializeRustBridge() async {
-  try {
-    await RustLib.init(
-      externalLibrary: ExternalLibrary.process(iKnowHowToUseIt: true),
-    );
-    if (await bridgeAbiVersion() != 2)
-      throw StateError('Unsupported bridge ABI');
-  } catch (_) {
-    RustLib.dispose();
-    rethrow;
-  }
-}
-
 Future<void> main() async {
   ProtectedClipboardBinding();
+  registerKeepluneFontLicenses();
+  final services = createPlatformServices(defaultTargetPlatform);
   runApp(
-    BridgeBootstrap(
-      initialize: initializeRustBridge,
-      child: const KeepluneApp(),
+    ProviderScope(
+      overrides: [platformServicesProvider.overrideWithValue(services)],
+      child: BridgeBootstrap(
+        initialize: services.runtime.initialize,
+        child: const KeepluneApp(),
+      ),
     ),
   );
 }
@@ -2591,18 +2584,29 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
+  // Temporary translation at the legacy application boundary. New pages use
+  // PlatformFailure directly; transport types stay inside the adapter.
+  Future<T> platformCall<T>(Future<T> Function(VaultLocations) action) async {
+    try {
+      return await action(ref.read(platformServicesProvider).locations);
+    } on PlatformFailure catch (e) {
+      throw PlatformException(
+        code: e.code,
+        message: e.message,
+        details: e.details,
+      );
+    }
+  }
+
   Future<void> loadRecentVaults() async {
     final request = ++recentRequest;
     try {
-      final values = await coreChannel.invokeListMethod<dynamic>(
-        'recentVaults',
-      );
+      final values = await platformCall((locations) => locations.recent());
       if (!mounted || request != recentRequest) return;
       setState(() {
-        recentVaults = (values ?? [])
-            .take(10)
-            .map((value) => Map<String, dynamic>.from(value as Map))
-            .toList();
+        recentVaults = [
+          for (final value in values) {'id': value.id, 'name': value.name},
+        ];
         recentError = null;
       });
     } catch (_) {
@@ -2616,7 +2620,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
 
   Future<void> clearRecentVaults() async {
     try {
-      await coreChannel.invokeMethod<void>('clearRecentVaults');
+      await platformCall((locations) => locations.clearRecent());
       await loadRecentVaults();
     } on PlatformException catch (e) {
       if (mounted) setState(() => failure(e));
@@ -2725,11 +2729,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       vaultReselectionAvailable = false;
     });
     try {
-      final result = await coreChannel.invokeMapMethod<String, dynamic>(
-        recentID == null ? 'open' : 'openRecent',
-        {'selection': sourceSelection, if (recentID != null) 'id': recentID},
+      final opened = await platformCall(
+        (locations) => recentID == null
+            ? locations.choose(currentSelection: sourceSelection)
+            : locations.reopen(recentID, currentSelection: sourceSelection),
       );
-      final opened = BridgeOpenResult.parse(result);
       if (mounted && started == operation)
         setState(() {
           if (opened != null) {
@@ -2738,8 +2742,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             sourceSelection = opened.selection;
             recovery = opened.recovery;
             sourceNotice = opened.readOnlyNotice;
-          } else if (result != null) {
-            failure(PlatformException(code: 'invalid', message: '打开结果无效，请重试'));
           }
         });
     } on PlatformException catch (e) {
@@ -6236,9 +6238,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       error = null;
     });
     try {
-      final closed = await coreChannel.invokeMethod<bool>('closeSelection', {
-        'selection': selection,
-      });
+      final closed = await platformCall(
+        (locations) => locations.close(selection),
+      );
       if (!mounted || started != operation) return;
       if (closed != true) {
         throw PlatformException(code: 'stale', message: '密码库已改变，请重试');

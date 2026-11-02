@@ -1,3 +1,11 @@
+## 2026-11-02：统一平台接口与注入最小接线
+
+建立纯Dart PlatformServices/CoreRuntime/VaultLocations及类型化DTO/失败；composition集中选择实现，主入口ProviderScope显式注入。macOS适配器封装打开/重开/关闭/最近读取与清空以及Rust加载，原异步撤销和离开保存保护保留；Android独立业务入口撤回，缺失实现明确unsupported。剩余平台能力与Flutter应用用例接口列为固定P01–P10 TODO，不通过泛型invoke接口假装已迁移。见platform-interface-migration.md。
+
+6项定向测试通过（取消/坏回执/错误细节/关闭失效/重复记录/注入与缺失能力）；定向分析仅发现一处多余import并移除。未运行完整回归、未热重启用户会话。本轮基础接线完成，10组页面能力均未整体验收；V1仍30/37、7未验收。
+
+Android宿主骨架保留，minSdk26、compileSdk/targetSdk37按2026年10月正式Android17基线固定，未做APK构建验收。现有API23模拟器不适用；平台实现和API26+运行环境后续接入。
+
 ## 2026-11-02：正式解锁页菜单Token接入
 
 修复库切换菜单仍继承旧粗重Material样式的问题：拆出VaultSwitchMenu，使用共享KDesign/control排版、KMenuMetrics桌面34行高/208宽度/16图标（触摸单独密度），中性背景与轻边框、12连续圆角、低阴影4。库名和箭头组成统一入口，菜单在入口下方展开；文件夹/关闭图标辅助识别，关闭非破坏性不染红。命令与保存保护不变。指南补充具体菜单规则。
