@@ -382,7 +382,7 @@ class _SecureInputState extends State<_SecureInput> {
     final decoration = (widget.field.decoration ?? const InputDecoration())
         .copyWith(
           enabled: (widget.field.enabled ?? true) && !_revoked,
-          errorText: _problem,
+          errorText: _problem ?? widget.field.decoration?.errorText,
         );
     if (widget.searching) {
       return Focus(
@@ -408,10 +408,20 @@ class _SecureInputState extends State<_SecureInput> {
           (widget.field.enabled ?? true) && !_revoked && _problem == null,
       child: InputDecorator(
         decoration: decoration,
+        baseStyle: widget.field.style ?? Theme.of(context).textTheme.bodyLarge,
+        textAlignVertical: TextAlignVertical.center,
         isFocused: _focus.hasFocus,
         isEmpty: _controller.text.isEmpty,
         child: SizedBox(
-          height: 24,
+          height:
+              MediaQuery.textScalerOf(context).scale(
+                (widget.field.style ?? Theme.of(context).textTheme.bodyLarge)
+                        ?.fontSize ??
+                    14,
+              ) *
+              ((widget.field.style ?? Theme.of(context).textTheme.bodyLarge)
+                      ?.height ??
+                  1.4),
           child: _view == null
               ? const SizedBox.expand()
               : _SecureSurface(controller: _view!),

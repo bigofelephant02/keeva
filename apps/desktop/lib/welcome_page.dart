@@ -9,6 +9,7 @@ class WelcomePage extends StatelessWidget {
   const WelcomePage({
     super.key,
     this.onOpen,
+    this.feedback,
     this.onCreate,
     this.recent = const [],
     this.recentError,
@@ -16,6 +17,7 @@ class WelcomePage extends StatelessWidget {
     this.onOpenRecent,
     this.onForgetRecent,
   });
+  final Widget? feedback;
   final List<RecentLocation> recent;
   final String? recentError;
   final VoidCallback? onRetryRecent;
@@ -79,6 +81,10 @@ class WelcomePage extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 32),
+                      if (feedback != null) ...[
+                        feedback!,
+                        const SizedBox(height: 16),
+                      ],
                       KButton(
                         '打开密码库',
                         key: const Key('open'),

@@ -1,3 +1,5 @@
+import '../entry_theme.dart';
+
 import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
@@ -257,15 +259,17 @@ class _VaultEntryPageState extends State<VaultEntryPage>
                                       ),
                                     const SizedBox(height: 24),
                                     if (creating) ...[
+                                      const EntryFieldLabel('密码库名称'),
                                       TextField(
                                         controller: title,
                                         enabled: !model.busy,
                                         decoration: const InputDecoration(
-                                          labelText: '名称',
+                                          hintText: '名称',
                                         ),
                                       ),
                                       const SizedBox(height: 16),
                                     ],
+                                    const EntryFieldLabel('主密码'),
                                     TextField(
                                       controller: password,
                                       enabled: !model.busy,
@@ -277,7 +281,7 @@ class _VaultEntryPageState extends State<VaultEntryPage>
                                         if (!creating && !model.busy) submit();
                                       },
                                       decoration: InputDecoration(
-                                        labelText: '主密码',
+                                        hintText: '主密码',
                                         suffixIcon: IconButton(
                                           tooltip: obscure ? '显示主密码' : '隐藏主密码',
                                           onPressed: () => setState(
@@ -293,6 +297,7 @@ class _VaultEntryPageState extends State<VaultEntryPage>
                                     ),
                                     if (creating) ...[
                                       const SizedBox(height: 16),
+                                      const EntryFieldLabel('确认主密码'),
                                       TextField(
                                         controller: confirmation,
                                         enabled: !model.busy,
@@ -301,7 +306,7 @@ class _VaultEntryPageState extends State<VaultEntryPage>
                                         enableSuggestions: false,
                                         enableIMEPersonalizedLearning: false,
                                         decoration: const InputDecoration(
-                                          labelText: '确认主密码',
+                                          hintText: '确认主密码',
                                         ),
                                       ),
                                     ],
@@ -316,13 +321,19 @@ class _VaultEntryPageState extends State<VaultEntryPage>
                                           ),
                                         ),
                                       ),
+                                    if (creating) ...[
+                                      const SizedBox(height: 12),
+                                      Text(
+                                        '主密码无法找回，请妥善保管。',
+                                        style: d.typography.caption.copyWith(
+                                          color: d.secondary,
+                                        ),
+                                      ),
+                                    ],
                                     const SizedBox(height: 24),
                                     KButton(
-                                      model.busy
-                                          ? '请稍候…'
-                                          : creating
-                                          ? '选择位置并创建'
-                                          : '解锁',
+                                      creating ? '创建' : '解锁',
+                                      busy: model.busy,
                                       kind: KButtonKind.primary,
                                       onPressed: model.busy ? null : submit,
                                     ),
