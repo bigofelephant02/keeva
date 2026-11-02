@@ -1,0 +1,9 @@
+name: keeplune_ui
+description: Keeplune shared macOS-style design tokens and adaptive Flutter components.
+version: 0.1.0
+publish_to: none
+environment:
+  sdk: '>=3.13.5 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
