@@ -329,21 +329,21 @@ class _HistoryDialogState extends State<HistoryDialog> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('历史记录'),
-    content: SizedBox(
-      width: 760,
-      height: 400,
-      child: Column(
-        children: [
-          Expanded(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(
-                  width: 220,
-                  child: loading && history.isEmpty
+  void showVersions() {
+    if (restoring || staged || retryBlocked) return;
+    ++view;
+    wipe();
+    setState(() {
+      selected = null;
+      fields = [];
+      confirm = false;
+      loading = false;
+      readFailed = false;
+      error = null;
+    });
+  }
+
+  Widget versionList() => loading && history.isEmpty
                       ? const Center(child: CircularProgressIndicator())
                       : readFailed && history.isEmpty
                       ? const Center(child: Icon(Icons.error_outline))
@@ -364,11 +364,9 @@ class _HistoryDialogState extends State<HistoryDialog> {
                                     : () => choose(item.index.toInt()),
                               ),
                           ],
-                        ),
-                ),
-                const VerticalDivider(),
-                Expanded(
-                  child: selected == null
+                        );
+
+  Widget versionDetail() => selected == null
                       ? const Center(child: Text('选择版本查看详情'))
                       : loading
                       ? const Center(child: CircularProgressIndicator())
@@ -465,9 +463,46 @@ class _HistoryDialogState extends State<HistoryDialog> {
                                 ),
                               ),
                           ],
+                        );
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('历史记录'),
+    content: SizedBox(
+      width: 760,
+      height: 400,
+      child: Column(
+        children: [
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                if (constraints.maxWidth < 560) {
+                  if (selected == null) return versionList();
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed: restoring || staged || retryBlocked
+                              ? null : showVersions,
+                          icon: const Icon(Icons.arrow_back),
+                          label: const Text('历史版本'),
                         ),
-                ),
-              ],
+                      ),
+                      Expanded(child: versionDetail()),
+                    ],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(width: 220, child: versionList()),
+                    const VerticalDivider(),
+                    Expanded(child: versionDetail()),
+                  ],
+                );
+              },
             ),
           ),
           if (error != null)
