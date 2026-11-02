@@ -77,11 +77,11 @@ HIG列出的默认字号为macOS 13pt、iOS 17pt。我们保留桌面控件13，
 
 macOS/iOS继续使用Apple系统字体及系统中文回退。**所有非Apple宿主（Android、Windows、Linux等）统一使用用户指定的[HarmonyOS Sans SC 3500字版](https://github.com/iamdennisme/harmonyos-sans-collection/tree/main/simplified-chinese/3500-charset)**，不再默认Roboto/Segoe UI。字体随共享包离线提供，未覆盖的生僻字、其他文字及Emoji由系统回退，不能声称3500字库覆盖所有用户内容。
 
-实际引入Regular400与Medium500，约1.71MiB；该目录无独立600字体，因此非Apple的pageTitle改用实际500，利用字号区分层级，不把Medium冒充Semibold、不合成粗体。上述表格中的600仅适用于Apple宿主，输入Profile不会改变实际宿主字体。Apple的code使用Menlo；非Apple的code也使用鸿蒙字体，属于比例字体，不再承诺等宽。
+实际引入Regular400与Medium500，合计约2.04MiB；本地完整源包也没有独立600字体，因此非Apple的pageTitle使用实际500，通过字号区分层级，不合成加粗。表格中的600仅适用于Apple宿主。Apple的code使用Menlo；非Apple的code使用鸿蒙比例字体。
 
-补充来源核对（2026-11-02）：同仓库`traditional-chinese/original/HarmonyOS_SansTC_Semibold.ttf`的OS/2字重确为600，但其cmap覆盖14593个字符，相比当前SC Regular子集3621个字符缺少1112个，包含“专、业、东、个、为、书”等常用简体字。因此TC600不能作为SC600的直接补位，裁剪也不能增加缺失字形。尚未取得完整覆盖当前简体子集的原生600字体前，继续使用SC400/500，不引入混合字重或合成加粗。此次只核对字体元数据，未修改字体二进制。
+字体仓库已经基于用户本地源包重新整理。当前引用固定于`4c9c2ff93e771d0406b23dcead37ddb8e04e4bee`，SC3500各字重包含3500个汉字及1558个非汉字字符，保留hinting和布局特性。工作台字体文件与来源仓库逐字节一致，SHA-256及原许可保存在共享包字体目录。重建说明见[字体仓库修复记录](https://github.com/iamdennisme/harmonyos-sans-collection/blob/4c9c2ff93e771d0406b23dcead37ddb8e04e4bee/reports/REBUILD.md)。旧TC600属于此前混杂版本，已从当前字体仓库退役；不用于补SC字重。
 
-来源固定于`2ec54b3577d420aba8ce9555d9d8bac1b9ed4956`；原始TTF未经修改，原许可与每个文件SHA-256保存在共享包字体目录。应用启动调用`registerKeepluneFontLicenses()`注册许可；工作台提供字体来源说明与许可入口。未来产品迁入时，关于/许可页需保留HarmonyOS Sans Fonts使用声明及许可。
+应用启动调用`registerKeepluneFontLicenses()`注册许可；工作台提供来源和许可入口。未来正式产品迁入时，关于/许可页需保留HarmonyOS Sans Fonts使用声明。
 
 行距上下均分，按钮使用control行盒。正文不使用负字间距；不逐按钮添加文字偏移；不裁切放大文本。`TextScaler`由宿主传入。code角色仅用于需要逐字符辨认的密码/验证码，不用于网址、标题或普通说明。
 
