@@ -495,21 +495,16 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
               DropdownMenuItem(value: choice, child: Text(choice.label)),
           ],
         );
-        return Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          widget.creating ? '新建条目' : '编辑条目',
-                          style: Theme.of(context).textTheme.headlineSmall,
-                        ),
-                      ),
+        final workspaceTitle = Text(
+          widget.creating ? '新建条目' : '编辑条目',
+          style: Theme.of(context).textTheme.headlineSmall,
+        );
+        final workspaceActions = Wrap(
+          alignment: WrapAlignment.end,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 4,
+          runSpacing: 4,
+          children: [
                       IconButton(
                         key: const Key('workspace-undo'),
                         tooltip: '撤销草稿修改',
@@ -555,8 +550,30 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                               : '保存',
                         ),
                       ),
-                    ],
-                  ),
+          ],
+        );
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
+                  child: wide
+                      ? Row(
+                          children: [
+                            Expanded(child: workspaceTitle),
+                            workspaceActions,
+                          ],
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            workspaceTitle,
+                            const SizedBox(height: 8),
+                            workspaceActions,
+                          ],
+                        ),
                 ),
                 if (widget.error != null)
                   Padding(
