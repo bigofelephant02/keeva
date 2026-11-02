@@ -199,3 +199,7 @@ A-05bm普通writer已统一typed授权/确认/claim，旧Swift bind/state仅内�
 ## 2026-11-02 最新补充：主密码入口的已提交保存接续
 
 主密码入口复用既有前置safe-save门禁，确定Dirty才按exactrevision保存一次，随后typed同session/revision Clean核对才开空表单；未提交草稿/不确定态不提交，保存失败或外改保留内容，锁定后不续开。新增Widget7项，相关42/全量Flutter1316/analyze通过；误列不存在测试路径的初次命令及修正证据如实保留，见[交互简化记录](interaction-simplification.md)。未构建/实机验收或更新正式应用，顶层仍30/37、7未完成；后续统一候选补联合实机验收，不重复本切片单元流程，不声称全产品已复查完成。
+
+## 2026-11-02 用户优先级：暂停旁白专项验收
+
+用户明确认为暂时不需要旁白。停止重复VoiceOver/字幕探测，不为本轮快速解锁接入启动旁白；保留既有语义与人工外观菜单朗读证据。原PRD完整辅助功能验收记为暂缓而非完成，优先核心流程、视觉与保存。详见settings-keyboard-focus.md。
