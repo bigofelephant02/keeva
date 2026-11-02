@@ -103,7 +103,8 @@ class _HistoryDialogState extends State<HistoryDialog> {
       confirm = false,
       staged = false,
       deleting = false,
-      retryBlocked = false;
+      retryBlocked = false,
+      readFailed = false;
   String? error;
   final Set<int> shown = {};
   final Map<int, Timer> timers = {};
@@ -148,14 +149,17 @@ class _HistoryDialogState extends State<HistoryDialog> {
       selected = null;
       fields = [];
       history = [];
+      readFailed = false;
       error = null;
       confirm = false;
     });
     try {
       final expected = refresh ? await widget.refreshRevision() : revision;
-      if (!mounted || request != view || expected == null) return;
+      if (!mounted || request != view) return;
+      if (expected == null) throw PlatformException(code: 'history_read');
       final data = await widget.page(next, expected);
-      if (!current(request) || data == null) return;
+      if (!current(request)) return;
+      if (data == null) throw PlatformException(code: 'history_read');
       if (!refresh && next > 0 && data.total.toInt() != total)
         throw PlatformException(code: 'core_10');
       setState(() {
@@ -165,7 +169,10 @@ class _HistoryDialogState extends State<HistoryDialog> {
         offset = next;
       });
     } catch (e) {
-      if (current(request)) setState(() => error = message(e));
+      if (current(request)) setState(() {
+        readFailed = true;
+        error = message(e);
+      });
     } finally {
       if (current(request)) setState(() => loading = false);
     }
@@ -184,6 +191,7 @@ class _HistoryDialogState extends State<HistoryDialog> {
     wipe();
     setState(() {
       selected = index;
+      readFailed = false;
       fields = [];
       error = null;
       confirm = false;
@@ -214,7 +222,10 @@ class _HistoryDialogState extends State<HistoryDialog> {
         }
       }
     } catch (e) {
-      if (current(request)) setState(() => error = message(e));
+      if (current(request)) setState(() {
+        readFailed = true;
+        error = message(e);
+      });
     } finally {
       if (current(request)) setState(() => loading = false);
     }
@@ -268,6 +279,13 @@ class _HistoryDialogState extends State<HistoryDialog> {
     if (value == null) return '日期未记录';
     String two(int n) => n.toString().padLeft(2, '0');
     return '${value.year}-${two(value.month)}-${two(value.day)} ${two(value.hour)}:${two(value.minute)}';
+  }
+
+  String selectedVersionLabel() {
+    for (final item in history) {
+      if (item.index.toInt() == selected) return stamp(item.modified);
+    }
+    return '所选时间';
   }
 
   Future<void> apply(bool remove) async {
@@ -327,6 +345,8 @@ class _HistoryDialogState extends State<HistoryDialog> {
                   width: 220,
                   child: loading && history.isEmpty
                       ? const Center(child: CircularProgressIndicator())
+                      : readFailed && history.isEmpty
+                      ? const Center(child: Icon(Icons.error_outline))
                       : history.isEmpty
                       ? const Center(child: Text('此条目还没有历史记录'))
                       : ListView(
@@ -467,11 +487,12 @@ class _HistoryDialogState extends State<HistoryDialog> {
                           ? '删除修改已保留。重试保存不会再次删除历史。'
                           : '恢复修改已保留。重试保存不会再次恢复或增加历史。'
                     : deleting
-                    ? '永久删除选中的历史版本，不影响当前条目或其他历史版本。确认后将安全保存到密码库。'
-                    : '将此版本恢复为当前内容，恢复前的内容会另存为一份历史。确认后将安全保存到密码库。',
+                    ? '永久删除${selectedVersionLabel()}的历史版本？不影响当前条目或其他版本。'
+                    : '恢复${selectedVersionLabel()}的版本？当前内容会先保留为历史。',
               ),
             ),
-          Row(
+          if (!loading && !readFailed && total > 100)
+            Row(
             children: [
               IconButton(
                 tooltip: '上一页历史',
@@ -506,12 +527,20 @@ class _HistoryDialogState extends State<HistoryDialog> {
       ),
     ),
     actions: [
-      TextButton(
-        onPressed: restoring || staged || retryBlocked
-            ? null
-            : () => load(0, refresh: true),
-        child: const Text('刷新历史记录'),
-      ),
+      if (readFailed || (error != null && !staged && !retryBlocked))
+        TextButton(
+          onPressed: loading || restoring || staged || retryBlocked
+              ? null
+              : () => selected == null
+                  ? load(0, refresh: true)
+                  : choose(selected!),
+          child: const Text('重试加载'),
+        ),
+      if (confirm && !staged)
+        TextButton(
+          onPressed: restoring ? null : () => setState(() => confirm = false),
+          child: const Text('取消操作'),
+        ),
       TextButton(
         onPressed: restoring ? null : () => Navigator.pop(context, false),
         child: const Text('关闭'),
