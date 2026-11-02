@@ -19,6 +19,7 @@ class KButton extends StatelessWidget {
     return TextButton(
       onPressed: busy ? null : onPressed, autofocus: autofocus,
       style: ButtonStyle(
+        animationDuration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : KMotion.feedback,
         minimumSize: WidgetStatePropertyAll(Size(d.profile.target, d.profile.target)),
         padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 14, vertical: 7)),
         foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.disabled) ? d.secondary.withValues(alpha: .55) : foreground),
@@ -69,8 +70,10 @@ class KField extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = KDesign.of(context);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(label, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500)),
-      const SizedBox(height: 6),
+      if (label.isNotEmpty) ...[
+        Text(label, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500)),
+        const SizedBox(height: 6),
+      ],
       ConstrainedBox(constraints: BoxConstraints(minHeight: d.profile.fieldHeight), child: TextField(
         controller: controller, obscureText: obscure, enabled: enabled, readOnly: readOnly,
         maxLines: obscure ? 1 : lines, keyboardType: keyboardType, textInputAction: inputAction,

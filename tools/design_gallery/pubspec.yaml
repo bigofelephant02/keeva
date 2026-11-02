@@ -1,0 +1,17 @@
+name: keeplune_design_gallery
+description: Internal design workbench. Never a production application entrypoint.
+publish_to: none
+version: 0.1.0
+environment:
+  sdk: '>=3.13.5 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  keeplune_ui:
+    path: ../../packages/keeplune_ui
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/keeplune-mark.png
