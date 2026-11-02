@@ -203,3 +203,54 @@ final class NativeBiometricKeyStore {
     }
 
 }
+
+// Necessary platform prerequisites only, never a successful Keychain receipt.
+// Security's real item operation remains authoritative for provisioning/access
+// group authorization and biometry-protected storage. No profile-path heuristic.
+protocol NativeBiometricCapabilityCalls {
+    func hasSignedDataProtectionIdentity() -> Bool
+    func canEvaluateBiometrics() -> Bool
+}
+struct NativeSystemBiometricCapabilityCalls: NativeBiometricCapabilityCalls {
+    func hasSignedDataProtectionIdentity() -> Bool {
+        var code: SecCode?
+        guard SecCodeCopySelf(SecCSFlags(), &code) == errSecSuccess, let code else { return false }
+        var requirement: SecRequirement?
+        guard SecRequirementCreateWithString("anchor apple generic" as CFString, SecCSFlags(), &requirement) == errSecSuccess,
+              let requirement, SecCodeCheckValidity(code, SecCSFlags(), requirement) == errSecSuccess else { return false }
+        var staticCode: SecStaticCode?
+        guard SecCodeCopyStaticCode(code, SecCSFlags(), &staticCode) == errSecSuccess, let staticCode else { return false }
+        var information: CFDictionary?
+        guard SecCodeCopySigningInformation(staticCode, SecCSFlags(rawValue: kSecCSSigningInformation), &information) == errSecSuccess,
+              let values = information as? [String: Any],
+              let flags = values[kSecCodeInfoFlags as String] as? NSNumber,
+              flags.uint32Value & SecCodeSignatureFlags.adhoc.rawValue == 0,
+              let team = values[kSecCodeInfoTeamIdentifier as String] as? String,
+              let identifier = values[kSecCodeInfoIdentifier as String] as? String,
+              let entitlements = values[kSecCodeInfoEntitlementsDict as String] as? [String: Any] else { return false }
+        return NativeBiometricCapability.hasIdentity(team: team, identifier: identifier,
+            applicationIdentifier: entitlements["com.apple.application-identifier"] as? String ?? entitlements["application-identifier"] as? String,
+            accessGroups: entitlements["keychain-access-groups"] as? [String])
+    }
+    func canEvaluateBiometrics() -> Bool {
+        LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+    }
+}
+enum NativeBiometricCapability {
+    static func available(calls: NativeBiometricCapabilityCalls = NativeSystemBiometricCapabilityCalls()) -> Bool {
+        calls.hasSignedDataProtectionIdentity() && calls.canEvaluateBiometrics()
+    }
+    // Pure metadata validation used by the injectable capability harness. None
+    // of these identity strings leave this platform helper or enter UI/logging.
+    static func hasIdentity(team: String, identifier: String, applicationIdentifier: String?, accessGroups: [String]?) -> Bool {
+        func plain(_ value: String) -> Bool {
+            !value.isEmpty && value.utf8.count <= 256 && value.utf8.allSatisfy {
+                (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 45 || $0 == 46
+            }
+        }
+        guard plain(team), plain(identifier) else { return false }
+        let expected = team + "." + identifier
+        if applicationIdentifier == expected { return true }
+        return accessGroups?.contains(where: { plain($0) && $0.hasPrefix(team + ".") && $0.count > team.count + 1 }) == true
+    }
+}

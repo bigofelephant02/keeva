@@ -16,8 +16,9 @@ pub use configuration::{
     EnrollmentConfigurationStore,
 };
 pub use journal::{
-    EnrollmentIntent, EnrollmentJournal, EnrollmentJournalPhase, EnrollmentJournalPublication,
-    EnrollmentJournalRecord, EnrollmentSourceIdentity, JOURNAL_RECORD_BYTES, RecoveredEnrollment,
+    ColdEnrollmentDisposition, EnrollmentIntent, EnrollmentJournal, EnrollmentJournalPhase,
+    EnrollmentJournalPublication, EnrollmentJournalRecord, EnrollmentRetirementPublication,
+    EnrollmentSourceIdentity, JOURNAL_RECORD_BYTES, RecoveredEnrollment,
     recover_enrollment_journal,
 };
 use std::sync::{OnceLock, Weak, atomic::AtomicBool};
@@ -65,6 +66,14 @@ pub enum EnrollmentCleanupOutcome {
 /// Must not retain borrowed material. All operations target exactly `record`.
 /// Existing record: protected readback/constant-time equality, never overwrite.
 pub trait EnrollmentProvider: Send + Sync {
+    /// Called inside Core/config publication locks, for one bounded namespace
+    /// publication only. Cancellation shares this delivery gate; no OS/reentry.
+    fn publish_configuration_if_current(
+        &self,
+        publish: &mut dyn FnMut() -> Result<(), CoreError>,
+    ) -> Result<(), CoreError> {
+        publish()
+    }
     fn store_and_verify(
         &self,
         record: EnrollmentRecord,
@@ -344,50 +353,48 @@ impl CoreHost {
         entropy: &dyn password::PasswordEntropy,
         setup: Option<journal::Setup>,
     ) -> Result<EnrollmentRequest, CoreError> {
-        let (generation, source_epoch, document) = {
-            let state = self.state()?;
-            if let Some(setup) = &setup {
-                configuration::check_prepare(
-                    &state,
-                    binding,
-                    setup.source,
-                    setup.credential_version,
-                )?;
-            }
-            if let Some((&id, existing)) = state
-                .enrollments
-                .0
-                .iter()
-                .find(|(_, e)| e.binding == binding && !e.revoked.load(Ordering::SeqCst))
+        let (generation, source_epoch, document) =
             {
-                let same = match (&setup, &existing.persistent) {
-                    (None, None) => true,
-                    (Some(setup), Some(old)) => {
-                        setup.source == old.intent.source()
-                            && setup.credential_version == old.intent.credential_version()
-                            && Arc::ptr_eq(&setup.journal, &old.journal)
-                    }
-                    _ => false,
-                };
-                return if same {
-                    Ok(EnrollmentRequest(id))
-                } else {
-                    Err(CoreError::Conflict)
-                };
-            }
-            if state.enrollments.0.len() >= MAX_RECORDS {
-                return Err(CoreError::ResourceLimit);
-            }
-            if state
-                .enrollments
-                .0
-                .values()
-                .any(|e| e.binding.source == binding.source)
-            {
-                return Err(CoreError::Conflict);
-            }
-            witness(&state, binding)?
-        };
+                let state = self.state()?;
+                if let Some(setup) = &setup {
+                    configuration::check_prepare(
+                        &state,
+                        binding,
+                        setup.source,
+                        setup.credential_version,
+                    )?;
+                }
+                if let Some((&id, existing)) = state
+                    .enrollments
+                    .0
+                    .iter()
+                    .find(|(_, e)| e.binding == binding && !e.revoked.load(Ordering::SeqCst))
+                {
+                    let same = match (&setup, &existing.persistent) {
+                        (None, None) => true,
+                        (Some(setup), Some(old)) => {
+                            setup.source == old.intent.source()
+                                && setup.credential_version == old.intent.credential_version()
+                                && Arc::ptr_eq(&setup.journal, &old.journal)
+                        }
+                        _ => false,
+                    };
+                    return if same {
+                        Ok(EnrollmentRequest(id))
+                    } else {
+                        Err(CoreError::Conflict)
+                    };
+                }
+                if state.enrollments.0.len() >= MAX_RECORDS {
+                    return Err(CoreError::ResourceLimit);
+                }
+                if state.enrollments.0.values().any(|e| {
+                    e.binding.source == binding.source && !e.revoked.load(Ordering::SeqCst)
+                }) {
+                    return Err(CoreError::Conflict);
+                }
+                witness(&state, binding)?
+            };
         // No host mutex across OS-backed entropy. Reject broken entropy/all-zero
         // IDs and a bounded number of in-process collisions before taking secrets.
         let mut candidate = None;
@@ -463,7 +470,7 @@ impl CoreHost {
             .enrollments
             .0
             .values()
-            .any(|e| e.binding.source == binding.source)
+            .any(|e| e.binding.source == binding.source && !e.revoked.load(Ordering::SeqCst))
         {
             return Err(CoreError::Conflict);
         }
@@ -764,6 +771,9 @@ mod tests {
         material: Option<Box<dyn QuickUnlockMaterial>>,
     }
     impl VaultDocument for Document {
+        fn has_quick_unlock_material(&self) -> bool {
+            self.material.is_some()
+        }
         fn authentication_origin(&self) -> AuthenticationOrigin {
             self.origin
         }
@@ -2501,5 +2511,163 @@ mod tests {
             )
             .unwrap();
         host.configuration_disable(source, token).unwrap();
+    }
+    #[test]
+    fn enrollment_eligibility_is_primary_current_and_one_shot_not_a_ui_boolean() {
+        let f = config_fixture();
+        let bound = f.binding;
+        assert!(!f.host.enrollment_eligible(bound).unwrap());
+        // This fixture has consumed its material preparing the request; fresh
+        // primary auth is independently eligible while a quick document is not.
+        let (host, binding, _) = journal_setup();
+        assert!(host.enrollment_eligible(binding).unwrap());
+        let request = persistent(&host, binding, Arc::new(Journal::default()));
+        assert!(!host.enrollment_eligible(binding).unwrap());
+        host.enrollment_cancel(request).unwrap();
+        f.host
+            .enrollment_abort_owned(f.request, f.owner.clone())
+            .unwrap();
+    }
+    struct CancellableConfiguration {
+        inner: Provider,
+        canceled: AtomicBool,
+    }
+    impl EnrollmentProvider for CancellableConfiguration {
+        fn store_and_verify(
+            &self,
+            r: EnrollmentRecord,
+            m: &dyn QuickUnlockMaterial,
+        ) -> EnrollmentStoreOutcome {
+            self.inner.store_and_verify(r, m)
+        }
+        fn remove(&self, r: EnrollmentRecord) -> EnrollmentCleanupOutcome {
+            self.inner.remove(r)
+        }
+        fn store_and_verify_persistent(
+            &self,
+            i: EnrollmentIntent,
+            m: &dyn QuickUnlockMaterial,
+        ) -> EnrollmentStoreOutcome {
+            self.inner.store_and_verify_persistent(i, m)
+        }
+        fn remove_persistent(&self, i: EnrollmentIntent) -> EnrollmentCleanupOutcome {
+            self.inner.remove_persistent(i)
+        }
+        fn publish_configuration_if_current(
+            &self,
+            publish: &mut dyn FnMut() -> Result<(), CoreError>,
+        ) -> Result<(), CoreError> {
+            if self.canceled.load(Ordering::SeqCst) {
+                Err(CoreError::StaleEpoch)
+            } else {
+                publish()
+            }
+        }
+    }
+    #[test]
+    fn canceled_delivery_after_finish_never_enables_and_exact_abort_compensates_enabled_tail() {
+        for after_enable in [false, true] {
+            let (host, binding, _) = journal_setup();
+            let stable = configuration::stable_for_test(&host, binding.source);
+            let owner = configuration::owner_for_test(&host, binding.source);
+            let provider = Arc::new(CancellableConfiguration {
+                inner: Provider::default(),
+                canceled: AtomicBool::new(false),
+            });
+            let request = persistent(&host, binding, Arc::new(Journal::default()));
+            host.enrollment_dispatch(request, provider.clone()).unwrap();
+            host.enrollment_finish(request).unwrap();
+            if after_enable {
+                host.configuration_enable(request).unwrap();
+                assert!(owner.is_enabled(stable).unwrap());
+            }
+            provider.canceled.store(true, Ordering::SeqCst);
+            if !after_enable {
+                assert!(host.configuration_enable(request).is_err());
+                assert!(!owner.is_enabled(stable).unwrap());
+            }
+            host.enrollment_abort_owned(request, owner.clone()).unwrap();
+            assert!(!owner.is_enabled(stable).unwrap());
+            assert!(settle(&host, request) == EnrollmentProgress::Removed);
+            assert!(provider.inner.records.lock().unwrap().is_empty());
+        }
+    }
+    struct DelayedCleanup {
+        inner: Provider,
+        started: mpsc::Sender<()>,
+        release: Mutex<mpsc::Receiver<()>>,
+    }
+    impl EnrollmentProvider for DelayedCleanup {
+        fn store_and_verify(
+            &self,
+            r: EnrollmentRecord,
+            m: &dyn QuickUnlockMaterial,
+        ) -> EnrollmentStoreOutcome {
+            self.inner.store_and_verify(r, m)
+        }
+        fn remove(&self, r: EnrollmentRecord) -> EnrollmentCleanupOutcome {
+            self.started.send(()).unwrap();
+            self.release.lock().unwrap().recv().unwrap();
+            self.inner.remove(r)
+        }
+        fn store_and_verify_persistent(
+            &self,
+            i: EnrollmentIntent,
+            m: &dyn QuickUnlockMaterial,
+        ) -> EnrollmentStoreOutcome {
+            self.inner.store_and_verify_persistent(i, m)
+        }
+        fn remove_persistent(&self, i: EnrollmentIntent) -> EnrollmentCleanupOutcome {
+            self.remove(i.record())
+        }
+    }
+    #[test]
+    fn revoked_old_cleanup_debt_does_not_occupy_new_authenticated_generation() {
+        let (host, binding, _) = journal_setup();
+        let stable = configuration::stable_for_test(&host, binding.source);
+        let journal = Arc::new(Journal::default());
+        let (started, wait) = mpsc::channel();
+        let (release, gate) = mpsc::channel();
+        let provider = Arc::new(DelayedCleanup {
+            inner: Provider::default(),
+            started,
+            release: Mutex::new(gate),
+        });
+        let old = persistent(&host, binding, journal.clone());
+        host.enrollment_dispatch(old, provider).unwrap();
+        host.enrollment_finish(old).unwrap();
+        host.configuration_enable(old).unwrap();
+        host.configuration_disable(binding.source, binding.token)
+            .unwrap();
+        wait.recv_timeout(std::time::Duration::from_secs(3))
+            .unwrap();
+        assert!(host.enrollment_progress(old).unwrap() == EnrollmentProgress::CleanupRunning);
+        let token = host
+            .unlock_source(
+                &Codec {
+                    drops: Arc::new(AtomicUsize::new(0)),
+                    origin: AuthenticationOrigin::MasterPassword,
+                },
+                binding.source,
+                UnlockCredentials {
+                    password: Some("synthetic-only"),
+                    keyfile: None,
+                },
+            )
+            .unwrap();
+        let new = host
+            .enrollment_prepare_persistent(
+                EnrollmentBinding { token, ..binding },
+                stable,
+                2,
+                &Entropy,
+                journal,
+            )
+            .expect("fresh generation is not blocked by revoked cleanup");
+        assert!(new != old);
+        assert!(host.enrollment_progress(old).unwrap() == EnrollmentProgress::CleanupRunning);
+        release.send(()).unwrap();
+        assert!(settle(&host, old) == EnrollmentProgress::Removed);
+        host.enrollment_cancel(new).unwrap();
     }
 }

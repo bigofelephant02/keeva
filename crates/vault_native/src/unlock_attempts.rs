@@ -12,6 +12,7 @@ enum State {
 struct Attempt {
     fence: SourceFence,
     state: Mutex<State>,
+    cancel: Mutex<Option<Box<dyn FnOnce() + Send>>>,
 }
 static ATTEMPTS: Mutex<BTreeMap<u64, Arc<Attempt>>> = Mutex::new(BTreeMap::new());
 fn get(owner: u64, source: u64, attempt: u64) -> Result<Arc<Attempt>, CoreError> {
@@ -34,6 +35,10 @@ fn retire(a: &Attempt) {
             _ => None,
         }
     };
+    let cancel = a.cancel.lock().unwrap_or_else(|p| p.into_inner()).take();
+    if let Some(cancel) = cancel {
+        cancel();
+    }
     if let Some(token) = token {
         let _ = a.fence.host.close_token(token);
     }
@@ -77,6 +82,7 @@ pub unsafe extern "C" fn kl_unlock_attempt_register(owner: u64, source: u64, out
         let a = Arc::new(Attempt {
             fence,
             state: Mutex::new(State::Ready),
+            cancel: Mutex::new(None),
         });
         let id = vault_application::allocate_handle().map_err(crate::Status::from)?;
         let old = {
@@ -217,6 +223,27 @@ pub(crate) fn unlock(
     execute_attempt(a, |fence, current| {
         unlock_codecs(fence, current, password, request_editable)
     })
+}
+
+pub(crate) fn execute_cancellable(
+    owner: u64,
+    source: u64,
+    attempt: u64,
+    cancel: Box<dyn FnOnce() + Send>,
+    run: impl FnOnce(
+        &SourceFence,
+        &dyn Fn() -> Result<(), CoreError>,
+    ) -> Result<BridgeVaultUnlock, BridgeUnlockError>,
+) -> Result<BridgeVaultUnlock, BridgeUnlockError> {
+    let a = get(owner, source, attempt).map_err(error)?;
+    {
+        let state = a.state.lock().map_err(|_| BridgeUnlockError::Internal)?;
+        if !matches!(*state, State::Ready) {
+            return Err(BridgeUnlockError::StaleEpoch);
+        }
+        *a.cancel.lock().map_err(|_| BridgeUnlockError::Internal)? = Some(cancel);
+    }
+    execute_attempt(a, run)
 }
 
 #[cfg(test)]

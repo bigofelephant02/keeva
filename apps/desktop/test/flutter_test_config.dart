@@ -8,6 +8,123 @@ import 'package:keeplune/src/rust/frb_generated.dart';
 
 /// Synthetic typed transport for Widget tests only; never bundled with the app.
 class SyntheticRustApi implements RustLibApi {
+  frb.BridgeQuickUnlockState quickState(
+    Map<String, dynamic> raw,
+    BigInt host,
+    BigInt source,
+  ) => frb.BridgeQuickUnlockState(
+    host: BigInt.from(raw['host'] as int? ?? host.toInt()),
+    source: BigInt.from(raw['source'] as int? ?? source.toInt()),
+    enabled: raw['enabled'] == true,
+    canEnable: raw['canEnable'] == true,
+    canDisable: raw['canDisable'] == true,
+    canAuthenticate: raw['canAuthenticate'] == true,
+  );
+  Future<Map<String, dynamic>> quickCall(
+    String method,
+    Map<String, dynamic> args,
+  ) async {
+    try {
+      return (await coreChannel.invokeMapMethod<String, dynamic>(
+        method,
+        args,
+      ))!;
+    } on PlatformException catch (error) {
+      throw frb.BridgeQuickUnlockError.values.firstWhere(
+        (value) => value.name == error.code,
+        orElse: () => frb.BridgeQuickUnlockError.internal,
+      );
+    }
+  }
+
+  @override
+  Future<frb.BridgeQuickUnlockState> crateApiQueryVaultQuickUnlock({
+    required BigInt hostHandle,
+    required BigInt sourceHandle,
+    BigInt? sessionHandle,
+    BigInt? epoch,
+  }) async {
+    final raw = await quickCall('syntheticQueryQuickUnlock', {
+      'host': hostHandle.toInt(),
+      'source': sourceHandle.toInt(),
+      'handle': sessionHandle?.toInt(),
+      'epoch': epoch?.toInt(),
+    });
+    return quickState(raw, hostHandle, sourceHandle);
+  }
+
+  @override
+  Future<frb.BridgeQuickUnlockState> crateApiEnableVaultQuickUnlock({
+    required BigInt hostHandle,
+    required BigInt sourceHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt operation,
+  }) async {
+    final raw = await quickCall('syntheticEnableQuickUnlock', {
+      'host': hostHandle.toInt(),
+      'source': sourceHandle.toInt(),
+      'handle': sessionHandle.toInt(),
+      'epoch': epoch.toInt(),
+      'operation': operation.toInt(),
+    });
+    return quickState(raw, hostHandle, sourceHandle);
+  }
+
+  @override
+  Future<frb.BridgeQuickUnlockState> crateApiDisableVaultQuickUnlock({
+    required BigInt hostHandle,
+    required BigInt sourceHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt operation,
+  }) async {
+    final raw = await quickCall('syntheticDisableQuickUnlock', {
+      'host': hostHandle.toInt(),
+      'source': sourceHandle.toInt(),
+      'handle': sessionHandle.toInt(),
+      'epoch': epoch.toInt(),
+      'operation': operation.toInt(),
+    });
+    return quickState(raw, hostHandle, sourceHandle);
+  }
+
+  @override
+  Future<void> crateApiCancelVaultQuickUnlock({
+    required BigInt hostHandle,
+    required BigInt sourceHandle,
+    required BigInt operation,
+  }) async {
+    await quickCall('syntheticCancelQuickUnlock', {
+      'host': hostHandle.toInt(),
+      'source': sourceHandle.toInt(),
+      'operation': operation.toInt(),
+    });
+  }
+
+  @override
+  Future<frb.BridgeVaultUnlock> crateApiQuickUnlockVault({
+    required BigInt hostHandle,
+    required BigInt sourceHandle,
+    required bool requestEditable,
+    required BigInt unlockAttempt,
+  }) async {
+    final raw = await quickCall('syntheticQuickUnlock', {
+      'host': hostHandle.toInt(),
+      'source': sourceHandle.toInt(),
+      'requestEditable': requestEditable,
+      'unlockAttempt': unlockAttempt.toInt(),
+    });
+    return frb.BridgeVaultUnlock(
+      host: BigInt.from(raw['host'] as int),
+      source: sourceHandle,
+      sessionHandle: BigInt.from(raw['handle'] as int),
+      epoch: BigInt.from(raw['epoch'] as int),
+      editable: raw['editable'] as bool,
+      vaultName: raw['vaultName'] as String?,
+    );
+  }
+
   @override
   Future<frb.BridgeVaultCreationReceipt> crateApiPrepareVaultCreation({
     required BigInt hostHandle,

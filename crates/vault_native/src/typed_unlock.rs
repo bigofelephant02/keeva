@@ -7,7 +7,7 @@ use vault_domain::CoreError;
 type Hook = Box<dyn FnOnce(&Arc<CoreHost>, SessionToken)>;
 #[cfg(test)]
 thread_local! {static AFTER_UNLOCK:std::cell::RefCell<Option<Hook>>=const{std::cell::RefCell::new(None)};static AFTER_NAME:std::cell::RefCell<Option<Hook>>=const{std::cell::RefCell::new(None)};}
-fn error(error: CoreError) -> BridgeUnlockError {
+pub(crate) fn error(error: CoreError) -> BridgeUnlockError {
     match error {
         CoreError::InvalidArgument => BridgeUnlockError::InvalidArgument,
         CoreError::InvalidHandle => BridgeUnlockError::InvalidHandle,
@@ -24,15 +24,15 @@ fn error(error: CoreError) -> BridgeUnlockError {
     }
 }
 #[derive(Clone)]
-struct SourceFence {
-    owner: u64,
-    host: Arc<CoreHost>,
-    source: u64,
-    epoch: u64,
-    generation: u64,
+pub(crate) struct SourceFence {
+    pub(crate) owner: u64,
+    pub(crate) host: Arc<CoreHost>,
+    pub(crate) source: u64,
+    pub(crate) epoch: u64,
+    pub(crate) generation: u64,
 }
 impl SourceFence {
-    fn capture(owner: u64, source: u64) -> Result<Self, CoreError> {
+    pub(crate) fn capture(owner: u64, source: u64) -> Result<Self, CoreError> {
         let host = crate::hosts().get(owner)?;
         let state = host.host_snapshot()?;
         let selected = state
@@ -54,7 +54,7 @@ impl SourceFence {
             generation: state.generation,
         })
     }
-    fn check(&self, token: Option<SessionToken>) -> Result<(), CoreError> {
+    pub(crate) fn check(&self, token: Option<SessionToken>) -> Result<(), CoreError> {
         let state = self.host.host_snapshot()?;
         let source = state
             .sources
@@ -107,6 +107,13 @@ fn unlock_codecs(
     password: &str,
     request_editable: bool,
 ) -> Result<BridgeVaultUnlock, BridgeUnlockError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    if crate::protected_keychain::workspace::get(fence.owner, fence.source).is_ok() {
+        // Optional quick capability admission precedes password authentication,
+        // so its own cold generation fence cannot stale this primary attempt.
+        // Failure of optional platform metadata must not block primary fallback.
+        let _ = crate::protected_keychain::workspace::ensure_cold_ready(fence.owner, fence.source);
+    }
     #[cfg(all(unix, feature = "local-product"))]
     let editable: Option<&dyn VaultCodec> = if request_editable {
         Some(&vault_kdbx::EditableKdbxCodec)
@@ -187,6 +194,15 @@ fn execute_fenced(
             return Err(error(failure));
         }
     };
+    finish_token(fence, current, token, editable)
+}
+pub(crate) fn finish_token(
+    fence: &SourceFence,
+    current: &dyn Fn() -> Result<(), CoreError>,
+    token: SessionToken,
+    editable: bool,
+) -> Result<BridgeVaultUnlock, BridgeUnlockError> {
+    let source = fence.source;
     let mut pending = PendingUnlock {
         host: &fence.host,
         token,
@@ -218,6 +234,7 @@ fn execute_fenced(
     pending.accepted = publication.is_ok();
     publication.map_err(error)
 }
+
 pub(crate) fn abandon(owner: u64, session: u64, epoch: u64) -> Result<(), BridgeUnlockError> {
     let host = crate::hosts().get(owner).map_err(error)?;
     host.close_token(SessionToken {

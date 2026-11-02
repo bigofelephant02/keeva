@@ -8,7 +8,7 @@ import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `project_host_state`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
 
 Future<BridgeGeneratedPassword> generatePassword({
   required BigInt hostHandle,
@@ -807,6 +807,68 @@ Future<void> cancelVaultCreation({
 }) => RustLib.instance.api.crateApiCancelVaultCreation(
   hostHandle: hostHandle,
   request: request,
+);
+
+Future<BridgeQuickUnlockState> queryVaultQuickUnlock({
+  required BigInt hostHandle,
+  required BigInt sourceHandle,
+  BigInt? sessionHandle,
+  BigInt? epoch,
+}) => RustLib.instance.api.crateApiQueryVaultQuickUnlock(
+  hostHandle: hostHandle,
+  sourceHandle: sourceHandle,
+  sessionHandle: sessionHandle,
+  epoch: epoch,
+);
+
+Future<BridgeQuickUnlockState> enableVaultQuickUnlock({
+  required BigInt hostHandle,
+  required BigInt sourceHandle,
+  required BigInt sessionHandle,
+  required BigInt epoch,
+  required BigInt operation,
+}) => RustLib.instance.api.crateApiEnableVaultQuickUnlock(
+  hostHandle: hostHandle,
+  sourceHandle: sourceHandle,
+  sessionHandle: sessionHandle,
+  epoch: epoch,
+  operation: operation,
+);
+
+Future<BridgeQuickUnlockState> disableVaultQuickUnlock({
+  required BigInt hostHandle,
+  required BigInt sourceHandle,
+  required BigInt sessionHandle,
+  required BigInt epoch,
+  required BigInt operation,
+}) => RustLib.instance.api.crateApiDisableVaultQuickUnlock(
+  hostHandle: hostHandle,
+  sourceHandle: sourceHandle,
+  sessionHandle: sessionHandle,
+  epoch: epoch,
+  operation: operation,
+);
+
+Future<void> cancelVaultQuickUnlock({
+  required BigInt hostHandle,
+  required BigInt sourceHandle,
+  required BigInt operation,
+}) => RustLib.instance.api.crateApiCancelVaultQuickUnlock(
+  hostHandle: hostHandle,
+  sourceHandle: sourceHandle,
+  operation: operation,
+);
+
+Future<BridgeVaultUnlock> quickUnlockVault({
+  required BigInt hostHandle,
+  required BigInt sourceHandle,
+  required bool requestEditable,
+  required BigInt unlockAttempt,
+}) => RustLib.instance.api.crateApiQuickUnlockVault(
+  hostHandle: hostHandle,
+  sourceHandle: sourceHandle,
+  requestEditable: requestEditable,
+  unlockAttempt: unlockAttempt,
 );
 
 enum BridgeAttachmentExportError {
@@ -2081,6 +2143,63 @@ class BridgePasswordOptions {
           classes == other.classes &&
           excludeSimilar == other.excludeSimilar &&
           excluded == other.excluded;
+}
+
+enum BridgeQuickUnlockError {
+  invalidArgument,
+  invalidHandle,
+  locked,
+  staleEpoch,
+  authenticationFailed,
+  invalidDatabase,
+  invalidKeyFile,
+  unsupportedFormat,
+  conflict,
+  notFound,
+  resourceLimit,
+  internal,
+  cancelled,
+  unavailable,
+  uncertain,
+}
+
+class BridgeQuickUnlockState {
+  final BigInt host;
+  final BigInt source;
+  final bool enabled;
+  final bool canEnable;
+  final bool canDisable;
+  final bool canAuthenticate;
+
+  const BridgeQuickUnlockState({
+    required this.host,
+    required this.source,
+    required this.enabled,
+    required this.canEnable,
+    required this.canDisable,
+    required this.canAuthenticate,
+  });
+
+  @override
+  int get hashCode =>
+      host.hashCode ^
+      source.hashCode ^
+      enabled.hashCode ^
+      canEnable.hashCode ^
+      canDisable.hashCode ^
+      canAuthenticate.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeQuickUnlockState &&
+          runtimeType == other.runtimeType &&
+          host == other.host &&
+          source == other.source &&
+          enabled == other.enabled &&
+          canEnable == other.canEnable &&
+          canDisable == other.canDisable &&
+          canAuthenticate == other.canAuthenticate;
 }
 
 enum BridgeReadError {

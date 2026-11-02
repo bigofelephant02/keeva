@@ -84,6 +84,9 @@ pub trait QuickUnlockMaterial: Send {
 }
 
 pub trait VaultDocument: Send {
+    fn has_quick_unlock_material(&self) -> bool {
+        false
+    }
     fn authentication_origin(&self) -> AuthenticationOrigin {
         AuthenticationOrigin::OtherCredentials
     }
@@ -884,6 +887,12 @@ impl CoreHost {
     }
 
     /// Metadata-only witness for commands dispatched without loading projections.
+    #[cfg(feature = "local-write")]
+    pub fn document_qualified_for_editing(&self, token: SessionToken) -> Result<bool, CoreError> {
+        let document = self.document(token)?;
+        let model = document.lock().map_err(|_| CoreError::Internal)?;
+        Ok(model.supports_recovery_save())
+    }
     pub fn session_revision(&self, token: SessionToken) -> Result<u64, CoreError> {
         let state = self.state()?;
         let session = state

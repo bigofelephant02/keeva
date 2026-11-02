@@ -1,0 +1,10 @@
+{
+  "synthetic_only": true,
+  "build": "91",
+  "main_abi": 27,
+  "frb": 2,
+  "bundle": "dev.keeplune.quick91.acceptance",
+  "separate_container": true,
+  "signature_verified": true,
+  "real_keychain_verified": false
+}

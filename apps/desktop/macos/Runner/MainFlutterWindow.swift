@@ -51,6 +51,8 @@ class MainFlutterWindow: NSWindow, NSToolbarDelegate, NSToolbarItemValidation {
     toolbar?.validateVisibleItems()
     platformPresentationChanged?()
   }
+  var quickUnlockSnapshot: [String: Any] { core?.quickUnlockSnapshot ?? ["configured": false, "canEnable": false, "canDisable": false, "working": false, "error": NSNull()] }
+  @discardableResult func requestQuickUnlockEvent(_ name: String, arguments: Any? = nil) -> Bool { core?.requestQuickUnlockEvent(name, arguments: arguments) ?? false }
   var canUseCommands: Bool { core?.canUseCommands ?? false }
   var canSearch: Bool { core?.canSearch ?? false }
   var canSaveAs: Bool { core?.canSaveAs ?? false }

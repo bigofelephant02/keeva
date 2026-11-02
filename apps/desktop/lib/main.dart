@@ -22,6 +22,7 @@ import 'bridge/recovery_state.dart' as recovery_state;
 import 'bridge/recovery_catalog.dart' as recovery_catalog;
 import 'bridge/manual_backup.dart' as manual_backup;
 import 'bridge/session_copy.dart' as session_copy;
+import 'bridge/quick_unlock.dart' as quick_bridge;
 import 'bridge/reconcile_output.dart';
 import 'backup_browser_dialog.dart';
 import 'application/action_registry.dart';
@@ -345,6 +346,211 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       ref.read(windowNavigationProvider.notifier);
   bool creatingVault = false;
   String? reportedInterfaceState;
+  quick_bridge.QuickVaultStatus? quickStatus, quickActionStatus;
+  Map<String, dynamic>? quickStatusSession;
+  String? quickStatusSelection,
+      quickQueryStamp,
+      quickError,
+      quickActionPresentation;
+  bool quickWorking = false;
+  bool? quickDesiredState;
+  int quickIntent = 0, quickQuery = 0;
+
+  bool get quickStatusCurrent =>
+      quickStatusSelection == sourceSelection &&
+      identical(quickStatusSession, token);
+  QuickUnlockPresentation get quickPresentation => QuickUnlockPresentation(
+    configured: quickStatusCurrent && quickStatus?.state.enabled == true,
+    canEnable:
+        quickStatusCurrent &&
+        quickStatus?.available == true &&
+        quickStatus?.state.canEnable == true &&
+        token != null &&
+        !busy &&
+        !editing &&
+        !leaving &&
+        !quickWorking,
+    canDisable:
+        quickStatusCurrent &&
+        quickStatus?.state.canDisable == true &&
+        token != null &&
+        !busy &&
+        !editing &&
+        !leaving &&
+        !quickWorking,
+    working: quickWorking,
+    error: quickError,
+  );
+
+  Future<void> refreshQuickUnlock() async {
+    if (!mounted || busy || editing || leaving || quickWorking) return;
+    final selection = sourceSelection,
+        current = token,
+        started = operation,
+        query = ++quickQuery;
+    if (selection == null) return;
+    bool valid() =>
+        mounted &&
+        query == quickQuery &&
+        started == operation &&
+        sourceSelection == selection &&
+        identical(current, token) &&
+        !quickWorking;
+    try {
+      final status = await quick_bridge.queryQuickUnlock(
+        channel: coreChannel,
+        selection: selection,
+        session: current,
+        isCurrent: valid,
+      );
+      if (!valid()) return;
+      setState(() {
+        quickStatus = status;
+        quickStatusSelection = selection;
+        quickStatusSession = current;
+        if (quickDesiredState != null) {
+          if (status.state.enabled == quickDesiredState) {
+            quickError = null;
+          } else {
+            quickError ??= '暂时无法更改快速解锁，请稍后重试。';
+          }
+          quickDesiredState = null;
+        }
+      });
+    } catch (_) {
+      if (valid())
+        setState(() {
+          quickStatus = null;
+          quickStatusSelection = selection;
+          quickStatusSession = current;
+        });
+    }
+  }
+
+  Future<void> changeQuickUnlock(bool enabled, {String? presentation}) async {
+    if (!mounted || busy || editing || leaving || quickWorking) return;
+    final selection = sourceSelection,
+        current = token,
+        session = BridgeUnlockState.parse(token),
+        started = operation,
+        intent = ++quickIntent;
+    if (selection == null || session == null) return;
+    bool valid() =>
+        mounted &&
+        intent == quickIntent &&
+        started == operation &&
+        selection == sourceSelection &&
+        identical(current, token);
+    setState(() {
+      quickWorking = true;
+      busy = true;
+      quickError = null;
+      quickDesiredState = enabled;
+      quickActionPresentation = presentation;
+    });
+    try {
+      final status = await quick_bridge.queryQuickUnlock(
+        channel: coreChannel,
+        selection: selection,
+        session: current,
+        isCurrent: valid,
+      );
+      if (!valid()) return;
+      quickActionStatus = status;
+      if (enabled
+          ? !status.available || !status.state.canEnable
+          : !status.state.canDisable)
+        throw PlatformException(
+          code: 'quick_unlock',
+          message: '请先用主密码解锁当前密码库，再更改快速解锁。',
+        );
+      await quick_bridge.configureQuickUnlock(
+        status: status,
+        session: session,
+        enabled: enabled,
+        operation: intent,
+        isCurrent: valid,
+      );
+      if (!valid()) return;
+    } catch (issue) {
+      final failure = quick_bridge.quickUnlockError(issue);
+      if (valid() && (failure.code == 'cancelled' || failure.code == 'core_4'))
+        quickDesiredState = null;
+      if (valid() && failure.code != 'cancelled' && failure.code != 'core_4')
+        setState(
+          () => quickError = enabled
+              ? '无法开启快速解锁，请使用主密码并稍后重试。'
+              : '暂时无法关闭快速解锁，请稍后重试。',
+        );
+    } finally {
+      if (valid()) {
+        setState(() {
+          quickWorking = false;
+          busy = false;
+          quickActionStatus = null;
+          quickActionPresentation = null;
+          quickQueryStamp = null;
+        });
+        await refreshQuickUnlock();
+        if (valid() &&
+            quickStatusCurrent &&
+            quickStatus?.state.enabled == enabled)
+          setState(() => quickError = null);
+      }
+    }
+  }
+
+  Future<void> cancelQuickUnlockSetting(String presentation) async {
+    if (!quickWorking ||
+        quickActionPresentation == null ||
+        quickActionPresentation != presentation)
+      return;
+    final status = quickActionStatus,
+        started = operation,
+        current = token,
+        selection = sourceSelection,
+        canceledOperation = quickIntent,
+        intent = ++quickIntent;
+    quickDesiredState = null;
+    if (status != null)
+      await quick_bridge.cancelQuickUnlock(status, canceledOperation);
+    if (!mounted ||
+        intent != quickIntent ||
+        started != operation ||
+        !identical(current, token) ||
+        selection != sourceSelection)
+      return;
+    setState(() {
+      quickWorking = false;
+      busy = false;
+      quickActionStatus = null;
+      quickActionPresentation = null;
+      quickQueryStamp = null;
+    });
+    await refreshQuickUnlock();
+  }
+
+  Future<void> unlockWithTouchId() async {
+    if (!quickStatusCurrent ||
+        quickStatus?.available != true ||
+        quickStatus?.state.canAuthenticate != true ||
+        token != null ||
+        (recovery != 0 && recovery != 2) ||
+        busy ||
+        editing)
+      return;
+    try {
+      await unlockWithRecovery(quick: true);
+    } on PlatformException catch (issue) {
+      if (mounted && issue.code != 'cancelled') setState(() => failure(issue));
+    } finally {
+      if (mounted) {
+        quickQueryStamp = null;
+        unawaited(refreshQuickUnlock());
+      }
+    }
+  }
+
   BuildContext? editorContext;
   final Set<Route<dynamic>> backupDialogs = {};
   List<EntryDraftField> workspaceFields = [];
@@ -1236,6 +1442,37 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         ).showSnackBar(const SnackBar(content: Text('未能复制内容。若使用了剪切，可撤销后重试。')));
     };
     coreChannel.setMethodCallHandler((call) async {
+      if (call.method == 'quickUnlockRequested' && mounted) {
+        final args = call.arguments;
+        if (args is Map &&
+            args.length == 2 &&
+            (args['action'] == 'enable' || args['action'] == 'disable') &&
+            args['presentation'] is String &&
+            (args['presentation'] as String).isNotEmpty &&
+            (args['presentation'] as String).length <= 128) {
+          unawaited(
+            changeQuickUnlock(
+              args['action'] == 'enable',
+              presentation: args['presentation'] as String,
+            ),
+          );
+        }
+        return null;
+      }
+      if (call.method == 'quickUnlockRefreshRequested' && mounted) {
+        unawaited(refreshQuickUnlock());
+        return null;
+      }
+      if (call.method == 'quickUnlockCancelRequested' && mounted) {
+        final args = call.arguments;
+        if (args is Map &&
+            args.length == 1 &&
+            args['presentation'] is String &&
+            (args['presentation'] as String).isNotEmpty &&
+            (args['presentation'] as String).length <= 128)
+          await cancelQuickUnlockSetting(args['presentation'] as String);
+        return null;
+      }
       if (call.method == 'editingCommand') {
         final args = call.arguments;
         if (args is Map && protectedClipboard.accepts(args['context'])) {
@@ -1325,6 +1562,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       }
       if (call.method == 'requestClose') {
         final started = operation;
+        final presentation = quickActionPresentation;
+        if (quickWorking && presentation != null) {
+          await cancelQuickUnlockSetting(presentation);
+          if (!mounted || started != operation) return false;
+        }
         if (workspaceOpen) await closeEntryWorkspace();
         if (!mounted || started != operation || workspaceOpen) return false;
         return await mayLeave();
@@ -1371,6 +1613,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(synchronize());
+      unawaited(refreshQuickUnlock());
       if (totp != null) unawaited(loadTotp());
     }
     if (state == AppLifecycleState.detached)
@@ -1448,6 +1691,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   void clearView() {
+    quickIntent++;
+    quickQuery++;
+    quickStatus = null;
+    quickStatusSession = null;
+    quickStatusSelection = null;
+    quickQueryStamp = null;
+    quickWorking = false;
+    quickActionStatus = null;
+    quickActionPresentation = null;
+    quickDesiredState = null;
+    quickError = null;
     pendingVaultSettingsDraft = null;
     mutationBlockedSession = null;
     releaseUndoTextFocus();
@@ -2353,6 +2607,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   Future<void> unlockWithRecovery({
     String? suppliedSecret,
     bool recheckedConflict = false,
+    bool quick = false,
   }) async {
     recovery_discard.RecoveryDiscardRequest? discardConfirmation;
     final initialOperation = operation;
@@ -2486,6 +2741,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         }
         preserveCopy = choice == 'copy';
       }
+      if (quick && recovery != 0) {
+        throw PlatformException(
+          code: 'quick_unlock',
+          message: '请使用主密码解锁，以完成上次修改。',
+        );
+      }
       int? copyTicket;
       if (preserveCopy) {
         discardConfirmation ??= await recovery_discard.prepareRecoveryDiscard(
@@ -2496,10 +2757,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         copyTicket = discardConfirmation.ticket;
       }
       final started = sessionController.advance(),
-          secret = suppliedSecret ?? password.text;
+          secret = quick ? '' : suppliedSecret ?? password.text;
       bool current() =>
           mounted && started == operation && sourceSelection == selection;
-      password.clear();
+      if (!quick) password.clear();
       setState(() {
         busy = true;
         error = null;
@@ -2544,6 +2805,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           selection: selection,
           password: secret,
           restore: restore,
+          quick: quick,
           isCurrent: current,
         );
         if (!current()) return;
@@ -2551,6 +2813,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         if (session == null)
           throw PlatformException(code: 'invalid', message: '解锁结果无效，请重试');
         acceptedUnlock = result;
+        if (quick) password.clear();
         if (!resumeSubmittedSave) {
           await state_bridge.readSessionWriteState(session, isCurrent: current);
           if (!current()) return;
@@ -2637,7 +2900,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           if (current()) {
             setState(() {
               sessionController.clearSession();
-              failure(issue);
+              if (issue.code != 'cancelled') failure(issue);
             });
           }
         }
@@ -8250,6 +8513,20 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         );
   @override
   Widget build(BuildContext context) {
+    final showQuickUnlock =
+        quickStatusCurrent &&
+        quickStatus?.available == true &&
+        quickStatus?.state.canAuthenticate == true &&
+        (recovery == 0 || recovery == 2);
+    final quickStamp =
+        '$operation/$sourceSelection/${token?['handle']}/${token?['epoch']}/$dirty/$mutationBlocked/$busy/$editing/$leaving';
+    if (quickQueryStamp != quickStamp) {
+      quickQueryStamp = quickStamp;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && quickQueryStamp == quickStamp)
+          unawaited(refreshQuickUnlock());
+      });
+    }
     final navigation = ref.watch(windowNavigationProvider);
     ref.watch(windowSessionProvider);
     ref.watch(draftFormProvider);
@@ -8266,7 +8543,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     final presentationOperation = operation;
     final documentEdited = token != null && (dirty || hasWorkspaceEdits);
     final interfaceState =
-        '$presentationOperation/$documentEdited/$sourceSelection/${token?['handle']}/${token?['epoch']}/${busy || editing || leaving}/$draftSaveAvailable/${token == null}/${undoEnabled(false)}/${undoEnabled(true)}/${undoTitle(false)}/${undoTitle(true)}/${textUndoFocus || secureUndoFocus}/$selectionRequest/$canActivateEntrySelection/$canRecycleEntrySelection/$commandAvailability';
+        '$presentationOperation/$documentEdited/$sourceSelection/${token?['handle']}/${token?['epoch']}/${busy || editing || leaving}/$draftSaveAvailable/${token == null}/${undoEnabled(false)}/${undoEnabled(true)}/${undoTitle(false)}/${undoTitle(true)}/${textUndoFocus || secureUndoFocus}/$selectionRequest/$canActivateEntrySelection/$canRecycleEntrySelection/$commandAvailability/${quickPresentation.toMap()}';
     if (interfaceState != reportedInterfaceState) {
       reportedInterfaceState = interfaceState;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -8280,6 +8557,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           coreChannel
               .invokeMethod<void>('interfaceState', {
                 'selection': presentationSelection,
+                'quickUnlock': quickPresentation.toMap(),
                 'documentEdited': documentEdited,
                 'commandAvailability': commandAvailability,
                 'blocked': busy || editing || leaving,
@@ -9663,6 +9941,31 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                 : recovery == 4
                                                 ? '验证并恢复'
                                                 : '解锁',
+                                          ),
+                                        ),
+                                      ),
+                                      Visibility(
+                                        visible: showQuickUnlock,
+                                        maintainSize: true,
+                                        maintainState: true,
+                                        maintainAnimation: true,
+                                        child: ExcludeFocus(
+                                          excluding: !showQuickUnlock,
+                                          child: Padding(
+                                            padding: const EdgeInsets.only(
+                                              top: 12,
+                                            ),
+                                            child: OutlinedButton.icon(
+                                              key: const Key('quick-unlock'),
+                                              onPressed:
+                                                  !showQuickUnlock || busy
+                                                  ? null
+                                                  : unlockWithTouchId,
+                                              icon: const Icon(
+                                                Icons.fingerprint,
+                                              ),
+                                              label: const Text('使用 Touch ID'),
+                                            ),
                                           ),
                                         ),
                                       ),

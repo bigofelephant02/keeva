@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../src/rust/api.dart' as frb;
 import 'editing_authorization.dart';
 import 'editing_state.dart';
+import 'quick_unlock.dart' show quickUnlockError;
 
 const _maximum = 0x7fffffffffffffff;
 int _ordinaryAttempt = 0;
@@ -32,11 +33,13 @@ Future<Map<String, dynamic>> unlockSelectedVault({
   required String password,
   required bool Function() isCurrent,
   bool restore = false,
+  bool quick = false,
 }) async {
   PlatformException stale() =>
       PlatformException(code: 'core_4', message: '解锁操作已失效，请重试');
   if (!isCurrent() ||
       selection == null ||
+      (restore && quick) ||
       (!restore && _ordinaryAttempt == _maximum))
     throw stale();
   final attempt = restore ? null : 'vault-unlock-${++_ordinaryAttempt}';
@@ -102,6 +105,13 @@ Future<Map<String, dynamic>> unlockSelectedVault({
         epoch: restored.epoch,
         editable: true,
         vaultName: restored.vaultName,
+      );
+    } else if (quick) {
+      unlocked = await frb.quickUnlockVault(
+        hostHandle: BigInt.from(scope['host'] as int),
+        sourceHandle: BigInt.from(scope['source'] as int),
+        unlockAttempt: BigInt.from(scope['unlockAttempt'] as int),
+        requestEditable: scope['requestEditable'] as bool,
       );
     } else {
       unlocked = await frb.unlockVault(
@@ -183,6 +193,8 @@ Future<Map<String, dynamic>> unlockSelectedVault({
         'authority': ordinaryWriter.authority.toInt(),
       },
     };
+  } on frb.BridgeQuickUnlockError catch (error) {
+    throw quickUnlockError(error);
   } on frb.BridgeRecoveryUnlockError catch (error) {
     throw switch (error) {
       frb.BridgeRecoveryUnlockError.conflict => PlatformException(

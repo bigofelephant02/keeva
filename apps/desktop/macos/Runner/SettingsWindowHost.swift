@@ -10,6 +10,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
   private let channel: FlutterMethodChannel
   private let window: NSWindow
   private var quickUnlockAvailable = false
+  private var quickPresentationID = UUID().uuidString
   private var lastSnapshot: [String: Any]?
   private var changingBackupLocation = false
   private var backupLocationPanel: NSOpenPanel?
@@ -62,6 +63,13 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
         main.makeKeyAndOrderFront(nil)
         main.requestAction(command)
         result(true)
+      case "quickUnlockAction":
+        guard self.window.isVisible,
+              let payload = call.arguments as? [String: Any],
+              Set(payload.keys) == Set(["action", "presentation"]),
+              let action = payload["action"] as? String, ["enable", "disable"].contains(action),
+              payload["presentation"] as? String == self.quickPresentationID else { result(false); return }
+        result(main.requestQuickUnlockEvent("quickUnlockRequested", arguments: ["action": action, "presentation": self.quickPresentationID]))
       case "chooseBackupLocation": self.chooseBackupLocation(main, result: result)
       case "useDefaultBackupLocation":
         guard !self.changingBackupLocation, main.canUseCommands else {
@@ -94,7 +102,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
   }
 
   private func refreshCapabilities() {
-    quickUnlockAvailable = LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+    quickUnlockAvailable = NativeBiometricCapability.available()
     NativeBackupDirectory.refreshLocationAvailability()
   }
 
@@ -143,10 +151,11 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
       | (Int((color.greenComponent * 255).rounded()) << 8) | Int((color.blueComponent * 255).rounded())
     var location = NativeBackupDirectory.locationSnapshot().transport
     location["canChange"] = main.canUseCommands && !changingBackupLocation
-    return ["preferences": main.currentPreferences.transport,
+    return ["presentation": quickPresentationID, "preferences": main.currentPreferences.transport,
       "canUseVaultActions": (main.commandIsEnabled("manualBackupRequested") || main.commandIsEnabled("backupListRequested")) && !changingBackupLocation,
       "canManualBackup": main.commandIsEnabled("manualBackupRequested") && !changingBackupLocation,
       "canBrowseBackups": main.commandIsEnabled("backupListRequested") && !changingBackupLocation,
+      "quickUnlock": main.quickUnlockSnapshot,
       "quickUnlockAvailable": quickUnlockAvailable, "accent": accent, "backupLocation": location]
   }
 
@@ -158,7 +167,9 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
   }
 
   func show(_ sender: Any?) {
+    if !window.isVisible && !window.isMiniaturized { quickPresentationID = UUID().uuidString }
     refreshCapabilities()
+    vaultWindow?.requestQuickUnlockEvent("quickUnlockRefreshRequested")
     lastSnapshot = nil
     window.makeKeyAndOrderFront(sender)
     NSApp.activate(ignoringOtherApps: true)
@@ -174,6 +185,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
 
   func windowWillClose(_ notification: Notification) {
     backupLocationPanel?.cancel(nil)
+    vaultWindow?.requestQuickUnlockEvent("quickUnlockCancelRequested", arguments: ["presentation": quickPresentationID])
   }
 
   func windowDidBecomeKey(_ notification: Notification) {

@@ -29,6 +29,8 @@ mod password;
 pub mod protected_keychain;
 mod typed_generator;
 mod typed_history_reads;
+#[cfg(all(unix, feature = "local-product"))]
+mod typed_quick;
 mod typed_totp;
 mod typed_unlock;
 mod typed_website;
@@ -104,6 +106,8 @@ fn guard(action: impl FnOnce() -> Result<(), Status>) -> u32 {
             // Do not continue using possibly inconsistent state after an unwind.
             let drained = hosts().drain();
             protected_keychain::registration::clear(None, None, true);
+            #[cfg(all(unix, feature = "local-product"))]
+            typed_quick::clear(None, None);
             #[cfg(all(unix, feature = "local-product"))]
             protected_keychain::workspace::clear(None, None);
             typed_unlock::attempts::clear(None);
@@ -216,6 +220,8 @@ pub extern "C" fn kl_host_destroy(handle: u64) -> u32 {
     guard(|| {
         let host = hosts().remove(handle).map_err(Status::from)?;
         protected_keychain::registration::clear(Some(handle), None, true);
+        #[cfg(all(unix, feature = "local-product"))]
+        typed_quick::clear(Some(handle), None);
         #[cfg(all(unix, feature = "local-product"))]
         protected_keychain::workspace::clear(Some(handle), None);
         typed_website::clear_host(Some(handle));
@@ -463,6 +469,8 @@ pub extern "C" fn kl_host_lock_all(handle: u64) -> u32 {
     guard(|| {
         protected_keychain::registration::clear(Some(handle), None, true);
         #[cfg(all(unix, feature = "local-product"))]
+        typed_quick::clear(Some(handle), None);
+        #[cfg(all(unix, feature = "local-product"))]
         protected_keychain::workspace::clear(Some(handle), None);
         typed_website::clear_host(Some(handle));
         typed_unlock::attempts::clear(Some(handle));
@@ -492,6 +500,8 @@ pub extern "C" fn kl_host_lock_all(handle: u64) -> u32 {
 pub extern "C" fn kl_host_lock_sessions(handle: u64) -> u32 {
     guard(|| {
         protected_keychain::registration::clear(Some(handle), None, false);
+        #[cfg(all(unix, feature = "local-product"))]
+        typed_quick::clear(Some(handle), None);
         typed_website::clear_host(Some(handle));
         typed_unlock::attempts::clear(Some(handle));
         #[cfg(all(unix, feature = "local-product"))]
@@ -568,6 +578,8 @@ pub unsafe extern "C" fn kl_source_read_begin(
             .source_read_begin(source)
             .map_err(Status::from)?;
         protected_keychain::registration::clear(Some(host_handle), Some(source), false);
+        #[cfg(all(unix, feature = "local-product"))]
+        typed_quick::clear(Some(host_handle), Some(source));
         typed_unlock::attempts::clear_source(host_handle, source);
         unsafe {
             out_ticket.write(KlSourceReadTicket {
@@ -621,6 +633,8 @@ pub unsafe extern "C" fn kl_source_read_publish(
 pub extern "C" fn kl_source_revoke(host_handle: u64, source: u64) -> u32 {
     guard(|| {
         protected_keychain::registration::clear(Some(host_handle), Some(source), true);
+        #[cfg(all(unix, feature = "local-product"))]
+        typed_quick::clear(Some(host_handle), Some(source));
         #[cfg(all(unix, feature = "local-product"))]
         protected_keychain::workspace::clear(Some(host_handle), Some(source));
         typed_website::clear_host(Some(host_handle));

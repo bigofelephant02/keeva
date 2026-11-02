@@ -3,7 +3,8 @@
 use super::*;
 use vault_application::quick_unlock::{
     EnrollmentConfigurationPublication, EnrollmentConfigurationRecord as Config,
-    EnrollmentConfigurationStore, QuickUnlockConfigurationPublication,
+    EnrollmentConfigurationStore, EnrollmentRetirementPublication,
+    QuickUnlockConfigurationPublication,
 };
 const BYTES: usize = 168;
 
@@ -255,6 +256,27 @@ impl<'a> FileEnrollmentConfiguration<'a> {
     }
 }
 impl EnrollmentConfigurationStore for FileEnrollmentConfiguration<'_> {
+    fn with_non_active_enrollment(
+        &self,
+        intent: EnrollmentIntent,
+        publication: &EnrollmentRetirementPublication<'_>,
+    ) -> Result<(), CoreError> {
+        self.io.locked(|| {
+            let groups = self.scan()?;
+            let current = groups.get(&intent.source().bytes()).and_then(|g| g.final_row.as_ref()).map(|(r, _)| *r).ok_or(CoreError::NotFound)?;
+            let permitted = match current.phase() {
+                vault_application::quick_unlock::EnrollmentConfigurationPhase::Enabled =>
+                    current.record() != Some(intent.record()) || current.ownership() != Some(intent.ownership()) || current.credential_version() != intent.credential_version(),
+                vault_application::quick_unlock::EnrollmentConfigurationPhase::Disabled => current.credential_version() > intent.credential_version(),
+                vault_application::quick_unlock::EnrollmentConfigurationPhase::RevocationPending =>
+                    current.credential_version().max(current.pending_version().unwrap_or(0)) > intent.credential_version(),
+            };
+            if !permitted { return Err(CoreError::Conflict); }
+            self.io.sync()?;
+            publication.retire()
+        })
+    }
+
     fn with_exact_current(
         &self,
         expected: Config,
@@ -271,17 +293,22 @@ impl EnrollmentConfigurationStore for FileEnrollmentConfiguration<'_> {
             if current != Some(expected) {
                 return Err(CoreError::Conflict);
             }
+            self.io.sync()?;
             publication.publish()
         })
     }
 
     fn load(&self) -> Result<Vec<Config>, CoreError> {
         self.io.locked(|| {
-            Ok(self
+            let rows = self
                 .scan()?
                 .into_values()
                 .filter_map(|g| g.final_row.map(|(r, _)| r))
-                .collect())
+                .collect();
+            // Settle a previous namespace success whose directory-sync ACK was
+            // lost before an owner/query treats these rows as durable.
+            self.io.sync()?;
+            Ok(rows)
         })
     }
     fn persist(

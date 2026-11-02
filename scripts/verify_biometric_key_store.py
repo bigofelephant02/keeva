@@ -63,6 +63,8 @@ def verify():
               'noninteractive_read_context': True,
               'real_keychain_ownership_matching_verified': False,
               'store_success_is_enrollment_success': False,
+              'signed_identity_and_policy_capability_injected': True,
+              'capability_is_keychain_success_proof': False,
               'material_borrow_and_error_cleanup': True,
               'cancellation_unavailability_and_osstatus_preserved': True,
               'product_ui_channel_abi_wired': False,

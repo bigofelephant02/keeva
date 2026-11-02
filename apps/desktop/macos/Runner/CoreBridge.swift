@@ -2,6 +2,7 @@ import Cocoa
 import Darwin
 import FlutterMacOS
 import KeepluneNative
+import LocalAuthentication
 
 // Platform transport only. Rust owns source, sessions, epochs and lifecycle state.
 // Main thread owns the channel/capability mapping; crypto and file IO run off it.
@@ -109,6 +110,9 @@ class CoreBridge {
     private var local: NativeLocalWriteBinding?
     private var recoveryDiscard: (attempt: String, selection: String, generation: UInt64, session: KlSessionToken?, scope: NativeRecoveryDiscardScopeRegistration)?
     private var closePending = false
+    // Ephemeral presentation forwarded from Flutter's typed Rust query; never preferences.
+    private var quickUnlockPresentation: [String: Any] = ["configured": false, "canEnable": false, "canDisable": false, "working": false, "error": NSNull()]
+    var quickUnlockSnapshot: [String: Any] { quickUnlockPresentation }
     private var interfaceBlocked = false
     private var commandAvailability = NativeCommandAvailability()
     private var draftSaveAvailable = false
@@ -374,6 +378,8 @@ class CoreBridge {
         revokeInputs()
         channel?.invokeMethod("clipboardContextChanged", arguments: nil)
         interfaceBlocked = false
+        quickUnlockPresentation = ["configured": false, "canEnable": false, "canDisable": false, "working": false, "error": NSNull()]
+
         draftSaveAvailable = false
         clearHistoryPresentation()
         detachedRecoveryName = nil; recoveryListing = [:]
@@ -415,6 +421,8 @@ class CoreBridge {
         revokeInputs()
         channel?.invokeMethod("clipboardContextChanged", arguments: nil)
         interfaceBlocked = false
+        quickUnlockPresentation = ["configured": false, "canEnable": false, "canDisable": false, "working": false, "error": NSNull()]
+
         draftSaveAvailable = false
         clearHistoryPresentation()
         detachedRecoveryName = nil; recoveryListing = [:]
@@ -576,6 +584,12 @@ class CoreBridge {
         ])
     }
     func commandIsEnabled(_ name: String) -> Bool { commandAvailability.isEnabled(name) }
+    func requestQuickUnlockEvent(_ name: String, arguments: Any? = nil) -> Bool {
+        guard binding != nil,
+              ["quickUnlockRequested", "quickUnlockRefreshRequested", "quickUnlockCancelRequested"].contains(name) else { return false }
+        channel?.invokeMethod(name, arguments: arguments)
+        return channel != nil
+    }
     func requestAction(_ name: String) {
         guard commandIsEnabled(name) else { return }
         channel?.invokeMethod(name, arguments: nil)
@@ -1234,9 +1248,23 @@ class CoreBridge {
             let green = Int((color.greenComponent * 255).rounded())
             let blue = Int((color.blueComponent * 255).rounded())
             result((255 << 24) | (red << 16) | (green << 8) | blue)
+        case "quickUnlockContext":
+            guard args["selection"] as? String == selectionID, let selectionID, let source = binding else { result(nil); return }
+            let available = NativeBiometricCapability.available()
+            result(["host": host, "source": source.source, "selection": selectionID, "available": available])
         case "interfaceState":
             guard args["selection"] as? String == selectionID, let blocked = args["blocked"] as? Bool else { result(false); return }
             interfaceBlocked = blocked
+            if args["handle"] as? UInt64 == activeSession?.handle,
+               args["epoch"] as? UInt64 == activeSession?.epoch,
+               let value = args["quickUnlock"] as? [String: Any],
+               Set(value.keys) == Set(["configured", "canEnable", "canDisable", "working", "error"]),
+               value["configured"] is Bool, value["canEnable"] is Bool,
+               value["canDisable"] is Bool, value["working"] is Bool,
+               value["error"] is NSNull || (value["error"] as? String).map({ $0.utf8.count <= 512 }) == true {
+                quickUnlockPresentation = value
+            }
+
             draftSaveAvailable = args["draftSaveAvailable"] as? Bool ?? false
             clearHistoryPresentation()
             commandAvailability.update(args["commandAvailability"], documentEdited: activeSession != nil && args["documentEdited"] as? Bool == true, contextMatches:

@@ -36,6 +36,8 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
   BackupLocationSnapshot? deferredLocation;
   bool saving = false, canManualBackup = false, canBrowseBackups = false;
   bool? quickUnlockAvailable;
+  QuickUnlockPresentation? quickUnlock;
+  String? presentation;
   bool highContrast = false;
   Color accent = KeepluneTheme.fallbackAccent;
   String? loadError, saveError, actionError;
@@ -95,6 +97,8 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
       setState(() {
         canManualBackup = false;
         canBrowseBackups = false;
+        quickUnlock = null;
+        presentation = null;
       });
       return false;
     }
@@ -103,6 +107,9 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
         raw['canManualBackup'] is! bool ||
         raw['canBrowseBackups'] is! bool ||
         raw['quickUnlockAvailable'] is! bool ||
+        raw['presentation'] is! String ||
+        (raw['presentation'] as String).isEmpty ||
+        (raw['presentation'] as String).length > 128 ||
         raw['accent'] is! int)
       return reject();
     final preferences = _preferences(raw['preferences']);
@@ -112,6 +119,8 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
       canManualBackup = raw['canManualBackup'] as bool;
       canBrowseBackups = raw['canBrowseBackups'] as bool;
       quickUnlockAvailable = raw['quickUnlockAvailable'] as bool;
+      quickUnlock = QuickUnlockPresentation.parse(raw['quickUnlock']);
+      presentation = raw['presentation'] as String;
       accent = Color(raw['accent'] as int);
       if (updatePreferences &&
           !saving &&
@@ -295,6 +304,50 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
     }
   }
 
+  Future<void> changeQuickUnlock(bool enabled) async {
+    final state = quickUnlock, origin = presentation;
+    if (origin == null ||
+        saving ||
+        changingLocation ||
+        state == null ||
+        state.working ||
+        (enabled ? !state.canEnable : !state.canDisable))
+      return;
+    setState(() {
+      actionError = null;
+      quickUnlock = QuickUnlockPresentation(
+        configured: state.configured,
+        canEnable: false,
+        canDisable: false,
+        working: true,
+      );
+    });
+    try {
+      final accepted = await settingsWindowChannel.invokeMethod<bool>(
+        'quickUnlockAction',
+        {'action': enabled ? 'enable' : 'disable', 'presentation': origin},
+      );
+      if (!mounted || presentation != origin) return;
+      if (accepted != true) {
+        await load();
+        if (mounted &&
+            presentation == origin &&
+            quickUnlock?.working != true &&
+            quickUnlock?.configured != enabled)
+          setState(() => actionError = '暂时无法更改快速解锁，请稍后重试。');
+      }
+    } catch (_) {
+      if (mounted && presentation == origin) {
+        await load();
+        if (mounted &&
+            presentation == origin &&
+            quickUnlock?.working != true &&
+            quickUnlock?.configured != enabled)
+          setState(() => actionError = '暂时无法更改快速解锁，请稍后重试。');
+      }
+    }
+  }
+
   Future<void> vaultAction(String action) async {
     final available = switch (action) {
       'manualBackup' => canManualBackup,
@@ -378,7 +431,10 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
                         value: value!,
                         focusNodes: formFocus,
                         onPreferenceEdited: (focus) => lastFormFocus = focus,
-                        enabled: !saving && !changingLocation,
+                        enabled:
+                            !saving &&
+                            !changingLocation &&
+                            quickUnlock?.working != true,
                         backupLocation: backupLocation,
                         onChooseBackupLocation: () =>
                             unawaited(changeBackupLocation()),
@@ -386,6 +442,9 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
                             unawaited(changeBackupLocation(useDefault: true)),
                         onChanged: save,
                         quickUnlockAvailable: quickUnlockAvailable,
+                        quickUnlock: quickUnlock,
+                        onQuickUnlockChanged: (enabled) =>
+                            unawaited(changeQuickUnlock(enabled)),
                         canManualBackup: canManualBackup,
                         canBrowseBackups: canBrowseBackups,
                         onManualBackup: () => vaultAction('manualBackup'),

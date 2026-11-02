@@ -238,6 +238,7 @@ pub(super) fn persist(
 
 /// Cold metadata never authorizes a current source/session or returns material.
 /// Committed rows are durable transfer decisions, not fresh biometric/KDBX auth.
+#[derive(Clone)]
 pub struct RecoveredEnrollment {
     pub(super) entry: Arc<Entry>,
 }
@@ -269,13 +270,131 @@ impl RecoveredEnrollment {
             .map_err(|_| CoreError::Internal)?
             .phase)
     }
-    /// Pending rows only. A committed row needs a separate authenticated config
-    /// reconciliation decision; cold load must never delete it automatically.
+    /// Pending rows only. Committed rows require the separate durable
+    /// configuration retirement proof; this retry alone never retires them.
     pub fn retry_cleanup(&self) -> Result<EnrollmentProgress, CoreError> {
         cleanup(&self.entry);
         self.progress()
     }
 }
+/// Only Core-owned cold entries can acquire this retirement proof. The trusted
+/// store must hold its configuration lock and prove non-active ownership before
+/// calling retire; this operation performs no OS calls or filesystem work.
+pub struct EnrollmentRetirementPublication<'a> {
+    recovered: &'a RecoveredEnrollment,
+    used: AtomicBool,
+    retired: AtomicBool,
+    invalid: AtomicBool,
+    thread: std::thread::ThreadId,
+}
+impl EnrollmentRetirementPublication<'_> {
+    pub fn retire(&self) -> Result<(), CoreError> {
+        if std::thread::current().id() != self.thread
+            || self.used.swap(true, Ordering::SeqCst)
+            || self.recovered.entry.binding.source != 0
+        {
+            self.invalid.store(true, Ordering::SeqCst);
+            return Err(CoreError::Conflict);
+        }
+        let mut state = self
+            .recovered
+            .entry
+            .state
+            .lock()
+            .map_err(|_| CoreError::Internal)?;
+        if state.phase == EnrollmentProgress::Transferred {
+            state.phase = EnrollmentProgress::Verified;
+        }
+        self.recovered.entry.revoked.store(true, Ordering::SeqCst);
+        self.retired.store(true, Ordering::SeqCst);
+        Ok(())
+    }
+}
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum ColdEnrollmentDisposition {
+    ExistingLive,
+    Preserved,
+    RetirementPrepared,
+}
+impl RecoveredEnrollment {
+    /// Marks exact cleanup responsibility only. The caller schedules retry_cleanup
+    /// after all bounded admission work, outside configuration/registry locks.
+    pub fn prepare_retirement(
+        &self,
+        store: &dyn EnrollmentConfigurationStore,
+    ) -> Result<ColdEnrollmentDisposition, CoreError> {
+        if self.entry.binding.source != 0 {
+            return Ok(ColdEnrollmentDisposition::ExistingLive);
+        }
+        let publication = EnrollmentRetirementPublication {
+            recovered: self,
+            used: AtomicBool::new(false),
+            retired: AtomicBool::new(false),
+            invalid: AtomicBool::new(false),
+            thread: std::thread::current().id(),
+        };
+        store.with_non_active_enrollment(self.intent(), &publication)?;
+        if !publication.retired.load(Ordering::SeqCst) || publication.invalid.load(Ordering::SeqCst)
+        {
+            return Err(CoreError::Conflict);
+        }
+        Ok(ColdEnrollmentDisposition::RetirementPrepared)
+    }
+}
+impl EnrollmentConfigurationOwner {
+    /// Reconcile cold metadata using disk evidence, never the owner's UI cache.
+    /// This cannot import Enabled or create a session. A missing/old inactive
+    /// config first acquires a durable generation fence before OS retirement.
+    pub fn prepare_cold_enrollment(
+        self: &Arc<Self>,
+        recovered: &RecoveredEnrollment,
+    ) -> Result<ColdEnrollmentDisposition, CoreError> {
+        if recovered.entry.binding.source != 0 {
+            return Ok(ColdEnrollmentDisposition::ExistingLive);
+        }
+        let store = self.store_for_cold();
+        let rows = store.load()?;
+        if rows.len() > MAX_RECORDS {
+            return Err(CoreError::ResourceLimit);
+        }
+        let mut seen = std::collections::BTreeSet::new();
+        let mut current = None;
+        for row in rows {
+            let row = EnrollmentConfigurationRecord::decode(&row.encode())?;
+            if !seen.insert(row.source().bytes()) {
+                return Err(CoreError::Conflict);
+            }
+            if row.source() == recovered.intent().source() {
+                current = Some(row);
+            }
+        }
+        let intent = recovered.intent();
+        if current.is_some_and(|row| {
+            row.phase() == EnrollmentConfigurationPhase::Enabled
+                && row.record() == Some(intent.record())
+                && row.ownership() == Some(intent.ownership())
+                && row.credential_version() == intent.credential_version()
+        }) {
+            return Ok(ColdEnrollmentDisposition::Preserved);
+        }
+        let needs_fence = current.is_none_or(|row| match row.phase() {
+            EnrollmentConfigurationPhase::Enabled => false,
+            EnrollmentConfigurationPhase::Disabled => {
+                row.credential_version() <= intent.credential_version()
+            }
+            EnrollmentConfigurationPhase::RevocationPending => {
+                row.credential_version()
+                    .max(row.pending_version().unwrap_or(0))
+                    <= intent.credential_version()
+            }
+        });
+        if needs_fence {
+            self.fence_inactive(intent.source(), intent.credential_version())?;
+        }
+        recovered.prepare_retirement(store.as_ref())
+    }
+}
+
 /// Validates the whole bounded set before any provider operation. Intent rows
 /// rebuild precise cleanup debts; committed rows rebuild ownership anchors only.
 /// No stored process token, epoch, password or material can be imported.
@@ -299,24 +418,36 @@ pub fn recover_enrollment_journal(
         }
     }
     let mut registry = records().lock().map_err(|_| CoreError::Internal)?;
+    let mut new_count = 0usize;
+    for row in &active {
+        if let Some(existing) = registry.values().find(|e| e.record == row.intent.record) {
+            if existing
+                .persistent
+                .as_ref()
+                .is_none_or(|p| p.intent != row.intent)
+            {
+                return Err(CoreError::Conflict);
+            }
+        } else {
+            new_count += 1;
+        }
+    }
     if registry
         .len()
-        .checked_add(active.len())
+        .checked_add(new_count)
         .is_none_or(|n| n > MAX_RECORDS)
     {
         return Err(CoreError::ResourceLimit);
     }
-    if registry
-        .values()
-        .any(|e| active.iter().any(|r| e.record == r.intent.record))
-    {
-        return Err(CoreError::Conflict);
-    }
-    let ids = (0..active.len())
-        .map(|_| allocate_handle())
-        .collect::<Result<Vec<_>, _>>()?;
     let mut recovered = Vec::with_capacity(active.len());
-    for (row, request) in active.into_iter().zip(ids) {
+    for row in active {
+        if let Some(existing) = registry.values().find(|e| e.record == row.intent.record) {
+            recovered.push(RecoveredEnrollment {
+                entry: existing.clone(),
+            });
+            continue;
+        }
+        let request = allocate_handle()?;
         let committed = row.phase == EnrollmentJournalPhase::Committed;
         let entry = Arc::new(Entry {
             request,

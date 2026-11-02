@@ -43,6 +43,33 @@ class OrdinaryUnlockApi extends SyntheticRustApi {
   }
 
   @override
+  Future<frb.BridgeVaultUnlock> crateApiQuickUnlockVault({
+    required BigInt hostHandle,
+    required BigInt sourceHandle,
+    required BigInt unlockAttempt,
+    required bool requestEditable,
+  }) async {
+    events.add('quick');
+    expect([
+      hostHandle,
+      sourceHandle,
+      unlockAttempt,
+    ], [2, 3, 73].map(BigInt.from));
+    await duringUnlock?.call();
+    if (unlockError != null) throw unlockError!;
+    attemptOwnsToken = true;
+    if (lostUnlockReply) throw PlatformException(code: 'lost-quick-response');
+    return frb.BridgeVaultUnlock(
+      host: hostHandle,
+      source: sourceHandle,
+      sessionHandle: BigInt.one,
+      epoch: BigInt.one,
+      editable: editable,
+      vaultName: 'Synthetic',
+    );
+  }
+
+  @override
   Future<frb.BridgeSessionWriteState> crateApiQuerySessionWriteState({
     required BigInt hostHandle,
     required BigInt sessionHandle,
@@ -303,6 +330,49 @@ void main() {
   int calls(String event) => api.events.where((value) => value == event).length;
   Matcher failure(String code) =>
       isA<PlatformException>().having((e) => e.code, 'code', code);
+
+  for (final mode in [
+    'success',
+    'lost-ack',
+    'observer',
+    'confirm-ack',
+    'cancelled',
+  ]) {
+    test(
+      'quick auth reuses exact ordinary attempt publication and cleanup: $mode',
+      () async {
+        if (mode == 'lost-ack') api.lostUnlockReply = true;
+        if (mode == 'observer')
+          adoptError = PlatformException(code: 'observer');
+        if (mode == 'confirm-ack')
+          api.confirmError = PlatformException(code: 'confirm-ack');
+        if (mode == 'cancelled')
+          api.unlockError = frb.BridgeQuickUnlockError.cancelled;
+        final work = unlockSelectedVault(
+          channel: channel,
+          selection: 'synthetic',
+          password: '',
+          quick: true,
+          isCurrent: () => current,
+        );
+        if (mode == 'success') {
+          final result = await work;
+          expect(result['writer'], 17);
+          expect(result['authority'], 23);
+          expect(calls('native:activate'), 1);
+        } else {
+          await expectLater(work, throwsA(isA<PlatformException>()));
+          expect(calls('native:activate'), 0);
+        }
+        expect(calls('quick'), 1);
+        expect(calls('unlock'), 0);
+        expect(calls('native:prepare'), 1);
+        expect(calls('native:end'), 1);
+        expect(api.attemptOwnsToken, false);
+        if (mode == 'lost-ack') expect(api.cancelledUnclaimedTokens, 1);
+      },
+    );
+  }
 
   test('existing grant binds one provisional writer and publishes only after confirm and native claim', () async {
     final result = await unlock();

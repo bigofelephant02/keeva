@@ -1,3 +1,9 @@
+## 2026-11-02：类型化快速解锁产品接入与Release91有限验收
+
+Rust接通真实配置查询/开启/关闭/精确取消和普通attempt复用；冷记录自动协调及活动清理债务自动重试。修复撤销记录占用来源槽、同目录日志IO争锁与取消尾部配置补偿。Flutter沿用当前库一个开关和锁定页次要操作，展示代次阻止旧事件，能力延迟不移动主输入/按钮或抢焦点；Swift只提供平台能力和窗口转发。
+
+最终Foundation70/291.093s、Native252/4 ignored、严格Clippy/Swift注入通过。Flutter全量1348在最后小修之前通过，最后125定向/analyze通过；不混淆验证范围。Release91本地签名构建及合成库普通解锁、设置重开、不可用开关禁用、锁定实机通过；真实Keychain/Touch ID未验收，F-04b仍开放。两份app已正常退出/注销/移Trash，正式65未更新；见typed-quick-unlock-contract.md与证据目录。固定**30/37完成、7项未完成**。用户另明确暂停旁白专项验收，不将暂缓记成通过。
+
 ## 2026-11-02：真实Rust/Swift平台接线、跨进程门与Release90
 
 - 新C vtable、source私有workspace与真实Swift provider接通，ABI27/FRB2；Swift只做FD/钥匙串/LAContext取消，Rust唯一登记/验证/配置与会话源。App在primary认证前接能力，不新增业务状态或工程按钮，仍未typed UI启用。

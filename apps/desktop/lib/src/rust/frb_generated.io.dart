@@ -263,6 +263,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgePasswordOptions dco_decode_bridge_password_options(dynamic raw);
 
   @protected
+  BridgeQuickUnlockError dco_decode_bridge_quick_unlock_error(dynamic raw);
+
+  @protected
+  BridgeQuickUnlockState dco_decode_bridge_quick_unlock_state(dynamic raw);
+
+  @protected
   BridgeReadError dco_decode_bridge_read_error(dynamic raw);
 
   @protected
@@ -855,6 +861,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgePasswordOptions sse_decode_bridge_password_options(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeQuickUnlockError sse_decode_bridge_quick_unlock_error(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeQuickUnlockState sse_decode_bridge_quick_unlock_state(
     SseDeserializer deserializer,
   );
 
@@ -1599,6 +1615,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_password_options(
     BridgePasswordOptions self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_quick_unlock_error(
+    BridgeQuickUnlockError self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_quick_unlock_state(
+    BridgeQuickUnlockState self,
     SseSerializer serializer,
   );
 

@@ -203,3 +203,7 @@ A-05bm普通writer已统一typed授权/确认/claim，旧Swift bind/state仅内�
 ## 2026-11-02 用户优先级：暂停旁白专项验收
 
 用户明确认为暂时不需要旁白。停止重复VoiceOver/字幕探测，不为本轮快速解锁接入启动旁白；保留既有语义与人工外观菜单朗读证据。原PRD完整辅助功能验收记为暂缓而非完成，优先核心流程、视觉与保存。详见settings-keyboard-focus.md。
+
+## 2026-11-02 typed快速解锁接入（有限验收）
+
+见typed-quick-unlock-contract.md：产品查询/开启/关闭/取消/认证复用、冷协调、活动债务重试、设置展示标识与锁页稳定位置已实现。Foundation70/291.093s、Native252/4 ignored、最终Flutter125/analyze、Release91有限GUI通过；全量1348在最后小修之前。真实Keychain/生物识别仍未验收，不重做typed管线，F-04b保持开放。app正常退出后注销/移Trash，正式65不更新。用户暂缓旁白专项，优先核心流程/视觉/保存；顶层30/37、7未完成不变。

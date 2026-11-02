@@ -1,0 +1,13 @@
+{
+  "product": "Keeplune",
+  "version": "0.1.0",
+  "build": "91",
+  "bundle_identifier": "dev.keeplune.desktop",
+  "archive": "target/release-artifacts/Keeplune-0.1.0-91.zip",
+  "archive_bytes": 15991211,
+  "sha256": "660fd913d0ff27dcf8258958d75d3d52c864e4b8e6f1ec4a2a386a8875672e54",
+  "signature_verified": true,
+  "signing": "ad-hoc",
+  "sandbox": true,
+  "created_utc": "2026-11-02T00:40:40Z"
+}

@@ -144,7 +144,23 @@ fn attach_journal_preauth(
     host: &CoreHost,
     source: u64,
 ) -> (EnrollmentSourceIdentity, Arc<EnrollmentConfigurationOwner>) {
-    let stable = EnrollmentSourceIdentity::new([81; 32]).unwrap();
+    let identity = if let Ok(value) = std::env::var("KEEPLUNE_ENROLLMENT_SYNTHETIC_SOURCE") {
+        // Only the exact ignored synthetic child receives this optional public
+        // identity, allowing concurrent parent acceptance tests to stay isolated.
+        assert_eq!(
+            std::env::var("KEEPLUNE_ENROLLMENT_SYNTHETIC_MARKER").as_deref(),
+            Ok("private-journal-process-exit-v1")
+        );
+        assert_eq!(value.len(), 64);
+        let mut bytes = [0; 32];
+        for (index, slot) in bytes.iter_mut().enumerate() {
+            *slot = u8::from_str_radix(&value[index * 2..index * 2 + 2], 16).unwrap();
+        }
+        bytes
+    } else {
+        [81; 32]
+    };
+    let stable = EnrollmentSourceIdentity::new(identity).unwrap();
     let owner = EnrollmentConfigurationOwner::load(Arc::new(JournalPreauthConfiguration)).unwrap();
     host.attach_enrollment_configuration(source, stable, owner.clone())
         .unwrap();
@@ -676,6 +692,19 @@ struct ConfigurationDisk {
     fail_next: AtomicBool,
 }
 impl EnrollmentConfigurationStore for ConfigurationDisk {
+    fn with_non_active_enrollment(
+        &self,
+        intent: EnrollmentIntent,
+        publication: &EnrollmentRetirementPublication<'_>,
+    ) -> Result<(), CoreError> {
+        vault_storage::quick_unlock::configuration::FileEnrollmentConfiguration::with_namespace(
+            self.file.as_fd(),
+            &self.fence,
+            &MacEnrollmentNamespace,
+        )?
+        .with_non_active_enrollment(intent, publication)
+    }
+
     fn with_exact_current(
         &self,
         expected: EnrollmentConfigurationRecord,

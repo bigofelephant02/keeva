@@ -366,6 +366,9 @@ impl KdbxDocument {
     }
 }
 impl VaultDocument for KdbxDocument {
+    fn has_quick_unlock_material(&self) -> bool {
+        self.authentication.material.is_some()
+    }
     fn authentication_origin(&self) -> vault_application::AuthenticationOrigin {
         self.authentication.origin
     }

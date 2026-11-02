@@ -104,6 +104,14 @@ private final class SyntheticSecurity: NativeBiometricKeyStoreCalls {
     }
 }
 
+private final class SyntheticCapability: NativeBiometricCapabilityCalls {
+    let identity: Bool, biometric: Bool
+    var policyCalls = 0
+    init(identity: Bool, biometric: Bool) { self.identity = identity; self.biometric = biometric }
+    func hasSignedDataProtectionIdentity() -> Bool { identity }
+    func canEvaluateBiometrics() -> Bool { policyCalls += 1; return biometric }
+}
+
 @main
 struct BiometricKeyStoreSmoke {
     static func main() {
@@ -119,6 +127,16 @@ struct BiometricKeyStoreSmoke {
         }
     }
     private static func run() throws {
+        for identity in [false, true] { for biometric in [false, true] {
+            let capability = SyntheticCapability(identity: identity, biometric: biometric)
+            try require(NativeBiometricCapability.available(calls: capability) == (identity && biometric))
+            try require(capability.policyCalls == (identity ? 1 : 0))
+        } }
+        try require(NativeBiometricCapability.hasIdentity(team: "SYNTHETIC1", identifier: "dev.synthetic.app", applicationIdentifier: "SYNTHETIC1.dev.synthetic.app", accessGroups: nil))
+        try require(!NativeBiometricCapability.hasIdentity(team: "", identifier: "dev.synthetic.app", applicationIdentifier: nil, accessGroups: nil))
+        try require(!NativeBiometricCapability.hasIdentity(team: "SYNTHETIC1", identifier: "dev.synthetic.app", applicationIdentifier: "OTHERTEAM.dev.synthetic.app", accessGroups: nil))
+        try require(NativeBiometricCapability.hasIdentity(team: "SYNTHETIC1", identifier: "dev.synthetic.app", applicationIdentifier: nil, accessGroups: ["SYNTHETIC1.private"]))
+        try require(!NativeBiometricCapability.hasIdentity(team: "SYNTHETIC1", identifier: "dev.synthetic.app", applicationIdentifier: nil, accessGroups: ["OTHERTEAM.private", "SYNTHETIC1.*"]))
         let calls = SyntheticSecurity(), store = NativeBiometricKeyStore(calls: calls)
         let first = Data([0x17, 0x01]), second = Data([0x17, 0x02])
         let fixtureOwnership = Data(repeating: 0x63, count: 32)

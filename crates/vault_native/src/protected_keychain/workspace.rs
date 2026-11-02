@@ -22,8 +22,8 @@ use vault_application::{
     quick_unlock::{
         EnrollmentConfigurationOwner, EnrollmentConfigurationPublication,
         EnrollmentConfigurationRecord, EnrollmentConfigurationStore, EnrollmentJournal,
-        EnrollmentJournalPublication, EnrollmentJournalRecord, EnrollmentSourceIdentity,
-        QuickUnlockConfigurationPublication,
+        EnrollmentJournalPublication, EnrollmentJournalRecord, EnrollmentRetirementPublication,
+        EnrollmentSourceIdentity, QuickUnlockConfigurationPublication,
     },
 };
 use vault_domain::CoreError;
@@ -45,8 +45,44 @@ impl NamespaceFence for PrivateFence {
         mutation.execute()
     }
 }
+type JournalGate = Mutex<()>;
+static JOURNAL_GATES: OnceLock<Mutex<BTreeMap<Identity, Weak<JournalGate>>>> = OnceLock::new();
+fn journal_gate(identity: Identity) -> Result<Arc<JournalGate>, CoreError> {
+    let mut gates = JOURNAL_GATES
+        .get_or_init(Mutex::default)
+        .lock()
+        .map_err(|_| CoreError::Internal)?;
+    gates.retain(|_, gate| gate.strong_count() != 0);
+    if let Some(gate) = gates.get(&identity).and_then(Weak::upgrade) {
+        return Ok(gate);
+    }
+    if gates.len() >= MAX_WORKSPACES {
+        return Err(CoreError::ResourceLimit);
+    }
+    let gate = Arc::new(Mutex::new(()));
+    gates.insert(identity, Arc::downgrade(&gate));
+    Ok(gate)
+}
 struct OwnedJournal {
     directory: File,
+    gate: Arc<JournalGate>,
+}
+impl OwnedJournal {
+    fn with_io<T>(
+        &self,
+        action: impl FnOnce(&FileEnrollmentJournal<'_>) -> Result<T, CoreError>,
+    ) -> Result<T, CoreError> {
+        // Core invokes this storage port before taking its publication locks.
+        // Serialize cooperating in-process descriptors before the adapter's
+        // cross-process nonblocking flock; never retry a genuine CAS conflict.
+        let _gate = self.gate.lock().map_err(|_| CoreError::Internal)?;
+        let journal = FileEnrollmentJournal::with_namespace(
+            self.directory.as_fd(),
+            &PrivateFence,
+            &crate::enrollment_namespace::MacEnrollmentNamespace,
+        )?;
+        action(&journal)
+    }
 }
 impl EnrollmentJournal for OwnedJournal {
     fn persist(
@@ -54,26 +90,29 @@ impl EnrollmentJournal for OwnedJournal {
         row: EnrollmentJournalRecord,
         publication: &EnrollmentJournalPublication<'_>,
     ) -> Result<(), CoreError> {
-        FileEnrollmentJournal::with_namespace(
-            self.directory.as_fd(),
-            &PrivateFence,
-            &crate::enrollment_namespace::MacEnrollmentNamespace,
-        )?
-        .persist(row, publication)
+        self.with_io(|journal| journal.persist(row, publication))
     }
     fn load(&self) -> Result<Vec<EnrollmentJournalRecord>, CoreError> {
-        FileEnrollmentJournal::with_namespace(
-            self.directory.as_fd(),
-            &PrivateFence,
-            &crate::enrollment_namespace::MacEnrollmentNamespace,
-        )?
-        .load()
+        self.with_io(|journal| journal.load())
     }
 }
 struct OwnedConfiguration {
     directory: File,
 }
 impl EnrollmentConfigurationStore for OwnedConfiguration {
+    fn with_non_active_enrollment(
+        &self,
+        intent: vault_application::quick_unlock::EnrollmentIntent,
+        publication: &EnrollmentRetirementPublication<'_>,
+    ) -> Result<(), CoreError> {
+        FileEnrollmentConfiguration::with_namespace(
+            self.directory.as_fd(),
+            &PrivateFence,
+            &crate::enrollment_namespace::MacEnrollmentNamespace,
+        )?
+        .with_non_active_enrollment(intent, publication)
+    }
+
     fn with_exact_current(
         &self,
         expected: EnrollmentConfigurationRecord,
@@ -210,6 +249,23 @@ pub fn get(owner: u64, source: u64) -> Result<Arc<QuickSourceWorkspace>, CoreErr
     }
     Ok(workspace)
 }
+/// One bounded cold admission per private directory pair, after an OS provider
+/// is registered. All callers keep normal source/session admission gates.
+pub fn ensure_cold_ready(owner: u64, source: u64) -> Result<Arc<QuickSourceWorkspace>, CoreError> {
+    let workspace = get(owner, source)?;
+    super::cold_recovery::ensure(
+        owner,
+        source,
+        (workspace.journal_identity, workspace.configuration_identity),
+        workspace.journal(),
+        workspace.configuration(),
+    )?;
+    if !current(owner, source, &workspace.host) {
+        return Err(CoreError::StaleEpoch);
+    }
+    Ok(workspace)
+}
+
 pub(crate) fn clear(owner: Option<u64>, source: Option<u64>) {
     let removed = if let Ok(mut all) = workspaces().lock() {
         let keys: Vec<_> = all
@@ -259,6 +315,7 @@ fn attach(
         stable,
         journal: Arc::new(OwnedJournal {
             directory: journal_file,
+            gate: journal_gate(journal_identity)?,
         }),
         configuration,
         journal_identity,
@@ -544,5 +601,67 @@ mod tests {
             )
             .is_err()
         );
+    }
+    #[test]
+    fn journal_io_queues_same_inode_wrappers_before_cross_process_flock() {
+        use std::{os::unix::fs::OpenOptionsExt, sync::mpsc, time::Duration};
+        let (dir, first) = directory();
+        let metadata = first.metadata().unwrap();
+        let identity = (metadata.dev(), metadata.ino());
+        let old = OwnedJournal {
+            directory: first,
+            gate: journal_gate(identity).unwrap(),
+        };
+        let new = OwnedJournal {
+            directory: File::open(dir.path()).unwrap(),
+            gate: journal_gate(identity).unwrap(),
+        };
+        assert!(Arc::ptr_eq(&old.gate, &new.gate));
+        let lock = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .mode(0o600)
+            .open(dir.path().join(".enrollment.lock"))
+            .unwrap();
+        let (entered_tx, entered_rx) = mpsc::channel();
+        let (release_tx, release_rx) = mpsc::channel();
+        let old_worker = std::thread::spawn(move || {
+            old.with_io(|_| {
+                // SAFETY: lock is an owned live test descriptor. This simulates a
+                // paused retirement's actual namespace IO under its journal gate.
+                assert_eq!(
+                    unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) },
+                    0
+                );
+                entered_tx.send(()).unwrap();
+                release_rx.recv().unwrap();
+                assert_eq!(unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_UN) }, 0);
+                Ok(())
+            })
+        });
+        entered_rx.recv_timeout(Duration::from_secs(3)).unwrap();
+        assert!(new.gate.try_lock().is_err());
+        let (started_tx, started_rx) = mpsc::channel();
+        let (done_tx, done_rx) = mpsc::channel();
+        let new_worker = std::thread::spawn(move || {
+            started_tx.send(()).unwrap();
+            done_tx.send(new.load().map(|rows| rows.len())).unwrap();
+        });
+        started_rx.recv_timeout(Duration::from_secs(3)).unwrap();
+        // The storage adapter would return immediate Conflict if it reached
+        // flock now. The shared gate queues it until old IO releases ownership.
+        assert!(done_rx.recv_timeout(Duration::from_millis(50)).is_err());
+        release_tx.send(()).unwrap();
+        old_worker.join().unwrap().unwrap();
+        assert_eq!(
+            done_rx
+                .recv_timeout(Duration::from_secs(3))
+                .unwrap()
+                .unwrap(),
+            0
+        );
+        new_worker.join().unwrap();
     }
 }

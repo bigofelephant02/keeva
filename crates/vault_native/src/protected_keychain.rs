@@ -1,6 +1,8 @@
 //! Raw OS adapter protocol. No material/packet is exported through C or FRB here.
 //! The eventual OS bridge must honor atomic owner-conditioned deletion.
 pub mod callbacks;
+#[cfg(all(unix, feature = "local-product"))]
+pub mod cold_recovery;
 #[cfg(all(test, target_os = "macos", feature = "local-product"))]
 mod joint_tests;
 pub mod registration;
@@ -51,6 +53,12 @@ pub enum KeychainDelete {
 /// `delete_owned` must match locator AND ownership in one OS deletion operation;
 /// a read followed by an unconditional delete does not satisfy this contract.
 pub trait ProtectedKeychain: Send + Sync {
+    fn publish_configuration_if_current(
+        &self,
+        publish: &mut dyn FnMut() -> Result<(), vault_domain::CoreError>,
+    ) -> Result<(), vault_domain::CoreError> {
+        publish()
+    }
     /// Core calls this only under its source/config gates for bounded session
     /// insertion. No OS calls or Core reentry are permitted here.
     fn publish_if_current(
@@ -107,6 +115,12 @@ impl<P: ProtectedKeychain> ProtectedKeychainProvider<P> {
     }
 }
 impl<P: ProtectedKeychain> EnrollmentProvider for ProtectedKeychainProvider<P> {
+    fn publish_configuration_if_current(
+        &self,
+        publish: &mut dyn FnMut() -> Result<(), vault_domain::CoreError>,
+    ) -> Result<(), vault_domain::CoreError> {
+        self.0.publish_configuration_if_current(publish)
+    }
     // Unjournaled legacy calls cannot reach a durable OS capability.
     fn store_and_verify(
         &self,

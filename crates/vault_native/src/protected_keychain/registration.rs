@@ -100,6 +100,12 @@ impl SourceKeychain {
     }
 }
 impl ProtectedKeychain for SourceKeychain {
+    fn publish_configuration_if_current(
+        &self,
+        publish: &mut dyn FnMut() -> Result<(), CoreError>,
+    ) -> Result<(), CoreError> {
+        self.operation.publish_configuration_if_current(publish)
+    }
     fn publish_if_current(
         &self,
         publish: &mut dyn FnMut() -> Result<vault_application::SessionToken, CoreError>,

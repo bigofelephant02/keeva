@@ -126,6 +126,44 @@ class BackupLocationSnapshot {
   }
 }
 
+/// Non-sensitive display projection supplied by the main Flutter host after a
+/// typed Rust query. It is never persisted as an application preference.
+class QuickUnlockPresentation {
+  const QuickUnlockPresentation({
+    this.configured = false,
+    this.canEnable = false,
+    this.canDisable = false,
+    this.working = false,
+    this.error,
+  });
+  final bool configured, canEnable, canDisable, working;
+  final String? error;
+  static QuickUnlockPresentation? parse(Object? raw) {
+    if (raw is! Map ||
+        raw['configured'] is! bool ||
+        raw['canEnable'] is! bool ||
+        raw['canDisable'] is! bool ||
+        raw['working'] is! bool ||
+        (raw['error'] != null && raw['error'] is! String))
+      return null;
+    return QuickUnlockPresentation(
+      configured: raw['configured'] as bool,
+      canEnable: raw['canEnable'] as bool,
+      canDisable: raw['canDisable'] as bool,
+      working: raw['working'] as bool,
+      error: raw['error'] as String?,
+    );
+  }
+
+  Map<String, dynamic> toMap() => {
+    'configured': configured,
+    'canEnable': canEnable,
+    'canDisable': canDisable,
+    'working': working,
+    'error': error,
+  };
+}
+
 /// Shared Flutter content for the independent settings window and dialog host.
 class PreferencesForm extends StatelessWidget {
   const PreferencesForm({
@@ -134,6 +172,8 @@ class PreferencesForm extends StatelessWidget {
     required this.enabled,
     required this.onChanged,
     this.quickUnlockAvailable,
+    this.quickUnlock,
+    this.onQuickUnlockChanged,
     this.focusNodes,
     this.onPreferenceEdited,
     this.canUseVaultActions = false,
@@ -158,6 +198,8 @@ class PreferencesForm extends StatelessWidget {
   final AppPreferences value;
   final bool enabled, canUseVaultActions, canManualBackup, canBrowseBackups;
   final bool? quickUnlockAvailable;
+  final QuickUnlockPresentation? quickUnlock;
+  final ValueChanged<bool>? onQuickUnlockChanged;
   final ValueChanged<AppPreferences> onChanged;
   final VoidCallback? onManualBackup, onBrowseBackups;
   @override
@@ -393,11 +435,42 @@ class PreferencesForm extends StatelessWidget {
         const Divider(height: 32),
         Text('快速解锁', style: Theme.of(context).textTheme.titleSmall),
         const SizedBox(height: 8),
-        Text(
-          quickUnlockAvailable!
-              ? '此 Mac 支持生物识别。快速解锁尚未启用，仍需输入主密码。'
-              : '此 Mac 当前没有可用的生物识别，仍需输入主密码。',
+        SwitchListTile(
+          key: const Key('quick-unlock-preference'),
+          contentPadding: EdgeInsets.zero,
+          title: const Text('使用 Touch ID 解锁当前密码库'),
+          subtitle: Text(
+            quickUnlock?.working == true
+                ? '正在处理…'
+                : quickUnlock?.configured == true
+                ? (quickUnlockAvailable!
+                      ? '已开启，仍可使用主密码解锁。'
+                      : '已开启，但此 Mac 当前无法使用生物识别，请使用主密码。')
+                : !quickUnlockAvailable!
+                ? '此 Mac 当前没有可用的生物识别，仍需输入主密码。'
+                : quickUnlock?.canEnable == true
+                ? '开启后可使用 Touch ID，主密码始终可用。'
+                : '请先用主密码解锁密码库。',
+          ),
+          value: quickUnlock?.configured == true,
+          onChanged:
+              enabled &&
+                  quickUnlock?.working != true &&
+                  onQuickUnlockChanged != null &&
+                  (quickUnlock?.configured == true
+                      ? quickUnlock?.canDisable == true
+                      : quickUnlockAvailable! && quickUnlock?.canEnable == true)
+              ? onQuickUnlockChanged
+              : null,
         ),
+        if (quickUnlock?.error case final message?)
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              message,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
       ],
     ],
   );

@@ -10,7 +10,16 @@ import 'package:keeplune/settings_window.dart';
 class SettingsBackend {
   Map<String, dynamic> preferences = const AppPreferences().toMap();
   bool canUseVaultActions = false, failSave = false, allowAction = true;
-  bool malformed = false;
+  bool malformed = false, lostQuickActionReply = false, quickAvailable = true;
+  String presentation = 'settings-a';
+  Completer<bool>? quickReply;
+  Map<String, dynamic> quick = {
+    'configured': false,
+    'canEnable': false,
+    'canDisable': false,
+    'working': false,
+    'error': null,
+  };
   bool? canManualBackup, canBrowseBackups;
   Completer<Map<String, dynamic>>? initial, saving;
   final calls = <MethodCall>[];
@@ -19,7 +28,9 @@ class SettingsBackend {
     'canUseVaultActions': canUseVaultActions,
     'canManualBackup': canManualBackup ?? canUseVaultActions,
     'canBrowseBackups': canBrowseBackups ?? canUseVaultActions,
-    'quickUnlockAvailable': true,
+    'quickUnlockAvailable': quickAvailable,
+    'presentation': presentation,
+    'quickUnlock': quick,
     'accent': 0xff2878d7,
     'backupLocation': {
       'isDefault': true,
@@ -51,6 +62,22 @@ class SettingsBackend {
         preferences = submitted;
         return preferences;
       case 'vaultAction':
+        return allowAction;
+      case 'quickUnlockAction':
+        final args = call.arguments as Map;
+        expect(args.keys.toSet(), {'action', 'presentation'});
+        if (quickReply != null) return quickReply!.future;
+        if (args['presentation'] != presentation) return false;
+        if (lostQuickActionReply) {
+          quick = {
+            'configured': args['action'] == 'enable',
+            'canEnable': args['action'] != 'enable',
+            'canDisable': args['action'] == 'enable',
+            'working': false,
+            'error': null,
+          };
+          throw PlatformException(code: 'lost-ack');
+        }
         return allowAction;
     }
     throw StateError('unexpected settings platform operation');
@@ -115,6 +142,255 @@ void main() {
     });
     return found;
   }
+
+  testWidgets(
+    'settings gestures echo their originating presentation and ignore stale acknowledgments after reopening',
+    (tester) async {
+      final oldReply = Completer<bool>();
+      final backend = SettingsBackend()
+        ..quickReply = oldReply
+        ..quick = {
+          'configured': false,
+          'canEnable': true,
+          'canDisable': false,
+          'working': false,
+          'error': null,
+        };
+      await mount(tester, backend);
+      await tap(tester, find.byKey(const Key('quick-unlock-preference')));
+      expect(
+        backend.calls
+            .lastWhere((call) => call.method == 'quickUnlockAction')
+            .arguments,
+        {'action': 'enable', 'presentation': 'settings-a'},
+      );
+      backend.presentation = 'settings-b';
+      await pushed(tester, backend.snapshot());
+      oldReply.complete(false);
+      await tester.pumpAndSettle();
+      expect(
+        backend.calls.where((call) => call.method == 'snapshot').length,
+        1,
+      );
+      expect(find.text('暂时无法更改快速解锁，请稍后重试。'), findsNothing);
+      backend.quickReply = null;
+      await tap(tester, find.byKey(const Key('quick-unlock-preference')));
+      expect(
+        backend.calls
+            .lastWhere((call) => call.method == 'quickUnlockAction')
+            .arguments,
+        {'action': 'enable', 'presentation': 'settings-b'},
+      );
+      expect(
+        backend.calls
+            .where((call) => call.method == 'quickUnlockAction')
+            .length,
+        2,
+      );
+    },
+  );
+
+  testWidgets(
+    'unavailable biometry never blocks disabling an existing configuration',
+    (tester) async {
+      final backend = SettingsBackend()
+        ..quickAvailable = false
+        ..quick = {
+          'configured': true,
+          'canEnable': false,
+          'canDisable': true,
+          'working': false,
+          'error': null,
+        };
+      await mount(tester, backend);
+      expect(
+        tester
+            .widget<SwitchListTile>(
+              find.byKey(const Key('quick-unlock-preference')),
+            )
+            .onChanged,
+        isNotNull,
+      );
+      await tap(tester, find.byKey(const Key('quick-unlock-preference')));
+      expect(
+        backend.calls
+            .lastWhere((call) => call.method == 'quickUnlockAction')
+            .arguments,
+        {'action': 'disable', 'presentation': backend.presentation},
+      );
+      expect(backend.saves, 0);
+    },
+  );
+
+  testWidgets(
+    'lost settings delivery ACK reloads real state without submitting again or showing false failure',
+    (tester) async {
+      final backend = SettingsBackend()
+        ..lostQuickActionReply = true
+        ..quick = {
+          'configured': false,
+          'canEnable': true,
+          'canDisable': false,
+          'working': false,
+          'error': null,
+        };
+      await mount(tester, backend);
+      await tap(tester, find.byKey(const Key('quick-unlock-preference')));
+      expect(
+        backend.calls
+            .where((call) => call.method == 'quickUnlockAction')
+            .length,
+        1,
+      );
+      expect(
+        tester
+            .widget<SwitchListTile>(
+              find.byKey(const Key('quick-unlock-preference')),
+            )
+            .value,
+        isTrue,
+      );
+      expect(find.text('暂时无法更改快速解锁，请稍后重试。'), findsNothing);
+      expect(backend.saves, 0);
+    },
+  );
+
+  testWidgets(
+    'quick unlock sends one task intent and waits for authoritative configuration',
+    (tester) async {
+      final backend = SettingsBackend()
+        ..quick = {
+          'configured': false,
+          'canEnable': true,
+          'canDisable': false,
+          'working': false,
+          'error': null,
+        };
+      await mount(tester, backend);
+      await tap(tester, find.byKey(const Key('quick-unlock-preference')));
+      expect(
+        backend.calls
+            .where((call) => call.method == 'quickUnlockAction')
+            .length,
+        1,
+      );
+      expect(
+        backend.calls
+            .lastWhere((call) => call.method == 'quickUnlockAction')
+            .arguments,
+        {'action': 'enable', 'presentation': backend.presentation},
+      );
+      expect(
+        tester
+            .widget<SwitchListTile>(
+              find.byKey(const Key('quick-unlock-preference')),
+            )
+            .value,
+        isFalse,
+      );
+      expect(
+        tester
+            .widget<SwitchListTile>(
+              find.byKey(const Key('quick-unlock-preference')),
+            )
+            .onChanged,
+        isNull,
+      );
+      backend.quick = {
+        'configured': true,
+        'canEnable': false,
+        'canDisable': true,
+        'working': false,
+        'error': null,
+      };
+      await pushed(tester, backend.snapshot());
+      expect(
+        tester
+            .widget<SwitchListTile>(
+              find.byKey(const Key('quick-unlock-preference')),
+            )
+            .value,
+        isTrue,
+      );
+      expect(backend.saves, 0);
+      await tap(tester, find.byKey(const Key('quick-unlock-preference')));
+      expect(
+        backend.calls
+            .lastWhere((call) => call.method == 'quickUnlockAction')
+            .arguments,
+        {'action': 'disable', 'presentation': backend.presentation},
+      );
+      expect(
+        backend.calls
+            .where((call) => call.method == 'quickUnlockAction')
+            .length,
+        2,
+      );
+    },
+  );
+
+  testWidgets(
+    'quick unlock cancellation leaves disabled state without an error or preference write',
+    (tester) async {
+      final backend = SettingsBackend()
+        ..quick = {
+          'configured': false,
+          'canEnable': true,
+          'canDisable': false,
+          'working': false,
+          'error': null,
+        };
+      await mount(tester, backend);
+      await tap(tester, find.byKey(const Key('quick-unlock-preference')));
+      await pushed(tester, backend.snapshot());
+      expect(
+        tester
+            .widget<SwitchListTile>(
+              find.byKey(const Key('quick-unlock-preference')),
+            )
+            .value,
+        isFalse,
+      );
+      expect(
+        tester
+            .widget<SwitchListTile>(
+              find.byKey(const Key('quick-unlock-preference')),
+            )
+            .onChanged,
+        isNotNull,
+      );
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(backend.saves, 0);
+    },
+  );
+
+  testWidgets(
+    'quick unlock failure shows one actionable error and does not claim enabled',
+    (tester) async {
+      final backend = SettingsBackend()
+        ..quick = {
+          'configured': false,
+          'canEnable': true,
+          'canDisable': false,
+          'working': false,
+          'error': '无法开启快速解锁，请使用主密码并稍后重试。',
+        };
+      await mount(tester, backend);
+      await tester.ensureVisible(
+        find.byKey(const Key('quick-unlock-preference')),
+      );
+      expect(find.text('无法开启快速解锁，请使用主密码并稍后重试。'), findsOneWidget);
+      expect(
+        tester
+            .widget<SwitchListTile>(
+              find.byKey(const Key('quick-unlock-preference')),
+            )
+            .value,
+        isFalse,
+      );
+      expect(backend.saves, 0);
+    },
+  );
 
   testWidgets(
     'keyboard focus stays on a changed setting after automatic save',
@@ -479,7 +755,7 @@ void main() {
       tester.platformDispatcher.textScaleFactorTestValue = 2;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('此 Mac 支持生物识别。快速解锁尚未启用，仍需输入主密码。'));
+      await tester.ensureVisible(find.text('请先用主密码解锁密码库。'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     },

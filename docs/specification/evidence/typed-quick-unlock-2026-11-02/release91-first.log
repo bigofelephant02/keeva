@@ -1,0 +1,28 @@
+Legacy environment variables detected:
+  FVM_HOME → Consider using FVM_CACHE_PATH
+
+Resolving dependencies...
+Downloading packages...
+  material_color_utilities 0.13.0 (0.13.1 available)
+  test_api 0.7.12 (0.7.15 available)
+  vector_math 2.4.3 (2.4.4 available)
+  web 1.1.1 (1.1.2 available)
+Got dependencies!
+4 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+   Compiling oslog v0.2.0
+   Compiling dart-sys v4.1.5
+   Compiling flutter_rust_bridge v2.13.0
+   Compiling vault_native v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_native)
+    Finished `release` profile [optimized] target(s) in 9.66s
+PASS: libvault_native.a: 709 Mach-O minimums <= macOS 12.0
+Legacy environment variables detected:
+  FVM_HOME → Consider using FVM_CACHE_PATH
+
+Building macOS application...                                   
+✓ Built build/macos/Build/Products/Release/Keeplune.app (36.8MB)
+PASS: Keeplune: 1 Mach-O minimums <= macOS 12.0
+/Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/build/macos/Build/Products/Release/Keeplune.app/Contents/Frameworks/App.framework: replacing existing signature
+/Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/build/macos/Build/Products/Release/Keeplune.app: replacing existing signature
+Built /Users/taicheng/dev/source/taicheng/keeplune/apps/desktop/build/macos/Build/Products/Release/Keeplune.app
+{"product": "Keeplune", "version": "0.1.0", "build": "91", "bundle_identifier": "dev.keeplune.desktop", "archive": "target/release-artifacts/Keeplune-0.1.0-91.zip", "archive_bytes": 15991211, "sha256": "660fd913d0ff27dcf8258958d75d3d52c864e4b8e6f1ec4a2a386a8875672e54", "signature_verified": true, "signing": "ad-hoc", "sandbox": true, "created_utc": "2026-11-02T00:40:40Z"}

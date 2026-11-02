@@ -3046,3 +3046,116 @@ pub fn cancel_vault_creation(
         Err(BridgeVaultCreationError::InvalidHandle)
     }
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BridgeQuickUnlockError {
+    InvalidArgument,
+    InvalidHandle,
+    Locked,
+    StaleEpoch,
+    AuthenticationFailed,
+    InvalidDatabase,
+    InvalidKeyFile,
+    UnsupportedFormat,
+    Conflict,
+    NotFound,
+    ResourceLimit,
+    Internal,
+    Cancelled,
+    Unavailable,
+    Uncertain,
+}
+pub struct BridgeQuickUnlockState {
+    pub host: u64,
+    pub source: u64,
+    pub enabled: bool,
+    pub can_enable: bool,
+    pub can_disable: bool,
+    pub can_authenticate: bool,
+}
+pub fn query_vault_quick_unlock(
+    host_handle: u64,
+    source_handle: u64,
+    session_handle: Option<u64>,
+    epoch: Option<u64>,
+) -> Result<BridgeQuickUnlockState, BridgeQuickUnlockError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        super::typed_quick::query(host_handle, source_handle, session_handle, epoch)
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (host_handle, source_handle, session_handle, epoch);
+        Err(BridgeQuickUnlockError::Unavailable)
+    }
+}
+pub fn enable_vault_quick_unlock(
+    host_handle: u64,
+    source_handle: u64,
+    session_handle: u64,
+    epoch: u64,
+    operation: u64,
+) -> Result<BridgeQuickUnlockState, BridgeQuickUnlockError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        super::typed_quick::enable(host_handle, source_handle, session_handle, epoch, operation)
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (host_handle, source_handle, session_handle, epoch, operation);
+        Err(BridgeQuickUnlockError::Unavailable)
+    }
+}
+pub fn disable_vault_quick_unlock(
+    host_handle: u64,
+    source_handle: u64,
+    session_handle: u64,
+    epoch: u64,
+    operation: u64,
+) -> Result<BridgeQuickUnlockState, BridgeQuickUnlockError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        super::typed_quick::disable(host_handle, source_handle, session_handle, epoch, operation)
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (host_handle, source_handle, session_handle, epoch, operation);
+        Err(BridgeQuickUnlockError::Unavailable)
+    }
+}
+pub fn cancel_vault_quick_unlock(
+    host_handle: u64,
+    source_handle: u64,
+    operation: u64,
+) -> Result<(), BridgeQuickUnlockError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        super::typed_quick::cancel(host_handle, source_handle, operation)
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (host_handle, source_handle, operation);
+        Err(BridgeQuickUnlockError::Unavailable)
+    }
+}
+pub fn quick_unlock_vault(
+    host_handle: u64,
+    source_handle: u64,
+    request_editable: bool,
+    unlock_attempt: u64,
+) -> Result<BridgeVaultUnlock, BridgeQuickUnlockError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        super::typed_quick::authenticate(
+            host_handle,
+            source_handle,
+            request_editable,
+            unlock_attempt,
+        )
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (host_handle, source_handle, request_editable, unlock_attempt);
+        Err(BridgeQuickUnlockError::Unavailable)
+    }
+}

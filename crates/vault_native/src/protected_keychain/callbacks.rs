@@ -158,6 +158,19 @@ fn unavailable(status: i32) -> bool {
     matches!(status, -25291 | -25308 | -34018 | -4)
 }
 impl ProtectedKeychain for CallbackKeychain {
+    fn publish_configuration_if_current(
+        &self,
+        publish: &mut dyn FnMut() -> Result<(), vault_domain::CoreError>,
+    ) -> Result<(), vault_domain::CoreError> {
+        let _gate = self
+            .delivery
+            .lock()
+            .map_err(|_| vault_domain::CoreError::Internal)?;
+        if self.canceled.load(Ordering::SeqCst) {
+            return Err(vault_domain::CoreError::StaleEpoch);
+        }
+        publish()
+    }
     fn publish_if_current(
         &self,
         publish: &mut dyn FnMut()
