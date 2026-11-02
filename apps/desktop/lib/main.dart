@@ -648,6 +648,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   set workspaceError(String? value) =>
       draftFormController.update(error: () => value);
   bool busy = false, syncing = false, loadingDetail = false;
+  String? detailError;
   int offset = 0, total = 0, searchRequest = 0, selectionRequest = 0;
   WindowSessionController get sessionController =>
       ref.read(windowSessionProvider.notifier);
@@ -1670,6 +1671,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
     revealTimers.clear();
     loadingDetail = false;
+    detailError = null;
     openingURL = false;
     detailRevision = null;
   }
@@ -4172,7 +4174,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       }
     } on PlatformException catch (e) {
       if (mounted && generation == operation && request == selectionRequest)
-        setState(() => failure(e));
+        setState(() {
+          presentationFailureGeneration++;
+          savedContentReloadAvailable = false;
+          detailError = e.message ?? '暂时无法加载条目详情，请重试。';
+        });
     } finally {
       if (mounted && generation == operation && request == selectionRequest)
         setState(() {
@@ -8511,6 +8517,29 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       ? const Center(child: Text('选择条目查看详情'))
       : loadingDetail
       ? const Center(child: CircularProgressIndicator())
+      : detailError != null
+      ? Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(detailError!, textAlign: TextAlign.center),
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: busy || editing || leaving || selected == null
+                      ? null
+                      : () => selectEntry({
+                          'id': selected,
+                          'title': selectedTitle,
+                          'username': selectedUsername,
+                        }),
+                  child: const Text('重试加载'),
+                ),
+              ],
+            ),
+          ),
+        )
       : ListView(
           padding: const EdgeInsets.all(24),
           children: [
