@@ -215,3 +215,9 @@ A-05bm普通writer已统一typed授权/确认/claim，旧Swift bind/state仅内�
 ## 2026-11-02：副本接纳失败终态修复
 
 副本open平台能力会消费请求/reset/sourceChanging后才返回文件读取失败。Flutter现按operation处理saved_not_opened，不被旧selection门吞掉，也不显示旧请求无效重试；保留现有打开库入口。fixture已按真实顺序修正，19项含锁定迟到/analyze通过，未做新GUI。先前上一节“真正失败后重试打开”的描述由此修正，勿恢复旧按钮。详见product-operation-simplification.md末节，30/37、7未完成。
+
+## 2026-11-02 用户明确移除旁白：以本节为准
+
+VoiceOver专用支持及朗读验收已移出V1，替代此前暂缓，不再阻断发布。已删自定义原生AX树/parent重定向和设置引擎启动预热；保留原生语义、密码安全、键盘/焦点、缩放/对比度。SPEC UI-03、AGENTS、TASKS当前缺口及发布脚本已同步；历史记录不再安排旁白任务。Native输入焦点smoke、Release93编译/ad-hoc Sandbox签名通过，未做删除后GUI或更新正式65。
+
+92隔离仅实际普通解锁/另存取消通过，路径弹层自动化未完成，无副本保存。应用菜单退出未结束进程，已请求人工取消面板并退出；不能强制退出或删除运行的helper。93构建app已注销移Trash，92运行helper待清理，合成库/容器/归档保留。固定30/37、7未完成。详见evidence/remove-voiceover-2026-11-02/。

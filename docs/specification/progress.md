@@ -1,3 +1,9 @@
+## 2026-11-02：按用户决定移除旁白专用支持
+
+移除VoiceOver专用支持与朗读验收，替代暂缓。删除原生输入自定义AX树/parent重定向、旁白所需设置引擎启动预热；保留密码遮蔽、原生语义、键盘焦点、缩放与对比度。SPEC/AGENTS/TASKS及发布脚本同步。Native焦点smoke与Release93编译/签名/Sandbox通过，删除后GUI未验收，正式65未更新。
+
+92隔离实机普通解锁与另存取消通过，路径弹层工具输入未完成，无副本保存。应用菜单退出未结束进程，需人工取消；93构建app已注销移Trash，92helper待正常退出再清理，不强制退出。证据evidence/remove-voiceover-2026-11-02/。固定30/37完成、7项未完成，其余缺口保持。
+
 ## 2026-11-02：修复副本打开失败被吞掉
 
 依据真实原生调用顺序补sourceChanging→saved_not_opened回归，修复普通/恢复副本切换来源后错误被旧selection门禁忽略。终态明确提示副本已保存但未能打开，使用现有打开入口，不再给已消费请求显示无效重试；锁定后旧错误仍撤销。19项定向/analyze通过，无Swift/Rust业务改动，无新GUI或应用更新。见product-operation-simplification.md末节及evidence/copy-open-terminal-2026-11-02/；固定30/37完成、7项未完成。
