@@ -17,13 +17,13 @@ class _SamplePagesState extends State<SamplePages> {
   final website = TextEditingController(
     text: 'https://northwind.example.invalid',
   );
-  final notes = TextEditingController(text: '这是用于讨论设计的虚构条目，不连接密码库。');
+  final notes = TextEditingController(text: '团队共享服务账号。');
   int page = 1, unlockScenario = 0;
   bool masterVisible = false,
       passwordVisible = false,
       unlockError = false,
       favorite = false,
-      showList = false;
+      showList = true;
   String? copied;
   Timer? copyTimer;
   List<String> saved = [
@@ -31,8 +31,38 @@ class _SamplePagesState extends State<SamplePages> {
     'design@example.invalid',
     'demo-password',
     'https://northwind.example.invalid',
-    '这是用于讨论设计的虚构条目，不连接密码库。',
+    '团队共享服务账号。',
   ];
+  late final records = <List<String>>[
+    saved,
+    ['家庭网络', 'home', 'sample-network-only', '', '客厅路由器。'],
+    [
+      '工作邮箱',
+      'work@example.invalid',
+      'sample-mail-only',
+      'https://mail.example.invalid',
+      '',
+    ],
+  ];
+  final favorites = <int>{0};
+  int selectedEntry = 0;
+  bool onlyFavorites = false;
+  String query = '';
+  IconData entryIcon(int index) => switch (index) {
+    1 => Icons.wifi_outlined,
+    2 => Icons.mail_outline,
+    _ => Icons.language_outlined,
+  };
+  void selectEntry(int index) => setState(() {
+    selectedEntry = index;
+    saved = records[index];
+    for (var i = 0; i < editors.length; i++) editors[i].text = saved[i];
+    favorite = favorites.contains(index);
+    passwordVisible = false;
+    copied = null;
+    showList = false;
+  });
+
   List<TextEditingController> get editors => [
     title,
     username,
@@ -93,57 +123,11 @@ class _SamplePagesState extends State<SamplePages> {
       backgroundColor: d.surface,
       resizeToAvoidBottomInset: true,
       body: SafeArea(
-        child: Column(
-          children: [
-            Container(
-              color: d.background,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text('样板', style: Theme.of(context).textTheme.bodySmall),
-                  for (final entry in const ['解锁', '详情', '编辑'].asMap().entries)
-                    KButton(
-                      entry.value,
-                      kind: page == entry.key
-                          ? KButtonKind.primary
-                          : KButtonKind.quiet,
-                      onPressed: () => setState(() {
-                        page = entry.key;
-                        showList = false;
-                      }),
-                    ),
-                  if (page == 0)
-                    DropdownButtonHideUnderline(
-                      child: DropdownButton<int>(
-                        value: unlockScenario,
-                        isDense: true,
-                        items: const [
-                          DropdownMenuItem(value: 0, child: Text('正常情境')),
-                          DropdownMenuItem(value: 1, child: Text('密码错误情境')),
-                          DropdownMenuItem(value: 2, child: Text('文件失效情境')),
-                        ],
-                        onChanged: (v) => setState(() {
-                          unlockScenario = v!;
-                          unlockError = false;
-                        }),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const Divider(),
-            Expanded(
-              child: switch (page) {
-                0 => unlock(context),
-                1 => detail(context),
-                _ => editor(context),
-              },
-            ),
-          ],
-        ),
+        child: switch (page) {
+          0 => unlock(context),
+          1 => detail(context),
+          _ => editor(context),
+        },
       ),
     );
   }
@@ -238,30 +222,81 @@ class _SamplePagesState extends State<SamplePages> {
     }
   });
 
-  Widget sampleList(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Padding(
-        padding: const EdgeInsets.all(KSpace.lg),
-        child: Text('所有条目', style: Theme.of(context).textTheme.titleMedium),
-      ),
-      const Divider(),
-      Expanded(
-        child: ListView(
-          padding: const EdgeInsets.all(6),
-          children: [
-            for (final name in [saved.first, '家庭网络', '安全笔记', '旅行证件'])
-              KListRow(
-                title: name,
-                subtitle: name == saved.first ? saved[1] : '个人密码库',
-                selected: name == saved.first,
-                onTap: () => setState(() => showList = false),
+  Widget sampleList(BuildContext context) {
+    final visible = records.asMap().entries.where(
+      (entry) =>
+          (!onlyFavorites || favorites.contains(entry.key)) &&
+          '${entry.value[0]} ${entry.value[1]}'.toLowerCase().contains(
+            query.toLowerCase(),
+          ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(KSpace.lg),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  onlyFavorites ? '收藏' : '所有条目',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
               ),
-          ],
+              KIconAction(
+                icon: onlyFavorites ? Icons.star : Icons.star_outline,
+                label: onlyFavorites ? '显示所有条目' : '只看收藏',
+                selected: onlyFavorites,
+                onPressed: () => setState(() => onlyFavorites = !onlyFavorites),
+              ),
+              KIconAction(
+                icon: Icons.lock_outline,
+                label: '锁定',
+                onPressed: () => setState(() {
+                  page = 0;
+                  master.clear();
+                }),
+              ),
+            ],
+          ),
         ),
-      ),
-    ],
-  );
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          child: TextFormField(
+            initialValue: query,
+            decoration: const InputDecoration(
+              hintText: '搜索',
+              prefixIcon: Icon(Icons.search, size: 18),
+            ),
+            onChanged: (value) => setState(() => query = value),
+          ),
+        ),
+        const Divider(),
+        Expanded(
+          child: visible.isEmpty
+              ? Center(
+                  child: Text(
+                    '没有匹配条目',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                )
+              : ListView(
+                  padding: const EdgeInsets.all(8),
+                  children: [
+                    for (final entry in visible)
+                      KListRow(
+                        icon: entryIcon(entry.key),
+                        title: entry.value[0],
+                        subtitle: entry.value[1],
+                        selected: selectedEntry == entry.key,
+                        onTap: () => selectEntry(entry.key),
+                      ),
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
 
   Widget detail(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
@@ -286,26 +321,14 @@ class _SamplePagesState extends State<SamplePages> {
                     KListRow(
                       title: '所有条目',
                       icon: Icons.grid_view_outlined,
-                      selected: true,
-                      onTap: () {},
+                      selected: !onlyFavorites,
+                      onTap: () => setState(() => onlyFavorites = false),
                     ),
                     KListRow(
                       title: '收藏',
                       icon: Icons.star_outline,
-                      onTap: () {},
-                    ),
-                    KListRow(title: '最近使用', icon: Icons.schedule, onTap: () {}),
-                    const SizedBox(height: 20),
-                    Text('分组', style: Theme.of(context).textTheme.bodySmall),
-                    KListRow(
-                      title: '个人',
-                      icon: Icons.folder_outlined,
-                      onTap: () {},
-                    ),
-                    KListRow(
-                      title: '工作',
-                      icon: Icons.folder_outlined,
-                      onTap: () {},
+                      selected: onlyFavorites,
+                      onTap: () => setState(() => onlyFavorites = true),
                     ),
                   ],
                 ),
@@ -342,7 +365,19 @@ class _SamplePagesState extends State<SamplePages> {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.key_outlined, color: d.accent),
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: d.secondaryContainer,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Icon(
+                            entryIcon(selectedEntry),
+                            color: d.onSecondaryContainer,
+                            size: 24,
+                          ),
+                        ),
                         const SizedBox(width: 12),
                         Flexible(
                           child: Text(
@@ -357,10 +392,21 @@ class _SamplePagesState extends State<SamplePages> {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         KIconAction(
-                          icon: favorite ? Icons.star : Icons.star_outline,
-                          label: favorite ? '取消收藏' : '收藏',
-                          selected: favorite,
-                          onPressed: () => setState(() => favorite = !favorite),
+                          icon: favorites.contains(selectedEntry)
+                              ? Icons.star
+                              : Icons.star_outline,
+                          label: favorites.contains(selectedEntry)
+                              ? '取消收藏'
+                              : '收藏',
+                          selected: favorites.contains(selectedEntry),
+                          onPressed: () => setState(() {
+                            favorite = !favorites.contains(selectedEntry);
+                            if (favorite) {
+                              favorites.add(selectedEntry);
+                            } else {
+                              favorites.remove(selectedEntry);
+                            }
+                          }),
                         ),
                         KButton(
                           '编辑',
@@ -372,8 +418,7 @@ class _SamplePagesState extends State<SamplePages> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                Text('个人 / 登录账号', style: Theme.of(context).textTheme.bodySmall),
+
                 const SizedBox(height: KSpace.sectionGap),
                 detailField(context, '用户名', saved[1]),
                 detailField(
@@ -382,11 +427,13 @@ class _SamplePagesState extends State<SamplePages> {
                   passwordVisible ? saved[2] : '••••••••••••',
                   sensitive: true,
                 ),
-                detailField(context, '网址', saved[3]),
+                if (saved[3].isNotEmpty) detailField(context, '网址', saved[3]),
                 const SizedBox(height: 8),
-                Text('备注', style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: 8),
-                SelectableText(saved[4]),
+                if (saved[4].isNotEmpty) ...[
+                  Text('备注', style: Theme.of(context).textTheme.bodySmall),
+                  const SizedBox(height: 8),
+                  SelectableText(saved[4]),
+                ],
                 const SizedBox(height: 24),
                 const Divider(),
                 const SizedBox(height: 12),
@@ -439,8 +486,6 @@ class _SamplePagesState extends State<SamplePages> {
             ),
           ],
         ),
-        if (copied == label)
-          Text('已复制', style: TextStyle(color: KDesign.of(context).accent)),
       ],
     ),
   );
@@ -531,8 +576,6 @@ class _SamplePagesState extends State<SamplePages> {
                 editorField(context, '密码', password, secret: true),
                 editorField(context, '网址', website, type: TextInputType.url),
                 const SizedBox(height: 8),
-                Text('备注', style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: 16),
                 editorField(context, '备注', notes, lines: 4),
               ],
             ),
@@ -550,21 +593,16 @@ class _SamplePagesState extends State<SamplePages> {
                   children: [
                     KButton('取消', onPressed: cancelEdit),
                     KButton(
-                      '保存',
+                      '完成',
                       kind: KButtonKind.primary,
                       onPressed: () => setState(() {
                         saved = editors.map((e) => e.text).toList();
+                        records[selectedEntry] = saved;
                         page = 1;
                         passwordVisible = false;
                       }),
                     ),
                   ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '仅更新当前演示内容，不写入文件。',
-                  style: Theme.of(context).textTheme.bodySmall,
-                  textAlign: TextAlign.end,
                 ),
               ],
             ),

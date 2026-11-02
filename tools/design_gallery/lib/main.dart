@@ -256,7 +256,7 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
                               controls(setState),
                               const SizedBox(height: 24),
                               Text(
-                                '设计规范 0.7\n独立开发入口，无密码库连接。',
+                                '内存样板 · 无密码库连接',
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                             ],
@@ -301,12 +301,6 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
                                         style: Theme.of(context)
                                             .textTheme
                                             .titleMedium,
-                                      ),
-                                      Text(
-                                        'Fidelity · 中性背景 · 拖动窗口查看响应式布局 · ${profile.label}字体与尺寸预设',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall,
                                       ),
                                     ],
                                   ),
