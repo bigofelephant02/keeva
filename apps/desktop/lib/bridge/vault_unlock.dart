@@ -245,7 +245,7 @@ Future<Map<String, dynamic>> unlockSelectedVault({
     throw switch (error) {
       frb.BridgeUnlockError.authenticationFailed => PlatformException(
         code: 'core_5',
-        message: '无法验证主密码。请检查密码；当前版本暂不支持需要密钥文件的密码库。',
+        message: '无法解锁，请检查主密码。',
       ),
       frb.BridgeUnlockError.unsupportedFormat => PlatformException(
         code: 'core_7',

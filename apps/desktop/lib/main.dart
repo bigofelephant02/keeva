@@ -122,7 +122,6 @@ Future<void> initializeRustBridge() async {
 }
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
   ProtectedClipboardBinding();
   runApp(
     BridgeBootstrap(
@@ -1871,6 +1870,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   int presentationFailureGeneration = 0;
   bool savedContentReloadAvailable = false;
   bool vaultReselectionAvailable = false;
+  bool get showPasswordError =>
+      token == null && name != null && error == '无法解锁，请检查主密码。';
+
   void failure(PlatformException e) {
     vaultReselectionAvailable = false;
     presentationFailureGeneration++;
@@ -9417,7 +9419,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                     ),
                   ],
                 ),
-              if (error != null)
+              if (error != null && !showPasswordError)
                 MaterialBanner(
                   key: const Key('error'),
                   content: Semantics(liveRegion: true, child: Text(error!)),
@@ -10548,8 +10550,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                             onSubmitted: (_) {
                                               if (!busy) unlock();
                                             },
-                                            decoration: const InputDecoration(
-                                              label: ExcludeSemantics(
+                                            onChanged: (_) {
+                                              if (showPasswordError)
+                                                setState(() => error = null);
+                                            },
+                                            decoration: InputDecoration(
+                                              errorText: showPasswordError
+                                                  ? error
+                                                  : null,
+                                              errorMaxLines: 2,
+                                              label: const ExcludeSemantics(
                                                 child: Text('主密码'),
                                               ),
                                               border: OutlineInputBorder(),

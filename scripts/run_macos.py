@@ -28,7 +28,10 @@ def seal(bundle):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--build-only', action='store_true')
+    parser.add_argument('--hot', action='store_true', help='Flutter debug hot reload; reuse existing Rust archive')
     args = parser.parse_args()
+    if args.hot and args.build_only:
+        parser.error('--hot cannot be combined with --build-only')
     bundle = APP / 'build/macos/Build/Products/Release/Keeplune.app'
     # Never overwrite a running checkout build or launch beside another Keeplune.
     def running():
@@ -37,6 +40,13 @@ def main():
         print('请在 Keeplune 中保存修改并正常退出；退出后自动继续编译。', flush=True)
         while running():
             time.sleep(1)
+    if args.hot:
+        archive = ROOT / 'target/local-product/release/libvault_native.a'
+        if not archive.exists():
+            raise SystemExit('请先运行一次普通构建以生成Rust库，再使用--hot。')
+        print('复用已有Rust库；Rust/FFI变化后需重新普通构建。按r热重载，R热重启，q退出。', flush=True)
+        run(['fvm', 'flutter', 'run', '-d', 'macos', '--debug'], APP)
+        return
     with MacosBuildSourceGuard(ROOT) as guard:
         run(['fvm', 'flutter', '--no-version-check', 'pub', 'get'], APP)
         guard.capture()

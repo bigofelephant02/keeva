@@ -115,7 +115,7 @@ void main() {
                 mode == 'transport-shape'
                     ? equals('无法解锁密码库，请重试')
                     : mode == 'authentication'
-                    ? equals('无法验证主密码。请检查密码；当前版本暂不支持需要密钥文件的密码库。')
+                    ? equals('无法解锁，请检查主密码。')
                     : isNotNull,
               ),
             ),
