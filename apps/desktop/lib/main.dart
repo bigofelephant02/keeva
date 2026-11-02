@@ -90,6 +90,8 @@ import 'bridge_bootstrap.dart';
 import 'bridge/open_result.dart';
 import 'keelune_theme.dart';
 
+typedef GroupDragData = ({String id, int operation, Object? session});
+
 const coreChannel = MethodChannel('dev.keeplune/core');
 void discardNativeAttachmentTokens(Iterable<String> tokens) {
   for (final token in tokens) {
@@ -1426,7 +1428,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 (group) => group['id'] == request.id,
               );
               if (request.operation == GroupOperation.move)
-                return moveItem(group: group);
+                return moveItem(group: group, dropTarget: request.destination);
               return changeRecycle(switch (request.operation) {
                 GroupOperation.trash => 'trash_group',
                 GroupOperation.restore => 'restore_group',
@@ -6601,10 +6603,58 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         .where((group) => group['id'] == request.id)
         .firstOrNull;
     if (group == null) return false;
+    if (request.destination case final targetID?) {
+      if (request.operation != GroupOperation.move) return false;
+      final target = groups.where((item) => item['id'] == targetID).firstOrNull;
+      if (target == null || target['recycled'] == true || target['recycle_bin'] == true ||
+          targetID == group['parent']) return false;
+      String? ancestor = targetID;
+      final seen = <String>{};
+      while (ancestor != null) {
+        if (!seen.add(ancestor) || ancestor == request.id) return false;
+        final parent = groups.where((item) => item['id'] == ancestor).firstOrNull;
+        if (parent == null) return false;
+        ancestor = parent['parent'] as String?;
+      }
+    }
     return request.allowsTarget(
       root: group['parent'] == null,
       recycleBin: group['recycle_bin'] == true,
       recycled: group['recycled'] == true,
+    );
+  }
+
+  Widget groupDragSurface(Map<String, dynamic> group, Widget child) {
+    final targetID = group['id'] as String;
+    bool accepts(GroupDragData data) => data.operation == operation &&
+        identical(data.session, token) && commands.isArgumentEnabled(
+          groupOperationCommand,
+          GroupOperationRequest(data.id, GroupOperation.move, destination: targetID),
+        );
+    return DragTarget<GroupDragData>(
+      onWillAcceptWithDetails: (details) => accepts(details.data),
+      onAcceptWithDetails: (details) {
+        if (accepts(details.data)) commands.invokeArgument(
+          groupOperationCommand,
+          GroupOperationRequest(details.data.id, GroupOperation.move, destination: targetID),
+        );
+      },
+      builder: (context, candidates, rejected) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: candidates.isEmpty ? null : Theme.of(context).colorScheme.secondaryContainer,
+        ),
+        child: Draggable<GroupDragData>(
+          data: (id: targetID, operation: operation, session: token),
+          maxSimultaneousDrags: groupMenuEnabled('move', group) ? 1 : 0,
+          feedback: Material(
+            elevation: 4,
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(padding: const EdgeInsets.all(12), child: Text(group['name'] as String)),
+          ),
+          childWhenDragging: Opacity(opacity: 0.45, child: child),
+          child: child,
+        ),
+      ),
     );
   }
 
@@ -6783,7 +6833,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
-  Future<void> moveItem({Map<String, dynamic>? group}) async {
+  Future<void> moveItem({Map<String, dynamic>? group, String? dropTarget}) async {
     if (busy || editing || leaving || token?['editable'] != true) return;
     final started = operation, current = token;
     final id = group?['id'] as String? ?? selected;
@@ -6799,6 +6849,29 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     if (!authorized) {
       await authorize();
       if (!valid() || !authorized) return;
+    }
+    if (group != null && dropTarget != null) {
+      final request = GroupOperationRequest(id, GroupOperation.move, destination: dropTarget);
+      if (!canPerformGroupOperation(request)) return;
+      final target = groups.firstWhere((item) => item['id'] == dropTarget);
+      setState(() => busy = true);
+      try {
+        final result = await saveConfirmedMutation(
+          current!,
+          jsonEncode({'kind': 'move_group', 'id': id,
+            'parent': target['parent'] == null ? null : dropTarget}),
+          isCurrent: valid,
+        );
+        if (!valid() || result == null) return;
+        setState(() { dirty = false; clearSelection(); });
+        await loadGroups();
+        if (valid()) await page(0);
+      } on PlatformException catch (e) {
+        if (valid()) setState(() => failure(e));
+      } finally {
+        if (valid()) setState(() => busy = false);
+      }
+      return;
     }
     editing = true;
     final coordinator = mutationCoordinator(current, started);
@@ -9350,7 +9423,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                               children: [
                                                 for (final group
                                                     in visibleGroups())
-                                                  ListTile(
+                                                  groupDragSurface(group, ListTile(
                                                     key: ValueKey(
                                                       'group-${group['id']}',
                                                     ),
@@ -9579,7 +9652,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                                 group: group,
                                                               )
                                                         : null,
-                                                  ),
+                                                  )),
                                                 if (groups.length < groupTotal)
                                                   TextButton(
                                                     onPressed: () =>
