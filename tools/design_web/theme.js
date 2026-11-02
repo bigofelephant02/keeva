@@ -1,5 +1,7 @@
 import {argbFromHex, hexFromArgb, Hct, SchemeTonalSpot, SchemeFidelity} from '@material/material-color-utilities';
-let seed = '#37665b';
+const requestedSeed = new URLSearchParams(location.search).get('seed');
+let seed = /^#[0-9a-fA-F]{6}$/.test(requestedSeed ?? '') ? requestedSeed.toLowerCase() : '#4f5bd5';
+if (new URLSearchParams(location.search).get('mode') === 'dark') document.body.classList.add('dark');
 const picker = document.querySelector('#seed');
 const contrast = document.querySelector('#contrast');
 const variant = document.querySelector('#variant');
