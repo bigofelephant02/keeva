@@ -50,3 +50,9 @@
 - 内存泄漏、长时间运行、超大库性能；
 - Developer ID 签名、公证、Gatekeeper 首次启动；
 - Dart/系统依赖扫描与第三方安全审计；Rust 在线扫描已补充，但不替代完整安全验收。
+
+## 2026-11-02：FRB panic脱敏实现（待用户运行验收）
+
+新增专用FRB Handler，通过生成器自然引用api静态注册，不修改vendor或第三方依赖。prepare解码、worker、sync及async每次poll都进入受保护边界，panic编码固定文案且不传回溯，原payload不交给默认Dart错误编码；与C边界共用host失效规则。私有marker区分已处理panic，避免同一错误再次清理之后创建的host；不靠字符串判断。线程局部guard不可Send，不跨await。
+
+主ABI27、FRB2及DTO不变；新增子进程合成sentinel、SSE编码和poll生命周期测试代码仅cfg(test)，不进入产品入口。此前的自动化输出保留在target；用户要求后未再追加验证，未构建Release94或更新正式应用。这里记录实现，不宣称整个安全审计、真实Dart端/系统崩溃报告或内存保密性已放行。

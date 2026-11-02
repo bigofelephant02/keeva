@@ -1,4 +1,9 @@
 //! FRB lifecycle projection from the same registry as the C ABI.
+// The generator discovers this exact static inside its configured api namespace.
+// Construction is const: runtime/thread-pool initialization occurs under a guard.
+pub static FLUTTER_RUST_BRIDGE_HANDLER: crate::frb_handler::RedactedHandler =
+    crate::frb_handler::RedactedHandler::new();
+
 pub struct BridgeHostSession {
     pub handle: u64,
     pub epoch: u64,

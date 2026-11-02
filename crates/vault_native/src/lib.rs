@@ -17,6 +17,7 @@ use vault_kdbx::{KdbxCodec, MAX_DATABASE_BYTES, MAX_KEYFILE_BYTES, MAX_PASSWORD_
 mod acceptance_probe;
 mod api;
 mod frb_generated;
+mod frb_handler;
 
 mod attachments;
 #[cfg(all(unix, feature = "local-product"))]
@@ -104,19 +105,7 @@ fn guard(action: impl FnOnce() -> Result<(), Status>) -> u32 {
         Ok(Err(status)) => status as u32,
         Err(_) => {
             // Do not continue using possibly inconsistent state after an unwind.
-            let drained = hosts().drain();
-            protected_keychain::registration::clear(None, None, true);
-            #[cfg(all(unix, feature = "local-product"))]
-            typed_quick::clear(None, None);
-            #[cfg(all(unix, feature = "local-product"))]
-            protected_keychain::workspace::clear(None, None);
-            typed_unlock::attempts::clear(None);
-            typed_website::clear_host(None);
-            #[cfg(all(unix, feature = "local-product"))]
-            local::drain();
-            for host in drained {
-                host.shutdown();
-            }
+            panic_boundary::invalidate_hosts();
             Status::Internal as u32
         }
     }
