@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'bridge/totp.dart' show TotpSetupInfo;
+import 'secure_input.dart';
 
 class TotpSetupDialog extends StatefulWidget {
   const TotpSetupDialog({super.key, required this.inspect, this.readQrImage, this.pasteQrImage});
@@ -15,6 +16,7 @@ class TotpSetupDialog extends StatefulWidget {
 
 class _TotpSetupDialogState extends State<TotpSetupDialog> {
   final input = TextEditingController();
+  final inputFocus = FocusNode();
   bool checking = false, visible = false;
   String? error;
   TotpSetupInfo? setup;
@@ -26,7 +28,16 @@ class _TotpSetupDialogState extends State<TotpSetupDialog> {
     dropChannel?.setMethodCallHandler(null);
     input.clear();
     input.dispose();
+    inputFocus.dispose();
     super.dispose();
+  }
+
+  void toggleVisibility() {
+    final restoreFocus = inputFocus.hasFocus;
+    setState(() => visible = !visible);
+    if (restoreFocus) WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !checking) inputFocus.requestFocus();
+    });
   }
 
   Future<void> readImage(Future<String?> Function()? read) async {
@@ -111,13 +122,17 @@ class _TotpSetupDialogState extends State<TotpSetupDialog> {
     title: const Text('添加验证码'),
     content: SizedBox(
       width: 420,
-      child: Column(
+      child: SingleChildScrollView(
+        child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text('粘贴网站提供的设置密钥或 otpauth:// 地址。'),
           const SizedBox(height: 12),
-          TextField(
+          protectedTextField(
+            TextField(
+            key: const Key('totp-setup-input'),
+            focusNode: inputFocus,
             controller: input,
             autofocus: true,
             enabled: !checking,
@@ -133,14 +148,17 @@ class _TotpSetupDialogState extends State<TotpSetupDialog> {
               labelText: '设置密钥或地址',
               errorText: error,
               errorMaxLines: 3,
-              suffixIcon: IconButton(
-                tooltip: visible ? '隐藏密钥' : '显示密钥',
-                onPressed: checking ? null : () => setState(() => visible = !visible),
-                icon: Icon(visible ? Icons.visibility_off_outlined : Icons.visibility_outlined),
-              ),
+              suffixIcon: const SizedBox(width: 48),
             ),
             onChanged: (_) => setState(() { error = null; setup = null; }),
             onSubmitted: (_) => add(),
+            ),
+            semanticLabel: '设置密钥或地址',
+            visibilityControl: IconButton(
+              tooltip: visible ? '隐藏密钥' : '显示密钥',
+              onPressed: checking ? null : toggleVisibility,
+              icon: Icon(visible ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+            ),
           ),
           if (setup case final details?)
             Padding(
@@ -182,6 +200,7 @@ class _TotpSetupDialogState extends State<TotpSetupDialog> {
           const Text('密码与验证码保存在同一密码库，会降低两者的存储独立性。'),
           if (checking) const LinearProgressIndicator(),
         ],
+        ),
       ),
     ),
     actions: [
