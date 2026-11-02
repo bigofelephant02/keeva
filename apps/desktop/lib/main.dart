@@ -336,6 +336,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
 
   List<Map<String, dynamic>> groups = [];
   BigInt? groupRevision;
+  List<Map<String, dynamic>>? indexedGroupSource;
+  Map<String, Map<String, dynamic>> cachedGroupIndex = const {};
+  Map<String, Map<String, dynamic>> get groupIndex {
+    if (!identical(indexedGroupSource, groups)) {
+      cachedGroupIndex = {for (final group in groups) group['id'] as String: group};
+      indexedGroupSource = groups;
+    }
+    return cachedGroupIndex;
+  }
   final Set<String> collapsedGroups = {};
   List<Map<String, dynamic>> recentVaults = [];
   String? recentError;
@@ -1768,6 +1777,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     lockedVaultName = null;
     groups = [];
     groupRevision = null;
+    indexedGroupSource = null;
+    cachedGroupIndex = const {};
     collapsedGroups.clear();
     selectedGroup = null;
     favoriteIDs.clear();
@@ -6589,7 +6600,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       final data = await readGroupPage(session, more ? previousCount : 0);
       if (!mounted || started != operation || request != groupRequest) return;
       if (more && (groupRevision != data.revision || data.total.toInt() != groupTotal ||
-          data.groups.any((item) => groups.any((old) => old['id'] == item.id)))) {
+          data.groups.any((item) => groupIndex.containsKey(item.id)))) {
         if (retryChanged) {
           await loadGroups(retryChanged: false, keepCount: previousCount + 100);
           return;
@@ -6597,6 +6608,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         throw PlatformException(code: 'core_10', message: '分组已改变，请重试加载');
       }
       final loaded = [...data.groups];
+      final loadedIDs = data.groups.map((item) => item.id).toSet();
       if (!more) {
         final desired = keepCount ?? (previousCount < 100 ? 100 : previousCount);
         final wanted = desired < data.total.toInt() ? desired : data.total.toInt();
@@ -6604,10 +6616,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           final next = await readGroupPage(session, loaded.length);
           if (!mounted || started != operation || request != groupRequest) return;
           if (next.revision != data.revision || next.total != data.total ||
-              next.groups.isEmpty || next.groups.any((item) => loaded.any((old) => old.id == item.id))) {
+              next.groups.isEmpty || next.groups.any((item) => loadedIDs.contains(item.id))) {
             throw PlatformException(code: 'core_10', message: '分组已改变，请重试加载');
           }
           loaded.addAll(next.groups);
+          loadedIDs.addAll(next.groups.map((item) => item.id));
         }
       }
       final items = [
@@ -6645,7 +6658,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     final seen = <String>{};
     while (id != null && seen.add(id)) {
       collapsedGroups.remove(id);
-      final group = groups.where((item) => item['id'] == id).firstOrNull;
+      final group = groupIndex[id];
       id = group?['parent'] as String?;
     }
   }
@@ -6695,20 +6708,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     if (mutationBlocked) return false;
     if (!mounted || busy || editing || leaving || token?['editable'] != true)
       return false;
-    final group = groups
-        .where((group) => group['id'] == request.id)
-        .firstOrNull;
+    final group = groupIndex[request.id];
     if (group == null) return false;
     if (request.destination case final targetID?) {
       if (request.operation != GroupOperation.move) return false;
-      final target = groups.where((item) => item['id'] == targetID).firstOrNull;
+      final target = groupIndex[targetID];
       if (target == null || target['recycled'] == true || target['recycle_bin'] == true ||
           targetID == group['parent']) return false;
       String? ancestor = targetID;
       final seen = <String>{};
       while (ancestor != null) {
         if (!seen.add(ancestor) || ancestor == request.id) return false;
-        final parent = groups.where((item) => item['id'] == ancestor).firstOrNull;
+        final parent = groupIndex[ancestor];
         if (parent == null) return false;
         ancestor = parent['parent'] as String?;
       }
@@ -6985,8 +6996,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       final seen = <String>{};
       while (ancestor != null && seen.add(ancestor)) {
         if (ancestor == id) return false;
-        final matches = groups.where((g) => g['id'] == ancestor);
-        ancestor = matches.isEmpty ? null : matches.first['parent'] as String?;
+        ancestor = groupIndex[ancestor]?['parent'] as String?;
       }
       return candidate['id'] != group['parent'];
     }
