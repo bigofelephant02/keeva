@@ -24,11 +24,16 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
   Brightness brightness = Brightness.light;
   bool highContrast = false, reduceMotion = false;
   double scale = 1;
-  int section = 0;
+  int section = 3;
+  KColorway colorway = KColorway.graphiteTeal;
 
   Widget controls(void Function(VoidCallback) update) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
+      choice('配色候选', colorway, {
+        for (final c in KColorway.values) c: c.label,
+      }, (v) => update(() => colorway = v)),
+      const SizedBox(height: 16),
       choice('预览平台', profile, {
         for (final p in KProfile.values) p: p.label,
       }, (p) => update(() => profile = p)),
@@ -131,9 +136,14 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
 
   @override
   Widget build(BuildContext context) {
-    final chrome = KDesign(profile: KProfile.desktop, brightness: brightness);
+    final chrome = KDesign(
+      profile: KProfile.desktop,
+      brightness: brightness,
+      colorway: colorway,
+    );
     final design = KDesign(
       profile: profile,
+      colorway: colorway,
       brightness: brightness,
       highContrast: highContrast,
       typographyPlatform: switch (profile) {
@@ -206,7 +216,7 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
                               controls(setState),
                               const SizedBox(height: 24),
                               Text(
-                                '设计候选 0.5\n独立开发入口，无密码库连接。',
+                                '配色候选 0.6\n独立开发入口，无密码库连接。',
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                             ],
@@ -253,7 +263,7 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
                                             .titleMedium,
                                       ),
                                       Text(
-                                        '拖动窗口查看响应式布局 · ${profile.label}字体与尺寸预设',
+                                        '${colorway.label} · 拖动窗口查看响应式布局 · ${profile.label}字体与尺寸预设',
                                         style: Theme.of(context)
                                             .textTheme
                                             .bodySmall,

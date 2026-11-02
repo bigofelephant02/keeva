@@ -18,7 +18,7 @@ class _SamplePagesState extends State<SamplePages> {
     text: 'https://northwind.example.invalid',
   );
   final notes = TextEditingController(text: '这是用于讨论设计的虚构条目，不连接密码库。');
-  int page = 0, unlockScenario = 1;
+  int page = 1, unlockScenario = 0;
   bool masterVisible = false,
       passwordVisible = false,
       unlockError = false,

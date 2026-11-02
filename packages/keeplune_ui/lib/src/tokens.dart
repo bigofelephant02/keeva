@@ -15,23 +15,26 @@ class KDesign extends ThemeExtension<KDesign> {
     required this.brightness,
     this.highContrast = false,
     this.typographyPlatform,
+    this.colorway = KColorway.graphiteTeal,
   }) : _palette = null;
   const KDesign._({
     required this.profile,
     required this.brightness,
     required this.highContrast,
     this.typographyPlatform,
+    this.colorway = KColorway.graphiteTeal,
     required KPalette palette,
   }) : _palette = palette;
   final KPalette? _palette;
   KPalette get palette =>
-      _palette ?? KPalette.resolve(brightness, highContrast);
+      _palette ?? KPalette.resolve(brightness, highContrast, colorway);
   KMetrics get metrics => KMetrics(profile);
   KTypography get typography =>
       KTypography(profile, platform: typographyPlatform);
 
   /// Optional host override for design previews; omitted by product themes.
   final TargetPlatform? typographyPlatform;
+  final KColorway colorway;
   final KProfile profile;
   final Brightness brightness;
   final bool highContrast;
@@ -79,11 +82,13 @@ class KDesign extends ThemeExtension<KDesign> {
   @override
   KDesign copyWith({
     KProfile? profile,
+    KColorway? colorway,
     Brightness? brightness,
     bool? highContrast,
     TargetPlatform? typographyPlatform,
   }) => KDesign(
     profile: profile ?? this.profile,
+    colorway: colorway ?? this.colorway,
     brightness: brightness ?? this.brightness,
     highContrast: highContrast ?? this.highContrast,
     typographyPlatform: typographyPlatform ?? this.typographyPlatform,
@@ -94,6 +99,7 @@ class KDesign extends ThemeExtension<KDesign> {
     final target = t < .5 ? this : other;
     return KDesign._(
       profile: target.profile,
+      colorway: target.colorway,
       brightness: target.brightness,
       highContrast: target.highContrast,
       typographyPlatform: target.typographyPlatform,

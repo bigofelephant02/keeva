@@ -1,8 +1,8 @@
 # Keeplune Token 合同
 
-版本：0.5 候选 · 2026-11-02
+版本：0.6 候选 · 2026-11-02
 
-本次以用户认可的按钮几何、低饱和蓝灰和文字层级为起点，扩展成完整的跨平台Token。当前作用于独立Flutter设计工作台，正式产品迁移需在设计确认后进行。下列精确数值是Keeplune的产品选择，不声称等同Apple系统控件或由HIG强制规定。
+本次以用户认可的按钮几何和文字层级为起点，扩展成完整的跨平台Token。当前作用于独立Flutter设计工作台，正式产品迁移需在设计确认后进行。下列精确数值是Keeplune的产品选择，不声称等同Apple系统控件或由HIG强制规定。
 
 ## 1. 依据与取舍
 
@@ -28,11 +28,11 @@ HIG列出的默认字号为macOS 13pt、iOS 17pt。我们保留桌面控件13，
 
 代码入口：`packages/keeplune_ui/lib/keeplune_ui.dart`。源码拆分为`palette.dart`、`typography.dart`、`metrics.dart`、`tokens.dart`与`components.dart`，避免一个大主题文件不断堆积。
 
-## 3. 颜色与表面（0.5：macOS外观 + MD语义配色）
+## 3. 颜色与表面（0.6：macOS外观 + MD语义配色）
 
-用户要求借鉴Material Design色彩语言。依据[MD Color roles](https://m3.material.io/styles/color/roles)及[Flutter ColorScheme.fromSeed](https://api.flutter.dev/flutter/material/ColorScheme/ColorScheme.fromSeed.html)，采用低饱和`tonalSpot`色调策略，种子色`#466B91`。种子色是生成起点，不代表每个最终角色都等于该HEX。实际色值直接在工作台读取。
+用户要求借鉴Material Design色彩语言。依据[MD Color roles](https://m3.material.io/styles/color/roles)及[Flutter ColorScheme.fromSeed](https://api.flutter.dev/flutter/material/ColorScheme/ColorScheme.fromSeed.html)，采用低饱和`tonalSpot`色调策略，三套候选种子色：石墨青`#426B69`、雾紫灰`#746582`、暖砂褐`#80694E`。种子色是生成起点，不代表每个最终角色都等于该HEX。实际色值直接在工作台读取。
 
-控件几何、字体与窗口规则仍沿用已经确认的macOS风格；没有启用Material默认组件外观。四套色板在初始化时缓存：浅/深 + 普通/增强对比。普通contrastLevel=0，增强=.5。
+控件几何、字体与窗口规则仍沿用已经确认的macOS风格；没有启用Material默认组件外观。每套候选按浅/深 + 普通/增强对比按需缓存。普通contrastLevel=0，增强=.5。
 
 | Keeplune角色 | MD映射 / 处理 | 用途 |
 | --- | --- | --- |
@@ -45,7 +45,7 @@ HIG列出的默认字号为macOS 13pt、iOS 17pt。我们保留桌面控件13，
 | disabled | content至onSurface的38%混色 | 当前不可用，不代表忙碌 |
 | border / separator | outline / outlineVariant | 交互边界 / 轻分隔 |
 | accent / focus | primary | 强调文字 / 焦点边框 |
-| actionFill / onAccent | 浅色色板primary / onPrimary，浅深模式均采用此成对处理 | 保留深蓝灰白字的主按钮 |
+| actionFill / onAccent | 当前明暗色板primary / onPrimary | 随主题配对的主按钮 |
 | selection / onSelection | primaryContainer / onPrimaryContainer | 选中项及其文字、图标 |
 | inactiveSelection | secondaryContainer | 非活动选择候选 |
 | secondaryContainer / onSecondaryContainer | 同名MD角色 | 中性辅助容器 |

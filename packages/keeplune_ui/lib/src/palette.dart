@@ -37,17 +37,28 @@ enum KColorRole {
   shadow,
 }
 
+enum KColorway {
+  graphiteTeal('石墨青', Color(0xff426b69)),
+  mistViolet('雾紫灰', Color(0xff746582)),
+  warmSand('暖砂褐', Color(0xff80694e));
+
+  const KColorway(this.label, this.seed);
+  final String label;
+  final Color seed;
+}
+
 class KPalette {
   const KPalette._(this.values);
   final Map<KColorRole, Color> values;
   Color operator [](KColorRole role) => values[role]!;
-  static const seed = Color(0xff466b91);
-  static final light = _create(Brightness.light, false);
-  static final dark = _create(Brightness.dark, false);
-  static final lightContrast = _create(Brightness.light, true);
-  static final darkContrast = _create(Brightness.dark, true);
+  static final _cache = <(Brightness, bool, KColorway), KPalette>{};
 
-  static KPalette _create(Brightness brightness, bool contrast) {
+  static KPalette _create(
+    Brightness brightness,
+    bool contrast,
+    KColorway colorway,
+  ) {
+    final seed = colorway.seed;
     final dark = brightness == Brightness.dark;
     final level = contrast ? .5 : 0.0;
     ColorScheme tones(Color seed, Brightness appearance) =>
@@ -58,8 +69,8 @@ class KPalette {
           contrastLevel: level,
         );
     final c = tones(seed, brightness);
-    // Preserve the approved white-label button treatment in both appearances.
-    final button = dark ? tones(seed, Brightness.light) : c;
+    // Use the appearance-specific MD foreground/background pair.
+    final button = c;
     final warning = tones(const Color(0xff8a641f), brightness);
     final success = tones(const Color(0xff326b52), brightness);
     final content = dark ? c.surfaceContainerLow : c.surfaceContainerLowest;
@@ -115,10 +126,15 @@ class KPalette {
     );
   }
 
-  static KPalette resolve(Brightness brightness, bool contrast) =>
-      brightness == Brightness.dark
-      ? (contrast ? darkContrast : dark)
-      : (contrast ? lightContrast : light);
+  static KPalette resolve(
+    Brightness brightness,
+    bool contrast, [
+    KColorway colorway = KColorway.graphiteTeal,
+  ]) => _cache.putIfAbsent((
+    brightness,
+    contrast,
+    colorway,
+  ), () => _create(brightness, contrast, colorway));
   static KPalette lerp(KPalette a, KPalette b, double t) => KPalette._(
     Map.unmodifiable({
       for (final role in KColorRole.values)
