@@ -10515,17 +10515,53 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                     ),
                                     const SizedBox(height: 12),
                                     ...[
-                                      Text(
-                                        lockedVaultName ??
-                                            name!.replaceFirst(
-                                              RegExp(
-                                                r'\.kdbx$',
-                                                caseSensitive: false,
-                                              ),
-                                              '',
+                                      Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          Flexible(
+                                            child: Text(
+                                              lockedVaultName ??
+                                                  name!.replaceFirst(
+                                                    RegExp(
+                                                      r'\.kdbx$',
+                                                      caseSensitive: false,
+                                                    ),
+                                                    '',
+                                                  ),
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
                                             ),
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
+                                          ),
+                                          PopupMenuButton<AppCommand>(
+                                            key: const Key('locked-vault-menu'),
+                                            tooltip: '切换或关闭密码库',
+                                            enabled: !busy && !leaving,
+                                            icon: const Icon(
+                                              Icons.expand_more,
+                                              size: 20,
+                                            ),
+                                            onSelected: (command) => unawaited(
+                                              commands.invoke(command),
+                                            ),
+                                            itemBuilder: (_) => [
+                                              PopupMenuItem(
+                                                value: AppCommand.open,
+                                                enabled: commands.isEnabled(
+                                                  AppCommand.open,
+                                                ),
+                                                child: const Text('切换密码库…'),
+                                              ),
+                                              PopupMenuItem(
+                                                value: AppCommand.closeVault,
+                                                enabled: commands.isEnabled(
+                                                  AppCommand.closeVault,
+                                                ),
+                                                child: const Text('关闭密码库'),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
                                       ),
                                       const SizedBox(height: 20),
                                       Semantics(
