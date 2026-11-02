@@ -11,6 +11,8 @@ Before editing, inspect this repository's `AGENTS.md`, current plan/progress and
 
 For substantial work, define the user task, layout behavior, interaction states, accessibility needs, and applicable verification before implementation. Reuse established components and theme tokens. Prefer constraint-based layout, native window controls, and narrow platform capability adapters. Preserve selection, edits, and focus through resize and lifecycle changes. Check sensitive content and lock behavior when platform events affect a window.
 
+For Keeplune visual and interaction decisions, read `docs/design/KEEPLUNE_UI_GUIDE.md` from the repository root. It is the single project UI guide; references below are generic workflow guidance, not competing product specifications.
+
 Read only the relevant reference:
 
 - [Design and layout](references/design-and-layout.md): design guidance, UI architecture, tokens, themes, responsive layout, navigation.
