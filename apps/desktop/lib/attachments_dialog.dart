@@ -237,6 +237,14 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
                     ],
                   ),
           ),
+          if (previewName == null && items.any((item) => item.bytes >= BigInt.from(10 * 1024 * 1024)))
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                '大附件可能增加打开、保存和备份时间，历史版本也可能保留附件。',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
           if (removing != null)
             Column(
               children: [

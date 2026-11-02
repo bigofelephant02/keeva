@@ -442,6 +442,13 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
     );
   }
 
+  String attachmentSize(Object? raw) {
+    final bytes = raw is int ? raw : 0;
+    if (bytes >= 1024 * 1024) return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    if (bytes >= 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    return '$bytes 字节';
+  }
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -746,7 +753,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                                 key: Key(
                                   'workspace-attachment-${attachment['name']}',
                                 ),
-                                label: Text(attachment['name'] as String),
+                                label: Text('${attachment['name']} · ${attachmentSize(attachment['bytes'])}'),
                                 selected: widget.removedAttachments.contains(
                                   attachment['name'],
                                 ),
@@ -805,9 +812,20 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                           label: const Text('添加附件…'),
                         ),
                         Text(
-                          '选中的已有附件将在保存时移除；新附件与本次编辑一起保存。',
+                          '新附件随条目保存；选中的已有附件会被移除。',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
+                        if ([...widget.attachments, ...widget.addedAttachments].any(
+                          (item) => (item['bytes'] as int? ?? 0) >= 10 * 1024 * 1024 &&
+                              !widget.removedAttachments.contains(item['name']),
+                        ))
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Text(
+                              '大附件可能增加打开、保存和备份时间，历史版本也可能保留附件。',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ),
                         const SizedBox(height: 16),
                       ],
                     ],
