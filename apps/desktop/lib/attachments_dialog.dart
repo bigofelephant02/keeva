@@ -24,7 +24,7 @@ class AttachmentsDialog extends StatefulWidget {
 class _AttachmentsDialogState extends State<AttachmentsDialog> {
   List<BridgeAttachmentSummary> items = [];
   int offset = 0, total = 0, revision = 0, request = 0;
-  bool loading = true, working = false, submissionBlocked = false;
+  bool loading = true, working = false, submissionBlocked = false, readFailed = false;
   String? error, status, removing;
   @override
   void initState() {
@@ -40,18 +40,21 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
             ? e.message ?? '条目已改变，请刷新附件列表后重试'
             : e.message ?? '无法完成附件操作，请重试')
       : '无法完成附件操作，请重试';
-  Future<void> load(int next, {bool refresh = false}) async {
+  Future<void> load(int next, {bool refresh = false, bool afterSavedChange = false}) async {
     final id = ++request;
     setState(() {
       loading = true;
+      readFailed = false;
       error = null;
       removing = null;
     });
     try {
       final expected = refresh ? await widget.refreshRevision() : revision;
-      if (!mounted || id != request || expected == null) return;
+      if (!mounted || id != request) return;
+      if (expected == null) throw PlatformException(code: 'attachment_read');
       final data = await widget.request(next, expected);
-      if (!current(id) || data == null) return;
+      if (!current(id)) return;
+      if (data == null) throw PlatformException(code: 'attachment_read');
       if (!refresh && next > 0 && data.total.toInt() != total)
         throw PlatformException(code: 'core_10');
       setState(() {
@@ -61,7 +64,12 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
         revision = data.revision.toInt();
       });
     } catch (e) {
-      if (current(id)) setState(() => error = message(e));
+      if (current(id)) setState(() {
+        readFailed = true;
+        error = afterSavedChange
+            ? '附件修改已保存，但暂时无法加载列表。请重试加载。'
+            : '暂时无法加载附件列表，请重试。';
+      });
     } finally {
       if (current(id)) setState(() => loading = false);
     }
@@ -84,7 +92,8 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
       if (method == 'exportAttachment') {
         setState(() => status = '已导出附件');
       } else {
-        await load(0, refresh: true);
+        setState(() => status = method == 'addAttachment' ? '附件已添加' : '附件已删除');
+        await load(0, refresh: true, afterSavedChange: true);
       }
     } catch (e) {
       if (current(id))
@@ -123,6 +132,8 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
           Expanded(
             child: loading
                 ? const Center(child: CircularProgressIndicator())
+                : readFailed
+                ? const Center(child: Icon(Icons.error_outline))
                 : items.isEmpty
                 ? const Center(child: Text('此条目没有附件'))
                 : ListView(
@@ -177,7 +188,7 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
           if (removing != null)
             Column(
               children: [
-                const Text('删除此附件并保存？历史记录中的附件会保留。'),
+                Text('删除附件“$removing”？历史记录中的附件会保留。'),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
@@ -204,7 +215,8 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
             ),
           if (status != null) Text(status!),
           if (working) const LinearProgressIndicator(),
-          Row(
+          if (!loading && !readFailed && total > 100)
+            Row(
             children: [
               IconButton(
                 tooltip: '上一页附件',
@@ -230,18 +242,19 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
       if (widget.editable)
         TextButton.icon(
           key: const Key('add-attachment'),
-          onPressed: working || loading || submissionBlocked
+          onPressed: working || loading || readFailed || submissionBlocked
               ? null
               : () => perform('addAttachment'),
           icon: const Icon(Icons.attach_file),
           label: const Text('添加附件…'),
         ),
-      TextButton(
-        onPressed: working || submissionBlocked
-            ? null
-            : () => load(0, refresh: true),
-        child: const Text('刷新附件列表'),
-      ),
+      if (readFailed)
+        TextButton(
+          onPressed: working || loading || submissionBlocked
+              ? null
+              : () => load(0, refresh: true),
+          child: const Text('重试加载'),
+        ),
       TextButton(
         onPressed: working ? null : () => Navigator.pop(context),
         child: const Text('关闭'),
