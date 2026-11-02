@@ -194,7 +194,7 @@ class KDesign extends ThemeExtension<KDesign> {
         elevation: KDepth.popover,
         shadowColor: shadow,
         textStyle: typography.control.copyWith(color: text),
-        shape: RoundedRectangleBorder(
+        shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(KRadius.popover),
           side: BorderSide(color: separator),
         ),
@@ -219,19 +219,19 @@ class KDesign extends ThemeExtension<KDesign> {
           minHeight: metrics.target,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(KRadius.control),
+          borderRadius: BorderRadius.circular(KRadius.controlFor(profile)),
           borderSide: BorderSide(color: border),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(KRadius.control),
+          borderRadius: BorderRadius.circular(KRadius.controlFor(profile)),
           borderSide: BorderSide(color: border),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(KRadius.control),
+          borderRadius: BorderRadius.circular(KRadius.controlFor(profile)),
           borderSide: BorderSide(color: focus, width: KStroke.focus),
         ),
         disabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(KRadius.control),
+          borderRadius: BorderRadius.circular(KRadius.controlFor(profile)),
           borderSide: BorderSide(color: separator),
         ),
       ),

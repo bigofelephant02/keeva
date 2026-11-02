@@ -33,11 +33,13 @@ abstract final class KSpace {
 }
 
 abstract final class KRadius {
-  static const control = 6.0,
-      row = 6.0,
-      notice = 8.0,
+  static const control = 8.0,
+      row = 8.0,
+      notice = 12.0,
       popover = 12.0,
-      dialog = 14.0;
+      dialog = 16.0;
+  static double controlFor(KProfile profile) => profile.touch ? 12 : control;
+  static double rowFor(KProfile profile) => profile.touch ? 10 : row;
 }
 
 abstract final class KLayout {

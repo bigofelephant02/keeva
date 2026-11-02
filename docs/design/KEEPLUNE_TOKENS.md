@@ -87,8 +87,8 @@ macOS/iOS继续使用Apple系统字体及系统中文回退。**所有非Apple�
 | iconLabel / labelField | 6 / 6 | 按钮图文、标签到字段的光学间距 |
 | related / fieldGap / sectionGap | 8 / 16 / 32 | 同组操作、字段、区块 |
 | pageInset | 桌面24、触摸20 | 内容边距，窄窗允许布局调整 |
-| control / row | 6 / 6 | 控件、选中行 |
-| notice / popover / dialog | 8 / 12 / 14 | 局部提示、菜单、对话框 |
+| control / row | 桌面8 / 8；触摸12 / 10 | 控件、选中行 |
+| notice / popover / dialog | 12 / 12 / 16 | 局部提示、菜单、对话框 |
 | border / focus / progress | 1 / 2 / 1.5 | 普通边界、焦点边框、进度线 |
 | content / popover / dialog elevation | 0 / 8 / 16 | Flutter阴影层级，非Apple物理高度 |
 
@@ -146,3 +146,5 @@ macOS/iOS继续使用Apple系统字体及系统中文回退。**所有非Apple�
 ### 工作台平台预览
 
 工作台选择Android时通过显式`typographyPlatform`覆盖使用鸿蒙3500字体及实际500标题字重；选择iOS使用Apple系统字体，桌面选项使用当前桌面宿主字体。主题、组件和Token规格表统一读取`KDesign.typography`，避免只改正文而按钮/代码/规格仍读旧字体。外围工作台导航保持宿主字体。产品默认不设置覆盖，仍按实际平台选字体。此预览只用于视觉讨论，不等于Android/iOS原生渲染验收。
+
+圆角更新：notice12、popover12、dialog16。按钮、图标按钮、选中项、菜单、对话框使用Flutter RoundedSuperellipseBorder；输入框保留OutlineInputBorder弧线，半径按桌面8/触摸12匹配。身份图标14连续圆角，桌面预览去掉额外外框圆角；手机预览24仅是工厂边界。属于产品选择，不声称逐像素等同Apple原生控件。

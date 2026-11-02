@@ -368,9 +368,11 @@ class _SamplePagesState extends State<SamplePages> {
                         Container(
                           width: 48,
                           height: 48,
-                          decoration: BoxDecoration(
+                          decoration: ShapeDecoration(
                             color: d.secondaryContainer,
-                            borderRadius: BorderRadius.circular(12),
+                            shape: RoundedSuperellipseBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
                           ),
                           child: Icon(
                             entryIcon(selectedEntry),

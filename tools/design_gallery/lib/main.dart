@@ -93,7 +93,7 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
       context: context,
       builder: (dialog) => StatefulBuilder(
         builder: (context, redraw) => Dialog(
-          shape: RoundedRectangleBorder(
+          shape: RoundedSuperellipseBorder(
             borderRadius: BorderRadius.circular(KRadius.dialog),
           ),
           child: ConstrainedBox(
@@ -240,9 +240,13 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
                               ? double.infinity
                               : 390,
                         ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(
-                            profile == KProfile.desktop ? 10 : 24,
+                        child: ClipPath(
+                          clipper: ShapeBorderClipper(
+                            shape: RoundedSuperellipseBorder(
+                              borderRadius: BorderRadius.circular(
+                                profile == KProfile.desktop ? 0 : 24,
+                              ),
+                            ),
                           ),
                           child: Theme(
                             data: design.theme(),

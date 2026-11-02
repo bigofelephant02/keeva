@@ -104,8 +104,8 @@ class KButton extends StatelessWidget {
           ),
         ),
         shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(KRadius.control),
+          RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.circular(KRadius.controlFor(d.profile)),
           ),
         ),
         textStyle: WidgetStatePropertyAll(type.control),
@@ -194,8 +194,10 @@ class KIconAction extends StatelessWidget {
               ),
             ),
             shape: WidgetStatePropertyAll(
-              RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(KRadius.control),
+              RoundedSuperellipseBorder(
+                borderRadius: BorderRadius.circular(
+                  KRadius.controlFor(d.profile),
+                ),
               ),
             ),
             animationDuration: KMotion.resolve(context, KMotion.feedback),
@@ -268,7 +270,9 @@ class KField extends StatelessWidget {
               focusedBorder: error == null
                   ? null
                   : OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(KRadius.control),
+                      borderRadius: BorderRadius.circular(
+                        KRadius.controlFor(d.profile),
+                      ),
                       borderSide: BorderSide(
                         color: d.danger,
                         width: KStroke.focus,
@@ -277,7 +281,9 @@ class KField extends StatelessWidget {
               enabledBorder: error == null
                   ? null
                   : OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(KRadius.control),
+                      borderRadius: BorderRadius.circular(
+                        KRadius.controlFor(d.profile),
+                      ),
                       borderSide: BorderSide(color: d.danger),
                     ),
             ),
@@ -389,13 +395,18 @@ class KListRow extends StatelessWidget {
     final d = KDesign.of(context);
     return Material(
       color: selected ? d.selection : Colors.transparent,
-      borderRadius: BorderRadius.circular(KRadius.row),
+      shape: RoundedSuperellipseBorder(
+        borderRadius: BorderRadius.circular(KRadius.rowFor(d.profile)),
+      ),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         hoverColor: d.hoverOverlay(d.text),
         highlightColor: d.pressedOverlay(d.text),
         focusColor: d.selection,
-        borderRadius: BorderRadius.circular(KRadius.row),
+        customBorder: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(KRadius.rowFor(d.profile)),
+        ),
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: d.metrics.rowHeight),
           child: Padding(
@@ -502,7 +513,7 @@ class KConfirmDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Dialog(
     backgroundColor: KDesign.of(context).elevated,
-    shape: RoundedRectangleBorder(
+    shape: RoundedSuperellipseBorder(
       borderRadius: BorderRadius.circular(KRadius.dialog),
     ),
     insetPadding: const EdgeInsets.all(24),
