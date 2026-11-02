@@ -344,7 +344,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   List<TextEditingController> structureControllers = [];
   List<TextEditingController> historyControllers = [];
   bool dirty = false, authorized = false, editing = false, leaving = false;
-  double sidebarWidth = 236;
+  double sidebarWidth = 236, entryListWidth = 312;
   WindowNavigation get navigation => ref.read(windowNavigationProvider);
   WindowNavigationController get navigationController =>
       ref.read(windowNavigationProvider.notifier);
@@ -9393,6 +9393,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                               (medium && !showSidebar) ||
                               (narrow &&
                                   navigation.pane == NavigationPane.detail);
+                          final maxListWidth = (width -
+                              (showSidebar ? sidebarWidth + 6 : 0) - 6 - 320)
+                              .clamp(260.0, 480.0).toDouble();
+                          final effectiveListWidth = entryListWidth.clamp(260.0, maxListWidth).toDouble();
                           return Row(
                             children: [
                               if (showSidebar)
@@ -9806,11 +9810,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                               if (showList)
                                 Container(
                                   width: wide
-                                      ? 312
+                                      ? effectiveListWidth
                                       : medium
                                       ? (showSidebar
                                             ? width - sidebarWidth - 6
-                                            : 312)
+                                            : effectiveListWidth)
                                       : width,
                                   child: Material(
                                     color: Theme.of(context)
@@ -10228,7 +10232,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                   ),
                                 ),
                               if (showList && showDetail)
-                                const VerticalDivider(width: 1),
+                                MouseRegion(
+                                  cursor: SystemMouseCursors.resizeColumn,
+                                  child: GestureDetector(
+                                    key: const Key('entry-detail-divider'),
+                                    behavior: HitTestBehavior.opaque,
+                                    onHorizontalDragUpdate: (details) => setState(() {
+                                      entryListWidth = (effectiveListWidth + details.delta.dx)
+                                          .clamp(260.0, maxListWidth).toDouble();
+                                    }),
+                                    child: const VerticalDivider(width: 6),
+                                  ),
+                                ),
                               if (showDetail)
                                 Expanded(
                                   child: Material(
