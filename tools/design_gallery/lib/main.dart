@@ -19,59 +19,16 @@ class DesignWorkbench extends StatefulWidget {
 }
 
 class _DesignWorkbenchState extends State<DesignWorkbench> {
-  static const sections = ['Tokens', '组件与状态', '提示与反馈', '页面样板', '移动端约定'];
+  static const sections = ['体验', '组件', '反馈', '规范'];
   KProfile profile = KProfile.desktop;
   Brightness brightness = Brightness.light;
   bool highContrast = false, reduceMotion = false;
   double scale = 1;
-  int section = 3;
-  KColorway colorway = KColorway.graphiteTeal;
-
-  Color? sourceColor;
-  final seedController = TextEditingController(text: '37665B');
-  @override
-  void dispose() {
-    seedController.dispose();
-    super.dispose();
-  }
+  int section = 0;
 
   Widget controls(void Function(VoidCallback) update) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      choice(
-        '源色预设',
-        colorway,
-        {for (final c in KColorway.values) c: c.label},
-        (v) => update(() {
-          colorway = v;
-          sourceColor = v.seed;
-          seedController.text = v.seed
-              .toARGB32()
-              .toRadixString(16)
-              .substring(2)
-              .toUpperCase();
-        }),
-      ),
-      const SizedBox(height: 16),
-      TextField(
-        controller: seedController,
-        maxLength: 6,
-        decoration: const InputDecoration(
-          labelText: '源颜色 HEX',
-          prefixText: '#',
-          helperText: 'Fidelity · 忠于源色',
-          counterText: '',
-        ),
-        onChanged: (value) {
-          if (RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(value)) {
-            update(
-              () =>
-                  sourceColor = Color(0xff000000 | int.parse(value, radix: 16)),
-            );
-          }
-        },
-      ),
-      const SizedBox(height: 16),
       choice('预览平台', profile, {
         for (final p in KProfile.values) p: p.label,
       }, (p) => update(() => profile = p)),
@@ -147,7 +104,7 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('显示预设', style: Theme.of(context).textTheme.titleLarge),
+                  Text('预览设置', style: Theme.of(context).textTheme.titleLarge),
                   const SizedBox(height: 20),
                   controls((change) {
                     setState(change);
@@ -164,26 +121,18 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
     );
   }
 
-  Widget content() => switch (section) {
-    0 => const TokenCatalog(),
+  Widget specimen(int index) => switch (index) {
+    0 => const SamplePages(),
     1 => const ComponentCatalog(),
     2 => const FeedbackCatalog(),
-    3 => const SamplePages(),
-    _ => const MobileGuidance(),
+    _ => const TokenCatalog(),
   };
 
   @override
   Widget build(BuildContext context) {
-    final chrome = KDesign(
-      profile: KProfile.desktop,
-      brightness: brightness,
-      colorway: colorway,
-      sourceColor: sourceColor,
-    );
+    final chrome = KDesign(profile: KProfile.desktop, brightness: brightness);
     final design = KDesign(
       profile: profile,
-      colorway: colorway,
-      sourceColor: sourceColor,
       brightness: brightness,
       highContrast: highContrast,
       typographyPlatform: switch (profile) {
@@ -202,146 +151,145 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       home: Builder(
         builder: (context) => Scaffold(
+          backgroundColor: chrome.background,
           body: SafeArea(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final wide = constraints.maxWidth >= 900;
-                return Row(
-                  children: [
-                    if (wide) ...[
-                      SizedBox(
-                        width: 210,
-                        child: ColoredBox(
-                          color: chrome.navigation,
-                          child: ListView(
-                            padding: const EdgeInsets.all(16),
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
+                  ),
+                  child: Wrap(
+                    spacing: 16,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Image.asset(
+                        'assets/keeplune-mark.png',
+                        width: 24,
+                        height: 24,
+                      ),
+                      for (final item in sections.asMap().entries)
+                        KButton(
+                          item.value,
+                          kind: section == item.key
+                              ? KButtonKind.tonal
+                              : KButtonKind.quiet,
+                          onPressed: () => setState(() => section = item.key),
+                        ),
+                      PopupMenuButton<KProfile>(
+                        tooltip: '预览设备',
+                        initialValue: profile,
+                        onSelected: (p) => setState(() => profile = p),
+                        itemBuilder: (_) => [
+                          for (final p in KProfile.values)
+                            CheckedPopupMenuItem(
+                              value: p,
+                              checked: p == profile,
+                              child: Text(p.label),
+                            ),
+                        ],
+                        child: Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              Row(
-                                children: [
-                                  Image.asset(
-                                    'assets/keeplune-mark.png',
-                                    width: 30,
-                                    height: 30,
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Text(
-                                    '设计工作台',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleMedium,
-                                  ),
-                                ],
+                              Icon(
+                                profile == KProfile.desktop
+                                    ? Icons.desktop_mac_outlined
+                                    : Icons.smartphone_outlined,
+                                size: 18,
                               ),
-                              const SizedBox(height: 24),
-                              for (final item in sections.asMap().entries)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 4),
-                                  child: KListRow(
-                                    title: item.value,
-                                    icon: [
-                                      Icons.palette_outlined,
-                                      Icons.widgets_outlined,
-                                      Icons.chat_bubble_outline,
-                                      Icons.web_asset_outlined,
-                                      Icons.phone_iphone,
-                                    ][item.key],
-                                    selected: section == item.key,
-                                    onTap: () =>
-                                        setState(() => section = item.key),
-                                  ),
-                                ),
-                              const SizedBox(height: 24),
-                              const Divider(),
-                              const SizedBox(height: 20),
-                              controls(setState),
-                              const SizedBox(height: 24),
-                              Text(
-                                '内存样板 · 无密码库连接',
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
+                              const SizedBox(width: 6),
+                              Text(profile.label),
+                              const Icon(Icons.expand_more, size: 16),
                             ],
                           ),
                         ),
                       ),
-                      const VerticalDivider(width: 1),
+                      KIconAction(
+                        icon: brightness == Brightness.light
+                            ? Icons.dark_mode_outlined
+                            : Icons.light_mode_outlined,
+                        label: '切换明暗',
+                        onPressed: () => setState(
+                          () => brightness = brightness == Brightness.light
+                              ? Brightness.dark
+                              : Brightness.light,
+                        ),
+                      ),
+                      KIconAction(
+                        icon: Icons.tune,
+                        label: '预览设置',
+                        onPressed: () => showControls(context),
+                      ),
                     ],
-                    Expanded(
-                      child: Column(
-                        children: [
-                          Container(
-                            color: chrome.surface,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 10,
-                            ),
-                            child: Row(
-                              children: [
-                                if (!wide)
-                                  PopupMenuButton<int>(
-                                    tooltip: '演示章节',
-                                    icon: const Icon(Icons.menu),
-                                    onSelected: (v) =>
-                                        setState(() => section = v),
-                                    itemBuilder: (_) => [
-                                      for (final item
-                                          in sections.asMap().entries)
-                                        PopupMenuItem(
-                                          value: item.key,
-                                          child: Text(item.value),
-                                        ),
-                                    ],
-                                  ),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        sections[section],
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleMedium,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                if (!wide)
-                                  KIconAction(
-                                    icon: Icons.tune,
-                                    label: '显示预设',
-                                    onPressed: () => showControls(context),
-                                  ),
-                              ],
-                            ),
+                  ),
+                ),
+                const Divider(),
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.all(
+                      profile == KProfile.desktop ? 16 : 12,
+                    ),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: profile == KProfile.desktop
+                              ? double.infinity
+                              : 390,
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(
+                            profile == KProfile.desktop ? 10 : 24,
                           ),
-                          const Divider(),
-                          Expanded(
-                            child: Theme(
-                              data: design.theme(),
-                              child: Builder(
-                                builder: (context) => MediaQuery(
-                                  data: MediaQuery.of(context).copyWith(
-                                    textScaler: TextScaler.linear(scale),
-                                    highContrast: highContrast,
-                                    disableAnimations:
-                                        reduceMotion ||
-                                        MediaQuery.disableAnimationsOf(context),
+                          child: Theme(
+                            data: design.theme(),
+                            child: LayoutBuilder(
+                              builder: (context, constraints) => MediaQuery(
+                                data: MediaQuery.of(context).copyWith(
+                                  size: Size(
+                                    constraints.maxWidth,
+                                    constraints.maxHeight,
                                   ),
-                                  child: Navigator(
-                                    key: ValueKey(section),
-                                    pages: [MaterialPage(child: content())],
-                                    onDidRemovePage: (_) {},
-                                  ),
+                                  textScaler: TextScaler.linear(scale),
+                                  highContrast: highContrast,
+                                  disableAnimations:
+                                      reduceMotion ||
+                                      MediaQuery.disableAnimationsOf(context),
+                                ),
+                                child: IndexedStack(
+                                  index: section,
+                                  children: [
+                                    for (var i = 0; i < sections.length; i++)
+                                      Navigator(
+                                        key: ValueKey('specimen-$i'),
+                                        pages: [
+                                          MaterialPage(child: specimen(i)),
+                                        ],
+                                        onDidRemovePage: (_) {},
+                                      ),
+                                  ],
                                 ),
                               ),
                             ),
                           ),
-                        ],
+                        ),
                       ),
                     ),
-                  ],
-                );
-              },
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    '设计工厂 · 内存样板',
+                    style: chrome.typography.caption.copyWith(
+                      color: chrome.secondary,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),

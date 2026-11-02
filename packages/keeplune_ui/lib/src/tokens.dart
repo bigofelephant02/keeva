@@ -15,7 +15,7 @@ class KDesign extends ThemeExtension<KDesign> {
     required this.brightness,
     this.highContrast = false,
     this.typographyPlatform,
-    this.colorway = KColorway.graphiteTeal,
+    this.colorway = KColorway.indigo,
     this.sourceColor,
   }) : _palette = null;
   const KDesign._({
@@ -23,7 +23,7 @@ class KDesign extends ThemeExtension<KDesign> {
     required this.brightness,
     required this.highContrast,
     this.typographyPlatform,
-    this.colorway = KColorway.graphiteTeal,
+    this.colorway = KColorway.indigo,
     this.sourceColor,
     required KPalette palette,
   }) : _palette = palette;

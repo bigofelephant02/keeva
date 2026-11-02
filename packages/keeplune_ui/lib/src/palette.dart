@@ -38,6 +38,7 @@ enum KColorRole {
 }
 
 enum KColorway {
+  indigo('靛蓝', Color(0xff4f5bd5)),
   graphiteTeal('石墨青', Color(0xff37665b)),
   mistViolet('雾紫灰', Color(0xff715c82)),
   warmSand('暖砂褐', Color(0xff806441));
@@ -114,7 +115,7 @@ class KPalette {
   static KPalette resolve(
     Brightness brightness,
     bool contrast, [
-    KColorway colorway = KColorway.graphiteTeal,
+    KColorway colorway = KColorway.indigo,
     Color? sourceColor,
   ]) {
     final seed = sourceColor ?? colorway.seed;
