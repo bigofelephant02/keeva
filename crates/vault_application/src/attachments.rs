@@ -48,6 +48,16 @@ impl AttachmentPublication<'_> {
         self.publish(|| ())
     }
 }
+/// A bounded explicit disclosure. No Debug implementation may expose contents.
+pub struct AttachmentTextPreview {
+    pub epoch: u64,
+    pub revision: u64,
+    pub text: zeroize::Zeroizing<String>,
+}
+
+/// Presentation budget only; storage and export retain their existing limits.
+pub const MAX_ATTACHMENT_TEXT_PREVIEW_BYTES: usize = 256 * 1024;
+
 impl CoreHost {
     pub fn attachments(
         &self,
@@ -70,6 +80,37 @@ impl CoreHost {
             })
         })
     }
+    pub fn preview_attachment_text(
+        &self,
+        token: SessionToken,
+        id: &str,
+        name: &str,
+        expected_revision: u64,
+    ) -> Result<AttachmentTextPreview, CoreError> {
+        if id.is_empty() || id.len() > 256 || name.is_empty() || name.len() > 4096
+            || id.contains('\0') || name.contains('\0') {
+            return Err(CoreError::InvalidArgument);
+        }
+        let extension = name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+        if !matches!(extension.as_str(), "txt" | "md" | "csv" | "json" | "xml" | "yaml" | "yml" | "ini" | "conf" | "log") {
+            return Err(CoreError::UnsupportedFormat);
+        }
+        self.query_document(token, |model, revision| {
+            if revision != expected_revision { return Err(CoreError::Conflict); }
+            let bytes = model.attachment_bytes(id, name)?;
+            if bytes.len() > MAX_ATTACHMENT_TEXT_PREVIEW_BYTES {
+                return Err(CoreError::ResourceLimit);
+            }
+            let text = std::str::from_utf8(bytes).map_err(|_| CoreError::UnsupportedFormat)?;
+            if text.contains('\0') { return Err(CoreError::UnsupportedFormat); }
+            Ok(AttachmentTextPreview {
+                epoch: token.epoch,
+                revision,
+                text: zeroize::Zeroizing::new(text.to_owned()),
+            })
+        })
+    }
+
     pub fn export_attachment(
         &self,
         token: SessionToken,

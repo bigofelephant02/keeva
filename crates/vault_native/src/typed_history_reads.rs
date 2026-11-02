@@ -222,6 +222,24 @@ pub(crate) fn attachments(
             .collect(),
     })
 }
+pub(crate) fn attachment_text_preview(
+    owner: u64,
+    session: u64,
+    epoch: u64,
+    id: &str,
+    expected: u64,
+    name: &str,
+) -> Result<BridgeAttachmentTextPreview, BridgeReadError> {
+    let read = Read::new(owner, session, epoch, id, expected)?;
+    let mut preview = read.host.preview_attachment_text(read.token, id, name, expected)
+        .map_err(BridgeReadError::from)?;
+    read.finish(preview.revision)?;
+    Ok(BridgeAttachmentTextPreview {
+        epoch: preview.epoch,
+        revision: preview.revision,
+        text: std::mem::take(&mut *preview.text),
+    })
+}
 #[cfg(test)]
 #[path = "typed_history_reads_tests.rs"]
 mod tests;

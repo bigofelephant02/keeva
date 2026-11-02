@@ -483,6 +483,26 @@ impl zeroize::Zeroize for BridgeHistoryField {
         zeroize::Zeroize::zeroize(&mut self.value);
     }
 }
+pub struct BridgeAttachmentTextPreview {
+    pub epoch: u64,
+    pub revision: u64,
+    pub text: String,
+}
+impl zeroize::Zeroize for BridgeAttachmentTextPreview {
+    fn zeroize(&mut self) { zeroize::Zeroize::zeroize(&mut self.text); }
+}
+pub fn query_attachment_text_preview(
+    host_handle: u64,
+    session_handle: u64,
+    epoch: u64,
+    entry_id: String,
+    expected_revision: u64,
+    attachment_name: String,
+) -> Result<BridgeAttachmentTextPreview, BridgeReadError> {
+    super::typed_history_reads::attachment_text_preview(
+        host_handle, session_handle, epoch, &entry_id, expected_revision, &attachment_name,
+    )
+}
 pub struct BridgeAttachmentSummary {
     pub name: String,
     pub bytes: u64,
