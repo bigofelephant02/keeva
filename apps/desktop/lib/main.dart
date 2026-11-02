@@ -662,6 +662,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   List<String> recentEntryIDs = [];
   bool recentOnly = false;
   bool loadingFilteredEntries = false;
+  String? entryListError;
   bool batchSelecting = false;
   final Set<String> batchIDs = {};
   String? batchAnchorID;
@@ -1749,6 +1750,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     recentEntryIDs = [];
     recentOnly = false;
     loadingFilteredEntries = false;
+    entryListError = null;
     batchSelecting = false;
     batchIDs.clear();
     batchAnchorID = null;
@@ -3927,14 +3929,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     if (generation != operation) return;
     unawaited(rememberNavigationLocation(current));
     unawaited(refreshStructuralHistory());
-    if (favoritesOnly || recentOnly) {
-      setState(() {
-        loadingFilteredEntries = true;
-        entries = [];
-      });
-    } else if (loadingFilteredEntries) {
-      setState(() => loadingFilteredEntries = false);
-    }
+    setState(() {
+      loadingFilteredEntries = true;
+      entryListError = null;
+      entries = [];
+      batchSelecting = false;
+      batchIDs.clear();
+      batchAnchorID = null;
+    });
     try {
       if (favoritesOnly || recentOnly) {
         final wanted = recentOnly ? recentEntryIDs.toSet() : favoriteIDs;
@@ -4020,7 +4022,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           batchIDs.clear();
           batchAnchorID = null;
           clearSelection();
-          failure(e);
+          presentationFailureGeneration++;
+          savedContentReloadAvailable = false;
+          entryListError = e.message ?? '暂时无法加载条目，请重试。';
         });
     } finally {
       if (mounted &&
@@ -4039,6 +4043,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     setState(() {
       entries = [];
       total = 0;
+      loadingFilteredEntries = true;
+      entryListError = null;
       clearSelection();
     });
     searchTimer = Timer(
@@ -9972,6 +9978,25 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                   return const Center(
                                                     child:
                                                         CircularProgressIndicator(),
+                                                  );
+                                                }
+                                                if (entryListError != null) {
+                                                  return Center(
+                                                    child: Padding(
+                                                      padding: const EdgeInsets.all(20),
+                                                      child: Column(
+                                                        mainAxisSize: MainAxisSize.min,
+                                                        children: [
+                                                          Text(entryListError!, textAlign: TextAlign.center),
+                                                          const SizedBox(height: 8),
+                                                          TextButton(
+                                                            onPressed: busy || editing || leaving
+                                                                ? null : () => page(0),
+                                                            child: const Text('重试加载'),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
                                                   );
                                                 }
                                                 final shown = entries;
