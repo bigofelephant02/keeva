@@ -1,0 +1,15 @@
+{
+  "synthetic_only": true,
+  "final_copy_tests_passed": 19,
+  "analyze": "passed",
+  "reproduced_platform_order": "open consumes request, resets previous selection, sends sourceChanging, then may return saved_not_opened",
+  "coverage": [
+    "ordinary copy failure after source change is visible",
+    "recovery copy failure after source change is visible",
+    "no unusable retry after consumed platform handoff",
+    "late failure after lock is ignored"
+  ],
+  "swift_or_rust_changed": false,
+  "native_gui_verified": false,
+  "formal_application_updated": false
+}

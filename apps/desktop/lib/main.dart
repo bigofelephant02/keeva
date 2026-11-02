@@ -5590,9 +5590,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       busy = true;
       error = null;
     });
-    var openAttempted = false;
     Future<void> openCopy() async {
-      openAttempted = true;
       final result = await request!.openSavedCopy();
       if (!mounted || started != operation) return;
       final selection = result['selection'] as String;
@@ -5668,6 +5666,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               return;
             }
           } on PlatformException catch (e) {
+            // Opening transfers the platform location and changes the source
+            // before the file read completes. Its terminal failure belongs to
+            // this operation even though the original selection has retired.
+            if (e.code == 'saved_not_opened') {
+              if (mounted && started == operation) setState(() => failure(e));
+              return;
+            }
             if (!isCurrent()) return;
             if (e.code == 'core_4') {
               setState(() => failure(e));
@@ -5696,7 +5701,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 ),
                 child: Text(
                   request!.copyAvailable
-                      ? (openAttempted ? '重试打开' : '打开已保存副本')
+                      ? '打开已保存副本'
                       : created
                       ? '重试打开'
                       : '重试保存',
@@ -5750,9 +5755,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       busy = true;
       error = null;
     });
-    var openAttempted = false;
     Future<void> openCopy() async {
-      openAttempted = true;
       final result = await request.openSavedCopy();
       if (!mounted || started != operation) return;
       final selection = result['selection'] as String;
@@ -5816,6 +5819,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               return;
             }
           } on PlatformException catch (e) {
+            // Opening transfers the platform location and changes the source
+            // before the file read completes. Its terminal failure belongs to
+            // this operation even though the original selection has retired.
+            if (e.code == 'saved_not_opened') {
+              if (mounted && started == operation) setState(() => failure(e));
+              return;
+            }
             if (!isCurrent()) return;
             if (e.code == 'core_4') {
               setState(() => failure(e));
@@ -5844,7 +5854,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 ),
                 child: Text(
                   request.copyAvailable
-                      ? (openAttempted ? '重试打开' : '打开已保存副本')
+                      ? '打开已保存副本'
                       : created
                       ? '重试打开'
                       : '重试保存',

@@ -211,3 +211,7 @@ A-05bm普通writer已统一typed授权/确认/claim，旧Swift bind/state仅内�
 ## 2026-11-02：副本失败提示单一主操作
 
 普通另存/恢复副本确认可打开后，弹窗已合并重复open/finish选择；未尝试打开显示“打开已保存副本”，真正打开失败显示“重试打开”。不重复创建/收尾，377相关及最终17/analyze通过；新分支实机矩阵仍缺，不重复实现。见product-operation-simplification.md末节。顶层30/37、7未完成，旁白专项暂缓，正式65未更新。
+
+## 2026-11-02：副本接纳失败终态修复
+
+副本open平台能力会消费请求/reset/sourceChanging后才返回文件读取失败。Flutter现按operation处理saved_not_opened，不被旧selection门吞掉，也不显示旧请求无效重试；保留现有打开库入口。fixture已按真实顺序修正，19项含锁定迟到/analyze通过，未做新GUI。先前上一节“真正失败后重试打开”的描述由此修正，勿恢复旧按钮。详见product-operation-simplification.md末节，30/37、7未完成。

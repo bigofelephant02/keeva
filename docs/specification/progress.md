@@ -1,3 +1,7 @@
+## 2026-11-02：修复副本打开失败被吞掉
+
+依据真实原生调用顺序补sourceChanging→saved_not_opened回归，修复普通/恢复副本切换来源后错误被旧selection门禁忽略。终态明确提示副本已保存但未能打开，使用现有打开入口，不再给已消费请求显示无效重试；锁定后旧错误仍撤销。19项定向/analyze通过，无Swift/Rust业务改动，无新GUI或应用更新。见product-operation-simplification.md末节及evidence/copy-open-terminal-2026-11-02/；固定30/37完成、7项未完成。
+
 ## 2026-11-02：副本异常处理移除重复主操作
 
 普通另存/恢复副本已保存但收尾失败时，不再同时让用户选择“打开已保存副本”和“重试打开”；根据是否实际尝试打开，只提供一个打开操作及“稍后”，未创建仍需明确重试保存。显式打开不再重复finish/create，删除不可达分支。相关Flutter377/analyze通过，最终删除后copy17通过；首次文案状态回归失败及修正均保留。见product-operation-simplification.md末节。无Rust/Swift改动、未构建安装或做新分支GUI，父关卡不关闭；固定**30/37完成、7项未完成**。

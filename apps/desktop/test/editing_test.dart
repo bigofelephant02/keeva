@@ -467,11 +467,23 @@ class SyntheticCore {
         expectSync(args, {'ticket': 'synthetic-session-copy', 'request': 71});
         expectSync(sessionCopyCreated, isTrue);
         if (sessionCopyHandoffFailedOnce) savedCopyOpens++;
-        if (failSavedCopyOpen)
+        if (failSavedCopyOpen) {
+          expectedSource = 'failed-copy-source';
+          await TestDefaultBinaryMessengerBinding
+              .instance
+              .defaultBinaryMessenger
+              .handlePlatformMessage(
+                coreChannel.name,
+                const StandardMethodCodec().encodeMethodCall(
+                  MethodCall('sourceChanging', expectedSource),
+                ),
+                (_) {},
+              );
           throw PlatformException(
             code: 'saved_not_opened',
-            message: '副本暂时无法打开，请重新选择文件',
+            message: '副本已保存，但暂时无法打开。请通过“打开密码库”选择副本。',
           );
+        }
         if (saveAsCompletion != null) return saveAsCompletion!.future;
         expectedSource = 'copied-source';
         dirty = false;
@@ -603,11 +615,23 @@ class SyntheticCore {
           'request': 81,
         });
         savedCopyOpens++;
-        if (failSavedCopyOpen)
+        if (failSavedCopyOpen) {
+          expectedSource = 'failed-copy-source';
+          await TestDefaultBinaryMessengerBinding
+              .instance
+              .defaultBinaryMessenger
+              .handlePlatformMessage(
+                coreChannel.name,
+                const StandardMethodCodec().encodeMethodCall(
+                  MethodCall('sourceChanging', expectedSource),
+                ),
+                (_) {},
+              );
           throw PlatformException(
-            code: 'file_access',
-            message: '副本暂时无法打开，请重新选择文件',
+            code: 'saved_not_opened',
+            message: '副本已保存，但暂时无法打开。请通过“打开密码库”选择副本。',
           );
+        }
         expectedSource = 'copied-source';
         dirty = false;
         await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -2487,22 +2511,56 @@ void main() {
     },
   );
   testWidgets(
-    'failure opening a saved copy offers task retry or later without writing again',
+    'failed copy opening after source transfer reports saved file without an unusable retry',
     (tester) async {
       final core = SyntheticCore()
         ..savedCopyHandoffFailed = true
         ..failSavedCopyOpen = true;
       await prepare(tester, core);
       await chooseSaveAs(tester);
-      expect(find.text('副本已保存但暂时无法打开'), findsOneWidget);
-      expect(find.text('重试打开'), findsOneWidget);
+      expect(find.text('副本已保存但暂时无法打开'), findsNothing);
+      expect(find.text('重试打开'), findsNothing);
       expect(find.text('打开已保存副本'), findsNothing);
       expect(find.text('重试保存'), findsNothing);
+      expect(find.text('副本已保存，但暂时无法打开。请通过“打开密码库”选择副本。'), findsOneWidget);
+      expect(find.byKey(const Key('open')), findsOneWidget);
       expect(core.sessionCopyCreateRuns, 1);
-      await tester.tap(find.text('稍后'));
-      await tester.pumpAndSettle();
+      expect(core.sessionCopyOpenCalls, 1);
       expect(core.savedCopyOpens, 1);
       expect(core.saveAsChecks + core.discards, 0);
+    },
+  );
+  testWidgets(
+    'lock suppresses a late saved copy open failure from the previous operation',
+    (tester) async {
+      final completion = Completer<Object?>();
+      final core = SyntheticCore()..saveAsCompletion = completion;
+      await prepare(tester, core);
+      await tester.tap(find.byTooltip('密码库操作'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('另存为…'));
+      await tester.pump();
+      expect(core.sessionCopyOpenCalls, 1);
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(
+            coreChannel.name,
+            const StandardMethodCodec().encodeMethodCall(
+              const MethodCall('locked'),
+            ),
+            (_) {},
+          );
+      await tester.pump();
+      completion.completeError(
+        PlatformException(
+          code: 'saved_not_opened',
+          message: 'synthetic late copy open error',
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('synthetic late copy open error'), findsNothing);
+      expect(find.text('重试打开'), findsNothing);
+      expect(core.sessionCopyOpenCalls, 1);
+      expect(core.sessionCopyCreateRuns, 1);
     },
   );
   Future<void> lockedRecovery(
@@ -3169,6 +3227,25 @@ void main() {
       expect(core.recoveryPreparations, 1);
       expect(core.recoveryCopies, 1);
       expect(core.saveAsChecks, 0);
+    },
+  );
+  testWidgets(
+    'failed recovery copy opening after source transfer preserves the actionable error',
+    (tester) async {
+      final core = SyntheticCore()
+        ..recoveryDisposition = 3
+        ..failSavedCopyOpen = true;
+      await lockedRecovery(tester, core);
+      await tester.tap(find.text('保留修改另存'));
+      await tester.pumpAndSettle();
+      expect(find.text('副本已保存，但暂时无法打开。请通过“打开密码库”选择副本。'), findsOneWidget);
+      expect(find.byKey(const Key('open')), findsOneWidget);
+      expect(find.text('重试打开'), findsNothing);
+      expect(find.text('保存未完成'), findsNothing);
+      expect(core.savedCopyOpens, 1);
+      expect(core.recoveryCopyRuns, 1);
+      expect(core.recoveryFinishCalls, 1);
+      expect(core.saveAsChecks + core.discards, 0);
     },
   );
   testWidgets(
