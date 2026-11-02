@@ -105,7 +105,7 @@
 - [x] **A-05ad** 历史page/detail/field与附件list读迁至typed Rust，删除Swift对应产品路由；revision/epoch撤销、原始历史index和8KiB显式字段读取，历史变更失败只重试同一已接受revision。编辑附件支持100项后追加；修改主密码成功后刷新旧Inspector。Native82、Flutter665/analyze、严格Clippy/Swift归档与Release33合成102历史/103附件实机分页通过，查看及取消后原密文不变。未据此关闭父项、全故障/VoiceOver/发布关卡。见typed-history-reads-contract.md。
 - [x] **A-05ae** 普通字段显式读迁typed Rust：Inspector显示/复制、非Protected网址显示及工作区按所见revision读取；复制前捕获旧clipboard context/revision并拒绝跨锁定和迟到手势，成功仅依Native bool，30秒隐藏独立。删除Swift产品field/copyField，openURL内部权威读取暂留并列明。Native83、Flutter683/analyze、严格all-targets/all-features Clippy、真实生成/Swift归档；Release34合成显示/隐藏/复制反馈/编辑加载取消/lock撤销通过，密文未变。见typed-entry-field-contract.md，不关闭父项。
 - [x] **A-05af** 密码生成器迁typed Rust：random/phrase分离入口复用原Core CSPRNG/词表/随机性下界，同HostRegistry前后epoch/revision撤销；Flutter严格当前草稿instance/base/不可变phase身份，预览与使用只草稿不改UI策略。删除Swift生成路由及已无产品调用的5个分页/搜索旧case。Native87、默认及all-features严格all-targets Clippy、Flutter721/analyze、代码生成及四凭据归档通过；Release36真实random/重生成/六词短语预览、提示/取消/锁定通过，原cipher不变。GUI未点击使用/复制候选，未提交新凭据，不冒称完整辅助功能。见typed-generator-contract.md。
-- [ ] **A-05** 完成规格指定的类型化 FRB 合同：把 HostState 及至少一个会话绑定的真实业务命令改为强类型请求/结果/错误，验证 lock/shutdown 后在途结果撤销；业务状态仍由同一个 Rust HostRegistry 持有。HostState 与全部/搜索/分组/标签等统一列表查询已有类型化 FRB 请求/响应与稳定错误，四查询的 Rust 在途 lock/shutdown 撤销已验证；HostState 异常回退已移除；旧 HostState JSON已删除，普通安全保存已由A-05y迁移；普通字段及历史/附件读取现均已typed；普通解锁与网址权威读取已typed；恢复解锁已由A-05ap迁移；备份恢复、已保存恢复记录清理与附件导出已由A-05aq/ar/as迁移；创建库、私有恢复副本、恢复记录管理/另存/文件切换的剩余MethodChannel编排仍待清理。差距见 [frb-gap.md](frb-gap.md)。
+- [ ] **A-05** 类型化FRB源码迁移已汇合：HostState、列表/字段/历史/附件、普通/恢复认证、保存、创建、另存、恢复副本与显式放弃均有typed实现；已识别旧Swift业务路由剩余0。Swift仍保留必要系统能力与Rust权威结果后的平台接纳。**未完成的是完整产品故障/取消/生命周期验收**，特别是创建3、恢复副本4、放弃2共3组9入口；不能由源码清零关闭父项。停止验证后的新预览/草稿等改动同样待用户验证。以[swift-boundary-audit.md](swift-boundary-audit.md)当前剩余及[current-implementation.md](current-implementation.md)为准，不再重复迁移旧路由。
 
 - [x] **A-05ag** 网址打开绑定Inspector所见revision：Flutter冻结expectedRevision，Native权威读取后exact比较并保留原末端generation/session/epoch/revision门禁，拒绝跳到未展示的新地址。旧代码红测、最终Flutter750/analyze及严格Swift网址矩阵通过；仅一致性修复，Native JSON/URL规则仍待Rust迁移，父A-05开放。见website-observed-revision.md。
 
@@ -353,7 +353,7 @@
 - [x] **F-04b配置后Core认证（有限自动化验证）** 原source预算/快照/epoch发布、durableEnabled+Committed journal、Quick不再登记、provider取消最终门及跨process磁盘exact-current门；36定向/严格Clippy通过。平台联合与真实系统证明另验，见quick-unlock-source-authentication.md。
 - [x] **F-04b真实平台接线与联合链路（合成系统后端）** C ABI27 source私有FD能力/Swift vtable取消、app primary前接纳、实际Rust→Swift→KDBX与跨process热缓存门；Core36/Native247及真实child/joint/Foundation70/347.463s、Release90本地签名构建通过。无真实Keychain或产品开启UI证明，app未安装并清理；见quick-unlock-platform-integration.md。
 - [x] **F-04b类型化产品接入（有限合成验收）** Rust状态/开启/关闭/精确取消/quick attempt及自动冷协调、活动债务重试已接现有Flutter设置与锁定页；修复重新开启槽/日志争锁，Swift保持平台边界。Foundation70/291.093s、Native252/4 ignored、最终Flutter125/analyze及Release91有限GUI通过；真实Keychain/Touch ID仍缺，见typed-quick-unlock-contract.md。
-- [ ] **F-04b** 解决规格 §3.3 与当前禁用决策的差距：设计并验证可选择开启的安全快速解锁，或由产品需求明确批准调整 V1 范围；不得仅凭“设备支持生物识别”就存储主密码或声称已启用。认证材料、Core登记/撤销、系统provider及新摘要4.1六组互操作有限切片已实现；持久配置owner及改密撤销已补有限验证；Native私有scope/系统桥已补实际联合合成验证；typed产品接入与冷协调已有限验证，正确签名profile/真实Keychain及生物识别合成库仍待完成。
+- [ ] **F-04b** 可选择快速解锁的Core持久配置、owner/generation、改密撤销、Native系统provider与typed产品UI/冷协调已有实现及历史有限证据。**仍缺正确签名profile下真实Keychain/生物识别、冷启动与撤销联合验收**；不再把“仍未接typed UI”或旧禁用决策列为开发事实，不能用ad-hoc构建或LAContext能力判断替代真实验收。当前遵从用户不主动验证/构建要求。
 
 ### G — V1 发布门槛
 

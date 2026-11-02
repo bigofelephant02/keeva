@@ -1,6 +1,6 @@
 # 当前实现交接表
 
-更新：2026-11-02，源码基线 `ce44b08`。本文汇总停止主动验证后的实现状态；不替代 V1 规格或验收记录。
+更新：2026-11-02，源码基线 `692de94`。本文汇总停止主动验证后的实现状态；不替代 V1 规格或验收记录。
 
 ## 执行约定
 
@@ -22,6 +22,9 @@
 - [x] 窗口布局：列表/详情拖动分隔线、最小宽度保护；侧边栏和列表栏宽跨启动恢复，迟到偏好读取不覆盖手动拖动。
 - [x] 设置与保存：偏好写入丢回执自动核对、保存任务写入前按需续权、已保存内容刷新失败只重读；历史上限改为保存时集中确认，无“我了解”勾选框。
 - [x] 正常/异常浏览：最近打开在原窗口重试并可直接选文件；备份分页变化自动重读，旧列表失效时禁用选择。
+- [x] 自定义字段：已有字段可保护/取消保护及重命名；originalProtected/originalName参与草稿差异与撤销，同一workspace保存，OTP不开放取消保护/重命名。
+- [x] 分组展示性能：派生UUID索引与集合去重替代重复扫描，锁定清除；未运行基准，不声称测得性能提升。
+- [x] 二维码读取预算：选图/拖入分段读取，最多32MiB加一个探测字节，不依赖stat后整文件分配。
 - [x] 平台边界：二维码系统输入/识别移到NativeQRCodeImageReader独立队列，CoreBridge只转发及generation撤销；Rust负责OTP和附件业务状态，Flutter负责内容/表单/流程。
 
 文件入口：`apps/desktop/lib/main.dart`、`entry_workspace.dart`、`totp_setup_dialog.dart`、`attachments_dialog.dart`、`history_dialog.dart`、`password_generator.dart`；Rust附件预览在`crates/vault_application/src/attachments.rs`及`crates/vault_native/src/typed_history_reads.rs`。详细提交与实现局限见progress.md对应记录。
