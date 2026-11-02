@@ -5590,7 +5590,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       busy = true;
       error = null;
     });
+    var openAttempted = false;
     Future<void> openCopy() async {
+      openAttempted = true;
       final result = await request!.openSavedCopy();
       if (!mounted || started != operation) return;
       final selection = result['selection'] as String;
@@ -5687,14 +5689,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 onPressed: () => Navigator.pop(context, 'cancel'),
                 child: Text(created ? '稍后' : '取消另存'),
               ),
-              if (request!.copyAvailable)
-                TextButton(
-                  onPressed: () => Navigator.pop(context, 'open'),
-                  child: const Text('打开已保存副本'),
-                ),
               FilledButton(
-                onPressed: () => Navigator.pop(context, 'retry'),
-                child: Text(created ? '重试打开' : '重试保存'),
+                onPressed: () => Navigator.pop(
+                  context,
+                  request!.copyAvailable ? 'open' : 'retry',
+                ),
+                child: Text(
+                  request!.copyAvailable
+                      ? (openAttempted ? '重试打开' : '打开已保存副本')
+                      : created
+                      ? '重试打开'
+                      : '重试保存',
+                ),
               ),
             ],
           );
@@ -5706,10 +5712,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           return;
         }
         if (choice != 'retry') return;
-        if (created && request.copyAvailable) {
-          execute = true;
-          continue;
-        }
         try {
           if (await request.selectCheckScope()) {
             execute = true;
@@ -5748,7 +5750,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       busy = true;
       error = null;
     });
+    var openAttempted = false;
     Future<void> openCopy() async {
+      openAttempted = true;
       final result = await request.openSavedCopy();
       if (!mounted || started != operation) return;
       final selection = result['selection'] as String;
@@ -5833,14 +5837,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 onPressed: () => Navigator.pop(context, 'cancel'),
                 child: Text(created ? '稍后' : '取消另存'),
               ),
-              if (request.copyAvailable)
-                TextButton(
-                  onPressed: () => Navigator.pop(context, 'open'),
-                  child: const Text('打开已保存副本'),
-                ),
               FilledButton(
-                onPressed: () => Navigator.pop(context, 'retry'),
-                child: Text(created ? '重试打开' : '重试保存'),
+                onPressed: () => Navigator.pop(
+                  context,
+                  request.copyAvailable ? 'open' : 'retry',
+                ),
+                child: Text(
+                  request.copyAvailable
+                      ? (openAttempted ? '重试打开' : '打开已保存副本')
+                      : created
+                      ? '重试打开'
+                      : '重试保存',
+                ),
               ),
             ],
           );
@@ -5852,10 +5860,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           return;
         }
         if (choice != 'retry') return;
-        if (created && request.copyAvailable) {
-          execute = true;
-          continue;
-        }
         try {
           if (await request.selectCheckScope()) {
             execute = true;

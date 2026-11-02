@@ -2329,8 +2329,15 @@ void main() {
     expect(core.saveAsChecks, 0);
     expect(find.text('副本已保存但暂时无法打开'), findsOneWidget);
     expect(find.text('打开已保存副本'), findsOneWidget);
-    await tester.tap(find.text('稍后'));
+    expect(find.text('重试打开'), findsNothing);
+    expect(find.text('重试保存'), findsNothing);
+    await tester.tap(find.text('打开已保存副本'));
     await tester.pumpAndSettle();
+    expect(core.sessionCopyOpenCalls, 1);
+    expect(core.sessionCopyFinishCalls, 2);
+    expect(core.sessionCopyCreateRuns, 1);
+    expect(core.saveAsChecks, 0);
+    expect(find.byKey(const Key('password')), findsOneWidget);
   });
   for (final conflict in [false, true]) {
     testWidgets(
@@ -2489,6 +2496,9 @@ void main() {
       await chooseSaveAs(tester);
       expect(find.text('副本已保存但暂时无法打开'), findsOneWidget);
       expect(find.text('重试打开'), findsOneWidget);
+      expect(find.text('打开已保存副本'), findsNothing);
+      expect(find.text('重试保存'), findsNothing);
+      expect(core.sessionCopyCreateRuns, 1);
       await tester.tap(find.text('稍后'));
       await tester.pumpAndSettle();
       expect(core.savedCopyOpens, 1);
@@ -3150,6 +3160,8 @@ void main() {
       expect(core.recoveryCopyRuns, 1);
       expect(core.savedCopyOpens, 0);
       expect(find.text('打开已保存副本'), findsOneWidget);
+      expect(find.text('重试打开'), findsNothing);
+      expect(find.text('重试保存'), findsNothing);
       await tester.tap(find.text('打开已保存副本'));
       await tester.pumpAndSettle();
       expect(core.savedCopyOpens, 1);
