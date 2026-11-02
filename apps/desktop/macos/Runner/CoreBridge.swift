@@ -1241,6 +1241,35 @@ class CoreBridge {
         } catch { result(failure(error)) }
     }
 
+    private static func qrPayload(_ data: Data) throws -> String? {
+        guard !data.isEmpty, data.count <= 32 * 1024 * 1024,
+              let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? NSNumber,
+              let height = properties[kCGImagePropertyPixelHeight] as? NSNumber,
+              width.doubleValue > 0, height.doubleValue > 0,
+              width.doubleValue * height.doubleValue <= 40_000_000 else {
+            throw FileAccessFailure.unavailable
+        }
+        let request = VNDetectBarcodesRequest()
+        request.symbologies = [.qr]
+        try VNImageRequestHandler(data: data, options: [:]).perform([request])
+        let payloads = Set((request.results ?? []).compactMap { $0.payloadStringValue })
+        guard payloads.count == 1, let value = payloads.first, value.utf8.count <= 4096 else { return nil }
+        return value
+    }
+
+    private func publishQRCode(_ text: String?, generation started: UInt64, _ result: @escaping FlutterResult) {
+        DispatchQueue.main.async {
+            guard started == self.generation else { result(nil); return }
+            guard let text else {
+                result(FlutterError(code: "qr_image", message: "无法读取唯一二维码，请使用清晰且只包含一个二维码的图片", details: nil))
+                return
+            }
+            result(text)
+        }
+    }
+
     private func selectQRCodeImage(_ result: @escaping FlutterResult) {
         let started = generation
         let panel = NSOpenPanel()
@@ -1256,32 +1285,26 @@ class CoreBridge {
             var text: String?
             do {
                 let values = try url.resourceValues(forKeys: [.fileSizeKey])
-                guard let bytes = values.fileSize, bytes > 0, bytes <= 32 * 1024 * 1024,
-                      let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-                      let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-                      let width = properties[kCGImagePropertyPixelWidth] as? NSNumber,
-                      let height = properties[kCGImagePropertyPixelHeight] as? NSNumber,
-                      width.doubleValue > 0, height.doubleValue > 0,
-                      width.doubleValue * height.doubleValue <= 40_000_000 else {
+                guard let bytes = values.fileSize, bytes > 0, bytes <= 32 * 1024 * 1024 else {
                     throw FileAccessFailure.unavailable
                 }
-                let request = VNDetectBarcodesRequest()
-                request.symbologies = [.qr]
-                try VNImageRequestHandler(url: url, options: [:]).perform([request])
-                let payloads = Set((request.results ?? []).compactMap { $0.payloadStringValue })
-                if payloads.count == 1, let value = payloads.first, value.utf8.count <= 4096 {
-                    text = value
-                }
-            } catch { /* Image errors never include a path or recognized contents. */ }
-            let recognized = text
-            DispatchQueue.main.async {
-                guard started == self.generation else { result(nil); return }
-                guard let recognized else {
-                    result(FlutterError(code: "qr_image", message: "无法读取唯一二维码，请选择清晰且只包含一个二维码的图片", details: nil))
-                    return
-                }
-                result(recognized)
-            }
+                text = try Self.qrPayload(Data(contentsOf: url))
+            } catch { /* Never return paths or recognized contents in errors. */ }
+            self.publishQRCode(text, generation: started, result)
+        }
+    }
+
+    private func pasteQRCodeImage(_ result: @escaping FlutterResult) {
+        // This method is reached only by an explicit user action, never polling.
+        let started = generation
+        guard let data = NSPasteboard.general.data(forType: .png)
+                ?? NSPasteboard.general.data(forType: .tiff),
+              !data.isEmpty, data.count <= 32 * 1024 * 1024 else {
+            result(FlutterError(code: "qr_clipboard", message: "剪贴板中没有可读取的二维码图片", details: nil)); return
+        }
+        queue.async {
+            let text = try? Self.qrPayload(data)
+            self.publishQRCode(text, generation: started, result)
         }
     }
 
@@ -1290,6 +1313,7 @@ class CoreBridge {
         let args = call.arguments as? [String: Any] ?? [:]
         switch call.method {
         case "selectTotpQrImage": selectQRCodeImage(result)
+        case "pasteTotpQrImage": pasteQRCodeImage(result)
         case "systemAccent":
             let color = NSColor.controlAccentColor.usingColorSpace(.deviceRGB) ?? NSColor.systemBlue.usingColorSpace(.deviceRGB)!
             let red = Int((color.redComponent * 255).rounded())

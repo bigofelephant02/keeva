@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 class TotpSetupDialog extends StatefulWidget {
-  const TotpSetupDialog({super.key, required this.validate, this.readQrImage});
+  const TotpSetupDialog({super.key, required this.validate, this.readQrImage, this.pasteQrImage});
   final Future<bool> Function(String) validate;
   final Future<String?> Function()? readQrImage;
+  final Future<String?> Function()? pasteQrImage;
 
   @override
   State<TotpSetupDialog> createState() => _TotpSetupDialogState();
@@ -22,11 +23,11 @@ class _TotpSetupDialogState extends State<TotpSetupDialog> {
     super.dispose();
   }
 
-  Future<void> readImage() async {
-    if (checking || widget.readQrImage == null) return;
+  Future<void> readImage(Future<String?> Function()? read) async {
+    if (checking || read == null) return;
     setState(() { checking = true; error = null; });
     try {
-      final text = await widget.readQrImage!();
+      final text = await read();
       if (!mounted || text == null) return;
       if (!text.toLowerCase().startsWith('otpauth://')) {
         setState(() => error = '图片中的二维码不是验证码设置地址。');
@@ -109,9 +110,15 @@ class _TotpSetupDialogState extends State<TotpSetupDialog> {
           ),
           if (widget.readQrImage != null)
             TextButton.icon(
-              onPressed: checking ? null : readImage,
+              onPressed: checking ? null : () => readImage(widget.readQrImage),
               icon: const Icon(Icons.qr_code),
               label: const Text('从二维码图片读取…'),
+            ),
+          if (widget.pasteQrImage != null)
+            TextButton.icon(
+              onPressed: checking ? null : () => readImage(widget.pasteQrImage),
+              icon: const Icon(Icons.content_paste),
+              label: const Text('粘贴二维码图片'),
             ),
           const SizedBox(height: 12),
           const Text('密码与验证码保存在同一密码库，会降低两者的存储独立性。'),

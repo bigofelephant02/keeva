@@ -4972,6 +4972,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           readQrImage: defaultTargetPlatform == TargetPlatform.macOS
               ? () => coreChannel.invokeMethod<String>('selectTotpQrImage')
               : null,
+          pasteQrImage: defaultTargetPlatform == TargetPlatform.macOS
+              ? () => coreChannel.invokeMethod<String>('pasteTotpQrImage')
+              : null,
         );
       },
     );
