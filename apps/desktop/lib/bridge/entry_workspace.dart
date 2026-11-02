@@ -56,7 +56,10 @@ Future<WorkspaceCommitReceipt> commitEntryWorkspace(
         ? submission.draft.tags
         : null,
     fields: [
-      for (final field in source)
+      for (final field in source) ...[
+        if (!submission.creating && !field.isNew && field.name != field.originalName)
+          frb.BridgeEntryFieldInput(name: field.originalName, value: '', protected: null, remove: true),
+        if (!field.removed || field.name == field.originalName)
         frb.BridgeEntryFieldInput(
           name: field.name,
           value: field.removed ? '' : field.value,
@@ -66,11 +69,12 @@ Future<WorkspaceCommitReceipt> commitEntryWorkspace(
               ? true
               : submission.creating
               ? (field.protected ? true : null)
-              : field.isNew || field.protected != field.originalProtected
+              : field.isNew || field.name != field.originalName || field.protected != field.originalProtected
               ? field.protected
               : null,
           remove: field.removed,
         ),
+      ],
     ],
     removeAttachments: submission.removedAttachments,
     attachmentTokens: submission.attachmentTokens,

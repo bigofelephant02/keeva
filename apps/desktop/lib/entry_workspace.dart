@@ -14,11 +14,14 @@ class EntryDraftField {
     this.isNew = false,
     String? original,
     bool? originalProtected,
+    String? originalName,
   }) : original = original ?? value,
        originalProtected = originalProtected ?? protected,
+       originalName = originalName ?? name,
        controller = TextEditingController(text: value);
 
-  final String name;
+  String name;
+  final String originalName;
   bool protected;
   final bool originalProtected;
   final bool isNew;
@@ -27,7 +30,7 @@ class EntryDraftField {
   bool visible = false;
   bool removed = false;
 
-  bool get changed => isNew ? !removed : removed || controller.text != original || protected != originalProtected;
+  bool get changed => isNew ? !removed : removed || controller.text != original || protected != originalProtected || name != originalName;
 
   void dispose() {
     controller.clear();
@@ -116,6 +119,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
   bool generating = false;
   bool addingField = false, protectNewField = true;
   String? addFieldError;
+  EntryDraftField? renamingField;
 
   @override
   void dispose() {
@@ -126,20 +130,39 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
 
   void addField() {
     final name = newFieldName.text.trim();
+    if (renamingField != null && !widget.fields.contains(renamingField)) {
+      setState(() => addFieldError = '字段已改变，请取消后重新选择');
+      return;
+    }
     if (name.isEmpty) {
       setState(() => addFieldError = '请输入字段名称');
       return;
     }
-    if (utf8.encode(name).length > 4096) {
+    if (utf8.encode(name).length > 4096 || RegExp(r'[\x00-\x1f\x7f]').hasMatch(name)) {
       setState(() => addFieldError = '字段名称过长');
       return;
     }
-    if (widget.fields.any((field) => field.name == name)) {
+    if (widget.fields.any((field) => !identical(field, renamingField) &&
+        (field.name == name || (!field.isNew && field.originalName == name)))) {
       setState(() => addFieldError = '该字段名称已存在');
       return;
     }
-    widget.onAddField(name, protectNewField);
+    if (renamingField case final field?) {
+      if (standard.contains(name) || name == 'otp') {
+        setState(() => addFieldError = '请使用其他自定义字段名称');
+        return;
+      }
+      setState(() {
+        field.name = name;
+        field.protected = protectNewField;
+        field.visible = false;
+      });
+      widget.onDraftChanged();
+    } else {
+      widget.onAddField(name, protectNewField);
+    }
     setState(() {
+      renamingField = null;
       newFieldName.clear();
       protectNewField = true;
       addingField = false;
@@ -303,6 +326,16 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
         ),
         enabled: canChange,
         onSelected: (value) {
+          if (value == 'rename') {
+            setState(() {
+              renamingField = field;
+              newFieldName.text = field.name;
+              protectNewField = field.protected;
+              addingField = true;
+              addFieldError = null;
+            });
+            return;
+          }
           if (value == 'protection') {
             setState(() {
               field.protected = !field.protected;
@@ -320,6 +353,8 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
           if (index >= 0) widget.onMoveField(index, value == 'up' ? -1 : 1);
         },
         itemBuilder: (_) => [
+          if (custom && field.name != 'otp')
+            const PopupMenuItem(value: 'rename', child: Text('重命名字段…')),
           if (custom && field.name != 'otp')
             PopupMenuItem(
               value: 'protection',
@@ -722,14 +757,15 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                               onPressed: () => setState(() {
                                 newFieldName.clear();
                                 addingField = false;
+                                renamingField = null;
                                 addFieldError = null;
                               }),
-                              child: const Text('取消添加'),
+                              child: Text(renamingField == null ? '取消添加' : '取消重命名'),
                             ),
                             FilledButton(
                               key: const Key('workspace-confirm-field'),
                               onPressed: inputBlocked ? null : addField,
-                              child: const Text('添加字段'),
+                              child: Text(renamingField == null ? '添加字段' : '应用名称'),
                             ),
                           ],
                         ),

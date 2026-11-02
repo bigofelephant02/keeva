@@ -5118,6 +5118,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             name: field.name,
             protected: field.protected,
             originalProtected: field.originalProtected,
+            originalName: field.originalName,
             value: field.controller.text,
             original: field.original,
             removed: field.removed,
@@ -5167,6 +5168,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             field.value,
             original: field.original,
             originalProtected: field.originalProtected,
+            originalName: field.originalName,
             isNew: field.isNew,
           )..removed = field.removed,
       ];
