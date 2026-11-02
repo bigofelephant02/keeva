@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import 'src/rust/api.dart' as frb;
 
@@ -20,8 +19,8 @@ class BackupBrowserDialog extends StatefulWidget {
 class _BackupBrowserDialogState extends State<BackupBrowserDialog> {
   late final items = [...widget.initial.items];
   late BigInt total = widget.initial.total;
-  bool loading = false;
-  String? error;
+  bool loading = false, listStale = false;
+  String? error, notice;
   Future<void> more() async {
     if (loading) return;
     setState(() {
@@ -29,18 +28,41 @@ class _BackupBrowserDialogState extends State<BackupBrowserDialog> {
       error = null;
     });
     try {
+      if (listStale) {
+        final fresh = await widget.loadPage(0);
+        if (!mounted) return;
+        setState(() {
+          items
+            ..clear()
+            ..addAll(fresh.items);
+          total = fresh.total;
+          listStale = false;
+          notice = '备份列表已更新。';
+        });
+        return;
+      }
       final next = await widget.loadPage(items.length);
       if (!mounted) return;
       if (next.total != total ||
           next.items.any((item) => items.any((old) => old.name == item.name))) {
-        throw PlatformException(
-          code: 'backup_changed',
-          message: '备份列表已改变，请关闭后重新浏览',
-        );
+        // Pagination no longer describes one list. Re-read instead of merging
+        // old rows with a changed backup catalogue.
+        setState(() => listStale = true);
+        final fresh = await widget.loadPage(0);
+        if (!mounted) return;
+        setState(() {
+          items
+            ..clear()
+            ..addAll(fresh.items);
+          total = fresh.total;
+          listStale = false;
+          notice = '备份列表已更新。';
+        });
+      } else {
+        setState(() => items.addAll(next.items));
       }
-      setState(() => items.addAll(next.items));
-    } on PlatformException catch (e) {
-      if (mounted) setState(() => error = e.message ?? '无法读取备份，请重试');
+    } catch (_) {
+      if (mounted) setState(() => error = '暂时无法加载备份，请重试。');
     } finally {
       if (mounted) setState(() => loading = false);
     }
@@ -81,11 +103,13 @@ class _BackupBrowserDialogState extends State<BackupBrowserDialog> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    onTap: loading ? null : () => widget.onOpen(item),
+                    onTap: loading || listStale ? null : () => widget.onOpen(item),
                   ),
+                if (notice != null && error == null)
+                  Text(notice!),
                 if (error != null)
-                  Semantics(liveRegion: true, child: Text(error!)),
-                if (BigInt.from(items.length) < total)
+                  Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                if (BigInt.from(items.length) < total || error != null)
                   TextButton(
                     key: const Key('backup-load-more'),
                     onPressed: loading ? null : more,
