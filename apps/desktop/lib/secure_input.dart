@@ -7,6 +7,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import 'protected_clipboard.dart';
+import 'entry_theme.dart';
+import 'package:keeplune_ui/keeplune_ui.dart';
 
 // Concealed Mac input must use a real NSSecureTextField. In the pinned engine,
 // the generic editable semantics proxy exposes the unmasked native value.
@@ -313,8 +315,13 @@ class _SecureInputState extends State<_SecureInput> {
         'enabled':
             (widget.field.enabled ?? true) && _problem == null && !_revoked,
         'autofocus': autofocus,
-        if (widget.searching)
-          'fontSize': MediaQuery.textScalerOf(context).scale(14),
+        'fontSize': MediaQuery.textScalerOf(context).scale(
+          widget.searching ? 14 : entryDesign(context).typography.body.fontSize!,
+        ),
+        if (!widget.searching)
+          'lineHeight': MediaQuery.textScalerOf(context).scale(
+            entryDesign(context).typography.body.fontSize!,
+          ) * entryDesign(context).typography.body.height!,
       });
     } catch (_) {
       if (_current)
@@ -403,42 +410,27 @@ class _SecureInputState extends State<_SecureInput> {
         ),
       );
     }
-    final style = widget.field.style ?? Theme.of(context).textTheme.bodyLarge!;
-    final lineHeight =
-        MediaQuery.textScalerOf(context).scale(style.fontSize ?? 14) *
-        (style.height ?? 1.4);
-    final padding =
-        decoration.contentPadding?.resolve(Directionality.of(context)) ??
-        const EdgeInsets.symmetric(horizontal: 12, vertical: 8);
-    final minimum = decoration.constraints?.minHeight ?? 38;
-    final vertical = ((minimum - lineHeight) / 2).clamp(
-      padding.top,
-      double.infinity,
-    );
+    final content = EntryTheme(child: KInputSurface(
+      focused: _focus.hasFocus,
+      enabled: (widget.field.enabled ?? true) && !_revoked,
+      error: decoration.errorText,
+      trailing: widget.field.decoration?.suffixIcon,
+      child: _view == null ? const SizedBox.expand() : _SecureSurface(controller: _view!),
+    ));
     return Focus(
       focusNode: _focus,
       canRequestFocus:
           (widget.field.enabled ?? true) && !_revoked && _problem == null,
-      child: InputDecorator(
-        decoration: decoration.copyWith(
-          visualDensity: VisualDensity.standard,
-          contentPadding: EdgeInsets.fromLTRB(
-            padding.left,
-            vertical,
-            padding.right,
-            vertical,
-          ),
-        ),
-        baseStyle: style,
-        textAlignVertical: TextAlignVertical.center,
-        isFocused: _focus.hasFocus,
-        isEmpty: _controller.text.isEmpty,
-        child: SizedBox(
-          height: lineHeight,
-          child: _view == null
-              ? const SizedBox.expand()
-              : _SecureSurface(controller: _view!),
-        ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.field.decoration?.label != null || widget.field.decoration?.labelText != null) ...[
+            widget.field.decoration?.label ?? Text(widget.field.decoration!.labelText!),
+            const SizedBox(height: KSpace.labelField),
+          ],
+          content,
+        ],
       ),
     );
   }

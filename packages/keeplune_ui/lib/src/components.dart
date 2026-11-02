@@ -554,3 +554,51 @@ class KConfirmDialog extends StatelessWidget {
     ),
   );
 }
+
+/// Border geometry for embedded editors. Child owns input, never outer sizing.
+class KInputSurface extends StatelessWidget {
+  const KInputSurface({
+    super.key, required this.child, required this.focused,
+    this.enabled = true, this.error, this.trailing,
+  });
+  final Widget child;
+  final bool focused, enabled;
+  final String? error;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = KDesign.of(context);
+    final line = MediaQuery.textScalerOf(context).scale(d.typography.body.fontSize!) *
+        d.typography.body.height!;
+    final height = (line + 18).clamp(d.metrics.fieldHeight, double.infinity);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          height: height,
+          decoration: ShapeDecoration(
+            color: enabled ? d.input : d.navigation,
+            shape: RoundedSuperellipseBorder(
+              borderRadius: BorderRadius.circular(KRadius.controlFor(d.profile)),
+              side: BorderSide(
+                color: error != null ? d.danger : focused ? d.focus : enabled ? d.border : d.separator,
+                width: focused || error != null ? KStroke.focus : KStroke.border,
+              ),
+            ),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(children: [
+            Expanded(child: Center(child: SizedBox(height: line, child: child))),
+            if (trailing != null) trailing!,
+          ]),
+        ),
+        if (error != null) ...[
+          const SizedBox(height: KSpace.labelField),
+          Text(error!, style: d.typography.caption.copyWith(color: d.danger)),
+        ],
+      ],
+    );
+  }
+}

@@ -149,12 +149,17 @@ private final class NativeSecureInputView: NSView, NSTextFieldDelegate {
                 }
                 result(["revision": self.lifecycle.revision])
             case "settings":
-                if self.searching, let size = args["fontSize"] as? Double {
+                if let size = args["fontSize"] as? Double {
                     guard size.isFinite, size >= 8, size <= 128 else {
                         result(FlutterError(code: "invalid", message: nil, details: nil)); return
                     }
                     self.field.font = NSFont.systemFont(ofSize: size)
-                    self.inputHeight?.constant = size + 14
+                    if self.searching {
+                        self.inputHeight?.constant = size + 14
+                    } else if let lineHeight = args["lineHeight"] as? Double,
+                              lineHeight.isFinite, lineHeight >= size, lineHeight <= 256 {
+                        self.inputHeight?.constant = lineHeight
+                    }
                 }
                 self.enabled = args["enabled"] as? Bool ?? true
                 self.field.isEnabled = self.enabled
