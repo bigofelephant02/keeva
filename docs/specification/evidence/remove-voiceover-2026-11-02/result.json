@@ -17,9 +17,10 @@
   "build_app_trashed": [
     "build Release93"
   ],
-  "release92_helper_still_running": true,
+  "release92_helper_still_running": false,
   "release92_quit_attempt": "application menu Quit did not terminate; modal picker remains, manual cancellation requested",
   "vaults_keys_containers_preserved": true,
   "release92_gui": "ordinary synthetic unlock and cancel Save As passed; path input automation did not complete; no copy written",
-  "post_removal_gui_verified": false
+  "post_removal_gui_verified": false,
+  "release92_cleanup": "User confirmed modal closed; CUA normal quit; exact process absent; unregistered and Trash"
 }

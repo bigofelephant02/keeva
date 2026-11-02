@@ -1,0 +1,73 @@
+{
+  "synthetic_only": true,
+  "build": 93,
+  "main_abi": 27,
+  "frb_protocol": 2,
+  "removed_voiceover_specific_adapters": true,
+  "observations": [
+    "primary unlock works",
+    "settings created on demand and closes without closing main window",
+    "single target confirmation saves copy and switches to its locked page",
+    "copy unlock works",
+    "command F focuses search and filters 2 entries to 1",
+    "command L locks from native search input",
+    "normal quit followed by cold launch restores copied vault locked",
+    "cold copy unlock works",
+    "1120/900/700 widths show three/two/one columns",
+    "narrow lock and unlock retain window dimensions",
+    "width restored to 1120 before quit"
+  ],
+  "screenshots": {
+    "narrow-locked.jpg": [
+      700,
+      812
+    ],
+    "narrow-reunlocked.jpg": [
+      700,
+      812
+    ],
+    "locked-after.jpg": [
+      1120,
+      812
+    ],
+    "settings.jpg": [
+      560,
+      672
+    ],
+    "restored-three-column.jpg": [
+      1120,
+      812
+    ],
+    "one-column.jpg": [
+      700,
+      812
+    ],
+    "two-column.jpg": [
+      900,
+      812
+    ],
+    "three-column.jpg": [
+      1120,
+      812
+    ],
+    "copy-saved.jpg": [
+      1120,
+      812
+    ],
+    "cold-locked.jpg": [
+      1120,
+      812
+    ]
+  },
+  "application_normal_quit_confirmed": true,
+  "application_unregistered_and_trashed": true,
+  "vaults_and_containers_preserved": true,
+  "formal_application_updated": false,
+  "not_covered": [
+    "post-publication GUI failure injection",
+    "all entry and settings screens",
+    "system contrast and large text",
+    "real Keychain and biometric authentication",
+    "frame by frame cold launch or transition timing"
+  ]
+}
