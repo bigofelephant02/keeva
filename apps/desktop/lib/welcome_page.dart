@@ -1,9 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
+import 'platform/contracts.dart';
+import 'recent_vault_list.dart';
+
 /// First-entry content. Commands retain existing file and creation workflows.
 class WelcomePage extends StatelessWidget {
-  const WelcomePage({super.key, this.onOpen, this.onCreate});
+  const WelcomePage({
+    super.key,
+    this.onOpen,
+    this.onCreate,
+    this.recent = const [],
+    this.recentError,
+    this.onRetryRecent,
+    this.onOpenRecent,
+    this.onForgetRecent,
+  });
+  final List<RecentLocation> recent;
+  final String? recentError;
+  final VoidCallback? onRetryRecent;
+  final ValueChanged<String>? onOpenRecent, onForgetRecent;
   final VoidCallback? onOpen;
   final VoidCallback? onCreate;
 
@@ -72,6 +88,16 @@ class WelcomePage extends StatelessWidget {
                       ),
                       const SizedBox(height: 12),
                       KButton('新建密码库', icon: Icons.add, onPressed: onCreate),
+                      if (recent.isNotEmpty || recentError != null) ...[
+                        const SizedBox(height: 32),
+                        RecentVaultList(
+                          items: recent,
+                          error: recentError,
+                          onRetry: onRetryRecent,
+                          onOpen: onOpenRecent,
+                          onForget: onForgetRecent,
+                        ),
+                      ],
                     ],
                   ),
                 ),

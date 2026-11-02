@@ -87,6 +87,11 @@ class MacosVaultLocations implements VaultLocations {
   }
 
   @override
+  Future<void> forgetRecent(String id) async {
+    await call<Object>('forgetRecentVault', {'id': id});
+  }
+
+  @override
   Future<void> clearRecent() async {
     await call<Object>('clearRecentVaults');
   }

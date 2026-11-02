@@ -1,9 +1,15 @@
+import 'contracts.dart' show RecentLocation;
+
 /// File transport is injected; only encrypted staging locators enter this layer.
 abstract interface class DocumentFiles {
   Future<SelectedDocument?> choose();
   Future<StagedDocument> stage();
   Future<SelectedDocument?> publish(StagedDocument stage, String name);
   Future<void> release(String id);
+  Future<void> remember(String selectionId);
+  Future<List<RecentLocation>> recent();
+  Future<SelectedDocument> reopen(String id);
+  Future<void> forget(String id);
 }
 
 class SelectedDocument {

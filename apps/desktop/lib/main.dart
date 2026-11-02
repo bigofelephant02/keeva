@@ -2615,6 +2615,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
+  Future<void> forgetRecentVault(String id) async {
+    if (busy || editing || leaving) return;
+    try {
+      await platformCall((locations) => locations.forgetRecent(id));
+      await loadRecentVaults();
+    } on PlatformException catch (e) {
+      if (mounted) setState(() => failure(e));
+    }
+  }
+
   Future<void> clearRecentVaults() async {
     try {
       await platformCall((locations) => locations.clearRecent());
@@ -10480,6 +10490,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                       )
                     : name == null
                     ? WelcomePage(
+                        recent: [for (final item in recentVaults) RecentLocation(id: item['id'] as String, name: item['name'] as String)],
+                        recentError: recentError,
+                        onRetryRecent: loadRecentVaults,
+                        onOpenRecent: busy || editing || leaving ? null : (id) => open(recentID: id),
+                        onForgetRecent: busy || editing || leaving ? null : forgetRecentVault,
                         onCreate: commandHandler(AppCommand.newVault),
                         onOpen: commands.isEnabled(AppCommand.open)
                             ? () => commands.invoke(AppCommand.open)

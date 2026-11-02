@@ -14,6 +14,11 @@ class DocumentEntry {
 
 /// Shared entry workflow. No OS branching and no provider overwrite operation.
 abstract interface class VaultEntryUseCase implements Listenable {
+  List<RecentLocation> get recent;
+  String? get recentError;
+  Future<void> loadRecent();
+  Future<bool> openRecent(String id);
+  Future<void> forgetRecent(String id);
   bool get busy;
   String? get error;
   String? get name;
@@ -36,6 +41,41 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   core.BridgeVaultUnlock? _session;
   SelectedDocument? _document;
   int _generation = 0;
+  List<RecentLocation> recent = const [];
+  String? recentError;
+  int _recentRequest = 0;
+  bool _disposed = false;
+  Future<void> loadRecent() async {
+    final request = ++_recentRequest;
+    try {
+      final records = await files.recent();
+      if (_disposed || request != _recentRequest) return;
+      recent = records;
+      recentError = null;
+    } catch (_) {
+      if (_disposed || request != _recentRequest) return;
+      recentError = '暂时无法读取最近记录';
+    }
+    notifyListeners();
+  }
+
+  Future<bool> openRecent(String id) => _run((generation) async {
+    final selected = await files.reopen(id);
+    await _adopt(selected, generation);
+  });
+  Future<void> forgetRecent(String id) async {
+    if (busy) return;
+    try {
+      await files.forget(id);
+      await loadRecent();
+    } catch (_) {
+      if (!_disposed) {
+        recentError = '未能移除记录，请重试';
+        notifyListeners();
+      }
+    }
+  }
+
   bool busy = false;
   String? error;
   String? get name => _document?.name;
@@ -99,6 +139,15 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       _document = selected;
       entries = const [];
       if (previous != null) await files.release(previous.id);
+      try {
+        await files.remember(selected.id);
+        await loadRecent();
+      } catch (_) {
+        if (!_disposed) {
+          recentError = '未能保存最近记录';
+          notifyListeners();
+        }
+      }
     } finally {
       if (candidate != null) core.closeDocumentHost(hostHandle: candidate);
       if (_document?.id != selected.id) await files.release(selected.id);
@@ -214,6 +263,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
 
   @override
   void dispose() {
+    _disposed = true;
+    _recentRequest++;
     _generation++;
     if (_host != null) core.closeDocumentHost(hostHandle: _host!);
     if (_document != null) unawaited(files.release(_document!.id));

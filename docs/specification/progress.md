@@ -1,3 +1,11 @@
+## 2026-11-02：欢迎页最近记录与单条移除
+
+macOS和Android欢迎页复用RecentVaultList，显示最近使用的文件名，名称区域打开、右侧×移除记录，空列表不显示多余说明。关闭当前库保留记录；移除不删除KDBX、不删除恢复资料、不关闭当前会话。唯一UI指南补充此交互。
+
+macOS在VaultLocations增加forgetRecent，原生仅更新recent.index；Android DocumentFiles增加recent/reopen/remember/forget，成功接受选择后以URI去重保存最多10项，保留SAF读取授权，移除/淘汰时释放持久授权。授权失效保留记录并提示重选；错误读取不伪装空列表。Flutter应用层无OS业务分支，Rust本轮未修改。
+
+9项定向Flutter测试通过，静态分析无问题；macOS Debug构建并正常重启、热刷新成功。Android API37合成库实际验证：关闭后显示记录、进程重启后保留、点击记录不经选择器直接进入解锁页；移除后列表消失且原KDBX的SHA-256与移除前一致。未操作真实密码库或用户记录。macOS实际用户列表观感由用户确认；尚未完成全平台验收，V1仍30/37、7项未验收。
+
 ## 2026-11-02：Android新建、打开和只读解锁
 
 新增DocumentFiles平台端口和VaultEntryUseCase共享应用接口，由composition注入Android SAF适配器与Rust动态库。欢迎/创建/解锁页面不按OS分叉业务；原macOS完整工作区仍使用原接线，未宣称全部平台迁移完成。Android可设置名称和主密码、选择新文件位置，Rust生产级KDBX4.1创建并写后核对，成功自动解锁；可选择现有KDBX、认证、锁定和关闭，只读显示首批条目标题。

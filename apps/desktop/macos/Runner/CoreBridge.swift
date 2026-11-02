@@ -1499,6 +1499,12 @@ class CoreBridge {
                 let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
                 return try workspace.recentLocations().map { ["id": $0.sourceID.base64EncodedString(), "name": $0.filename] }
             }
+        case "forgetRecentVault":
+            guard let value = args["id"] as? String, value.utf8.count <= 64,
+                  let identity = Data(base64Encoded: value), identity.count == 32 else {
+                result(FlutterError(code: "invalid", message: "无法移除这条记录，请刷新后重试", details: nil)); return
+            }
+            work(result) { try NativeRecoveryWorkspace.openForCurrentApplication().forgetRecentLocation(sourceID: identity); return true }
         case "clearRecentVaults":
             work(result) { try NativeRecoveryWorkspace.openForCurrentApplication().clearRecentLocations(); return true }
         case "openRecent":

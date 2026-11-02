@@ -364,6 +364,14 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
             names.append(name)
         }
     }
+    // Index membership only. Location bookmarks and recovery metadata remain intact.
+    func forgetRecentLocation(sourceID: Data) throws {
+        guard sourceID.count == 32 else { throw FileAccessFailure.invalidGrant }
+        try withSources { lease, directory in
+            let identities = try Self.readRecentIDs(directory: directory).filter { $0 != sourceID }
+            try Self.writeRecentIDs(identities, lease: lease, directory: directory)
+        }
+    }
     func clearRecentLocations() throws {
         try withSources { lease, directory in
             try Self.writeRecentIDs([], lease: lease, directory: directory)

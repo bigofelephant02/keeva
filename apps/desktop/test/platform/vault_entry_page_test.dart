@@ -2,8 +2,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/document_vaults.dart';
 import 'package:keeplune/application/vault_entry_page.dart';
+import 'package:keeplune/platform/contracts.dart';
 
 class Entry extends ChangeNotifier implements VaultEntryUseCase {
+  @override
+  List<RecentLocation> recent = [];
+  @override
+  String? recentError;
+  @override
+  Future<void> loadRecent() async {}
+  @override
+  Future<bool> openRecent(String id) => open();
+  @override
+  Future<void> forgetRecent(String id) async {
+    recent.removeWhere((e) => e.id == id);
+    notifyListeners();
+  }
+
   @override
   bool busy = false;
   @override

@@ -10,6 +10,8 @@ import java.io.File
 import java.util.UUID
 import java.util.concurrent.Executors
 import java.security.MessageDigest
+import org.json.JSONArray
+import org.json.JSONObject
 
 /** SAF authorization and encrypted byte transport only. No credentials or vault rules. */
 class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
@@ -17,6 +19,27 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
     private val root = File(activity.cacheDir, "vault-entry").apply { mkdirs() }
     private data class Selection(val file: File, val name: String, val uri: Uri?)
     private val selections = mutableMapOf<String, Selection>()
+    private val preferences = activity.getSharedPreferences("vault-locations", Activity.MODE_PRIVATE)
+    private data class Recent(val id: String, val name: String, val uri: Uri)
+    private fun history(): List<Recent> {
+        val array = JSONArray(preferences.getString("recent", "[]"))
+        require(array.length() <= 10)
+        return (0 until array.length()).map { i ->
+            val item = array.getJSONObject(i)
+            Recent(item.getString("id"), item.getString("name"), Uri.parse(item.getString("uri")))
+        }
+    }
+    private fun store(items: List<Recent>) {
+        val array = JSONArray()
+        items.forEach { array.put(JSONObject().put("id", it.id).put("name", it.name).put("uri", it.uri.toString())) }
+        check(preferences.edit().putString("recent", array.toString()).commit())
+    }
+    private fun releaseGrant(uri: Uri) {
+        try { activity.contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
+    }
+    private fun releaseUnrecordedGrant(uri: Uri) {
+        try { if (history().none { it.uri == uri }) releaseGrant(uri) } catch (_: Exception) { }
+    }
     private var pending: MethodChannel.Result? = null
     private var exporting: Selection? = null
     private var exportingId: String? = null
@@ -38,7 +61,7 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
                     activity.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
                         type = "*/*"
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
                     }, 4701)
                 } catch (_: Exception) { pending = null; fail(result) }
             }
@@ -61,12 +84,38 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
                         addCategory(Intent.CATEGORY_OPENABLE)
                         type = "application/octet-stream"
                         putExtra(Intent.EXTRA_TITLE, name.replace(Regex("[/\\\\\\p{Cntrl}]"), "_").take(160).let { if (it.endsWith(".kdbx", true)) it else "$it.kdbx" })
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
                     }, 4702)
                 } catch (_: Exception) { pending = null; exporting = null; exportingId = null; fail(result) }
             }
+            "recent" -> try {
+                result.success(history().map { mapOf("id" to it.id, "name" to it.name) })
+            } catch (_: Exception) { result.error("recent", "暂时无法读取最近记录", null) }
+            "remember" -> try {
+                val selected = selections[call.argument<String>("id")] ?: throw IllegalArgumentException()
+                val uri = selected.uri ?: throw IllegalArgumentException()
+                val old = history()
+                val record = Recent(old.firstOrNull { it.uri == uri }?.id ?: UUID.randomUUID().toString(), selected.name, uri)
+                val updated = (listOf(record) + old.filter { it.uri != uri }).take(10)
+                store(updated)
+                old.filter { entry -> updated.none { it.uri == entry.uri } }.forEach { releaseGrant(it.uri) }
+                result.success(null)
+            } catch (_: Exception) { result.error("recent", "未能保存最近记录", null) }
+            "forget" -> try {
+                val id = call.argument<String>("id") ?: throw IllegalArgumentException()
+                val old = history()
+                store(old.filter { it.id != id })
+                old.filter { it.id == id }.forEach { releaseGrant(it.uri) }
+                result.success(null)
+            } catch (_: Exception) { result.error("recent", "未能移除记录，请重试", null) }
+            "reopen" -> try {
+                val item = history().firstOrNull { it.id == call.argument<String>("id") } ?: throw IllegalArgumentException()
+                readDocument(item.uri, result)
+            } catch (_: Exception) { fail(result) }
             "release" -> {
-                selections.remove(call.argument<String>("id"))?.file?.parentFile?.deleteRecursively()
+                val selected = selections.remove(call.argument<String>("id"))
+                selected?.file?.parentFile?.deleteRecursively()
+                selected?.uri?.let { releaseUnrecordedGrant(it) }
                 result.success(null)
             }
             else -> result.notImplemented()
@@ -80,6 +129,11 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
         exporting = null; exportingId = null
         val uri = data?.data
         if (code != Activity.RESULT_OK || uri == null) { result.success(null); return true }
+        try {
+            if (data!!.flags and Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION != 0) {
+                activity.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        } catch (_: Exception) { /* Keep a record; unavailable grants ask for reselection on reopen. */ }
         worker.execute {
             var temporary: File? = null
             try {
@@ -100,27 +154,43 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
                     val selected = Selection(staged.file, name, uri)
                     activity.runOnUiThread { selections[stagedId] = selected; result.success(transport(stagedId, selected)) }
                 } else {
-                    val id = UUID.randomUUID().toString()
-                    val dir = File(root, id).apply { check(mkdir()) }
-                    temporary = dir
-                    val file = File(dir, "vault.kdbx")
-                    resolver.openInputStream(uri)?.use { input -> file.outputStream().use { output ->
-                        val buffer = ByteArray(65536); var total = 0
-                        while (true) { val n = input.read(buffer); if (n < 0) break; total += n; require(total <= 32 * 1024 * 1024); output.write(buffer, 0, n) }
-                    } } ?: throw IllegalStateException()
-                    val selected = Selection(file, name, uri)
-                    activity.runOnUiThread { selections[id] = selected; result.success(transport(id, selected)) }
-                    temporary = null
+                    readDocument(uri, result)
+
                 }
             } catch (_: Exception) {
                 temporary?.deleteRecursively()
                 activity.runOnUiThread {
+                    releaseUnrecordedGrant(uri)
                     if (request == 4702) result.error("publication_uncertain", "未能确认文件保存成功，请检查所选位置后再试", null)
                     else fail(result)
                 }
             }
         }
         return true
+    }
+    private fun readDocument(uri: Uri, result: MethodChannel.Result) {
+        worker.execute {
+            var temporary: File? = null
+            try {
+                val resolver = activity.contentResolver
+                val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                    if (it.moveToFirst()) it.getString(0) else null
+                } ?: "密码库.kdbx"
+                val id = UUID.randomUUID().toString()
+                val dir = File(root, id).apply { check(mkdir()) }; temporary = dir
+                val file = File(dir, "vault.kdbx")
+                resolver.openInputStream(uri)?.use { input -> file.outputStream().use { output ->
+                    val buffer = ByteArray(65536); var total = 0
+                    while (true) { val n = input.read(buffer); if (n < 0) break; total += n; require(total <= 32 * 1024 * 1024); output.write(buffer, 0, n) }
+                } } ?: throw IllegalStateException()
+                val selected = Selection(file, name, uri)
+                activity.runOnUiThread { selections[id] = selected; result.success(transport(id, selected)) }
+                temporary = null
+            } catch (_: Exception) {
+                temporary?.deleteRecursively()
+                activity.runOnUiThread { releaseUnrecordedGrant(uri); result.error("file_access", "文件访问已失效，请重新选择密码库。", null) }
+            }
+        }
     }
     private fun hash(input: java.io.InputStream): ByteArray {
         val digest = MessageDigest.getInstance("SHA-256")

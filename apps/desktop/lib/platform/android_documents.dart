@@ -56,6 +56,49 @@ class AndroidDocumentFiles implements DocumentFiles {
   }
 
   @override
+  Future<void> remember(String selectionId) async {
+    await _call('remember', {'id': selectionId});
+  }
+
+  @override
+  Future<List<RecentLocation>> recent() async {
+    try {
+      final raw = await _channel.invokeListMethod<Object?>('recent');
+      if (raw == null || raw.length > 10)
+        throw const PlatformFailure('invalid', '暂时无法读取最近记录');
+      final ids = <String>{};
+      return [
+        for (final item in raw)
+          if (item is Map &&
+              item['id'] is String &&
+              item['name'] is String &&
+              ids.add(item['id'] as String))
+            RecentLocation(
+              id: item['id'] as String,
+              name: item['name'] as String,
+            )
+          else
+            throw const PlatformFailure('invalid', '暂时无法读取最近记录'),
+      ];
+    } on PlatformException {
+      throw const PlatformFailure('file_access', '暂时无法读取最近记录');
+    }
+  }
+
+  @override
+  Future<SelectedDocument> reopen(String id) async {
+    final raw = await _call('reopen', {'id': id});
+    if (raw == null)
+      throw const PlatformFailure('file_access', '文件访问已失效，请重新选择密码库。');
+    return _decode(raw);
+  }
+
+  @override
+  Future<void> forget(String id) async {
+    await _call('forget', {'id': id});
+  }
+
+  @override
   Future<void> release(String id) async {
     await _channel.invokeMethod<void>('release', {'id': id});
   }

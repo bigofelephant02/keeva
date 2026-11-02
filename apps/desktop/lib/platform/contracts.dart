@@ -47,6 +47,7 @@ abstract interface class VaultLocations {
 
   /// Forget list membership only, not files or recovery metadata.
   Future<void> clearRecent();
+  Future<void> forgetRecent(String id);
 }
 
 abstract interface class CoreRuntime {

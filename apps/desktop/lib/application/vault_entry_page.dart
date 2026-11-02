@@ -25,6 +25,7 @@ class _VaultEntryPageState extends State<VaultEntryPage>
   void initState() {
     super.initState();
     model.addListener(changed);
+    model.loadRecent();
     WidgetsBinding.instance.addObserver(this);
   }
 
@@ -139,6 +140,15 @@ class _VaultEntryPageState extends State<VaultEntryPage>
                     ? Stack(
                         children: [
                           WelcomePage(
+                            recent: model.recent,
+                            recentError: model.recentError,
+                            onRetryRecent: model.loadRecent,
+                            onOpenRecent: model.busy
+                                ? null
+                                : (id) => model.openRecent(id),
+                            onForgetRecent: model.busy
+                                ? null
+                                : model.forgetRecent,
                             onOpen: model.busy ? null : () => model.open(),
                             onCreate: model.busy
                                 ? null

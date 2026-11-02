@@ -25,7 +25,7 @@ Flutter应用用例不按操作系统分叉。平台选择只在composition启�
 
 | 组 | 页面/能力 | 现有入口 | 待实现与验证 |
 | --- | --- | --- | --- |
-| P01 | 欢迎、最近库 | open/openRecent/closeSelection/recentVaults/clearRecentVaults已适配 | 提取VaultOpening应用用例；欢迎页展示记录；单条forget接口及实现；移除记录不删除文件/恢复数据；取消不换库、失效重选 |
+| P01 | 欢迎、最近库 | open/openRecent/closeSelection/recentVaults/clearRecentVaults已适配 | 两端欢迎页记录/单条forget已接入；Android用例通过DocumentFiles加载/重开/移除；macOS旧应用用例仍待统一；取消不换库、失效重选 |
 | P02 | 解锁、锁定 | prepareUnlock/activateUnlocked/endUnlockEditingScope、lock/revokeUnlocked；typed Rust unlock | 提取Authentication用例和访问租约接口；全部调用迁移；取消/锁定/切库时撤销迟到结果；错误/恢复规则仍属Rust |
 | P03 | 新建库 | prepareCreationScope/renewCreationScope/activateCreatedVault/endCreationScope | 输出位置能力与Creation用例；取消不创建；创建成功回执与既有Rust规则复用 |
 | P04 | 主窗口/生命周期 | interfaceState、navigationLocation、windowPaneWidths、原生事件 | WindowHost、LifecycleEvents接口；订阅释放、后台锁定；桌面菜单/窗口可选，手机不伪实现窗口 |
@@ -59,16 +59,16 @@ Flutter应用用例不按操作系统分叉。平台选择只在composition启�
 | PlatformServices.capabilities | 声明可用能力，统一入口选择是否能进入完整业务 | 已接入 |
 | AppEntry | 共享启动路由；无Core时仍渲染同一个WelcomePage | 已接入，禁止按OS分叉业务 |
 | VaultEntryUseCase.open / DocumentFiles.choose | 系统选择KDBX，取消不变更当前库 | Android已接入；macOS旧VaultLocations适配仍在 |
-| VaultLocations.recent | 读取已添加库的名称/标识 | macOS已有；欢迎页列表接线及Android TODO |
-| forgetRecent(id) | 仅移除单条记录，保留文件与恢复资料 | TODO：接口及两端实现 |
+| VaultLocations.recent | 读取已添加库的名称/标识 | macOS已有；Android由DocumentFiles.recent提供；两端欢迎列表已接入 |
+| forgetRecent(id) | 仅移除单条记录，保留文件与恢复资料 | 已接入两端，移除仅影响列表/持久读取授权 |
 | VaultEntryUseCase.create / DocumentFiles.publish | 名称/凭据确认后选择位置，Rust创建 | Android已接入；macOS旧流程待迁移 |
 | CoreRuntime.initialize | 进入解锁/创建前加载共享Rust | macOS与Android ARM64已有，懒加载不阻断欢迎页显示 |
 
-欢迎页已在真实Android宿主显示，新建/系统文件选择/只读解锁已接入。第一批仍需最近列表与单条移除；其他未实现能力明确保留TODO，不在产品加入示例或调试入口。
+欢迎页已在真实Android宿主显示，新建/系统文件选择/只读解锁已接入。最近列表与单条移除已接入；其他未实现能力明确保留TODO，不在产品加入示例或调试入口。
 
 ## 2026-11-02：Android新建与打开切片
 
-- 平台端口 `DocumentFiles`：choose / stage / publish / release；只传应用私有的密文暂存定位和不透明ID，不传主密码给Kotlin。Android使用系统SAF，无全盘权限；取消返回null，错误保留明确结果。最近记录与持久授权尚未实现，不提前累计无用途的永久授权。
+- 平台端口 `DocumentFiles`：choose / stage / publish / release；只传应用私有的密文暂存定位和不透明ID，不传主密码给Kotlin。Android使用系统SAF，无全盘权限；取消返回null，错误保留明确结果。最近记录使用有界平台定位索引，Android保留SAF读取授权；移除或淘汰记录释放该持久授权，不删除文档。
 - 应用用例 `VaultEntryUseCase`：open / create / unlock / lock / close。Flutter页面只依赖该用例；具体平台与动态库只在composition/适配器选取。无平台业务分支。旧VaultLocations仍为macOS兼容端口，并未伪称已删除所有旧接线。
 - Rust复用CoreHost新建、KDBX生产编码、source快照和既有unlock attempt所有权。创建仅产生经过核对的私有密文候选；系统新文档写后重读SHA-256一致才返回成功。成功自动解锁。取消、切换与锁定拒绝迟到UI结果；关闭释放源与会话，不删除用户文件。
 - Android私有存储适配：固定Rust1.92的std File::try_lock不支持Android，改用rustix非阻塞flock。创建新文件的发布使用renameat2 NOREPLACE，避开Android硬链接限制；事务端口新增publish_new，其他平台默认仍使用原硬链接方法，恢复资料归档的link语义未改变。
@@ -76,3 +76,8 @@ Flutter应用用例不按操作系统分叉。平台选择只在composition启�
 - 当前打开为只读源：可认证、锁定、显示首批条目标题；条目详情、分页、编辑保存、备份、最近记录/单条移除仍按页面TODO。不得把此入口当作完整Android密码管理器完成。
 
 Android文档创建采用[官方SAF新建协议](https://developer.android.com/training/data-storage/shared/documents-files)，不提供覆盖现有文档路径。写后校验不等于云盘崩溃耐久性或并发覆盖安全验收。
+
+
+### 最近记录补齐
+
+WelcomePage复用同一RecentVaultList，macOS经VaultLocations.forgetRecent、Android经DocumentFiles.recent/reopen/remember/forget访问平台定位元数据。Android仅在Rust接受选择后记入，URI去重、最多10项、最近使用前置；删除后持久化空索引。macOS仅修改既有recent.index，保留.location、恢复资料及原文件。记录不包含主密码或条目内容。关闭当前库保留记录，移除记录不关闭会话；访问失效保留记录并要求重选。
