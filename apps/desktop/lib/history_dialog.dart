@@ -531,9 +531,7 @@ class _HistoryDialogState extends State<HistoryDialog> {
         TextButton(
           onPressed: loading || restoring || staged || retryBlocked
               ? null
-              : () => selected == null
-                  ? load(0, refresh: true)
-                  : choose(selected!),
+              : () => load(0, refresh: true),
           child: const Text('重试加载'),
         ),
       if (confirm && !staged)
