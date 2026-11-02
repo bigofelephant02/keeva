@@ -4968,7 +4968,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       builder: (dialog) {
         editorContext = dialog;
         return TotpSetupDialog(
-          validate: _validateTotp,
+          inspect: totp_bridge.inspectTotpUri,
           readQrImage: defaultTargetPlatform == TargetPlatform.macOS
               ? () => coreChannel.invokeMethod<String>('selectTotpQrImage')
               : null,
@@ -4983,9 +4983,23 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         !draftLifecycleController.accepts(instance) || uri == null ||
         workspaceSaving || workspaceStaged || workspaceSubmissionBlocked ||
         workspaceFields.any((field) => field.name == 'otp' && !field.removed)) return;
-    setState(
-      () => workspaceFields.add(EntryDraftField('otp', true, uri, isNew: true)),
-    );
+    final removedIndex = workspaceFields.indexWhere((field) => field.name == 'otp' && field.removed);
+    EntryDraftField? retired;
+    setState(() {
+      if (removedIndex >= 0) {
+        retired = workspaceFields[removedIndex];
+        workspaceFields[removedIndex] = EntryDraftField(
+          'otp', true, uri,
+          original: retired!.original,
+          isNew: retired!.isNew,
+        );
+      } else {
+        workspaceFields.add(EntryDraftField('otp', true, uri, isNew: true));
+      }
+    });
+    if (retired != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => retired!.dispose());
+    }
     recordWorkspaceChange(immediate: true);
   }
 

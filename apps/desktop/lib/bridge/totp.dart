@@ -38,15 +38,31 @@ void _current(bool Function() current) {
   if (!current()) throw _error(frb.BridgeReadError.staleEpoch);
 }
 
-Future<bool> validateTotpUri(String uri) async {
+class TotpSetupInfo {
+  const TotpSetupInfo({required this.digits, required this.period, required this.algorithm});
+  final int digits, period;
+  final String algorithm;
+}
+
+Future<bool> validateTotpUri(String uri) async => await inspectTotpUri(uri) != null;
+
+Future<TotpSetupInfo?> inspectTotpUri(String uri) async {
   try {
     final value = await frb.validateTotpUri(uri: uri);
-    if (value == null) return false;
+    if (value == null) return null;
     if (![6, 8].contains(value.digits) ||
         value.period < 1 ||
         value.period > 300)
       throw StateError('Invalid bounded TOTP metadata');
-    return true;
+    return TotpSetupInfo(
+      digits: value.digits,
+      period: value.period,
+      algorithm: switch (value.algorithm) {
+        frb.BridgeTotpAlgorithm.sha1 => 'SHA-1',
+        frb.BridgeTotpAlgorithm.sha256 => 'SHA-256',
+        frb.BridgeTotpAlgorithm.sha512 => 'SHA-512',
+      },
+    );
   } on frb.BridgeReadError catch (error) {
     throw _error(error);
   } catch (_) {

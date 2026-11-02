@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'bridge/totp.dart' show TotpSetupInfo;
+
 class TotpSetupDialog extends StatefulWidget {
-  const TotpSetupDialog({super.key, required this.validate, this.readQrImage, this.pasteQrImage});
-  final Future<bool> Function(String) validate;
+  const TotpSetupDialog({super.key, required this.inspect, this.readQrImage, this.pasteQrImage});
+  final Future<TotpSetupInfo?> Function(String) inspect;
   final Future<String?> Function()? readQrImage;
   final Future<String?> Function()? pasteQrImage;
 
@@ -15,6 +17,7 @@ class _TotpSetupDialogState extends State<TotpSetupDialog> {
   final input = TextEditingController();
   bool checking = false, visible = false;
   String? error;
+  TotpSetupInfo? setup;
   MethodChannel? dropChannel;
   bool acceptingDrop = false;
 
@@ -36,11 +39,15 @@ class _TotpSetupDialogState extends State<TotpSetupDialog> {
         setState(() => error = '图片中的二维码不是验证码设置地址。');
         return;
       }
-      if (!await widget.validate(text)) {
+      final details = await widget.inspect(text);
+      if (details == null) {
         if (mounted) setState(() => error = '二维码中的验证码设置无效。');
         return;
       }
-      if (mounted) setState(() => input.text = text);
+      if (mounted) setState(() {
+        input.text = text;
+        setup = details;
+      });
     } catch (_) {
       if (mounted) setState(() => error = '无法读取验证码二维码，请选择清晰且只含一个二维码的图片。');
     } finally {
@@ -85,9 +92,9 @@ class _TotpSetupDialogState extends State<TotpSetupDialog> {
           ).toString();
     setState(() { checking = true; error = null; });
     try {
-      final valid = await widget.validate(uri);
+      final valid = await widget.inspect(uri);
       if (!mounted) return;
-      if (valid) {
+      if (valid != null) {
         Navigator.pop(context, uri);
       } else {
         setState(() => error = '无法识别此密钥或地址，请检查后重试。');
@@ -132,9 +139,14 @@ class _TotpSetupDialogState extends State<TotpSetupDialog> {
                 icon: Icon(visible ? Icons.visibility_off_outlined : Icons.visibility_outlined),
               ),
             ),
-            onChanged: (_) => setState(() => error = null),
+            onChanged: (_) => setState(() { error = null; setup = null; }),
             onSubmitted: (_) => add(),
           ),
+          if (setup case final details?)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text('${details.digits} 位验证码 · 每 ${details.period} 秒更新 · ${details.algorithm}'),
+            ),
           if (widget.readQrImage != null)
             SizedBox(
               height: 64,
