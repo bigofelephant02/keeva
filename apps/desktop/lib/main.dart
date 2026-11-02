@@ -38,6 +38,7 @@ import 'application/batch_mutation.dart';
 import 'application/draft_lifecycle.dart';
 import 'application/draft_attachments.dart';
 import 'password_generator.dart';
+import 'totp_setup_dialog.dart';
 import 'history_dialog.dart';
 import 'attachments_dialog.dart';
 import 'credentials_dialog.dart';
@@ -4954,15 +4955,28 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     recordWorkspaceChange(immediate: true);
   }
 
-  void addWorkspaceTotp() {
+  Future<void> addWorkspaceTotp() async {
     if (!workspaceOpen ||
         workspaceSaving ||
         workspaceStaged ||
         workspaceFields.any((field) => field.name == 'otp' && !field.removed)) {
       return;
     }
+    final started = operation, instance = workspaceInstance;
+    final uri = await showDialog<String>(
+      context: context,
+      builder: (dialog) {
+        editorContext = dialog;
+        return TotpSetupDialog(validate: _validateTotp);
+      },
+    );
+    editorContext = null;
+    if (!mounted || started != operation ||
+        !draftLifecycleController.accepts(instance) || uri == null ||
+        workspaceSaving || workspaceStaged || workspaceSubmissionBlocked ||
+        workspaceFields.any((field) => field.name == 'otp' && !field.removed)) return;
     setState(
-      () => workspaceFields.add(EntryDraftField('otp', true, '', isNew: true)),
+      () => workspaceFields.add(EntryDraftField('otp', true, uri, isNew: true)),
     );
     recordWorkspaceChange(immediate: true);
   }
