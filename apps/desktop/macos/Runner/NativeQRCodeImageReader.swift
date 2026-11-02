@@ -9,8 +9,29 @@ private enum QRCodeImageFailure: Error { case unsupported }
 // OS image input only. OTP interpretation and validation remain in Rust.
 final class NativeQRCodeImageReader {
     private let queue = DispatchQueue(label: "dev.keeplune.qr-image", qos: .userInitiated)
+    private static let maxImageBytes = 32 * 1024 * 1024
+
+    private static func readImageData(_ url: URL) throws -> Data {
+        let values = try url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
+        guard values.isRegularFile == true, let bytes = values.fileSize,
+              bytes > 0, bytes <= maxImageBytes else { throw QRCodeImageFailure.unsupported }
+        let file = try FileHandle(forReadingFrom: url)
+        defer { try? file.close() }
+        var data = Data()
+        // Read one extra byte to distinguish an exact-budget image from a file
+        // which grew after selection. Never allocate based on a raced file size.
+        while data.count <= maxImageBytes {
+            let remaining = maxImageBytes + 1 - data.count
+            guard let chunk = try file.read(upToCount: min(64 * 1024, remaining)),
+                  !chunk.isEmpty else { break }
+            data.append(chunk)
+        }
+        guard !data.isEmpty, data.count <= maxImageBytes else { throw QRCodeImageFailure.unsupported }
+        return data
+    }
+
     private static func qrPayload(_ data: Data) throws -> String? {
-        guard !data.isEmpty, data.count <= 32 * 1024 * 1024,
+        guard !data.isEmpty, data.count <= Self.maxImageBytes,
               let source = CGImageSourceCreateWithData(data as CFData, nil),
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
               let width = properties[kCGImagePropertyPixelWidth] as? NSNumber,
@@ -53,11 +74,7 @@ final class NativeQRCodeImageReader {
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             var text: String?
             do {
-                let values = try url.resourceValues(forKeys: [.fileSizeKey])
-                guard let bytes = values.fileSize, bytes > 0, bytes <= 32 * 1024 * 1024 else {
-                    throw QRCodeImageFailure.unsupported
-                }
-                text = try Self.qrPayload(Data(contentsOf: url))
+                text = try Self.qrPayload(Self.readImageData(url))
             } catch { /* Never return paths or recognized contents in errors. */ }
             self.publishQRCode(text, result)
         }
@@ -67,7 +84,7 @@ final class NativeQRCodeImageReader {
         // This method is reached only by an explicit user action, never polling.
         guard let data = NSPasteboard.general.data(forType: .png)
                 ?? NSPasteboard.general.data(forType: .tiff),
-              !data.isEmpty, data.count <= 32 * 1024 * 1024 else {
+              !data.isEmpty, data.count <= Self.maxImageBytes else {
             result(FlutterError(code: "qr_clipboard", message: "剪贴板中没有可读取的二维码图片", details: nil)); return
         }
         queue.async {
@@ -85,7 +102,7 @@ final class NativeQRCodeImageReader {
             return
         }
         guard let data = pasteboard.data(forType: .png) ?? pasteboard.data(forType: .tiff),
-              !data.isEmpty, data.count <= 32 * 1024 * 1024 else {
+              !data.isEmpty, data.count <= Self.maxImageBytes else {
             result(FlutterError(code: "qr_drop", message: "无法读取图片", details: nil)); return
         }
         queue.async {
