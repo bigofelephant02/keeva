@@ -367,7 +367,8 @@
 - [x] **G-02i** 修复vendor补丁重建断链：补入已提交的历史删除/图标fallback/结构逆事务，58上游文件hash精确匹配后重建patch；3显式新增源文件逐项逆向删除与重放集合/字节校验，不放行未知文件。当前vendor源码与UPSTREAM指纹未改；正向及未知/缺失/篡改三个隔离负例通过。见evidence/vendor-patch-2026-10-31/，完整G-02仍开放。
 - [x] **G-02j** 旧编辑页TOTP回归固定时钟：组合清理回归触发真实周期边界失败，SyntheticCore与单项test使用同一clock，原UI校验/原生期限不变。定向1项通过，不以重跑掩盖首轮274/1失败；见evidence/v1-password-only-2026-10-31/totp-clock-green.log。完整G-02仍开放。
 - [x] **G-02l** Rust三锁在线审计与安全补丁：ctutils0.4.3→0.4.7（实际产品加密链），vendor独立测试Tokio1.54.0→1.54.1；三个范围无忽略/过滤、同一公告库零漏洞/警告。审计入口七项负向/正向回归、Foundation67/392.787s和KeePass/KeePassXC24组合成保真矩阵通过。见dependency-audit.md。正式65未更新，不代表全依赖或完整安全审计通过。
-- [ ] **G-02** 真实 macOS 原生窗口全流程截图/操作记录、KeePassXC 双向 fixture 回归、性能与安全审计、Release Notes 风险披露；构建成功或 Widget 测试不能替代。Rust在线扫描已补做，证据索引/安全性能/发布说明草案/归档清单已建立；完整人工走查、Sandbox/ENOSPC、Instruments、Dart/系统依赖与完整安全审计、签名公证仍缺。需要人工/系统授权的步骤见 [blocked-acceptance.md](blocked-acceptance.md)。
+- [x] **G-02 Dart托管包公开漏洞扫描（有限范围）** 当前锁全部39个公共hosted包OSV Pub在线完整响应0命中；7个SDK包未覆盖。严格来源/完整分页/锁hash及6项负向正向回归通过，无抑制/过滤、无依赖升级。见dependency-audit.md；SDK/engine/原生及完整安全审计仍缺，不关闭父项。
+- [ ] **G-02** 真实 macOS 原生窗口全流程截图/操作记录、KeePassXC 双向 fixture 回归、性能与安全审计、Release Notes 风险披露；构建成功或 Widget 测试不能替代。Rust在线扫描已补做，证据索引/安全性能/发布说明草案/归档清单已建立；完整人工走查、Sandbox/ENOSPC、Instruments、Flutter/Dart SDK、系统框架与完整安全审计、签名公证仍缺。需要人工/系统授权的步骤见 [blocked-acceptance.md](blocked-acceptance.md)。
 - [ ] **G-03** 完成 Release 应用验收后，确认正式应用无未保存用户内容，再交付唯一的 `~/Applications/Keeplune.app`；清理隔离 `.app`，不删除密码库、密钥或应用数据。
 - [x] **G-03a** 按用户明确请求更新当前可查看的正式应用：2026-10-30已安装稳定窗口策略B-06as的Release 0.1.0(16)，来源9804bc9。确认正式进程已停止，核对身份/严格签名并以同父暂存替换~/Applications/Keeplune.app；旧包/隔离包/build包均注销移入废纸篓。库、密钥和容器未动，未用真实库验收；仍为当前预览，不关闭G-03，见current-application-installation.json。
 

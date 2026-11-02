@@ -1,4 +1,4 @@
-# Rust 依赖安全更新（2026-11-02）
+# 依赖安全审计与更新（2026-11-02）
 
 本切片覆盖主工作区、vendored keepass 独立测试和 fixture bridge 三个已跟踪的 Cargo.lock。只更新 ctutils 0.4.3 → 0.4.7，以及 vendor 独立测试锁中的 Tokio 1.54.0 → 1.54.1；不改变业务接口、KDF 参数或 KDBX 格式。
 
@@ -29,3 +29,20 @@ python3 scripts/verify_dependency_audit.py \
 Foundation 67 阶段全通过，392.787 秒。KeePassLib 2.61.1 与 KeePassXC 2.7.12 的 24 组合成矩阵通过：AES/Argon2d/Argon2id KDF、AES/ChaCha 加密、四种凭据模式，逐项验证语义、当前/历史附件字节、独立重存重开、正确/错误凭据和锁定。源码、独立引擎完整性与原密文未变均经既有 verifier 检查；原始输出、计时与运行时依赖图保留在证据目录。不是完整 F2/实机辅助功能或未知漏洞审计。
 
 没有更新正式安装应用；已有安装包不能据源码锁文件修复声称已升级。G-02 仍开放，完整性能/安全审计、发布签名公证及其他 V1 验收不由本扫描替代。顶层仍为 30/37 完成、7 项未完成。
+
+## Flutter/Dart公共托管依赖在线扫描
+
+2026-11-02T02:16:34Z，以当前`apps/desktop/pubspec.lock`枚举全部46个依赖，其中39个公共hosted包（包括开发/传递依赖）按锁定名称与版本查询OSV Pub生态，完整一页响应39项，无已知漏洞命中。7个Flutter SDK包显式列为未覆盖，不把SDK的0.0.0版本当作可审计的Pub发布版本；固定Flutter3.47.7不等于SDK/engine已安全放行。没有更新任何依赖、锁文件或应用。
+
+复现命令（开发环境需要PyYAML，本机已有；不自动安装审计依赖）：
+
+```sh
+python3 -m unittest discover -s scripts -p test_verify_dart_dependency_audit.py -v
+python3 scripts/verify_dart_dependency_audit.py --output target/security-audit/dart
+```
+
+入口严格检查公共registry/镜像与包名、锁定archive SHA格式；遇到git/path/私有源即拒绝将扫描称为完整。禁止ignored_advisories，重复YAML键拒绝。API分页逐包继续读取，缺项/异常结构/循环分页/网络或HTTP失败不通过；输出前复核lock、pubspec、FVM pin的原始bytes未变，每次先移除旧summary，不能保留旧绿结果。所有命中均算失败，不按severity或平台过滤，不判断实际利用性。6项回归包括跨页发现漏洞、部分响应、坏结构/重复页、来源/抑制/重复键、锁变化及网络失败清除旧结果，全部通过。
+
+原始请求/响应、UTC、输入hash、逐包结果及SDK未覆盖名单见[evidence/dart-dependency-audit-2026-11-02](evidence/dart-dependency-audit-2026-11-02/)。这只是在线响应时点的公开已知漏洞扫描，不是OSV数据库完整性快照或对上游供应链/未知漏洞的保证，不替代SDK/引擎、原生框架、二进制和应用自身的安全审计。未重复无变化的Rust/Flutter构建及Foundation，无正式应用更新；G-02仍开，固定30/37、7未完成。
+
+依据：[Dart官方安全公告说明](https://dart.dev/tools/pub/security-advisories)、[OSV官方querybatch与分页合同](https://google.github.io/osv.dev/post-v1-querybatch/)、[OSV Pub生态](https://osv.dev/list?ecosystem=Pub)。不把无命中解释为发布审核已完成。
