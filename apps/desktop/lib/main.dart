@@ -10574,7 +10574,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                       : Center(
                           child: SingleChildScrollView(
                             child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 400),
+                              constraints: const BoxConstraints(maxWidth: 368),
                               child: Padding(
                                 padding: const EdgeInsets.all(24),
                                 child: FocusScope(
@@ -10588,8 +10588,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                     children: [
                                       Image.asset(
                                         'branding/keeplune-mark.png',
-                                        width: 80,
-                                        height: 80,
+                                        width: 64,
+                                        height: 64,
                                         excludeFromSemantics: true,
                                       ),
                                       const SizedBox(height: 24),
@@ -10597,9 +10597,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                         recovery == 4 ? '恢复保留的修改' : '解锁密码库',
                                         style: entryDesign(context)
                                             .typography
-                                            .pageTitle,
+                                            .title,
                                       ),
-                                      const SizedBox(height: 12),
+                                      const SizedBox(height: 4),
                                       ...[
                                         VaultSwitchMenu(
                                           key: const Key('locked-vault-menu'),

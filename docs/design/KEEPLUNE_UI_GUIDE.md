@@ -262,3 +262,5 @@ macOS/iOS继续使用Apple系统字体及系统中文回退。**所有非Apple�
 欢迎及解锁错误就近显示，不使用贯穿窗口的顶部横幅。密码错误保留输入框错误反馈，文件访问失效提供“重新选择”。本轮仅样式迁入，不代表Android快速切换和全部平台行为已完成。
 
 输入装饰的实现合同：直接使用InputDecorator的系统输入适配器必须applyDefaults共享InputDecorationTheme，不能只传页面装饰而漏掉内边距和边框。输入最小高度由共享theme约束，文字使用body行盒；原生嵌入区域提供文字基线，外框及错误布局由Flutter负责。固定标签下不重复同名占位；不可用的生物识别操作不占空白行。
+
+解锁页细化：内容宽320（外侧24留白），图标64，标题使用title而非pageTitle；图标到标题24、标题到库名4、库名到表单24。直接使用InputDecorator时，还必须由外层ConstrainedBox执行decoration.constraints，不能假设装饰器像TextField一样应用最小高度。
