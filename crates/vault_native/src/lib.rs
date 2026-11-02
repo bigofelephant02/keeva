@@ -16,6 +16,7 @@ use vault_kdbx::{KdbxCodec, MAX_DATABASE_BYTES, MAX_KEYFILE_BYTES, MAX_PASSWORD_
 #[cfg(all(unix, feature = "acceptance-storage-probe"))]
 mod acceptance_probe;
 mod api;
+mod document_entry;
 mod frb_generated;
 mod frb_handler;
 

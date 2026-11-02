@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'contracts.dart';
+import 'android_documents.dart';
 import 'macos_services.dart';
 
 /// The only platform selection point for these ports. Tests override this
@@ -12,9 +13,24 @@ final platformServicesProvider = Provider<PlatformServices>(
 );
 
 PlatformServices createPlatformServices(TargetPlatform platform) {
+  if (platform == TargetPlatform.android) {
+    return PlatformServices(
+      capabilities: {
+        PlatformCapability.coreRuntime,
+        PlatformCapability.documentEntry,
+      },
+      locations: UnsupportedLocations(),
+      runtime: AndroidDocumentRuntime(),
+      documentFiles: const AndroidDocumentFiles(),
+    );
+  }
   if (platform == TargetPlatform.macOS) {
     return PlatformServices(
-      capabilities: {PlatformCapability.vaultLocations, PlatformCapability.recentLocations, PlatformCapability.coreRuntime},
+      capabilities: {
+        PlatformCapability.vaultLocations,
+        PlatformCapability.recentLocations,
+        PlatformCapability.coreRuntime,
+      },
       locations: const MacosVaultLocations(MethodChannel('dev.keeplune/core')),
       runtime: MacosCoreRuntime(),
     );

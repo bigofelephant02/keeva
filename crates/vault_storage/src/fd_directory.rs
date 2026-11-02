@@ -17,6 +17,8 @@ pub struct NamespaceMutation<'a> {
 enum MutationKind<'a> {
     Rename(&'a str, &'a str),
     Link(&'a str, &'a str),
+    #[cfg(target_os = "android")]
+    RenameNew(&'a str, &'a str),
     Remove(&'a str),
     #[cfg(feature = "quick-unlock-store")]
     Enrollment {
@@ -87,6 +89,14 @@ impl NamespaceMutation<'_> {
             MutationKind::Link(from, to) => {
                 fs::linkat(self.directory, from, self.directory, to, AtFlags::empty())
             }
+            #[cfg(target_os = "android")]
+            MutationKind::RenameNew(from, to) => fs::renameat_with(
+                self.directory,
+                from,
+                self.directory,
+                to,
+                fs::RenameFlags::NOREPLACE,
+            ),
             MutationKind::Remove(name) => fs::unlinkat(self.directory, name, AtFlags::empty()),
             #[cfg(feature = "quick-unlock-store")]
             MutationKind::Enrollment {
@@ -350,9 +360,14 @@ impl Directory for FdDirectory<'_> {
     }
     fn lock(&self, name: &String) -> Result<File, StorageError> {
         let file = self.open(name, OFlags::RDWR | OFlags::CREATE)?;
-        file.try_lock().map_err(|error| match error {
-            std::fs::TryLockError::WouldBlock => StorageError::Conflict,
-            std::fs::TryLockError::Error(error) => self.observed_error(error),
+        // std::fs::File::try_lock is unsupported on Android in the pinned Rust
+        // toolchain. Use the same nonblocking OS flock through the FD adapter.
+        fs::flock(&file, fs::FlockOperation::NonBlockingLockExclusive).map_err(|error| {
+            if error == rustix::io::Errno::WOULDBLOCK {
+                StorageError::Conflict
+            } else {
+                self.observed_error(error)
+            }
         })?;
         Ok(file)
     }
@@ -363,6 +378,12 @@ impl Directory for FdDirectory<'_> {
         self.mutate(MutationKind::Link(from, to))
     }
 
+    #[cfg(target_os = "android")]
+    fn publish_new(&self, from: &String, to: &String) -> io::Result<()> {
+        // Android app storage disallows hard links; renameat2 NOREPLACE provides
+        // the same no-overwrite publication while consuming only the staged file.
+        self.mutate(MutationKind::RenameNew(from, to))
+    }
     fn remove(&self, name: &String) -> Result<(), StorageError> {
         if self.exists(name)? {
             self.mutate(MutationKind::Remove(name))

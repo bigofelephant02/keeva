@@ -32,6 +32,7 @@ quick-xml = "=0.42.0"
 keepass = { path = "vendor/keepass" }
 
 [workspace.lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
 unsafe_op_in_unsafe_fn = "deny"
 
 [profile.release]

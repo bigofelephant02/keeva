@@ -18,7 +18,7 @@ Flutter应用用例不按操作系统分叉。平台选择只在composition启�
 - `lib/platform/composition.dart`：唯一平台实现选择及Riverpod provider；主入口显式注入，测试可override。
 - `lib/platform/macos_services.dart`：macOS旧通道的兼容适配器，读取/解析结果与异常；Rust加载移出页面启动代码。
 - `main.dart`的打开、重开、关闭、最近记录读取/清空通过注入接口；原operation检查和mayLeave保存保护保留。
-- Android独立业务入口已撤回。未实现宿主能力集为空，runtime/locations明确失败；不能声称Android已能打开库。
+- Android通过组合根注入DocumentFiles与CoreRuntime，共享VaultEntryUseCase/DocumentVaults负责新建、打开、解锁与锁定；不复制Swift编排。旧macOS完整工作区仍沿原接线运行，后续按页迁移，不能宣称两端所有旧调用已统一。
 - `platformCall`暂把类型化错误翻译回旧页面的PlatformException，后续提取应用用例时删除。旧CoreBridge还组合了系统能力与历史Rust接线，不是目标接口的终态。
 
 ## 按页面推进TODO（固定10组，不与V1顶层验收混算）
@@ -50,7 +50,7 @@ Flutter应用用例不按操作系统分叉。平台选择只在composition启�
 
 ## Android版本基线
 
-用户要求最低API26（Android8.0）；截至2026年10月采用Android17正式API37，compileSdk=37、targetSdk=37。依据[Android17正式发布](https://android-developers.googleblog.com/2026/06/Android-17.html)与[SDK配置](https://developer.android.google.cn/about/versions/17/setup-sdk)。本机37.0元数据为正式17、PreviewSdkInt=0，不以37.2目录名推断正式版本。当前v23模拟器不满足最低要求；Android能力与运行验收仍为TODO。
+用户要求最低API26（Android8.0）；截至2026年10月采用Android17正式API37，compileSdk=37、targetSdk=37。依据[Android17正式发布](https://android-developers.googleblog.com/2026/06/Android-17.html)与[SDK配置](https://developer.android.google.cn/about/versions/17/setup-sdk)。本机37.0元数据为正式17、PreviewSdkInt=0，不以37.2目录名推断正式版本。当前已创建并运行Keeplune_API_37（ARM64）；API26及其他ABI运行验收仍为TODO。
 
 ## 第一批：进入欢迎页
 
@@ -58,10 +58,21 @@ Flutter应用用例不按操作系统分叉。平台选择只在composition启�
 | --- | --- | --- |
 | PlatformServices.capabilities | 声明可用能力，统一入口选择是否能进入完整业务 | 已接入 |
 | AppEntry | 共享启动路由；无Core时仍渲染同一个WelcomePage | 已接入，禁止按OS分叉业务 |
-| VaultLocations.choose | 系统选择KDBX，返回不透明选择标识，取消不变更当前库 | macOS已有；Android TODO |
+| VaultEntryUseCase.open / DocumentFiles.choose | 系统选择KDBX，取消不变更当前库 | Android已接入；macOS旧VaultLocations适配仍在 |
 | VaultLocations.recent | 读取已添加库的名称/标识 | macOS已有；欢迎页列表接线及Android TODO |
 | forgetRecent(id) | 仅移除单条记录，保留文件与恢复资料 | TODO：接口及两端实现 |
-| Creation用例/输出位置能力 | 名称/凭据确认后选择位置，Rust创建 | 既有macOS流程待封装；Android TODO |
-| CoreRuntime.initialize | 进入解锁/创建前加载共享Rust | macOS已有；Android TODO，不阻断欢迎页显示 |
+| VaultEntryUseCase.create / DocumentFiles.publish | 名称/凭据确认后选择位置，Rust创建 | Android已接入；macOS旧流程待迁移 |
+| CoreRuntime.initialize | 进入解锁/创建前加载共享Rust | macOS与Android ARM64已有，懒加载不阻断欢迎页显示 |
 
-首轮仅保证真实Android宿主能显示共享欢迎页，操作能力缺失给出真实不可用反馈，不创建示例库或收集密码。第一批功能完成还需最近列表、文件选择、新建接口接入与逐页验证。
+欢迎页已在真实Android宿主显示，新建/系统文件选择/只读解锁已接入。第一批仍需最近列表与单条移除；其他未实现能力明确保留TODO，不在产品加入示例或调试入口。
+
+## 2026-11-02：Android新建与打开切片
+
+- 平台端口 `DocumentFiles`：choose / stage / publish / release；只传应用私有的密文暂存定位和不透明ID，不传主密码给Kotlin。Android使用系统SAF，无全盘权限；取消返回null，错误保留明确结果。最近记录与持久授权尚未实现，不提前累计无用途的永久授权。
+- 应用用例 `VaultEntryUseCase`：open / create / unlock / lock / close。Flutter页面只依赖该用例；具体平台与动态库只在composition/适配器选取。无平台业务分支。旧VaultLocations仍为macOS兼容端口，并未伪称已删除所有旧接线。
+- Rust复用CoreHost新建、KDBX生产编码、source快照和既有unlock attempt所有权。创建仅产生经过核对的私有密文候选；系统新文档写后重读SHA-256一致才返回成功。成功自动解锁。取消、切换与锁定拒绝迟到UI结果；关闭释放源与会话，不删除用户文件。
+- Android私有存储适配：固定Rust1.92的std File::try_lock不支持Android，改用rustix非阻塞flock。创建新文件的发布使用renameat2 NOREPLACE，避开Android硬链接限制；事务端口新增publish_new，其他平台默认仍使用原硬链接方法，恢复资料归档的link语义未改变。
+- APK Gradle前置增量编译ARM64 Rust库，变化时重建；jniLibs为忽略的产物，不提交二进制。当前开发脚本适用macOS主机、NDK28.2与API26，其他ABI/正式发布构建仍待接入。
+- 当前打开为只读源：可认证、锁定、显示首批条目标题；条目详情、分页、编辑保存、备份、最近记录/单条移除仍按页面TODO。不得把此入口当作完整Android密码管理器完成。
+
+Android文档创建采用[官方SAF新建协议](https://developer.android.com/training/data-storage/shared/documents-files)，不提供覆盖现有文档路径。写后校验不等于云盘崩溃耐久性或并发覆盖安全验收。

@@ -69,7 +69,7 @@ void main() {
     await expectLater(adapter.recent(), throwsA(isA<PlatformFailure>()));
   });
   test('unimplemented host never reports success or empty records', () async {
-    final services = createPlatformServices(TargetPlatform.android);
+    final services = createPlatformServices(TargetPlatform.iOS);
     expect(services.capabilities, isEmpty);
     await expectLater(
       services.locations.recent(),

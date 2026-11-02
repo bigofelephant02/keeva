@@ -1,3 +1,13 @@
+## 2026-11-02：Android新建、打开和只读解锁
+
+新增DocumentFiles平台端口和VaultEntryUseCase共享应用接口，由composition注入Android SAF适配器与Rust动态库。欢迎/创建/解锁页面不按OS分叉业务；原macOS完整工作区仍使用原接线，未宣称全部平台迁移完成。Android可设置名称和主密码、选择新文件位置，Rust生产级KDBX4.1创建并写后核对，成功自动解锁；可选择现有KDBX、认证、锁定和关闭，只读显示首批条目标题。
+
+实际发现并修复Rust1.92 std File::try_lock在Android不支持，以及应用私有目录硬链接发布被拒绝：存储FD适配器用非阻塞flock；create-only发布端口在Android使用renameat2 NOREPLACE，保留其他平台原发布与归档语义。Gradle自动增量构建ARM64共享Rust并去除打包调试符号，产物不提交。
+
+API37模拟器：新建合成SyntheticAndroid.kdbx至Downloads、写后校验并自动解锁成功；系统选择器重新打开、错误密码局部提示及正确密码重新解锁已验证。从模拟器拉取合成文件，KeePassXC CLI独立读取成功，确认Argon2id（3次、64MiB）及空库结构。Rust两项定向测试覆盖创建/独立读取/拒绝覆盖/错误密码/销毁失效；Flutter 8项定向表单/接口测试通过，变更范围静态分析无问题。未触碰真实密码库。
+
+剩余：最近记录与单条移除、条目详情和分页、Android编辑/保存/恢复、API26与其他ABI、远端文档提供器和发布验收；当前只读入口不能算完整Android密码管理器。V1顶层仍30/37，7项未验收。本轮不安装macOS正式应用。
+
 ## 2026-11-02：Android 17 欢迎入口与 edge-to-edge
 
 创建并启动 Keeplune_API_37（Android 17/API37 ARM64），正式源码 Debug APK 构建与启动成功。共享 AppEntry 按注入能力进入欢迎页，不加载尚未接入的 Android Rust runtime；打开/新建暂明确不可用，文件与最近记录等剩余能力见 platform-interface-migration.md，不能视作移动密码库闭环完成。

@@ -91,6 +91,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected BridgeBackupVerification dco_decode_bridge_backup_verification(dynamic raw);
 
+@protected BridgeDocumentStageError dco_decode_bridge_document_stage_error(dynamic raw);
+
 @protected BridgeEditingAuthorization dco_decode_bridge_editing_authorization(dynamic raw);
 
 @protected BridgeEditingAuthorizationError dco_decode_bridge_editing_authorization_error(dynamic raw);
@@ -387,6 +389,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected BridgeBackupVerification sse_decode_bridge_backup_verification(SseDeserializer deserializer);
 
+@protected BridgeDocumentStageError sse_decode_bridge_document_stage_error(SseDeserializer deserializer);
+
 @protected BridgeEditingAuthorization sse_decode_bridge_editing_authorization(SseDeserializer deserializer);
 
 @protected BridgeEditingAuthorizationError sse_decode_bridge_editing_authorization_error(SseDeserializer deserializer);
@@ -682,6 +686,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected void sse_encode_bridge_backup_restore_result(BridgeBackupRestoreResult self, SseSerializer serializer);
 
 @protected void sse_encode_bridge_backup_verification(BridgeBackupVerification self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_document_stage_error(BridgeDocumentStageError self, SseSerializer serializer);
 
 @protected void sse_encode_bridge_editing_authorization(BridgeEditingAuthorization self, SseSerializer serializer);
 

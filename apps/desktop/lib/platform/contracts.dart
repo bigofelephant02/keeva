@@ -1,6 +1,13 @@
+import 'document_files.dart';
+
 /// Platform-independent contracts. Never expose bookmarks, URIs, passwords or
 /// native handles to widgets. Selection identifiers are opaque, not file paths.
-enum PlatformCapability { vaultLocations, recentLocations, coreRuntime }
+enum PlatformCapability {
+  vaultLocations,
+  recentLocations,
+  coreRuntime,
+  documentEntry,
+}
 
 class PlatformFailure implements Exception {
   const PlatformFailure(this.code, this.message, {this.details});
@@ -51,10 +58,12 @@ class PlatformServices {
     required Set<PlatformCapability> capabilities,
     required this.locations,
     required this.runtime,
+    this.documentFiles,
   }) : capabilities = Set.unmodifiable(capabilities);
   final Set<PlatformCapability> capabilities;
   final VaultLocations locations;
   final CoreRuntime runtime;
+  final DocumentFiles? documentFiles;
   bool supports(PlatformCapability capability) =>
       capabilities.contains(capability);
 }

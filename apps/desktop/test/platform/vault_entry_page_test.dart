@@ -1,0 +1,86 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune/application/document_vaults.dart';
+import 'package:keeplune/application/vault_entry_page.dart';
+
+class Entry extends ChangeNotifier implements VaultEntryUseCase {
+  @override
+  bool busy = false;
+  @override
+  String? error;
+  @override
+  String? name;
+  @override
+  bool unlocked = false;
+  @override
+  List<DocumentEntry> entries = [];
+  int creates = 0;
+  @override
+  Future<bool> create(String title, String password) async {
+    creates++;
+    name = title;
+    notifyListeners();
+    return true;
+  }
+
+  @override
+  Future<bool> open() async {
+    name = 'Synthetic.kdbx';
+    notifyListeners();
+    return true;
+  }
+
+  @override
+  Future<bool> unlock(String password) async {
+    unlocked = true;
+    notifyListeners();
+    return true;
+  }
+
+  @override
+  Future<void> close() async {
+    name = null;
+    notifyListeners();
+  }
+
+  @override
+  void lock() {
+    unlocked = false;
+    notifyListeners();
+  }
+}
+
+void main() {
+  testWidgets('compact creation validates confirmation and returns to unlock', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final entry = Entry();
+    await tester.pumpWidget(
+      MaterialApp(home: VaultEntryPage(createUseCase: () => entry)),
+    );
+    await tester.tap(find.text('新建密码库'));
+    await tester.pumpAndSettle();
+    final inputs = find.byType(TextField);
+    await tester.enterText(inputs.at(1), 'synthetic-only');
+    await tester.enterText(inputs.at(2), 'different');
+    await tester.ensureVisible(find.text('选择位置并创建'));
+    await tester.tap(find.text('选择位置并创建'));
+    await tester.pump();
+    expect(entry.creates, 0);
+    expect(find.text('两次输入的密码不一致'), findsOneWidget);
+    await tester.enterText(inputs.at(2), 'synthetic-only');
+    await tester.ensureVisible(find.text('选择位置并创建'));
+    await tester.tap(find.text('选择位置并创建'));
+    await tester.pumpAndSettle();
+    expect(entry.creates, 1);
+    expect(find.text('解锁密码库'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byTooltip('关闭密码库'));
+    await tester.pumpAndSettle();
+    expect(find.text('打开密码库'), findsOneWidget);
+  });
+}

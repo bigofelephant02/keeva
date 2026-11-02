@@ -1,0 +1,181 @@
+//! Document-provider entry adapter. Only encrypted staging files cross platforms.
+use crate::api::{BridgeReadError as Error, BridgeVaultUnlock};
+use std::io::Read;
+
+pub fn open(owner: u64, path: &str) -> Result<u64, Error> {
+    let host = crate::hosts().get(owner).map_err(Error::from)?;
+    let mut bytes = Vec::new();
+    std::fs::File::open(path)
+        .map_err(|_| Error::NotFound)?
+        .take((vault_application::storage::MAX_SNAPSHOT_BYTES + 1) as u64)
+        .read_to_end(&mut bytes)
+        .map_err(|_| Error::Internal)?;
+    if bytes.len() > vault_application::storage::MAX_SNAPSHOT_BYTES {
+        return Err(Error::ResourceLimit);
+    }
+    // Reject unrelated documents before presenting an authentication form.
+    if bytes.len() < 12 || bytes[..8] != [0x03, 0xd9, 0xa2, 0x9a, 0x67, 0xfb, 0x4b, 0xb5] {
+        return Err(Error::InvalidDatabase);
+    }
+    let source = host.source_create().map_err(Error::from)?;
+    let result = (|| {
+        let ticket = host.source_read_begin(source).map_err(Error::from)?;
+        host.source_read_publish(ticket, &bytes)
+            .map_err(Error::from)?;
+        Ok(source)
+    })();
+    if result.is_err() {
+        let _ = host.source_revoke(source);
+    }
+    result
+}
+
+pub fn unlock(owner: u64, source: u64, password: &str) -> Result<BridgeVaultUnlock, Error> {
+    let mut attempt = 0;
+    let attempts = &crate::typed_unlock::attempts::kl_unlock_attempt_register;
+    if unsafe { attempts(owner, source, &mut attempt) } != 0 {
+        return Err(Error::StaleEpoch);
+    }
+    let result = crate::typed_unlock::attempts::unlock(owner, source, attempt, password, false)
+        .map_err(|e| match e {
+            crate::api::BridgeUnlockError::AuthenticationFailed => Error::AuthenticationFailed,
+            crate::api::BridgeUnlockError::InvalidDatabase => Error::InvalidDatabase,
+            crate::api::BridgeUnlockError::ResourceLimit => Error::ResourceLimit,
+            crate::api::BridgeUnlockError::UnsupportedFormat => Error::UnsupportedFormat,
+            _ => Error::StaleEpoch,
+        });
+    let result = result.and_then(|r| {
+        let token = crate::KlSessionToken {
+            handle: r.session_handle,
+            epoch: r.epoch,
+        };
+        if crate::typed_unlock::attempts::kl_unlock_attempt_claim(owner, source, attempt, token)
+            != 0
+        {
+            return Err(Error::StaleEpoch);
+        }
+        Ok(r)
+    });
+    crate::typed_unlock::attempts::kl_unlock_attempt_close(owner, source, attempt);
+    result
+}
+
+#[cfg(all(unix, feature = "local-product"))]
+pub fn stage(
+    owner: u64,
+    directory: &str,
+    title: &str,
+    password: &str,
+) -> Result<(), crate::api::BridgeDocumentStageError> {
+    use crate::api::BridgeDocumentStageError as StageError;
+    use std::os::fd::AsFd;
+    use vault_storage::authorized::{AuthorizedFileState, NamespaceFence, NamespaceMutation};
+    struct PrivateDirectory;
+    impl NamespaceFence for PrivateDirectory {
+        fn check(&self) -> std::io::Result<()> {
+            Ok(())
+        }
+        fn publish(&self, action: NamespaceMutation<'_>) -> std::io::Result<()> {
+            action.execute()
+        }
+    }
+    if password.is_empty() {
+        return Err(StageError::InvalidArgument);
+    }
+    let host = crate::hosts().get(owner).map_err(|_| StageError::Revoked)?;
+    let ticket = host.new_vault_ticket().map_err(|_| StageError::Revoked)?;
+    let dir = std::fs::File::open(directory).map_err(|_| StageError::StorageUnavailable)?;
+    let fence = PrivateDirectory;
+    let state = AuthorizedFileState::new(dir.as_fd(), "vault.kdbx", &fence)
+        .map_err(|_| StageError::StorageUnavailable)?;
+    let store = vault_storage::creation::NewVaultFile {
+        state: &state,
+        descriptor: dir.as_fd(),
+        name: "vault.kdbx",
+        fence: &fence,
+    };
+    host.create_vault(
+        &ticket,
+        &vault_kdbx::NewKdbxVault,
+        title,
+        crate::UnlockCredentials {
+            password: Some(password),
+            keyfile: None,
+        },
+        &store,
+    )
+    .map_err(|e| match e {
+        vault_application::creation::CreationError::Core(e) => match e {
+            vault_domain::CoreError::ResourceLimit => StageError::ResourceLimit,
+            vault_domain::CoreError::InvalidArgument => StageError::InvalidArgument,
+            vault_domain::CoreError::StaleEpoch => StageError::Revoked,
+            _ => StageError::EncodingFailed,
+        },
+        vault_application::creation::CreationError::Storage(e) => match e {
+            vault_application::storage::StorageError::Conflict => StageError::Conflict,
+            vault_application::storage::StorageError::CommitUncertain => {
+                StageError::CommitUncertain
+            }
+            _ => StageError::StorageUnavailable,
+        },
+    })
+}
+
+#[cfg(all(test, unix, feature = "local-product"))]
+mod tests {
+    use super::*;
+    #[test]
+    fn new_document_is_independently_readable_and_never_replaces_staged_file() {
+        let _gate = crate::ABI_TEST_GATE.lock().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let owner = crate::hosts().create().unwrap();
+        stage(
+            owner,
+            dir.path().to_str().unwrap(),
+            "Synthetic Document",
+            "fixture-only",
+        )
+        .unwrap();
+        let path = dir.path().join("vault.kdbx");
+        let bytes = std::fs::read(&path).unwrap();
+        let db = keepass::Database::open(
+            &mut bytes.as_slice(),
+            keepass::DatabaseKey::new().with_password("fixture-only"),
+        )
+        .unwrap();
+        assert_eq!(db.meta.database_name.as_deref(), Some("Synthetic Document"));
+        assert!(
+            stage(
+                owner,
+                dir.path().to_str().unwrap(),
+                "Replacement",
+                "other-synthetic"
+            )
+            .is_err()
+        );
+        assert_eq!(std::fs::read(&path).unwrap(), bytes);
+        let source = open(owner, path.to_str().unwrap()).unwrap();
+        assert!(matches!(
+            unlock(owner, source, "wrong-synthetic"),
+            Err(Error::AuthenticationFailed)
+        ));
+        let token = unlock(owner, source, "fixture-only").unwrap();
+        assert!(!token.editable);
+        assert_eq!(crate::kl_host_destroy(owner), 0);
+        assert!(unlock(owner, source, "fixture-only").is_err());
+    }
+    #[test]
+    fn invalid_document_does_not_create_a_source() {
+        let _gate = crate::ABI_TEST_GATE.lock().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("not-a-vault");
+        std::fs::write(&path, b"not a database").unwrap();
+        let owner = crate::hosts().create().unwrap();
+        assert!(matches!(
+            open(owner, path.to_str().unwrap()),
+            Err(Error::InvalidDatabase)
+        ));
+        crate::kl_host_destroy(owner);
+        assert!(open(owner, path.to_str().unwrap()).is_err());
+    }
+}

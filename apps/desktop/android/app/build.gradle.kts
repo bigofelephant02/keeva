@@ -47,3 +47,14 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+// Build the shared Rust implementation incrementally; never package a stale bridge.
+val rustRoot = rootProject.projectDir.parentFile.parentFile.parentFile
+val rustAndroid by tasks.registering(Exec::class) {
+    workingDir = rustRoot
+    commandLine("sh", File(rustRoot, "scripts/build_android_core.sh").path)
+    inputs.files(fileTree(File(rustRoot, "crates")) { include("**/*.rs", "**/Cargo.toml") })
+    inputs.files(File(rustRoot, "Cargo.toml"), File(rustRoot, "Cargo.lock"), File(rustRoot, "scripts/build_android_core.sh"))
+    outputs.file(file("src/main/jniLibs/arm64-v8a/libvault_native.so"))
+}
+tasks.named("preBuild") { dependsOn(rustAndroid) }

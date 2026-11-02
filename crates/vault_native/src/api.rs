@@ -489,7 +489,9 @@ pub struct BridgeAttachmentTextPreview {
     pub text: String,
 }
 impl zeroize::Zeroize for BridgeAttachmentTextPreview {
-    fn zeroize(&mut self) { zeroize::Zeroize::zeroize(&mut self.text); }
+    fn zeroize(&mut self) {
+        zeroize::Zeroize::zeroize(&mut self.text);
+    }
 }
 pub fn query_attachment_text_preview(
     host_handle: u64,
@@ -500,7 +502,12 @@ pub fn query_attachment_text_preview(
     attachment_name: String,
 ) -> Result<BridgeAttachmentTextPreview, BridgeReadError> {
     super::typed_history_reads::attachment_text_preview(
-        host_handle, session_handle, epoch, &entry_id, expected_revision, &attachment_name,
+        host_handle,
+        session_handle,
+        epoch,
+        &entry_id,
+        expected_revision,
+        &attachment_name,
     )
 }
 pub struct BridgeAttachmentSummary {
@@ -3182,5 +3189,57 @@ pub fn quick_unlock_vault(
     {
         let _ = (host_handle, source_handle, request_editable, unlock_attempt);
         Err(BridgeQuickUnlockError::Unavailable)
+    }
+}
+
+/// Lifecycle owner for a document-provider entry workflow; no platform state.
+#[flutter_rust_bridge::frb(sync)]
+pub fn create_document_host() -> Result<u64, BridgeReadError> {
+    super::hosts().create().map_err(BridgeReadError::from)
+}
+#[flutter_rust_bridge::frb(sync)]
+pub fn close_document_host(host_handle: u64) {
+    super::kl_host_destroy(host_handle);
+}
+pub fn open_document_source(
+    host_handle: u64,
+    encrypted_path: String,
+) -> Result<u64, BridgeReadError> {
+    super::document_entry::open(host_handle, &encrypted_path)
+}
+pub fn unlock_document_source(
+    host_handle: u64,
+    source_handle: u64,
+    password: String,
+) -> Result<BridgeVaultUnlock, BridgeReadError> {
+    let password = zeroize::Zeroizing::new(password);
+    super::document_entry::unlock(host_handle, source_handle, &password)
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BridgeDocumentStageError {
+    InvalidArgument,
+    Revoked,
+    ResourceLimit,
+    EncodingFailed,
+    StorageUnavailable,
+    Conflict,
+    CommitUncertain,
+}
+/// Creates a verified encrypted staging candidate, NOT a saved provider document.
+pub fn stage_new_document(
+    host_handle: u64,
+    directory: String,
+    title: String,
+    password: String,
+) -> Result<(), BridgeDocumentStageError> {
+    let password = zeroize::Zeroizing::new(password);
+    #[cfg(all(unix, feature = "local-product"))]
+    {
+        super::document_entry::stage(host_handle, &directory, &title, &password)
+    }
+    #[cfg(not(all(unix, feature = "local-product")))]
+    {
+        let _ = (host_handle, directory, title, password);
+        Err(BridgeDocumentStageError::StorageUnavailable)
     }
 }

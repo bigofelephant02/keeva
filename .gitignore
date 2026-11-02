@@ -24,3 +24,6 @@ __pycache__/
 *.cer
 *.crt
 *.keystore
+
+# Generated Rust Android libraries
+**/jniLibs/**/*.so

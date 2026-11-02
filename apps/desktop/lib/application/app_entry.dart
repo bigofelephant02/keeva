@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import '../bridge_bootstrap.dart';
+import 'document_vaults.dart';
+import 'vault_entry_page.dart';
 import '../platform/composition.dart';
 import '../platform/contracts.dart';
 import '../welcome_page.dart';
@@ -18,7 +20,8 @@ class AppEntry extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final services = ref.watch(platformServicesProvider);
-    if (services.supports(PlatformCapability.coreRuntime)) {
+    if (services.supports(PlatformCapability.coreRuntime) &&
+        services.documentFiles == null) {
       return BridgeBootstrap(
         initialize: services.runtime.initialize,
         child: readyApplication,
@@ -33,16 +36,21 @@ class AppEntry extends ConsumerWidget {
       theme: ThemeData(brightness: Brightness.light),
       darkTheme: ThemeData(brightness: Brightness.dark),
       home: Builder(
-        builder: (context) => AdaptivePageSurface(
-          color: KDesign(
-            profile: KProfile.desktop,
-            brightness: Theme.of(context).brightness,
-          ).surface,
-          child: WelcomePage(
-            onOpen: () => unavailable(context),
-            onCreate: () => unavailable(context),
-          ),
-        ),
+        builder: (context) => services.documentFiles != null
+            ? VaultEntryPage(
+                createUseCase: () =>
+                    DocumentVaults(services.documentFiles!, services.runtime),
+              )
+            : AdaptivePageSurface(
+                color: KDesign(
+                  profile: KProfile.desktop,
+                  brightness: Theme.of(context).brightness,
+                ).surface,
+                child: WelcomePage(
+                  onOpen: () => unavailable(context),
+                  onCreate: () => unavailable(context),
+                ),
+              ),
       ),
     );
   }

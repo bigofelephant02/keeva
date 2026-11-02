@@ -116,6 +116,10 @@ pub(crate) trait Directory: Send + Sync {
     fn lock(&self, path: &Self::Location) -> Result<File, StorageError>;
     fn rename(&self, from: &Self::Location, to: &Self::Location) -> io::Result<()>;
     fn link(&self, from: &Self::Location, to: &Self::Location) -> io::Result<()>;
+    /// Publish without replacement. May consume the staged source; cleanup is idempotent.
+    fn publish_new(&self, from: &Self::Location, to: &Self::Location) -> io::Result<()> {
+        self.link(from, to)
+    }
     fn remove(&self, path: &Self::Location) -> Result<(), StorageError>;
     fn sync(&self) -> Result<(), StorageError>;
     #[cfg(feature = "recovery-store")]
@@ -315,9 +319,9 @@ impl<D: Directory> Transaction<D> {
                 .rename(&paths.new, &paths.target)
                 .map_err(uncertain)?;
         } else {
-            // Unlike rename, link is create-only even against a non-cooperating creator.
+            // Create-only publication also excludes non-cooperating creators.
             self.directory
-                .link(&paths.new, &paths.target)
+                .publish_new(&paths.new, &paths.target)
                 .map_err(|error| {
                     if error.kind() == io::ErrorKind::AlreadyExists {
                         StorageError::Conflict
@@ -441,7 +445,7 @@ impl<D: Directory> Transaction<D> {
             self.directory.remove(&paths.restore)?;
             self.directory.write_synced(&paths.restore, &backup.bytes)?;
             self.directory
-                .link(&paths.restore, &paths.target)
+                .publish_new(&paths.restore, &paths.target)
                 .map_err(|error| {
                     if error.kind() == io::ErrorKind::AlreadyExists {
                         StorageError::Conflict

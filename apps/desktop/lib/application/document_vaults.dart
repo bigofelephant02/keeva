@@ -1,0 +1,222 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../platform/contracts.dart';
+import '../src/rust/api.dart' as core;
+
+import '../platform/document_files.dart';
+
+class DocumentEntry {
+  const DocumentEntry(this.id, this.title);
+  final String id, title;
+}
+
+/// Shared entry workflow. No OS branching and no provider overwrite operation.
+abstract interface class VaultEntryUseCase implements Listenable {
+  bool get busy;
+  String? get error;
+  String? get name;
+  bool get unlocked;
+  List<DocumentEntry> get entries;
+  Future<bool> open();
+  Future<bool> create(String title, String password);
+  Future<bool> unlock(String password);
+  Future<void> close();
+  void lock();
+  void dispose();
+}
+
+class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
+  DocumentVaults(this.files, this.runtime);
+  final DocumentFiles files;
+  final CoreRuntime runtime;
+  Future<void>? _initializing;
+  BigInt? _host, _source;
+  core.BridgeVaultUnlock? _session;
+  SelectedDocument? _document;
+  int _generation = 0;
+  bool busy = false;
+  String? error;
+  String? get name => _document?.name;
+  bool get unlocked => _session != null;
+  List<DocumentEntry> entries = const [];
+  Future<void> _initialize() => _initializing ??= runtime.initialize();
+  String _message(Object e) => switch (e) {
+    PlatformFailure() => e.message,
+    core.BridgeReadError.authenticationFailed => '无法解锁，请检查主密码。',
+    core.BridgeReadError.invalidDatabase => '这不是有效的密码库文件。',
+    core.BridgeReadError.resourceLimit => '密码库超出当前可处理范围。',
+    core.BridgeReadError.unsupportedFormat => '暂不支持此密码库格式。',
+    core.BridgeDocumentStageError.storageUnavailable => '无法创建文件，请检查可用空间后重试。',
+    core.BridgeDocumentStageError.resourceLimit => '暂时无法创建密码库，请关闭其他应用后重试。',
+    core.BridgeDocumentStageError.invalidArgument => '请检查密码库名称和主密码。',
+    _ => '无法完成操作，请重试。',
+  };
+  Future<bool> _run(Future<void> Function(int generation) action) async {
+    if (busy) return false;
+    final generation = _generation;
+    busy = true;
+    error = null;
+    notifyListeners();
+    try {
+      await _initialize();
+      if (generation != _generation) return false;
+      await action(generation);
+      return generation == _generation;
+    } catch (e) {
+      if (generation == _generation) error = _message(e);
+      return false;
+    } finally {
+      if (generation == _generation) {
+        busy = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  Future<bool> open() => _run((generation) async {
+    final selected = await files.choose();
+    if (selected == null) return;
+    await _adopt(selected, generation);
+  });
+  Future<void> _adopt(SelectedDocument selected, int generation) async {
+    BigInt? candidate;
+    try {
+      if (generation != _generation) return;
+      candidate = core.createDocumentHost();
+      final source = await core.openDocumentSource(
+        hostHandle: candidate,
+        encryptedPath: selected.encryptedPath,
+      );
+      if (generation != _generation) return;
+      final previous = _document;
+      if (_host != null) core.closeDocumentHost(hostHandle: _host!);
+      _host = candidate;
+      candidate = null;
+      _source = source;
+      _session = null;
+      _document = selected;
+      entries = const [];
+      if (previous != null) await files.release(previous.id);
+    } finally {
+      if (candidate != null) core.closeDocumentHost(hostHandle: candidate);
+      if (_document?.id != selected.id) await files.release(selected.id);
+    }
+  }
+
+  Future<bool> create(String title, String password) async {
+    var created = false;
+    await _run((generation) async {
+      final staging = await files.stage();
+      final owner = core.createDocumentHost();
+      try {
+        await core.stageNewDocument(
+          hostHandle: owner,
+          directory: staging.directory,
+          title: title.trim(),
+          password: password,
+        );
+        if (generation != _generation) return;
+        final published = await files.publish(staging, title.trim());
+        if (published == null) return;
+        try {
+          await _adopt(published, generation);
+        } catch (_) {
+          throw const PlatformFailure(
+            'created_not_opened',
+            '密码库已创建，请从保存位置重新打开。',
+          );
+        }
+        created = generation == _generation;
+        if (created) await _unlock(password, generation);
+      } finally {
+        core.closeDocumentHost(hostHandle: owner);
+        if (_document?.id != staging.id) await files.release(staging.id);
+      }
+    });
+    return created;
+  }
+
+  Future<bool> unlock(String password) =>
+      _run((generation) => _unlock(password, generation));
+  Future<void> _unlock(String password, int generation) async {
+    if (_document == null) return;
+    if (_host == null) {
+      _host = core.createDocumentHost();
+      _source = await core.openDocumentSource(
+        hostHandle: _host!,
+        encryptedPath: _document!.encryptedPath,
+      );
+      if (generation != _generation) return;
+    }
+    final owner = _host!;
+    try {
+      final result = await core.unlockDocumentSource(
+        hostHandle: _host!,
+        sourceHandle: _source!,
+        password: password,
+      );
+      if (generation != _generation) return;
+      final page = await core.queryEntryPage(
+        hostHandle: result.host,
+        sessionHandle: result.sessionHandle,
+        epoch: result.epoch,
+        offset: BigInt.zero,
+        query: const core.BridgeEntryQuery(
+          kind: core.BridgeEntryQueryKind.all,
+          value: '',
+        ),
+      );
+      if (generation != _generation) return;
+      _session = result;
+      entries = [
+        for (final e in page.entries) DocumentEntry(e.id, e.title ?? '未命名条目'),
+      ];
+    } catch (_) {
+      core.closeDocumentHost(hostHandle: owner);
+      if (_host == owner) {
+        _host = null;
+        _source = null;
+        _session = null;
+      }
+      rethrow;
+    }
+  }
+
+  @override
+  void lock() {
+    _generation++;
+    if (_host != null) core.closeDocumentHost(hostHandle: _host!);
+    _host = null;
+    _source = null;
+    _session = null;
+    entries = const [];
+    busy = false;
+    error = null;
+    notifyListeners();
+  }
+
+  Future<void> close() async {
+    _generation++;
+    if (_host != null) core.closeDocumentHost(hostHandle: _host!);
+    _host = null;
+    _source = null;
+    _session = null;
+    final old = _document;
+    _document = null;
+    entries = const [];
+    busy = false;
+    error = null;
+    notifyListeners();
+    if (old != null) await files.release(old.id);
+  }
+
+  @override
+  void dispose() {
+    _generation++;
+    if (_host != null) core.closeDocumentHost(hostHandle: _host!);
+    if (_document != null) unawaited(files.release(_document!.id));
+    super.dispose();
+  }
+}

@@ -68,7 +68,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
                   String get codegenVersion => '2.13.0';
 
                   @override
-                  int get rustContentHash => -1954809468;
+                  int get rustContentHash => 938807337;
 
                   static const kDefaultExternalLibraryLoaderConfig = ExternalLibraryLoaderConfig(
                     stem: 'vault_native',
@@ -108,6 +108,8 @@ Future<BridgeSaveState> crateApiChangeMasterPassword({required BridgeSafeSaveReq
 
 Future<BridgeRecoveryCleanupResult> crateApiCleanupSavedRecovery({required BigInt hostHandle , required BigInt sourceHandle , required BigInt registration });
 
+void crateApiCloseDocumentHost({required BigInt hostHandle });
+
 Future<BridgeEntryWorkspaceResult> crateApiCommitEntryWorkspace({required BridgeSafeSaveRequest request , required BigInt expectedRevision , required BridgeEntryWorkspace workspace });
 
 Future<void> crateApiConfirmEditingAuthorization({required BigInt hostHandle , required BigInt sourceHandle , required BigInt registration , required BigInt sessionHandle , required BigInt epoch , required BigInt writer , required BigInt authority });
@@ -117,6 +119,8 @@ Future<void> crateApiConfirmManualBackup({required BigInt hostHandle , required 
 Future<void> crateApiConfirmRecoveryCopy({required BigInt hostHandle , required BigInt sourceHandle , required BigInt registration , required BigInt request });
 
 Future<void> crateApiConfirmSessionCopy({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt registration , required BigInt request , required BigInt expectedRevision });
+
+BigInt crateApiCreateDocumentHost();
 
 Future<BridgeQuickUnlockState> crateApiDisableVaultQuickUnlock({required BigInt hostHandle , required BigInt sourceHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt operation });
 
@@ -149,6 +153,8 @@ Future<BridgeSaveState> crateApiMutateEntryContent({required BridgeSafeSaveReque
 Future<BridgeSaveState> crateApiMutateGroup({required BridgeSafeSaveRequest request , required BigInt expectedRevision , required BridgeGroupMutation mutation , required BridgeSafeSavePolicy policy });
 
 Future<BridgeSaveState> crateApiMutateMetadata({required BridgeSafeSaveRequest request , required BigInt expectedRevision , required BridgeVaultMetadataMutation mutation , required BridgeSafeSavePolicy policy });
+
+Future<BigInt> crateApiOpenDocumentSource({required BigInt hostHandle , required String encryptedPath });
 
 Future<BridgeWebsiteLaunch> crateApiPrepareEntryWebsite({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required String entryId , required BigInt expectedRevision });
 
@@ -215,6 +221,10 @@ Future<BridgeSessionCopyResult> crateApiRunSessionCopy({required BigInt hostHand
 Future<BridgeVaultCreationReceipt> crateApiRunVaultCreation({required BigInt hostHandle , required BigInt request , required BigInt registration , required bool reconcile });
 
 Future<BridgeSaveState> crateApiSafeSave({required BridgeSafeSaveRequest request , required BridgeSafeSavePolicy policy , required BigInt expectedRevision });
+
+Future<void> crateApiStageNewDocument({required BigInt hostHandle , required String directory , required String title , required String password });
+
+Future<BridgeVaultUnlock> crateApiUnlockDocumentSource({required BigInt hostHandle , required BigInt sourceHandle , required String password });
 
 Future<BridgeVaultUnlock> crateApiUnlockVault({required BigInt hostHandle , required BigInt sourceHandle , required String password , required bool requestEditable , required BigInt unlockAttempt });
 
@@ -616,13 +626,38 @@ sse_encode_u_64(registration, serializer);
         );
         
 
+@override void crateApiCloseDocumentHost({required BigInt hostHandle })  { return handler.executeSync(SyncTask(
+            callFfi: () {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 15)!;
+            
+            },
+            codec: 
+        SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: null,
+        )
+        ,
+            constMeta: kCrateApiCloseDocumentHostConstMeta,
+            argValues: [hostHandle],
+            apiImpl: this,
+        )); }
+
+
+        TaskConstMeta get kCrateApiCloseDocumentHostConstMeta => const TaskConstMeta(
+            debugName: "close_document_host",
+            argNames: ["hostHandle"],
+        );
+        
+
 @override Future<BridgeEntryWorkspaceResult> crateApiCommitEntryWorkspace({required BridgeSafeSaveRequest request , required BigInt expectedRevision , required BridgeEntryWorkspace workspace })  { return handler.executeNormal(NormalTask(
             callFfi: (port_) {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_box_autoadd_bridge_safe_save_request(request, serializer);
 sse_encode_u_64(expectedRevision, serializer);
 sse_encode_box_autoadd_bridge_entry_workspace(workspace, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 15, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 16, port: port_);
             
             },
             codec: 
@@ -653,7 +688,7 @@ sse_encode_u_64(sessionHandle, serializer);
 sse_encode_u_64(epoch, serializer);
 sse_encode_u_64(writer, serializer);
 sse_encode_u_64(authority, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 16, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 17, port: port_);
             
             },
             codec: 
@@ -683,7 +718,7 @@ sse_encode_u_64(epoch, serializer);
 sse_encode_u_64(registration, serializer);
 sse_encode_u_64(request, serializer);
 sse_encode_u_64(expectedRevision, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 17, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 18, port: port_);
             
             },
             codec: 
@@ -711,7 +746,7 @@ sse_encode_u_64(expectedRevision, serializer);
 sse_encode_u_64(sourceHandle, serializer);
 sse_encode_u_64(registration, serializer);
 sse_encode_u_64(request, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 18, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 19, port: port_);
             
             },
             codec: 
@@ -741,7 +776,7 @@ sse_encode_u_64(epoch, serializer);
 sse_encode_u_64(registration, serializer);
 sse_encode_u_64(request, serializer);
 sse_encode_u_64(expectedRevision, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 19, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 20, port: port_);
             
             },
             codec: 
@@ -762,6 +797,31 @@ sse_encode_u_64(expectedRevision, serializer);
         );
         
 
+@override BigInt crateApiCreateDocumentHost()  { return handler.executeSync(SyncTask(
+            callFfi: () {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 21)!;
+            
+            },
+            codec: 
+        SseCodec(
+          decodeSuccessData: sse_decode_u_64,
+          decodeErrorData: sse_decode_bridge_read_error,
+        )
+        ,
+            constMeta: kCrateApiCreateDocumentHostConstMeta,
+            argValues: [],
+            apiImpl: this,
+        )); }
+
+
+        TaskConstMeta get kCrateApiCreateDocumentHostConstMeta => const TaskConstMeta(
+            debugName: "create_document_host",
+            argNames: [],
+        );
+        
+
 @override Future<BridgeQuickUnlockState> crateApiDisableVaultQuickUnlock({required BigInt hostHandle , required BigInt sourceHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt operation })  { return handler.executeNormal(NormalTask(
             callFfi: (port_) {
               
@@ -770,7 +830,7 @@ sse_encode_u_64(sourceHandle, serializer);
 sse_encode_u_64(sessionHandle, serializer);
 sse_encode_u_64(epoch, serializer);
 sse_encode_u_64(operation, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 20, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 22, port: port_);
             
             },
             codec: 
@@ -796,7 +856,7 @@ sse_encode_u_64(operation, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_box_autoadd_bridge_safe_save_request(request, serializer);
 sse_encode_list_String(tokens, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 21, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 23, port: port_);
             
             },
             codec: 
@@ -823,7 +883,7 @@ sse_encode_list_String(tokens, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_box_autoadd_bridge_safe_save_request(request, serializer);
 sse_encode_u_64(expectedRevision, serializer);
 sse_encode_box_autoadd_bridge_safe_save_policy(policy, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 22, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 24, port: port_);
             
             },
             codec: 
@@ -852,7 +912,7 @@ sse_encode_u_64(sourceHandle, serializer);
 sse_encode_u_64(sessionHandle, serializer);
 sse_encode_u_64(epoch, serializer);
 sse_encode_u_64(operation, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 23, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 25, port: port_);
             
             },
             codec: 
@@ -879,7 +939,7 @@ sse_encode_u_64(operation, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
 sse_encode_u_64(ticket, serializer);
 sse_encode_u_64(registration, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 24, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 26, port: port_);
             
             },
             codec: 
@@ -908,7 +968,7 @@ sse_encode_u_64(expectedRevision, serializer);
 sse_encode_u_64(cursor, serializer);
 sse_encode_bridge_structural_history_direction(direction, serializer);
 sse_encode_box_autoadd_bridge_safe_save_policy(policy, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 25, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 27, port: port_);
             
             },
             codec: 
@@ -939,7 +999,7 @@ sse_encode_u_64(registration, serializer);
 sse_encode_String(entryId, serializer);
 sse_encode_String(attachmentName, serializer);
 sse_encode_u_64(expectedRevision, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 26, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 28, port: port_);
             
             },
             codec: 
@@ -968,7 +1028,7 @@ sse_encode_u_64(sourceHandle, serializer);
 sse_encode_u_64(request, serializer);
 sse_encode_u_64(registration, serializer);
 sse_encode_u_64(expectedRevision, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 27, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 29, port: port_);
             
             },
             codec: 
@@ -998,7 +1058,7 @@ sse_encode_u_64(epoch, serializer);
 sse_encode_u_64(request, serializer);
 sse_encode_u_64(registration, serializer);
 sse_encode_u_64(expectedRevision, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 28, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 30, port: port_);
             
             },
             codec: 
@@ -1026,7 +1086,7 @@ sse_encode_u_64(expectedRevision, serializer);
 sse_encode_u_64(sessionHandle, serializer);
 sse_encode_u_64(epoch, serializer);
 sse_encode_u_32(words, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 29, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 31, port: port_);
             
             },
             codec: 
@@ -1054,7 +1114,7 @@ sse_encode_u_32(words, serializer);
 sse_encode_u_64(sessionHandle, serializer);
 sse_encode_u_64(epoch, serializer);
 sse_encode_box_autoadd_bridge_password_options(options, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 30, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 32, port: port_);
             
             },
             codec: 
@@ -1079,7 +1139,7 @@ sse_encode_box_autoadd_bridge_password_options(options, serializer);
             callFfi: (port_) {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 31, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 33, port: port_);
             
             },
             codec: 
@@ -1107,7 +1167,7 @@ sse_encode_box_autoadd_bridge_password_options(options, serializer);
 sse_encode_u_64(expectedRevision, serializer);
 sse_encode_list_bridge_entry_mutation(operations, serializer);
 sse_encode_box_autoadd_bridge_safe_save_policy(policy, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 32, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 34, port: port_);
             
             },
             codec: 
@@ -1135,7 +1195,7 @@ sse_encode_box_autoadd_bridge_safe_save_policy(policy, serializer);
 sse_encode_u_64(expectedRevision, serializer);
 sse_encode_box_autoadd_bridge_entry_content_mutation(mutation, serializer);
 sse_encode_box_autoadd_bridge_safe_save_policy(policy, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 33, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 35, port: port_);
             
             },
             codec: 
@@ -1163,7 +1223,7 @@ sse_encode_box_autoadd_bridge_safe_save_policy(policy, serializer);
 sse_encode_u_64(expectedRevision, serializer);
 sse_encode_box_autoadd_bridge_group_mutation(mutation, serializer);
 sse_encode_box_autoadd_bridge_safe_save_policy(policy, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 34, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 36, port: port_);
             
             },
             codec: 
@@ -1191,7 +1251,7 @@ sse_encode_box_autoadd_bridge_safe_save_policy(policy, serializer);
 sse_encode_u_64(expectedRevision, serializer);
 sse_encode_box_autoadd_bridge_vault_metadata_mutation(mutation, serializer);
 sse_encode_box_autoadd_bridge_safe_save_policy(policy, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 35, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 37, port: port_);
             
             },
             codec: 
@@ -1212,6 +1272,32 @@ sse_encode_box_autoadd_bridge_safe_save_policy(policy, serializer);
         );
         
 
+@override Future<BigInt> crateApiOpenDocumentSource({required BigInt hostHandle , required String encryptedPath })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_String(encryptedPath, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 38, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
+          decodeSuccessData: sse_decode_u_64,
+          decodeErrorData: sse_decode_bridge_read_error,
+        )
+        ,
+            constMeta: kCrateApiOpenDocumentSourceConstMeta,
+            argValues: [hostHandle, encryptedPath],
+            apiImpl: this,
+        )); }
+
+
+        TaskConstMeta get kCrateApiOpenDocumentSourceConstMeta => const TaskConstMeta(
+            debugName: "open_document_source",
+            argNames: ["hostHandle", "encryptedPath"],
+        );
+        
+
 @override Future<BridgeWebsiteLaunch> crateApiPrepareEntryWebsite({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required String entryId , required BigInt expectedRevision })  { return handler.executeNormal(NormalTask(
             callFfi: (port_) {
               
@@ -1220,7 +1306,7 @@ sse_encode_u_64(sessionHandle, serializer);
 sse_encode_u_64(epoch, serializer);
 sse_encode_String(entryId, serializer);
 sse_encode_u_64(expectedRevision, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 36, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 39, port: port_);
             
             },
             codec: 
@@ -1249,7 +1335,7 @@ sse_encode_u_64(sessionHandle, serializer);
 sse_encode_u_64(epoch, serializer);
 sse_encode_u_64(registration, serializer);
 sse_encode_u_64(expectedRevision, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 37, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 40, port: port_);
             
             },
             codec: 
@@ -1277,7 +1363,7 @@ sse_encode_u_64(expectedRevision, serializer);
 sse_encode_u_64(sourceHandle, serializer);
 sse_encode_u_64(registration, serializer);
 sse_encode_String(password, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 38, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 41, port: port_);
             
             },
             codec: 
@@ -1304,7 +1390,7 @@ sse_encode_String(password, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
 sse_encode_u_64(source, serializer);
 sse_encode_u_64(registration, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 39, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 42, port: port_);
             
             },
             codec: 
@@ -1333,7 +1419,7 @@ sse_encode_u_64(sessionHandle, serializer);
 sse_encode_u_64(epoch, serializer);
 sse_encode_u_64(registration, serializer);
 sse_encode_u_64(expectedRevision, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 40, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 43, port: port_);
             
             },
             codec: 
@@ -1361,7 +1447,7 @@ sse_encode_u_64(expectedRevision, serializer);
 sse_encode_u_64(registration, serializer);
 sse_encode_String(title, serializer);
 sse_encode_String(password, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 41, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 44, port: port_);
             
             },
             codec: 
@@ -1391,7 +1477,7 @@ sse_encode_u_64(epoch, serializer);
 sse_encode_String(entryId, serializer);
 sse_encode_u_64(expectedRevision, serializer);
 sse_encode_String(attachmentName, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 42, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 45, port: port_);
             
             },
             codec: 
@@ -1418,7 +1504,7 @@ sse_encode_String(attachmentName, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_box_autoadd_bridge_backup_read_request(request, serializer);
 sse_encode_u_64(offset, serializer);
 sse_encode_u_32(limit, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 43, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 46, port: port_);
             
             },
             codec: 
@@ -1449,7 +1535,7 @@ sse_encode_String(entryId, serializer);
 sse_encode_u_64(expectedRevision, serializer);
 sse_encode_u_64(offset, serializer);
 sse_encode_u_32(limit, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 44, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 47, port: port_);
             
             },
             codec: 
@@ -1477,7 +1563,7 @@ sse_encode_u_32(limit, serializer);
 sse_encode_u_64(sessionHandle, serializer);
 sse_encode_u_64(epoch, serializer);
 sse_encode_String(entryId, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 45, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 48, port: port_);
             
             },
             codec: 
@@ -1507,7 +1593,7 @@ sse_encode_u_64(epoch, serializer);
 sse_encode_String(entryId, serializer);
 sse_encode_String(fieldName, serializer);
 sse_encode_u_64(expectedRevision, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 46, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 49, port: port_);
             
             },
             codec: 
@@ -1538,7 +1624,7 @@ sse_encode_String(entryId, serializer);
 sse_encode_u_64(expectedRevision, serializer);
 sse_encode_u_64(offset, serializer);
 sse_encode_u_32(limit, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 47, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 50, port: port_);
             
             },
             codec: 
@@ -1567,7 +1653,7 @@ sse_encode_u_64(sessionHandle, serializer);
 sse_encode_u_64(epoch, serializer);
 sse_encode_u_64(offset, serializer);
 sse_encode_box_autoadd_bridge_entry_query(query, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 48, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 51, port: port_);
             
             },
             codec: 
@@ -1597,7 +1683,7 @@ sse_encode_u_64(epoch, serializer);
 sse_encode_String(entryId, serializer);
 sse_encode_u_64(expectedRevision, serializer);
 sse_encode_opt_box_autoadd_u_64(unixSeconds, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 49, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 52, port: port_);
             
             },
             codec: 
@@ -1625,7 +1711,7 @@ sse_encode_opt_box_autoadd_u_64(unixSeconds, serializer);
 sse_encode_u_64(sessionHandle, serializer);
 sse_encode_u_64(epoch, serializer);
 sse_encode_u_64(offset, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 50, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 53, port: port_);
             
             },
             codec: 
@@ -1655,7 +1741,7 @@ sse_encode_u_64(epoch, serializer);
 sse_encode_String(entryId, serializer);
 sse_encode_u_64(index, serializer);
 sse_encode_u_64(expectedRevision, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 51, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 54, port: port_);
             
             },
             codec: 
@@ -1686,7 +1772,7 @@ sse_encode_String(entryId, serializer);
 sse_encode_u_64(index, serializer);
 sse_encode_u_64(expectedRevision, serializer);
 sse_encode_String(fieldName, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 52, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 55, port: port_);
             
             },
             codec: 
@@ -1712,7 +1798,7 @@ sse_encode_String(fieldName, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
 sse_encode_u_64(registration, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 53, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 56, port: port_);
             
             },
             codec: 
@@ -1739,7 +1825,7 @@ sse_encode_u_64(registration, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
 sse_encode_u_64(sourceHandle, serializer);
 sse_encode_u_64(registration, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 54, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 57, port: port_);
             
             },
             codec: 
@@ -1764,7 +1850,7 @@ sse_encode_u_64(registration, serializer);
             callFfi: (port_) {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_box_autoadd_bridge_safe_save_request(request, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 55, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 58, port: port_);
             
             },
             codec: 
@@ -1791,7 +1877,7 @@ sse_encode_u_64(registration, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
 sse_encode_u_64(sessionHandle, serializer);
 sse_encode_u_64(epoch, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 56, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 59, port: port_);
             
             },
             codec: 
@@ -1816,7 +1902,7 @@ sse_encode_u_64(epoch, serializer);
             callFfi: (port_) {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_box_autoadd_bridge_safe_save_request(request, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 57, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 60, port: port_);
             
             },
             codec: 
@@ -1842,7 +1928,7 @@ sse_encode_u_64(epoch, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
 sse_encode_u_64(registration, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 58, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 61, port: port_);
             
             },
             codec: 
@@ -1870,7 +1956,7 @@ sse_encode_u_64(registration, serializer);
 sse_encode_u_64(sourceHandle, serializer);
 sse_encode_opt_box_autoadd_u_64(sessionHandle, serializer);
 sse_encode_opt_box_autoadd_u_64(epoch, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 59, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 62, port: port_);
             
             },
             codec: 
@@ -1897,7 +1983,7 @@ sse_encode_opt_box_autoadd_u_64(epoch, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
 sse_encode_u_64(sessionHandle, serializer);
 sse_encode_u_64(epoch, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 60, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 63, port: port_);
             
             },
             codec: 
@@ -1925,7 +2011,7 @@ sse_encode_u_64(epoch, serializer);
 sse_encode_u_64(sourceHandle, serializer);
 sse_encode_bool(requestEditable, serializer);
 sse_encode_u_64(unlockAttempt, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 61, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 64, port: port_);
             
             },
             codec: 
@@ -1953,7 +2039,7 @@ sse_encode_u_64(unlockAttempt, serializer);
 sse_encode_u_64(sourceHandle, serializer);
 sse_encode_u_64(registration, serializer);
 sse_encode_String(password, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 62, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 65, port: port_);
             
             },
             codec: 
@@ -1983,7 +2069,7 @@ sse_encode_u_64(verifiedToken, serializer);
 sse_encode_u_64(expectedRevision, serializer);
 sse_encode_u_32(retentionLimit, serializer);
 sse_encode_String(password, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 63, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 66, port: port_);
             
             },
             codec: 
@@ -2014,7 +2100,7 @@ sse_encode_u_64(request, serializer);
 sse_encode_u_64(registration, serializer);
 sse_encode_u_64(expectedRevision, serializer);
 sse_encode_bool(reconcile, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 64, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 67, port: port_);
             
             },
             codec: 
@@ -2044,7 +2130,7 @@ sse_encode_u_64(request, serializer);
 sse_encode_u_64(registration, serializer);
 sse_encode_u_64(expectedRevision, serializer);
 sse_encode_bool(reconcile, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 65, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 68, port: port_);
             
             },
             codec: 
@@ -2075,7 +2161,7 @@ sse_encode_u_64(request, serializer);
 sse_encode_u_64(registration, serializer);
 sse_encode_u_64(expectedRevision, serializer);
 sse_encode_bool(reconcile, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 66, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 69, port: port_);
             
             },
             codec: 
@@ -2103,7 +2189,7 @@ sse_encode_bool(reconcile, serializer);
 sse_encode_u_64(request, serializer);
 sse_encode_u_64(registration, serializer);
 sse_encode_bool(reconcile, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 67, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 70, port: port_);
             
             },
             codec: 
@@ -2130,7 +2216,7 @@ sse_encode_bool(reconcile, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_box_autoadd_bridge_safe_save_request(request, serializer);
 sse_encode_box_autoadd_bridge_safe_save_policy(policy, serializer);
 sse_encode_u_64(expectedRevision, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 68, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 71, port: port_);
             
             },
             codec: 
@@ -2151,6 +2237,61 @@ sse_encode_u_64(expectedRevision, serializer);
         );
         
 
+@override Future<void> crateApiStageNewDocument({required BigInt hostHandle , required String directory , required String title , required String password })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_String(directory, serializer);
+sse_encode_String(title, serializer);
+sse_encode_String(password, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 72, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_bridge_document_stage_error,
+        )
+        ,
+            constMeta: kCrateApiStageNewDocumentConstMeta,
+            argValues: [hostHandle, directory, title, password],
+            apiImpl: this,
+        )); }
+
+
+        TaskConstMeta get kCrateApiStageNewDocumentConstMeta => const TaskConstMeta(
+            debugName: "stage_new_document",
+            argNames: ["hostHandle", "directory", "title", "password"],
+        );
+        
+
+@override Future<BridgeVaultUnlock> crateApiUnlockDocumentSource({required BigInt hostHandle , required BigInt sourceHandle , required String password })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sourceHandle, serializer);
+sse_encode_String(password, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 73, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
+          decodeSuccessData: sse_decode_bridge_vault_unlock,
+          decodeErrorData: sse_decode_bridge_read_error,
+        )
+        ,
+            constMeta: kCrateApiUnlockDocumentSourceConstMeta,
+            argValues: [hostHandle, sourceHandle, password],
+            apiImpl: this,
+        )); }
+
+
+        TaskConstMeta get kCrateApiUnlockDocumentSourceConstMeta => const TaskConstMeta(
+            debugName: "unlock_document_source",
+            argNames: ["hostHandle", "sourceHandle", "password"],
+        );
+        
+
 @override Future<BridgeVaultUnlock> crateApiUnlockVault({required BigInt hostHandle , required BigInt sourceHandle , required String password , required bool requestEditable , required BigInt unlockAttempt })  { return handler.executeNormal(NormalTask(
             callFfi: (port_) {
               
@@ -2159,7 +2300,7 @@ sse_encode_u_64(sourceHandle, serializer);
 sse_encode_String(password, serializer);
 sse_encode_bool(requestEditable, serializer);
 sse_encode_u_64(unlockAttempt, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 69, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 74, port: port_);
             
             },
             codec: 
@@ -2184,7 +2325,7 @@ sse_encode_u_64(unlockAttempt, serializer);
             callFfi: (port_) {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_String(uri, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 70, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 75, port: port_);
             
             },
             codec: 
@@ -2211,7 +2352,7 @@ sse_encode_u_64(unlockAttempt, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_box_autoadd_bridge_backup_read_request(request, serializer);
 sse_encode_u_64(entryToken, serializer);
 sse_encode_String(password, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 71, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 76, port: port_);
             
             },
             codec: 
@@ -2386,6 +2527,9 @@ sourceEpoch: dco_decode_u_64(arr[1]),
 name: dco_decode_opt_String(arr[2]),
 total: dco_decode_u_64(arr[3]),
 verifiedToken: dco_decode_u_64(arr[4]),); }
+
+@protected BridgeDocumentStageError dco_decode_bridge_document_stage_error(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return BridgeDocumentStageError.values[raw as int]; }
 
 @protected BridgeEditingAuthorization dco_decode_bridge_editing_authorization(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 final arr = raw as List<dynamic>;
@@ -3194,6 +3338,10 @@ var var_name = sse_decode_opt_String(deserializer);
 var var_total = sse_decode_u_64(deserializer);
 var var_verifiedToken = sse_decode_u_64(deserializer);
 return BridgeBackupVerification(registration: var_registration, sourceEpoch: var_sourceEpoch, name: var_name, total: var_total, verifiedToken: var_verifiedToken); }
+
+@protected BridgeDocumentStageError sse_decode_bridge_document_stage_error(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_i_32(deserializer);
+        return BridgeDocumentStageError.values[inner]; }
 
 @protected BridgeEditingAuthorization sse_decode_bridge_editing_authorization(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 var var_host = sse_decode_u_64(deserializer);
@@ -4107,6 +4255,9 @@ sse_encode_opt_String(self.name, serializer);
 sse_encode_u_64(self.total, serializer);
 sse_encode_u_64(self.verifiedToken, serializer);
  }
+
+@protected void sse_encode_bridge_document_stage_error(BridgeDocumentStageError self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.index, serializer); }
 
 @protected void sse_encode_bridge_editing_authorization(BridgeEditingAuthorization self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 sse_encode_u_64(self.host, serializer);

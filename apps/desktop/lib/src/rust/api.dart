@@ -8,7 +8,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 
             // These functions are ignored because they are not marked as `pub`: `project_host_state`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
 
 
             Future<BridgeGeneratedPassword>  generatePassword({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BridgePasswordOptions options }) => RustLib.instance.api.crateApiGeneratePassword(hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch, options: options);
@@ -170,6 +170,18 @@ Future<BridgeQuickUnlockState>  disableVaultQuickUnlock({required BigInt hostHan
 Future<void>  cancelVaultQuickUnlock({required BigInt hostHandle , required BigInt sourceHandle , required BigInt operation }) => RustLib.instance.api.crateApiCancelVaultQuickUnlock(hostHandle: hostHandle, sourceHandle: sourceHandle, operation: operation);
 
 Future<BridgeVaultUnlock>  quickUnlockVault({required BigInt hostHandle , required BigInt sourceHandle , required bool requestEditable , required BigInt unlockAttempt }) => RustLib.instance.api.crateApiQuickUnlockVault(hostHandle: hostHandle, sourceHandle: sourceHandle, requestEditable: requestEditable, unlockAttempt: unlockAttempt);
+
+/// Lifecycle owner for a document-provider entry workflow; no platform state.
+BigInt  createDocumentHost() => RustLib.instance.api.crateApiCreateDocumentHost();
+
+void  closeDocumentHost({required BigInt hostHandle }) => RustLib.instance.api.crateApiCloseDocumentHost(hostHandle: hostHandle);
+
+Future<BigInt>  openDocumentSource({required BigInt hostHandle , required String encryptedPath }) => RustLib.instance.api.crateApiOpenDocumentSource(hostHandle: hostHandle, encryptedPath: encryptedPath);
+
+Future<BridgeVaultUnlock>  unlockDocumentSource({required BigInt hostHandle , required BigInt sourceHandle , required String password }) => RustLib.instance.api.crateApiUnlockDocumentSource(hostHandle: hostHandle, sourceHandle: sourceHandle, password: password);
+
+/// Creates a verified encrypted staging candidate, NOT a saved provider document.
+Future<void>  stageNewDocument({required BigInt hostHandle , required String directory , required String title , required String password }) => RustLib.instance.api.crateApiStageNewDocument(hostHandle: hostHandle, directory: directory, title: title, password: password);
 
             enum BridgeAttachmentExportError {
                     invalidArgument,
@@ -472,6 +484,18 @@ final BigInt verifiedToken;
                 && registration == other.registration&& sourceEpoch == other.sourceEpoch&& name == other.name&& total == other.total&& verifiedToken == other.verifiedToken;
 
             }
+
+enum BridgeDocumentStageError {
+                    invalidArgument,
+revoked,
+resourceLimit,
+encodingFailed,
+storageUnavailable,
+conflict,
+commitUncertain,
+                    ;
+                    
+                }
 
 class BridgeEditingAuthorization  {
                 final BigInt host;
