@@ -3,9 +3,6 @@ import Darwin
 import FlutterMacOS
 import KeepluneNative
 import LocalAuthentication
-import Vision
-import ImageIO
-import UniformTypeIdentifiers
 
 // Platform transport only. Rust owns source, sessions, epochs and lifecycle state.
 // Main thread owns the channel/capability mapping; crypto and file IO run off it.
@@ -13,6 +10,7 @@ import UniformTypeIdentifiers
 class CoreBridge {
     private let host: UInt64
     private let queue = DispatchQueue(label: "dev.keeplune.core", qos: .userInitiated)
+    private let qrImages = NativeQRCodeImageReader()
     private var channel: FlutterMethodChannel?
     private let revokeInputs: () -> Void
     var inputPrivacyContext: String { clipboardContext }
@@ -1241,102 +1239,24 @@ class CoreBridge {
         } catch { result(failure(error)) }
     }
 
-    private static func qrPayload(_ data: Data) throws -> String? {
-        guard !data.isEmpty, data.count <= 32 * 1024 * 1024,
-              let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-              let width = properties[kCGImagePropertyPixelWidth] as? NSNumber,
-              let height = properties[kCGImagePropertyPixelHeight] as? NSNumber,
-              width.doubleValue > 0, height.doubleValue > 0,
-              width.doubleValue * height.doubleValue <= 40_000_000 else {
-            throw FileAccessFailure.unavailable
-        }
-        let request = VNDetectBarcodesRequest()
-        request.symbologies = [.qr]
-        try VNImageRequestHandler(data: data, options: [:]).perform([request])
-        let payloads = Set((request.results ?? []).compactMap { $0.payloadStringValue })
-        guard payloads.count == 1, let value = payloads.first, value.utf8.count <= 4096 else { return nil }
-        return value
-    }
-
-    private func publishQRCode(_ text: String?, generation started: UInt64, _ result: @escaping FlutterResult) {
-        DispatchQueue.main.async {
-            guard started == self.generation else { result(nil); return }
-            guard let text else {
-                result(FlutterError(code: "qr_image", message: "无法读取唯一二维码，请使用清晰且只包含一个二维码的图片", details: nil))
-                return
-            }
-            result(text)
-        }
-    }
-
-    private func selectQRCodeImage(_ result: @escaping FlutterResult) {
+    private func imageResult(_ result: @escaping FlutterResult) -> FlutterResult {
         let started = generation
-        let panel = NSOpenPanel()
-        panel.title = "选择验证码二维码图片"
-        panel.canChooseDirectories = false
-        panel.allowsMultipleSelection = false
-        panel.allowedContentTypes = [.image]
-        guard panel.runModal() == .OK, let url = panel.url else { result(nil); return }
-        guard started == generation else { result(nil); return }
-        readQRCodeFile(url, result)
-    }
-
-    private func readQRCodeFile(_ url: URL, _ result: @escaping FlutterResult) {
-        let started = generation
-        let scoped = url.startAccessingSecurityScopedResource()
-        queue.async {
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            var text: String?
-            do {
-                let values = try url.resourceValues(forKeys: [.fileSizeKey])
-                guard let bytes = values.fileSize, bytes > 0, bytes <= 32 * 1024 * 1024 else {
-                    throw FileAccessFailure.unavailable
-                }
-                text = try Self.qrPayload(Data(contentsOf: url))
-            } catch { /* Never return paths or recognized contents in errors. */ }
-            self.publishQRCode(text, generation: started, result)
-        }
-    }
-
-    private func pasteQRCodeImage(_ result: @escaping FlutterResult) {
-        // This method is reached only by an explicit user action, never polling.
-        let started = generation
-        guard let data = NSPasteboard.general.data(forType: .png)
-                ?? NSPasteboard.general.data(forType: .tiff),
-              !data.isEmpty, data.count <= 32 * 1024 * 1024 else {
-            result(FlutterError(code: "qr_clipboard", message: "剪贴板中没有可读取的二维码图片", details: nil)); return
-        }
-        queue.async {
-            let text = try? Self.qrPayload(data)
-            self.publishQRCode(text, generation: started, result)
+        return { [weak self] value in
+            guard let self, started == self.generation else { result(nil); return }
+            result(value)
         }
     }
 
     func readDroppedQRCode(_ pasteboard: NSPasteboard, _ result: @escaping FlutterResult) {
-        guard pasteboard.pasteboardItems?.count == 1 else {
-            result(FlutterError(code: "qr_drop", message: "请拖入一张二维码图片", details: nil)); return
-        }
-        if let raw = pasteboard.string(forType: .fileURL), let url = URL(string: raw), url.isFileURL {
-            readQRCodeFile(url, result)
-            return
-        }
-        guard let data = pasteboard.data(forType: .png) ?? pasteboard.data(forType: .tiff),
-              !data.isEmpty, data.count <= 32 * 1024 * 1024 else {
-            result(FlutterError(code: "qr_drop", message: "无法读取图片", details: nil)); return
-        }
-        let started = generation
-        queue.async {
-            self.publishQRCode(try? Self.qrPayload(data), generation: started, result)
-        }
+        qrImages.readDroppedQRCode(pasteboard, imageResult(result))
     }
 
     private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
         guard host != 0, kl_abi_version() == 27 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
         let args = call.arguments as? [String: Any] ?? [:]
         switch call.method {
-        case "selectTotpQrImage": selectQRCodeImage(result)
-        case "pasteTotpQrImage": pasteQRCodeImage(result)
+        case "selectTotpQrImage": qrImages.selectQRCodeImage(imageResult(result))
+        case "pasteTotpQrImage": qrImages.pasteQRCodeImage(imageResult(result))
         case "windowPaneWidths":
             result(UserDefaults.standard.dictionary(forKey: "KeepluneWindowPaneWidths")
                 ?? ["sidebar": 236.0, "entries": 312.0])
@@ -2043,47 +1963,3 @@ class CoreBridge {
     }
 }
 
-// An invisible drop surface. Flutter draws all labels and interaction feedback.
-final class NativeQRCodeDropFactory: NSObject, FlutterPlatformViewFactory {
-    private let messenger: FlutterBinaryMessenger
-    private let read: (NSPasteboard, @escaping FlutterResult) -> Void
-    init(messenger: FlutterBinaryMessenger, read: @escaping (NSPasteboard, @escaping FlutterResult) -> Void) {
-        self.messenger = messenger; self.read = read
-    }
-    func createArgsCodec() -> (FlutterMessageCodec & NSObjectProtocol)? {
-        FlutterStandardMessageCodec.sharedInstance()
-    }
-    func create(withViewIdentifier viewId: Int64, arguments args: Any?) -> NSView {
-        NativeQRCodeDropView(channel: FlutterMethodChannel(name: "dev.keeplune/qr-drop/\(viewId)", binaryMessenger: messenger), read: read)
-    }
-}
-
-private final class NativeQRCodeDropView: NSView {
-    private let channel: FlutterMethodChannel
-    private let read: (NSPasteboard, @escaping FlutterResult) -> Void
-    private var working = false
-    init(channel: FlutterMethodChannel, read: @escaping (NSPasteboard, @escaping FlutterResult) -> Void) {
-        self.channel = channel; self.read = read
-        super.init(frame: .zero)
-        registerForDraggedTypes([.fileURL, .png, .tiff])
-    }
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
-    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
-        working ? [] : .copy
-    }
-    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
-        guard !working else { return false }
-        working = true
-        channel.invokeMethod("reading", arguments: nil)
-        read(sender.draggingPasteboard) { [weak self] value in
-            guard let self else { return }
-            self.working = false
-            if let text = value as? String {
-                self.channel.invokeMethod("recognized", arguments: text)
-            } else {
-                self.channel.invokeMethod("failed", arguments: nil)
-            }
-        }
-        return true
-    }
-}

@@ -21,6 +21,7 @@
 /* End PBXAggregateTarget section */
 
 /* Begin PBXBuildFile section */
+        A094B2800000000000000001 /* NativeQRCodeImageReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = A094B2800000000000000002 /* NativeQRCodeImageReader.swift */; };
 		A071B2700000000000000031 /* NativeQuickPlatformBinding.swift in Sources */ = {isa = PBXBuildFile; fileRef = A071B2700000000000000032 /* NativeQuickPlatformBinding.swift */; };
 		A071B2700000000000000021 /* BiometricKeyStoreBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A071B2700000000000000022 /* BiometricKeyStoreBridge.swift */; };
 		A071B2700000000000000011 /* BiometricKeyStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A071B2700000000000000012 /* BiometricKeyStore.swift */; };
@@ -83,6 +84,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+        A094B2800000000000000002 /* NativeQRCodeImageReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NativeQRCodeImageReader.swift; path = "Runner/NativeQRCodeImageReader.swift"; sourceTree = SOURCE_ROOT; };
 		A071B2700000000000000032 /* NativeQuickPlatformBinding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NativeQuickPlatformBinding.swift; path = "../../../native/apple/NativeQuickPlatformBinding.swift"; sourceTree = SOURCE_ROOT; };
 		A071B2700000000000000022 /* BiometricKeyStoreBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BiometricKeyStoreBridge.swift; path = "../../../native/apple/BiometricKeyStoreBridge.swift"; sourceTree = SOURCE_ROOT; };
 		A071B2700000000000000012 /* BiometricKeyStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BiometricKeyStore.swift; path = "../../../native/apple/BiometricKeyStore.swift"; sourceTree = SOURCE_ROOT; };
@@ -383,6 +385,7 @@
 				AD0000000000000000000002 /* ReadSourceBinding.swift in Sources */,
 				AD0000000000000000000001 /* FileAccess.swift in Sources */,
 				AD0000000000000000000000 /* CoreBridge.swift in Sources */,
+                A094B2800000000000000001 /* NativeQRCodeImageReader.swift in Sources */,
 				7F0A10C6250F47BAA2880020 /* SettingsWindowHost.swift in Sources */,
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,
 			);
