@@ -666,7 +666,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   Future<Map<String, bool>?>? pointerModifiers;
   int entryActivationRequest = 0;
   totp_bridge.EntryTotp? totp;
-  bool copyingTotp = false;
+  bool copyingTotp = false, totpCopyFailed = false;
+  String? totpError;
   Timer? totpTimer;
   int totpRemaining = 0, totpRequest = 0;
   DraftHistoryController get draftHistoryController =>
@@ -1639,6 +1640,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     totpTimer?.cancel();
     totpTimer = null;
     totp = null;
+    totpError = null;
+    totpCopyFailed = false;
+    copyingTotp = false;
     totpRemaining = 0;
     totpRequest++;
     selected = null;
@@ -4189,6 +4193,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     totpTimer?.cancel();
     setState(() {
       totp = null;
+      totpError = null;
+      totpCopyFailed = false;
       totpRemaining = 0;
     });
     try {
@@ -4233,6 +4239,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         setState(() {
           totp = null;
           totpRemaining = 0;
+          totpCopyFailed = false;
+          totpError = '暂时无法加载验证码。';
         });
     }
   }
@@ -4260,7 +4268,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         id == selected &&
         request == selectionRequest &&
         detailRevision == revision;
-    setState(() => copyingTotp = true);
+    setState(() {
+      copyingTotp = true;
+      totpError = null;
+      totpCopyFailed = false;
+    });
     try {
       // Re-read at the gesture: a delayed timer or a resumed window cannot copy
       // the code from a previous period. Clipboard ownership remains Native.
@@ -4285,6 +4297,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         notAfterUnixSeconds: fresh.validUntil,
       );
       if (!valid() || !fresh.validAt(totpUnixNow)) return;
+      if (!copied) {
+        setState(() {
+          totpCopyFailed = true;
+          totpError = '未能复制验证码，请重试。';
+        });
+      }
       if (copied)
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -4295,11 +4313,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     } on PlatformException {
       if (valid())
         setState(() {
-          totp = null;
-          totpRemaining = 0;
+          totpCopyFailed = true;
+          totpError = '暂时无法复制验证码，请重试。';
         });
     } finally {
-      if (mounted) setState(() => copyingTotp = false);
+      if (valid()) setState(() => copyingTotp = false);
     }
   }
 
@@ -8587,6 +8605,23 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               const Text('已显示的字段将在 30 秒后隐藏'),
             ],
             const SizedBox(height: 16),
+            if (totpError != null && !selectedRecycled)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(totpError!)),
+                    TextButton(
+                      onPressed: busy || editing || copyingTotp
+                          ? null
+                          : totpCopyFailed && totp?.validAt(totpUnixNow) == true
+                              ? copyTotp : loadTotp,
+                      child: Text(totpCopyFailed && totp?.validAt(totpUnixNow) == true
+                          ? '重试复制' : '重试加载'),
+                    ),
+                  ],
+                ),
+              ),
             if (totp?.validAt(totpUnixNow) == true && !selectedRecycled)
               Padding(
                 key: const Key('totp-panel'),
