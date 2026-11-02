@@ -249,3 +249,7 @@ main.saveCurrentSession统一原6处safeSave调用；bridge.safeSaveVault在冻�
 ## 备份设置内容简化（未验证）
 
 PreferencesForm默认位置不再输出内部container路径，外部路径仍SelectableText；失败提示区分位置类型，Touch ID只说明当前不可用。未改实际路径/授权/备份策略，未运行验证。继续遵守实现优先及用户自行验证；不要为了旧UI断言恢复内部路径常驻显示。
+
+## 已保存内容刷新补救（未验证实现）
+
+main.reloadSavedContent是已确认写入后的显示重读流程，只读当前Rust会话分组/列表/详情，不重做修改或保存。结构历史与主密码保存后的读取失败先自动用一次，仍失败才显示已有错误区的“重新加载”。清除会话/关闭提示撤动作，operation/session变化撤旧结果。没有验证，继续用户自行验证政策，不以此关闭父验收。

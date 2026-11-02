@@ -1073,34 +1073,34 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           pendingStructuralUndo = null;
           setState(() => dirty = false);
           final refreshGeneration = presentationFailureGeneration;
-          bool refreshSucceeded() {
+          Future<bool> refreshSucceeded() async {
             if (!valid()) return false;
             if (presentationFailureGeneration != refreshGeneration) {
-              setState(() => error = '修改已保存，但无法刷新视图，请重新打开密码库');
+              await reloadSavedContent(allowBusy: true);
               return false;
             }
             return true;
           }
 
           await loadGroups();
-          if (!refreshSucceeded()) return;
+          if (!await refreshSucceeded()) return;
           if (selectedGroup != null &&
               groups.length == groupTotal &&
               !groups.any((group) => group['id'] == selectedGroup)) {
             setState(() => selectedGroup = null);
           }
           await page(0);
-          if (!refreshSucceeded()) return;
+          if (!await refreshSucceeded()) return;
           if (entries.any((entry) => entry['id'] == retainedSelection)) {
             await selectRefreshedEntry(retainedSelection);
-            if (!refreshSucceeded()) return;
+            if (!await refreshSucceeded()) return;
           }
           await refreshStructuralHistory();
           return;
         } on PlatformException catch (failure) {
           if (!valid()) return;
           if (committed) {
-            setState(() => error = '修改已保存，但无法刷新视图，请重新打开密码库');
+            await reloadSavedContent(allowBusy: true);
             return;
           }
           if (coordinator.pendingRevision == null) {
@@ -1691,6 +1691,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   void clearView() {
+    savedContentReloadAvailable = false;
     quickIntent++;
     quickQuery++;
     quickStatus = null;
@@ -1791,9 +1792,53 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   int presentationFailureGeneration = 0;
+  bool savedContentReloadAvailable = false;
   void failure(PlatformException e) {
     presentationFailureGeneration++;
+    savedContentReloadAvailable = false;
     error = e.message ?? '无法完成操作，请重试';
+  }
+
+  Future<void> reloadSavedContent({bool allowBusy = false}) async {
+    if ((!allowBusy && busy) || editing || workspaceOpen || token == null) return;
+    final current = token, started = operation, retained = selected;
+    final previousBusy = busy;
+    bool currentSession() =>
+        mounted && started == operation && identical(current, token);
+    final failures = presentationFailureGeneration;
+    setState(() {
+      busy = true;
+      error = null;
+      savedContentReloadAvailable = false;
+    });
+    try {
+      await loadGroups();
+      if (!currentSession()) return;
+      if (presentationFailureGeneration != failures) return;
+      if (selectedGroup != null &&
+          groups.length == groupTotal &&
+          !groups.any((group) => group['id'] == selectedGroup)) {
+        setState(() => selectedGroup = null);
+      }
+      await page(0);
+      if (!currentSession()) return;
+      if (presentationFailureGeneration != failures) return;
+      if (retained != null && entries.any((entry) => entry['id'] == retained)) {
+        await selectRefreshedEntry(retained);
+      }
+    } catch (_) {
+      if (currentSession()) presentationFailureGeneration++;
+    } finally {
+      if (currentSession()) {
+        setState(() {
+          busy = previousBusy;
+          if (presentationFailureGeneration != failures) {
+            savedContentReloadAvailable = true;
+            error = '修改已保存，但暂时无法加载内容。';
+          }
+        });
+      }
+    }
   }
 
   void toggleSidebar() {
@@ -7647,7 +7692,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           selected == id &&
           selectionRequest == request &&
           presentationFailureGeneration != refreshGeneration) {
-        setState(() => error = '主密码已保存，但无法刷新条目，请重新选择条目或重新打开密码库');
+        await reloadSavedContent();
       }
     }
     if (valid() && conflict) await resolveSaveConflict(started);
@@ -8910,9 +8955,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                   key: const Key('error'),
                   content: Semantics(liveRegion: true, child: Text(error!)),
                   actions: [
+                    if (savedContentReloadAvailable)
+                      TextButton(
+                        onPressed: busy || editing || token == null
+                            ? null
+                            : () => unawaited(reloadSavedContent()),
+                        child: const Text('重新加载'),
+                      ),
                     TextButton(
                       onPressed: () => setState(() {
                         error = null;
+                        savedContentReloadAvailable = false;
                       }),
                       child: const Text('关闭'),
                     ),
