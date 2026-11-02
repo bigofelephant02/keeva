@@ -171,6 +171,13 @@ class _HistoryDialogState extends State<HistoryDialog> {
     }
   }
 
+  bool sensitive(int position) {
+    final field = fields[position];
+    final name = field.name.toLowerCase();
+    return field.protected || name == 'password' || name == 'otp' ||
+        name == 'totp' || name.startsWith('otp') || name.startsWith('timeotp');
+  }
+
   Future<void> choose(int index) async {
     if (restoring || staged || retryBlocked) return;
     final request = ++view;
@@ -189,6 +196,23 @@ class _HistoryDialogState extends State<HistoryDialog> {
       if (items.length > widget.controllers.length)
         throw StateError('bounded metadata');
       setState(() => fields = items);
+      // Ordinary historical fields are readable without a reveal action.
+      // Metadata retains the original protection flag; no KDBX edits occur.
+      for (var position = 0; position < items.length; position++) {
+        if (!current(request)) return;
+        if (sensitive(position)) continue;
+        try {
+          final value = await widget.field(index, revision, items[position].name);
+          if (!current(request)) return;
+          if (value != null) {
+            widget.controllers[position].text = value;
+            setState(() => shown.add(position));
+          }
+        } catch (e) {
+          if (!current(request)) return;
+          setState(() => error = message(e));
+        }
+      }
     } catch (e) {
       if (current(request)) setState(() => error = message(e));
     } finally {
@@ -366,7 +390,8 @@ class _HistoryDialogState extends State<HistoryDialog> {
                                             semanticLabel: '复制历史字段',
                                           ),
                                         ),
-                                        IconButton(
+                                        if (sensitive(i))
+                                          IconButton(
                                           key: ValueKey('history-field-$i'),
                                           tooltip: shown.contains(i)
                                               ? '隐藏历史字段'
@@ -404,8 +429,8 @@ class _HistoryDialogState extends State<HistoryDialog> {
                                               const SpellCheckConfiguration.disabled(),
                                           controller: widget.controllers[i],
                                           readOnly: true,
-                                          canRequestFocus: false,
-                                          enableInteractiveSelection: false,
+                                          canRequestFocus: true,
+                                          enableInteractiveSelection: true,
                                           maxLines: 3,
                                           minLines: 1,
                                           decoration: const InputDecoration(
@@ -415,7 +440,7 @@ class _HistoryDialogState extends State<HistoryDialog> {
                                         ),
                                       )
                                     else
-                                      const Text('••••••••'),
+                                      Text(sensitive(i) ? '••••••••' : '暂时无法读取'),
                                   ],
                                 ),
                               ),
