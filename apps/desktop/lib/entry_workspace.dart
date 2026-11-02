@@ -791,7 +791,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                                     'workspace-added-${attachment['name']}',
                                   ),
                                   label: Text(
-                                    '${attachment['name']} · ${attachment['bytes']} B',
+                                    '${attachment['name']} · ${attachmentSize(attachment['bytes'])}',
                                   ),
                                   onDeleted: inputBlocked
                                       ? null
