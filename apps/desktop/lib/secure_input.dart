@@ -403,42 +403,41 @@ class _SecureInputState extends State<_SecureInput> {
         ),
       );
     }
+    final style = widget.field.style ?? Theme.of(context).textTheme.bodyLarge!;
+    final lineHeight =
+        MediaQuery.textScalerOf(context).scale(style.fontSize ?? 14) *
+        (style.height ?? 1.4);
+    final padding =
+        decoration.contentPadding?.resolve(Directionality.of(context)) ??
+        const EdgeInsets.symmetric(horizontal: 12, vertical: 8);
+    final minimum = decoration.constraints?.minHeight ?? 38;
+    final vertical = ((minimum - lineHeight) / 2).clamp(
+      padding.top,
+      double.infinity,
+    );
     return Focus(
       focusNode: _focus,
       canRequestFocus:
           (widget.field.enabled ?? true) && !_revoked && _problem == null,
-      child: ConstrainedBox(
-        constraints: decoration.constraints ?? const BoxConstraints(),
-        child: InputDecorator(
-          decoration: decoration,
-          baseStyle:
-              widget.field.style ?? Theme.of(context).textTheme.bodyLarge,
-          textAlignVertical: TextAlignVertical.center,
-          isFocused: _focus.hasFocus,
-          isEmpty: _controller.text.isEmpty,
-          child: Baseline(
-            baseline: MediaQuery.textScalerOf(context).scale(
-              (widget.field.style ?? Theme.of(context).textTheme.bodyLarge)
-                      ?.fontSize ??
-                  14,
-            ),
-            baselineType: TextBaseline.alphabetic,
-            child: SizedBox(
-              height:
-                  MediaQuery.textScalerOf(context).scale(
-                    (widget.field.style ??
-                                Theme.of(context).textTheme.bodyLarge)
-                            ?.fontSize ??
-                        14,
-                  ) *
-                  ((widget.field.style ?? Theme.of(context).textTheme.bodyLarge)
-                          ?.height ??
-                      1.4),
-              child: _view == null
-                  ? const SizedBox.expand()
-                  : _SecureSurface(controller: _view!),
-            ),
+      child: InputDecorator(
+        decoration: decoration.copyWith(
+          visualDensity: VisualDensity.standard,
+          contentPadding: EdgeInsets.fromLTRB(
+            padding.left,
+            vertical,
+            padding.right,
+            vertical,
           ),
+        ),
+        baseStyle: style,
+        textAlignVertical: TextAlignVertical.center,
+        isFocused: _focus.hasFocus,
+        isEmpty: _controller.text.isEmpty,
+        child: SizedBox(
+          height: lineHeight,
+          child: _view == null
+              ? const SizedBox.expand()
+              : _SecureSurface(controller: _view!),
         ),
       ),
     );
