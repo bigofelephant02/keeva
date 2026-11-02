@@ -1,3 +1,9 @@
+## 当前用户要求：本地运行供用户测试（2026-11-02）
+
+26724df文件访问失效提示/重新选择按钮已完成本地Release构建，运行路径为apps/desktop/build/macos/Build/Products/Release/Keeplune.app。Applications中的Release94正常退出但未替换；本地运行同为0.1.0(94)，请以进程路径区分，不能凭版本号推断包含修复。stdout/stderr分别/tmp/keeplune-local-release.stdout.log、.stderr.log，构建/tmp/keeplune-local-release-build.log。用户接手操作，不主动读取真实库或代做GUI验收，日志不提交。测试期间保留本地包，结束后再正常清理。
+
+后续修复遵从这一工作流，不自动安装Applications。未运行完整测试，固定30/37、7未验收保持。
+
 ## 用户请求Release94交付（2026-11-02，最新）
 
 Rust/Flutter Release构建与打包完成，0.1.0(94)已替换~/Applications/Keeplune.app；未运行时更新，旧包/build包移Trash，未启动应用、未做功能验收。交付为本机ad-hoc签名，未公证/真实Touch ID验收；zip和事实见current-application-installation.json。用户验收清单见release94-user-acceptance.md。只有本次构建打包重新授权，持续测试/GUI仍按用户自行验收，不因自动续接恢复。固定30/37、7未验收保持。
