@@ -380,6 +380,7 @@ class _SecureInputState extends State<_SecureInput> {
   @override
   Widget build(BuildContext context) {
     final decoration = (widget.field.decoration ?? const InputDecoration())
+        .applyDefaults(Theme.of(context).inputDecorationTheme)
         .copyWith(
           enabled: (widget.field.enabled ?? true) && !_revoked,
           errorText: _problem ?? widget.field.decoration?.errorText,
@@ -412,19 +413,27 @@ class _SecureInputState extends State<_SecureInput> {
         textAlignVertical: TextAlignVertical.center,
         isFocused: _focus.hasFocus,
         isEmpty: _controller.text.isEmpty,
-        child: SizedBox(
-          height:
-              MediaQuery.textScalerOf(context).scale(
-                (widget.field.style ?? Theme.of(context).textTheme.bodyLarge)
-                        ?.fontSize ??
-                    14,
-              ) *
-              ((widget.field.style ?? Theme.of(context).textTheme.bodyLarge)
-                      ?.height ??
-                  1.4),
-          child: _view == null
-              ? const SizedBox.expand()
-              : _SecureSurface(controller: _view!),
+        child: Baseline(
+          baseline: MediaQuery.textScalerOf(context).scale(
+            (widget.field.style ?? Theme.of(context).textTheme.bodyLarge)
+                    ?.fontSize ??
+                14,
+          ),
+          baselineType: TextBaseline.alphabetic,
+          child: SizedBox(
+            height:
+                MediaQuery.textScalerOf(context).scale(
+                  (widget.field.style ?? Theme.of(context).textTheme.bodyLarge)
+                          ?.fontSize ??
+                      14,
+                ) *
+                ((widget.field.style ?? Theme.of(context).textTheme.bodyLarge)
+                        ?.height ??
+                    1.4),
+            child: _view == null
+                ? const SizedBox.expand()
+                : _SecureSurface(controller: _view!),
+          ),
         ),
       ),
     );

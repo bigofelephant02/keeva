@@ -10592,7 +10592,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                         height: 80,
                                         excludeFromSemantics: true,
                                       ),
-                                      const SizedBox(height: 20),
+                                      const SizedBox(height: 24),
                                       Text(
                                         recovery == 4 ? '恢复保留的修改' : '解锁密码库',
                                         style: entryDesign(context)
@@ -10647,7 +10647,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                             ),
                                           ),
                                         ),
-                                        const SizedBox(height: 20),
+                                        const SizedBox(height: 24),
                                         if (!showPasswordError &&
                                             entryFeedback() != null) ...[
                                           entryFeedback()!,
@@ -10670,6 +10670,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                               spellCheckConfiguration:
                                                   const SpellCheckConfiguration.disabled(),
                                               key: const Key('password'),
+                                              style: entryDesign(context)
+                                                  .typography
+                                                  .body,
+                                              textAlignVertical:
+                                                  TextAlignVertical.center,
                                               autofocus: true,
                                               controller: password,
                                               obscureText: true,
@@ -10685,7 +10690,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                     ? error
                                                     : null,
                                                 errorMaxLines: 2,
-                                                hintText: '主密码',
                                               ),
                                             ),
                                           ),
@@ -10704,9 +10708,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
 
                                         Visibility(
                                           visible: showQuickUnlock,
-                                          maintainSize: true,
-                                          maintainState: true,
-                                          maintainAnimation: true,
+                                          maintainSize: false,
+                                          maintainState: false,
+                                          maintainAnimation: false,
                                           child: ExcludeFocus(
                                             excluding: !showQuickUnlock,
                                             child: Padding(

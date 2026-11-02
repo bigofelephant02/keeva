@@ -212,6 +212,7 @@ class KDesign extends ThemeExtension<KDesign> {
         filled: true,
         fillColor: input,
         isDense: true,
+        constraints: BoxConstraints(minHeight: metrics.fieldHeight),
         contentPadding: metrics.fieldPadding,
         hintStyle: typography.body.copyWith(color: placeholder),
         suffixIconConstraints: BoxConstraints(

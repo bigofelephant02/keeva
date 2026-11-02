@@ -261,16 +261,20 @@ class _VaultEntryPageState extends State<VaultEntryPage>
                                     if (creating) ...[
                                       const EntryFieldLabel('密码库名称'),
                                       TextField(
+                                        style: d.typography.body,
+                                        textAlignVertical:
+                                            TextAlignVertical.center,
                                         controller: title,
                                         enabled: !model.busy,
-                                        decoration: const InputDecoration(
-                                          hintText: '名称',
-                                        ),
+                                        decoration: const InputDecoration(),
                                       ),
                                       const SizedBox(height: 16),
                                     ],
                                     const EntryFieldLabel('主密码'),
                                     TextField(
+                                      style: d.typography.body,
+                                      textAlignVertical:
+                                          TextAlignVertical.center,
                                       controller: password,
                                       enabled: !model.busy,
                                       obscureText: obscure,
@@ -281,7 +285,6 @@ class _VaultEntryPageState extends State<VaultEntryPage>
                                         if (!creating && !model.busy) submit();
                                       },
                                       decoration: InputDecoration(
-                                        hintText: '主密码',
                                         suffixIcon: IconButton(
                                           tooltip: obscure ? '显示主密码' : '隐藏主密码',
                                           onPressed: () => setState(
@@ -299,15 +302,16 @@ class _VaultEntryPageState extends State<VaultEntryPage>
                                       const SizedBox(height: 16),
                                       const EntryFieldLabel('确认主密码'),
                                       TextField(
+                                        style: d.typography.body,
+                                        textAlignVertical:
+                                            TextAlignVertical.center,
                                         controller: confirmation,
                                         enabled: !model.busy,
                                         obscureText: obscure,
                                         autocorrect: false,
                                         enableSuggestions: false,
                                         enableIMEPersonalizedLearning: false,
-                                        decoration: const InputDecoration(
-                                          hintText: '确认主密码',
-                                        ),
+                                        decoration: const InputDecoration(),
                                       ),
                                     ],
                                     if (validation ?? model.error
