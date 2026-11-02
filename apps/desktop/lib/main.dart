@@ -345,6 +345,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   List<TextEditingController> historyControllers = [];
   bool dirty = false, authorized = false, editing = false, leaving = false;
   double sidebarWidth = 236, entryListWidth = 312;
+  int paneWidthRevision = 0;
   WindowNavigation get navigation => ref.read(windowNavigationProvider);
   WindowNavigationController get navigationController =>
       ref.read(windowNavigationProvider.notifier);
@@ -1443,9 +1444,32 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           ),
         );
 
+  Future<void> restorePaneWidths() async {
+    final revision = paneWidthRevision;
+    try {
+      final values = await coreChannel.invokeMapMethod<String, dynamic>('windowPaneWidths');
+      if (!mounted || revision != paneWidthRevision || values == null) return;
+      final sidebar = values['sidebar'], entries = values['entries'];
+      if (sidebar is! num || entries is! num || !sidebar.isFinite || !entries.isFinite) return;
+      setState(() {
+        sidebarWidth = sidebar.toDouble().clamp(180.0, 360.0).toDouble();
+        entryListWidth = entries.toDouble().clamp(260.0, 480.0).toDouble();
+      });
+    } catch (_) { /* Window preferences do not block opening a vault. */ }
+  }
+
+  Future<void> rememberPaneWidths() async {
+    try {
+      await coreChannel.invokeMethod<bool>('setWindowPaneWidths', {
+        'sidebar': sidebarWidth, 'entries': entryListWidth,
+      });
+    } catch (_) { /* Retain current-window geometry if preferences are unavailable. */ }
+  }
+
   @override
   void initState() {
     super.initState();
+    unawaited(restorePaneWidths());
     FocusManager.instance.addListener(undoFocusChanged);
     WidgetsBinding.instance.addObserver(this);
     protectedClipboard.invalidate();
@@ -9797,13 +9821,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                   child: GestureDetector(
                                     key: const Key('sidebar-divider'),
                                     behavior: HitTestBehavior.opaque,
-                                    onHorizontalDragUpdate: (details) =>
-                                        setState(
-                                          () => sidebarWidth =
-                                              (sidebarWidth + details.delta.dx)
-                                                  .clamp(180.0, 360.0)
-                                                  .toDouble(),
-                                        ),
+                                    onHorizontalDragUpdate: (details) => setState(() {
+                                      paneWidthRevision++;
+                                      sidebarWidth = (sidebarWidth + details.delta.dx)
+                                          .clamp(180.0, 360.0).toDouble();
+                                    }),
+                                    onHorizontalDragEnd: (_) => unawaited(rememberPaneWidths()),
                                     child: const VerticalDivider(width: 6),
                                   ),
                                 ),
@@ -10238,9 +10261,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                     key: const Key('entry-detail-divider'),
                                     behavior: HitTestBehavior.opaque,
                                     onHorizontalDragUpdate: (details) => setState(() {
+                                      paneWidthRevision++;
                                       entryListWidth = (effectiveListWidth + details.delta.dx)
                                           .clamp(260.0, maxListWidth).toDouble();
                                     }),
+                                    onHorizontalDragEnd: (_) => unawaited(rememberPaneWidths()),
                                     child: const VerticalDivider(width: 6),
                                   ),
                                 ),
