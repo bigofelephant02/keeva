@@ -5,6 +5,8 @@ version: 0.1.0+94
 environment:
   sdk: ^3.13.5
 dependencies:
+  keeplune_ui:
+    path: ../../packages/keeplune_ui
   flutter:
     sdk: flutter
   flutter_localizations:

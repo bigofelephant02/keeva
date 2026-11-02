@@ -5,6 +5,7 @@ import argparse
 import os
 import shlex
 import subprocess
+import time
 from macos_build_environment import macos_build_environment, verify_macos_deployment
 from macos_build_source_guard import MacosBuildSourceGuard
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,6 +30,13 @@ def main():
     parser.add_argument('--build-only', action='store_true')
     args = parser.parse_args()
     bundle = APP / 'build/macos/Build/Products/Release/Keeplune.app'
+    # Never overwrite a running checkout build or launch beside another Keeplune.
+    def running():
+        return subprocess.run(['pgrep', '-x', 'Keeplune'], capture_output=True).returncode == 0
+    if running():
+        print('请在 Keeplune 中保存修改并正常退出；退出后自动继续编译。', flush=True)
+        while running():
+            time.sleep(1)
     with MacosBuildSourceGuard(ROOT) as guard:
         run(['fvm', 'flutter', '--no-version-check', 'pub', 'get'], APP)
         guard.capture()
@@ -43,6 +51,7 @@ def main():
         guard.finish()
     print(f'Built {bundle}')
     if not args.build_only:
-        run(['open', '-n', bundle])
+        run(['open', '-n', '--stdout', '/tmp/keeplune.stdout.log',
+             '--stderr', '/tmp/keeplune.stderr.log', bundle])
 if __name__ == '__main__':
     main()

@@ -143,6 +143,13 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "0.20.3"
+  keeplune_ui:
+    dependency: "direct main"
+    description:
+      path: "../../packages/keeplune_ui"
+      relative: true
+    source: path
+    version: "0.1.0"
   leak_tracker:
     dependency: transitive
     description:

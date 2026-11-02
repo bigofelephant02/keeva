@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'welcome_page.dart';
+
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, TargetPlatform, listEquals;
@@ -340,11 +342,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   Map<String, Map<String, dynamic>> cachedGroupIndex = const {};
   Map<String, Map<String, dynamic>> get groupIndex {
     if (!identical(indexedGroupSource, groups)) {
-      cachedGroupIndex = {for (final group in groups) group['id'] as String: group};
+      cachedGroupIndex = {
+        for (final group in groups) group['id'] as String: group,
+      };
       indexedGroupSource = groups;
     }
     return cachedGroupIndex;
   }
+
   final Set<String> collapsedGroups = {};
   List<Map<String, dynamic>> recentVaults = [];
   String? recentError;
@@ -1287,8 +1292,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             ),
             AppCommand.closeVault: CommandBinding(
               enabled: () =>
-                  mounted && sourceSelection != null && !busy && !leaving &&
-                  !creatingVault && (!editing || workspaceOpen),
+                  mounted &&
+                  sourceSelection != null &&
+                  !busy &&
+                  !leaving &&
+                  !creatingVault &&
+                  (!editing || workspaceOpen),
               execute: closeCurrentVault,
             ),
             AppCommand.openRecent: CommandBinding(
@@ -1456,23 +1465,34 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   Future<void> restorePaneWidths() async {
     final revision = paneWidthRevision;
     try {
-      final values = await coreChannel.invokeMapMethod<String, dynamic>('windowPaneWidths');
+      final values = await coreChannel.invokeMapMethod<String, dynamic>(
+        'windowPaneWidths',
+      );
       if (!mounted || revision != paneWidthRevision || values == null) return;
       final sidebar = values['sidebar'], entries = values['entries'];
-      if (sidebar is! num || entries is! num || !sidebar.isFinite || !entries.isFinite) return;
+      if (sidebar is! num ||
+          entries is! num ||
+          !sidebar.isFinite ||
+          !entries.isFinite)
+        return;
       setState(() {
         sidebarWidth = sidebar.toDouble().clamp(180.0, 360.0).toDouble();
         entryListWidth = entries.toDouble().clamp(260.0, 480.0).toDouble();
       });
-    } catch (_) { /* Window preferences do not block opening a vault. */ }
+    } catch (_) {
+      /* Window preferences do not block opening a vault. */
+    }
   }
 
   Future<void> rememberPaneWidths() async {
     try {
       await coreChannel.invokeMethod<bool>('setWindowPaneWidths', {
-        'sidebar': sidebarWidth, 'entries': entryListWidth,
+        'sidebar': sidebarWidth,
+        'entries': entryListWidth,
       });
-    } catch (_) { /* Retain current-window geometry if preferences are unavailable. */ }
+    } catch (_) {
+      /* Retain current-window geometry if preferences are unavailable. */
+    }
   }
 
   @override
@@ -1859,7 +1879,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   Future<void> reloadSavedContent({bool allowBusy = false}) async {
-    if ((!allowBusy && busy) || editing || workspaceOpen || token == null) return;
+    if ((!allowBusy && busy) || editing || workspaceOpen || token == null)
+      return;
     final current = token, started = operation, retained = selected;
     final previousBusy = busy;
     bool currentSession() =>
@@ -2626,7 +2647,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 if (reloading) return;
                 updateDialog(() => reloading = true);
                 await loadRecentVaults();
-                if (!mounted || started != operation || !dialogContext.mounted) return;
+                if (!mounted || started != operation || !dialogContext.mounted)
+                  return;
                 updateDialog(() {
                   reloading = false;
                   failed = recentError != null;
@@ -2718,13 +2740,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           }
         });
     } on PlatformException catch (e) {
-      if (mounted && started == operation) setState(() {
-        failure(e);
-        if (e.code == 'file_access' && e.details is Map && e.details['canReselect'] == true) {
-          vaultReselectionAvailable = true;
-          error = '文件访问已失效，请重新选择密码库。';
-        }
-      });
+      if (mounted && started == operation)
+        setState(() {
+          failure(e);
+          if (e.code == 'file_access' &&
+              e.details is Map &&
+              e.details['canReselect'] == true) {
+            vaultReselectionAvailable = true;
+            error = '文件访问已失效，请重新选择密码库。';
+          }
+        });
     } finally {
       if (mounted && started == operation)
         setState(() {
@@ -4009,14 +4034,20 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             if (projection.revision == null ||
                 (scanRevision != null && scanRevision != projection.revision) ||
                 (scanTotal != null && scanTotal != projection.total)) {
-              throw PlatformException(code: 'core_10', message: '条目列表已改变，请重试加载');
+              throw PlatformException(
+                code: 'core_10',
+                message: '条目列表已改变，请重试加载',
+              );
             }
             scanRevision = projection.revision;
             scanTotal = projection.total;
             sourceTotal = projection.total;
             for (final entry in projection.entries) {
               if (!seen.add(entry['id'] as String)) {
-                throw PlatformException(code: 'core_10', message: '条目列表已改变，请重试加载');
+                throw PlatformException(
+                  code: 'core_10',
+                  message: '条目列表已改变，请重试加载',
+                );
               }
               if (wanted.contains(entry['id'])) matches.add(entry);
             }
@@ -4073,8 +4104,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         clearSelection();
       });
     } on PlatformException catch (e) {
-      if (mounted && generation == operation && request == searchRequest &&
-          retryChanged && (e.code == 'core_10' || e.code == 'conflict')) {
+      if (mounted &&
+          generation == operation &&
+          request == searchRequest &&
+          retryChanged &&
+          (e.code == 'core_10' || e.code == 'conflict')) {
         await page(0, started: generation, retryChanged: false);
         return;
       }
@@ -5076,17 +5110,26 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       },
     );
     editorContext = null;
-    if (!mounted || started != operation ||
-        !draftLifecycleController.accepts(instance) || uri == null ||
-        workspaceSaving || workspaceStaged || workspaceSubmissionBlocked ||
-        workspaceFields.any((field) => field.name == 'otp' && !field.removed)) return;
-    final removedIndex = workspaceFields.indexWhere((field) => field.name == 'otp' && field.removed);
+    if (!mounted ||
+        started != operation ||
+        !draftLifecycleController.accepts(instance) ||
+        uri == null ||
+        workspaceSaving ||
+        workspaceStaged ||
+        workspaceSubmissionBlocked ||
+        workspaceFields.any((field) => field.name == 'otp' && !field.removed))
+      return;
+    final removedIndex = workspaceFields.indexWhere(
+      (field) => field.name == 'otp' && field.removed,
+    );
     EntryDraftField? retired;
     setState(() {
       if (removedIndex >= 0) {
         retired = workspaceFields[removedIndex];
         workspaceFields[removedIndex] = EntryDraftField(
-          'otp', true, uri,
+          'otp',
+          true,
+          uri,
           original: retired!.original,
           originalProtected: retired!.originalProtected,
           isNew: retired!.isNew,
@@ -6190,10 +6233,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       error = null;
     });
     try {
-      final closed = await coreChannel.invokeMethod<bool>(
-        'closeSelection',
-        {'selection': selection},
-      );
+      final closed = await coreChannel.invokeMethod<bool>('closeSelection', {
+        'selection': selection,
+      });
       if (!mounted || started != operation) return;
       if (closed != true) {
         throw PlatformException(code: 'stale', message: '密码库已改变，请重试');
@@ -6602,7 +6644,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     await unlockWithRecovery(suppliedSecret: created['entered'] as String);
   }
 
-  Future<void> loadGroups({bool more = false, bool retryChanged = true, int? keepCount}) async {
+  Future<void> loadGroups({
+    bool more = false,
+    bool retryChanged = true,
+    int? keepCount,
+  }) async {
     if (!mounted) return;
     final session = ref.read(windowSessionProvider).session;
     final started = operation, request = ++groupRequest;
@@ -6611,8 +6657,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       final previousCount = groups.length;
       final data = await readGroupPage(session, more ? previousCount : 0);
       if (!mounted || started != operation || request != groupRequest) return;
-      if (more && (groupRevision != data.revision || data.total.toInt() != groupTotal ||
-          data.groups.any((item) => groupIndex.containsKey(item.id)))) {
+      if (more &&
+          (groupRevision != data.revision ||
+              data.total.toInt() != groupTotal ||
+              data.groups.any((item) => groupIndex.containsKey(item.id)))) {
         if (retryChanged) {
           await loadGroups(retryChanged: false, keepCount: previousCount + 100);
           return;
@@ -6622,13 +6670,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       final loaded = [...data.groups];
       final loadedIDs = data.groups.map((item) => item.id).toSet();
       if (!more) {
-        final desired = keepCount ?? (previousCount < 100 ? 100 : previousCount);
-        final wanted = desired < data.total.toInt() ? desired : data.total.toInt();
+        final desired =
+            keepCount ?? (previousCount < 100 ? 100 : previousCount);
+        final wanted = desired < data.total.toInt()
+            ? desired
+            : data.total.toInt();
         while (loaded.length < wanted) {
           final next = await readGroupPage(session, loaded.length);
-          if (!mounted || started != operation || request != groupRequest) return;
-          if (next.revision != data.revision || next.total != data.total ||
-              next.groups.isEmpty || next.groups.any((item) => loadedIDs.contains(item.id))) {
+          if (!mounted || started != operation || request != groupRequest)
+            return;
+          if (next.revision != data.revision ||
+              next.total != data.total ||
+              next.groups.isEmpty ||
+              next.groups.any((item) => loadedIDs.contains(item.id))) {
             throw PlatformException(code: 'core_10', message: '分组已改变，请重试加载');
           }
           loaded.addAll(next.groups);
@@ -6725,8 +6779,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     if (request.destination case final targetID?) {
       if (request.operation != GroupOperation.move) return false;
       final target = groupIndex[targetID];
-      if (target == null || target['recycled'] == true || target['recycle_bin'] == true ||
-          targetID == group['parent']) return false;
+      if (target == null ||
+          target['recycled'] == true ||
+          target['recycle_bin'] == true ||
+          targetID == group['parent'])
+        return false;
       String? ancestor = targetID;
       final seen = <String>{};
       while (ancestor != null) {
@@ -6745,22 +6802,35 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
 
   Widget groupDragSurface(Map<String, dynamic> group, Widget child) {
     final targetID = group['id'] as String;
-    bool accepts(GroupDragData data) => data.operation == operation &&
-        identical(data.session, token) && commands.isArgumentEnabled(
+    bool accepts(GroupDragData data) =>
+        data.operation == operation &&
+        identical(data.session, token) &&
+        commands.isArgumentEnabled(
           groupOperationCommand,
-          GroupOperationRequest(data.id, GroupOperation.move, destination: targetID),
+          GroupOperationRequest(
+            data.id,
+            GroupOperation.move,
+            destination: targetID,
+          ),
         );
     return DragTarget<GroupDragData>(
       onWillAcceptWithDetails: (details) => accepts(details.data),
       onAcceptWithDetails: (details) {
-        if (accepts(details.data)) commands.invokeArgument(
-          groupOperationCommand,
-          GroupOperationRequest(details.data.id, GroupOperation.move, destination: targetID),
-        );
+        if (accepts(details.data))
+          commands.invokeArgument(
+            groupOperationCommand,
+            GroupOperationRequest(
+              details.data.id,
+              GroupOperation.move,
+              destination: targetID,
+            ),
+          );
       },
       builder: (context, candidates, rejected) => DecoratedBox(
         decoration: BoxDecoration(
-          color: candidates.isEmpty ? null : Theme.of(context).colorScheme.secondaryContainer,
+          color: candidates.isEmpty
+              ? null
+              : Theme.of(context).colorScheme.secondaryContainer,
         ),
         child: Draggable<GroupDragData>(
           data: (id: targetID, operation: operation, session: token),
@@ -6768,7 +6838,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           feedback: Material(
             elevation: 4,
             borderRadius: BorderRadius.circular(8),
-            child: Padding(padding: const EdgeInsets.all(12), child: Text(group['name'] as String)),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(group['name'] as String),
+            ),
           ),
           childWhenDragging: Opacity(opacity: 0.45, child: child),
           child: child,
@@ -6952,7 +7025,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
-  Future<void> moveItem({Map<String, dynamic>? group, String? dropTarget}) async {
+  Future<void> moveItem({
+    Map<String, dynamic>? group,
+    String? dropTarget,
+  }) async {
     if (busy || editing || leaving || token?['editable'] != true) return;
     final started = operation, current = token;
     final id = group?['id'] as String? ?? selected;
@@ -6970,15 +7046,22 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       if (!valid() || !authorized) return;
     }
     if (group != null && dropTarget != null) {
-      final request = GroupOperationRequest(id, GroupOperation.move, destination: dropTarget);
+      final request = GroupOperationRequest(
+        id,
+        GroupOperation.move,
+        destination: dropTarget,
+      );
       if (!canPerformGroupOperation(request)) return;
       final target = groups.firstWhere((item) => item['id'] == dropTarget);
       setState(() => busy = true);
       try {
         final result = await saveConfirmedMutation(
           current!,
-          jsonEncode({'kind': 'move_group', 'id': id,
-            'parent': target['parent'] == null ? null : dropTarget}),
+          jsonEncode({
+            'kind': 'move_group',
+            'id': id,
+            'parent': target['parent'] == null ? null : dropTarget,
+          }),
           isCurrent: valid,
         );
         if (!valid() || result == null) return;
@@ -8203,7 +8286,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           preview: (name, revision) async {
             if (!valid()) return null;
             return attachment_bridge.previewEntryAttachmentText(
-              session, id, revision, name, isCurrent: valid,
+              session,
+              id,
+              revision,
+              name,
+              isCurrent: valid,
             );
           },
           refreshRevision: () async {
@@ -8842,9 +8929,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                       onPressed: busy || editing || copyingTotp
                           ? null
                           : totpCopyFailed && totp?.validAt(totpUnixNow) == true
-                              ? copyTotp : loadTotp,
-                      child: Text(totpCopyFailed && totp?.validAt(totpUnixNow) == true
-                          ? '重试复制' : '重试加载'),
+                          ? copyTotp
+                          : loadTotp,
+                      child: Text(
+                        totpCopyFailed && totp?.validAt(totpUnixNow) == true
+                            ? '重试复制'
+                            : '重试加载',
+                      ),
                     ),
                   ],
                 ),
@@ -9450,10 +9541,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                               (medium && !showSidebar) ||
                               (narrow &&
                                   navigation.pane == NavigationPane.detail);
-                          final maxListWidth = (width -
-                              (showSidebar ? sidebarWidth + 6 : 0) - 6 - 320)
-                              .clamp(260.0, 480.0).toDouble();
-                          final effectiveListWidth = entryListWidth.clamp(260.0, maxListWidth).toDouble();
+                          final maxListWidth =
+                              (width -
+                                      (showSidebar ? sidebarWidth + 6 : 0) -
+                                      6 -
+                                      320)
+                                  .clamp(260.0, 480.0)
+                                  .toDouble();
+                          final effectiveListWidth = entryListWidth
+                              .clamp(260.0, maxListWidth)
+                              .toDouble();
                           return Row(
                             children: [
                               if (showSidebar)
@@ -9583,236 +9680,245 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                               children: [
                                                 for (final group
                                                     in visibleGroups())
-                                                  groupDragSurface(group, ListTile(
-                                                    key: ValueKey(
-                                                      'group-${group['id']}',
-                                                    ),
-                                                    dense: true,
-                                                    selected:
-                                                        selectedGroup ==
-                                                        group['id'],
-                                                    contentPadding:
-                                                        EdgeInsets.only(
-                                                          left: groupIndent(
-                                                            group,
-                                                          ),
-                                                        ),
-                                                    leading:
-                                                        groupHasChildren(group)
-                                                        ? IconButton(
-                                                            key: Key(
-                                                              'group-disclosure-${group['id']}',
+                                                  groupDragSurface(
+                                                    group,
+                                                    ListTile(
+                                                      key: ValueKey(
+                                                        'group-${group['id']}',
+                                                      ),
+                                                      dense: true,
+                                                      selected:
+                                                          selectedGroup ==
+                                                          group['id'],
+                                                      contentPadding:
+                                                          EdgeInsets.only(
+                                                            left: groupIndent(
+                                                              group,
                                                             ),
-                                                            tooltip:
-                                                                collapsedGroups
-                                                                    .contains(
-                                                                      group['id'],
-                                                                    )
-                                                                ? '展开分组'
-                                                                : '折叠分组',
-                                                            onPressed: () => setState(() {
-                                                              final id =
-                                                                  group['id']
-                                                                      as String;
-                                                              if (!collapsedGroups
-                                                                  .add(id)) {
-                                                                collapsedGroups
-                                                                    .remove(id);
-                                                              }
-                                                            }),
-                                                            icon: Icon(
-                                                              collapsedGroups
+                                                          ),
+                                                      leading:
+                                                          groupHasChildren(
+                                                            group,
+                                                          )
+                                                          ? IconButton(
+                                                              key: Key(
+                                                                'group-disclosure-${group['id']}',
+                                                              ),
+                                                              tooltip:
+                                                                  collapsedGroups
                                                                       .contains(
                                                                         group['id'],
                                                                       )
+                                                                  ? '展开分组'
+                                                                  : '折叠分组',
+                                                              onPressed: () => setState(() {
+                                                                final id =
+                                                                    group['id']
+                                                                        as String;
+                                                                if (!collapsedGroups
+                                                                    .add(id)) {
+                                                                  collapsedGroups
+                                                                      .remove(
+                                                                        id,
+                                                                      );
+                                                                }
+                                                              }),
+                                                              icon: Icon(
+                                                                collapsedGroups
+                                                                        .contains(
+                                                                          group['id'],
+                                                                        )
+                                                                    ? Icons
+                                                                          .chevron_right
+                                                                    : Icons
+                                                                          .expand_more,
+                                                                size: 18,
+                                                              ),
+                                                            )
+                                                          : Icon(
+                                                              group['recycle_bin'] ==
+                                                                      true
                                                                   ? Icons
-                                                                        .chevron_right
+                                                                        .delete_outline
                                                                   : Icons
-                                                                        .expand_more,
+                                                                        .folder_outlined,
                                                               size: 18,
                                                             ),
-                                                          )
-                                                        : Icon(
-                                                            group['recycle_bin'] ==
-                                                                    true
-                                                                ? Icons
-                                                                      .delete_outline
-                                                                : Icons
-                                                                      .folder_outlined,
-                                                            size: 18,
-                                                          ),
-                                                    title: Tooltip(
-                                                      message:
-                                                          '${group['path'] ?? group['name']} · 第 ${group['depth']} 层',
-                                                      child: Text(
-                                                        (group['name']
-                                                                    as String)
-                                                                .isEmpty
-                                                            ? '密码库'
-                                                            : group['name']
-                                                                  as String,
-                                                        overflow: TextOverflow
-                                                            .ellipsis,
+                                                      title: Tooltip(
+                                                        message:
+                                                            '${group['path'] ?? group['name']} · 第 ${group['depth']} 层',
+                                                        child: Text(
+                                                          (group['name']
+                                                                      as String)
+                                                                  .isEmpty
+                                                              ? '密码库'
+                                                              : group['name']
+                                                                    as String,
+                                                          overflow: TextOverflow
+                                                              .ellipsis,
+                                                        ),
                                                       ),
-                                                    ),
-                                                    onTap: () => chooseGroup(
-                                                      group['id'] as String,
-                                                    ),
-                                                    trailing:
-                                                        token?['editable'] ==
-                                                                true &&
-                                                            (((group['depth']
-                                                                            as int?) ??
-                                                                        0) <=
-                                                                    1 ||
-                                                                selectedGroup ==
-                                                                    group['id'])
-                                                        ? PopupMenuButton<
-                                                            String
-                                                          >(
-                                                            tooltip: '分组操作',
-                                                            icon: const Icon(
-                                                              Icons.more_vert,
-                                                              semanticLabel:
-                                                                  '分组操作',
-                                                            ),
-                                                            enabled:
-                                                                groupMenuAvailable(
-                                                                  group,
-                                                                ),
-                                                            itemBuilder: (_) => [
-                                                              if (group['recycle_bin'] !=
-                                                                      true &&
-                                                                  group['recycled'] !=
-                                                                      true)
+                                                      onTap: () => chooseGroup(
+                                                        group['id'] as String,
+                                                      ),
+                                                      trailing:
+                                                          token?['editable'] ==
+                                                                  true &&
+                                                              (((group['depth']
+                                                                              as int?) ??
+                                                                          0) <=
+                                                                      1 ||
+                                                                  selectedGroup ==
+                                                                      group['id'])
+                                                          ? PopupMenuButton<
+                                                              String
+                                                            >(
+                                                              tooltip: '分组操作',
+                                                              icon: const Icon(
+                                                                Icons.more_vert,
+                                                                semanticLabel:
+                                                                    '分组操作',
+                                                              ),
+                                                              enabled:
+                                                                  groupMenuAvailable(
+                                                                    group,
+                                                                  ),
+                                                              itemBuilder: (_) => [
+                                                                if (group['recycle_bin'] !=
+                                                                        true &&
+                                                                    group['recycled'] !=
+                                                                        true)
+                                                                  PopupMenuItem(
+                                                                    value: 'new-child',
+                                                                    enabled:
+                                                                        groupMenuEnabled(
+                                                                          'new-child',
+                                                                          group,
+                                                                        ),
+                                                                    child: Text(
+                                                                      '新建子分组…',
+                                                                    ),
+                                                                  ),
                                                                 PopupMenuItem(
-                                                                  value: 'new-child',
+                                                                  value:
+                                                                      'rename',
                                                                   enabled:
                                                                       groupMenuEnabled(
-                                                                        'new-child',
+                                                                        'rename',
                                                                         group,
                                                                       ),
                                                                   child: Text(
-                                                                    '新建子分组…',
+                                                                    '重命名',
                                                                   ),
                                                                 ),
-                                                              PopupMenuItem(
-                                                                value: 'rename',
-                                                                enabled:
-                                                                    groupMenuEnabled(
-                                                                      'rename',
+                                                                if (group['parent'] !=
+                                                                        null &&
+                                                                    group['recycle_bin'] !=
+                                                                        true)
+                                                                  PopupMenuItem(
+                                                                    value:
+                                                                        'move',
+                                                                    enabled:
+                                                                        groupMenuEnabled(
+                                                                          'move',
+                                                                          group,
+                                                                        ),
+                                                                    child: Text(
+                                                                      '移动到…',
+                                                                    ),
+                                                                  ),
+                                                                if (group['recycle_bin'] ==
+                                                                    true)
+                                                                  PopupMenuItem(
+                                                                    value: 'empty_recycle_bin',
+                                                                    enabled:
+                                                                        groupMenuEnabled(
+                                                                          'empty_recycle_bin',
+                                                                          group,
+                                                                        ),
+                                                                    child: Text(
+                                                                      '清空回收站…',
+                                                                    ),
+                                                                  )
+                                                                else if (group['parent'] !=
+                                                                        null &&
+                                                                    group['recycled'] ==
+                                                                        true) ...[
+                                                                  PopupMenuItem(
+                                                                    value: 'restore_group',
+                                                                    enabled:
+                                                                        groupMenuEnabled(
+                                                                          'restore_group',
+                                                                          group,
+                                                                        ),
+                                                                    child: Text(
+                                                                      '恢复分组',
+                                                                    ),
+                                                                  ),
+                                                                  PopupMenuItem(
+                                                                    value: 'delete_group',
+                                                                    enabled:
+                                                                        groupMenuEnabled(
+                                                                          'delete_group',
+                                                                          group,
+                                                                        ),
+                                                                    child: Text(
+                                                                      '永久删除…',
+                                                                    ),
+                                                                  ),
+                                                                ] else if (group['parent'] !=
+                                                                    null)
+                                                                  PopupMenuItem(
+                                                                    value: 'trash_group',
+                                                                    enabled:
+                                                                        groupMenuEnabled(
+                                                                          'trash_group',
+                                                                          group,
+                                                                        ),
+                                                                    child: Text(
+                                                                      '移入回收站',
+                                                                    ),
+                                                                  ),
+                                                              ],
+                                                              onSelected: (action) =>
+                                                                  action ==
+                                                                      'new-child'
+                                                                  ? dispatchGroupEditor(
+                                                                      parent:
+                                                                          group['id']
+                                                                              as String,
+                                                                    )
+                                                                  : action ==
+                                                                        'move'
+                                                                  ? dispatchGroupOperation(
+                                                                      'move',
+                                                                      group,
+                                                                    )
+                                                                  : action ==
+                                                                        'rename'
+                                                                  ? dispatchGroupEditor(
+                                                                      group:
+                                                                          group,
+                                                                    )
+                                                                  : dispatchGroupOperation(
+                                                                      action,
                                                                       group,
                                                                     ),
-                                                                child: Text(
-                                                                  '重命名',
-                                                                ),
-                                                              ),
-                                                              if (group['parent'] !=
-                                                                      null &&
-                                                                  group['recycle_bin'] !=
-                                                                      true)
-                                                                PopupMenuItem(
-                                                                  value: 'move',
-                                                                  enabled:
-                                                                      groupMenuEnabled(
-                                                                        'move',
-                                                                        group,
-                                                                      ),
-                                                                  child: Text(
-                                                                    '移动到…',
-                                                                  ),
-                                                                ),
-                                                              if (group['recycle_bin'] ==
-                                                                  true)
-                                                                PopupMenuItem(
-                                                                  value: 'empty_recycle_bin',
-                                                                  enabled:
-                                                                      groupMenuEnabled(
-                                                                        'empty_recycle_bin',
-                                                                        group,
-                                                                      ),
-                                                                  child: Text(
-                                                                    '清空回收站…',
-                                                                  ),
-                                                                )
-                                                              else if (group['parent'] !=
-                                                                      null &&
-                                                                  group['recycled'] ==
-                                                                      true) ...[
-                                                                PopupMenuItem(
-                                                                  value: 'restore_group',
-                                                                  enabled:
-                                                                      groupMenuEnabled(
-                                                                        'restore_group',
-                                                                        group,
-                                                                      ),
-                                                                  child: Text(
-                                                                    '恢复分组',
-                                                                  ),
-                                                                ),
-                                                                PopupMenuItem(
-                                                                  value: 'delete_group',
-                                                                  enabled:
-                                                                      groupMenuEnabled(
-                                                                        'delete_group',
-                                                                        group,
-                                                                      ),
-                                                                  child: Text(
-                                                                    '永久删除…',
-                                                                  ),
-                                                                ),
-                                                              ] else if (group['parent'] !=
-                                                                  null)
-                                                                PopupMenuItem(
-                                                                  value: 'trash_group',
-                                                                  enabled:
-                                                                      groupMenuEnabled(
-                                                                        'trash_group',
-                                                                        group,
-                                                                      ),
-                                                                  child: Text(
-                                                                    '移入回收站',
-                                                                  ),
-                                                                ),
-                                                            ],
-                                                            onSelected: (action) =>
-                                                                action ==
-                                                                    'new-child'
-                                                                ? dispatchGroupEditor(
-                                                                    parent:
-                                                                        group['id']
-                                                                            as String,
-                                                                  )
-                                                                : action ==
-                                                                      'move'
-                                                                ? dispatchGroupOperation(
-                                                                    'move',
-                                                                    group,
-                                                                  )
-                                                                : action ==
-                                                                      'rename'
-                                                                ? dispatchGroupEditor(
-                                                                    group:
-                                                                        group,
-                                                                  )
-                                                                : dispatchGroupOperation(
-                                                                    action,
-                                                                    group,
-                                                                  ),
-                                                            iconSize: 16,
+                                                              iconSize: 16,
+                                                            )
+                                                          : null,
+                                                      onLongPress:
+                                                          groupMenuEnabled(
+                                                            'rename',
+                                                            group,
                                                           )
-                                                        : null,
-                                                    onLongPress:
-                                                        groupMenuEnabled(
-                                                          'rename',
-                                                          group,
-                                                        )
-                                                        ? () =>
-                                                              dispatchGroupEditor(
-                                                                group: group,
-                                                              )
-                                                        : null,
-                                                  )),
+                                                          ? () =>
+                                                                dispatchGroupEditor(
+                                                                  group: group,
+                                                                )
+                                                          : null,
+                                                    ),
+                                                  ),
                                                 if (groups.length < groupTotal)
                                                   TextButton(
                                                     onPressed: () =>
@@ -9854,12 +9960,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                   child: GestureDetector(
                                     key: const Key('sidebar-divider'),
                                     behavior: HitTestBehavior.opaque,
-                                    onHorizontalDragUpdate: (details) => setState(() {
-                                      paneWidthRevision++;
-                                      sidebarWidth = (sidebarWidth + details.delta.dx)
-                                          .clamp(180.0, 360.0).toDouble();
-                                    }),
-                                    onHorizontalDragEnd: (_) => unawaited(rememberPaneWidths()),
+                                    onHorizontalDragUpdate: (details) =>
+                                        setState(() {
+                                          paneWidthRevision++;
+                                          sidebarWidth =
+                                              (sidebarWidth + details.delta.dx)
+                                                  .clamp(180.0, 360.0)
+                                                  .toDouble();
+                                        }),
+                                    onHorizontalDragEnd: (_) =>
+                                        unawaited(rememberPaneWidths()),
                                     child: const VerticalDivider(width: 6),
                                   ),
                                 ),
@@ -10090,16 +10200,32 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                 if (entryListError != null) {
                                                   return Center(
                                                     child: Padding(
-                                                      padding: const EdgeInsets.all(20),
+                                                      padding:
+                                                          const EdgeInsets.all(
+                                                            20,
+                                                          ),
                                                       child: Column(
-                                                        mainAxisSize: MainAxisSize.min,
+                                                        mainAxisSize:
+                                                            MainAxisSize.min,
                                                         children: [
-                                                          Text(entryListError!, textAlign: TextAlign.center),
-                                                          const SizedBox(height: 8),
+                                                          Text(
+                                                            entryListError!,
+                                                            textAlign: TextAlign
+                                                                .center,
+                                                          ),
+                                                          const SizedBox(
+                                                            height: 8,
+                                                          ),
                                                           TextButton(
-                                                            onPressed: busy || editing || leaving
-                                                                ? null : () => page(0),
-                                                            child: const Text('重试加载'),
+                                                            onPressed:
+                                                                busy ||
+                                                                    editing ||
+                                                                    leaving
+                                                                ? null
+                                                                : () => page(0),
+                                                            child: const Text(
+                                                              '重试加载',
+                                                            ),
                                                           ),
                                                         ],
                                                       ),
@@ -10293,12 +10419,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                   child: GestureDetector(
                                     key: const Key('entry-detail-divider'),
                                     behavior: HitTestBehavior.opaque,
-                                    onHorizontalDragUpdate: (details) => setState(() {
-                                      paneWidthRevision++;
-                                      entryListWidth = (effectiveListWidth + details.delta.dx)
-                                          .clamp(260.0, maxListWidth).toDouble();
-                                    }),
-                                    onHorizontalDragEnd: (_) => unawaited(rememberPaneWidths()),
+                                    onHorizontalDragUpdate: (details) =>
+                                        setState(() {
+                                          paneWidthRevision++;
+                                          entryListWidth =
+                                              (effectiveListWidth +
+                                                      details.delta.dx)
+                                                  .clamp(260.0, maxListWidth)
+                                                  .toDouble();
+                                        }),
+                                    onHorizontalDragEnd: (_) =>
+                                        unawaited(rememberPaneWidths()),
                                     child: const VerticalDivider(width: 6),
                                   ),
                                 ),
@@ -10345,6 +10476,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                           );
                         },
                       )
+                    : name == null
+                    ? WelcomePage(
+                        onCreate: commandHandler(AppCommand.newVault),
+                        onOpen: commands.isEnabled(AppCommand.open)
+                            ? () => commands.invoke(AppCommand.open)
+                            : null,
+                      )
                     : Center(
                         child: SingleChildScrollView(
                           child: ConstrainedBox(
@@ -10368,65 +10506,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                     ),
                                     const SizedBox(height: 20),
                                     Text(
-                                      name == null
-                                          ? '你的密码，安心收好'
-                                          : recovery == 4
-                                          ? '恢复保留的修改'
-                                          : '解锁密码库',
+                                      recovery == 4 ? '恢复保留的修改' : '解锁密码库',
                                       style: Theme.of(context)
                                           .textTheme
                                           .headlineSmall,
                                     ),
                                     const SizedBox(height: 12),
-                                    if (name == null)
-                                      Column(
-                                        children: [
-                                          const Text('创建密码库，或打开已有的本地密码库。'),
-                                          const SizedBox(height: 20),
-                                          FilledButton.icon(
-                                            onPressed: commandHandler(
-                                              AppCommand.newVault,
-                                            ),
-                                            icon: const Icon(Icons.add),
-                                            label: const Text('新建密码库'),
-                                          ),
-                                          const SizedBox(height: 12),
-                                          OutlinedButton.icon(
-                                            key:
-                                                defaultTargetPlatform ==
-                                                    TargetPlatform.macOS
-                                                ? const Key('open')
-                                                : null,
-                                            onPressed:
-                                                commands.isEnabled(
-                                                  AppCommand.open,
-                                                )
-                                                ? () => commands.invoke(
-                                                    AppCommand.open,
-                                                  )
-                                                : null,
-                                            icon: const Icon(
-                                              Icons.folder_open_outlined,
-                                            ),
-                                            label: const Text('打开密码库'),
-                                          ),
-                                          if (defaultTargetPlatform !=
-                                              TargetPlatform.macOS) ...[
-                                            const SizedBox(height: 12),
-                                            TextButton.icon(
-                                              key: const Key('recover-drafts'),
-                                              onPressed: commandHandler(
-                                                AppCommand.recoveries,
-                                              ),
-                                              icon: const Icon(
-                                                Icons.restore_outlined,
-                                              ),
-                                              label: const Text('恢复未保存的修改'),
-                                            ),
-                                          ],
-                                        ],
-                                      )
-                                    else ...[
+                                    ...[
                                       Text(
                                         lockedVaultName ??
                                             name!.replaceFirst(
