@@ -1,0 +1,214 @@
+{
+  "reviewed_utc": "2026-11-02T02:26:59.177976+00:00",
+  "old_toolchain": {
+    "frameworkVersion": "3.47.7",
+    "channel": "stable",
+    "repositoryUrl": "https://github.com/flutter/flutter.git",
+    "frameworkRevision": "abaf9c523780a608bd46686fd5e53740a07077f8",
+    "frameworkCommitDate": "2026-10-08 09:51:21 -0700",
+    "engineRevision": "deb287481e3ce9468f3434937ced4240a70539ca",
+    "engineCommitDate": "2026-10-07 17:09:12.000Z",
+    "engineContentHash": "d8a2d6c768c334d53e16277f837970ffa1e2de81",
+    "engineBuildDate": "2026-10-08 01:51:44.552",
+    "dartSdkVersion": "3.13.5",
+    "devToolsVersion": "2.60.0",
+    "flutterVersion": "3.47.7"
+  },
+  "upstream_advisories": [
+    {
+      "ghsa_id": "GHSA-frr6-h895-5pxp",
+      "url": "https://github.com/dart-lang/sdk/security/advisories/GHSA-frr6-h895-5pxp",
+      "published_at": "2026-10-23T18:51:07Z",
+      "updated_at": "2026-10-23T18:51:07Z",
+      "assessment_of_3_13_5": "macOS explicitly not affected; old version below patched cross-platform release",
+      "vulnerabilities": [
+        {
+          "package": {
+            "ecosystem": "other",
+            "name": "Dart SDK"
+          },
+          "vulnerable_version_range": "< 3.13.7 (stable), < 3.14.0-315.3.beta (beta)",
+          "patched_versions": "3.13.7, 3.14.0-315.3.beta",
+          "vulnerable_functions": []
+        },
+        {
+          "package": {
+            "ecosystem": "other",
+            "name": "Flutter SDK"
+          },
+          "vulnerable_version_range": "< 3.47.8 (stable), < 3.50.0-0.2.pre (beta)",
+          "patched_versions": "3.47.8, 3.50.0-0.2.pre",
+          "vulnerable_functions": []
+        }
+      ]
+    },
+    {
+      "ghsa_id": "GHSA-q739-79rh-vmvp",
+      "url": "https://github.com/dart-lang/sdk/security/advisories/GHSA-q739-79rh-vmvp",
+      "published_at": "2026-02-23T19:13:52Z",
+      "updated_at": "2026-02-23T19:13:52Z",
+      "assessment_of_3_13_5": "old SDK above 3.11.0/Flutter 3.41.0 fix",
+      "vulnerabilities": [
+        {
+          "package": {
+            "ecosystem": "dart sdk",
+            "name": "Dart SDK"
+          },
+          "vulnerable_version_range": "Prior to 3.11.0",
+          "patched_versions": "3.11.0",
+          "vulnerable_functions": []
+        },
+        {
+          "package": {
+            "ecosystem": "flutter sdk",
+            "name": "Flutter SDK"
+          },
+          "vulnerable_version_range": "Prior to 3.41.0",
+          "patched_versions": "3.41.0",
+          "vulnerable_functions": []
+        }
+      ]
+    },
+    {
+      "ghsa_id": "GHSA-m9pm-2598-57rj",
+      "url": "https://github.com/dart-lang/sdk/security/advisories/GHSA-m9pm-2598-57rj",
+      "published_at": "2022-09-28T20:06:51Z",
+      "updated_at": "2022-09-28T20:06:51Z",
+      "assessment_of_3_13_5": "old SDK above 2.18.2 fix",
+      "vulnerabilities": [
+        {
+          "package": {
+            "ecosystem": "core sdk",
+            "name": "Dart SDK"
+          },
+          "vulnerable_version_range": "Dart version prior to 2.18.2, Flutter version prior to 3.3.3",
+          "patched_versions": "Dart version 2.18.2, Flutter version 3.3.3",
+          "vulnerable_functions": []
+        }
+      ]
+    },
+    {
+      "ghsa_id": "GHSA-c8mh-jj22-xg5h",
+      "url": "https://github.com/dart-lang/sdk/security/advisories/GHSA-c8mh-jj22-xg5h",
+      "published_at": "2022-02-03T17:33:28Z",
+      "updated_at": "2022-02-03T17:33:28Z",
+      "assessment_of_3_13_5": "old SDK above 2.16.0 fix",
+      "vulnerabilities": [
+        {
+          "package": {
+            "ecosystem": "dart sdk",
+            "name": "Core SDK"
+          },
+          "vulnerable_version_range": "Dart version prior to 2.16.0, Flutter version < 2.10.0",
+          "patched_versions": "Dart version 2.16.0, Flutter version 2.10.0",
+          "vulnerable_functions": []
+        }
+      ]
+    },
+    {
+      "ghsa_id": "GHSA-r32f-vhjp-qhj7",
+      "url": "https://github.com/dart-lang/sdk/security/advisories/GHSA-r32f-vhjp-qhj7",
+      "published_at": "2021-12-08T15:36:08Z",
+      "updated_at": "2021-12-08T15:36:08Z",
+      "assessment_of_3_13_5": "old SDK above 2.15.0 fix",
+      "vulnerabilities": [
+        {
+          "package": {
+            "ecosystem": "dart",
+            "name": ""
+          },
+          "vulnerable_version_range": "<2.15.0",
+          "patched_versions": "2.15.0",
+          "vulnerable_functions": []
+        }
+      ]
+    },
+    {
+      "ghsa_id": "GHSA-8pcp-6qc9-rqmv",
+      "url": "https://github.com/dart-lang/sdk/security/advisories/GHSA-8pcp-6qc9-rqmv",
+      "published_at": "2021-12-08T14:32:33Z",
+      "updated_at": "2021-12-08T14:32:33Z",
+      "assessment_of_3_13_5": "old SDK above 2.15.0 fix",
+      "vulnerabilities": [
+        {
+          "package": {
+            "ecosystem": "dart",
+            "name": "Core SDK"
+          },
+          "vulnerable_version_range": "<2.15.0",
+          "patched_versions": "2.15.0",
+          "vulnerable_functions": []
+        }
+      ]
+    },
+    {
+      "ghsa_id": "GHSA-3rfv-4jvg-9522",
+      "url": "https://github.com/dart-lang/sdk/security/advisories/GHSA-3rfv-4jvg-9522",
+      "published_at": "2021-04-28T18:28:00Z",
+      "updated_at": "2021-04-28T18:28:00Z",
+      "assessment_of_3_13_5": "old SDK above 2.12.3 fix",
+      "vulnerabilities": [
+        {
+          "package": {
+            "ecosystem": "",
+            "name": ""
+          },
+          "vulnerable_version_range": "<2.12.2",
+          "patched_versions": "2.12.3",
+          "vulnerable_functions": []
+        }
+      ]
+    },
+    {
+      "ghsa_id": "GHSA-hfq3-v9pv-p627",
+      "url": "https://github.com/dart-lang/sdk/security/advisories/GHSA-hfq3-v9pv-p627",
+      "published_at": "2020-03-24T16:41:07Z",
+      "updated_at": "2020-03-24T16:41:07Z",
+      "assessment_of_3_13_5": "old SDK above 2.7.2 fix",
+      "vulnerabilities": [
+        {
+          "package": {
+            "ecosystem": "",
+            "name": ""
+          },
+          "vulnerable_version_range": "<2.7.1",
+          "patched_versions": "2.7.2",
+          "vulnerable_functions": []
+        }
+      ]
+    }
+  ],
+  "flutter_flutter_published_advisories": 0,
+  "upstream_raw_sha256": {
+    "dart-lang-sdk-advisories.json": "2696a2b4ed44b4cf0f9a09c372d9361ae11c42005354fc33c7f3670ac0e7558e",
+    "flutter-flutter-advisories.json": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  },
+  "upgrade_target": "Flutter3.47.8/Dart3.13.7",
+  "upgrade_tag_commit": "737ba8f885dc774b53b442759999a312c9461e4e",
+  "upgrade_status": "installed and pinned; prior Flutter suite passed before latest unverified save changes; user requested no further validation; Release94 not built",
+  "uncovered": [
+    "engine transitive native components",
+    "system frameworks",
+    "unknown vulnerabilities",
+    "supply chain verification"
+  ],
+  "new_toolchain": {
+    "frameworkVersion": "3.47.8",
+    "channel": "stable",
+    "repositoryUrl": "https://github.com/flutter/flutter.git",
+    "frameworkRevision": "737ba8f885dc774b53b442759999a312c9461e4e",
+    "frameworkCommitDate": "2026-10-22 21:37:31 -0700",
+    "engineRevision": "cf636b1dfb818dd6a3ff16e390e93b1a036969c8",
+    "engineCommitDate": "2026-10-23 02:13:38.000Z",
+    "engineContentHash": "dfd2e6cb7d319db05e3bf1503f3e2ac60f6288a2",
+    "engineBuildDate": "2026-10-23 11:34:48.330",
+    "dartSdkVersion": "3.13.7",
+    "devToolsVersion": "2.60.0",
+    "flutterVersion": "3.47.8"
+  },
+  "old_mac_affected_by_latest_tls_advisory": false,
+  "sdk_tracked_source_clean": true,
+  "locked_pub_packages_unchanged": true,
+  "new_toolchain_pubspec_lock_sha256": "b97f851d41c74d1035095df0ed27862c263fbddb9df94f992eb0bc482536c813",
+  "verification_policy": "manual user validation from 2026-11-02"
+}

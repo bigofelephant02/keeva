@@ -46,3 +46,9 @@ python3 scripts/verify_dart_dependency_audit.py --output target/security-audit/d
 原始请求/响应、UTC、输入hash、逐包结果及SDK未覆盖名单见[evidence/dart-dependency-audit-2026-11-02](evidence/dart-dependency-audit-2026-11-02/)。这只是在线响应时点的公开已知漏洞扫描，不是OSV数据库完整性快照或对上游供应链/未知漏洞的保证，不替代SDK/引擎、原生框架、二进制和应用自身的安全审计。未重复无变化的Rust/Flutter构建及Foundation，无正式应用更新；G-02仍开，固定30/37、7未完成。
 
 依据：[Dart官方安全公告说明](https://dart.dev/tools/pub/security-advisories)、[OSV官方querybatch与分页合同](https://google.github.io/osv.dev/post-v1-querybatch/)、[OSV Pub生态](https://osv.dev/list?ecosystem=Pub)。不把无命中解释为发布审核已完成。
+
+## Flutter/Dart SDK固定版本安全维护（实现完成，运行版本待用户验证）
+
+已将.fvmrc从Flutter3.47.7调整为3.47.8，实际工具链为Dart3.13.7，对应公开Git tag 737ba8f885dc774b53b442759999a312c9461e4e。现有pubspec.lock未升级。上游GHSA-frr6-h895-5pxp的修复下限为该版本；公告明确macOS不受该TLS问题影响，Android/Windows及部分Linux受影响，不能称本次修复了已发生的macOS泄漏。其余7条Dart公开公告的修复版本均低于当前SDK；Flutter仓库当前无单独公开公告，不等于引擎第三方依赖无漏洞。
+
+依据：[上游TLS公告](https://github.com/dart-lang/sdk/security/advisories/GHSA-frr6-h895-5pxp)、[Dart SDK公告列表](https://github.com/dart-lang/sdk/security/advisories)、[Flutter公告列表](https://github.com/flutter/flutter/security/advisories)。记录evidence/flutter-sdk-patch-2026-11-02/。SDK与资源由FVM安装，使用现有中国镜像配置，未新增本机代理或修改全局默认SDK。用户随后要求停止验证，Release94不再构建，整体运行验收交用户；旧归档93不包含该SDK调整。完整G-02仍未通过。

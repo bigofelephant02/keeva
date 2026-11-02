@@ -1,0 +1,25 @@
+Legacy environment variables detected:
+  FVM_HOME → Consider using FVM_CACHE_PATH
+
+Flutter assets will be downloaded from https://storage.flutter-io.cn. Make sure you trust this source!
+[1/10] Material Fonts                                              362ms
+[2/10] Gradle Wrapper                                               96ms
+[3/10] Flutter SDK
+  ├─ [1/5] sky_engine                                              141ms
+  ├─ [2/5] flutter_gpu                                              76ms
+  ├─ [3/5] flutter_patched_sdk                                     419ms
+  ├─ [4/5] flutter_patched_sdk_product                             673ms
+  └─ [5/5] darwin-arm64                                             4.4s
+[4/10] iOS USB Artifact: libimobiledevice                           41ms
+[5/10] iOS USB Artifact: libusbmuxd                                 33ms
+[6/10] iOS USB Artifact: libplist                                  114ms
+[7/10] iOS USB Artifact: openssl                                   286ms
+[8/10] iOS USB Artifact: libimobiledeviceglue                       51ms
+[9/10] iOS USB Artifact: ios-deploy                                 36ms
+[10/10] darwin-arm64/font-subset                                   382ms
+Resolving dependencies...
+Downloading packages...
+  test_api 0.7.12 (0.7.13 available)
+Got dependencies!
+1 package has newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
