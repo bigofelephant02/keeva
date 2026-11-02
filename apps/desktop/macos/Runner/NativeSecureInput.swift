@@ -36,11 +36,6 @@ final class NativeSecureInputFactory: NSObject, FlutterPlatformViewFactory {
         return view
     }
     func revokeAll() { views.forEach { $0.value?.revoke(notify: true) } }
-    func accessibilityFields(in window: NSWindow) -> [Any] {
-        views.compactMap { $0.value }.filter {
-            $0.window === window && $0.isCurrent && !$0.field.isHiddenOrHasHiddenAncestor
-        }.map { $0.field }
-    }
     func focusSearch(in window: NSWindow) -> Bool {
         guard searching, let view = views.compactMap({ $0.value }).first(where: {
             $0.window === window && $0.isCurrent && $0.field.isEnabled && !$0.field.isHiddenOrHasHiddenAncestor
@@ -57,24 +52,22 @@ final class NativeSecureInputFactory: NSObject, FlutterPlatformViewFactory {
 
 private protocol InputFocusReporting: AnyObject { var onFocus: (() -> Void)? { get set } }
 
-private final class AccessibleSearchField: NSSearchField, InputFocusReporting {
+private final class FocusReportingSearchField: NSSearchField, InputFocusReporting {
     var onFocus: (() -> Void)?
     override func becomeFirstResponder() -> Bool {
         let accepted = super.becomeFirstResponder()
         if accepted { onFocus?() }
         return accepted
     }
-    override func accessibilityParent() -> Any? { window ?? super.accessibilityParent() }
 }
 
-private final class AccessibleSecureTextField: NSSecureTextField, InputFocusReporting {
+private final class FocusReportingSecureTextField: NSSecureTextField, InputFocusReporting {
     var onFocus: (() -> Void)?
     override func becomeFirstResponder() -> Bool {
         let accepted = super.becomeFirstResponder()
         if accepted { onFocus?() }
         return accepted
     }
-    override func accessibilityParent() -> Any? { window ?? super.accessibilityParent() }
 }
 
 private final class NativeSecureInputView: NSView, NSTextFieldDelegate {
@@ -95,7 +88,7 @@ private final class NativeSecureInputView: NSView, NSTextFieldDelegate {
     init(id: Int64, label: String, context: String, searching: Bool, currentContext: @escaping () -> String?,
          focusOwner: SecureInputFocusOwner, messenger: FlutterBinaryMessenger) {
         self.searching = searching
-        field = searching ? AccessibleSearchField(frame: .zero) : AccessibleSecureTextField(frame: .zero)
+        field = searching ? FocusReportingSearchField(frame: .zero) : FocusReportingSecureTextField(frame: .zero)
         lifecycle = NativeSecureInputLifecycle(context: context)
         self.currentContext = currentContext
         self.focusOwner = focusOwner

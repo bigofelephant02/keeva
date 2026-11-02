@@ -13,11 +13,6 @@ class MainFlutterWindow: NSWindow, NSToolbarDelegate, NSToolbarItemValidation {
   var searchInputEditor: NSTextView? { searchInputs?.editor(in: self) }
   private var secureInputs: NativeSecureInputFactory?
   var secureInputEditor: NSTextView? { secureInputs?.editor(in: self) }
-  override func accessibilityChildren() -> [Any]? {
-    // This SDK does not merge AppKit platform-view accessibility into Flutter's
-    // semantics tree. Publish only our live input controls through public AX.
-    (super.accessibilityChildren() ?? []) + (secureInputs?.accessibilityFields(in: self) ?? []) + (searchInputs?.accessibilityFields(in: self) ?? [])
-  }
   private var presentationTimer: Timer?
   var platformPresentationChanged: (() -> Void)?
   deinit { presentationTimer?.invalidate() }

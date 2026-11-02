@@ -19,9 +19,6 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
       }
     }
     configureEntryKeys(NSApp.mainMenu)
-    // Register both Flutter engines before AppKit enables accessibility for the
-    // application. A lazily created engine misses that initial activation.
-    if let vaultWindow { settingsHost = SettingsWindowHost(vaultWindow: vaultWindow) }
   }
   @objc func showPreferences(_ sender: Any?) { vaultWindow?.requestAction("settingsRequested") }
   func presentPreferences(_ sender: Any?) {

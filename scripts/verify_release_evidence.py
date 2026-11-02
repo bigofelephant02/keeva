@@ -45,7 +45,7 @@ def main():
             "human-driven GUI walkthrough",
             "real App Sandbox denial/retry",
             "real ENOSPC / external writer timing",
-            "VoiceOver and full keyboard focus chain",
+            "full keyboard focus chain",
             "performance and security audit",
             "signed/notarized release and published release notes",
         ],

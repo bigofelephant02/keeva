@@ -1,3 +1,5 @@
+> 2026-11-02 产品范围更新：用户明确移除VoiceOver旁白专用支持与朗读验收，替代此前“暂缓”；历史条目保留当时证据，不再据其安排旁白任务或阻断发布。键盘、焦点、对比度、文字缩放和基础控件语义仍在范围内。此范围调整不自动关闭其他未验收要求，顶层仍30/37、7未完成。
+
 # Keelune V1 任务清单与进度表
 
 本表是跨 Agent 接续开发的当前状态入口。需求与放行标准以 [Keelune_V1_SPEC.md](Keelune_V1_SPEC.md) 为准，[AGENT_HANDOFF.md](AGENT_HANDOFF.md) 提供阶段职责与约束；当前优先级见文末队列，**不再机械按 A→G 顺序**。[progress.md](progress.md) 保存逐次验证记录。历史代码和旧验收记录只是线索，不自动等于 V1 验收通过。
@@ -15,7 +17,7 @@
 | 批次 | 已验证的小任务 | 阶段出口 | 下一项优先任务 |
 | --- | --- | --- | --- |
 | A 核心可靠性 | A-03 互操作矩阵、合成故障、FRB HostState 与默认列表分页切片 | **未通过**：A-04有限写入/故障关已通过；完整类型化FRB仍缺 | A-05 |
-| B macOS 窗口与 Shell | 原生窗口、稳定主窗口尺寸与三布局、居中欢迎/解锁、深浅色/全屏 | **未通过**：B-07状态/动作统一通过；PRD逐屏视觉、真实VoiceOver/焦点链仍缺 | B-06 |
+| B macOS 窗口与 Shell | 原生窗口、稳定主窗口尺寸与三布局、居中欢迎/解锁、深浅色/全屏 | **未通过**：B-07状态/动作统一通过；PRD逐屏视觉、焦点链仍缺 | B-06 |
 | C 单条目闭环 | 新建与既有条目字段/附件、模板及草稿；C-07历史恢复/删除/双上限有限闭环已验证 | **本阶段有限闭环通过**；全局P0/Sandbox/发布关卡仍归G | G-01 / G-02 |
 | D 内容组织 | 分组、标签、收藏/最近、多选批量、回收站及持久化结构逆向事务已验证 | **D范围通过**：完整P0与辅助功能仍归G/B | 其余顶层缺口，见当前队列 |
 | E 备份与冲突 | 自动备份、恢复与外部修改冲突均有实现与合成验证 | **未通过发布验收**：有限Sandbox/故障及pre/post GUI由A-04通过；完整P0/发布仍缺 | G-01 |
@@ -191,7 +193,7 @@
 - [x] **B-06au** 密码工作区操作语义隔离：生成/显示隐藏/更多操作独立node与button/tap，不再吸附重复密码label，保原adaptive图标与Native安全输入。宽/窄、实际SemanticsAction、disabled/lock、键盘20定向及组合全套732/analyze通过；Release37实机三个独立AX按钮直接可点，生成器Escape/Return及更多键盘激活通过，显示后可再隐藏，取消原cipher未变。完整Native输入Tab顺序与VoiceOver朗读未通过，不关闭B-06；见workspace-action-accessibility.md。
 - [x] **B-06av** 密码输入焦点边界定向回归：原生Tab到显隐、Flutter Shift-Tab回输入、两动作间反向及撤销后迟到traverse拒绝，11项输入测试通过。Release38空合成草稿实机正向显隐/生成/更多通过，原生反向到前字段操作通过；Flutter反向注入异常原因未证，物理键盘和VoiceOver未验收，不能关闭完整焦点链。见evidence/native-focus-traversal-2026-10-31/。
 - [x] **B-06aw** 备份主密码漏接原生安全输入修复：删除裸Flutter obscure代理路径，复用protectedTextField/NSSecureTextField及明确label，返回后清controller。3项mac专项覆盖Return一次提交/取消/lock迟到事件撤销，778全量/analyze与Release46合成GUI原生安全框/AX不含已输入值/Return校验/取消/锁定释放/原cipher不变通过；Rust/Swift未变复用ABI13验证。VoiceOver已临时启用并恢复，但未取得实际字幕/朗读，完整B-06仍开放。见typed-backup-browser-contract.md与evidence/accessibility-2026-11-01/。
-- [ ] **B-06** 按原 PRD 参考完成整套视觉复核：深海军蓝/银白月牙图标、克制的中性色界面、全部真实窗口截图、深浅色/高对比/文本缩放/VoiceOver/键盘操作；清理旧 UI 多余按钮和入口。深色、全屏、高对比主题、150% 文本缩放、语义标签、快捷键、焦点顺序、错误 live region、方向键导航及可见自定义图标已通过；真实辅助功能开关、VoiceOver、完整焦点链、内置图标样式矩阵与全部入口清理仍缺。 Release36生成器AX合并已由B-06au在组合Release37修复并实机验证独立动作；完整Native输入Tab顺序和VoiceOver朗读仍缺，不能用Widget语义或单个激活代替。
+- [ ] **B-06** 按原 PRD 参考完成整套视觉复核：深海军蓝/银白月牙图标、克制的中性色界面、全部真实窗口截图、深浅色/高对比/文本缩放/键盘操作；清理旧 UI 多余按钮和入口。深色、全屏、高对比主题、150% 文本缩放、语义标签、快捷键、焦点顺序、错误 live region、方向键导航及可见自定义图标已通过；真实辅助功能开关、完整焦点链、内置图标样式矩阵与全部入口清理仍缺。 Release36生成器AX合并已由B-06au在组合Release37修复并实机验证独立动作；完整Native输入Tab顺序仍缺，不能用Widget语义或单个激活代替。
 - [x] **B-07a** 首批统一动作分发：搜索、新建条目、保存由 ActionRegistry 统一校验当前可用状态；原生菜单/Toolbar 消息、快捷键和对应 Flutter 按钮接入同一处理。修复原生保存绕过条目草稿及编辑时菜单禁用；251 项 Flutter 测试、Release 构建通过，实际文件菜单保存合成新条目后 KeePassXC 独立重开确认。尚未迁移其余动作或引入 Riverpod，B-07 不勾选。
 - [x] **B-07b** 其余窗口动作收敛：打开、新建密码库、另存为、设置、Flutter 锁定、侧边栏接入同一 ActionRegistry；移除重复原生消息分支，保留原生系统锁定直接撤销 Rust 会话。Widget 覆盖编辑态新建/另存为/侧边栏消息不破坏草稿；静态分析及全套测试通过。未新增实机验收，条目/批量动作与 Riverpod 状态迁移仍缺。
 - [x] **B-07c** Riverpod 窗口导航迁移：固定 flutter_riverpod 3.4.3，每个窗口独立 ProviderScope；侧边栏、窄窗页面和中等窗口临时分组面板由 WindowNavigationController 管理，删除原 State 字段。静态分析与 254 项测试通过，覆盖作用域隔离、三宽度切换与锁定重置；Release/实机结果见 progress。会话、草稿和条目/批量动作迁移仍未完成。
@@ -319,13 +321,13 @@
 - [x] **F-03j** 授权目录备份存储与四个 additive C ABI：固定目录 FD、同步 Native fence、无 FD 保留/复制、输出预检、撤销清空与发布不确定性；14 项存储、3 项 ABI、两组严格 Clippy、Swift 6/默认与 qualified 新归档符号隔离、私有目录五场景恢复/KeePassXC 通过，见 scoped-backup-contract.md。未完成外部位置设置、持久授权、scoped restore 和真实 Sandbox，不关闭 F-03。
 - [x] **F-03k** 备份恢复生命周期修复：独占 Core restore ticket、原目录与备份目录 scoped restore、锁定/撤销/外部变化拒绝、份数1保留恢复输入、Native 不确定结果与弹窗撤销。Core96/存储17/两组14场景及17项界面定向验证通过；Flutter全套333项/analyze/当前Release构建及单库GUI恢复、workspace全features严格Clippy通过，已复现独立F-03l草稿故障；全量 Foundation已进入Swift harness，尚未声称整轮通过。见 backup-restore-lifecycle.md / progress.md，不能视为真实 Sandbox 或完整 GUI 验收通过。
 - [x] **F-03l** 修复“编辑→保存→恢复旧版本”后已保存草稿误报未保存：三目录同步恢复ABI、精确AlreadySaved归档、对应Core marker清理；旧缺少草稿授权的接口保留符号并拒绝写入。98项Core、Native严格Clippy、默认reader/qualified六符号隔离、私有/授权目录各20场景通过；当前隔离Release实际保存恢复后重认证无误报，KeePassXC与密文核对通过，加密档案保留。全量Foundation完整通过，真实Sandbox/完整发布关卡另验收。见backup-restore-saved-drafts.md。
-- [ ] **F-03** 独立设置窗口补齐通用、备份、快速解锁状态等 PRD 项，保存/重开及辅助功能实测。保存/冷启动重开已有切片证据；对照 §12 已补非敏感导航恢复；自动备份位置已由F-03w补齐；§12应用与当前库设置字段均已实现并有有限实机证据；仍缺当前版本设置联合验收、主密码GUI失败/冲突/锁定代表分支及真实VoiceOver/系统高对比与大文本。自动保存后的焦点修复与有限纯键盘复验见settings-keyboard-focus.md。备份浏览内已有校验/恢复流程；条件性快速解锁差距归 F-04b。上述是 F-03 原有范围的明确拆解，不增加 37 项总数。
-- [ ] **F-03m** 补齐既有§12当前库设置需求：独立于App Settings的数据库菜单入口、名称、主密码重设、原生HistoryMaxItems/HistoryMaxSize与回收站配置；降历史上限明确确认并走Rust实际安全保存/修剪/恢复流程。名称/历史、回收配置及主密码一次保存已由F-03n–v提供限定验证；主密码写命令已在30ea6d9迁至typed Rust候选，595 Flutter/67 Native及独立四旧凭据迁移通过，Release32已由用户亲自提交合成新密码，官方完整Canonical/重存/XC附件、新开旧拒绝、精确高风险备份及冷启动新密码解锁通过；库元数据、历史、回收站和主密码写命令均已typed（见frb-gap.md），不再作为待迁移实现。仍缺当前版本设置联合验收、主密码GUI失败/冲突/锁定代表分支与逐屏VoiceOver。此为原PRD范围拆解，不增加顶层37项。
+- [ ] **F-03** 独立设置窗口补齐通用、备份、快速解锁状态等 PRD 项，保存/重开及辅助功能实测。保存/冷启动重开已有切片证据；对照 §12 已补非敏感导航恢复；自动备份位置已由F-03w补齐；§12应用与当前库设置字段均已实现并有有限实机证据；仍缺当前版本设置联合验收、主密码GUI失败/冲突/锁定代表分支及系统高对比与大文本。自动保存后的焦点修复与有限纯键盘复验见settings-keyboard-focus.md。备份浏览内已有校验/恢复流程；条件性快速解锁差距归 F-04b。上述是 F-03 原有范围的明确拆解，不增加 37 项总数。
+- [ ] **F-03m** 补齐既有§12当前库设置需求：独立于App Settings的数据库菜单入口、名称、主密码重设、原生HistoryMaxItems/HistoryMaxSize与回收站配置；降历史上限明确确认并走Rust实际安全保存/修剪/恢复流程。名称/历史、回收配置及主密码一次保存已由F-03n–v提供限定验证；主密码写命令已在30ea6d9迁至typed Rust候选，595 Flutter/67 Native及独立四旧凭据迁移通过，Release32已由用户亲自提交合成新密码，官方完整Canonical/重存/XC附件、新开旧拒绝、精确高风险备份及冷启动新密码解锁通过；库元数据、历史、回收站和主密码写命令均已typed（见frb-gap.md），不再作为待迁移实现。仍缺当前版本设置联合验收、主密码GUI失败/冲突/锁定代表分支。此为原PRD范围拆解，不增加顶层37项。
 - [x] **F-03n** 当前库设置Core切片：Domain/Application独立元数据投影（epoch/revision绑定）、名称及原始History双上限的确认后私有候选，复用资源预算/加密恢复/旧revision拒绝；7项新增回归及完整Foundation通过，KeePassXC四项候选全语义比对及原密文不变通过。未新增Native/FRB入口或真实写入准入；回收站只投影未改配置，完整F-03m保持未完成。见current-vault-settings-core.md与vault-settings-core-evidence.json。
 - [x] **F-03o** 当前库设置类型化只读桥接：复用同一HostRegistry，显式host/会话/epoch并返回revision；缺省/无限制及64位原始历史上限保真，锁定/关闭撤销在途结果，Dart无旧通道回退且错误脱敏。2项新增Rust生命周期、14项Dart边界、362项Flutter与analyze/严格Clippy通过；未接产品表单或写入口，不关闭F-03m。见vault-settings-frb-contract.md。
 - [x] **F-03p** 当前库设置Native暂存链路：既有合格context接受edit_metadata及revision，确认后历史双上限经原加密恢复链路提交；原生共享风险分类要求历史请求先创建高风险快照。Rust精确i64/非法输入、strict Clippy、Swift6四种凭据恢复→名称/历史修改→安全保存→普通重开检查通过；旧revision/未确认拒绝，产品表单/回收站配置/GUI仍缺。见vault-settings-native-write-contract.md。
 - [x] **F-03q** Flutter当前库设置限定切片：独立File菜单/统一Action入口、类型化真实读取、名称和历史双上限一次安全保存，原值/无限制/精确单位、确认/取消/授权取消/失败仅重试save/锁定撤销；保留现有凭据入口，回收站只展示。374项Flutter、analyze、Release及实际Sandbox合成库保存、高风险快照、KeePassXC全语义/附件比对和标题更新通过；完整设置/凭据一次保存/VoiceOver仍缺。见current-vault-settings-ui.md与vault-settings-ui-evidence.json。
-- [ ] **F-03r** Flutter设置内容迁移与旧SwiftUI内容删除已完成，独立NSWindow与必要系统适配保留；本项保持开放用于当前版本联合验收、真实VoiceOver、系统高对比/大文本和完整键盘焦点链，不再列为迁移实现待办。既有B-04只证明原生窗口/密度切片，不能代替本项当前版本的完整验收；归入F-03原范围，不增加37项总数。实现已迁移并删除SwiftUI内容，387项Flutter/Release与实际保存、冷启动、草稿保留、备份转交通过；提前初始化解决空AX树，最小原生520×440浅/深色、键盘滚入和冷启动尺寸补验通过；完整朗读及实际高对比/系统大文本验收仍缺，故保持未勾选。见architecture-boundaries.md、flutter-settings-window-evidence.json。
+- [ ] **F-03r** Flutter设置内容迁移与旧SwiftUI内容删除已完成，独立NSWindow与必要系统适配保留；本项保持开放用于当前版本联合验收、系统高对比/大文本和完整键盘焦点链，不再列为迁移实现待办。既有B-04只证明原生窗口/密度切片，不能代替本项当前版本的完整验收；归入F-03原范围，不增加37项总数。实现已迁移并删除SwiftUI内容，387项Flutter/Release与实际保存、冷启动、草稿保留、备份转交通过；历史提前初始化曾解决空AX树（该旁白专用启动路径现已删除）；最小原生520×440浅/深色、键盘滚入和冷启动尺寸补验通过；实际高对比/系统大文本验收仍缺，故保持未勾选。见architecture-boundaries.md、flutter-settings-window-evidence.json。
 - [x] **F-03s** 原生回收站策略Core：可选启用标记只改元数据/时间戳、不删除或新建内容；disabled拒绝trash且不静默启用，既有回收内容可恢复。99项local-write测试、KeePassXC开关与名称/历史共6项全语义/附件比对通过，完整Foundation按用户清理要求中断，未完成，后续另验收。尚未暴露产品开关/新写入口，禁用后的明确永久删除流程及GUI/Sandbox仍归F-03m，不改变37项总数。见recycle-policy-core-evidence.json。
 - [x] **F-03t** 回收站配置与删除/恢复一次安全保存；禁用时明确永久删除确认、失败重试不重复修改，深层容器保护。12场景/24快照独立客户端通过；Release20合成Sandbox验证开关、取消删除、高风险备份在每日备份关闭时仍创建及失败阻断。GUI未提交永久删除，完整F-03m保持开放。见recycle-policy-interop.md及recycle-product-gui-evidence.json。
 - [x] **F-03u** 修改凭据表单接受候选后一次安全保存，立即清空密码输入，失败仅重试保存，锁定撤销迟到结果；28项凭据测试及合并430项Flutter通过。Native AES-AES四模式16转换48快照独立验证通过。真实GUI仅打开/取消空表单，未提交新凭据，完整F-03m及FRB写迁移仍开放。见credentials-aes-transition-acceptance.md。
@@ -365,7 +367,7 @@
 - [x] **G-02i** 修复vendor补丁重建断链：补入已提交的历史删除/图标fallback/结构逆事务，58上游文件hash精确匹配后重建patch；3显式新增源文件逐项逆向删除与重放集合/字节校验，不放行未知文件。当前vendor源码与UPSTREAM指纹未改；正向及未知/缺失/篡改三个隔离负例通过。见evidence/vendor-patch-2026-10-31/，完整G-02仍开放。
 - [x] **G-02j** 旧编辑页TOTP回归固定时钟：组合清理回归触发真实周期边界失败，SyntheticCore与单项test使用同一clock，原UI校验/原生期限不变。定向1项通过，不以重跑掩盖首轮274/1失败；见evidence/v1-password-only-2026-10-31/totp-clock-green.log。完整G-02仍开放。
 - [x] **G-02l** Rust三锁在线审计与安全补丁：ctutils0.4.3→0.4.7（实际产品加密链），vendor独立测试Tokio1.54.0→1.54.1；三个范围无忽略/过滤、同一公告库零漏洞/警告。审计入口七项负向/正向回归、Foundation67/392.787s和KeePass/KeePassXC24组合成保真矩阵通过。见dependency-audit.md。正式65未更新，不代表全依赖或完整安全审计通过。
-- [ ] **G-02** 真实 macOS 原生窗口全流程截图/操作记录、KeePassXC 双向 fixture 回归、性能与安全审计、Release Notes 风险披露；构建成功或 Widget 测试不能替代。Rust在线扫描已补做，证据索引/安全性能/发布说明草案/归档清单已建立；完整人工走查、Sandbox/ENOSPC、VoiceOver、Instruments、Dart/系统依赖与完整安全审计、签名公证仍缺。需要人工/系统授权的步骤见 [blocked-acceptance.md](blocked-acceptance.md)。
+- [ ] **G-02** 真实 macOS 原生窗口全流程截图/操作记录、KeePassXC 双向 fixture 回归、性能与安全审计、Release Notes 风险披露；构建成功或 Widget 测试不能替代。Rust在线扫描已补做，证据索引/安全性能/发布说明草案/归档清单已建立；完整人工走查、Sandbox/ENOSPC、Instruments、Dart/系统依赖与完整安全审计、签名公证仍缺。需要人工/系统授权的步骤见 [blocked-acceptance.md](blocked-acceptance.md)。
 - [ ] **G-03** 完成 Release 应用验收后，确认正式应用无未保存用户内容，再交付唯一的 `~/Applications/Keeplune.app`；清理隔离 `.app`，不删除密码库、密钥或应用数据。
 - [x] **G-03a** 按用户明确请求更新当前可查看的正式应用：2026-10-30已安装稳定窗口策略B-06as的Release 0.1.0(16)，来源9804bc9。确认正式进程已停止，核对身份/严格签名并以同父暂存替换~/Applications/Keeplune.app；旧包/隔离包/build包均注销移入废纸篓。库、密钥和容器未动，未用真实库验收；仍为当前预览，不关闭G-03，见current-application-installation.json。
 
@@ -379,7 +381,7 @@
 
 每完成并提交一个小任务，向用户报告固定总验收项的剩余数量，以及尚未通过的关键 V1 发布关卡；子项只说明推进了哪个总项，不换算成产品完成百分比。
 
-1. **B-06 / F-03 联合验收**：按当前源码复核，§12设置入口已实现，旧“这些设置尚未实现/写命令未迁”只作历史，不再重复开发。用同一正式候选完成逐屏入口/按钮/品牌与中性色、三种布局及关键对话框截图；真实系统高对比/大文本、主窗口与两类设置的实际Tab/Shift-Tab/VoiceOver朗读及错误/锁定清除。AX节点存在或进程启动不能替代实际朗读。
+1. **B-06 / F-03 联合验收**：按当前源码复核，§12设置入口已实现，旧“这些设置尚未实现/写命令未迁”只作历史，不再重复开发。用同一正式候选完成逐屏入口/按钮/品牌与中性色、三种布局及关键对话框截图；真实系统高对比/大文本、主窗口与两类设置的实际Tab/Shift-Tab导航及错误/锁定清除。旁白专用支持与朗读验收已按2026-11-02用户决定移出V1。
 2. **F-03 有限故障验收**：当前库设置上述四类有限故障及接受前冲突三选已由F-03x/y通过，不再重复；主密码补保护点失败/已接受后保存失败/锁定撤销（复用Release32成功及独立新开旧拒）；设置冷重开与跨窗口持久化联合复核。已有独立保真与备份目录离线证据可复用，不扩成所有设置同时提交的新需求。
 3. **A-05 / F-04b**：旧业务路由及活跃writer/保存证明边界已由A-05bi/bk/bl/bm/bn迁移，创建、恢复副本、显式放弃不要重复开发或重建已取消四选一流程。剩余3组9入口的完整产品故障验收以frb-gap/swift-boundary-audit及最新简化合同为准。快速解锁材料、Core登记、窄系统provider和六组新路径互操作已有限验证，继续持久配置owner/改密撤销、Native/typed与正确profile实机接入；不能因系统选址或钥匙串适配本身仍用Swift就认定业务未迁。
 4. **G-01 / G-02 / G-03**：补全部P0产品验收、安全/性能与签名公证；A-04有限关已通过，避免重复其32阶段矩阵，边界见A04-write-recovery-acceptance.md。B/F不额外承担完整F2/公证父项的关闭条件。
