@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
 class RecentVaultChoice {
-  const RecentVaultChoice.open(this.id) : retry = false;
-  const RecentVaultChoice.retry() : id = null, retry = true;
+  const RecentVaultChoice.open(this.id) : retry = false, chooseFile = false;
+  const RecentVaultChoice.retry() : id = null, retry = true, chooseFile = false;
+  const RecentVaultChoice.chooseFile() : id = null, retry = false, chooseFile = true;
   final String? id;
   final bool retry;
+  final bool chooseFile;
 }
 
 class RecentVaultPicker extends StatelessWidget {
@@ -12,9 +14,13 @@ class RecentVaultPicker extends StatelessWidget {
     super.key,
     required this.vaults,
     this.failed = false,
+    this.loading = false,
+    this.onRetry,
   });
   final List<({String id, String name})> vaults;
   final bool failed;
+  final bool loading;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) => AlertDialog(
@@ -23,7 +29,9 @@ class RecentVaultPicker extends StatelessWidget {
       width: 400,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxHeight: 280),
-        child: failed
+        child: loading
+            ? const Center(child: CircularProgressIndicator())
+            : failed
             ? const Text('无法读取最近记录。请重试，或使用“打开密码库”重新选择文件。')
             : vaults.isEmpty
             ? const Text('尚无最近打开的密码库。')
@@ -51,13 +59,20 @@ class RecentVaultPicker extends StatelessWidget {
       ),
     ),
     actions: [
+      if (failed)
+        TextButton(
+          onPressed: loading ? null : () => Navigator.pop(
+            context, const RecentVaultChoice.chooseFile(),
+          ),
+          child: const Text('打开密码库…'),
+        ),
       TextButton(
         onPressed: () => Navigator.pop(context),
         child: const Text('取消'),
       ),
       if (failed)
         FilledButton(
-          onPressed: () =>
+          onPressed: loading ? null : onRetry ?? () =>
               Navigator.pop(context, const RecentVaultChoice.retry()),
           child: const Text('重试'),
         ),

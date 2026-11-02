@@ -2534,7 +2534,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       if (mounted && request == recentRequest)
         setState(() {
           recentVaults = [];
-          recentError = '无法读取最近记录，请重新打开密码库或清除记录。';
+          recentError = '暂时无法读取最近记录。';
         });
     }
   }
@@ -2556,7 +2556,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     try {
       await loadRecentVaults();
       if (!mounted || started != operation) return;
-      final vaults = [
+      var vaults = [
         for (final item in recentVaults)
           (id: item['id'] as String, name: item['name'] as String),
       ];
@@ -2564,7 +2564,29 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         context: context,
         builder: (context) {
           editorContext = context;
-          return RecentVaultPicker(vaults: vaults, failed: recentError != null);
+          var failed = recentError != null;
+          var reloading = false;
+          return StatefulBuilder(
+            builder: (dialogContext, updateDialog) => RecentVaultPicker(
+              vaults: vaults,
+              failed: failed,
+              loading: reloading,
+              onRetry: () async {
+                if (reloading) return;
+                updateDialog(() => reloading = true);
+                await loadRecentVaults();
+                if (!mounted || started != operation || !dialogContext.mounted) return;
+                updateDialog(() {
+                  reloading = false;
+                  failed = recentError != null;
+                  vaults = [
+                    for (final item in recentVaults)
+                      (id: item['id'] as String, name: item['name'] as String),
+                  ];
+                });
+              },
+            ),
+          );
         },
       );
     } finally {
@@ -2572,7 +2594,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       if (mounted && started == operation) setState(() => busy = false);
     }
     if (!mounted || started != operation || choice == null) return;
-    if (choice.retry) {
+    if (choice.chooseFile) {
+      await open();
+    } else if (choice.retry) {
       await chooseRecentVault();
     } else if (choice.id case final id?) {
       await open(recentID: id);
@@ -2587,13 +2611,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     onSelected: (id) {
       if (id == 'clear') {
         unawaited(clearRecentVaults());
+      } else if (id == 'retry-recent') {
+        unawaited(chooseRecentVault());
       } else {
         unawaited(open(recentID: id));
       }
     },
     itemBuilder: (_) => [
-      if (recentError != null)
+      if (recentError != null) ...[
         PopupMenuItem(enabled: false, child: Text(recentError!)),
+        const PopupMenuItem(value: 'retry-recent', child: Text('重试…')),
+      ],
       if (recentVaults.isEmpty && recentError == null)
         const PopupMenuItem(enabled: false, child: Text('尚无最近打开的密码库')),
       for (final vault in recentVaults)
@@ -2605,7 +2633,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             overflow: TextOverflow.ellipsis,
           ),
         ),
-      if (recentVaults.isNotEmpty || recentError != null) ...[
+      if (recentVaults.isNotEmpty && recentError == null) ...[
         const PopupMenuDivider(),
         const PopupMenuItem(value: 'clear', child: Text('清除最近记录')),
       ],
