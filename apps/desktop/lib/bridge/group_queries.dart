@@ -20,9 +20,14 @@ Future<frb.BridgeGroupPage> readGroupPage(
         page.offset != BigInt.from(offset) ||
         page.total < BigInt.zero ||
         page.total > maxInt ||
+        page.revision < BigInt.zero || page.revision > maxInt ||
         page.groups.length > 100 ||
+        offset < 0 || BigInt.from(offset) > page.total ||
+        page.groups.length != (page.total.toInt() - offset).clamp(0, 100) ||
+        page.groups.map((item) => item.id).toSet().length != page.groups.length ||
         page.groups.any(
-          (group) => group.id.isEmpty || group.entries > maxInt,
+          (group) => group.id.isEmpty || group.parent == group.id ||
+              group.depth < 0 || group.entries < BigInt.zero || group.entries > maxInt,
         )) {
       throw StateError('Invalid typed group projection');
     }

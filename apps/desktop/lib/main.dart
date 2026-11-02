@@ -335,6 +335,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   List<Map<String, dynamic>> groups = [];
+  BigInt? groupRevision;
   final Set<String> collapsedGroups = {};
   List<Map<String, dynamic>> recentVaults = [];
   String? recentError;
@@ -1739,6 +1740,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     vaultName = null;
     lockedVaultName = null;
     groups = [];
+    groupRevision = null;
     collapsedGroups.clear();
     selectedGroup = null;
     favoriteIDs.clear();
@@ -6520,7 +6522,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     await unlockWithRecovery(suppliedSecret: created['entered'] as String);
   }
 
-  Future<void> loadGroups({bool more = false}) async {
+  Future<void> loadGroups({bool more = false, bool retryChanged = true, int? keepCount}) async {
     if (!mounted) return;
     final session = ref.read(windowSessionProvider).session;
     final started = operation, request = ++groupRequest;
@@ -6529,10 +6531,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       final previousCount = groups.length;
       final data = await readGroupPage(session, more ? previousCount : 0);
       if (!mounted || started != operation || request != groupRequest) return;
+      if (more && (groupRevision != data.revision || data.total.toInt() != groupTotal ||
+          data.groups.any((item) => groups.any((old) => old['id'] == item.id)))) {
+        if (retryChanged) {
+          await loadGroups(retryChanged: false, keepCount: previousCount + 100);
+          return;
+        }
+        throw PlatformException(code: 'core_10', message: '分组已改变，请重试加载');
+      }
       final loaded = [...data.groups];
       if (!more) {
-        final wanted = (previousCount < 100 ? 100 : previousCount) < data.total.toInt()
-            ? (previousCount < 100 ? 100 : previousCount) : data.total.toInt();
+        final desired = keepCount ?? (previousCount < 100 ? 100 : previousCount);
+        final wanted = desired < data.total.toInt() ? desired : data.total.toInt();
         while (loaded.length < wanted) {
           final next = await readGroupPage(session, loaded.length);
           if (!mounted || started != operation || request != groupRequest) return;
@@ -6561,10 +6571,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       setState(() {
         groups = more ? [...groups, ...items] : items;
         groupTotal = data.total.toInt();
+        groupRevision = data.revision;
       });
     } on PlatformException catch (e) {
       if (mounted && started == operation && request == groupRequest) {
-        setState(() => failure(e));
+        if (retryChanged && (e.code == 'core_10' || e.code == 'conflict')) {
+          await loadGroups(retryChanged: false, keepCount: keepCount);
+        } else {
+          setState(() => failure(e));
+        }
       }
     }
   }
