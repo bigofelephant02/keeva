@@ -13,9 +13,9 @@ class KButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = KDesign.of(context);
-    final filled = kind == KButtonKind.primary || kind == KButtonKind.danger;
-    final color = kind == KButtonKind.danger ? d.danger : d.accent;
-    final foreground = filled ? (kind == KButtonKind.primary ? d.onAccent : d.surface) : kind == KButtonKind.quiet ? d.accent : d.text;
+    final filled = kind == KButtonKind.primary;
+    final color = d.actionFill;
+    final foreground = filled ? d.onAccent : kind == KButtonKind.danger ? d.danger : d.text;
     return TextButton(
       onPressed: busy ? null : onPressed, autofocus: autofocus,
       style: ButtonStyle(
@@ -27,7 +27,7 @@ class KButton extends StatelessWidget {
         overlayColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.pressed) ? d.text.withValues(alpha: .10) : s.contains(WidgetState.hovered) ? d.text.withValues(alpha: .05) : Colors.transparent),
         side: WidgetStateProperty.resolveWith((s) => BorderSide(color: s.contains(WidgetState.focused) ? d.accent : kind == KButtonKind.secondary ? d.separator : Colors.transparent, width: s.contains(WidgetState.focused) ? 2 : 1)),
         shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(KRadius.control))),
-        textStyle: WidgetStatePropertyAll(TextStyle(fontSize: d.profile.bodySize, fontWeight: FontWeight.w500)),
+        textStyle: WidgetStatePropertyAll(Theme.of(context).textTheme.bodyMedium!),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         if (busy) ...[SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: foreground)), const SizedBox(width: 8)]
@@ -71,7 +71,7 @@ class KField extends StatelessWidget {
     final d = KDesign.of(context);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (label.isNotEmpty) ...[
-        Text(label, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500)),
+        Text(label, style: Theme.of(context).textTheme.bodyMedium),
         const SizedBox(height: 6),
       ],
       ConstrainedBox(constraints: BoxConstraints(minHeight: d.profile.fieldHeight), child: TextField(
@@ -131,7 +131,7 @@ class KListRow extends StatelessWidget {
         child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10), child: Row(children: [
           Icon(icon, size: d.profile.iconSize, color: selected ? d.accent : d.secondary), const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500)),
+            Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodyMedium),
             if (subtitle != null) Text(subtitle!, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
           ])),
           if (trailing != null) ...[const SizedBox(width: 8), trailing!],

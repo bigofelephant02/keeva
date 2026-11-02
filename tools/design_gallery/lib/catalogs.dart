@@ -17,14 +17,14 @@ class TokenCatalog extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = KDesign.of(context);
     final colors = {'background': d.background, 'surface': d.surface, 'navigation': d.navigation, 'text': d.text, 'secondary': d.secondary,
-      'border': d.border, 'separator': d.separator, 'accent': d.accent, 'onAccent': d.onAccent, 'danger': d.danger, 'warning': d.warning, 'success': d.success};
+      'border': d.border, 'separator': d.separator, 'accent': d.accent, 'actionFill': d.actionFill, 'onAccent': d.onAccent, 'danger': d.danger, 'warning': d.warning, 'success': d.success};
     return Material(color: d.background, child: ListView(padding: const EdgeInsets.all(24), children: [
       block(context, '颜色角色', Wrap(spacing: 12, runSpacing: 12, children: [
         for (final entry in colors.entries) SizedBox(width: 140, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Container(height: 48, decoration: BoxDecoration(color: entry.value, border: Border.all(color: d.separator), borderRadius: BorderRadius.circular(8))),
           const SizedBox(height: 6), Text(entry.key), Text('#${entry.value.toARGB32().toRadixString(16).substring(2).toUpperCase()}', style: Theme.of(context).textTheme.bodySmall),
         ])),
-      ]), description: '颜色来自共享 Token，不由页面逐个选色。当前演示使用明确蓝色回退，未模拟系统强调色读取。'),
+      ]), description: '颜色来自共享 Token，不由页面逐个选色。当前演示使用低饱和蓝灰回退，未模拟系统强调色读取。'),
       block(context, '文字层级', Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('解锁密码库', style: Theme.of(context).textTheme.headlineSmall), const SizedBox(height: 12),
         Text('Northwind 账户', style: Theme.of(context).textTheme.titleLarge), const SizedBox(height: 12),
