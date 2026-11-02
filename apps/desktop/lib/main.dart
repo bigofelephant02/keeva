@@ -1743,6 +1743,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   void clearView() {
+    vaultReselectionAvailable = false;
     savedContentReloadAvailable = false;
     quickIntent++;
     quickQuery++;
@@ -1849,7 +1850,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
 
   int presentationFailureGeneration = 0;
   bool savedContentReloadAvailable = false;
+  bool vaultReselectionAvailable = false;
   void failure(PlatformException e) {
+    vaultReselectionAvailable = false;
     presentationFailureGeneration++;
     savedContentReloadAvailable = false;
     error = e.message ?? '无法完成操作，请重试';
@@ -2694,6 +2697,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     setState(() {
       busy = true;
       error = null;
+      vaultReselectionAvailable = false;
     });
     try {
       final result = await coreChannel.invokeMapMethod<String, dynamic>(
@@ -2714,7 +2718,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           }
         });
     } on PlatformException catch (e) {
-      if (mounted && started == operation) setState(() => failure(e));
+      if (mounted && started == operation) setState(() {
+        failure(e);
+        if (e.code == 'file_access' && e.details is Map && e.details['canReselect'] == true) {
+          vaultReselectionAvailable = true;
+          error = '文件访问已失效，请重新选择密码库。';
+        }
+      });
     } finally {
       if (mounted && started == operation)
         setState(() {
@@ -9321,6 +9331,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                   key: const Key('error'),
                   content: Semantics(liveRegion: true, child: Text(error!)),
                   actions: [
+                    if (vaultReselectionAvailable)
+                      TextButton(
+                        onPressed: commands.isEnabled(AppCommand.open)
+                            ? () => unawaited(commands.invoke(AppCommand.open))
+                            : null,
+                        child: const Text('重新选择密码库'),
+                      ),
                     if (savedContentReloadAvailable)
                       TextButton(
                         onPressed: busy || editing || token == null
@@ -9331,6 +9348,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                     TextButton(
                       onPressed: () => setState(() {
                         error = null;
+                        vaultReselectionAvailable = false;
                         savedContentReloadAvailable = false;
                       }),
                       child: const Text('关闭'),

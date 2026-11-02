@@ -1,3 +1,7 @@
+## 2026-11-02：按用户决定收敛文件访问失效交互，已实现待用户验证
+
+打开/自动恢复最近库遇到可重新选择的文件访问错误，统一提示文件访问失效并在原错误横幅提供“重新选择密码库”，经ActionRegistry普通打开流程处理；不让用户管理授权/书签细节，不增加自动刷新/复杂恢复分支。平台只给canReselect固定分类，资源限制/冲突不归入访问失效。错误关闭/开始新打开/清除视图移除动作，保存/草稿离开保护保留。规格已记录本次产品决定。未运行测试/构建或更新应用，当前安装仍Release94；固定30/37、7未验收不变。
+
 ## 2026-11-02：用户请求交付Release94并自行验收
 
 Rust local-product Release与Flutter macOS Release构建成功，无需编译修复；内层与应用ad-hoc签名、部署目标及源码冻结检查完成。正式~/Applications/Keeplune.app未运行，已替换为0.1.0(94)，旧包及本次build包注销移Trash，库/密钥/容器未动；未启动应用或运行功能测试。zip见target/release-artifacts/Keeplune-0.1.0-94.zip，构建日志见evidence/release94-delivery-2026-11-02/build.log，安装事实见current-application-installation.json。

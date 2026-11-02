@@ -348,15 +348,16 @@ class CoreBridge {
         if let e = error as? FileAccessFailure {
             let message: String
             switch e {
-            case .permissionDenied: message = "文件权限不足，请重新选择文件或重新授权目录"
-            case .staleBookmark: message = "文件授权已过期，请重新选择"
+            case .permissionDenied: message = "无法访问文件，请重新选择"
+            case .staleBookmark: message = "文件访问已失效，请重新选择密码库"
             case .resourceLimit: message = "文件超过当前资源限制"
             case .conflict: message = "文件读取期间发生变化，请重新打开"
-            case .revoked: message = "文件授权已撤销，请重新授权"
-            case .invalidGrant: message = "请重新选择密码库文件或其所在文件夹"
+            case .revoked: message = "文件访问已失效，请重新选择密码库"
+            case .invalidGrant: message = "文件访问已失效，请重新选择密码库"
             default: message = "无法访问所选文件，请重新选择"
             }
-            return FlutterError(code: "file_access", message: message, details: nil)
+            return FlutterError(code: "file_access", message: message,
+                details: ["canReselect": e != .resourceLimit && e != .conflict])
         }
         return FlutterError(code: "unavailable", message: "无法完成操作", details: nil)
     }
