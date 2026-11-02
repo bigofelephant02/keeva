@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -40,6 +42,7 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
   bool excludeSimilar = true, busy = false, phraseMode = false;
   GeneratedPassword? preview;
   String? error;
+  Timer? regeneration;
   bool get validExclusion => excludedController.text.runes.every(
     (rune) => rune >= 0x20 && rune <= 0x7e,
   );
@@ -53,6 +56,7 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
 
   @override
   void dispose() {
+    regeneration?.cancel();
     request++;
     preview = null;
     popoverFocus.dispose();
@@ -68,11 +72,15 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
     }
     portal.show();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && portal.isShowing) popoverFocus.requestFocus();
+      if (mounted && portal.isShowing) {
+        popoverFocus.requestFocus();
+        unawaited(generatePreview());
+      }
     });
   }
 
   void closePreview() {
+    regeneration?.cancel();
     request++;
     preview = null;
     error = null;
@@ -84,7 +92,22 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
     if (mounted) setState(() {});
   }
 
+  void updateOptions(VoidCallback update) {
+    regeneration?.cancel();
+    setState(() {
+      update();
+      preview = null;
+      error = null;
+    });
+    regeneration = Timer(const Duration(milliseconds: 250), () {
+      if (mounted && portal.isShowing && widget.enabled) {
+        unawaited(generatePreview());
+      }
+    });
+  }
+
   Future<void> generatePreview() async {
+    regeneration?.cancel();
     if (busy ||
         (!phraseMode && (classes == 0 || !validExclusion)) ||
         !widget.enabled)
@@ -114,7 +137,10 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
           !widget.enabled) {
         return;
       }
-      if (value != null) setState(() => preview = value);
+      setState(() {
+        preview = value;
+        if (value == null) error = '暂时无法生成密码，请重试';
+      });
     } on PlatformException catch (failure) {
       if (mounted && current == request && portal.isShowing) {
         setState(
@@ -232,7 +258,7 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
             selected: {phraseMode},
             onSelectionChanged: busy || !widget.enabled
                 ? null
-                : (selection) => setState(() {
+                : (selection) => updateOptions(() {
                     phraseMode = selection.single;
                     preview = null;
                     error = null;
@@ -254,7 +280,7 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
                   ],
                   onChanged: busy || !widget.enabled
                       ? null
-                      : (value) => setState(() {
+                      : (value) => updateOptions(() {
                           words = value!;
                           preview = null;
                         }),
@@ -276,7 +302,7 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
                   ],
                   onChanged: busy || !widget.enabled
                       ? null
-                      : (value) => setState(() {
+                      : (value) => updateOptions(() {
                           length = value!;
                           preview = null;
                         }),
@@ -298,7 +324,7 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
                     selected: classes & option.key != 0,
                     onSelected: busy || !widget.enabled
                         ? null
-                        : (selected) => setState(() {
+                        : (selected) => updateOptions(() {
                             classes = selected
                                 ? classes | option.key
                                 : classes & ~option.key;
@@ -315,7 +341,7 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
               value: excludeSimilar,
               onChanged: busy || !widget.enabled
                   ? null
-                  : (value) => setState(() {
+                  : (value) => updateOptions(() {
                       excludeSimilar = value!;
                       preview = null;
                     }),
@@ -330,7 +356,7 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
                 hintText: '例如 @#%',
                 counterText: '',
               ),
-              onChanged: (_) => setState(() {
+              onChanged: (_) => updateOptions(() {
                 preview = null;
                 error = null;
               }),
@@ -343,6 +369,10 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
               error!,
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
+          if (busy) ...[
+            const SizedBox(height: 8),
+            const LinearProgressIndicator(),
+          ],
           if (preview case final value?) ...[
             const SizedBox(height: 8),
             const Text('候选密码'),
