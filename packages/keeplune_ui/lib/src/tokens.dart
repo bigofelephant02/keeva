@@ -14,18 +14,24 @@ class KDesign extends ThemeExtension<KDesign> {
     required this.profile,
     required this.brightness,
     this.highContrast = false,
+    this.typographyPlatform,
   }) : _palette = null;
   const KDesign._({
     required this.profile,
     required this.brightness,
     required this.highContrast,
+    this.typographyPlatform,
     required KPalette palette,
   }) : _palette = palette;
   final KPalette? _palette;
   KPalette get palette =>
       _palette ?? KPalette.resolve(brightness, highContrast);
   KMetrics get metrics => KMetrics(profile);
-  KTypography get typography => KTypography(profile);
+  KTypography get typography =>
+      KTypography(profile, platform: typographyPlatform);
+
+  /// Optional host override for design previews; omitted by product themes.
+  final TargetPlatform? typographyPlatform;
   final KProfile profile;
   final Brightness brightness;
   final bool highContrast;
@@ -77,10 +83,12 @@ class KDesign extends ThemeExtension<KDesign> {
     KProfile? profile,
     Brightness? brightness,
     bool? highContrast,
+    TargetPlatform? typographyPlatform,
   }) => KDesign(
     profile: profile ?? this.profile,
     brightness: brightness ?? this.brightness,
     highContrast: highContrast ?? this.highContrast,
+    typographyPlatform: typographyPlatform ?? this.typographyPlatform,
   );
   @override
   KDesign lerp(covariant KDesign? other, double t) {
@@ -90,6 +98,7 @@ class KDesign extends ThemeExtension<KDesign> {
       profile: target.profile,
       brightness: target.brightness,
       highContrast: target.highContrast,
+      typographyPlatform: target.typographyPlatform,
       palette: KPalette.lerp(palette, other.palette, t),
     );
   }
@@ -110,7 +119,7 @@ class KDesign extends ThemeExtension<KDesign> {
       onError: surface,
       surfaceTint: Colors.transparent,
     );
-    final typography = KTypography(profile);
+    final typography = this.typography;
     final family = typography.family;
     final type =
         TextTheme(

@@ -148,8 +148,8 @@ class TokenCatalog extends StatelessWidget {
               children: [
                 Text(
                   d.typography.apple
-                      ? '当前宿主：Apple系统字体'
-                      : '当前宿主：HarmonyOS Sans SC · 3500字版',
+                      ? '当前预览：Apple系统字体'
+                      : '当前预览：HarmonyOS Sans SC · 3500字版',
                 ),
                 const SizedBox(height: 8),
                 const Text(
@@ -174,12 +174,12 @@ class TokenCatalog extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 for (final entry in <String, TextStyle>{
-                  '页面标题': KTypography(d.profile).pageTitle,
-                  '详情标题': KTypography(d.profile).title,
-                  '区块标题': KTypography(d.profile).section,
-                  '正文与输入': KTypography(d.profile).body,
-                  '按钮与标签': KTypography(d.profile).control,
-                  '辅助说明': KTypography(d.profile).caption,
+                  '页面标题': d.typography.pageTitle,
+                  '详情标题': d.typography.title,
+                  '区块标题': d.typography.section,
+                  '正文与输入': d.typography.body,
+                  '按钮与标签': d.typography.control,
+                  '辅助说明': d.typography.caption,
                 }.entries)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),

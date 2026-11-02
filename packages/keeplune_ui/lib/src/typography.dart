@@ -5,11 +5,12 @@ import 'metrics.dart';
 
 /// Semantic type roles; sizes and line boxes are deliberately independent.
 class KTypography {
-  KTypography(this.profile);
+  KTypography(this.profile, {TargetPlatform? platform})
+    : platform = platform ?? defaultTargetPlatform;
   final KProfile profile;
+  final TargetPlatform platform;
   bool get apple =>
-      defaultTargetPlatform == TargetPlatform.macOS ||
-      defaultTargetPlatform == TargetPlatform.iOS;
+      platform == TargetPlatform.macOS || platform == TargetPlatform.iOS;
   String get family =>
       apple ? '.AppleSystemUIFont' : 'packages/keeplune_ui/HarmonyOSSansSC3500';
   FontWeight get headingWeight => apple ? FontWeight.w600 : FontWeight.w500;

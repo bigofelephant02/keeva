@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
@@ -28,7 +29,7 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
   Widget controls(void Function(VoidCallback) update) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      choice('输入尺寸', profile, {
+      choice('预览平台', profile, {
         for (final p in KProfile.values) p: p.label,
       }, (p) => update(() => profile = p)),
       const SizedBox(height: 16),
@@ -135,6 +136,11 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
       profile: profile,
       brightness: brightness,
       highContrast: highContrast,
+      typographyPlatform: switch (profile) {
+        KProfile.desktop => defaultTargetPlatform,
+        KProfile.ios => TargetPlatform.iOS,
+        KProfile.android => TargetPlatform.android,
+      },
     );
     return MaterialApp(
       debugShowCheckedModeBanner: false,
@@ -247,7 +253,7 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
                                             .titleMedium,
                                       ),
                                       Text(
-                                        '拖动窗口查看响应式布局 · ${profile.label}尺寸预设',
+                                        '拖动窗口查看响应式布局 · ${profile.label}字体与尺寸预设',
                                         style: Theme.of(context)
                                             .textTheme
                                             .bodySmall,
