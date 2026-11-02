@@ -1,0 +1,97 @@
+import 'package:flutter/material.dart';
+
+enum KProfile { desktop, ios, android }
+
+extension KProfileMetrics on KProfile {
+  bool get touch => this != KProfile.desktop;
+  double get target => switch (this) {
+    KProfile.desktop => 34,
+    KProfile.ios => 44,
+    KProfile.android => 48,
+  };
+  double get fieldHeight => touch ? 48 : 38;
+  double get bodySize => this == KProfile.ios
+      ? 17
+      : touch
+      ? 16
+      : 14;
+  double get captionSize => touch ? 14 : 12;
+  double get rowHeight => touch ? 64 : 52;
+  double get iconSize => touch ? 22 : 18;
+  String get label => switch (this) {
+    KProfile.desktop => '桌面',
+    KProfile.ios => 'iOS',
+    KProfile.android => 'Android',
+  };
+}
+
+abstract final class KSpace {
+  static const xs = 4.0, sm = 8.0, md = 12.0, lg = 16.0, xl = 24.0, xxl = 32.0;
+  static const scale = [xs, sm, md, lg, xl, xxl];
+  static const iconLabel = 6.0, labelField = 6.0, related = 8.0;
+  static const fieldGap = 16.0, sectionGap = 32.0;
+}
+
+abstract final class KRadius {
+  static const control = 6.0,
+      row = 6.0,
+      notice = 8.0,
+      popover = 12.0,
+      dialog = 14.0;
+}
+
+abstract final class KLayout {
+  static const medium = 820.0, expanded = 1120.0;
+  static const sidebar = 236.0,
+      entryList = 312.0,
+      editorMax = 720.0,
+      authMax = 360.0;
+  static const dialogMax = 420.0, inlineLabels = 560.0, labelWidth = 112.0;
+}
+
+abstract final class KMotion {
+  static const feedback = Duration(milliseconds: 120);
+  static const content = Duration(milliseconds: 180);
+  static const copied = Duration(seconds: 2);
+  static const tooltip = Duration(milliseconds: 500);
+  static const curve = Curves.easeOutCubic;
+  static Duration resolve(BuildContext context, Duration duration) =>
+      MediaQuery.disableAnimationsOf(context) ? Duration.zero : duration;
+}
+
+/// Component geometry, separate from type and layout breakpoints.
+class KMetrics {
+  const KMetrics(this.profile);
+  final KProfile profile;
+  double get target => profile.target;
+  double get buttonMinWidth => 64;
+  double get buttonIcon => profile.touch ? 20 : 16;
+  double get icon => profile.iconSize;
+  double get fieldHeight => profile.fieldHeight;
+  double get rowHeight => profile.rowHeight;
+  double get pageInset => profile.touch ? 20 : 24;
+  EdgeInsets get buttonPadding => EdgeInsets.symmetric(
+    horizontal: profile.touch ? KSpace.lg : KSpace.md,
+    vertical: profile.touch ? 11 : KSpace.sm,
+  );
+  EdgeInsets get fieldPadding => EdgeInsets.symmetric(
+    horizontal: KSpace.md,
+    vertical: profile.touch ? 11 : 8,
+  );
+  EdgeInsets get rowPadding =>
+      const EdgeInsets.symmetric(horizontal: KSpace.md, vertical: KSpace.sm);
+}
+
+abstract final class KStroke {
+  static const border = 1.0, focus = 2.0, progress = 1.5;
+}
+
+abstract final class KStateOpacity {
+  static const hover = .06, pressed = .12;
+  static const selectionLight = .10, selectionDark = .19;
+  static const noticeLight = .06, noticeDark = .10;
+}
+
+abstract final class KDepth {
+  static const content = 0.0, popover = 8.0, dialog = 16.0;
+}

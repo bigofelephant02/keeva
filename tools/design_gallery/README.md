@@ -33,3 +33,5 @@ open "tools/design_gallery/build/macos/Build/Products/Release/Keeplune Design.ap
 当前实际运行的是macOS宿主，iOS/Android为共享组件的尺寸/交互预设。真实安全区、系统返回/手势、输入法、敏感输入和系统能力仍需后续原生平台实现，不能据此宣称真机支持。
 
 设计规范见`docs/design/KEEPLUNE_DESIGN_LANGUAGE.md`。本轮不迁移正式产品，不运行Foundation/Rust或完整自动测试；由用户查看并反馈设计。
+
+Token合同：`docs/design/KEEPLUNE_TOKENS.md`（0.4）。Token页按语义分组展示实际浅深/增强对比色板、文字、状态与几何。显示预设支持减少动效；独立开发工作台不代表正式产品或移动端已经验收。
