@@ -51,3 +51,17 @@ Flutter应用用例不按操作系统分叉。平台选择只在composition启�
 ## Android版本基线
 
 用户要求最低API26（Android8.0）；截至2026年10月采用Android17正式API37，compileSdk=37、targetSdk=37。依据[Android17正式发布](https://android-developers.googleblog.com/2026/06/Android-17.html)与[SDK配置](https://developer.android.google.cn/about/versions/17/setup-sdk)。本机37.0元数据为正式17、PreviewSdkInt=0，不以37.2目录名推断正式版本。当前v23模拟器不满足最低要求；Android能力与运行验收仍为TODO。
+
+## 第一批：进入欢迎页
+
+| 接口 | 用途 | 当前状态 |
+| --- | --- | --- |
+| PlatformServices.capabilities | 声明可用能力，统一入口选择是否能进入完整业务 | 已接入 |
+| AppEntry | 共享启动路由；无Core时仍渲染同一个WelcomePage | 已接入，禁止按OS分叉业务 |
+| VaultLocations.choose | 系统选择KDBX，返回不透明选择标识，取消不变更当前库 | macOS已有；Android TODO |
+| VaultLocations.recent | 读取已添加库的名称/标识 | macOS已有；欢迎页列表接线及Android TODO |
+| forgetRecent(id) | 仅移除单条记录，保留文件与恢复资料 | TODO：接口及两端实现 |
+| Creation用例/输出位置能力 | 名称/凭据确认后选择位置，Rust创建 | 既有macOS流程待封装；Android TODO |
+| CoreRuntime.initialize | 进入解锁/创建前加载共享Rust | macOS已有；Android TODO，不阻断欢迎页显示 |
+
+首轮仅保证真实Android宿主能显示共享欢迎页，操作能力缺失给出真实不可用反馈，不创建示例库或收集密码。第一批功能完成还需最近列表、文件选择、新建接口接入与逐页验证。

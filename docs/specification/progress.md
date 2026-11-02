@@ -1,3 +1,11 @@
+## 2026-11-02：Android 17 欢迎入口与 edge-to-edge
+
+创建并启动 Keeplune_API_37（Android 17/API37 ARM64），正式源码 Debug APK 构建与启动成功。共享 AppEntry 按注入能力进入欢迎页，不加载尚未接入的 Android Rust runtime；打开/新建暂明确不可用，文件与最近记录等剩余能力见 platform-interface-migration.md，不能视作移动密码库闭环完成。
+
+新增共享 AdaptivePageSurface：背景铺满系统栏，SafeArea 只避让内容一次，系统栏图标按实际底色明暗切换，Scaffold 统一负责键盘缩放。Android 宿主与启动主题透明系统栏并移除三键对比色带。唯一 UI 指南加入 edge-to-edge 强制规则。
+
+实际 API37 三键导航浅/深色欢迎页截图确认无异色系统栏、内容未被遮挡；恢复原浅色设置。入口定向测试通过。未验证 API26、手势导航、横屏或输入键盘；这些随相应页面验收，不以本轮欢迎页替代。未修改 Rust、未安装 macOS 正式应用、未接触真实密码库。V1 固定 30/37，仍 7 项未验收。
+
 ## 2026-11-02：统一平台接口与注入最小接线
 
 建立纯Dart PlatformServices/CoreRuntime/VaultLocations及类型化DTO/失败；composition集中选择实现，主入口ProviderScope显式注入。macOS适配器封装打开/重开/关闭/最近读取与清空以及Rust加载，原异步撤销和离开保存保护保留；Android独立业务入口撤回，缺失实现明确unsupported。剩余平台能力与Flutter应用用例接口列为固定P01–P10 TODO，不通过泛型invoke接口假装已迁移。见platform-interface-migration.md。

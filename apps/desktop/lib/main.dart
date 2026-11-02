@@ -91,7 +91,7 @@ import 'src/rust/api.dart'
         BridgeEntrySummary;
 
 import 'bridge/host_state.dart';
-import 'bridge_bootstrap.dart';
+import 'application/app_entry.dart';
 import 'keelune_theme.dart';
 
 typedef GroupDragData = ({String id, int operation, Object? session});
@@ -117,10 +117,7 @@ Future<void> main() async {
   runApp(
     ProviderScope(
       overrides: [platformServicesProvider.overrideWithValue(services)],
-      child: BridgeBootstrap(
-        initialize: services.runtime.initialize,
-        child: const KeepluneApp(),
-      ),
+      child: const AppEntry(readyApplication: KeepluneApp()),
     ),
   );
 }
