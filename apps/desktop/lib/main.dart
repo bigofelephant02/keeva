@@ -6526,10 +6526,25 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     final started = operation, request = ++groupRequest;
     if (session == null) return;
     try {
-      final data = await readGroupPage(session, more ? groups.length : 0);
+      final previousCount = groups.length;
+      final data = await readGroupPage(session, more ? previousCount : 0);
       if (!mounted || started != operation || request != groupRequest) return;
+      final loaded = [...data.groups];
+      if (!more) {
+        final wanted = (previousCount < 100 ? 100 : previousCount) < data.total.toInt()
+            ? (previousCount < 100 ? 100 : previousCount) : data.total.toInt();
+        while (loaded.length < wanted) {
+          final next = await readGroupPage(session, loaded.length);
+          if (!mounted || started != operation || request != groupRequest) return;
+          if (next.revision != data.revision || next.total != data.total ||
+              next.groups.isEmpty || next.groups.any((item) => loaded.any((old) => old.id == item.id))) {
+            throw PlatformException(code: 'core_10', message: '分组已改变，请重试加载');
+          }
+          loaded.addAll(next.groups);
+        }
+      }
       final items = [
-        for (final group in data.groups)
+        for (final group in loaded)
           <String, dynamic>{
             'id': group.id,
             'parent': group.parent,
@@ -6551,6 +6566,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       if (mounted && started == operation && request == groupRequest) {
         setState(() => failure(e));
       }
+    }
+  }
+
+  void expandGroupAncestors(String? id) {
+    final seen = <String>{};
+    while (id != null && seen.add(id)) {
+      collapsedGroups.remove(id);
+      final group = groups.where((item) => item['id'] == id).firstOrNull;
+      id = group?['parent'] as String?;
     }
   }
 
@@ -6863,7 +6887,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           isCurrent: valid,
         );
         if (!valid() || result == null) return;
-        setState(() { dirty = false; clearSelection(); });
+        setState(() {
+          dirty = false;
+          clearSelection();
+          expandGroupAncestors(dropTarget);
+        });
         await loadGroups();
         if (valid()) await page(0);
       } on PlatformException catch (e) {
@@ -7052,7 +7080,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       if (conflict && mounted && started == operation)
         await resolveSaveConflict(started);
       if (accepted == true && mounted && started == operation) {
-        setState(clearSelection);
+        setState(() {
+          clearSelection();
+          if (group != null) expandGroupAncestors(destination);
+        });
         await loadGroups();
         await page(0);
       }
