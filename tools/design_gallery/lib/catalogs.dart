@@ -82,7 +82,7 @@ class TokenCatalog extends StatelessWidget {
             context,
             '使用原则',
             const Text(
-              'macOS控件语言 + Material Design语义配色。三套候选使用相同语义映射，表面按明度分层；选中、提示使用容器色与对应文字色。切换浅深色和增强对比查看变化。',
+              'Fidelity 忠于源色：操作、选中与焦点动态生成；背景、正文与边界保持中性。增强对比仅调整动态角色。可在侧栏输入任意六位源色。',
             ),
           ),
           for (final group in groups.entries)

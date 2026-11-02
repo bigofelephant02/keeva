@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'tokens.dart';
 
-enum KButtonKind { primary, secondary, quiet, danger }
+enum KButtonKind { primary, secondary, tonal, quiet, danger }
 
 class KButton extends StatelessWidget {
   const KButton(
@@ -30,6 +30,8 @@ class KButton extends StatelessWidget {
         ? d.disabled
         : filled
         ? d.onAccent
+        : kind == KButtonKind.tonal
+        ? d.onSecondaryContainer
         : kind == KButtonKind.danger
         ? d.danger
         : d.text;
@@ -76,6 +78,8 @@ class KButton extends StatelessWidget {
         backgroundColor: WidgetStatePropertyAll(
           filled
               ? (disabled ? d.navigation : d.actionFill)
+              : kind == KButtonKind.tonal
+              ? (disabled ? d.navigation : d.secondaryContainer)
               : kind == KButtonKind.secondary
               ? d.surface
               : Colors.transparent,

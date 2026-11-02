@@ -364,6 +364,7 @@ class _SamplePagesState extends State<SamplePages> {
                         ),
                         KButton(
                           '编辑',
+                          kind: KButtonKind.tonal,
                           icon: Icons.edit_outlined,
                           onPressed: () => setState(() => page = 2),
                         ),

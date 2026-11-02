@@ -16,6 +16,7 @@ class KDesign extends ThemeExtension<KDesign> {
     this.highContrast = false,
     this.typographyPlatform,
     this.colorway = KColorway.graphiteTeal,
+    this.sourceColor,
   }) : _palette = null;
   const KDesign._({
     required this.profile,
@@ -23,11 +24,13 @@ class KDesign extends ThemeExtension<KDesign> {
     required this.highContrast,
     this.typographyPlatform,
     this.colorway = KColorway.graphiteTeal,
+    this.sourceColor,
     required KPalette palette,
   }) : _palette = palette;
   final KPalette? _palette;
   KPalette get palette =>
-      _palette ?? KPalette.resolve(brightness, highContrast, colorway);
+      _palette ??
+      KPalette.resolve(brightness, highContrast, colorway, sourceColor);
   KMetrics get metrics => KMetrics(profile);
   KTypography get typography =>
       KTypography(profile, platform: typographyPlatform);
@@ -35,6 +38,7 @@ class KDesign extends ThemeExtension<KDesign> {
   /// Optional host override for design previews; omitted by product themes.
   final TargetPlatform? typographyPlatform;
   final KColorway colorway;
+  final Color? sourceColor;
   final KProfile profile;
   final Brightness brightness;
   final bool highContrast;
@@ -83,12 +87,14 @@ class KDesign extends ThemeExtension<KDesign> {
   KDesign copyWith({
     KProfile? profile,
     KColorway? colorway,
+    Color? sourceColor,
     Brightness? brightness,
     bool? highContrast,
     TargetPlatform? typographyPlatform,
   }) => KDesign(
     profile: profile ?? this.profile,
     colorway: colorway ?? this.colorway,
+    sourceColor: sourceColor ?? this.sourceColor,
     brightness: brightness ?? this.brightness,
     highContrast: highContrast ?? this.highContrast,
     typographyPlatform: typographyPlatform ?? this.typographyPlatform,
@@ -100,6 +106,7 @@ class KDesign extends ThemeExtension<KDesign> {
     return KDesign._(
       profile: target.profile,
       colorway: target.colorway,
+      sourceColor: target.sourceColor,
       brightness: target.brightness,
       highContrast: target.highContrast,
       typographyPlatform: target.typographyPlatform,

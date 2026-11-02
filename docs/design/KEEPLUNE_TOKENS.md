@@ -1,10 +1,8 @@
 # Keeplune Token 合同
 
-> 最新确认：采用 MD Fidelity（忠于源色）生成动态强调色，页面、侧栏、列表、详情保持中性灰白/灰黑。颜色用于动作、选中态、焦点和局部强调。H5 已默认采用；Flutter 工作台尚未同步，以下旧 tonalSpot 候选记录不再作为最终方向。
+版本：0.7 · 2026-11-02
 
-版本：0.6 候选 · 2026-11-02
-
-本次以用户认可的按钮几何和文字层级为起点，扩展成完整的跨平台Token。当前作用于独立Flutter设计工作台，正式产品迁移需在设计确认后进行。下列精确数值是Keeplune的产品选择，不声称等同Apple系统控件或由HIG强制规定。
+当前合同用于独立Flutter设计工厂，正式产品尚未迁入。设计方向已确认，实际观感待用户评审。数值为产品选择，不声称等于Apple系统控件。
 
 ## 1. 依据与取舍
 
@@ -30,38 +28,32 @@ HIG列出的默认字号为macOS 13pt、iOS 17pt。我们保留桌面控件13，
 
 代码入口：`packages/keeplune_ui/lib/keeplune_ui.dart`。源码拆分为`palette.dart`、`typography.dart`、`metrics.dart`、`tokens.dart`与`components.dart`，避免一个大主题文件不断堆积。
 
-## 3. 颜色与表面（0.6：macOS外观 + MD语义配色）
+## 3. Fidelity动态色与中性表面
 
-用户要求借鉴Material Design色彩语言。依据[MD Color roles](https://m3.material.io/styles/color/roles)及[Flutter ColorScheme.fromSeed](https://api.flutter.dev/flutter/material/ColorScheme/ColorScheme.fromSeed.html)，采用低饱和`tonalSpot`色调策略，三套候选种子色：石墨青`#426B69`、雾紫灰`#746582`、暖砂褐`#80694E`。种子色是生成起点，不代表每个最终角色都等于该HEX。实际色值直接在工作台读取。
+Flutter使用`ColorScheme.fromSeed(dynamicSchemeVariant: DynamicSchemeVariant.fidelity)`。源色是算法输入，不保证全部生成色等于输入HEX。可传任意`sourceColor`，三个快捷源色与H5一致：#37665B、#715C82、#806441。浅深主题分别生成；动态角色contrastLevel为0或.5。中性角色不受源色或增强对比开关影响。
 
-控件几何、字体与窗口规则仍沿用已经确认的macOS风格；没有启用Material默认组件外观。每套候选按浅/深 + 普通/增强对比按需缓存。普通contrastLevel=0，增强=.5。
+| 角色 | 浅色 / 深色，或生成映射 |
+| --- | --- |
+| background | #EEEEEE / #181818 |
+| navigation | #F3F3F3 / #222222 |
+| surface / elevated | #FFFFFF / #1E1E1E |
+| input | #FAFAFA / #242424 |
+| text | #242424 / #E7E7E7 |
+| secondary / placeholder | #666666 / #B0B0B0 |
+| border | #858585 |
+| separator | #E3E3E3 / #383838 |
+| accent / focus | primary |
+| actionFill / onAccent | primary / onPrimary |
+| selection / onSelection | primaryContainer / onPrimaryContainer |
+| secondaryContainer / onSecondaryContainer | 同名MD角色，局部次要操作 |
+| primaryContainer / onPrimaryContainer | 同名MD角色，必要信息反馈 |
+| danger / dangerContainer / onDangerContainer | error / errorContainer / onErrorContainer |
+| warning | 固定语义源色#8A641F生成的primary角色组 |
+| success | 固定语义源色#326B52生成的primary角色组 |
 
-| Keeplune角色 | MD映射 / 处理 | 用途 |
-| --- | --- | --- |
-| background | surface | 整体页面 |
-| surface | 浅色surfaceContainerLowest；深色surfaceContainerLow | 内容阅读层 |
-| navigation | surfaceContainer | 导航区域 |
-| input / elevated | 浅色surfaceContainerLowest；深色surfaceContainerHigh | 字段 / 临时浮层 |
-| text / secondary | onSurface / onSurfaceVariant | 主次阅读 |
-| placeholder | onSurfaceVariant | 可读输入提示，保留固定标签 |
-| disabled | content至onSurface的38%混色 | 当前不可用，不代表忙碌 |
-| border / separator | outline / outlineVariant | 交互边界 / 轻分隔 |
-| accent / focus | primary | 强调文字 / 焦点边框 |
-| actionFill / onAccent | 当前明暗色板primary / onPrimary | 随主题配对的主按钮 |
-| selection / onSelection | primaryContainer / onPrimaryContainer | 选中项及其文字、图标 |
-| inactiveSelection | secondaryContainer | 非活动选择候选 |
-| secondaryContainer / onSecondaryContainer | 同名MD角色 | 中性辅助容器 |
-| primaryContainer / onPrimaryContainer | 柔化primaryContainer / 对应前景 | 普通信息提示 |
-| danger / dangerContainer / onDangerContainer | error / 柔化errorContainer / onErrorContainer | 错误提示 |
-| warning / warningContainer / onWarningContainer | 以#8A641F生成的primary角色组 | 警告 |
-| success / successContainer / onSuccessContainer | 以#326B52生成的primary角色组 | 必要成功反馈 |
-| scrim / shadow | 黑色40%/14%（浅）、60%/40%（深） | 模态遮罩 / 浮层阴影 |
+容器与前景必须成对，取消旧版容器柔化混色。不要把动态色铺满背景；选中、动作与焦点承担强调。成功不等于需要绿色提示。默认次要按钮保留中性描边，新增tonal按钮只用于少量次要动作（如详情编辑），使用secondaryContainer配对前景。
 
-柔化提示容器：内容表面向对应MD容器色混合，浅色55%、深色70%；增强对比使用完整容器色及配对前景。选中项使用完整实色容器，不再靠主色的固定透明度模拟。提示底色和文字色配对使用，不能只替换背景而继续套主文字色。
-
-不把tertiary额外铺到密码列表，不让整个界面变成多色卡片。成功色仍不作为品牌色。辅助文字、边界、焦点和选中状态有不同语义。提示强度由后果决定，正常保存成功不新增大横幅。
-
-MD算法用于生成协调色阶，映射和提示容器柔化属于Keeplune的定制；不能据官方算法的对比说明宣称所有定制组合已通过视觉或对比验收。当前未接系统动态壁纸色或系统强调色，避免预览不稳定。
+这是一套MD动态色与产品中性色组合的定制主题，不宣称所有组合已验收。未读取系统壁纸/强调色；工作台HEX输入是设计工具，不意味着产品增加配色设置。H5与Flutter算法包版本不同，不保证逐HEX一致。
 
 ## 4. 字体
 

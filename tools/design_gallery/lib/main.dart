@@ -27,12 +27,50 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
   int section = 3;
   KColorway colorway = KColorway.graphiteTeal;
 
+  Color? sourceColor;
+  final seedController = TextEditingController(text: '37665B');
+  @override
+  void dispose() {
+    seedController.dispose();
+    super.dispose();
+  }
+
   Widget controls(void Function(VoidCallback) update) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      choice('配色候选', colorway, {
-        for (final c in KColorway.values) c: c.label,
-      }, (v) => update(() => colorway = v)),
+      choice(
+        '源色预设',
+        colorway,
+        {for (final c in KColorway.values) c: c.label},
+        (v) => update(() {
+          colorway = v;
+          sourceColor = v.seed;
+          seedController.text = v.seed
+              .toARGB32()
+              .toRadixString(16)
+              .substring(2)
+              .toUpperCase();
+        }),
+      ),
+      const SizedBox(height: 16),
+      TextField(
+        controller: seedController,
+        maxLength: 6,
+        decoration: const InputDecoration(
+          labelText: '源颜色 HEX',
+          prefixText: '#',
+          helperText: 'Fidelity · 忠于源色',
+          counterText: '',
+        ),
+        onChanged: (value) {
+          if (RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(value)) {
+            update(
+              () =>
+                  sourceColor = Color(0xff000000 | int.parse(value, radix: 16)),
+            );
+          }
+        },
+      ),
       const SizedBox(height: 16),
       choice('预览平台', profile, {
         for (final p in KProfile.values) p: p.label,
@@ -140,10 +178,12 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
       profile: KProfile.desktop,
       brightness: brightness,
       colorway: colorway,
+      sourceColor: sourceColor,
     );
     final design = KDesign(
       profile: profile,
       colorway: colorway,
+      sourceColor: sourceColor,
       brightness: brightness,
       highContrast: highContrast,
       typographyPlatform: switch (profile) {
@@ -216,7 +256,7 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
                               controls(setState),
                               const SizedBox(height: 24),
                               Text(
-                                '配色候选 0.6\n独立开发入口，无密码库连接。',
+                                '设计规范 0.7\n独立开发入口，无密码库连接。',
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                             ],
@@ -263,7 +303,7 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
                                             .titleMedium,
                                       ),
                                       Text(
-                                        '${colorway.label} · 拖动窗口查看响应式布局 · ${profile.label}字体与尺寸预设',
+                                        'Fidelity · 中性背景 · 拖动窗口查看响应式布局 · ${profile.label}字体与尺寸预设',
                                         style: Theme.of(context)
                                             .textTheme
                                             .bodySmall,

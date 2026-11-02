@@ -38,9 +38,9 @@ enum KColorRole {
 }
 
 enum KColorway {
-  graphiteTeal('石墨青', Color(0xff426b69)),
-  mistViolet('雾紫灰', Color(0xff746582)),
-  warmSand('暖砂褐', Color(0xff80694e));
+  graphiteTeal('石墨青', Color(0xff37665b)),
+  mistViolet('雾紫灰', Color(0xff715c82)),
+  warmSand('暖砂褐', Color(0xff806441));
 
   const KColorway(this.label, this.seed);
   final String label;
@@ -51,21 +51,16 @@ class KPalette {
   const KPalette._(this.values);
   final Map<KColorRole, Color> values;
   Color operator [](KColorRole role) => values[role]!;
-  static final _cache = <(Brightness, bool, KColorway), KPalette>{};
+  static final _cache = <(Brightness, bool, Color), KPalette>{};
 
-  static KPalette _create(
-    Brightness brightness,
-    bool contrast,
-    KColorway colorway,
-  ) {
-    final seed = colorway.seed;
+  static KPalette _create(Brightness brightness, bool contrast, Color seed) {
     final dark = brightness == Brightness.dark;
     final level = contrast ? .5 : 0.0;
     ColorScheme tones(Color seed, Brightness appearance) =>
         ColorScheme.fromSeed(
           seedColor: seed,
           brightness: appearance,
-          dynamicSchemeVariant: DynamicSchemeVariant.tonalSpot,
+          dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
           contrastLevel: level,
         );
     final c = tones(seed, brightness);
@@ -73,33 +68,23 @@ class KPalette {
     final button = c;
     final warning = tones(const Color(0xff8a641f), brightness);
     final success = tones(const Color(0xff326b52), brightness);
-    final content = dark ? c.surfaceContainerLow : c.surfaceContainerLowest;
-    Color gentle(Color container) => Color.lerp(
-      content,
-      container,
-      contrast
-          ? 1
-          : dark
-          ? .70
-          : .55,
-    )!;
+    Color neutral(int light, int night) => Color(dark ? night : light);
+    final content = neutral(0xffffffff, 0xff1e1e1e);
+    final text = neutral(0xff242424, 0xffe7e7e7);
+    final muted = neutral(0xff666666, 0xffb0b0b0);
     return KPalette._(
       Map.unmodifiable({
-        KColorRole.background: c.surface,
+        KColorRole.background: neutral(0xffeeeeee, 0xff181818),
         KColorRole.surface: content,
-        KColorRole.navigation: c.surfaceContainer,
-        KColorRole.input: dark
-            ? c.surfaceContainerHigh
-            : c.surfaceContainerLowest,
-        KColorRole.elevated: dark
-            ? c.surfaceContainerHigh
-            : c.surfaceContainerLowest,
-        KColorRole.text: c.onSurface,
-        KColorRole.secondary: c.onSurfaceVariant,
-        KColorRole.placeholder: c.onSurfaceVariant,
-        KColorRole.disabled: Color.lerp(content, c.onSurface, .38)!,
-        KColorRole.border: c.outline,
-        KColorRole.separator: c.outlineVariant,
+        KColorRole.navigation: neutral(0xfff3f3f3, 0xff222222),
+        KColorRole.input: neutral(0xfffafafa, 0xff242424),
+        KColorRole.elevated: content,
+        KColorRole.text: text,
+        KColorRole.secondary: muted,
+        KColorRole.placeholder: muted,
+        KColorRole.disabled: Color.lerp(content, text, .38)!,
+        KColorRole.border: const Color(0xff858585),
+        KColorRole.separator: neutral(0xffe3e3e3, 0xff383838),
         KColorRole.accent: c.primary,
         KColorRole.actionFill: button.primary,
         KColorRole.onAccent: button.onPrimary,
@@ -107,18 +92,18 @@ class KPalette {
         KColorRole.selection: c.primaryContainer,
         KColorRole.onSelection: c.onPrimaryContainer,
         KColorRole.inactiveSelection: c.secondaryContainer,
-        KColorRole.primaryContainer: gentle(c.primaryContainer),
+        KColorRole.primaryContainer: c.primaryContainer,
         KColorRole.onPrimaryContainer: c.onPrimaryContainer,
         KColorRole.secondaryContainer: c.secondaryContainer,
         KColorRole.onSecondaryContainer: c.onSecondaryContainer,
         KColorRole.danger: c.error,
-        KColorRole.dangerContainer: gentle(c.errorContainer),
+        KColorRole.dangerContainer: c.errorContainer,
         KColorRole.onDangerContainer: c.onErrorContainer,
         KColorRole.warning: warning.primary,
-        KColorRole.warningContainer: gentle(warning.primaryContainer),
+        KColorRole.warningContainer: warning.primaryContainer,
         KColorRole.onWarningContainer: warning.onPrimaryContainer,
         KColorRole.success: success.primary,
-        KColorRole.successContainer: gentle(success.primaryContainer),
+        KColorRole.successContainer: success.primaryContainer,
         KColorRole.onSuccessContainer: success.onPrimaryContainer,
         KColorRole.scrim: c.scrim.withValues(alpha: dark ? .60 : .40),
         KColorRole.shadow: c.shadow.withValues(alpha: dark ? .40 : .14),
@@ -130,11 +115,15 @@ class KPalette {
     Brightness brightness,
     bool contrast, [
     KColorway colorway = KColorway.graphiteTeal,
-  ]) => _cache.putIfAbsent((
-    brightness,
-    contrast,
-    colorway,
-  ), () => _create(brightness, contrast, colorway));
+    Color? sourceColor,
+  ]) {
+    final seed = sourceColor ?? colorway.seed;
+    final key = (brightness, contrast, seed);
+    // Keep arbitrary preview colors from accumulating without bound.
+    if (_cache.length >= 32 && !_cache.containsKey(key)) _cache.clear();
+    return _cache.putIfAbsent(key, () => _create(brightness, contrast, seed));
+  }
+
   static KPalette lerp(KPalette a, KPalette b, double t) => KPalette._(
     Map.unmodifiable({
       for (final role in KColorRole.values)
