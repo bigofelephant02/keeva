@@ -3,6 +3,9 @@ import Darwin
 import FlutterMacOS
 import KeepluneNative
 import LocalAuthentication
+import Vision
+import ImageIO
+import UniformTypeIdentifiers
 
 // Platform transport only. Rust owns source, sessions, epochs and lifecycle state.
 // Main thread owns the channel/capability mapping; crypto and file IO run off it.
@@ -1238,10 +1241,55 @@ class CoreBridge {
         } catch { result(failure(error)) }
     }
 
+    private func selectQRCodeImage(_ result: @escaping FlutterResult) {
+        let started = generation
+        let panel = NSOpenPanel()
+        panel.title = "选择验证码二维码图片"
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.allowedContentTypes = [.image]
+        guard panel.runModal() == .OK, let url = panel.url else { result(nil); return }
+        guard started == generation else { result(nil); return }
+        let scoped = url.startAccessingSecurityScopedResource()
+        queue.async {
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            var text: String?
+            do {
+                let values = try url.resourceValues(forKeys: [.fileSizeKey])
+                guard let bytes = values.fileSize, bytes > 0, bytes <= 32 * 1024 * 1024,
+                      let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+                      let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+                      let width = properties[kCGImagePropertyPixelWidth] as? NSNumber,
+                      let height = properties[kCGImagePropertyPixelHeight] as? NSNumber,
+                      width.doubleValue > 0, height.doubleValue > 0,
+                      width.doubleValue * height.doubleValue <= 40_000_000 else {
+                    throw FileAccessFailure.unavailable
+                }
+                let request = VNDetectBarcodesRequest()
+                request.symbologies = [.qr]
+                try VNImageRequestHandler(url: url, options: [:]).perform([request])
+                let payloads = Set((request.results ?? []).compactMap { $0.payloadStringValue })
+                if payloads.count == 1, let value = payloads.first, value.utf8.count <= 4096 {
+                    text = value
+                }
+            } catch { /* Image errors never include a path or recognized contents. */ }
+            let recognized = text
+            DispatchQueue.main.async {
+                guard started == self.generation else { result(nil); return }
+                guard let recognized else {
+                    result(FlutterError(code: "qr_image", message: "无法读取唯一二维码，请选择清晰且只包含一个二维码的图片", details: nil))
+                    return
+                }
+                result(recognized)
+            }
+        }
+    }
+
     private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
         guard host != 0, kl_abi_version() == 27 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
         let args = call.arguments as? [String: Any] ?? [:]
         switch call.method {
+        case "selectTotpQrImage": selectQRCodeImage(result)
         case "systemAccent":
             let color = NSColor.controlAccentColor.usingColorSpace(.deviceRGB) ?? NSColor.systemBlue.usingColorSpace(.deviceRGB)!
             let red = Int((color.redComponent * 255).rounded())

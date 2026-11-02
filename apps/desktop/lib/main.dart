@@ -4967,7 +4967,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       context: context,
       builder: (dialog) {
         editorContext = dialog;
-        return TotpSetupDialog(validate: _validateTotp);
+        return TotpSetupDialog(
+          validate: _validateTotp,
+          readQrImage: defaultTargetPlatform == TargetPlatform.macOS
+              ? () => coreChannel.invokeMethod<String>('selectTotpQrImage')
+              : null,
+        );
       },
     );
     editorContext = null;
