@@ -169,7 +169,7 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
         return;
       }
       if (historyChanged && !confirmed) {
-        setState(() => error = '请先确认历史版本可能被永久删除');
+        setState(() { confirmed = true; error = null; });
         return;
       }
       if (!changed) return;
@@ -344,7 +344,12 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
     },
     child: AlertDialog(
       title: const Text('当前密码库设置'),
-      content: SizedBox(
+      content: confirmed && historyChanged && !staged && !discarding
+          ? const SizedBox(
+              width: 480,
+              child: Text('更改历史上限可能永久删除较早的历史版本。保存前会创建安全备份，但历史修剪无法在此撤销。是否继续？'),
+            )
+          : SizedBox(
         width: 520,
         child: SingleChildScrollView(
           child: Column(
@@ -401,17 +406,6 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
                 onMode: (value) => sizeMode = value,
                 bytes: true,
               ),
-              if (historyChanged && !widget.readOnly)
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  title: const Text('我了解更改上限可能永久删除历史版本'),
-                  subtitle: const Text('保存前会创建安全备份；历史修剪无法在此撤销。'),
-                  value: confirmed,
-                  onChanged: editable
-                      ? (value) => setState(() => confirmed = value == true)
-                      : null,
-                ),
               const SizedBox(height: 16),
               const Divider(),
               DropdownButtonFormField<bool>(
@@ -468,6 +462,17 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
                 onPressed: () =>
                     Navigator.of(context).pop(VaultSettingsExit.close),
                 child: const Text('放弃更改'),
+              ),
+            ]
+          : confirmed && historyChanged && !staged
+          ? [
+              TextButton(
+                onPressed: working ? null : () => setState(() => confirmed = false),
+                child: const Text('继续编辑'),
+              ),
+              FilledButton(
+                onPressed: working ? null : save,
+                child: Text(working ? '正在保存…' : '确认更改并保存'),
               ),
             ]
           : [

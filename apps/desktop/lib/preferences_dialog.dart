@@ -304,7 +304,7 @@ class PreferencesForm extends StatelessWidget {
               },
       ),
       const SizedBox(height: 12),
-      const Text('锁屏或睡眠时立即锁定。已应用但未保存的修改会安全保留，重新打开时可恢复。'),
+      const Text('锁屏或睡眠时立即锁定密码库。'),
       const SizedBox(height: 20),
       DropdownButtonFormField<int>(
         key: const Key('clipboard-preference'),
