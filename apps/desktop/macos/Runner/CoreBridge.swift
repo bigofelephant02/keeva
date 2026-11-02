@@ -1279,6 +1279,11 @@ class CoreBridge {
         panel.allowedContentTypes = [.image]
         guard panel.runModal() == .OK, let url = panel.url else { result(nil); return }
         guard started == generation else { result(nil); return }
+        readQRCodeFile(url, result)
+    }
+
+    private func readQRCodeFile(_ url: URL, _ result: @escaping FlutterResult) {
+        let started = generation
         let scoped = url.startAccessingSecurityScopedResource()
         queue.async {
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
@@ -1305,6 +1310,24 @@ class CoreBridge {
         queue.async {
             let text = try? Self.qrPayload(data)
             self.publishQRCode(text, generation: started, result)
+        }
+    }
+
+    func readDroppedQRCode(_ pasteboard: NSPasteboard, _ result: @escaping FlutterResult) {
+        guard pasteboard.pasteboardItems?.count == 1 else {
+            result(FlutterError(code: "qr_drop", message: "请拖入一张二维码图片", details: nil)); return
+        }
+        if let raw = pasteboard.string(forType: .fileURL), let url = URL(string: raw), url.isFileURL {
+            readQRCodeFile(url, result)
+            return
+        }
+        guard let data = pasteboard.data(forType: .png) ?? pasteboard.data(forType: .tiff),
+              !data.isEmpty, data.count <= 32 * 1024 * 1024 else {
+            result(FlutterError(code: "qr_drop", message: "无法读取图片", details: nil)); return
+        }
+        let started = generation
+        queue.async {
+            self.publishQRCode(try? Self.qrPayload(data), generation: started, result)
         }
     }
 
@@ -2005,5 +2028,47 @@ class CoreBridge {
             }
         default: result(FlutterMethodNotImplemented)
         }
+    }
+}
+
+// An invisible drop surface. Flutter draws all labels and interaction feedback.
+final class NativeQRCodeDropFactory: NSObject, FlutterPlatformViewFactory {
+    private let messenger: FlutterBinaryMessenger
+    private let read: (NSPasteboard, @escaping FlutterResult) -> Void
+    init(messenger: FlutterBinaryMessenger, read: @escaping (NSPasteboard, @escaping FlutterResult) -> Void) {
+        self.messenger = messenger; self.read = read
+    }
+    func create(withViewIdentifier viewId: Int64, arguments args: Any?) -> NSView {
+        NativeQRCodeDropView(channel: FlutterMethodChannel(name: "dev.keeplune/qr-drop/\(viewId)", binaryMessenger: messenger), read: read)
+    }
+}
+
+private final class NativeQRCodeDropView: NSView {
+    private let channel: FlutterMethodChannel
+    private let read: (NSPasteboard, @escaping FlutterResult) -> Void
+    private var working = false
+    init(channel: FlutterMethodChannel, read: @escaping (NSPasteboard, @escaping FlutterResult) -> Void) {
+        self.channel = channel; self.read = read
+        super.init(frame: .zero)
+        registerForDraggedTypes([.fileURL, .png, .tiff])
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        working ? [] : .copy
+    }
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        guard !working else { return false }
+        working = true
+        channel.invokeMethod("reading", arguments: nil)
+        read(sender.draggingPasteboard) { [weak self] value in
+            guard let self else { return }
+            self.working = false
+            if let text = value as? String {
+                self.channel.invokeMethod("recognized", arguments: text)
+            } else {
+                self.channel.invokeMethod("failed", arguments: nil)
+            }
+        }
+        return true
     }
 }

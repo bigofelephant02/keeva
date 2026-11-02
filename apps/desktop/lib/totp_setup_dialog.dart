@@ -15,9 +15,12 @@ class _TotpSetupDialogState extends State<TotpSetupDialog> {
   final input = TextEditingController();
   bool checking = false, visible = false;
   String? error;
+  MethodChannel? dropChannel;
+  bool acceptingDrop = false;
 
   @override
   void dispose() {
+    dropChannel?.setMethodCallHandler(null);
     input.clear();
     input.dispose();
     super.dispose();
@@ -43,6 +46,30 @@ class _TotpSetupDialogState extends State<TotpSetupDialog> {
     } finally {
       if (mounted) setState(() => checking = false);
     }
+  }
+
+  void attachDrop(int id) {
+    final channel = MethodChannel('dev.keeplune/qr-drop/$id');
+    dropChannel = channel;
+    channel.setMethodCallHandler((call) async {
+      if (!mounted || !identical(channel, dropChannel)) return;
+      if (call.method == 'reading') {
+        acceptingDrop = !checking;
+        if (acceptingDrop) setState(() { checking = true; error = null; });
+      } else if (call.method == 'recognized') {
+        if (!acceptingDrop || call.arguments is! String) return;
+        acceptingDrop = false;
+        setState(() => checking = false);
+        await readImage(() async => call.arguments as String);
+      } else if (call.method == 'failed') {
+        if (!acceptingDrop) return;
+        acceptingDrop = false;
+        setState(() {
+          checking = false;
+          error = '无法读取二维码，请拖入一张清晰的二维码图片。';
+        });
+      }
+    });
   }
 
   Future<void> add() async {
@@ -108,6 +135,25 @@ class _TotpSetupDialogState extends State<TotpSetupDialog> {
             onChanged: (_) => setState(() => error = null),
             onSubmitted: (_) => add(),
           ),
+          if (widget.readQrImage != null)
+            SizedBox(
+              height: 64,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  AppKitView(viewType: 'dev.keeplune/qr-drop', onPlatformViewCreated: attachDrop),
+                  IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: Border.all(color: Theme.of(context).dividerColor),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Center(child: Text('将二维码图片拖到这里')),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           if (widget.readQrImage != null)
             TextButton.icon(
               onPressed: checking ? null : () => readImage(widget.readQrImage),
