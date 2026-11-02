@@ -494,7 +494,7 @@ storageUnavailable,
 conflict,
 commitUncertain,
                     ;
-                    
+
                 }
 
 class BridgeEditingAuthorization  {

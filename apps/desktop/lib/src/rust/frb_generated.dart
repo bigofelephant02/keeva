@@ -628,12 +628,12 @@ sse_encode_u_64(registration, serializer);
 
 @override void crateApiCloseDocumentHost({required BigInt hostHandle })  { return handler.executeSync(SyncTask(
             callFfi: () {
-              
+
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
             return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 15)!;
-            
+
             },
-            codec: 
+            codec:
         SseCodec(
           decodeSuccessData: sse_decode_unit,
           decodeErrorData: null,
@@ -649,7 +649,7 @@ sse_encode_u_64(registration, serializer);
             debugName: "close_document_host",
             argNames: ["hostHandle"],
         );
-        
+
 
 @override Future<BridgeEntryWorkspaceResult> crateApiCommitEntryWorkspace({required BridgeSafeSaveRequest request , required BigInt expectedRevision , required BridgeEntryWorkspace workspace })  { return handler.executeNormal(NormalTask(
             callFfi: (port_) {
@@ -799,12 +799,12 @@ sse_encode_u_64(expectedRevision, serializer);
 
 @override BigInt crateApiCreateDocumentHost()  { return handler.executeSync(SyncTask(
             callFfi: () {
-              
+
             final serializer = SseSerializer(generalizedFrbRustBinding);
             return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 21)!;
-            
+
             },
-            codec: 
+            codec:
         SseCodec(
           decodeSuccessData: sse_decode_u_64,
           decodeErrorData: sse_decode_bridge_read_error,
@@ -820,7 +820,7 @@ sse_encode_u_64(expectedRevision, serializer);
             debugName: "create_document_host",
             argNames: [],
         );
-        
+
 
 @override Future<BridgeQuickUnlockState> crateApiDisableVaultQuickUnlock({required BigInt hostHandle , required BigInt sourceHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt operation })  { return handler.executeNormal(NormalTask(
             callFfi: (port_) {
@@ -1274,13 +1274,13 @@ sse_encode_box_autoadd_bridge_safe_save_policy(policy, serializer);
 
 @override Future<BigInt> crateApiOpenDocumentSource({required BigInt hostHandle , required String encryptedPath })  { return handler.executeNormal(NormalTask(
             callFfi: (port_) {
-              
+
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
 sse_encode_String(encryptedPath, serializer);
             pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 38, port: port_);
-            
+
             },
-            codec: 
+            codec:
         SseCodec(
           decodeSuccessData: sse_decode_u_64,
           decodeErrorData: sse_decode_bridge_read_error,
@@ -1296,7 +1296,7 @@ sse_encode_String(encryptedPath, serializer);
             debugName: "open_document_source",
             argNames: ["hostHandle", "encryptedPath"],
         );
-        
+
 
 @override Future<BridgeWebsiteLaunch> crateApiPrepareEntryWebsite({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required String entryId , required BigInt expectedRevision })  { return handler.executeNormal(NormalTask(
             callFfi: (port_) {
@@ -2239,15 +2239,15 @@ sse_encode_u_64(expectedRevision, serializer);
 
 @override Future<void> crateApiStageNewDocument({required BigInt hostHandle , required String directory , required String title , required String password })  { return handler.executeNormal(NormalTask(
             callFfi: (port_) {
-              
+
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
 sse_encode_String(directory, serializer);
 sse_encode_String(title, serializer);
 sse_encode_String(password, serializer);
             pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 72, port: port_);
-            
+
             },
-            codec: 
+            codec:
         SseCodec(
           decodeSuccessData: sse_decode_unit,
           decodeErrorData: sse_decode_bridge_document_stage_error,
@@ -2263,18 +2263,18 @@ sse_encode_String(password, serializer);
             debugName: "stage_new_document",
             argNames: ["hostHandle", "directory", "title", "password"],
         );
-        
+
 
 @override Future<BridgeVaultUnlock> crateApiUnlockDocumentSource({required BigInt hostHandle , required BigInt sourceHandle , required String password })  { return handler.executeNormal(NormalTask(
             callFfi: (port_) {
-              
+
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
 sse_encode_u_64(sourceHandle, serializer);
 sse_encode_String(password, serializer);
             pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 73, port: port_);
-            
+
             },
-            codec: 
+            codec:
         SseCodec(
           decodeSuccessData: sse_decode_bridge_vault_unlock,
           decodeErrorData: sse_decode_bridge_read_error,
@@ -2290,7 +2290,7 @@ sse_encode_String(password, serializer);
             debugName: "unlock_document_source",
             argNames: ["hostHandle", "sourceHandle", "password"],
         );
-        
+
 
 @override Future<BridgeVaultUnlock> crateApiUnlockVault({required BigInt hostHandle , required BigInt sourceHandle , required String password , required bool requestEditable , required BigInt unlockAttempt })  { return handler.executeNormal(NormalTask(
             callFfi: (port_) {

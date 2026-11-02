@@ -1150,7 +1150,7 @@ return crate::api::BridgeBackupVerification{registration: var_registration, sour
             _ => unreachable!("Invalid variant for BridgeDocumentStageError: {}", inner),
         };}
                 }
-                
+
                 impl SseDecode for crate::api::BridgeEditingAuthorization {
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut var_host = <u64>::sse_decode(deserializer);
@@ -4552,7 +4552,7 @@ crate::api::BridgeDocumentStageError::Conflict => { 5 }
 crate::api::BridgeDocumentStageError::CommitUncertain => { 6 }
  _ => { unimplemented!(""); }}, serializer);}
                 }
-                
+
                 impl SseEncode for crate::api::BridgeEditingAuthorization {
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<u64>::sse_encode(self.host, serializer);
