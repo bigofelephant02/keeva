@@ -66,7 +66,7 @@ Future<WorkspaceCommitReceipt> commitEntryWorkspace(
               ? true
               : submission.creating
               ? (field.protected ? true : null)
-              : field.isNew
+              : field.isNew || field.protected != field.originalProtected
               ? field.protected
               : null,
           remove: field.removed,

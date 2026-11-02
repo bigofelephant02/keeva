@@ -13,18 +13,21 @@ class EntryDraftField {
     String value, {
     this.isNew = false,
     String? original,
+    bool? originalProtected,
   }) : original = original ?? value,
+       originalProtected = originalProtected ?? protected,
        controller = TextEditingController(text: value);
 
   final String name;
-  final bool protected;
+  bool protected;
+  final bool originalProtected;
   final bool isNew;
   final String original;
   final TextEditingController controller;
   bool visible = false;
   bool removed = false;
 
-  bool get changed => isNew ? !removed : removed || controller.text != original;
+  bool get changed => isNew ? !removed : removed || controller.text != original || protected != originalProtected;
 
   void dispose() {
     controller.clear();
@@ -300,6 +303,14 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
         ),
         enabled: canChange,
         onSelected: (value) {
+          if (value == 'protection') {
+            setState(() {
+              field.protected = !field.protected;
+              field.visible = false;
+            });
+            widget.onDraftChanged();
+            return;
+          }
           if (value == 'remove') {
             setState(() => field.removed = true);
             widget.onDraftChanged();
@@ -309,6 +320,11 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
           if (index >= 0) widget.onMoveField(index, value == 'up' ? -1 : 1);
         },
         itemBuilder: (_) => [
+          if (custom && field.name != 'otp')
+            PopupMenuItem(
+              value: 'protection',
+              child: Text(field.protected ? '取消字段保护' : '保护字段'),
+            ),
           if (custom) ...[
             const PopupMenuItem(value: 'up', child: Text('上移')),
             const PopupMenuItem(value: 'down', child: Text('下移')),

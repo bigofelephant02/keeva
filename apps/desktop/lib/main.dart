@@ -5067,6 +5067,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         workspaceFields[removedIndex] = EntryDraftField(
           'otp', true, uri,
           original: retired!.original,
+          originalProtected: retired!.originalProtected,
           isNew: retired!.isNew,
         );
       } else {
@@ -5105,6 +5106,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           DraftFieldState(
             name: field.name,
             protected: field.protected,
+            originalProtected: field.originalProtected,
             value: field.controller.text,
             original: field.original,
             removed: field.removed,
@@ -5153,6 +5155,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             field.protected,
             field.value,
             original: field.original,
+            originalProtected: field.originalProtected,
             isNew: field.isNew,
           )..removed = field.removed,
       ];

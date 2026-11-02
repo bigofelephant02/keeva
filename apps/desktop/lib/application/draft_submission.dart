@@ -30,7 +30,7 @@ class DraftSubmission {
         (field) =>
             (field.isNew
                 ? !field.removed
-                : field.removed || field.value != field.original) &&
+                : field.removed || field.value != field.original || field.protected != field.originalProtected) &&
             !(field.name == 'otp' && field.isNew && field.value.trim().isEmpty),
       )
       .toList(growable: false);

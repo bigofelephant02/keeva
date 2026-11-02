@@ -12,9 +12,11 @@ class DraftFieldState {
     required this.original,
     required this.removed,
     required this.isNew,
-  });
+    bool? originalProtected,
+  }) : originalProtected = originalProtected ?? protected;
   final String name;
   final bool protected;
+  final bool originalProtected;
   final String value;
   final String original;
   final bool removed;
@@ -23,6 +25,7 @@ class DraftFieldState {
   bool sameAs(DraftFieldState other) =>
       name == other.name &&
       protected == other.protected &&
+      originalProtected == other.originalProtected &&
       value == other.value &&
       original == other.original &&
       removed == other.removed &&
