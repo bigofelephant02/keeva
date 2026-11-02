@@ -4,2064 +4,932 @@
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
 import 'api.dart';
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi' as ffi;
-
 import 'frb_generated.dart';
-
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
-abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
-  RustLibApiImplPlatform({
-    required super.handler,
-    required super.wire,
-    required super.generalizedFrbRustBinding,
-    required super.portManager,
-  });
 
-  @protected
-  String dco_decode_String(dynamic raw);
 
-  @protected
-  bool dco_decode_bool(dynamic raw);
 
-  @protected
-  bool dco_decode_box_autoadd_bool(dynamic raw);
+                abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
+                  RustLibApiImplPlatform({
+                    required super.handler,
+                    required super.wire,
+                    required super.generalizedFrbRustBinding,
+                    required super.portManager,
+                  });
 
-  @protected
-  BridgeBackupReadRequest dco_decode_box_autoadd_bridge_backup_read_request(
-    dynamic raw,
-  );
+                  
 
-  @protected
-  BridgeEntryContentMutation
-  dco_decode_box_autoadd_bridge_entry_content_mutation(dynamic raw);
+                  @protected String dco_decode_String(dynamic raw);
 
-  @protected
-  BridgeEntryIcon dco_decode_box_autoadd_bridge_entry_icon(dynamic raw);
+@protected bool dco_decode_bool(dynamic raw);
 
-  @protected
-  BridgeEntryLocation dco_decode_box_autoadd_bridge_entry_location(dynamic raw);
+@protected bool dco_decode_box_autoadd_bool(dynamic raw);
 
-  @protected
-  BridgeEntryQuery dco_decode_box_autoadd_bridge_entry_query(dynamic raw);
+@protected BridgeBackupReadRequest dco_decode_box_autoadd_bridge_backup_read_request(dynamic raw);
 
-  @protected
-  BridgeEntryTotp dco_decode_box_autoadd_bridge_entry_totp(dynamic raw);
+@protected BridgeEntryContentMutation dco_decode_box_autoadd_bridge_entry_content_mutation(dynamic raw);
 
-  @protected
-  BridgeEntryWorkspace dco_decode_box_autoadd_bridge_entry_workspace(
-    dynamic raw,
-  );
+@protected BridgeEntryIcon dco_decode_box_autoadd_bridge_entry_icon(dynamic raw);
 
-  @protected
-  BridgeGroupMutation dco_decode_box_autoadd_bridge_group_mutation(dynamic raw);
+@protected BridgeEntryLocation dco_decode_box_autoadd_bridge_entry_location(dynamic raw);
 
-  @protected
-  BridgePasswordOptions dco_decode_box_autoadd_bridge_password_options(
-    dynamic raw,
-  );
+@protected BridgeEntryQuery dco_decode_box_autoadd_bridge_entry_query(dynamic raw);
 
-  @protected
-  BridgeRecoveryDiscardError
-  dco_decode_box_autoadd_bridge_recovery_discard_error(dynamic raw);
+@protected BridgeEntryTotp dco_decode_box_autoadd_bridge_entry_totp(dynamic raw);
 
-  @protected
-  BridgeSafeSavePolicy dco_decode_box_autoadd_bridge_safe_save_policy(
-    dynamic raw,
-  );
+@protected BridgeEntryWorkspace dco_decode_box_autoadd_bridge_entry_workspace(dynamic raw);
 
-  @protected
-  BridgeSafeSaveRequest dco_decode_box_autoadd_bridge_safe_save_request(
-    dynamic raw,
-  );
+@protected BridgeGroupMutation dco_decode_box_autoadd_bridge_group_mutation(dynamic raw);
 
-  @protected
-  BridgeStructuralActionKind
-  dco_decode_box_autoadd_bridge_structural_action_kind(dynamic raw);
+@protected BridgePasswordOptions dco_decode_box_autoadd_bridge_password_options(dynamic raw);
 
-  @protected
-  BridgeTotpMetadata dco_decode_box_autoadd_bridge_totp_metadata(dynamic raw);
+@protected BridgeRecoveryDiscardError dco_decode_box_autoadd_bridge_recovery_discard_error(dynamic raw);
 
-  @protected
-  BridgeVaultMetadataMutation
-  dco_decode_box_autoadd_bridge_vault_metadata_mutation(dynamic raw);
+@protected BridgeSafeSavePolicy dco_decode_box_autoadd_bridge_safe_save_policy(dynamic raw);
 
-  @protected
-  PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw);
+@protected BridgeSafeSaveRequest dco_decode_box_autoadd_bridge_safe_save_request(dynamic raw);
 
-  @protected
-  int dco_decode_box_autoadd_u_32(dynamic raw);
+@protected BridgeStructuralActionKind dco_decode_box_autoadd_bridge_structural_action_kind(dynamic raw);
 
-  @protected
-  BigInt dco_decode_box_autoadd_u_64(dynamic raw);
+@protected BridgeTotpMetadata dco_decode_box_autoadd_bridge_totp_metadata(dynamic raw);
 
-  @protected
-  BridgeAttachmentExportError dco_decode_bridge_attachment_export_error(
-    dynamic raw,
-  );
+@protected BridgeVaultMetadataMutation dco_decode_box_autoadd_bridge_vault_metadata_mutation(dynamic raw);
 
-  @protected
-  BridgeAttachmentExportResult dco_decode_bridge_attachment_export_result(
-    dynamic raw,
-  );
+@protected PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw);
 
-  @protected
-  BridgeAttachmentPage dco_decode_bridge_attachment_page(dynamic raw);
+@protected int dco_decode_box_autoadd_u_32(dynamic raw);
 
-  @protected
-  BridgeAttachmentSummary dco_decode_bridge_attachment_summary(dynamic raw);
+@protected BigInt dco_decode_box_autoadd_u_64(dynamic raw);
 
-  @protected
-  BridgeBackupItem dco_decode_bridge_backup_item(dynamic raw);
+@protected BridgeAttachmentExportError dco_decode_bridge_attachment_export_error(dynamic raw);
 
-  @protected
-  BridgeBackupKind dco_decode_bridge_backup_kind(dynamic raw);
+@protected BridgeAttachmentExportResult dco_decode_bridge_attachment_export_result(dynamic raw);
 
-  @protected
-  BridgeBackupList dco_decode_bridge_backup_list(dynamic raw);
+@protected BridgeAttachmentPage dco_decode_bridge_attachment_page(dynamic raw);
 
-  @protected
-  BridgeBackupReadError dco_decode_bridge_backup_read_error(dynamic raw);
+@protected BridgeAttachmentSummary dco_decode_bridge_attachment_summary(dynamic raw);
 
-  @protected
-  BridgeBackupReadRequest dco_decode_bridge_backup_read_request(dynamic raw);
+@protected BridgeAttachmentTextPreview dco_decode_bridge_attachment_text_preview(dynamic raw);
 
-  @protected
-  BridgeBackupRestoreError dco_decode_bridge_backup_restore_error(dynamic raw);
+@protected BridgeBackupItem dco_decode_bridge_backup_item(dynamic raw);
 
-  @protected
-  BridgeBackupRestoreResult dco_decode_bridge_backup_restore_result(
-    dynamic raw,
-  );
+@protected BridgeBackupKind dco_decode_bridge_backup_kind(dynamic raw);
 
-  @protected
-  BridgeBackupVerification dco_decode_bridge_backup_verification(dynamic raw);
+@protected BridgeBackupList dco_decode_bridge_backup_list(dynamic raw);
 
-  @protected
-  BridgeEditingAuthorization dco_decode_bridge_editing_authorization(
-    dynamic raw,
-  );
+@protected BridgeBackupReadError dco_decode_bridge_backup_read_error(dynamic raw);
 
-  @protected
-  BridgeEditingAuthorizationError dco_decode_bridge_editing_authorization_error(
-    dynamic raw,
-  );
+@protected BridgeBackupReadRequest dco_decode_bridge_backup_read_request(dynamic raw);
 
-  @protected
-  BridgeEntryContentMutation dco_decode_bridge_entry_content_mutation(
-    dynamic raw,
-  );
+@protected BridgeBackupRestoreError dco_decode_bridge_backup_restore_error(dynamic raw);
 
-  @protected
-  BridgeEntryContentMutationKind dco_decode_bridge_entry_content_mutation_kind(
-    dynamic raw,
-  );
+@protected BridgeBackupRestoreResult dco_decode_bridge_backup_restore_result(dynamic raw);
 
-  @protected
-  BridgeEntryDetail dco_decode_bridge_entry_detail(dynamic raw);
+@protected BridgeBackupVerification dco_decode_bridge_backup_verification(dynamic raw);
 
-  @protected
-  BridgeEntryField dco_decode_bridge_entry_field(dynamic raw);
+@protected BridgeEditingAuthorization dco_decode_bridge_editing_authorization(dynamic raw);
 
-  @protected
-  BridgeEntryFieldInput dco_decode_bridge_entry_field_input(dynamic raw);
+@protected BridgeEditingAuthorizationError dco_decode_bridge_editing_authorization_error(dynamic raw);
 
-  @protected
-  BridgeEntryFieldValue dco_decode_bridge_entry_field_value(dynamic raw);
+@protected BridgeEntryContentMutation dco_decode_bridge_entry_content_mutation(dynamic raw);
 
-  @protected
-  BridgeEntryIcon dco_decode_bridge_entry_icon(dynamic raw);
+@protected BridgeEntryContentMutationKind dco_decode_bridge_entry_content_mutation_kind(dynamic raw);
 
-  @protected
-  BridgeEntryIconKind dco_decode_bridge_entry_icon_kind(dynamic raw);
+@protected BridgeEntryDetail dco_decode_bridge_entry_detail(dynamic raw);
 
-  @protected
-  BridgeEntryLocation dco_decode_bridge_entry_location(dynamic raw);
+@protected BridgeEntryField dco_decode_bridge_entry_field(dynamic raw);
 
-  @protected
-  BridgeEntryMutation dco_decode_bridge_entry_mutation(dynamic raw);
+@protected BridgeEntryFieldInput dco_decode_bridge_entry_field_input(dynamic raw);
 
-  @protected
-  BridgeEntryMutationKind dco_decode_bridge_entry_mutation_kind(dynamic raw);
+@protected BridgeEntryFieldValue dco_decode_bridge_entry_field_value(dynamic raw);
 
-  @protected
-  BridgeEntryPage dco_decode_bridge_entry_page(dynamic raw);
+@protected BridgeEntryIcon dco_decode_bridge_entry_icon(dynamic raw);
 
-  @protected
-  BridgeEntryQuery dco_decode_bridge_entry_query(dynamic raw);
+@protected BridgeEntryIconKind dco_decode_bridge_entry_icon_kind(dynamic raw);
 
-  @protected
-  BridgeEntryQueryKind dco_decode_bridge_entry_query_kind(dynamic raw);
+@protected BridgeEntryLocation dco_decode_bridge_entry_location(dynamic raw);
 
-  @protected
-  BridgeEntrySummary dco_decode_bridge_entry_summary(dynamic raw);
+@protected BridgeEntryMutation dco_decode_bridge_entry_mutation(dynamic raw);
 
-  @protected
-  BridgeEntryTotp dco_decode_bridge_entry_totp(dynamic raw);
+@protected BridgeEntryMutationKind dco_decode_bridge_entry_mutation_kind(dynamic raw);
 
-  @protected
-  BridgeEntryWorkspace dco_decode_bridge_entry_workspace(dynamic raw);
+@protected BridgeEntryPage dco_decode_bridge_entry_page(dynamic raw);
 
-  @protected
-  BridgeEntryWorkspaceResult dco_decode_bridge_entry_workspace_result(
-    dynamic raw,
-  );
+@protected BridgeEntryQuery dco_decode_bridge_entry_query(dynamic raw);
 
-  @protected
-  BridgeGeneratedPassword dco_decode_bridge_generated_password(dynamic raw);
+@protected BridgeEntryQueryKind dco_decode_bridge_entry_query_kind(dynamic raw);
 
-  @protected
-  BridgeGroupMutation dco_decode_bridge_group_mutation(dynamic raw);
+@protected BridgeEntrySummary dco_decode_bridge_entry_summary(dynamic raw);
 
-  @protected
-  BridgeGroupMutationKind dco_decode_bridge_group_mutation_kind(dynamic raw);
+@protected BridgeEntryTotp dco_decode_bridge_entry_totp(dynamic raw);
 
-  @protected
-  BridgeGroupPage dco_decode_bridge_group_page(dynamic raw);
+@protected BridgeEntryWorkspace dco_decode_bridge_entry_workspace(dynamic raw);
 
-  @protected
-  BridgeGroupSummary dco_decode_bridge_group_summary(dynamic raw);
+@protected BridgeEntryWorkspaceResult dco_decode_bridge_entry_workspace_result(dynamic raw);
 
-  @protected
-  BridgeHistoryDetail dco_decode_bridge_history_detail(dynamic raw);
+@protected BridgeGeneratedPassword dco_decode_bridge_generated_password(dynamic raw);
 
-  @protected
-  BridgeHistoryField dco_decode_bridge_history_field(dynamic raw);
+@protected BridgeGroupMutation dco_decode_bridge_group_mutation(dynamic raw);
 
-  @protected
-  BridgeHistoryPage dco_decode_bridge_history_page(dynamic raw);
+@protected BridgeGroupMutationKind dco_decode_bridge_group_mutation_kind(dynamic raw);
 
-  @protected
-  BridgeHistorySummary dco_decode_bridge_history_summary(dynamic raw);
+@protected BridgeGroupPage dco_decode_bridge_group_page(dynamic raw);
 
-  @protected
-  BridgeHostSession dco_decode_bridge_host_session(dynamic raw);
+@protected BridgeGroupSummary dco_decode_bridge_group_summary(dynamic raw);
 
-  @protected
-  BridgeHostState dco_decode_bridge_host_state(dynamic raw);
+@protected BridgeHistoryDetail dco_decode_bridge_history_detail(dynamic raw);
 
-  @protected
-  BridgeManualBackupError dco_decode_bridge_manual_backup_error(dynamic raw);
+@protected BridgeHistoryField dco_decode_bridge_history_field(dynamic raw);
 
-  @protected
-  BridgeManualBackupOutcome dco_decode_bridge_manual_backup_outcome(
-    dynamic raw,
-  );
+@protected BridgeHistoryPage dco_decode_bridge_history_page(dynamic raw);
 
-  @protected
-  BridgeManualBackupReceipt dco_decode_bridge_manual_backup_receipt(
-    dynamic raw,
-  );
+@protected BridgeHistorySummary dco_decode_bridge_history_summary(dynamic raw);
 
-  @protected
-  BridgeManualBackupResult dco_decode_bridge_manual_backup_result(dynamic raw);
+@protected BridgeHostSession dco_decode_bridge_host_session(dynamic raw);
 
-  @protected
-  BridgePasswordOptions dco_decode_bridge_password_options(dynamic raw);
+@protected BridgeHostState dco_decode_bridge_host_state(dynamic raw);
 
-  @protected
-  BridgeQuickUnlockError dco_decode_bridge_quick_unlock_error(dynamic raw);
+@protected BridgeManualBackupError dco_decode_bridge_manual_backup_error(dynamic raw);
 
-  @protected
-  BridgeQuickUnlockState dco_decode_bridge_quick_unlock_state(dynamic raw);
+@protected BridgeManualBackupOutcome dco_decode_bridge_manual_backup_outcome(dynamic raw);
 
-  @protected
-  BridgeReadError dco_decode_bridge_read_error(dynamic raw);
+@protected BridgeManualBackupReceipt dco_decode_bridge_manual_backup_receipt(dynamic raw);
 
-  @protected
-  BridgeReadOnlyReason dco_decode_bridge_read_only_reason(dynamic raw);
+@protected BridgeManualBackupResult dco_decode_bridge_manual_backup_result(dynamic raw);
 
-  @protected
-  BridgeRecoveryCatalogError dco_decode_bridge_recovery_catalog_error(
-    dynamic raw,
-  );
+@protected BridgePasswordOptions dco_decode_bridge_password_options(dynamic raw);
 
-  @protected
-  BridgeRecoveryCatalogItem dco_decode_bridge_recovery_catalog_item(
-    dynamic raw,
-  );
+@protected BridgeQuickUnlockError dco_decode_bridge_quick_unlock_error(dynamic raw);
 
-  @protected
-  BridgeRecoveryCatalogPage dco_decode_bridge_recovery_catalog_page(
-    dynamic raw,
-  );
+@protected BridgeQuickUnlockState dco_decode_bridge_quick_unlock_state(dynamic raw);
 
-  @protected
-  BridgeRecoveryCleanupError dco_decode_bridge_recovery_cleanup_error(
-    dynamic raw,
-  );
+@protected BridgeReadError dco_decode_bridge_read_error(dynamic raw);
 
-  @protected
-  BridgeRecoveryCleanupResult dco_decode_bridge_recovery_cleanup_result(
-    dynamic raw,
-  );
+@protected BridgeReadOnlyReason dco_decode_bridge_read_only_reason(dynamic raw);
 
-  @protected
-  BridgeRecoveryCopyCompletion dco_decode_bridge_recovery_copy_completion(
-    dynamic raw,
-  );
+@protected BridgeRecoveryCatalogError dco_decode_bridge_recovery_catalog_error(dynamic raw);
 
-  @protected
-  BridgeRecoveryCopyError dco_decode_bridge_recovery_copy_error(dynamic raw);
+@protected BridgeRecoveryCatalogItem dco_decode_bridge_recovery_catalog_item(dynamic raw);
 
-  @protected
-  BridgeRecoveryCopyOutcome dco_decode_bridge_recovery_copy_outcome(
-    dynamic raw,
-  );
+@protected BridgeRecoveryCatalogPage dco_decode_bridge_recovery_catalog_page(dynamic raw);
 
-  @protected
-  BridgeRecoveryCopyReceipt dco_decode_bridge_recovery_copy_receipt(
-    dynamic raw,
-  );
+@protected BridgeRecoveryCleanupError dco_decode_bridge_recovery_cleanup_error(dynamic raw);
 
-  @protected
-  BridgeRecoveryCopyResult dco_decode_bridge_recovery_copy_result(dynamic raw);
+@protected BridgeRecoveryCleanupResult dco_decode_bridge_recovery_cleanup_result(dynamic raw);
 
-  @protected
-  BridgeRecoveryDiscardError dco_decode_bridge_recovery_discard_error(
-    dynamic raw,
-  );
+@protected BridgeRecoveryCopyCompletion dco_decode_bridge_recovery_copy_completion(dynamic raw);
 
-  @protected
-  BridgeRecoveryDiscardExecution dco_decode_bridge_recovery_discard_execution(
-    dynamic raw,
-  );
+@protected BridgeRecoveryCopyError dco_decode_bridge_recovery_copy_error(dynamic raw);
 
-  @protected
-  BridgeRecoveryDiscardTicket dco_decode_bridge_recovery_discard_ticket(
-    dynamic raw,
-  );
+@protected BridgeRecoveryCopyOutcome dco_decode_bridge_recovery_copy_outcome(dynamic raw);
 
-  @protected
-  BridgeRecoveryDisposition dco_decode_bridge_recovery_disposition(dynamic raw);
+@protected BridgeRecoveryCopyReceipt dco_decode_bridge_recovery_copy_receipt(dynamic raw);
 
-  @protected
-  BridgeRecoveryState dco_decode_bridge_recovery_state(dynamic raw);
+@protected BridgeRecoveryCopyResult dco_decode_bridge_recovery_copy_result(dynamic raw);
 
-  @protected
-  BridgeRecoveryStateError dco_decode_bridge_recovery_state_error(dynamic raw);
+@protected BridgeRecoveryDiscardError dco_decode_bridge_recovery_discard_error(dynamic raw);
 
-  @protected
-  BridgeRecoveryUnlock dco_decode_bridge_recovery_unlock(dynamic raw);
+@protected BridgeRecoveryDiscardExecution dco_decode_bridge_recovery_discard_execution(dynamic raw);
 
-  @protected
-  BridgeRecoveryUnlockError dco_decode_bridge_recovery_unlock_error(
-    dynamic raw,
-  );
+@protected BridgeRecoveryDiscardTicket dco_decode_bridge_recovery_discard_ticket(dynamic raw);
 
-  @protected
-  BridgeSafeSavePolicy dco_decode_bridge_safe_save_policy(dynamic raw);
+@protected BridgeRecoveryDisposition dco_decode_bridge_recovery_disposition(dynamic raw);
 
-  @protected
-  BridgeSafeSaveRequest dco_decode_bridge_safe_save_request(dynamic raw);
+@protected BridgeRecoveryState dco_decode_bridge_recovery_state(dynamic raw);
 
-  @protected
-  BridgeSaveError dco_decode_bridge_save_error(dynamic raw);
+@protected BridgeRecoveryStateError dco_decode_bridge_recovery_state_error(dynamic raw);
 
-  @protected
-  BridgeSavePhase dco_decode_bridge_save_phase(dynamic raw);
+@protected BridgeRecoveryUnlock dco_decode_bridge_recovery_unlock(dynamic raw);
 
-  @protected
-  BridgeSaveState dco_decode_bridge_save_state(dynamic raw);
+@protected BridgeRecoveryUnlockError dco_decode_bridge_recovery_unlock_error(dynamic raw);
 
-  @protected
-  BridgeSessionCopyCompletion dco_decode_bridge_session_copy_completion(
-    dynamic raw,
-  );
+@protected BridgeSafeSavePolicy dco_decode_bridge_safe_save_policy(dynamic raw);
 
-  @protected
-  BridgeSessionCopyError dco_decode_bridge_session_copy_error(dynamic raw);
+@protected BridgeSafeSaveRequest dco_decode_bridge_safe_save_request(dynamic raw);
 
-  @protected
-  BridgeSessionCopyOutcome dco_decode_bridge_session_copy_outcome(dynamic raw);
+@protected BridgeSaveError dco_decode_bridge_save_error(dynamic raw);
 
-  @protected
-  BridgeSessionCopyReceipt dco_decode_bridge_session_copy_receipt(dynamic raw);
+@protected BridgeSavePhase dco_decode_bridge_save_phase(dynamic raw);
 
-  @protected
-  BridgeSessionCopyResult dco_decode_bridge_session_copy_result(dynamic raw);
+@protected BridgeSaveState dco_decode_bridge_save_state(dynamic raw);
 
-  @protected
-  BridgeSessionWriteState dco_decode_bridge_session_write_state(dynamic raw);
+@protected BridgeSessionCopyCompletion dco_decode_bridge_session_copy_completion(dynamic raw);
 
-  @protected
-  BridgeStructuralActionKind dco_decode_bridge_structural_action_kind(
-    dynamic raw,
-  );
+@protected BridgeSessionCopyError dco_decode_bridge_session_copy_error(dynamic raw);
 
-  @protected
-  BridgeStructuralHistory dco_decode_bridge_structural_history(dynamic raw);
+@protected BridgeSessionCopyOutcome dco_decode_bridge_session_copy_outcome(dynamic raw);
 
-  @protected
-  BridgeStructuralHistoryBlocked dco_decode_bridge_structural_history_blocked(
-    dynamic raw,
-  );
+@protected BridgeSessionCopyReceipt dco_decode_bridge_session_copy_receipt(dynamic raw);
 
-  @protected
-  BridgeStructuralHistoryDirection
-  dco_decode_bridge_structural_history_direction(dynamic raw);
+@protected BridgeSessionCopyResult dco_decode_bridge_session_copy_result(dynamic raw);
 
-  @protected
-  BridgeTotpAlgorithm dco_decode_bridge_totp_algorithm(dynamic raw);
+@protected BridgeSessionWriteState dco_decode_bridge_session_write_state(dynamic raw);
 
-  @protected
-  BridgeTotpMetadata dco_decode_bridge_totp_metadata(dynamic raw);
+@protected BridgeStructuralActionKind dco_decode_bridge_structural_action_kind(dynamic raw);
 
-  @protected
-  BridgeUnlockError dco_decode_bridge_unlock_error(dynamic raw);
+@protected BridgeStructuralHistory dco_decode_bridge_structural_history(dynamic raw);
 
-  @protected
-  BridgeVaultCreationError dco_decode_bridge_vault_creation_error(dynamic raw);
+@protected BridgeStructuralHistoryBlocked dco_decode_bridge_structural_history_blocked(dynamic raw);
 
-  @protected
-  BridgeVaultCreationPhase dco_decode_bridge_vault_creation_phase(dynamic raw);
+@protected BridgeStructuralHistoryDirection dco_decode_bridge_structural_history_direction(dynamic raw);
 
-  @protected
-  BridgeVaultCreationReceipt dco_decode_bridge_vault_creation_receipt(
-    dynamic raw,
-  );
+@protected BridgeTotpAlgorithm dco_decode_bridge_totp_algorithm(dynamic raw);
 
-  @protected
-  BridgeVaultMetadataMutation dco_decode_bridge_vault_metadata_mutation(
-    dynamic raw,
-  );
+@protected BridgeTotpMetadata dco_decode_bridge_totp_metadata(dynamic raw);
 
-  @protected
-  BridgeVaultSettings dco_decode_bridge_vault_settings(dynamic raw);
+@protected BridgeUnlockError dco_decode_bridge_unlock_error(dynamic raw);
 
-  @protected
-  BridgeVaultUnlock dco_decode_bridge_vault_unlock(dynamic raw);
+@protected BridgeVaultCreationError dco_decode_bridge_vault_creation_error(dynamic raw);
 
-  @protected
-  BridgeWebsiteLaunch dco_decode_bridge_website_launch(dynamic raw);
+@protected BridgeVaultCreationPhase dco_decode_bridge_vault_creation_phase(dynamic raw);
 
-  @protected
-  int dco_decode_i_32(dynamic raw);
+@protected BridgeVaultCreationReceipt dco_decode_bridge_vault_creation_receipt(dynamic raw);
 
-  @protected
-  PlatformInt64 dco_decode_i_64(dynamic raw);
+@protected BridgeVaultMetadataMutation dco_decode_bridge_vault_metadata_mutation(dynamic raw);
 
-  @protected
-  List<String> dco_decode_list_String(dynamic raw);
+@protected BridgeVaultSettings dco_decode_bridge_vault_settings(dynamic raw);
 
-  @protected
-  List<BridgeAttachmentSummary> dco_decode_list_bridge_attachment_summary(
-    dynamic raw,
-  );
+@protected BridgeVaultUnlock dco_decode_bridge_vault_unlock(dynamic raw);
 
-  @protected
-  List<BridgeBackupItem> dco_decode_list_bridge_backup_item(dynamic raw);
+@protected BridgeWebsiteLaunch dco_decode_bridge_website_launch(dynamic raw);
 
-  @protected
-  List<BridgeEntryField> dco_decode_list_bridge_entry_field(dynamic raw);
+@protected int dco_decode_i_32(dynamic raw);
 
-  @protected
-  List<BridgeEntryFieldInput> dco_decode_list_bridge_entry_field_input(
-    dynamic raw,
-  );
+@protected PlatformInt64 dco_decode_i_64(dynamic raw);
 
-  @protected
-  List<BridgeEntryMutation> dco_decode_list_bridge_entry_mutation(dynamic raw);
+@protected List<String> dco_decode_list_String(dynamic raw);
 
-  @protected
-  List<BridgeEntrySummary> dco_decode_list_bridge_entry_summary(dynamic raw);
+@protected List<BridgeAttachmentSummary> dco_decode_list_bridge_attachment_summary(dynamic raw);
 
-  @protected
-  List<BridgeGroupSummary> dco_decode_list_bridge_group_summary(dynamic raw);
+@protected List<BridgeBackupItem> dco_decode_list_bridge_backup_item(dynamic raw);
 
-  @protected
-  List<BridgeHistorySummary> dco_decode_list_bridge_history_summary(
-    dynamic raw,
-  );
+@protected List<BridgeEntryField> dco_decode_list_bridge_entry_field(dynamic raw);
 
-  @protected
-  List<BridgeHostSession> dco_decode_list_bridge_host_session(dynamic raw);
+@protected List<BridgeEntryFieldInput> dco_decode_list_bridge_entry_field_input(dynamic raw);
 
-  @protected
-  List<BridgeReadOnlyReason> dco_decode_list_bridge_read_only_reason(
-    dynamic raw,
-  );
+@protected List<BridgeEntryMutation> dco_decode_list_bridge_entry_mutation(dynamic raw);
 
-  @protected
-  List<BridgeRecoveryCatalogItem> dco_decode_list_bridge_recovery_catalog_item(
-    dynamic raw,
-  );
+@protected List<BridgeEntrySummary> dco_decode_list_bridge_entry_summary(dynamic raw);
 
-  @protected
-  Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
+@protected List<BridgeGroupSummary> dco_decode_list_bridge_group_summary(dynamic raw);
 
-  @protected
-  String? dco_decode_opt_String(dynamic raw);
+@protected List<BridgeHistorySummary> dco_decode_list_bridge_history_summary(dynamic raw);
 
-  @protected
-  bool? dco_decode_opt_box_autoadd_bool(dynamic raw);
+@protected List<BridgeHostSession> dco_decode_list_bridge_host_session(dynamic raw);
 
-  @protected
-  BridgeEntryIcon? dco_decode_opt_box_autoadd_bridge_entry_icon(dynamic raw);
+@protected List<BridgeReadOnlyReason> dco_decode_list_bridge_read_only_reason(dynamic raw);
 
-  @protected
-  BridgeEntryLocation? dco_decode_opt_box_autoadd_bridge_entry_location(
-    dynamic raw,
-  );
+@protected List<BridgeRecoveryCatalogItem> dco_decode_list_bridge_recovery_catalog_item(dynamic raw);
 
-  @protected
-  BridgeEntryTotp? dco_decode_opt_box_autoadd_bridge_entry_totp(dynamic raw);
+@protected Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
-  @protected
-  BridgeRecoveryDiscardError?
-  dco_decode_opt_box_autoadd_bridge_recovery_discard_error(dynamic raw);
+@protected String? dco_decode_opt_String(dynamic raw);
 
-  @protected
-  BridgeStructuralActionKind?
-  dco_decode_opt_box_autoadd_bridge_structural_action_kind(dynamic raw);
+@protected bool? dco_decode_opt_box_autoadd_bool(dynamic raw);
 
-  @protected
-  BridgeTotpMetadata? dco_decode_opt_box_autoadd_bridge_totp_metadata(
-    dynamic raw,
-  );
+@protected BridgeEntryIcon? dco_decode_opt_box_autoadd_bridge_entry_icon(dynamic raw);
 
-  @protected
-  PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw);
+@protected BridgeEntryLocation? dco_decode_opt_box_autoadd_bridge_entry_location(dynamic raw);
 
-  @protected
-  int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
+@protected BridgeEntryTotp? dco_decode_opt_box_autoadd_bridge_entry_totp(dynamic raw);
 
-  @protected
-  BigInt? dco_decode_opt_box_autoadd_u_64(dynamic raw);
+@protected BridgeRecoveryDiscardError? dco_decode_opt_box_autoadd_bridge_recovery_discard_error(dynamic raw);
 
-  @protected
-  List<String>? dco_decode_opt_list_String(dynamic raw);
+@protected BridgeStructuralActionKind? dco_decode_opt_box_autoadd_bridge_structural_action_kind(dynamic raw);
 
-  @protected
-  int dco_decode_u_32(dynamic raw);
+@protected BridgeTotpMetadata? dco_decode_opt_box_autoadd_bridge_totp_metadata(dynamic raw);
 
-  @protected
-  BigInt dco_decode_u_64(dynamic raw);
+@protected PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw);
 
-  @protected
-  int dco_decode_u_8(dynamic raw);
+@protected int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
 
-  @protected
-  void dco_decode_unit(dynamic raw);
+@protected BigInt? dco_decode_opt_box_autoadd_u_64(dynamic raw);
 
-  @protected
-  String sse_decode_String(SseDeserializer deserializer);
+@protected List<String>? dco_decode_opt_list_String(dynamic raw);
 
-  @protected
-  bool sse_decode_bool(SseDeserializer deserializer);
+@protected int dco_decode_u_32(dynamic raw);
 
-  @protected
-  bool sse_decode_box_autoadd_bool(SseDeserializer deserializer);
+@protected BigInt dco_decode_u_64(dynamic raw);
 
-  @protected
-  BridgeBackupReadRequest sse_decode_box_autoadd_bridge_backup_read_request(
-    SseDeserializer deserializer,
-  );
+@protected int dco_decode_u_8(dynamic raw);
 
-  @protected
-  BridgeEntryContentMutation
-  sse_decode_box_autoadd_bridge_entry_content_mutation(
-    SseDeserializer deserializer,
-  );
+@protected void dco_decode_unit(dynamic raw);
 
-  @protected
-  BridgeEntryIcon sse_decode_box_autoadd_bridge_entry_icon(
-    SseDeserializer deserializer,
-  );
+@protected String sse_decode_String(SseDeserializer deserializer);
 
-  @protected
-  BridgeEntryLocation sse_decode_box_autoadd_bridge_entry_location(
-    SseDeserializer deserializer,
-  );
+@protected bool sse_decode_bool(SseDeserializer deserializer);
 
-  @protected
-  BridgeEntryQuery sse_decode_box_autoadd_bridge_entry_query(
-    SseDeserializer deserializer,
-  );
+@protected bool sse_decode_box_autoadd_bool(SseDeserializer deserializer);
 
-  @protected
-  BridgeEntryTotp sse_decode_box_autoadd_bridge_entry_totp(
-    SseDeserializer deserializer,
-  );
+@protected BridgeBackupReadRequest sse_decode_box_autoadd_bridge_backup_read_request(SseDeserializer deserializer);
 
-  @protected
-  BridgeEntryWorkspace sse_decode_box_autoadd_bridge_entry_workspace(
-    SseDeserializer deserializer,
-  );
+@protected BridgeEntryContentMutation sse_decode_box_autoadd_bridge_entry_content_mutation(SseDeserializer deserializer);
 
-  @protected
-  BridgeGroupMutation sse_decode_box_autoadd_bridge_group_mutation(
-    SseDeserializer deserializer,
-  );
+@protected BridgeEntryIcon sse_decode_box_autoadd_bridge_entry_icon(SseDeserializer deserializer);
 
-  @protected
-  BridgePasswordOptions sse_decode_box_autoadd_bridge_password_options(
-    SseDeserializer deserializer,
-  );
+@protected BridgeEntryLocation sse_decode_box_autoadd_bridge_entry_location(SseDeserializer deserializer);
 
-  @protected
-  BridgeRecoveryDiscardError
-  sse_decode_box_autoadd_bridge_recovery_discard_error(
-    SseDeserializer deserializer,
-  );
+@protected BridgeEntryQuery sse_decode_box_autoadd_bridge_entry_query(SseDeserializer deserializer);
 
-  @protected
-  BridgeSafeSavePolicy sse_decode_box_autoadd_bridge_safe_save_policy(
-    SseDeserializer deserializer,
-  );
+@protected BridgeEntryTotp sse_decode_box_autoadd_bridge_entry_totp(SseDeserializer deserializer);
 
-  @protected
-  BridgeSafeSaveRequest sse_decode_box_autoadd_bridge_safe_save_request(
-    SseDeserializer deserializer,
-  );
+@protected BridgeEntryWorkspace sse_decode_box_autoadd_bridge_entry_workspace(SseDeserializer deserializer);
 
-  @protected
-  BridgeStructuralActionKind
-  sse_decode_box_autoadd_bridge_structural_action_kind(
-    SseDeserializer deserializer,
-  );
+@protected BridgeGroupMutation sse_decode_box_autoadd_bridge_group_mutation(SseDeserializer deserializer);
 
-  @protected
-  BridgeTotpMetadata sse_decode_box_autoadd_bridge_totp_metadata(
-    SseDeserializer deserializer,
-  );
+@protected BridgePasswordOptions sse_decode_box_autoadd_bridge_password_options(SseDeserializer deserializer);
 
-  @protected
-  BridgeVaultMetadataMutation
-  sse_decode_box_autoadd_bridge_vault_metadata_mutation(
-    SseDeserializer deserializer,
-  );
+@protected BridgeRecoveryDiscardError sse_decode_box_autoadd_bridge_recovery_discard_error(SseDeserializer deserializer);
 
-  @protected
-  PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer);
+@protected BridgeSafeSavePolicy sse_decode_box_autoadd_bridge_safe_save_policy(SseDeserializer deserializer);
 
-  @protected
-  int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
+@protected BridgeSafeSaveRequest sse_decode_box_autoadd_bridge_safe_save_request(SseDeserializer deserializer);
 
-  @protected
-  BigInt sse_decode_box_autoadd_u_64(SseDeserializer deserializer);
+@protected BridgeStructuralActionKind sse_decode_box_autoadd_bridge_structural_action_kind(SseDeserializer deserializer);
 
-  @protected
-  BridgeAttachmentExportError sse_decode_bridge_attachment_export_error(
-    SseDeserializer deserializer,
-  );
+@protected BridgeTotpMetadata sse_decode_box_autoadd_bridge_totp_metadata(SseDeserializer deserializer);
 
-  @protected
-  BridgeAttachmentExportResult sse_decode_bridge_attachment_export_result(
-    SseDeserializer deserializer,
-  );
+@protected BridgeVaultMetadataMutation sse_decode_box_autoadd_bridge_vault_metadata_mutation(SseDeserializer deserializer);
 
-  @protected
-  BridgeAttachmentPage sse_decode_bridge_attachment_page(
-    SseDeserializer deserializer,
-  );
+@protected PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer);
 
-  @protected
-  BridgeAttachmentSummary sse_decode_bridge_attachment_summary(
-    SseDeserializer deserializer,
-  );
+@protected int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
 
-  @protected
-  BridgeBackupItem sse_decode_bridge_backup_item(SseDeserializer deserializer);
+@protected BigInt sse_decode_box_autoadd_u_64(SseDeserializer deserializer);
 
-  @protected
-  BridgeBackupKind sse_decode_bridge_backup_kind(SseDeserializer deserializer);
+@protected BridgeAttachmentExportError sse_decode_bridge_attachment_export_error(SseDeserializer deserializer);
 
-  @protected
-  BridgeBackupList sse_decode_bridge_backup_list(SseDeserializer deserializer);
+@protected BridgeAttachmentExportResult sse_decode_bridge_attachment_export_result(SseDeserializer deserializer);
 
-  @protected
-  BridgeBackupReadError sse_decode_bridge_backup_read_error(
-    SseDeserializer deserializer,
-  );
+@protected BridgeAttachmentPage sse_decode_bridge_attachment_page(SseDeserializer deserializer);
 
-  @protected
-  BridgeBackupReadRequest sse_decode_bridge_backup_read_request(
-    SseDeserializer deserializer,
-  );
+@protected BridgeAttachmentSummary sse_decode_bridge_attachment_summary(SseDeserializer deserializer);
 
-  @protected
-  BridgeBackupRestoreError sse_decode_bridge_backup_restore_error(
-    SseDeserializer deserializer,
-  );
+@protected BridgeAttachmentTextPreview sse_decode_bridge_attachment_text_preview(SseDeserializer deserializer);
 
-  @protected
-  BridgeBackupRestoreResult sse_decode_bridge_backup_restore_result(
-    SseDeserializer deserializer,
-  );
+@protected BridgeBackupItem sse_decode_bridge_backup_item(SseDeserializer deserializer);
 
-  @protected
-  BridgeBackupVerification sse_decode_bridge_backup_verification(
-    SseDeserializer deserializer,
-  );
+@protected BridgeBackupKind sse_decode_bridge_backup_kind(SseDeserializer deserializer);
 
-  @protected
-  BridgeEditingAuthorization sse_decode_bridge_editing_authorization(
-    SseDeserializer deserializer,
-  );
+@protected BridgeBackupList sse_decode_bridge_backup_list(SseDeserializer deserializer);
 
-  @protected
-  BridgeEditingAuthorizationError sse_decode_bridge_editing_authorization_error(
-    SseDeserializer deserializer,
-  );
+@protected BridgeBackupReadError sse_decode_bridge_backup_read_error(SseDeserializer deserializer);
 
-  @protected
-  BridgeEntryContentMutation sse_decode_bridge_entry_content_mutation(
-    SseDeserializer deserializer,
-  );
+@protected BridgeBackupReadRequest sse_decode_bridge_backup_read_request(SseDeserializer deserializer);
 
-  @protected
-  BridgeEntryContentMutationKind sse_decode_bridge_entry_content_mutation_kind(
-    SseDeserializer deserializer,
-  );
+@protected BridgeBackupRestoreError sse_decode_bridge_backup_restore_error(SseDeserializer deserializer);
 
-  @protected
-  BridgeEntryDetail sse_decode_bridge_entry_detail(
-    SseDeserializer deserializer,
-  );
+@protected BridgeBackupRestoreResult sse_decode_bridge_backup_restore_result(SseDeserializer deserializer);
 
-  @protected
-  BridgeEntryField sse_decode_bridge_entry_field(SseDeserializer deserializer);
+@protected BridgeBackupVerification sse_decode_bridge_backup_verification(SseDeserializer deserializer);
 
-  @protected
-  BridgeEntryFieldInput sse_decode_bridge_entry_field_input(
-    SseDeserializer deserializer,
-  );
+@protected BridgeEditingAuthorization sse_decode_bridge_editing_authorization(SseDeserializer deserializer);
 
-  @protected
-  BridgeEntryFieldValue sse_decode_bridge_entry_field_value(
-    SseDeserializer deserializer,
-  );
+@protected BridgeEditingAuthorizationError sse_decode_bridge_editing_authorization_error(SseDeserializer deserializer);
 
-  @protected
-  BridgeEntryIcon sse_decode_bridge_entry_icon(SseDeserializer deserializer);
+@protected BridgeEntryContentMutation sse_decode_bridge_entry_content_mutation(SseDeserializer deserializer);
 
-  @protected
-  BridgeEntryIconKind sse_decode_bridge_entry_icon_kind(
-    SseDeserializer deserializer,
-  );
+@protected BridgeEntryContentMutationKind sse_decode_bridge_entry_content_mutation_kind(SseDeserializer deserializer);
 
-  @protected
-  BridgeEntryLocation sse_decode_bridge_entry_location(
-    SseDeserializer deserializer,
-  );
+@protected BridgeEntryDetail sse_decode_bridge_entry_detail(SseDeserializer deserializer);
 
-  @protected
-  BridgeEntryMutation sse_decode_bridge_entry_mutation(
-    SseDeserializer deserializer,
-  );
+@protected BridgeEntryField sse_decode_bridge_entry_field(SseDeserializer deserializer);
 
-  @protected
-  BridgeEntryMutationKind sse_decode_bridge_entry_mutation_kind(
-    SseDeserializer deserializer,
-  );
+@protected BridgeEntryFieldInput sse_decode_bridge_entry_field_input(SseDeserializer deserializer);
 
-  @protected
-  BridgeEntryPage sse_decode_bridge_entry_page(SseDeserializer deserializer);
+@protected BridgeEntryFieldValue sse_decode_bridge_entry_field_value(SseDeserializer deserializer);
 
-  @protected
-  BridgeEntryQuery sse_decode_bridge_entry_query(SseDeserializer deserializer);
+@protected BridgeEntryIcon sse_decode_bridge_entry_icon(SseDeserializer deserializer);
 
-  @protected
-  BridgeEntryQueryKind sse_decode_bridge_entry_query_kind(
-    SseDeserializer deserializer,
-  );
+@protected BridgeEntryIconKind sse_decode_bridge_entry_icon_kind(SseDeserializer deserializer);
 
-  @protected
-  BridgeEntrySummary sse_decode_bridge_entry_summary(
-    SseDeserializer deserializer,
-  );
+@protected BridgeEntryLocation sse_decode_bridge_entry_location(SseDeserializer deserializer);
 
-  @protected
-  BridgeEntryTotp sse_decode_bridge_entry_totp(SseDeserializer deserializer);
+@protected BridgeEntryMutation sse_decode_bridge_entry_mutation(SseDeserializer deserializer);
 
-  @protected
-  BridgeEntryWorkspace sse_decode_bridge_entry_workspace(
-    SseDeserializer deserializer,
-  );
+@protected BridgeEntryMutationKind sse_decode_bridge_entry_mutation_kind(SseDeserializer deserializer);
 
-  @protected
-  BridgeEntryWorkspaceResult sse_decode_bridge_entry_workspace_result(
-    SseDeserializer deserializer,
-  );
+@protected BridgeEntryPage sse_decode_bridge_entry_page(SseDeserializer deserializer);
 
-  @protected
-  BridgeGeneratedPassword sse_decode_bridge_generated_password(
-    SseDeserializer deserializer,
-  );
+@protected BridgeEntryQuery sse_decode_bridge_entry_query(SseDeserializer deserializer);
 
-  @protected
-  BridgeGroupMutation sse_decode_bridge_group_mutation(
-    SseDeserializer deserializer,
-  );
+@protected BridgeEntryQueryKind sse_decode_bridge_entry_query_kind(SseDeserializer deserializer);
 
-  @protected
-  BridgeGroupMutationKind sse_decode_bridge_group_mutation_kind(
-    SseDeserializer deserializer,
-  );
+@protected BridgeEntrySummary sse_decode_bridge_entry_summary(SseDeserializer deserializer);
 
-  @protected
-  BridgeGroupPage sse_decode_bridge_group_page(SseDeserializer deserializer);
+@protected BridgeEntryTotp sse_decode_bridge_entry_totp(SseDeserializer deserializer);
 
-  @protected
-  BridgeGroupSummary sse_decode_bridge_group_summary(
-    SseDeserializer deserializer,
-  );
+@protected BridgeEntryWorkspace sse_decode_bridge_entry_workspace(SseDeserializer deserializer);
 
-  @protected
-  BridgeHistoryDetail sse_decode_bridge_history_detail(
-    SseDeserializer deserializer,
-  );
+@protected BridgeEntryWorkspaceResult sse_decode_bridge_entry_workspace_result(SseDeserializer deserializer);
 
-  @protected
-  BridgeHistoryField sse_decode_bridge_history_field(
-    SseDeserializer deserializer,
-  );
+@protected BridgeGeneratedPassword sse_decode_bridge_generated_password(SseDeserializer deserializer);
 
-  @protected
-  BridgeHistoryPage sse_decode_bridge_history_page(
-    SseDeserializer deserializer,
-  );
+@protected BridgeGroupMutation sse_decode_bridge_group_mutation(SseDeserializer deserializer);
 
-  @protected
-  BridgeHistorySummary sse_decode_bridge_history_summary(
-    SseDeserializer deserializer,
-  );
+@protected BridgeGroupMutationKind sse_decode_bridge_group_mutation_kind(SseDeserializer deserializer);
 
-  @protected
-  BridgeHostSession sse_decode_bridge_host_session(
-    SseDeserializer deserializer,
-  );
+@protected BridgeGroupPage sse_decode_bridge_group_page(SseDeserializer deserializer);
 
-  @protected
-  BridgeHostState sse_decode_bridge_host_state(SseDeserializer deserializer);
+@protected BridgeGroupSummary sse_decode_bridge_group_summary(SseDeserializer deserializer);
 
-  @protected
-  BridgeManualBackupError sse_decode_bridge_manual_backup_error(
-    SseDeserializer deserializer,
-  );
+@protected BridgeHistoryDetail sse_decode_bridge_history_detail(SseDeserializer deserializer);
 
-  @protected
-  BridgeManualBackupOutcome sse_decode_bridge_manual_backup_outcome(
-    SseDeserializer deserializer,
-  );
+@protected BridgeHistoryField sse_decode_bridge_history_field(SseDeserializer deserializer);
 
-  @protected
-  BridgeManualBackupReceipt sse_decode_bridge_manual_backup_receipt(
-    SseDeserializer deserializer,
-  );
+@protected BridgeHistoryPage sse_decode_bridge_history_page(SseDeserializer deserializer);
 
-  @protected
-  BridgeManualBackupResult sse_decode_bridge_manual_backup_result(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgePasswordOptions sse_decode_bridge_password_options(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeQuickUnlockError sse_decode_bridge_quick_unlock_error(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeQuickUnlockState sse_decode_bridge_quick_unlock_state(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeReadError sse_decode_bridge_read_error(SseDeserializer deserializer);
-
-  @protected
-  BridgeReadOnlyReason sse_decode_bridge_read_only_reason(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeRecoveryCatalogError sse_decode_bridge_recovery_catalog_error(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeRecoveryCatalogItem sse_decode_bridge_recovery_catalog_item(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeRecoveryCatalogPage sse_decode_bridge_recovery_catalog_page(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeRecoveryCleanupError sse_decode_bridge_recovery_cleanup_error(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeRecoveryCleanupResult sse_decode_bridge_recovery_cleanup_result(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeRecoveryCopyCompletion sse_decode_bridge_recovery_copy_completion(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeRecoveryCopyError sse_decode_bridge_recovery_copy_error(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeRecoveryCopyOutcome sse_decode_bridge_recovery_copy_outcome(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeRecoveryCopyReceipt sse_decode_bridge_recovery_copy_receipt(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeRecoveryCopyResult sse_decode_bridge_recovery_copy_result(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeRecoveryDiscardError sse_decode_bridge_recovery_discard_error(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeRecoveryDiscardExecution sse_decode_bridge_recovery_discard_execution(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeRecoveryDiscardTicket sse_decode_bridge_recovery_discard_ticket(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeRecoveryDisposition sse_decode_bridge_recovery_disposition(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeRecoveryState sse_decode_bridge_recovery_state(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeRecoveryStateError sse_decode_bridge_recovery_state_error(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeRecoveryUnlock sse_decode_bridge_recovery_unlock(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeRecoveryUnlockError sse_decode_bridge_recovery_unlock_error(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeSafeSavePolicy sse_decode_bridge_safe_save_policy(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeSafeSaveRequest sse_decode_bridge_safe_save_request(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeSaveError sse_decode_bridge_save_error(SseDeserializer deserializer);
-
-  @protected
-  BridgeSavePhase sse_decode_bridge_save_phase(SseDeserializer deserializer);
-
-  @protected
-  BridgeSaveState sse_decode_bridge_save_state(SseDeserializer deserializer);
-
-  @protected
-  BridgeSessionCopyCompletion sse_decode_bridge_session_copy_completion(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeSessionCopyError sse_decode_bridge_session_copy_error(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeSessionCopyOutcome sse_decode_bridge_session_copy_outcome(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeSessionCopyReceipt sse_decode_bridge_session_copy_receipt(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeSessionCopyResult sse_decode_bridge_session_copy_result(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeSessionWriteState sse_decode_bridge_session_write_state(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeStructuralActionKind sse_decode_bridge_structural_action_kind(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeStructuralHistory sse_decode_bridge_structural_history(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeStructuralHistoryBlocked sse_decode_bridge_structural_history_blocked(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeStructuralHistoryDirection
-  sse_decode_bridge_structural_history_direction(SseDeserializer deserializer);
-
-  @protected
-  BridgeTotpAlgorithm sse_decode_bridge_totp_algorithm(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeTotpMetadata sse_decode_bridge_totp_metadata(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeUnlockError sse_decode_bridge_unlock_error(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeVaultCreationError sse_decode_bridge_vault_creation_error(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeVaultCreationPhase sse_decode_bridge_vault_creation_phase(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeVaultCreationReceipt sse_decode_bridge_vault_creation_receipt(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeVaultMetadataMutation sse_decode_bridge_vault_metadata_mutation(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeVaultSettings sse_decode_bridge_vault_settings(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeVaultUnlock sse_decode_bridge_vault_unlock(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeWebsiteLaunch sse_decode_bridge_website_launch(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  int sse_decode_i_32(SseDeserializer deserializer);
-
-  @protected
-  PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
-
-  @protected
-  List<String> sse_decode_list_String(SseDeserializer deserializer);
-
-  @protected
-  List<BridgeAttachmentSummary> sse_decode_list_bridge_attachment_summary(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  List<BridgeBackupItem> sse_decode_list_bridge_backup_item(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  List<BridgeEntryField> sse_decode_list_bridge_entry_field(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  List<BridgeEntryFieldInput> sse_decode_list_bridge_entry_field_input(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  List<BridgeEntryMutation> sse_decode_list_bridge_entry_mutation(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  List<BridgeEntrySummary> sse_decode_list_bridge_entry_summary(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  List<BridgeGroupSummary> sse_decode_list_bridge_group_summary(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  List<BridgeHistorySummary> sse_decode_list_bridge_history_summary(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  List<BridgeHostSession> sse_decode_list_bridge_host_session(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  List<BridgeReadOnlyReason> sse_decode_list_bridge_read_only_reason(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  List<BridgeRecoveryCatalogItem> sse_decode_list_bridge_recovery_catalog_item(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
-
-  @protected
-  String? sse_decode_opt_String(SseDeserializer deserializer);
-
-  @protected
-  bool? sse_decode_opt_box_autoadd_bool(SseDeserializer deserializer);
-
-  @protected
-  BridgeEntryIcon? sse_decode_opt_box_autoadd_bridge_entry_icon(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeEntryLocation? sse_decode_opt_box_autoadd_bridge_entry_location(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeEntryTotp? sse_decode_opt_box_autoadd_bridge_entry_totp(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeRecoveryDiscardError?
-  sse_decode_opt_box_autoadd_bridge_recovery_discard_error(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeStructuralActionKind?
-  sse_decode_opt_box_autoadd_bridge_structural_action_kind(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeTotpMetadata? sse_decode_opt_box_autoadd_bridge_totp_metadata(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer);
-
-  @protected
-  int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
-
-  @protected
-  BigInt? sse_decode_opt_box_autoadd_u_64(SseDeserializer deserializer);
-
-  @protected
-  List<String>? sse_decode_opt_list_String(SseDeserializer deserializer);
-
-  @protected
-  int sse_decode_u_32(SseDeserializer deserializer);
-
-  @protected
-  BigInt sse_decode_u_64(SseDeserializer deserializer);
-
-  @protected
-  int sse_decode_u_8(SseDeserializer deserializer);
-
-  @protected
-  void sse_decode_unit(SseDeserializer deserializer);
-
-  @protected
-  void sse_encode_String(String self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_bool(bool self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_box_autoadd_bool(bool self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_box_autoadd_bridge_backup_read_request(
-    BridgeBackupReadRequest self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_box_autoadd_bridge_entry_content_mutation(
-    BridgeEntryContentMutation self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_box_autoadd_bridge_entry_icon(
-    BridgeEntryIcon self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_box_autoadd_bridge_entry_location(
-    BridgeEntryLocation self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_box_autoadd_bridge_entry_query(
-    BridgeEntryQuery self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_box_autoadd_bridge_entry_totp(
-    BridgeEntryTotp self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_box_autoadd_bridge_entry_workspace(
-    BridgeEntryWorkspace self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_box_autoadd_bridge_group_mutation(
-    BridgeGroupMutation self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_box_autoadd_bridge_password_options(
-    BridgePasswordOptions self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_box_autoadd_bridge_recovery_discard_error(
-    BridgeRecoveryDiscardError self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_box_autoadd_bridge_safe_save_policy(
-    BridgeSafeSavePolicy self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_box_autoadd_bridge_safe_save_request(
-    BridgeSafeSaveRequest self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_box_autoadd_bridge_structural_action_kind(
-    BridgeStructuralActionKind self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_box_autoadd_bridge_totp_metadata(
-    BridgeTotpMetadata self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_box_autoadd_bridge_vault_metadata_mutation(
-    BridgeVaultMetadataMutation self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_box_autoadd_i_64(
-    PlatformInt64 self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_box_autoadd_u_64(BigInt self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_bridge_attachment_export_error(
-    BridgeAttachmentExportError self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_attachment_export_result(
-    BridgeAttachmentExportResult self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_attachment_page(
-    BridgeAttachmentPage self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_attachment_summary(
-    BridgeAttachmentSummary self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_backup_item(
-    BridgeBackupItem self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_backup_kind(
-    BridgeBackupKind self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_backup_list(
-    BridgeBackupList self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_backup_read_error(
-    BridgeBackupReadError self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_backup_read_request(
-    BridgeBackupReadRequest self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_backup_restore_error(
-    BridgeBackupRestoreError self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_backup_restore_result(
-    BridgeBackupRestoreResult self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_backup_verification(
-    BridgeBackupVerification self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_editing_authorization(
-    BridgeEditingAuthorization self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_editing_authorization_error(
-    BridgeEditingAuthorizationError self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_entry_content_mutation(
-    BridgeEntryContentMutation self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_entry_content_mutation_kind(
-    BridgeEntryContentMutationKind self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_entry_detail(
-    BridgeEntryDetail self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_entry_field(
-    BridgeEntryField self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_entry_field_input(
-    BridgeEntryFieldInput self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_entry_field_value(
-    BridgeEntryFieldValue self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_entry_icon(
-    BridgeEntryIcon self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_entry_icon_kind(
-    BridgeEntryIconKind self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_entry_location(
-    BridgeEntryLocation self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_entry_mutation(
-    BridgeEntryMutation self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_entry_mutation_kind(
-    BridgeEntryMutationKind self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_entry_page(
-    BridgeEntryPage self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_entry_query(
-    BridgeEntryQuery self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_entry_query_kind(
-    BridgeEntryQueryKind self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_entry_summary(
-    BridgeEntrySummary self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_entry_totp(
-    BridgeEntryTotp self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_entry_workspace(
-    BridgeEntryWorkspace self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_entry_workspace_result(
-    BridgeEntryWorkspaceResult self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_generated_password(
-    BridgeGeneratedPassword self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_group_mutation(
-    BridgeGroupMutation self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_group_mutation_kind(
-    BridgeGroupMutationKind self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_group_page(
-    BridgeGroupPage self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_group_summary(
-    BridgeGroupSummary self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_history_detail(
-    BridgeHistoryDetail self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_history_field(
-    BridgeHistoryField self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_history_page(
-    BridgeHistoryPage self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_history_summary(
-    BridgeHistorySummary self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_host_session(
-    BridgeHostSession self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_host_state(
-    BridgeHostState self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_manual_backup_error(
-    BridgeManualBackupError self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_manual_backup_outcome(
-    BridgeManualBackupOutcome self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_manual_backup_receipt(
-    BridgeManualBackupReceipt self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_manual_backup_result(
-    BridgeManualBackupResult self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_password_options(
-    BridgePasswordOptions self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_quick_unlock_error(
-    BridgeQuickUnlockError self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_quick_unlock_state(
-    BridgeQuickUnlockState self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_read_error(
-    BridgeReadError self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_read_only_reason(
-    BridgeReadOnlyReason self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_recovery_catalog_error(
-    BridgeRecoveryCatalogError self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_recovery_catalog_item(
-    BridgeRecoveryCatalogItem self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_recovery_catalog_page(
-    BridgeRecoveryCatalogPage self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_recovery_cleanup_error(
-    BridgeRecoveryCleanupError self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_recovery_cleanup_result(
-    BridgeRecoveryCleanupResult self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_recovery_copy_completion(
-    BridgeRecoveryCopyCompletion self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_recovery_copy_error(
-    BridgeRecoveryCopyError self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_recovery_copy_outcome(
-    BridgeRecoveryCopyOutcome self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_recovery_copy_receipt(
-    BridgeRecoveryCopyReceipt self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_recovery_copy_result(
-    BridgeRecoveryCopyResult self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_recovery_discard_error(
-    BridgeRecoveryDiscardError self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_recovery_discard_execution(
-    BridgeRecoveryDiscardExecution self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_recovery_discard_ticket(
-    BridgeRecoveryDiscardTicket self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_recovery_disposition(
-    BridgeRecoveryDisposition self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_recovery_state(
-    BridgeRecoveryState self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_recovery_state_error(
-    BridgeRecoveryStateError self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_recovery_unlock(
-    BridgeRecoveryUnlock self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_recovery_unlock_error(
-    BridgeRecoveryUnlockError self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_safe_save_policy(
-    BridgeSafeSavePolicy self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_safe_save_request(
-    BridgeSafeSaveRequest self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_save_error(
-    BridgeSaveError self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_save_phase(
-    BridgeSavePhase self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_save_state(
-    BridgeSaveState self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_session_copy_completion(
-    BridgeSessionCopyCompletion self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_session_copy_error(
-    BridgeSessionCopyError self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_session_copy_outcome(
-    BridgeSessionCopyOutcome self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_session_copy_receipt(
-    BridgeSessionCopyReceipt self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_session_copy_result(
-    BridgeSessionCopyResult self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_session_write_state(
-    BridgeSessionWriteState self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_structural_action_kind(
-    BridgeStructuralActionKind self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_structural_history(
-    BridgeStructuralHistory self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_structural_history_blocked(
-    BridgeStructuralHistoryBlocked self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_structural_history_direction(
-    BridgeStructuralHistoryDirection self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_totp_algorithm(
-    BridgeTotpAlgorithm self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_totp_metadata(
-    BridgeTotpMetadata self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_unlock_error(
-    BridgeUnlockError self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_vault_creation_error(
-    BridgeVaultCreationError self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_vault_creation_phase(
-    BridgeVaultCreationPhase self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_vault_creation_receipt(
-    BridgeVaultCreationReceipt self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_vault_metadata_mutation(
-    BridgeVaultMetadataMutation self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_vault_settings(
-    BridgeVaultSettings self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_vault_unlock(
-    BridgeVaultUnlock self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_website_launch(
-    BridgeWebsiteLaunch self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_i_32(int self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_list_String(List<String> self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_list_bridge_attachment_summary(
-    List<BridgeAttachmentSummary> self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_list_bridge_backup_item(
-    List<BridgeBackupItem> self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_list_bridge_entry_field(
-    List<BridgeEntryField> self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_list_bridge_entry_field_input(
-    List<BridgeEntryFieldInput> self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_list_bridge_entry_mutation(
-    List<BridgeEntryMutation> self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_list_bridge_entry_summary(
-    List<BridgeEntrySummary> self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_list_bridge_group_summary(
-    List<BridgeGroupSummary> self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_list_bridge_history_summary(
-    List<BridgeHistorySummary> self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_list_bridge_host_session(
-    List<BridgeHostSession> self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_list_bridge_read_only_reason(
-    List<BridgeReadOnlyReason> self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_list_bridge_recovery_catalog_item(
-    List<BridgeRecoveryCatalogItem> self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_list_prim_u_8_strict(
-    Uint8List self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_opt_String(String? self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_opt_box_autoadd_bool(bool? self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_opt_box_autoadd_bridge_entry_icon(
-    BridgeEntryIcon? self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_opt_box_autoadd_bridge_entry_location(
-    BridgeEntryLocation? self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_opt_box_autoadd_bridge_entry_totp(
-    BridgeEntryTotp? self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_opt_box_autoadd_bridge_recovery_discard_error(
-    BridgeRecoveryDiscardError? self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_opt_box_autoadd_bridge_structural_action_kind(
-    BridgeStructuralActionKind? self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_opt_box_autoadd_bridge_totp_metadata(
-    BridgeTotpMetadata? self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_opt_box_autoadd_i_64(
-    PlatformInt64? self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_opt_box_autoadd_u_64(BigInt? self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_opt_list_String(List<String>? self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_u_32(int self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_u_64(BigInt self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_u_8(int self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_unit(void self, SseSerializer serializer);
-}
+@protected BridgeHistorySummary sse_decode_bridge_history_summary(SseDeserializer deserializer);
+
+@protected BridgeHostSession sse_decode_bridge_host_session(SseDeserializer deserializer);
+
+@protected BridgeHostState sse_decode_bridge_host_state(SseDeserializer deserializer);
+
+@protected BridgeManualBackupError sse_decode_bridge_manual_backup_error(SseDeserializer deserializer);
+
+@protected BridgeManualBackupOutcome sse_decode_bridge_manual_backup_outcome(SseDeserializer deserializer);
+
+@protected BridgeManualBackupReceipt sse_decode_bridge_manual_backup_receipt(SseDeserializer deserializer);
+
+@protected BridgeManualBackupResult sse_decode_bridge_manual_backup_result(SseDeserializer deserializer);
+
+@protected BridgePasswordOptions sse_decode_bridge_password_options(SseDeserializer deserializer);
+
+@protected BridgeQuickUnlockError sse_decode_bridge_quick_unlock_error(SseDeserializer deserializer);
+
+@protected BridgeQuickUnlockState sse_decode_bridge_quick_unlock_state(SseDeserializer deserializer);
+
+@protected BridgeReadError sse_decode_bridge_read_error(SseDeserializer deserializer);
+
+@protected BridgeReadOnlyReason sse_decode_bridge_read_only_reason(SseDeserializer deserializer);
+
+@protected BridgeRecoveryCatalogError sse_decode_bridge_recovery_catalog_error(SseDeserializer deserializer);
+
+@protected BridgeRecoveryCatalogItem sse_decode_bridge_recovery_catalog_item(SseDeserializer deserializer);
+
+@protected BridgeRecoveryCatalogPage sse_decode_bridge_recovery_catalog_page(SseDeserializer deserializer);
+
+@protected BridgeRecoveryCleanupError sse_decode_bridge_recovery_cleanup_error(SseDeserializer deserializer);
+
+@protected BridgeRecoveryCleanupResult sse_decode_bridge_recovery_cleanup_result(SseDeserializer deserializer);
+
+@protected BridgeRecoveryCopyCompletion sse_decode_bridge_recovery_copy_completion(SseDeserializer deserializer);
+
+@protected BridgeRecoveryCopyError sse_decode_bridge_recovery_copy_error(SseDeserializer deserializer);
+
+@protected BridgeRecoveryCopyOutcome sse_decode_bridge_recovery_copy_outcome(SseDeserializer deserializer);
+
+@protected BridgeRecoveryCopyReceipt sse_decode_bridge_recovery_copy_receipt(SseDeserializer deserializer);
+
+@protected BridgeRecoveryCopyResult sse_decode_bridge_recovery_copy_result(SseDeserializer deserializer);
+
+@protected BridgeRecoveryDiscardError sse_decode_bridge_recovery_discard_error(SseDeserializer deserializer);
+
+@protected BridgeRecoveryDiscardExecution sse_decode_bridge_recovery_discard_execution(SseDeserializer deserializer);
+
+@protected BridgeRecoveryDiscardTicket sse_decode_bridge_recovery_discard_ticket(SseDeserializer deserializer);
+
+@protected BridgeRecoveryDisposition sse_decode_bridge_recovery_disposition(SseDeserializer deserializer);
+
+@protected BridgeRecoveryState sse_decode_bridge_recovery_state(SseDeserializer deserializer);
+
+@protected BridgeRecoveryStateError sse_decode_bridge_recovery_state_error(SseDeserializer deserializer);
+
+@protected BridgeRecoveryUnlock sse_decode_bridge_recovery_unlock(SseDeserializer deserializer);
+
+@protected BridgeRecoveryUnlockError sse_decode_bridge_recovery_unlock_error(SseDeserializer deserializer);
+
+@protected BridgeSafeSavePolicy sse_decode_bridge_safe_save_policy(SseDeserializer deserializer);
+
+@protected BridgeSafeSaveRequest sse_decode_bridge_safe_save_request(SseDeserializer deserializer);
+
+@protected BridgeSaveError sse_decode_bridge_save_error(SseDeserializer deserializer);
+
+@protected BridgeSavePhase sse_decode_bridge_save_phase(SseDeserializer deserializer);
+
+@protected BridgeSaveState sse_decode_bridge_save_state(SseDeserializer deserializer);
+
+@protected BridgeSessionCopyCompletion sse_decode_bridge_session_copy_completion(SseDeserializer deserializer);
+
+@protected BridgeSessionCopyError sse_decode_bridge_session_copy_error(SseDeserializer deserializer);
+
+@protected BridgeSessionCopyOutcome sse_decode_bridge_session_copy_outcome(SseDeserializer deserializer);
+
+@protected BridgeSessionCopyReceipt sse_decode_bridge_session_copy_receipt(SseDeserializer deserializer);
+
+@protected BridgeSessionCopyResult sse_decode_bridge_session_copy_result(SseDeserializer deserializer);
+
+@protected BridgeSessionWriteState sse_decode_bridge_session_write_state(SseDeserializer deserializer);
+
+@protected BridgeStructuralActionKind sse_decode_bridge_structural_action_kind(SseDeserializer deserializer);
+
+@protected BridgeStructuralHistory sse_decode_bridge_structural_history(SseDeserializer deserializer);
+
+@protected BridgeStructuralHistoryBlocked sse_decode_bridge_structural_history_blocked(SseDeserializer deserializer);
+
+@protected BridgeStructuralHistoryDirection sse_decode_bridge_structural_history_direction(SseDeserializer deserializer);
+
+@protected BridgeTotpAlgorithm sse_decode_bridge_totp_algorithm(SseDeserializer deserializer);
+
+@protected BridgeTotpMetadata sse_decode_bridge_totp_metadata(SseDeserializer deserializer);
+
+@protected BridgeUnlockError sse_decode_bridge_unlock_error(SseDeserializer deserializer);
+
+@protected BridgeVaultCreationError sse_decode_bridge_vault_creation_error(SseDeserializer deserializer);
+
+@protected BridgeVaultCreationPhase sse_decode_bridge_vault_creation_phase(SseDeserializer deserializer);
+
+@protected BridgeVaultCreationReceipt sse_decode_bridge_vault_creation_receipt(SseDeserializer deserializer);
+
+@protected BridgeVaultMetadataMutation sse_decode_bridge_vault_metadata_mutation(SseDeserializer deserializer);
+
+@protected BridgeVaultSettings sse_decode_bridge_vault_settings(SseDeserializer deserializer);
+
+@protected BridgeVaultUnlock sse_decode_bridge_vault_unlock(SseDeserializer deserializer);
+
+@protected BridgeWebsiteLaunch sse_decode_bridge_website_launch(SseDeserializer deserializer);
+
+@protected int sse_decode_i_32(SseDeserializer deserializer);
+
+@protected PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
+
+@protected List<String> sse_decode_list_String(SseDeserializer deserializer);
+
+@protected List<BridgeAttachmentSummary> sse_decode_list_bridge_attachment_summary(SseDeserializer deserializer);
+
+@protected List<BridgeBackupItem> sse_decode_list_bridge_backup_item(SseDeserializer deserializer);
+
+@protected List<BridgeEntryField> sse_decode_list_bridge_entry_field(SseDeserializer deserializer);
+
+@protected List<BridgeEntryFieldInput> sse_decode_list_bridge_entry_field_input(SseDeserializer deserializer);
+
+@protected List<BridgeEntryMutation> sse_decode_list_bridge_entry_mutation(SseDeserializer deserializer);
+
+@protected List<BridgeEntrySummary> sse_decode_list_bridge_entry_summary(SseDeserializer deserializer);
+
+@protected List<BridgeGroupSummary> sse_decode_list_bridge_group_summary(SseDeserializer deserializer);
+
+@protected List<BridgeHistorySummary> sse_decode_list_bridge_history_summary(SseDeserializer deserializer);
+
+@protected List<BridgeHostSession> sse_decode_list_bridge_host_session(SseDeserializer deserializer);
+
+@protected List<BridgeReadOnlyReason> sse_decode_list_bridge_read_only_reason(SseDeserializer deserializer);
+
+@protected List<BridgeRecoveryCatalogItem> sse_decode_list_bridge_recovery_catalog_item(SseDeserializer deserializer);
+
+@protected Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
+
+@protected String? sse_decode_opt_String(SseDeserializer deserializer);
+
+@protected bool? sse_decode_opt_box_autoadd_bool(SseDeserializer deserializer);
+
+@protected BridgeEntryIcon? sse_decode_opt_box_autoadd_bridge_entry_icon(SseDeserializer deserializer);
+
+@protected BridgeEntryLocation? sse_decode_opt_box_autoadd_bridge_entry_location(SseDeserializer deserializer);
+
+@protected BridgeEntryTotp? sse_decode_opt_box_autoadd_bridge_entry_totp(SseDeserializer deserializer);
+
+@protected BridgeRecoveryDiscardError? sse_decode_opt_box_autoadd_bridge_recovery_discard_error(SseDeserializer deserializer);
+
+@protected BridgeStructuralActionKind? sse_decode_opt_box_autoadd_bridge_structural_action_kind(SseDeserializer deserializer);
+
+@protected BridgeTotpMetadata? sse_decode_opt_box_autoadd_bridge_totp_metadata(SseDeserializer deserializer);
+
+@protected PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer);
+
+@protected int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
+
+@protected BigInt? sse_decode_opt_box_autoadd_u_64(SseDeserializer deserializer);
+
+@protected List<String>? sse_decode_opt_list_String(SseDeserializer deserializer);
+
+@protected int sse_decode_u_32(SseDeserializer deserializer);
+
+@protected BigInt sse_decode_u_64(SseDeserializer deserializer);
+
+@protected int sse_decode_u_8(SseDeserializer deserializer);
+
+@protected void sse_decode_unit(SseDeserializer deserializer);
+
+@protected void sse_encode_String(String self, SseSerializer serializer);
+
+@protected void sse_encode_bool(bool self, SseSerializer serializer);
+
+@protected void sse_encode_box_autoadd_bool(bool self, SseSerializer serializer);
+
+@protected void sse_encode_box_autoadd_bridge_backup_read_request(BridgeBackupReadRequest self, SseSerializer serializer);
+
+@protected void sse_encode_box_autoadd_bridge_entry_content_mutation(BridgeEntryContentMutation self, SseSerializer serializer);
+
+@protected void sse_encode_box_autoadd_bridge_entry_icon(BridgeEntryIcon self, SseSerializer serializer);
+
+@protected void sse_encode_box_autoadd_bridge_entry_location(BridgeEntryLocation self, SseSerializer serializer);
+
+@protected void sse_encode_box_autoadd_bridge_entry_query(BridgeEntryQuery self, SseSerializer serializer);
+
+@protected void sse_encode_box_autoadd_bridge_entry_totp(BridgeEntryTotp self, SseSerializer serializer);
+
+@protected void sse_encode_box_autoadd_bridge_entry_workspace(BridgeEntryWorkspace self, SseSerializer serializer);
+
+@protected void sse_encode_box_autoadd_bridge_group_mutation(BridgeGroupMutation self, SseSerializer serializer);
+
+@protected void sse_encode_box_autoadd_bridge_password_options(BridgePasswordOptions self, SseSerializer serializer);
+
+@protected void sse_encode_box_autoadd_bridge_recovery_discard_error(BridgeRecoveryDiscardError self, SseSerializer serializer);
+
+@protected void sse_encode_box_autoadd_bridge_safe_save_policy(BridgeSafeSavePolicy self, SseSerializer serializer);
+
+@protected void sse_encode_box_autoadd_bridge_safe_save_request(BridgeSafeSaveRequest self, SseSerializer serializer);
+
+@protected void sse_encode_box_autoadd_bridge_structural_action_kind(BridgeStructuralActionKind self, SseSerializer serializer);
+
+@protected void sse_encode_box_autoadd_bridge_totp_metadata(BridgeTotpMetadata self, SseSerializer serializer);
+
+@protected void sse_encode_box_autoadd_bridge_vault_metadata_mutation(BridgeVaultMetadataMutation self, SseSerializer serializer);
+
+@protected void sse_encode_box_autoadd_i_64(PlatformInt64 self, SseSerializer serializer);
+
+@protected void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
+
+@protected void sse_encode_box_autoadd_u_64(BigInt self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_attachment_export_error(BridgeAttachmentExportError self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_attachment_export_result(BridgeAttachmentExportResult self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_attachment_page(BridgeAttachmentPage self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_attachment_summary(BridgeAttachmentSummary self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_attachment_text_preview(BridgeAttachmentTextPreview self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_backup_item(BridgeBackupItem self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_backup_kind(BridgeBackupKind self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_backup_list(BridgeBackupList self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_backup_read_error(BridgeBackupReadError self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_backup_read_request(BridgeBackupReadRequest self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_backup_restore_error(BridgeBackupRestoreError self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_backup_restore_result(BridgeBackupRestoreResult self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_backup_verification(BridgeBackupVerification self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_editing_authorization(BridgeEditingAuthorization self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_editing_authorization_error(BridgeEditingAuthorizationError self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_entry_content_mutation(BridgeEntryContentMutation self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_entry_content_mutation_kind(BridgeEntryContentMutationKind self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_entry_detail(BridgeEntryDetail self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_entry_field(BridgeEntryField self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_entry_field_input(BridgeEntryFieldInput self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_entry_field_value(BridgeEntryFieldValue self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_entry_icon(BridgeEntryIcon self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_entry_icon_kind(BridgeEntryIconKind self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_entry_location(BridgeEntryLocation self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_entry_mutation(BridgeEntryMutation self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_entry_mutation_kind(BridgeEntryMutationKind self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_entry_page(BridgeEntryPage self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_entry_query(BridgeEntryQuery self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_entry_query_kind(BridgeEntryQueryKind self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_entry_summary(BridgeEntrySummary self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_entry_totp(BridgeEntryTotp self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_entry_workspace(BridgeEntryWorkspace self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_entry_workspace_result(BridgeEntryWorkspaceResult self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_generated_password(BridgeGeneratedPassword self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_group_mutation(BridgeGroupMutation self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_group_mutation_kind(BridgeGroupMutationKind self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_group_page(BridgeGroupPage self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_group_summary(BridgeGroupSummary self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_history_detail(BridgeHistoryDetail self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_history_field(BridgeHistoryField self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_history_page(BridgeHistoryPage self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_history_summary(BridgeHistorySummary self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_host_session(BridgeHostSession self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_host_state(BridgeHostState self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_manual_backup_error(BridgeManualBackupError self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_manual_backup_outcome(BridgeManualBackupOutcome self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_manual_backup_receipt(BridgeManualBackupReceipt self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_manual_backup_result(BridgeManualBackupResult self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_password_options(BridgePasswordOptions self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_quick_unlock_error(BridgeQuickUnlockError self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_quick_unlock_state(BridgeQuickUnlockState self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_read_error(BridgeReadError self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_read_only_reason(BridgeReadOnlyReason self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_recovery_catalog_error(BridgeRecoveryCatalogError self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_recovery_catalog_item(BridgeRecoveryCatalogItem self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_recovery_catalog_page(BridgeRecoveryCatalogPage self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_recovery_cleanup_error(BridgeRecoveryCleanupError self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_recovery_cleanup_result(BridgeRecoveryCleanupResult self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_recovery_copy_completion(BridgeRecoveryCopyCompletion self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_recovery_copy_error(BridgeRecoveryCopyError self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_recovery_copy_outcome(BridgeRecoveryCopyOutcome self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_recovery_copy_receipt(BridgeRecoveryCopyReceipt self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_recovery_copy_result(BridgeRecoveryCopyResult self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_recovery_discard_error(BridgeRecoveryDiscardError self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_recovery_discard_execution(BridgeRecoveryDiscardExecution self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_recovery_discard_ticket(BridgeRecoveryDiscardTicket self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_recovery_disposition(BridgeRecoveryDisposition self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_recovery_state(BridgeRecoveryState self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_recovery_state_error(BridgeRecoveryStateError self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_recovery_unlock(BridgeRecoveryUnlock self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_recovery_unlock_error(BridgeRecoveryUnlockError self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_safe_save_policy(BridgeSafeSavePolicy self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_safe_save_request(BridgeSafeSaveRequest self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_save_error(BridgeSaveError self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_save_phase(BridgeSavePhase self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_save_state(BridgeSaveState self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_session_copy_completion(BridgeSessionCopyCompletion self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_session_copy_error(BridgeSessionCopyError self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_session_copy_outcome(BridgeSessionCopyOutcome self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_session_copy_receipt(BridgeSessionCopyReceipt self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_session_copy_result(BridgeSessionCopyResult self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_session_write_state(BridgeSessionWriteState self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_structural_action_kind(BridgeStructuralActionKind self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_structural_history(BridgeStructuralHistory self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_structural_history_blocked(BridgeStructuralHistoryBlocked self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_structural_history_direction(BridgeStructuralHistoryDirection self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_totp_algorithm(BridgeTotpAlgorithm self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_totp_metadata(BridgeTotpMetadata self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_unlock_error(BridgeUnlockError self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_vault_creation_error(BridgeVaultCreationError self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_vault_creation_phase(BridgeVaultCreationPhase self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_vault_creation_receipt(BridgeVaultCreationReceipt self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_vault_metadata_mutation(BridgeVaultMetadataMutation self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_vault_settings(BridgeVaultSettings self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_vault_unlock(BridgeVaultUnlock self, SseSerializer serializer);
+
+@protected void sse_encode_bridge_website_launch(BridgeWebsiteLaunch self, SseSerializer serializer);
+
+@protected void sse_encode_i_32(int self, SseSerializer serializer);
+
+@protected void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
+
+@protected void sse_encode_list_String(List<String> self, SseSerializer serializer);
+
+@protected void sse_encode_list_bridge_attachment_summary(List<BridgeAttachmentSummary> self, SseSerializer serializer);
+
+@protected void sse_encode_list_bridge_backup_item(List<BridgeBackupItem> self, SseSerializer serializer);
+
+@protected void sse_encode_list_bridge_entry_field(List<BridgeEntryField> self, SseSerializer serializer);
+
+@protected void sse_encode_list_bridge_entry_field_input(List<BridgeEntryFieldInput> self, SseSerializer serializer);
+
+@protected void sse_encode_list_bridge_entry_mutation(List<BridgeEntryMutation> self, SseSerializer serializer);
+
+@protected void sse_encode_list_bridge_entry_summary(List<BridgeEntrySummary> self, SseSerializer serializer);
+
+@protected void sse_encode_list_bridge_group_summary(List<BridgeGroupSummary> self, SseSerializer serializer);
+
+@protected void sse_encode_list_bridge_history_summary(List<BridgeHistorySummary> self, SseSerializer serializer);
+
+@protected void sse_encode_list_bridge_host_session(List<BridgeHostSession> self, SseSerializer serializer);
+
+@protected void sse_encode_list_bridge_read_only_reason(List<BridgeReadOnlyReason> self, SseSerializer serializer);
+
+@protected void sse_encode_list_bridge_recovery_catalog_item(List<BridgeRecoveryCatalogItem> self, SseSerializer serializer);
+
+@protected void sse_encode_list_prim_u_8_strict(Uint8List self, SseSerializer serializer);
+
+@protected void sse_encode_opt_String(String? self, SseSerializer serializer);
+
+@protected void sse_encode_opt_box_autoadd_bool(bool? self, SseSerializer serializer);
+
+@protected void sse_encode_opt_box_autoadd_bridge_entry_icon(BridgeEntryIcon? self, SseSerializer serializer);
+
+@protected void sse_encode_opt_box_autoadd_bridge_entry_location(BridgeEntryLocation? self, SseSerializer serializer);
+
+@protected void sse_encode_opt_box_autoadd_bridge_entry_totp(BridgeEntryTotp? self, SseSerializer serializer);
+
+@protected void sse_encode_opt_box_autoadd_bridge_recovery_discard_error(BridgeRecoveryDiscardError? self, SseSerializer serializer);
+
+@protected void sse_encode_opt_box_autoadd_bridge_structural_action_kind(BridgeStructuralActionKind? self, SseSerializer serializer);
+
+@protected void sse_encode_opt_box_autoadd_bridge_totp_metadata(BridgeTotpMetadata? self, SseSerializer serializer);
+
+@protected void sse_encode_opt_box_autoadd_i_64(PlatformInt64? self, SseSerializer serializer);
+
+@protected void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
+
+@protected void sse_encode_opt_box_autoadd_u_64(BigInt? self, SseSerializer serializer);
+
+@protected void sse_encode_opt_list_String(List<String>? self, SseSerializer serializer);
+
+@protected void sse_encode_u_32(int self, SseSerializer serializer);
+
+@protected void sse_encode_u_64(BigInt self, SseSerializer serializer);
+
+@protected void sse_encode_u_8(int self, SseSerializer serializer);
+
+@protected void sse_encode_unit(void self, SseSerializer serializer);
+                }
+                
+
 
 // Section: wire_class
 
-class RustLibWire implements BaseWire {
-  factory RustLibWire.fromExternalLibrary(ExternalLibrary lib) =>
-      RustLibWire(lib.ffiDynamicLibrary);
 
-  /// Holds the symbol lookup function.
-  final ffi.Pointer<T> Function<T extends ffi.NativeType>(String symbolName)
-  _lookup;
+        class RustLibWire implements BaseWire {
 
-  /// The symbols are looked up in [dynamicLibrary].
-  RustLibWire(ffi.DynamicLibrary dynamicLibrary)
-    : _lookup = dynamicLibrary.lookup;
-}
+            factory RustLibWire.fromExternalLibrary(ExternalLibrary lib) =>
+              RustLibWire(lib.ffiDynamicLibrary);
+        
+            /// Holds the symbol lookup function.
+            final ffi.Pointer<T> Function<T extends ffi.NativeType>(String symbolName)
+                _lookup;
+  
+            /// The symbols are looked up in [dynamicLibrary].
+            RustLibWire(ffi.DynamicLibrary dynamicLibrary)
+                : _lookup = dynamicLibrary.lookup;
+
+            
+        }
+        

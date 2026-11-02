@@ -4,8730 +4,4787 @@
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
 import 'api.dart';
-
 import 'dart:async';
 import 'dart:convert';
-
 import 'frb_generated.dart';
-import 'frb_generated.io.dart'
-    if (dart.library.js_interop) 'frb_generated.web.dart';
-
+import 'frb_generated.io.dart' if (dart.library.js_interop) 'frb_generated.web.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-/// Main entrypoint of the Rust API
-class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
-  @internal
-  static final instance = RustLib._();
-
-  RustLib._();
-
-  /// Initialize flutter_rust_bridge
-  static Future<void> init({
-    RustLibApi? api,
-    BaseHandler? handler,
-    ExternalLibrary? externalLibrary,
-    bool forceSameCodegenVersion = true,
-  }) async {
-    await instance.initImpl(
-      api: api,
-      handler: handler,
-      externalLibrary: externalLibrary,
-      forceSameCodegenVersion: forceSameCodegenVersion,
-    );
-  }
-
-  /// Initialize flutter_rust_bridge in mock mode.
-  /// No libraries for FFI are loaded.
-  static void initMock({required RustLibApi api}) {
-    instance.initMockImpl(api: api);
-  }
-
-  /// Dispose flutter_rust_bridge
-  ///
-  /// The call to this function is optional, since flutter_rust_bridge (and everything else)
-  /// is automatically disposed when the app stops.
-  static void dispose() => instance.disposeImpl();
-
-  @override
-  ApiImplConstructor<RustLibApiImpl, RustLibWire> get apiImplConstructor =>
-      RustLibApiImpl.new;
-
-  @override
-  WireConstructor<RustLibWire> get wireConstructor =>
-      RustLibWire.fromExternalLibrary;
-
-  @override
-  Future<void> executeRustInitializers() async {}
-
-  @override
-  ExternalLibraryLoaderConfig get defaultExternalLibraryLoaderConfig =>
-      kDefaultExternalLibraryLoaderConfig;
-
-  @override
-  String get codegenVersion => '2.13.0';
-
-  @override
-  int get rustContentHash => -883980840;
-
-  static const kDefaultExternalLibraryLoaderConfig =
-      ExternalLibraryLoaderConfig(
-        stem: 'vault_native',
-        ioDirectory: '../../crates/vault_native/target/release/',
-        webPrefix: 'pkg/',
-        wasmBindgenName: 'wasm_bindgen',
-      );
-}
-
-abstract class RustLibApi extends BaseApi {
-  Future<void> crateApiAbandonEditingAuthorization({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required BigInt writer,
-    required BigInt authority,
-    required bool reusedWriter,
-  });
-
-  Future<void> crateApiAbandonRecoveryUnlock({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required BigInt writer,
-  });
-
-  Future<void> crateApiAbandonVaultUnlock({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-  });
-
-  Future<BridgeSaveState> crateApiAddEntryAttachment({
-    required BridgeSafeSaveRequest request,
-    required BigInt expectedRevision,
-    required String id,
-    required String attachmentToken,
-  });
-
-  Future<BridgeEditingAuthorization> crateApiAuthorizeVaultEditing({
-    required BigInt hostHandle,
-    required BigInt sourceHandle,
-    required BigInt registration,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required BigInt expectedRevision,
-    BigInt? previousWriter,
-    BigInt? previousAuthority,
-  });
-
-  Future<int> crateApiBridgeAbiVersion();
-
-  Future<void> crateApiCancelManualBackup({
-    required BigInt hostHandle,
-    required BigInt request,
-  });
-
-  Future<void> crateApiCancelRecoveryCopy({
-    required BigInt hostHandle,
-    required BigInt request,
-  });
-
-  Future<void> crateApiCancelRecoveryDiscard({
-    required BigInt hostHandle,
-    required BigInt ticket,
-  });
-
-  Future<void> crateApiCancelSessionCopy({
-    required BigInt hostHandle,
-    required BigInt request,
-  });
-
-  Future<void> crateApiCancelVaultCreation({
-    required BigInt hostHandle,
-    required BigInt request,
-  });
-
-  Future<void> crateApiCancelVaultQuickUnlock({
-    required BigInt hostHandle,
-    required BigInt sourceHandle,
-    required BigInt operation,
-  });
-
-  Future<BridgeSaveState> crateApiChangeMasterPassword({
-    required BridgeSafeSaveRequest request,
-    required BigInt expectedRevision,
-    required String newPassword,
-    required BridgeSafeSavePolicy policy,
-  });
-
-  Future<BridgeRecoveryCleanupResult> crateApiCleanupSavedRecovery({
-    required BigInt hostHandle,
-    required BigInt sourceHandle,
-    required BigInt registration,
-  });
-
-  Future<BridgeEntryWorkspaceResult> crateApiCommitEntryWorkspace({
-    required BridgeSafeSaveRequest request,
-    required BigInt expectedRevision,
-    required BridgeEntryWorkspace workspace,
-  });
-
-  Future<void> crateApiConfirmEditingAuthorization({
-    required BigInt hostHandle,
-    required BigInt sourceHandle,
-    required BigInt registration,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required BigInt writer,
-    required BigInt authority,
-  });
-
-  Future<void> crateApiConfirmManualBackup({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required BigInt registration,
-    required BigInt request,
-    required BigInt expectedRevision,
-  });
-
-  Future<void> crateApiConfirmRecoveryCopy({
-    required BigInt hostHandle,
-    required BigInt sourceHandle,
-    required BigInt registration,
-    required BigInt request,
-  });
-
-  Future<void> crateApiConfirmSessionCopy({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required BigInt registration,
-    required BigInt request,
-    required BigInt expectedRevision,
-  });
-
-  Future<BridgeQuickUnlockState> crateApiDisableVaultQuickUnlock({
-    required BigInt hostHandle,
-    required BigInt sourceHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required BigInt operation,
-  });
-
-  Future<void> crateApiDiscardStagedAttachments({
-    required BridgeSafeSaveRequest request,
-    required List<String> tokens,
-  });
-
-  Future<BridgeSaveState> crateApiEmptyRecycleBin({
-    required BridgeSafeSaveRequest request,
-    required BigInt expectedRevision,
-    required BridgeSafeSavePolicy policy,
-  });
-
-  Future<BridgeQuickUnlockState> crateApiEnableVaultQuickUnlock({
-    required BigInt hostHandle,
-    required BigInt sourceHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required BigInt operation,
-  });
-
-  Future<BridgeRecoveryDiscardExecution> crateApiExecuteRecoveryDiscard({
-    required BigInt hostHandle,
-    required BigInt ticket,
-    required BigInt registration,
-  });
-
-  Future<BridgeSaveState> crateApiExecuteStructuralHistory({
-    required BridgeSafeSaveRequest request,
-    required BigInt expectedRevision,
-    required BigInt cursor,
-    required BridgeStructuralHistoryDirection direction,
-    required BridgeSafeSavePolicy policy,
-  });
-
-  Future<BridgeAttachmentExportResult> crateApiExportEntryAttachment({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required BigInt registration,
-    required String entryId,
-    required String attachmentName,
-    required BigInt expectedRevision,
-  });
-
-  Future<BridgeRecoveryCopyCompletion> crateApiFinishRecoveryCopy({
-    required BigInt hostHandle,
-    required BigInt sourceHandle,
-    required BigInt request,
-    required BigInt registration,
-    required BigInt expectedRevision,
-  });
-
-  Future<BridgeSessionCopyCompletion> crateApiFinishSessionCopy({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required BigInt request,
-    required BigInt registration,
-    required BigInt expectedRevision,
-  });
-
-  Future<BridgeGeneratedPassword> crateApiGeneratePassphrase({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required int words,
-  });
-
-  Future<BridgeGeneratedPassword> crateApiGeneratePassword({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required BridgePasswordOptions options,
-  });
-
-  Future<BridgeHostState> crateApiHostStateTyped({required BigInt hostHandle});
-
-  Future<BridgeSaveState> crateApiMutateEntries({
-    required BridgeSafeSaveRequest request,
-    required BigInt expectedRevision,
-    required List<BridgeEntryMutation> operations,
-    required BridgeSafeSavePolicy policy,
-  });
-
-  Future<BridgeSaveState> crateApiMutateEntryContent({
-    required BridgeSafeSaveRequest request,
-    required BigInt expectedRevision,
-    required BridgeEntryContentMutation mutation,
-    required BridgeSafeSavePolicy policy,
-  });
-
-  Future<BridgeSaveState> crateApiMutateGroup({
-    required BridgeSafeSaveRequest request,
-    required BigInt expectedRevision,
-    required BridgeGroupMutation mutation,
-    required BridgeSafeSavePolicy policy,
-  });
-
-  Future<BridgeSaveState> crateApiMutateMetadata({
-    required BridgeSafeSaveRequest request,
-    required BigInt expectedRevision,
-    required BridgeVaultMetadataMutation mutation,
-    required BridgeSafeSavePolicy policy,
-  });
-
-  Future<BridgeWebsiteLaunch> crateApiPrepareEntryWebsite({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required String entryId,
-    required BigInt expectedRevision,
-  });
-
-  Future<BridgeManualBackupReceipt> crateApiPrepareManualBackup({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required BigInt registration,
-    required BigInt expectedRevision,
-  });
-
-  Future<BridgeRecoveryCopyReceipt> crateApiPrepareRecoveryCopy({
-    required BigInt hostHandle,
-    required BigInt sourceHandle,
-    required BigInt registration,
-    required String password,
-  });
-
-  Future<BridgeRecoveryDiscardTicket> crateApiPrepareRecoveryDiscard({
-    required BigInt hostHandle,
-    required BigInt source,
-    required BigInt registration,
-  });
-
-  Future<BridgeSessionCopyReceipt> crateApiPrepareSessionCopy({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required BigInt registration,
-    required BigInt expectedRevision,
-  });
-
-  Future<BridgeVaultCreationReceipt> crateApiPrepareVaultCreation({
-    required BigInt hostHandle,
-    required BigInt registration,
-    required String title,
-    required String password,
-  });
-
-  Future<BridgeBackupList> crateApiQueryBackupList({
-    required BridgeBackupReadRequest request,
-    required BigInt offset,
-    required int limit,
-  });
-
-  Future<BridgeAttachmentPage> crateApiQueryEntryAttachments({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required String entryId,
-    required BigInt expectedRevision,
-    required BigInt offset,
-    required int limit,
-  });
-
-  Future<BridgeEntryDetail> crateApiQueryEntryDetail({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required String entryId,
-  });
-
-  Future<BridgeEntryFieldValue> crateApiQueryEntryField({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required String entryId,
-    required String fieldName,
-    required BigInt expectedRevision,
-  });
-
-  Future<BridgeHistoryPage> crateApiQueryEntryHistoryPage({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required String entryId,
-    required BigInt expectedRevision,
-    required BigInt offset,
-    required int limit,
-  });
-
-  Future<BridgeEntryPage> crateApiQueryEntryPage({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required BigInt offset,
-    required BridgeEntryQuery query,
-  });
-
-  Future<BridgeEntryTotp?> crateApiQueryEntryTotp({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required String entryId,
-    required BigInt expectedRevision,
-    BigInt? unixSeconds,
-  });
-
-  Future<BridgeGroupPage> crateApiQueryGroupPage({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required BigInt offset,
-  });
-
-  Future<BridgeHistoryDetail> crateApiQueryHistoryDetail({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required String entryId,
-    required BigInt index,
-    required BigInt expectedRevision,
-  });
-
-  Future<BridgeHistoryField> crateApiQueryHistoryField({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required String entryId,
-    required BigInt index,
-    required BigInt expectedRevision,
-    required String fieldName,
-  });
-
-  Future<BridgeRecoveryCatalogPage> crateApiQueryRecoveryCatalog({
-    required BigInt hostHandle,
-    required BigInt registration,
-  });
-
-  Future<BridgeRecoveryState> crateApiQueryRecoveryState({
-    required BigInt hostHandle,
-    required BigInt sourceHandle,
-    required BigInt registration,
-  });
-
-  Future<BridgeSaveState> crateApiQuerySaveState({
-    required BridgeSafeSaveRequest request,
-  });
-
-  Future<BridgeSessionWriteState> crateApiQuerySessionWriteState({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-  });
-
-  Future<BridgeStructuralHistory> crateApiQueryStructuralHistory({
-    required BridgeSafeSaveRequest request,
-  });
-
-  Future<BridgeVaultCreationReceipt> crateApiQueryVaultCreation({
-    required BigInt hostHandle,
-    required BigInt registration,
-  });
-
-  Future<BridgeQuickUnlockState> crateApiQueryVaultQuickUnlock({
-    required BigInt hostHandle,
-    required BigInt sourceHandle,
-    BigInt? sessionHandle,
-    BigInt? epoch,
-  });
-
-  Future<BridgeVaultSettings> crateApiQueryVaultSettings({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-  });
-
-  Future<BridgeVaultUnlock> crateApiQuickUnlockVault({
-    required BigInt hostHandle,
-    required BigInt sourceHandle,
-    required bool requestEditable,
-    required BigInt unlockAttempt,
-  });
-
-  Future<BridgeRecoveryUnlock> crateApiRestoreVault({
-    required BigInt hostHandle,
-    required BigInt sourceHandle,
-    required BigInt registration,
-    required String password,
-  });
-
-  Future<BridgeBackupRestoreResult> crateApiRestoreVerifiedBackup({
-    required BridgeSafeSaveRequest request,
-    required BridgeBackupReadRequest read,
-    required BigInt verifiedToken,
-    required BigInt expectedRevision,
-    required int retentionLimit,
-    required String password,
-  });
-
-  Future<BridgeManualBackupResult> crateApiRunManualBackup({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required BigInt request,
-    required BigInt registration,
-    required BigInt expectedRevision,
-    required bool reconcile,
-  });
-
-  Future<BridgeRecoveryCopyResult> crateApiRunRecoveryCopy({
-    required BigInt hostHandle,
-    required BigInt sourceHandle,
-    required BigInt request,
-    required BigInt registration,
-    required BigInt expectedRevision,
-    required bool reconcile,
-  });
-
-  Future<BridgeSessionCopyResult> crateApiRunSessionCopy({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required BigInt request,
-    required BigInt registration,
-    required BigInt expectedRevision,
-    required bool reconcile,
-  });
-
-  Future<BridgeVaultCreationReceipt> crateApiRunVaultCreation({
-    required BigInt hostHandle,
-    required BigInt request,
-    required BigInt registration,
-    required bool reconcile,
-  });
-
-  Future<BridgeSaveState> crateApiSafeSave({
-    required BridgeSafeSaveRequest request,
-    required BridgeSafeSavePolicy policy,
-    required BigInt expectedRevision,
-  });
-
-  Future<BridgeVaultUnlock> crateApiUnlockVault({
-    required BigInt hostHandle,
-    required BigInt sourceHandle,
-    required String password,
-    required bool requestEditable,
-    required BigInt unlockAttempt,
-  });
-
-  Future<BridgeTotpMetadata?> crateApiValidateTotpUri({required String uri});
-
-  Future<BridgeBackupVerification> crateApiVerifyBackup({
-    required BridgeBackupReadRequest request,
-    required BigInt entryToken,
-    required String password,
-  });
-}
-
-class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
-  RustLibApiImpl({
-    required super.handler,
-    required super.wire,
-    required super.generalizedFrbRustBinding,
-    required super.portManager,
-  });
-
-  @override
-  Future<void> crateApiAbandonEditingAuthorization({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required BigInt writer,
-    required BigInt authority,
-    required bool reusedWriter,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sessionHandle, serializer);
-          sse_encode_u_64(epoch, serializer);
-          sse_encode_u_64(writer, serializer);
-          sse_encode_u_64(authority, serializer);
-          sse_encode_bool(reusedWriter, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 1,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+
+                /// Main entrypoint of the Rust API
+                class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
+                  @internal
+                  static final instance = RustLib._();
+
+                  RustLib._();
+
+                  /// Initialize flutter_rust_bridge
+                  static Future<void> init({
+                    RustLibApi? api,
+                    BaseHandler? handler,
+                    ExternalLibrary? externalLibrary,
+                    bool forceSameCodegenVersion = true,
+                  }) async {
+                    await instance.initImpl(
+                      api: api,
+                      handler: handler,
+                      externalLibrary: externalLibrary,
+                      forceSameCodegenVersion: forceSameCodegenVersion,
+                    );
+                  }
+
+                  /// Initialize flutter_rust_bridge in mock mode.
+                  /// No libraries for FFI are loaded.
+                  static void initMock({
+                    required RustLibApi api,
+                  }) {
+                    instance.initMockImpl(
+                      api: api,
+                    );
+                  }
+
+                  /// Dispose flutter_rust_bridge
+                  ///
+                  /// The call to this function is optional, since flutter_rust_bridge (and everything else)
+                  /// is automatically disposed when the app stops.
+                  static void dispose() => instance.disposeImpl();
+
+                  @override
+                  ApiImplConstructor<RustLibApiImpl, RustLibWire> get apiImplConstructor => RustLibApiImpl.new;
+
+                  @override
+                  WireConstructor<RustLibWire> get wireConstructor => RustLibWire.fromExternalLibrary;
+
+                  @override
+                  Future<void> executeRustInitializers() async {
+                    
+                    
+                  }
+
+                  @override
+                  ExternalLibraryLoaderConfig get defaultExternalLibraryLoaderConfig => kDefaultExternalLibraryLoaderConfig;
+
+                  @override
+                  String get codegenVersion => '2.13.0';
+
+                  @override
+                  int get rustContentHash => -1954809468;
+
+                  static const kDefaultExternalLibraryLoaderConfig = ExternalLibraryLoaderConfig(
+                    stem: 'vault_native',
+                    ioDirectory: '../../crates/vault_native/target/release/',
+                    webPrefix: 'pkg/',
+                    wasmBindgenName: 'wasm_bindgen',
+                  );
+                }
+                
+
+                abstract class RustLibApi extends BaseApi {
+                  Future<void> crateApiAbandonEditingAuthorization({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt writer , required BigInt authority , required bool reusedWriter });
+
+Future<void> crateApiAbandonRecoveryUnlock({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt writer });
+
+Future<void> crateApiAbandonVaultUnlock({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch });
+
+Future<BridgeSaveState> crateApiAddEntryAttachment({required BridgeSafeSaveRequest request , required BigInt expectedRevision , required String id , required String attachmentToken });
+
+Future<BridgeEditingAuthorization> crateApiAuthorizeVaultEditing({required BigInt hostHandle , required BigInt sourceHandle , required BigInt registration , required BigInt sessionHandle , required BigInt epoch , required BigInt expectedRevision , BigInt? previousWriter , BigInt? previousAuthority });
+
+Future<int> crateApiBridgeAbiVersion();
+
+Future<void> crateApiCancelManualBackup({required BigInt hostHandle , required BigInt request });
+
+Future<void> crateApiCancelRecoveryCopy({required BigInt hostHandle , required BigInt request });
+
+Future<void> crateApiCancelRecoveryDiscard({required BigInt hostHandle , required BigInt ticket });
+
+Future<void> crateApiCancelSessionCopy({required BigInt hostHandle , required BigInt request });
+
+Future<void> crateApiCancelVaultCreation({required BigInt hostHandle , required BigInt request });
+
+Future<void> crateApiCancelVaultQuickUnlock({required BigInt hostHandle , required BigInt sourceHandle , required BigInt operation });
+
+Future<BridgeSaveState> crateApiChangeMasterPassword({required BridgeSafeSaveRequest request , required BigInt expectedRevision , required String newPassword , required BridgeSafeSavePolicy policy });
+
+Future<BridgeRecoveryCleanupResult> crateApiCleanupSavedRecovery({required BigInt hostHandle , required BigInt sourceHandle , required BigInt registration });
+
+Future<BridgeEntryWorkspaceResult> crateApiCommitEntryWorkspace({required BridgeSafeSaveRequest request , required BigInt expectedRevision , required BridgeEntryWorkspace workspace });
+
+Future<void> crateApiConfirmEditingAuthorization({required BigInt hostHandle , required BigInt sourceHandle , required BigInt registration , required BigInt sessionHandle , required BigInt epoch , required BigInt writer , required BigInt authority });
+
+Future<void> crateApiConfirmManualBackup({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt registration , required BigInt request , required BigInt expectedRevision });
+
+Future<void> crateApiConfirmRecoveryCopy({required BigInt hostHandle , required BigInt sourceHandle , required BigInt registration , required BigInt request });
+
+Future<void> crateApiConfirmSessionCopy({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt registration , required BigInt request , required BigInt expectedRevision });
+
+Future<BridgeQuickUnlockState> crateApiDisableVaultQuickUnlock({required BigInt hostHandle , required BigInt sourceHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt operation });
+
+Future<void> crateApiDiscardStagedAttachments({required BridgeSafeSaveRequest request , required List<String> tokens });
+
+Future<BridgeSaveState> crateApiEmptyRecycleBin({required BridgeSafeSaveRequest request , required BigInt expectedRevision , required BridgeSafeSavePolicy policy });
+
+Future<BridgeQuickUnlockState> crateApiEnableVaultQuickUnlock({required BigInt hostHandle , required BigInt sourceHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt operation });
+
+Future<BridgeRecoveryDiscardExecution> crateApiExecuteRecoveryDiscard({required BigInt hostHandle , required BigInt ticket , required BigInt registration });
+
+Future<BridgeSaveState> crateApiExecuteStructuralHistory({required BridgeSafeSaveRequest request , required BigInt expectedRevision , required BigInt cursor , required BridgeStructuralHistoryDirection direction , required BridgeSafeSavePolicy policy });
+
+Future<BridgeAttachmentExportResult> crateApiExportEntryAttachment({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt registration , required String entryId , required String attachmentName , required BigInt expectedRevision });
+
+Future<BridgeRecoveryCopyCompletion> crateApiFinishRecoveryCopy({required BigInt hostHandle , required BigInt sourceHandle , required BigInt request , required BigInt registration , required BigInt expectedRevision });
+
+Future<BridgeSessionCopyCompletion> crateApiFinishSessionCopy({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt request , required BigInt registration , required BigInt expectedRevision });
+
+Future<BridgeGeneratedPassword> crateApiGeneratePassphrase({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required int words });
+
+Future<BridgeGeneratedPassword> crateApiGeneratePassword({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BridgePasswordOptions options });
+
+Future<BridgeHostState> crateApiHostStateTyped({required BigInt hostHandle });
+
+Future<BridgeSaveState> crateApiMutateEntries({required BridgeSafeSaveRequest request , required BigInt expectedRevision , required List<BridgeEntryMutation> operations , required BridgeSafeSavePolicy policy });
+
+Future<BridgeSaveState> crateApiMutateEntryContent({required BridgeSafeSaveRequest request , required BigInt expectedRevision , required BridgeEntryContentMutation mutation , required BridgeSafeSavePolicy policy });
+
+Future<BridgeSaveState> crateApiMutateGroup({required BridgeSafeSaveRequest request , required BigInt expectedRevision , required BridgeGroupMutation mutation , required BridgeSafeSavePolicy policy });
+
+Future<BridgeSaveState> crateApiMutateMetadata({required BridgeSafeSaveRequest request , required BigInt expectedRevision , required BridgeVaultMetadataMutation mutation , required BridgeSafeSavePolicy policy });
+
+Future<BridgeWebsiteLaunch> crateApiPrepareEntryWebsite({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required String entryId , required BigInt expectedRevision });
+
+Future<BridgeManualBackupReceipt> crateApiPrepareManualBackup({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt registration , required BigInt expectedRevision });
+
+Future<BridgeRecoveryCopyReceipt> crateApiPrepareRecoveryCopy({required BigInt hostHandle , required BigInt sourceHandle , required BigInt registration , required String password });
+
+Future<BridgeRecoveryDiscardTicket> crateApiPrepareRecoveryDiscard({required BigInt hostHandle , required BigInt source , required BigInt registration });
+
+Future<BridgeSessionCopyReceipt> crateApiPrepareSessionCopy({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt registration , required BigInt expectedRevision });
+
+Future<BridgeVaultCreationReceipt> crateApiPrepareVaultCreation({required BigInt hostHandle , required BigInt registration , required String title , required String password });
+
+Future<BridgeAttachmentTextPreview> crateApiQueryAttachmentTextPreview({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required String entryId , required BigInt expectedRevision , required String attachmentName });
+
+Future<BridgeBackupList> crateApiQueryBackupList({required BridgeBackupReadRequest request , required BigInt offset , required int limit });
+
+Future<BridgeAttachmentPage> crateApiQueryEntryAttachments({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required String entryId , required BigInt expectedRevision , required BigInt offset , required int limit });
+
+Future<BridgeEntryDetail> crateApiQueryEntryDetail({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required String entryId });
+
+Future<BridgeEntryFieldValue> crateApiQueryEntryField({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required String entryId , required String fieldName , required BigInt expectedRevision });
+
+Future<BridgeHistoryPage> crateApiQueryEntryHistoryPage({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required String entryId , required BigInt expectedRevision , required BigInt offset , required int limit });
+
+Future<BridgeEntryPage> crateApiQueryEntryPage({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt offset , required BridgeEntryQuery query });
+
+Future<BridgeEntryTotp?> crateApiQueryEntryTotp({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required String entryId , required BigInt expectedRevision , BigInt? unixSeconds });
+
+Future<BridgeGroupPage> crateApiQueryGroupPage({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt offset });
+
+Future<BridgeHistoryDetail> crateApiQueryHistoryDetail({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required String entryId , required BigInt index , required BigInt expectedRevision });
+
+Future<BridgeHistoryField> crateApiQueryHistoryField({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required String entryId , required BigInt index , required BigInt expectedRevision , required String fieldName });
+
+Future<BridgeRecoveryCatalogPage> crateApiQueryRecoveryCatalog({required BigInt hostHandle , required BigInt registration });
+
+Future<BridgeRecoveryState> crateApiQueryRecoveryState({required BigInt hostHandle , required BigInt sourceHandle , required BigInt registration });
+
+Future<BridgeSaveState> crateApiQuerySaveState({required BridgeSafeSaveRequest request });
+
+Future<BridgeSessionWriteState> crateApiQuerySessionWriteState({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch });
+
+Future<BridgeStructuralHistory> crateApiQueryStructuralHistory({required BridgeSafeSaveRequest request });
+
+Future<BridgeVaultCreationReceipt> crateApiQueryVaultCreation({required BigInt hostHandle , required BigInt registration });
+
+Future<BridgeQuickUnlockState> crateApiQueryVaultQuickUnlock({required BigInt hostHandle , required BigInt sourceHandle , BigInt? sessionHandle , BigInt? epoch });
+
+Future<BridgeVaultSettings> crateApiQueryVaultSettings({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch });
+
+Future<BridgeVaultUnlock> crateApiQuickUnlockVault({required BigInt hostHandle , required BigInt sourceHandle , required bool requestEditable , required BigInt unlockAttempt });
+
+Future<BridgeRecoveryUnlock> crateApiRestoreVault({required BigInt hostHandle , required BigInt sourceHandle , required BigInt registration , required String password });
+
+Future<BridgeBackupRestoreResult> crateApiRestoreVerifiedBackup({required BridgeSafeSaveRequest request , required BridgeBackupReadRequest read , required BigInt verifiedToken , required BigInt expectedRevision , required int retentionLimit , required String password });
+
+Future<BridgeManualBackupResult> crateApiRunManualBackup({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt request , required BigInt registration , required BigInt expectedRevision , required bool reconcile });
+
+Future<BridgeRecoveryCopyResult> crateApiRunRecoveryCopy({required BigInt hostHandle , required BigInt sourceHandle , required BigInt request , required BigInt registration , required BigInt expectedRevision , required bool reconcile });
+
+Future<BridgeSessionCopyResult> crateApiRunSessionCopy({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt request , required BigInt registration , required BigInt expectedRevision , required bool reconcile });
+
+Future<BridgeVaultCreationReceipt> crateApiRunVaultCreation({required BigInt hostHandle , required BigInt request , required BigInt registration , required bool reconcile });
+
+Future<BridgeSaveState> crateApiSafeSave({required BridgeSafeSaveRequest request , required BridgeSafeSavePolicy policy , required BigInt expectedRevision });
+
+Future<BridgeVaultUnlock> crateApiUnlockVault({required BigInt hostHandle , required BigInt sourceHandle , required String password , required bool requestEditable , required BigInt unlockAttempt });
+
+Future<BridgeTotpMetadata?> crateApiValidateTotpUri({required String uri });
+
+Future<BridgeBackupVerification> crateApiVerifyBackup({required BridgeBackupReadRequest request , required BigInt entryToken , required String password });
+
+
+                }
+                
+
+                class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
+                  RustLibApiImpl({
+                    required super.handler,
+                    required super.wire,
+                    required super.generalizedFrbRustBinding,
+                    required super.portManager,
+                  });
+
+                  @override Future<void> crateApiAbandonEditingAuthorization({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt writer , required BigInt authority , required bool reusedWriter })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sessionHandle, serializer);
+sse_encode_u_64(epoch, serializer);
+sse_encode_u_64(writer, serializer);
+sse_encode_u_64(authority, serializer);
+sse_encode_bool(reusedWriter, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 1, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_unit,
           decodeErrorData: sse_decode_bridge_editing_authorization_error,
-        ),
-        constMeta: kCrateApiAbandonEditingAuthorizationConstMeta,
-        argValues: [
-          hostHandle,
-          sessionHandle,
-          epoch,
-          writer,
-          authority,
-          reusedWriter,
-        ],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiAbandonEditingAuthorizationConstMeta,
+            argValues: [hostHandle, sessionHandle, epoch, writer, authority, reusedWriter],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiAbandonEditingAuthorizationConstMeta =>
-      const TaskConstMeta(
-        debugName: "abandon_editing_authorization",
-        argNames: [
-          "hostHandle",
-          "sessionHandle",
-          "epoch",
-          "writer",
-          "authority",
-          "reusedWriter",
-        ],
-      );
 
-  @override
-  Future<void> crateApiAbandonRecoveryUnlock({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required BigInt writer,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sessionHandle, serializer);
-          sse_encode_u_64(epoch, serializer);
-          sse_encode_u_64(writer, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 2,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiAbandonEditingAuthorizationConstMeta => const TaskConstMeta(
+            debugName: "abandon_editing_authorization",
+            argNames: ["hostHandle", "sessionHandle", "epoch", "writer", "authority", "reusedWriter"],
+        );
+        
+
+@override Future<void> crateApiAbandonRecoveryUnlock({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt writer })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sessionHandle, serializer);
+sse_encode_u_64(epoch, serializer);
+sse_encode_u_64(writer, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 2, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_unit,
           decodeErrorData: sse_decode_bridge_recovery_unlock_error,
-        ),
-        constMeta: kCrateApiAbandonRecoveryUnlockConstMeta,
-        argValues: [hostHandle, sessionHandle, epoch, writer],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiAbandonRecoveryUnlockConstMeta,
+            argValues: [hostHandle, sessionHandle, epoch, writer],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiAbandonRecoveryUnlockConstMeta =>
-      const TaskConstMeta(
-        debugName: "abandon_recovery_unlock",
-        argNames: ["hostHandle", "sessionHandle", "epoch", "writer"],
-      );
 
-  @override
-  Future<void> crateApiAbandonVaultUnlock({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sessionHandle, serializer);
-          sse_encode_u_64(epoch, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 3,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiAbandonRecoveryUnlockConstMeta => const TaskConstMeta(
+            debugName: "abandon_recovery_unlock",
+            argNames: ["hostHandle", "sessionHandle", "epoch", "writer"],
+        );
+        
+
+@override Future<void> crateApiAbandonVaultUnlock({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sessionHandle, serializer);
+sse_encode_u_64(epoch, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 3, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_unit,
           decodeErrorData: sse_decode_bridge_unlock_error,
-        ),
-        constMeta: kCrateApiAbandonVaultUnlockConstMeta,
-        argValues: [hostHandle, sessionHandle, epoch],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiAbandonVaultUnlockConstMeta,
+            argValues: [hostHandle, sessionHandle, epoch],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiAbandonVaultUnlockConstMeta => const TaskConstMeta(
-    debugName: "abandon_vault_unlock",
-    argNames: ["hostHandle", "sessionHandle", "epoch"],
-  );
 
-  @override
-  Future<BridgeSaveState> crateApiAddEntryAttachment({
-    required BridgeSafeSaveRequest request,
-    required BigInt expectedRevision,
-    required String id,
-    required String attachmentToken,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_box_autoadd_bridge_safe_save_request(request, serializer);
-          sse_encode_u_64(expectedRevision, serializer);
-          sse_encode_String(id, serializer);
-          sse_encode_String(attachmentToken, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 4,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiAbandonVaultUnlockConstMeta => const TaskConstMeta(
+            debugName: "abandon_vault_unlock",
+            argNames: ["hostHandle", "sessionHandle", "epoch"],
+        );
+        
+
+@override Future<BridgeSaveState> crateApiAddEntryAttachment({required BridgeSafeSaveRequest request , required BigInt expectedRevision , required String id , required String attachmentToken })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_box_autoadd_bridge_safe_save_request(request, serializer);
+sse_encode_u_64(expectedRevision, serializer);
+sse_encode_String(id, serializer);
+sse_encode_String(attachmentToken, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 4, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_save_state,
           decodeErrorData: sse_decode_bridge_save_error,
-        ),
-        constMeta: kCrateApiAddEntryAttachmentConstMeta,
-        argValues: [request, expectedRevision, id, attachmentToken],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiAddEntryAttachmentConstMeta,
+            argValues: [request, expectedRevision, id, attachmentToken],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiAddEntryAttachmentConstMeta => const TaskConstMeta(
-    debugName: "add_entry_attachment",
-    argNames: ["request", "expectedRevision", "id", "attachmentToken"],
-  );
 
-  @override
-  Future<BridgeEditingAuthorization> crateApiAuthorizeVaultEditing({
-    required BigInt hostHandle,
-    required BigInt sourceHandle,
-    required BigInt registration,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required BigInt expectedRevision,
-    BigInt? previousWriter,
-    BigInt? previousAuthority,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sourceHandle, serializer);
-          sse_encode_u_64(registration, serializer);
-          sse_encode_u_64(sessionHandle, serializer);
-          sse_encode_u_64(epoch, serializer);
-          sse_encode_u_64(expectedRevision, serializer);
-          sse_encode_opt_box_autoadd_u_64(previousWriter, serializer);
-          sse_encode_opt_box_autoadd_u_64(previousAuthority, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 5,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiAddEntryAttachmentConstMeta => const TaskConstMeta(
+            debugName: "add_entry_attachment",
+            argNames: ["request", "expectedRevision", "id", "attachmentToken"],
+        );
+        
+
+@override Future<BridgeEditingAuthorization> crateApiAuthorizeVaultEditing({required BigInt hostHandle , required BigInt sourceHandle , required BigInt registration , required BigInt sessionHandle , required BigInt epoch , required BigInt expectedRevision , BigInt? previousWriter , BigInt? previousAuthority })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sourceHandle, serializer);
+sse_encode_u_64(registration, serializer);
+sse_encode_u_64(sessionHandle, serializer);
+sse_encode_u_64(epoch, serializer);
+sse_encode_u_64(expectedRevision, serializer);
+sse_encode_opt_box_autoadd_u_64(previousWriter, serializer);
+sse_encode_opt_box_autoadd_u_64(previousAuthority, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 5, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_editing_authorization,
           decodeErrorData: sse_decode_bridge_editing_authorization_error,
-        ),
-        constMeta: kCrateApiAuthorizeVaultEditingConstMeta,
-        argValues: [
-          hostHandle,
-          sourceHandle,
-          registration,
-          sessionHandle,
-          epoch,
-          expectedRevision,
-          previousWriter,
-          previousAuthority,
-        ],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiAuthorizeVaultEditingConstMeta,
+            argValues: [hostHandle, sourceHandle, registration, sessionHandle, epoch, expectedRevision, previousWriter, previousAuthority],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiAuthorizeVaultEditingConstMeta =>
-      const TaskConstMeta(
-        debugName: "authorize_vault_editing",
-        argNames: [
-          "hostHandle",
-          "sourceHandle",
-          "registration",
-          "sessionHandle",
-          "epoch",
-          "expectedRevision",
-          "previousWriter",
-          "previousAuthority",
-        ],
-      );
 
-  @override
-  Future<int> crateApiBridgeAbiVersion() {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 6,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiAuthorizeVaultEditingConstMeta => const TaskConstMeta(
+            debugName: "authorize_vault_editing",
+            argNames: ["hostHandle", "sourceHandle", "registration", "sessionHandle", "epoch", "expectedRevision", "previousWriter", "previousAuthority"],
+        );
+        
+
+@override Future<int> crateApiBridgeAbiVersion()  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 6, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_u_32,
           decodeErrorData: null,
-        ),
-        constMeta: kCrateApiBridgeAbiVersionConstMeta,
-        argValues: [],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiBridgeAbiVersionConstMeta,
+            argValues: [],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiBridgeAbiVersionConstMeta =>
-      const TaskConstMeta(debugName: "bridge_abi_version", argNames: []);
 
-  @override
-  Future<void> crateApiCancelManualBackup({
-    required BigInt hostHandle,
-    required BigInt request,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(request, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 7,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiBridgeAbiVersionConstMeta => const TaskConstMeta(
+            debugName: "bridge_abi_version",
+            argNames: [],
+        );
+        
+
+@override Future<void> crateApiCancelManualBackup({required BigInt hostHandle , required BigInt request })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(request, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 7, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_unit,
           decodeErrorData: sse_decode_bridge_manual_backup_error,
-        ),
-        constMeta: kCrateApiCancelManualBackupConstMeta,
-        argValues: [hostHandle, request],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiCancelManualBackupConstMeta,
+            argValues: [hostHandle, request],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiCancelManualBackupConstMeta => const TaskConstMeta(
-    debugName: "cancel_manual_backup",
-    argNames: ["hostHandle", "request"],
-  );
 
-  @override
-  Future<void> crateApiCancelRecoveryCopy({
-    required BigInt hostHandle,
-    required BigInt request,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(request, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 8,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiCancelManualBackupConstMeta => const TaskConstMeta(
+            debugName: "cancel_manual_backup",
+            argNames: ["hostHandle", "request"],
+        );
+        
+
+@override Future<void> crateApiCancelRecoveryCopy({required BigInt hostHandle , required BigInt request })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(request, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 8, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_unit,
           decodeErrorData: sse_decode_bridge_recovery_copy_error,
-        ),
-        constMeta: kCrateApiCancelRecoveryCopyConstMeta,
-        argValues: [hostHandle, request],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiCancelRecoveryCopyConstMeta,
+            argValues: [hostHandle, request],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiCancelRecoveryCopyConstMeta => const TaskConstMeta(
-    debugName: "cancel_recovery_copy",
-    argNames: ["hostHandle", "request"],
-  );
 
-  @override
-  Future<void> crateApiCancelRecoveryDiscard({
-    required BigInt hostHandle,
-    required BigInt ticket,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(ticket, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 9,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiCancelRecoveryCopyConstMeta => const TaskConstMeta(
+            debugName: "cancel_recovery_copy",
+            argNames: ["hostHandle", "request"],
+        );
+        
+
+@override Future<void> crateApiCancelRecoveryDiscard({required BigInt hostHandle , required BigInt ticket })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(ticket, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 9, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_unit,
           decodeErrorData: sse_decode_bridge_recovery_discard_error,
-        ),
-        constMeta: kCrateApiCancelRecoveryDiscardConstMeta,
-        argValues: [hostHandle, ticket],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiCancelRecoveryDiscardConstMeta,
+            argValues: [hostHandle, ticket],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiCancelRecoveryDiscardConstMeta =>
-      const TaskConstMeta(
-        debugName: "cancel_recovery_discard",
-        argNames: ["hostHandle", "ticket"],
-      );
 
-  @override
-  Future<void> crateApiCancelSessionCopy({
-    required BigInt hostHandle,
-    required BigInt request,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(request, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 10,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiCancelRecoveryDiscardConstMeta => const TaskConstMeta(
+            debugName: "cancel_recovery_discard",
+            argNames: ["hostHandle", "ticket"],
+        );
+        
+
+@override Future<void> crateApiCancelSessionCopy({required BigInt hostHandle , required BigInt request })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(request, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 10, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_unit,
           decodeErrorData: sse_decode_bridge_session_copy_error,
-        ),
-        constMeta: kCrateApiCancelSessionCopyConstMeta,
-        argValues: [hostHandle, request],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiCancelSessionCopyConstMeta,
+            argValues: [hostHandle, request],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiCancelSessionCopyConstMeta => const TaskConstMeta(
-    debugName: "cancel_session_copy",
-    argNames: ["hostHandle", "request"],
-  );
 
-  @override
-  Future<void> crateApiCancelVaultCreation({
-    required BigInt hostHandle,
-    required BigInt request,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(request, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 11,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiCancelSessionCopyConstMeta => const TaskConstMeta(
+            debugName: "cancel_session_copy",
+            argNames: ["hostHandle", "request"],
+        );
+        
+
+@override Future<void> crateApiCancelVaultCreation({required BigInt hostHandle , required BigInt request })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(request, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 11, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_unit,
           decodeErrorData: sse_decode_bridge_vault_creation_error,
-        ),
-        constMeta: kCrateApiCancelVaultCreationConstMeta,
-        argValues: [hostHandle, request],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiCancelVaultCreationConstMeta,
+            argValues: [hostHandle, request],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiCancelVaultCreationConstMeta =>
-      const TaskConstMeta(
-        debugName: "cancel_vault_creation",
-        argNames: ["hostHandle", "request"],
-      );
 
-  @override
-  Future<void> crateApiCancelVaultQuickUnlock({
-    required BigInt hostHandle,
-    required BigInt sourceHandle,
-    required BigInt operation,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sourceHandle, serializer);
-          sse_encode_u_64(operation, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 12,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiCancelVaultCreationConstMeta => const TaskConstMeta(
+            debugName: "cancel_vault_creation",
+            argNames: ["hostHandle", "request"],
+        );
+        
+
+@override Future<void> crateApiCancelVaultQuickUnlock({required BigInt hostHandle , required BigInt sourceHandle , required BigInt operation })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sourceHandle, serializer);
+sse_encode_u_64(operation, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 12, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_unit,
           decodeErrorData: sse_decode_bridge_quick_unlock_error,
-        ),
-        constMeta: kCrateApiCancelVaultQuickUnlockConstMeta,
-        argValues: [hostHandle, sourceHandle, operation],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiCancelVaultQuickUnlockConstMeta,
+            argValues: [hostHandle, sourceHandle, operation],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiCancelVaultQuickUnlockConstMeta =>
-      const TaskConstMeta(
-        debugName: "cancel_vault_quick_unlock",
-        argNames: ["hostHandle", "sourceHandle", "operation"],
-      );
 
-  @override
-  Future<BridgeSaveState> crateApiChangeMasterPassword({
-    required BridgeSafeSaveRequest request,
-    required BigInt expectedRevision,
-    required String newPassword,
-    required BridgeSafeSavePolicy policy,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_box_autoadd_bridge_safe_save_request(request, serializer);
-          sse_encode_u_64(expectedRevision, serializer);
-          sse_encode_String(newPassword, serializer);
-          sse_encode_box_autoadd_bridge_safe_save_policy(policy, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 13,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiCancelVaultQuickUnlockConstMeta => const TaskConstMeta(
+            debugName: "cancel_vault_quick_unlock",
+            argNames: ["hostHandle", "sourceHandle", "operation"],
+        );
+        
+
+@override Future<BridgeSaveState> crateApiChangeMasterPassword({required BridgeSafeSaveRequest request , required BigInt expectedRevision , required String newPassword , required BridgeSafeSavePolicy policy })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_box_autoadd_bridge_safe_save_request(request, serializer);
+sse_encode_u_64(expectedRevision, serializer);
+sse_encode_String(newPassword, serializer);
+sse_encode_box_autoadd_bridge_safe_save_policy(policy, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 13, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_save_state,
           decodeErrorData: sse_decode_bridge_save_error,
-        ),
-        constMeta: kCrateApiChangeMasterPasswordConstMeta,
-        argValues: [request, expectedRevision, newPassword, policy],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiChangeMasterPasswordConstMeta,
+            argValues: [request, expectedRevision, newPassword, policy],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiChangeMasterPasswordConstMeta =>
-      const TaskConstMeta(
-        debugName: "change_master_password",
-        argNames: ["request", "expectedRevision", "newPassword", "policy"],
-      );
 
-  @override
-  Future<BridgeRecoveryCleanupResult> crateApiCleanupSavedRecovery({
-    required BigInt hostHandle,
-    required BigInt sourceHandle,
-    required BigInt registration,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sourceHandle, serializer);
-          sse_encode_u_64(registration, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 14,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiChangeMasterPasswordConstMeta => const TaskConstMeta(
+            debugName: "change_master_password",
+            argNames: ["request", "expectedRevision", "newPassword", "policy"],
+        );
+        
+
+@override Future<BridgeRecoveryCleanupResult> crateApiCleanupSavedRecovery({required BigInt hostHandle , required BigInt sourceHandle , required BigInt registration })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sourceHandle, serializer);
+sse_encode_u_64(registration, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 14, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_recovery_cleanup_result,
           decodeErrorData: sse_decode_bridge_recovery_cleanup_error,
-        ),
-        constMeta: kCrateApiCleanupSavedRecoveryConstMeta,
-        argValues: [hostHandle, sourceHandle, registration],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiCleanupSavedRecoveryConstMeta,
+            argValues: [hostHandle, sourceHandle, registration],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiCleanupSavedRecoveryConstMeta =>
-      const TaskConstMeta(
-        debugName: "cleanup_saved_recovery",
-        argNames: ["hostHandle", "sourceHandle", "registration"],
-      );
 
-  @override
-  Future<BridgeEntryWorkspaceResult> crateApiCommitEntryWorkspace({
-    required BridgeSafeSaveRequest request,
-    required BigInt expectedRevision,
-    required BridgeEntryWorkspace workspace,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_box_autoadd_bridge_safe_save_request(request, serializer);
-          sse_encode_u_64(expectedRevision, serializer);
-          sse_encode_box_autoadd_bridge_entry_workspace(workspace, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 15,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiCleanupSavedRecoveryConstMeta => const TaskConstMeta(
+            debugName: "cleanup_saved_recovery",
+            argNames: ["hostHandle", "sourceHandle", "registration"],
+        );
+        
+
+@override Future<BridgeEntryWorkspaceResult> crateApiCommitEntryWorkspace({required BridgeSafeSaveRequest request , required BigInt expectedRevision , required BridgeEntryWorkspace workspace })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_box_autoadd_bridge_safe_save_request(request, serializer);
+sse_encode_u_64(expectedRevision, serializer);
+sse_encode_box_autoadd_bridge_entry_workspace(workspace, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 15, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_entry_workspace_result,
           decodeErrorData: sse_decode_bridge_save_error,
-        ),
-        constMeta: kCrateApiCommitEntryWorkspaceConstMeta,
-        argValues: [request, expectedRevision, workspace],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiCommitEntryWorkspaceConstMeta,
+            argValues: [request, expectedRevision, workspace],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiCommitEntryWorkspaceConstMeta =>
-      const TaskConstMeta(
-        debugName: "commit_entry_workspace",
-        argNames: ["request", "expectedRevision", "workspace"],
-      );
 
-  @override
-  Future<void> crateApiConfirmEditingAuthorization({
-    required BigInt hostHandle,
-    required BigInt sourceHandle,
-    required BigInt registration,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required BigInt writer,
-    required BigInt authority,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sourceHandle, serializer);
-          sse_encode_u_64(registration, serializer);
-          sse_encode_u_64(sessionHandle, serializer);
-          sse_encode_u_64(epoch, serializer);
-          sse_encode_u_64(writer, serializer);
-          sse_encode_u_64(authority, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 16,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiCommitEntryWorkspaceConstMeta => const TaskConstMeta(
+            debugName: "commit_entry_workspace",
+            argNames: ["request", "expectedRevision", "workspace"],
+        );
+        
+
+@override Future<void> crateApiConfirmEditingAuthorization({required BigInt hostHandle , required BigInt sourceHandle , required BigInt registration , required BigInt sessionHandle , required BigInt epoch , required BigInt writer , required BigInt authority })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sourceHandle, serializer);
+sse_encode_u_64(registration, serializer);
+sse_encode_u_64(sessionHandle, serializer);
+sse_encode_u_64(epoch, serializer);
+sse_encode_u_64(writer, serializer);
+sse_encode_u_64(authority, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 16, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_unit,
           decodeErrorData: sse_decode_bridge_editing_authorization_error,
-        ),
-        constMeta: kCrateApiConfirmEditingAuthorizationConstMeta,
-        argValues: [
-          hostHandle,
-          sourceHandle,
-          registration,
-          sessionHandle,
-          epoch,
-          writer,
-          authority,
-        ],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiConfirmEditingAuthorizationConstMeta,
+            argValues: [hostHandle, sourceHandle, registration, sessionHandle, epoch, writer, authority],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiConfirmEditingAuthorizationConstMeta =>
-      const TaskConstMeta(
-        debugName: "confirm_editing_authorization",
-        argNames: [
-          "hostHandle",
-          "sourceHandle",
-          "registration",
-          "sessionHandle",
-          "epoch",
-          "writer",
-          "authority",
-        ],
-      );
 
-  @override
-  Future<void> crateApiConfirmManualBackup({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required BigInt registration,
-    required BigInt request,
-    required BigInt expectedRevision,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sessionHandle, serializer);
-          sse_encode_u_64(epoch, serializer);
-          sse_encode_u_64(registration, serializer);
-          sse_encode_u_64(request, serializer);
-          sse_encode_u_64(expectedRevision, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 17,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiConfirmEditingAuthorizationConstMeta => const TaskConstMeta(
+            debugName: "confirm_editing_authorization",
+            argNames: ["hostHandle", "sourceHandle", "registration", "sessionHandle", "epoch", "writer", "authority"],
+        );
+        
+
+@override Future<void> crateApiConfirmManualBackup({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt registration , required BigInt request , required BigInt expectedRevision })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sessionHandle, serializer);
+sse_encode_u_64(epoch, serializer);
+sse_encode_u_64(registration, serializer);
+sse_encode_u_64(request, serializer);
+sse_encode_u_64(expectedRevision, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 17, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_unit,
           decodeErrorData: sse_decode_bridge_manual_backup_error,
-        ),
-        constMeta: kCrateApiConfirmManualBackupConstMeta,
-        argValues: [
-          hostHandle,
-          sessionHandle,
-          epoch,
-          registration,
-          request,
-          expectedRevision,
-        ],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiConfirmManualBackupConstMeta,
+            argValues: [hostHandle, sessionHandle, epoch, registration, request, expectedRevision],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiConfirmManualBackupConstMeta =>
-      const TaskConstMeta(
-        debugName: "confirm_manual_backup",
-        argNames: [
-          "hostHandle",
-          "sessionHandle",
-          "epoch",
-          "registration",
-          "request",
-          "expectedRevision",
-        ],
-      );
 
-  @override
-  Future<void> crateApiConfirmRecoveryCopy({
-    required BigInt hostHandle,
-    required BigInt sourceHandle,
-    required BigInt registration,
-    required BigInt request,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sourceHandle, serializer);
-          sse_encode_u_64(registration, serializer);
-          sse_encode_u_64(request, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 18,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiConfirmManualBackupConstMeta => const TaskConstMeta(
+            debugName: "confirm_manual_backup",
+            argNames: ["hostHandle", "sessionHandle", "epoch", "registration", "request", "expectedRevision"],
+        );
+        
+
+@override Future<void> crateApiConfirmRecoveryCopy({required BigInt hostHandle , required BigInt sourceHandle , required BigInt registration , required BigInt request })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sourceHandle, serializer);
+sse_encode_u_64(registration, serializer);
+sse_encode_u_64(request, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 18, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_unit,
           decodeErrorData: sse_decode_bridge_recovery_copy_error,
-        ),
-        constMeta: kCrateApiConfirmRecoveryCopyConstMeta,
-        argValues: [hostHandle, sourceHandle, registration, request],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiConfirmRecoveryCopyConstMeta,
+            argValues: [hostHandle, sourceHandle, registration, request],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiConfirmRecoveryCopyConstMeta =>
-      const TaskConstMeta(
-        debugName: "confirm_recovery_copy",
-        argNames: ["hostHandle", "sourceHandle", "registration", "request"],
-      );
 
-  @override
-  Future<void> crateApiConfirmSessionCopy({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required BigInt registration,
-    required BigInt request,
-    required BigInt expectedRevision,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sessionHandle, serializer);
-          sse_encode_u_64(epoch, serializer);
-          sse_encode_u_64(registration, serializer);
-          sse_encode_u_64(request, serializer);
-          sse_encode_u_64(expectedRevision, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 19,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiConfirmRecoveryCopyConstMeta => const TaskConstMeta(
+            debugName: "confirm_recovery_copy",
+            argNames: ["hostHandle", "sourceHandle", "registration", "request"],
+        );
+        
+
+@override Future<void> crateApiConfirmSessionCopy({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt registration , required BigInt request , required BigInt expectedRevision })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sessionHandle, serializer);
+sse_encode_u_64(epoch, serializer);
+sse_encode_u_64(registration, serializer);
+sse_encode_u_64(request, serializer);
+sse_encode_u_64(expectedRevision, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 19, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_unit,
           decodeErrorData: sse_decode_bridge_session_copy_error,
-        ),
-        constMeta: kCrateApiConfirmSessionCopyConstMeta,
-        argValues: [
-          hostHandle,
-          sessionHandle,
-          epoch,
-          registration,
-          request,
-          expectedRevision,
-        ],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiConfirmSessionCopyConstMeta,
+            argValues: [hostHandle, sessionHandle, epoch, registration, request, expectedRevision],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiConfirmSessionCopyConstMeta => const TaskConstMeta(
-    debugName: "confirm_session_copy",
-    argNames: [
-      "hostHandle",
-      "sessionHandle",
-      "epoch",
-      "registration",
-      "request",
-      "expectedRevision",
-    ],
-  );
 
-  @override
-  Future<BridgeQuickUnlockState> crateApiDisableVaultQuickUnlock({
-    required BigInt hostHandle,
-    required BigInt sourceHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required BigInt operation,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sourceHandle, serializer);
-          sse_encode_u_64(sessionHandle, serializer);
-          sse_encode_u_64(epoch, serializer);
-          sse_encode_u_64(operation, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 20,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiConfirmSessionCopyConstMeta => const TaskConstMeta(
+            debugName: "confirm_session_copy",
+            argNames: ["hostHandle", "sessionHandle", "epoch", "registration", "request", "expectedRevision"],
+        );
+        
+
+@override Future<BridgeQuickUnlockState> crateApiDisableVaultQuickUnlock({required BigInt hostHandle , required BigInt sourceHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt operation })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sourceHandle, serializer);
+sse_encode_u_64(sessionHandle, serializer);
+sse_encode_u_64(epoch, serializer);
+sse_encode_u_64(operation, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 20, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_quick_unlock_state,
           decodeErrorData: sse_decode_bridge_quick_unlock_error,
-        ),
-        constMeta: kCrateApiDisableVaultQuickUnlockConstMeta,
-        argValues: [hostHandle, sourceHandle, sessionHandle, epoch, operation],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiDisableVaultQuickUnlockConstMeta,
+            argValues: [hostHandle, sourceHandle, sessionHandle, epoch, operation],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiDisableVaultQuickUnlockConstMeta =>
-      const TaskConstMeta(
-        debugName: "disable_vault_quick_unlock",
-        argNames: [
-          "hostHandle",
-          "sourceHandle",
-          "sessionHandle",
-          "epoch",
-          "operation",
-        ],
-      );
 
-  @override
-  Future<void> crateApiDiscardStagedAttachments({
-    required BridgeSafeSaveRequest request,
-    required List<String> tokens,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_box_autoadd_bridge_safe_save_request(request, serializer);
-          sse_encode_list_String(tokens, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 21,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiDisableVaultQuickUnlockConstMeta => const TaskConstMeta(
+            debugName: "disable_vault_quick_unlock",
+            argNames: ["hostHandle", "sourceHandle", "sessionHandle", "epoch", "operation"],
+        );
+        
+
+@override Future<void> crateApiDiscardStagedAttachments({required BridgeSafeSaveRequest request , required List<String> tokens })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_box_autoadd_bridge_safe_save_request(request, serializer);
+sse_encode_list_String(tokens, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 21, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_unit,
           decodeErrorData: sse_decode_bridge_save_error,
-        ),
-        constMeta: kCrateApiDiscardStagedAttachmentsConstMeta,
-        argValues: [request, tokens],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiDiscardStagedAttachmentsConstMeta,
+            argValues: [request, tokens],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiDiscardStagedAttachmentsConstMeta =>
-      const TaskConstMeta(
-        debugName: "discard_staged_attachments",
-        argNames: ["request", "tokens"],
-      );
 
-  @override
-  Future<BridgeSaveState> crateApiEmptyRecycleBin({
-    required BridgeSafeSaveRequest request,
-    required BigInt expectedRevision,
-    required BridgeSafeSavePolicy policy,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_box_autoadd_bridge_safe_save_request(request, serializer);
-          sse_encode_u_64(expectedRevision, serializer);
-          sse_encode_box_autoadd_bridge_safe_save_policy(policy, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 22,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiDiscardStagedAttachmentsConstMeta => const TaskConstMeta(
+            debugName: "discard_staged_attachments",
+            argNames: ["request", "tokens"],
+        );
+        
+
+@override Future<BridgeSaveState> crateApiEmptyRecycleBin({required BridgeSafeSaveRequest request , required BigInt expectedRevision , required BridgeSafeSavePolicy policy })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_box_autoadd_bridge_safe_save_request(request, serializer);
+sse_encode_u_64(expectedRevision, serializer);
+sse_encode_box_autoadd_bridge_safe_save_policy(policy, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 22, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_save_state,
           decodeErrorData: sse_decode_bridge_save_error,
-        ),
-        constMeta: kCrateApiEmptyRecycleBinConstMeta,
-        argValues: [request, expectedRevision, policy],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiEmptyRecycleBinConstMeta,
+            argValues: [request, expectedRevision, policy],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiEmptyRecycleBinConstMeta => const TaskConstMeta(
-    debugName: "empty_recycle_bin",
-    argNames: ["request", "expectedRevision", "policy"],
-  );
 
-  @override
-  Future<BridgeQuickUnlockState> crateApiEnableVaultQuickUnlock({
-    required BigInt hostHandle,
-    required BigInt sourceHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required BigInt operation,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sourceHandle, serializer);
-          sse_encode_u_64(sessionHandle, serializer);
-          sse_encode_u_64(epoch, serializer);
-          sse_encode_u_64(operation, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 23,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiEmptyRecycleBinConstMeta => const TaskConstMeta(
+            debugName: "empty_recycle_bin",
+            argNames: ["request", "expectedRevision", "policy"],
+        );
+        
+
+@override Future<BridgeQuickUnlockState> crateApiEnableVaultQuickUnlock({required BigInt hostHandle , required BigInt sourceHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt operation })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sourceHandle, serializer);
+sse_encode_u_64(sessionHandle, serializer);
+sse_encode_u_64(epoch, serializer);
+sse_encode_u_64(operation, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 23, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_quick_unlock_state,
           decodeErrorData: sse_decode_bridge_quick_unlock_error,
-        ),
-        constMeta: kCrateApiEnableVaultQuickUnlockConstMeta,
-        argValues: [hostHandle, sourceHandle, sessionHandle, epoch, operation],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiEnableVaultQuickUnlockConstMeta,
+            argValues: [hostHandle, sourceHandle, sessionHandle, epoch, operation],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiEnableVaultQuickUnlockConstMeta =>
-      const TaskConstMeta(
-        debugName: "enable_vault_quick_unlock",
-        argNames: [
-          "hostHandle",
-          "sourceHandle",
-          "sessionHandle",
-          "epoch",
-          "operation",
-        ],
-      );
 
-  @override
-  Future<BridgeRecoveryDiscardExecution> crateApiExecuteRecoveryDiscard({
-    required BigInt hostHandle,
-    required BigInt ticket,
-    required BigInt registration,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(ticket, serializer);
-          sse_encode_u_64(registration, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 24,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiEnableVaultQuickUnlockConstMeta => const TaskConstMeta(
+            debugName: "enable_vault_quick_unlock",
+            argNames: ["hostHandle", "sourceHandle", "sessionHandle", "epoch", "operation"],
+        );
+        
+
+@override Future<BridgeRecoveryDiscardExecution> crateApiExecuteRecoveryDiscard({required BigInt hostHandle , required BigInt ticket , required BigInt registration })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(ticket, serializer);
+sse_encode_u_64(registration, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 24, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_recovery_discard_execution,
           decodeErrorData: null,
-        ),
-        constMeta: kCrateApiExecuteRecoveryDiscardConstMeta,
-        argValues: [hostHandle, ticket, registration],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiExecuteRecoveryDiscardConstMeta,
+            argValues: [hostHandle, ticket, registration],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiExecuteRecoveryDiscardConstMeta =>
-      const TaskConstMeta(
-        debugName: "execute_recovery_discard",
-        argNames: ["hostHandle", "ticket", "registration"],
-      );
 
-  @override
-  Future<BridgeSaveState> crateApiExecuteStructuralHistory({
-    required BridgeSafeSaveRequest request,
-    required BigInt expectedRevision,
-    required BigInt cursor,
-    required BridgeStructuralHistoryDirection direction,
-    required BridgeSafeSavePolicy policy,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_box_autoadd_bridge_safe_save_request(request, serializer);
-          sse_encode_u_64(expectedRevision, serializer);
-          sse_encode_u_64(cursor, serializer);
-          sse_encode_bridge_structural_history_direction(direction, serializer);
-          sse_encode_box_autoadd_bridge_safe_save_policy(policy, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 25,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiExecuteRecoveryDiscardConstMeta => const TaskConstMeta(
+            debugName: "execute_recovery_discard",
+            argNames: ["hostHandle", "ticket", "registration"],
+        );
+        
+
+@override Future<BridgeSaveState> crateApiExecuteStructuralHistory({required BridgeSafeSaveRequest request , required BigInt expectedRevision , required BigInt cursor , required BridgeStructuralHistoryDirection direction , required BridgeSafeSavePolicy policy })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_box_autoadd_bridge_safe_save_request(request, serializer);
+sse_encode_u_64(expectedRevision, serializer);
+sse_encode_u_64(cursor, serializer);
+sse_encode_bridge_structural_history_direction(direction, serializer);
+sse_encode_box_autoadd_bridge_safe_save_policy(policy, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 25, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_save_state,
           decodeErrorData: sse_decode_bridge_save_error,
-        ),
-        constMeta: kCrateApiExecuteStructuralHistoryConstMeta,
-        argValues: [request, expectedRevision, cursor, direction, policy],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiExecuteStructuralHistoryConstMeta,
+            argValues: [request, expectedRevision, cursor, direction, policy],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiExecuteStructuralHistoryConstMeta =>
-      const TaskConstMeta(
-        debugName: "execute_structural_history",
-        argNames: [
-          "request",
-          "expectedRevision",
-          "cursor",
-          "direction",
-          "policy",
-        ],
-      );
 
-  @override
-  Future<BridgeAttachmentExportResult> crateApiExportEntryAttachment({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required BigInt registration,
-    required String entryId,
-    required String attachmentName,
-    required BigInt expectedRevision,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sessionHandle, serializer);
-          sse_encode_u_64(epoch, serializer);
-          sse_encode_u_64(registration, serializer);
-          sse_encode_String(entryId, serializer);
-          sse_encode_String(attachmentName, serializer);
-          sse_encode_u_64(expectedRevision, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 26,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiExecuteStructuralHistoryConstMeta => const TaskConstMeta(
+            debugName: "execute_structural_history",
+            argNames: ["request", "expectedRevision", "cursor", "direction", "policy"],
+        );
+        
+
+@override Future<BridgeAttachmentExportResult> crateApiExportEntryAttachment({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt registration , required String entryId , required String attachmentName , required BigInt expectedRevision })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sessionHandle, serializer);
+sse_encode_u_64(epoch, serializer);
+sse_encode_u_64(registration, serializer);
+sse_encode_String(entryId, serializer);
+sse_encode_String(attachmentName, serializer);
+sse_encode_u_64(expectedRevision, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 26, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_attachment_export_result,
           decodeErrorData: sse_decode_bridge_attachment_export_error,
-        ),
-        constMeta: kCrateApiExportEntryAttachmentConstMeta,
-        argValues: [
-          hostHandle,
-          sessionHandle,
-          epoch,
-          registration,
-          entryId,
-          attachmentName,
-          expectedRevision,
-        ],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiExportEntryAttachmentConstMeta,
+            argValues: [hostHandle, sessionHandle, epoch, registration, entryId, attachmentName, expectedRevision],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiExportEntryAttachmentConstMeta =>
-      const TaskConstMeta(
-        debugName: "export_entry_attachment",
-        argNames: [
-          "hostHandle",
-          "sessionHandle",
-          "epoch",
-          "registration",
-          "entryId",
-          "attachmentName",
-          "expectedRevision",
-        ],
-      );
 
-  @override
-  Future<BridgeRecoveryCopyCompletion> crateApiFinishRecoveryCopy({
-    required BigInt hostHandle,
-    required BigInt sourceHandle,
-    required BigInt request,
-    required BigInt registration,
-    required BigInt expectedRevision,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sourceHandle, serializer);
-          sse_encode_u_64(request, serializer);
-          sse_encode_u_64(registration, serializer);
-          sse_encode_u_64(expectedRevision, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 27,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiExportEntryAttachmentConstMeta => const TaskConstMeta(
+            debugName: "export_entry_attachment",
+            argNames: ["hostHandle", "sessionHandle", "epoch", "registration", "entryId", "attachmentName", "expectedRevision"],
+        );
+        
+
+@override Future<BridgeRecoveryCopyCompletion> crateApiFinishRecoveryCopy({required BigInt hostHandle , required BigInt sourceHandle , required BigInt request , required BigInt registration , required BigInt expectedRevision })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sourceHandle, serializer);
+sse_encode_u_64(request, serializer);
+sse_encode_u_64(registration, serializer);
+sse_encode_u_64(expectedRevision, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 27, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_recovery_copy_completion,
           decodeErrorData: sse_decode_bridge_recovery_copy_error,
-        ),
-        constMeta: kCrateApiFinishRecoveryCopyConstMeta,
-        argValues: [
-          hostHandle,
-          sourceHandle,
-          request,
-          registration,
-          expectedRevision,
-        ],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiFinishRecoveryCopyConstMeta,
+            argValues: [hostHandle, sourceHandle, request, registration, expectedRevision],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiFinishRecoveryCopyConstMeta => const TaskConstMeta(
-    debugName: "finish_recovery_copy",
-    argNames: [
-      "hostHandle",
-      "sourceHandle",
-      "request",
-      "registration",
-      "expectedRevision",
-    ],
-  );
 
-  @override
-  Future<BridgeSessionCopyCompletion> crateApiFinishSessionCopy({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required BigInt request,
-    required BigInt registration,
-    required BigInt expectedRevision,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sessionHandle, serializer);
-          sse_encode_u_64(epoch, serializer);
-          sse_encode_u_64(request, serializer);
-          sse_encode_u_64(registration, serializer);
-          sse_encode_u_64(expectedRevision, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 28,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiFinishRecoveryCopyConstMeta => const TaskConstMeta(
+            debugName: "finish_recovery_copy",
+            argNames: ["hostHandle", "sourceHandle", "request", "registration", "expectedRevision"],
+        );
+        
+
+@override Future<BridgeSessionCopyCompletion> crateApiFinishSessionCopy({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt request , required BigInt registration , required BigInt expectedRevision })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sessionHandle, serializer);
+sse_encode_u_64(epoch, serializer);
+sse_encode_u_64(request, serializer);
+sse_encode_u_64(registration, serializer);
+sse_encode_u_64(expectedRevision, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 28, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_session_copy_completion,
           decodeErrorData: sse_decode_bridge_session_copy_error,
-        ),
-        constMeta: kCrateApiFinishSessionCopyConstMeta,
-        argValues: [
-          hostHandle,
-          sessionHandle,
-          epoch,
-          request,
-          registration,
-          expectedRevision,
-        ],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiFinishSessionCopyConstMeta,
+            argValues: [hostHandle, sessionHandle, epoch, request, registration, expectedRevision],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiFinishSessionCopyConstMeta => const TaskConstMeta(
-    debugName: "finish_session_copy",
-    argNames: [
-      "hostHandle",
-      "sessionHandle",
-      "epoch",
-      "request",
-      "registration",
-      "expectedRevision",
-    ],
-  );
 
-  @override
-  Future<BridgeGeneratedPassword> crateApiGeneratePassphrase({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required int words,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sessionHandle, serializer);
-          sse_encode_u_64(epoch, serializer);
-          sse_encode_u_32(words, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 29,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiFinishSessionCopyConstMeta => const TaskConstMeta(
+            debugName: "finish_session_copy",
+            argNames: ["hostHandle", "sessionHandle", "epoch", "request", "registration", "expectedRevision"],
+        );
+        
+
+@override Future<BridgeGeneratedPassword> crateApiGeneratePassphrase({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required int words })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sessionHandle, serializer);
+sse_encode_u_64(epoch, serializer);
+sse_encode_u_32(words, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 29, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_generated_password,
           decodeErrorData: sse_decode_bridge_read_error,
-        ),
-        constMeta: kCrateApiGeneratePassphraseConstMeta,
-        argValues: [hostHandle, sessionHandle, epoch, words],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiGeneratePassphraseConstMeta,
+            argValues: [hostHandle, sessionHandle, epoch, words],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiGeneratePassphraseConstMeta => const TaskConstMeta(
-    debugName: "generate_passphrase",
-    argNames: ["hostHandle", "sessionHandle", "epoch", "words"],
-  );
 
-  @override
-  Future<BridgeGeneratedPassword> crateApiGeneratePassword({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required BridgePasswordOptions options,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sessionHandle, serializer);
-          sse_encode_u_64(epoch, serializer);
-          sse_encode_box_autoadd_bridge_password_options(options, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 30,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiGeneratePassphraseConstMeta => const TaskConstMeta(
+            debugName: "generate_passphrase",
+            argNames: ["hostHandle", "sessionHandle", "epoch", "words"],
+        );
+        
+
+@override Future<BridgeGeneratedPassword> crateApiGeneratePassword({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BridgePasswordOptions options })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sessionHandle, serializer);
+sse_encode_u_64(epoch, serializer);
+sse_encode_box_autoadd_bridge_password_options(options, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 30, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_generated_password,
           decodeErrorData: sse_decode_bridge_read_error,
-        ),
-        constMeta: kCrateApiGeneratePasswordConstMeta,
-        argValues: [hostHandle, sessionHandle, epoch, options],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiGeneratePasswordConstMeta,
+            argValues: [hostHandle, sessionHandle, epoch, options],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiGeneratePasswordConstMeta => const TaskConstMeta(
-    debugName: "generate_password",
-    argNames: ["hostHandle", "sessionHandle", "epoch", "options"],
-  );
 
-  @override
-  Future<BridgeHostState> crateApiHostStateTyped({required BigInt hostHandle}) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 31,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiGeneratePasswordConstMeta => const TaskConstMeta(
+            debugName: "generate_password",
+            argNames: ["hostHandle", "sessionHandle", "epoch", "options"],
+        );
+        
+
+@override Future<BridgeHostState> crateApiHostStateTyped({required BigInt hostHandle })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 31, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_host_state,
           decodeErrorData: sse_decode_bridge_read_error,
-        ),
-        constMeta: kCrateApiHostStateTypedConstMeta,
-        argValues: [hostHandle],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiHostStateTypedConstMeta,
+            argValues: [hostHandle],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiHostStateTypedConstMeta => const TaskConstMeta(
-    debugName: "host_state_typed",
-    argNames: ["hostHandle"],
-  );
 
-  @override
-  Future<BridgeSaveState> crateApiMutateEntries({
-    required BridgeSafeSaveRequest request,
-    required BigInt expectedRevision,
-    required List<BridgeEntryMutation> operations,
-    required BridgeSafeSavePolicy policy,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_box_autoadd_bridge_safe_save_request(request, serializer);
-          sse_encode_u_64(expectedRevision, serializer);
-          sse_encode_list_bridge_entry_mutation(operations, serializer);
-          sse_encode_box_autoadd_bridge_safe_save_policy(policy, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 32,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiHostStateTypedConstMeta => const TaskConstMeta(
+            debugName: "host_state_typed",
+            argNames: ["hostHandle"],
+        );
+        
+
+@override Future<BridgeSaveState> crateApiMutateEntries({required BridgeSafeSaveRequest request , required BigInt expectedRevision , required List<BridgeEntryMutation> operations , required BridgeSafeSavePolicy policy })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_box_autoadd_bridge_safe_save_request(request, serializer);
+sse_encode_u_64(expectedRevision, serializer);
+sse_encode_list_bridge_entry_mutation(operations, serializer);
+sse_encode_box_autoadd_bridge_safe_save_policy(policy, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 32, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_save_state,
           decodeErrorData: sse_decode_bridge_save_error,
-        ),
-        constMeta: kCrateApiMutateEntriesConstMeta,
-        argValues: [request, expectedRevision, operations, policy],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiMutateEntriesConstMeta,
+            argValues: [request, expectedRevision, operations, policy],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiMutateEntriesConstMeta => const TaskConstMeta(
-    debugName: "mutate_entries",
-    argNames: ["request", "expectedRevision", "operations", "policy"],
-  );
 
-  @override
-  Future<BridgeSaveState> crateApiMutateEntryContent({
-    required BridgeSafeSaveRequest request,
-    required BigInt expectedRevision,
-    required BridgeEntryContentMutation mutation,
-    required BridgeSafeSavePolicy policy,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_box_autoadd_bridge_safe_save_request(request, serializer);
-          sse_encode_u_64(expectedRevision, serializer);
-          sse_encode_box_autoadd_bridge_entry_content_mutation(
-            mutation,
-            serializer,
-          );
-          sse_encode_box_autoadd_bridge_safe_save_policy(policy, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 33,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiMutateEntriesConstMeta => const TaskConstMeta(
+            debugName: "mutate_entries",
+            argNames: ["request", "expectedRevision", "operations", "policy"],
+        );
+        
+
+@override Future<BridgeSaveState> crateApiMutateEntryContent({required BridgeSafeSaveRequest request , required BigInt expectedRevision , required BridgeEntryContentMutation mutation , required BridgeSafeSavePolicy policy })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_box_autoadd_bridge_safe_save_request(request, serializer);
+sse_encode_u_64(expectedRevision, serializer);
+sse_encode_box_autoadd_bridge_entry_content_mutation(mutation, serializer);
+sse_encode_box_autoadd_bridge_safe_save_policy(policy, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 33, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_save_state,
           decodeErrorData: sse_decode_bridge_save_error,
-        ),
-        constMeta: kCrateApiMutateEntryContentConstMeta,
-        argValues: [request, expectedRevision, mutation, policy],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiMutateEntryContentConstMeta,
+            argValues: [request, expectedRevision, mutation, policy],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiMutateEntryContentConstMeta => const TaskConstMeta(
-    debugName: "mutate_entry_content",
-    argNames: ["request", "expectedRevision", "mutation", "policy"],
-  );
 
-  @override
-  Future<BridgeSaveState> crateApiMutateGroup({
-    required BridgeSafeSaveRequest request,
-    required BigInt expectedRevision,
-    required BridgeGroupMutation mutation,
-    required BridgeSafeSavePolicy policy,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_box_autoadd_bridge_safe_save_request(request, serializer);
-          sse_encode_u_64(expectedRevision, serializer);
-          sse_encode_box_autoadd_bridge_group_mutation(mutation, serializer);
-          sse_encode_box_autoadd_bridge_safe_save_policy(policy, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 34,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiMutateEntryContentConstMeta => const TaskConstMeta(
+            debugName: "mutate_entry_content",
+            argNames: ["request", "expectedRevision", "mutation", "policy"],
+        );
+        
+
+@override Future<BridgeSaveState> crateApiMutateGroup({required BridgeSafeSaveRequest request , required BigInt expectedRevision , required BridgeGroupMutation mutation , required BridgeSafeSavePolicy policy })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_box_autoadd_bridge_safe_save_request(request, serializer);
+sse_encode_u_64(expectedRevision, serializer);
+sse_encode_box_autoadd_bridge_group_mutation(mutation, serializer);
+sse_encode_box_autoadd_bridge_safe_save_policy(policy, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 34, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_save_state,
           decodeErrorData: sse_decode_bridge_save_error,
-        ),
-        constMeta: kCrateApiMutateGroupConstMeta,
-        argValues: [request, expectedRevision, mutation, policy],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiMutateGroupConstMeta,
+            argValues: [request, expectedRevision, mutation, policy],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiMutateGroupConstMeta => const TaskConstMeta(
-    debugName: "mutate_group",
-    argNames: ["request", "expectedRevision", "mutation", "policy"],
-  );
 
-  @override
-  Future<BridgeSaveState> crateApiMutateMetadata({
-    required BridgeSafeSaveRequest request,
-    required BigInt expectedRevision,
-    required BridgeVaultMetadataMutation mutation,
-    required BridgeSafeSavePolicy policy,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_box_autoadd_bridge_safe_save_request(request, serializer);
-          sse_encode_u_64(expectedRevision, serializer);
-          sse_encode_box_autoadd_bridge_vault_metadata_mutation(
-            mutation,
-            serializer,
-          );
-          sse_encode_box_autoadd_bridge_safe_save_policy(policy, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 35,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiMutateGroupConstMeta => const TaskConstMeta(
+            debugName: "mutate_group",
+            argNames: ["request", "expectedRevision", "mutation", "policy"],
+        );
+        
+
+@override Future<BridgeSaveState> crateApiMutateMetadata({required BridgeSafeSaveRequest request , required BigInt expectedRevision , required BridgeVaultMetadataMutation mutation , required BridgeSafeSavePolicy policy })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_box_autoadd_bridge_safe_save_request(request, serializer);
+sse_encode_u_64(expectedRevision, serializer);
+sse_encode_box_autoadd_bridge_vault_metadata_mutation(mutation, serializer);
+sse_encode_box_autoadd_bridge_safe_save_policy(policy, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 35, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_save_state,
           decodeErrorData: sse_decode_bridge_save_error,
-        ),
-        constMeta: kCrateApiMutateMetadataConstMeta,
-        argValues: [request, expectedRevision, mutation, policy],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiMutateMetadataConstMeta,
+            argValues: [request, expectedRevision, mutation, policy],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiMutateMetadataConstMeta => const TaskConstMeta(
-    debugName: "mutate_metadata",
-    argNames: ["request", "expectedRevision", "mutation", "policy"],
-  );
 
-  @override
-  Future<BridgeWebsiteLaunch> crateApiPrepareEntryWebsite({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required String entryId,
-    required BigInt expectedRevision,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sessionHandle, serializer);
-          sse_encode_u_64(epoch, serializer);
-          sse_encode_String(entryId, serializer);
-          sse_encode_u_64(expectedRevision, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 36,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiMutateMetadataConstMeta => const TaskConstMeta(
+            debugName: "mutate_metadata",
+            argNames: ["request", "expectedRevision", "mutation", "policy"],
+        );
+        
+
+@override Future<BridgeWebsiteLaunch> crateApiPrepareEntryWebsite({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required String entryId , required BigInt expectedRevision })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sessionHandle, serializer);
+sse_encode_u_64(epoch, serializer);
+sse_encode_String(entryId, serializer);
+sse_encode_u_64(expectedRevision, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 36, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_website_launch,
           decodeErrorData: sse_decode_bridge_read_error,
-        ),
-        constMeta: kCrateApiPrepareEntryWebsiteConstMeta,
-        argValues: [
-          hostHandle,
-          sessionHandle,
-          epoch,
-          entryId,
-          expectedRevision,
-        ],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiPrepareEntryWebsiteConstMeta,
+            argValues: [hostHandle, sessionHandle, epoch, entryId, expectedRevision],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiPrepareEntryWebsiteConstMeta =>
-      const TaskConstMeta(
-        debugName: "prepare_entry_website",
-        argNames: [
-          "hostHandle",
-          "sessionHandle",
-          "epoch",
-          "entryId",
-          "expectedRevision",
-        ],
-      );
 
-  @override
-  Future<BridgeManualBackupReceipt> crateApiPrepareManualBackup({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required BigInt registration,
-    required BigInt expectedRevision,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sessionHandle, serializer);
-          sse_encode_u_64(epoch, serializer);
-          sse_encode_u_64(registration, serializer);
-          sse_encode_u_64(expectedRevision, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 37,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiPrepareEntryWebsiteConstMeta => const TaskConstMeta(
+            debugName: "prepare_entry_website",
+            argNames: ["hostHandle", "sessionHandle", "epoch", "entryId", "expectedRevision"],
+        );
+        
+
+@override Future<BridgeManualBackupReceipt> crateApiPrepareManualBackup({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt registration , required BigInt expectedRevision })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sessionHandle, serializer);
+sse_encode_u_64(epoch, serializer);
+sse_encode_u_64(registration, serializer);
+sse_encode_u_64(expectedRevision, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 37, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_manual_backup_receipt,
           decodeErrorData: sse_decode_bridge_manual_backup_error,
-        ),
-        constMeta: kCrateApiPrepareManualBackupConstMeta,
-        argValues: [
-          hostHandle,
-          sessionHandle,
-          epoch,
-          registration,
-          expectedRevision,
-        ],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiPrepareManualBackupConstMeta,
+            argValues: [hostHandle, sessionHandle, epoch, registration, expectedRevision],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiPrepareManualBackupConstMeta =>
-      const TaskConstMeta(
-        debugName: "prepare_manual_backup",
-        argNames: [
-          "hostHandle",
-          "sessionHandle",
-          "epoch",
-          "registration",
-          "expectedRevision",
-        ],
-      );
 
-  @override
-  Future<BridgeRecoveryCopyReceipt> crateApiPrepareRecoveryCopy({
-    required BigInt hostHandle,
-    required BigInt sourceHandle,
-    required BigInt registration,
-    required String password,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sourceHandle, serializer);
-          sse_encode_u_64(registration, serializer);
-          sse_encode_String(password, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 38,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiPrepareManualBackupConstMeta => const TaskConstMeta(
+            debugName: "prepare_manual_backup",
+            argNames: ["hostHandle", "sessionHandle", "epoch", "registration", "expectedRevision"],
+        );
+        
+
+@override Future<BridgeRecoveryCopyReceipt> crateApiPrepareRecoveryCopy({required BigInt hostHandle , required BigInt sourceHandle , required BigInt registration , required String password })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sourceHandle, serializer);
+sse_encode_u_64(registration, serializer);
+sse_encode_String(password, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 38, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_recovery_copy_receipt,
           decodeErrorData: sse_decode_bridge_recovery_copy_error,
-        ),
-        constMeta: kCrateApiPrepareRecoveryCopyConstMeta,
-        argValues: [hostHandle, sourceHandle, registration, password],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiPrepareRecoveryCopyConstMeta,
+            argValues: [hostHandle, sourceHandle, registration, password],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiPrepareRecoveryCopyConstMeta =>
-      const TaskConstMeta(
-        debugName: "prepare_recovery_copy",
-        argNames: ["hostHandle", "sourceHandle", "registration", "password"],
-      );
 
-  @override
-  Future<BridgeRecoveryDiscardTicket> crateApiPrepareRecoveryDiscard({
-    required BigInt hostHandle,
-    required BigInt source,
-    required BigInt registration,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(source, serializer);
-          sse_encode_u_64(registration, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 39,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiPrepareRecoveryCopyConstMeta => const TaskConstMeta(
+            debugName: "prepare_recovery_copy",
+            argNames: ["hostHandle", "sourceHandle", "registration", "password"],
+        );
+        
+
+@override Future<BridgeRecoveryDiscardTicket> crateApiPrepareRecoveryDiscard({required BigInt hostHandle , required BigInt source , required BigInt registration })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(source, serializer);
+sse_encode_u_64(registration, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 39, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_recovery_discard_ticket,
           decodeErrorData: sse_decode_bridge_recovery_discard_error,
-        ),
-        constMeta: kCrateApiPrepareRecoveryDiscardConstMeta,
-        argValues: [hostHandle, source, registration],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiPrepareRecoveryDiscardConstMeta,
+            argValues: [hostHandle, source, registration],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiPrepareRecoveryDiscardConstMeta =>
-      const TaskConstMeta(
-        debugName: "prepare_recovery_discard",
-        argNames: ["hostHandle", "source", "registration"],
-      );
 
-  @override
-  Future<BridgeSessionCopyReceipt> crateApiPrepareSessionCopy({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required BigInt registration,
-    required BigInt expectedRevision,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sessionHandle, serializer);
-          sse_encode_u_64(epoch, serializer);
-          sse_encode_u_64(registration, serializer);
-          sse_encode_u_64(expectedRevision, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 40,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiPrepareRecoveryDiscardConstMeta => const TaskConstMeta(
+            debugName: "prepare_recovery_discard",
+            argNames: ["hostHandle", "source", "registration"],
+        );
+        
+
+@override Future<BridgeSessionCopyReceipt> crateApiPrepareSessionCopy({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt registration , required BigInt expectedRevision })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sessionHandle, serializer);
+sse_encode_u_64(epoch, serializer);
+sse_encode_u_64(registration, serializer);
+sse_encode_u_64(expectedRevision, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 40, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_session_copy_receipt,
           decodeErrorData: sse_decode_bridge_session_copy_error,
-        ),
-        constMeta: kCrateApiPrepareSessionCopyConstMeta,
-        argValues: [
-          hostHandle,
-          sessionHandle,
-          epoch,
-          registration,
-          expectedRevision,
-        ],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiPrepareSessionCopyConstMeta,
+            argValues: [hostHandle, sessionHandle, epoch, registration, expectedRevision],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiPrepareSessionCopyConstMeta => const TaskConstMeta(
-    debugName: "prepare_session_copy",
-    argNames: [
-      "hostHandle",
-      "sessionHandle",
-      "epoch",
-      "registration",
-      "expectedRevision",
-    ],
-  );
 
-  @override
-  Future<BridgeVaultCreationReceipt> crateApiPrepareVaultCreation({
-    required BigInt hostHandle,
-    required BigInt registration,
-    required String title,
-    required String password,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(registration, serializer);
-          sse_encode_String(title, serializer);
-          sse_encode_String(password, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 41,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiPrepareSessionCopyConstMeta => const TaskConstMeta(
+            debugName: "prepare_session_copy",
+            argNames: ["hostHandle", "sessionHandle", "epoch", "registration", "expectedRevision"],
+        );
+        
+
+@override Future<BridgeVaultCreationReceipt> crateApiPrepareVaultCreation({required BigInt hostHandle , required BigInt registration , required String title , required String password })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(registration, serializer);
+sse_encode_String(title, serializer);
+sse_encode_String(password, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 41, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_vault_creation_receipt,
           decodeErrorData: sse_decode_bridge_vault_creation_error,
-        ),
-        constMeta: kCrateApiPrepareVaultCreationConstMeta,
-        argValues: [hostHandle, registration, title, password],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiPrepareVaultCreationConstMeta,
+            argValues: [hostHandle, registration, title, password],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiPrepareVaultCreationConstMeta =>
-      const TaskConstMeta(
-        debugName: "prepare_vault_creation",
-        argNames: ["hostHandle", "registration", "title", "password"],
-      );
 
-  @override
-  Future<BridgeBackupList> crateApiQueryBackupList({
-    required BridgeBackupReadRequest request,
-    required BigInt offset,
-    required int limit,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_box_autoadd_bridge_backup_read_request(
-            request,
-            serializer,
-          );
-          sse_encode_u_64(offset, serializer);
-          sse_encode_u_32(limit, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 42,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiPrepareVaultCreationConstMeta => const TaskConstMeta(
+            debugName: "prepare_vault_creation",
+            argNames: ["hostHandle", "registration", "title", "password"],
+        );
+        
+
+@override Future<BridgeAttachmentTextPreview> crateApiQueryAttachmentTextPreview({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required String entryId , required BigInt expectedRevision , required String attachmentName })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sessionHandle, serializer);
+sse_encode_u_64(epoch, serializer);
+sse_encode_String(entryId, serializer);
+sse_encode_u_64(expectedRevision, serializer);
+sse_encode_String(attachmentName, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 42, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
+          decodeSuccessData: sse_decode_bridge_attachment_text_preview,
+          decodeErrorData: sse_decode_bridge_read_error,
+        )
+        ,
+            constMeta: kCrateApiQueryAttachmentTextPreviewConstMeta,
+            argValues: [hostHandle, sessionHandle, epoch, entryId, expectedRevision, attachmentName],
+            apiImpl: this,
+        )); }
+
+
+        TaskConstMeta get kCrateApiQueryAttachmentTextPreviewConstMeta => const TaskConstMeta(
+            debugName: "query_attachment_text_preview",
+            argNames: ["hostHandle", "sessionHandle", "epoch", "entryId", "expectedRevision", "attachmentName"],
+        );
+        
+
+@override Future<BridgeBackupList> crateApiQueryBackupList({required BridgeBackupReadRequest request , required BigInt offset , required int limit })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_box_autoadd_bridge_backup_read_request(request, serializer);
+sse_encode_u_64(offset, serializer);
+sse_encode_u_32(limit, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 43, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_backup_list,
           decodeErrorData: sse_decode_bridge_backup_read_error,
-        ),
-        constMeta: kCrateApiQueryBackupListConstMeta,
-        argValues: [request, offset, limit],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiQueryBackupListConstMeta,
+            argValues: [request, offset, limit],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiQueryBackupListConstMeta => const TaskConstMeta(
-    debugName: "query_backup_list",
-    argNames: ["request", "offset", "limit"],
-  );
 
-  @override
-  Future<BridgeAttachmentPage> crateApiQueryEntryAttachments({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required String entryId,
-    required BigInt expectedRevision,
-    required BigInt offset,
-    required int limit,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sessionHandle, serializer);
-          sse_encode_u_64(epoch, serializer);
-          sse_encode_String(entryId, serializer);
-          sse_encode_u_64(expectedRevision, serializer);
-          sse_encode_u_64(offset, serializer);
-          sse_encode_u_32(limit, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 43,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiQueryBackupListConstMeta => const TaskConstMeta(
+            debugName: "query_backup_list",
+            argNames: ["request", "offset", "limit"],
+        );
+        
+
+@override Future<BridgeAttachmentPage> crateApiQueryEntryAttachments({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required String entryId , required BigInt expectedRevision , required BigInt offset , required int limit })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sessionHandle, serializer);
+sse_encode_u_64(epoch, serializer);
+sse_encode_String(entryId, serializer);
+sse_encode_u_64(expectedRevision, serializer);
+sse_encode_u_64(offset, serializer);
+sse_encode_u_32(limit, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 44, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_attachment_page,
           decodeErrorData: sse_decode_bridge_read_error,
-        ),
-        constMeta: kCrateApiQueryEntryAttachmentsConstMeta,
-        argValues: [
-          hostHandle,
-          sessionHandle,
-          epoch,
-          entryId,
-          expectedRevision,
-          offset,
-          limit,
-        ],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiQueryEntryAttachmentsConstMeta,
+            argValues: [hostHandle, sessionHandle, epoch, entryId, expectedRevision, offset, limit],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiQueryEntryAttachmentsConstMeta =>
-      const TaskConstMeta(
-        debugName: "query_entry_attachments",
-        argNames: [
-          "hostHandle",
-          "sessionHandle",
-          "epoch",
-          "entryId",
-          "expectedRevision",
-          "offset",
-          "limit",
-        ],
-      );
 
-  @override
-  Future<BridgeEntryDetail> crateApiQueryEntryDetail({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required String entryId,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sessionHandle, serializer);
-          sse_encode_u_64(epoch, serializer);
-          sse_encode_String(entryId, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 44,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiQueryEntryAttachmentsConstMeta => const TaskConstMeta(
+            debugName: "query_entry_attachments",
+            argNames: ["hostHandle", "sessionHandle", "epoch", "entryId", "expectedRevision", "offset", "limit"],
+        );
+        
+
+@override Future<BridgeEntryDetail> crateApiQueryEntryDetail({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required String entryId })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sessionHandle, serializer);
+sse_encode_u_64(epoch, serializer);
+sse_encode_String(entryId, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 45, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_entry_detail,
           decodeErrorData: sse_decode_bridge_read_error,
-        ),
-        constMeta: kCrateApiQueryEntryDetailConstMeta,
-        argValues: [hostHandle, sessionHandle, epoch, entryId],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiQueryEntryDetailConstMeta,
+            argValues: [hostHandle, sessionHandle, epoch, entryId],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiQueryEntryDetailConstMeta => const TaskConstMeta(
-    debugName: "query_entry_detail",
-    argNames: ["hostHandle", "sessionHandle", "epoch", "entryId"],
-  );
 
-  @override
-  Future<BridgeEntryFieldValue> crateApiQueryEntryField({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required String entryId,
-    required String fieldName,
-    required BigInt expectedRevision,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sessionHandle, serializer);
-          sse_encode_u_64(epoch, serializer);
-          sse_encode_String(entryId, serializer);
-          sse_encode_String(fieldName, serializer);
-          sse_encode_u_64(expectedRevision, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 45,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiQueryEntryDetailConstMeta => const TaskConstMeta(
+            debugName: "query_entry_detail",
+            argNames: ["hostHandle", "sessionHandle", "epoch", "entryId"],
+        );
+        
+
+@override Future<BridgeEntryFieldValue> crateApiQueryEntryField({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required String entryId , required String fieldName , required BigInt expectedRevision })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sessionHandle, serializer);
+sse_encode_u_64(epoch, serializer);
+sse_encode_String(entryId, serializer);
+sse_encode_String(fieldName, serializer);
+sse_encode_u_64(expectedRevision, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 46, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_entry_field_value,
           decodeErrorData: sse_decode_bridge_read_error,
-        ),
-        constMeta: kCrateApiQueryEntryFieldConstMeta,
-        argValues: [
-          hostHandle,
-          sessionHandle,
-          epoch,
-          entryId,
-          fieldName,
-          expectedRevision,
-        ],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiQueryEntryFieldConstMeta,
+            argValues: [hostHandle, sessionHandle, epoch, entryId, fieldName, expectedRevision],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiQueryEntryFieldConstMeta => const TaskConstMeta(
-    debugName: "query_entry_field",
-    argNames: [
-      "hostHandle",
-      "sessionHandle",
-      "epoch",
-      "entryId",
-      "fieldName",
-      "expectedRevision",
-    ],
-  );
 
-  @override
-  Future<BridgeHistoryPage> crateApiQueryEntryHistoryPage({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required String entryId,
-    required BigInt expectedRevision,
-    required BigInt offset,
-    required int limit,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sessionHandle, serializer);
-          sse_encode_u_64(epoch, serializer);
-          sse_encode_String(entryId, serializer);
-          sse_encode_u_64(expectedRevision, serializer);
-          sse_encode_u_64(offset, serializer);
-          sse_encode_u_32(limit, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 46,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiQueryEntryFieldConstMeta => const TaskConstMeta(
+            debugName: "query_entry_field",
+            argNames: ["hostHandle", "sessionHandle", "epoch", "entryId", "fieldName", "expectedRevision"],
+        );
+        
+
+@override Future<BridgeHistoryPage> crateApiQueryEntryHistoryPage({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required String entryId , required BigInt expectedRevision , required BigInt offset , required int limit })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sessionHandle, serializer);
+sse_encode_u_64(epoch, serializer);
+sse_encode_String(entryId, serializer);
+sse_encode_u_64(expectedRevision, serializer);
+sse_encode_u_64(offset, serializer);
+sse_encode_u_32(limit, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 47, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_history_page,
           decodeErrorData: sse_decode_bridge_read_error,
-        ),
-        constMeta: kCrateApiQueryEntryHistoryPageConstMeta,
-        argValues: [
-          hostHandle,
-          sessionHandle,
-          epoch,
-          entryId,
-          expectedRevision,
-          offset,
-          limit,
-        ],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiQueryEntryHistoryPageConstMeta,
+            argValues: [hostHandle, sessionHandle, epoch, entryId, expectedRevision, offset, limit],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiQueryEntryHistoryPageConstMeta =>
-      const TaskConstMeta(
-        debugName: "query_entry_history_page",
-        argNames: [
-          "hostHandle",
-          "sessionHandle",
-          "epoch",
-          "entryId",
-          "expectedRevision",
-          "offset",
-          "limit",
-        ],
-      );
 
-  @override
-  Future<BridgeEntryPage> crateApiQueryEntryPage({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required BigInt offset,
-    required BridgeEntryQuery query,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sessionHandle, serializer);
-          sse_encode_u_64(epoch, serializer);
-          sse_encode_u_64(offset, serializer);
-          sse_encode_box_autoadd_bridge_entry_query(query, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 47,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiQueryEntryHistoryPageConstMeta => const TaskConstMeta(
+            debugName: "query_entry_history_page",
+            argNames: ["hostHandle", "sessionHandle", "epoch", "entryId", "expectedRevision", "offset", "limit"],
+        );
+        
+
+@override Future<BridgeEntryPage> crateApiQueryEntryPage({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt offset , required BridgeEntryQuery query })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sessionHandle, serializer);
+sse_encode_u_64(epoch, serializer);
+sse_encode_u_64(offset, serializer);
+sse_encode_box_autoadd_bridge_entry_query(query, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 48, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_entry_page,
           decodeErrorData: sse_decode_bridge_read_error,
-        ),
-        constMeta: kCrateApiQueryEntryPageConstMeta,
-        argValues: [hostHandle, sessionHandle, epoch, offset, query],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiQueryEntryPageConstMeta,
+            argValues: [hostHandle, sessionHandle, epoch, offset, query],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiQueryEntryPageConstMeta => const TaskConstMeta(
-    debugName: "query_entry_page",
-    argNames: ["hostHandle", "sessionHandle", "epoch", "offset", "query"],
-  );
 
-  @override
-  Future<BridgeEntryTotp?> crateApiQueryEntryTotp({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required String entryId,
-    required BigInt expectedRevision,
-    BigInt? unixSeconds,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sessionHandle, serializer);
-          sse_encode_u_64(epoch, serializer);
-          sse_encode_String(entryId, serializer);
-          sse_encode_u_64(expectedRevision, serializer);
-          sse_encode_opt_box_autoadd_u_64(unixSeconds, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 48,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiQueryEntryPageConstMeta => const TaskConstMeta(
+            debugName: "query_entry_page",
+            argNames: ["hostHandle", "sessionHandle", "epoch", "offset", "query"],
+        );
+        
+
+@override Future<BridgeEntryTotp?> crateApiQueryEntryTotp({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required String entryId , required BigInt expectedRevision , BigInt? unixSeconds })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sessionHandle, serializer);
+sse_encode_u_64(epoch, serializer);
+sse_encode_String(entryId, serializer);
+sse_encode_u_64(expectedRevision, serializer);
+sse_encode_opt_box_autoadd_u_64(unixSeconds, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 49, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_opt_box_autoadd_bridge_entry_totp,
           decodeErrorData: sse_decode_bridge_read_error,
-        ),
-        constMeta: kCrateApiQueryEntryTotpConstMeta,
-        argValues: [
-          hostHandle,
-          sessionHandle,
-          epoch,
-          entryId,
-          expectedRevision,
-          unixSeconds,
-        ],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiQueryEntryTotpConstMeta,
+            argValues: [hostHandle, sessionHandle, epoch, entryId, expectedRevision, unixSeconds],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiQueryEntryTotpConstMeta => const TaskConstMeta(
-    debugName: "query_entry_totp",
-    argNames: [
-      "hostHandle",
-      "sessionHandle",
-      "epoch",
-      "entryId",
-      "expectedRevision",
-      "unixSeconds",
-    ],
-  );
 
-  @override
-  Future<BridgeGroupPage> crateApiQueryGroupPage({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required BigInt offset,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sessionHandle, serializer);
-          sse_encode_u_64(epoch, serializer);
-          sse_encode_u_64(offset, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 49,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiQueryEntryTotpConstMeta => const TaskConstMeta(
+            debugName: "query_entry_totp",
+            argNames: ["hostHandle", "sessionHandle", "epoch", "entryId", "expectedRevision", "unixSeconds"],
+        );
+        
+
+@override Future<BridgeGroupPage> crateApiQueryGroupPage({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt offset })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sessionHandle, serializer);
+sse_encode_u_64(epoch, serializer);
+sse_encode_u_64(offset, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 50, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_group_page,
           decodeErrorData: sse_decode_bridge_read_error,
-        ),
-        constMeta: kCrateApiQueryGroupPageConstMeta,
-        argValues: [hostHandle, sessionHandle, epoch, offset],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiQueryGroupPageConstMeta,
+            argValues: [hostHandle, sessionHandle, epoch, offset],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiQueryGroupPageConstMeta => const TaskConstMeta(
-    debugName: "query_group_page",
-    argNames: ["hostHandle", "sessionHandle", "epoch", "offset"],
-  );
 
-  @override
-  Future<BridgeHistoryDetail> crateApiQueryHistoryDetail({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required String entryId,
-    required BigInt index,
-    required BigInt expectedRevision,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sessionHandle, serializer);
-          sse_encode_u_64(epoch, serializer);
-          sse_encode_String(entryId, serializer);
-          sse_encode_u_64(index, serializer);
-          sse_encode_u_64(expectedRevision, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 50,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiQueryGroupPageConstMeta => const TaskConstMeta(
+            debugName: "query_group_page",
+            argNames: ["hostHandle", "sessionHandle", "epoch", "offset"],
+        );
+        
+
+@override Future<BridgeHistoryDetail> crateApiQueryHistoryDetail({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required String entryId , required BigInt index , required BigInt expectedRevision })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sessionHandle, serializer);
+sse_encode_u_64(epoch, serializer);
+sse_encode_String(entryId, serializer);
+sse_encode_u_64(index, serializer);
+sse_encode_u_64(expectedRevision, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 51, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_history_detail,
           decodeErrorData: sse_decode_bridge_read_error,
-        ),
-        constMeta: kCrateApiQueryHistoryDetailConstMeta,
-        argValues: [
-          hostHandle,
-          sessionHandle,
-          epoch,
-          entryId,
-          index,
-          expectedRevision,
-        ],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiQueryHistoryDetailConstMeta,
+            argValues: [hostHandle, sessionHandle, epoch, entryId, index, expectedRevision],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiQueryHistoryDetailConstMeta => const TaskConstMeta(
-    debugName: "query_history_detail",
-    argNames: [
-      "hostHandle",
-      "sessionHandle",
-      "epoch",
-      "entryId",
-      "index",
-      "expectedRevision",
-    ],
-  );
 
-  @override
-  Future<BridgeHistoryField> crateApiQueryHistoryField({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required String entryId,
-    required BigInt index,
-    required BigInt expectedRevision,
-    required String fieldName,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sessionHandle, serializer);
-          sse_encode_u_64(epoch, serializer);
-          sse_encode_String(entryId, serializer);
-          sse_encode_u_64(index, serializer);
-          sse_encode_u_64(expectedRevision, serializer);
-          sse_encode_String(fieldName, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 51,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiQueryHistoryDetailConstMeta => const TaskConstMeta(
+            debugName: "query_history_detail",
+            argNames: ["hostHandle", "sessionHandle", "epoch", "entryId", "index", "expectedRevision"],
+        );
+        
+
+@override Future<BridgeHistoryField> crateApiQueryHistoryField({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required String entryId , required BigInt index , required BigInt expectedRevision , required String fieldName })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sessionHandle, serializer);
+sse_encode_u_64(epoch, serializer);
+sse_encode_String(entryId, serializer);
+sse_encode_u_64(index, serializer);
+sse_encode_u_64(expectedRevision, serializer);
+sse_encode_String(fieldName, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 52, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_history_field,
           decodeErrorData: sse_decode_bridge_read_error,
-        ),
-        constMeta: kCrateApiQueryHistoryFieldConstMeta,
-        argValues: [
-          hostHandle,
-          sessionHandle,
-          epoch,
-          entryId,
-          index,
-          expectedRevision,
-          fieldName,
-        ],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiQueryHistoryFieldConstMeta,
+            argValues: [hostHandle, sessionHandle, epoch, entryId, index, expectedRevision, fieldName],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiQueryHistoryFieldConstMeta => const TaskConstMeta(
-    debugName: "query_history_field",
-    argNames: [
-      "hostHandle",
-      "sessionHandle",
-      "epoch",
-      "entryId",
-      "index",
-      "expectedRevision",
-      "fieldName",
-    ],
-  );
 
-  @override
-  Future<BridgeRecoveryCatalogPage> crateApiQueryRecoveryCatalog({
-    required BigInt hostHandle,
-    required BigInt registration,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(registration, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 52,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiQueryHistoryFieldConstMeta => const TaskConstMeta(
+            debugName: "query_history_field",
+            argNames: ["hostHandle", "sessionHandle", "epoch", "entryId", "index", "expectedRevision", "fieldName"],
+        );
+        
+
+@override Future<BridgeRecoveryCatalogPage> crateApiQueryRecoveryCatalog({required BigInt hostHandle , required BigInt registration })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(registration, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 53, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_recovery_catalog_page,
           decodeErrorData: sse_decode_bridge_recovery_catalog_error,
-        ),
-        constMeta: kCrateApiQueryRecoveryCatalogConstMeta,
-        argValues: [hostHandle, registration],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiQueryRecoveryCatalogConstMeta,
+            argValues: [hostHandle, registration],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiQueryRecoveryCatalogConstMeta =>
-      const TaskConstMeta(
-        debugName: "query_recovery_catalog",
-        argNames: ["hostHandle", "registration"],
-      );
 
-  @override
-  Future<BridgeRecoveryState> crateApiQueryRecoveryState({
-    required BigInt hostHandle,
-    required BigInt sourceHandle,
-    required BigInt registration,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sourceHandle, serializer);
-          sse_encode_u_64(registration, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 53,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiQueryRecoveryCatalogConstMeta => const TaskConstMeta(
+            debugName: "query_recovery_catalog",
+            argNames: ["hostHandle", "registration"],
+        );
+        
+
+@override Future<BridgeRecoveryState> crateApiQueryRecoveryState({required BigInt hostHandle , required BigInt sourceHandle , required BigInt registration })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sourceHandle, serializer);
+sse_encode_u_64(registration, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 54, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_recovery_state,
           decodeErrorData: sse_decode_bridge_recovery_state_error,
-        ),
-        constMeta: kCrateApiQueryRecoveryStateConstMeta,
-        argValues: [hostHandle, sourceHandle, registration],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiQueryRecoveryStateConstMeta,
+            argValues: [hostHandle, sourceHandle, registration],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiQueryRecoveryStateConstMeta => const TaskConstMeta(
-    debugName: "query_recovery_state",
-    argNames: ["hostHandle", "sourceHandle", "registration"],
-  );
 
-  @override
-  Future<BridgeSaveState> crateApiQuerySaveState({
-    required BridgeSafeSaveRequest request,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_box_autoadd_bridge_safe_save_request(request, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 54,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiQueryRecoveryStateConstMeta => const TaskConstMeta(
+            debugName: "query_recovery_state",
+            argNames: ["hostHandle", "sourceHandle", "registration"],
+        );
+        
+
+@override Future<BridgeSaveState> crateApiQuerySaveState({required BridgeSafeSaveRequest request })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_box_autoadd_bridge_safe_save_request(request, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 55, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_save_state,
           decodeErrorData: sse_decode_bridge_save_error,
-        ),
-        constMeta: kCrateApiQuerySaveStateConstMeta,
-        argValues: [request],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiQuerySaveStateConstMeta,
+            argValues: [request],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiQuerySaveStateConstMeta =>
-      const TaskConstMeta(debugName: "query_save_state", argNames: ["request"]);
 
-  @override
-  Future<BridgeSessionWriteState> crateApiQuerySessionWriteState({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sessionHandle, serializer);
-          sse_encode_u_64(epoch, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 55,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiQuerySaveStateConstMeta => const TaskConstMeta(
+            debugName: "query_save_state",
+            argNames: ["request"],
+        );
+        
+
+@override Future<BridgeSessionWriteState> crateApiQuerySessionWriteState({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sessionHandle, serializer);
+sse_encode_u_64(epoch, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 56, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_session_write_state,
           decodeErrorData: sse_decode_bridge_read_error,
-        ),
-        constMeta: kCrateApiQuerySessionWriteStateConstMeta,
-        argValues: [hostHandle, sessionHandle, epoch],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiQuerySessionWriteStateConstMeta,
+            argValues: [hostHandle, sessionHandle, epoch],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiQuerySessionWriteStateConstMeta =>
-      const TaskConstMeta(
-        debugName: "query_session_write_state",
-        argNames: ["hostHandle", "sessionHandle", "epoch"],
-      );
 
-  @override
-  Future<BridgeStructuralHistory> crateApiQueryStructuralHistory({
-    required BridgeSafeSaveRequest request,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_box_autoadd_bridge_safe_save_request(request, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 56,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiQuerySessionWriteStateConstMeta => const TaskConstMeta(
+            debugName: "query_session_write_state",
+            argNames: ["hostHandle", "sessionHandle", "epoch"],
+        );
+        
+
+@override Future<BridgeStructuralHistory> crateApiQueryStructuralHistory({required BridgeSafeSaveRequest request })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_box_autoadd_bridge_safe_save_request(request, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 57, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_structural_history,
           decodeErrorData: sse_decode_bridge_save_error,
-        ),
-        constMeta: kCrateApiQueryStructuralHistoryConstMeta,
-        argValues: [request],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiQueryStructuralHistoryConstMeta,
+            argValues: [request],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiQueryStructuralHistoryConstMeta =>
-      const TaskConstMeta(
-        debugName: "query_structural_history",
-        argNames: ["request"],
-      );
 
-  @override
-  Future<BridgeVaultCreationReceipt> crateApiQueryVaultCreation({
-    required BigInt hostHandle,
-    required BigInt registration,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(registration, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 57,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiQueryStructuralHistoryConstMeta => const TaskConstMeta(
+            debugName: "query_structural_history",
+            argNames: ["request"],
+        );
+        
+
+@override Future<BridgeVaultCreationReceipt> crateApiQueryVaultCreation({required BigInt hostHandle , required BigInt registration })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(registration, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 58, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_vault_creation_receipt,
           decodeErrorData: sse_decode_bridge_vault_creation_error,
-        ),
-        constMeta: kCrateApiQueryVaultCreationConstMeta,
-        argValues: [hostHandle, registration],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiQueryVaultCreationConstMeta,
+            argValues: [hostHandle, registration],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiQueryVaultCreationConstMeta => const TaskConstMeta(
-    debugName: "query_vault_creation",
-    argNames: ["hostHandle", "registration"],
-  );
 
-  @override
-  Future<BridgeQuickUnlockState> crateApiQueryVaultQuickUnlock({
-    required BigInt hostHandle,
-    required BigInt sourceHandle,
-    BigInt? sessionHandle,
-    BigInt? epoch,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sourceHandle, serializer);
-          sse_encode_opt_box_autoadd_u_64(sessionHandle, serializer);
-          sse_encode_opt_box_autoadd_u_64(epoch, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 58,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiQueryVaultCreationConstMeta => const TaskConstMeta(
+            debugName: "query_vault_creation",
+            argNames: ["hostHandle", "registration"],
+        );
+        
+
+@override Future<BridgeQuickUnlockState> crateApiQueryVaultQuickUnlock({required BigInt hostHandle , required BigInt sourceHandle , BigInt? sessionHandle , BigInt? epoch })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sourceHandle, serializer);
+sse_encode_opt_box_autoadd_u_64(sessionHandle, serializer);
+sse_encode_opt_box_autoadd_u_64(epoch, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 59, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_quick_unlock_state,
           decodeErrorData: sse_decode_bridge_quick_unlock_error,
-        ),
-        constMeta: kCrateApiQueryVaultQuickUnlockConstMeta,
-        argValues: [hostHandle, sourceHandle, sessionHandle, epoch],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiQueryVaultQuickUnlockConstMeta,
+            argValues: [hostHandle, sourceHandle, sessionHandle, epoch],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiQueryVaultQuickUnlockConstMeta =>
-      const TaskConstMeta(
-        debugName: "query_vault_quick_unlock",
-        argNames: ["hostHandle", "sourceHandle", "sessionHandle", "epoch"],
-      );
 
-  @override
-  Future<BridgeVaultSettings> crateApiQueryVaultSettings({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sessionHandle, serializer);
-          sse_encode_u_64(epoch, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 59,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiQueryVaultQuickUnlockConstMeta => const TaskConstMeta(
+            debugName: "query_vault_quick_unlock",
+            argNames: ["hostHandle", "sourceHandle", "sessionHandle", "epoch"],
+        );
+        
+
+@override Future<BridgeVaultSettings> crateApiQueryVaultSettings({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sessionHandle, serializer);
+sse_encode_u_64(epoch, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 60, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_vault_settings,
           decodeErrorData: sse_decode_bridge_read_error,
-        ),
-        constMeta: kCrateApiQueryVaultSettingsConstMeta,
-        argValues: [hostHandle, sessionHandle, epoch],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiQueryVaultSettingsConstMeta,
+            argValues: [hostHandle, sessionHandle, epoch],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiQueryVaultSettingsConstMeta => const TaskConstMeta(
-    debugName: "query_vault_settings",
-    argNames: ["hostHandle", "sessionHandle", "epoch"],
-  );
 
-  @override
-  Future<BridgeVaultUnlock> crateApiQuickUnlockVault({
-    required BigInt hostHandle,
-    required BigInt sourceHandle,
-    required bool requestEditable,
-    required BigInt unlockAttempt,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sourceHandle, serializer);
-          sse_encode_bool(requestEditable, serializer);
-          sse_encode_u_64(unlockAttempt, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 60,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiQueryVaultSettingsConstMeta => const TaskConstMeta(
+            debugName: "query_vault_settings",
+            argNames: ["hostHandle", "sessionHandle", "epoch"],
+        );
+        
+
+@override Future<BridgeVaultUnlock> crateApiQuickUnlockVault({required BigInt hostHandle , required BigInt sourceHandle , required bool requestEditable , required BigInt unlockAttempt })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sourceHandle, serializer);
+sse_encode_bool(requestEditable, serializer);
+sse_encode_u_64(unlockAttempt, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 61, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_vault_unlock,
           decodeErrorData: sse_decode_bridge_quick_unlock_error,
-        ),
-        constMeta: kCrateApiQuickUnlockVaultConstMeta,
-        argValues: [hostHandle, sourceHandle, requestEditable, unlockAttempt],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiQuickUnlockVaultConstMeta,
+            argValues: [hostHandle, sourceHandle, requestEditable, unlockAttempt],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiQuickUnlockVaultConstMeta => const TaskConstMeta(
-    debugName: "quick_unlock_vault",
-    argNames: [
-      "hostHandle",
-      "sourceHandle",
-      "requestEditable",
-      "unlockAttempt",
-    ],
-  );
 
-  @override
-  Future<BridgeRecoveryUnlock> crateApiRestoreVault({
-    required BigInt hostHandle,
-    required BigInt sourceHandle,
-    required BigInt registration,
-    required String password,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sourceHandle, serializer);
-          sse_encode_u_64(registration, serializer);
-          sse_encode_String(password, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 61,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiQuickUnlockVaultConstMeta => const TaskConstMeta(
+            debugName: "quick_unlock_vault",
+            argNames: ["hostHandle", "sourceHandle", "requestEditable", "unlockAttempt"],
+        );
+        
+
+@override Future<BridgeRecoveryUnlock> crateApiRestoreVault({required BigInt hostHandle , required BigInt sourceHandle , required BigInt registration , required String password })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sourceHandle, serializer);
+sse_encode_u_64(registration, serializer);
+sse_encode_String(password, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 62, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_recovery_unlock,
           decodeErrorData: sse_decode_bridge_recovery_unlock_error,
-        ),
-        constMeta: kCrateApiRestoreVaultConstMeta,
-        argValues: [hostHandle, sourceHandle, registration, password],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiRestoreVaultConstMeta,
+            argValues: [hostHandle, sourceHandle, registration, password],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiRestoreVaultConstMeta => const TaskConstMeta(
-    debugName: "restore_vault",
-    argNames: ["hostHandle", "sourceHandle", "registration", "password"],
-  );
 
-  @override
-  Future<BridgeBackupRestoreResult> crateApiRestoreVerifiedBackup({
-    required BridgeSafeSaveRequest request,
-    required BridgeBackupReadRequest read,
-    required BigInt verifiedToken,
-    required BigInt expectedRevision,
-    required int retentionLimit,
-    required String password,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_box_autoadd_bridge_safe_save_request(request, serializer);
-          sse_encode_box_autoadd_bridge_backup_read_request(read, serializer);
-          sse_encode_u_64(verifiedToken, serializer);
-          sse_encode_u_64(expectedRevision, serializer);
-          sse_encode_u_32(retentionLimit, serializer);
-          sse_encode_String(password, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 62,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiRestoreVaultConstMeta => const TaskConstMeta(
+            debugName: "restore_vault",
+            argNames: ["hostHandle", "sourceHandle", "registration", "password"],
+        );
+        
+
+@override Future<BridgeBackupRestoreResult> crateApiRestoreVerifiedBackup({required BridgeSafeSaveRequest request , required BridgeBackupReadRequest read , required BigInt verifiedToken , required BigInt expectedRevision , required int retentionLimit , required String password })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_box_autoadd_bridge_safe_save_request(request, serializer);
+sse_encode_box_autoadd_bridge_backup_read_request(read, serializer);
+sse_encode_u_64(verifiedToken, serializer);
+sse_encode_u_64(expectedRevision, serializer);
+sse_encode_u_32(retentionLimit, serializer);
+sse_encode_String(password, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 63, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_backup_restore_result,
           decodeErrorData: sse_decode_bridge_backup_restore_error,
-        ),
-        constMeta: kCrateApiRestoreVerifiedBackupConstMeta,
-        argValues: [
-          request,
-          read,
-          verifiedToken,
-          expectedRevision,
-          retentionLimit,
-          password,
-        ],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiRestoreVerifiedBackupConstMeta,
+            argValues: [request, read, verifiedToken, expectedRevision, retentionLimit, password],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiRestoreVerifiedBackupConstMeta =>
-      const TaskConstMeta(
-        debugName: "restore_verified_backup",
-        argNames: [
-          "request",
-          "read",
-          "verifiedToken",
-          "expectedRevision",
-          "retentionLimit",
-          "password",
-        ],
-      );
 
-  @override
-  Future<BridgeManualBackupResult> crateApiRunManualBackup({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required BigInt request,
-    required BigInt registration,
-    required BigInt expectedRevision,
-    required bool reconcile,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sessionHandle, serializer);
-          sse_encode_u_64(epoch, serializer);
-          sse_encode_u_64(request, serializer);
-          sse_encode_u_64(registration, serializer);
-          sse_encode_u_64(expectedRevision, serializer);
-          sse_encode_bool(reconcile, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 63,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiRestoreVerifiedBackupConstMeta => const TaskConstMeta(
+            debugName: "restore_verified_backup",
+            argNames: ["request", "read", "verifiedToken", "expectedRevision", "retentionLimit", "password"],
+        );
+        
+
+@override Future<BridgeManualBackupResult> crateApiRunManualBackup({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt request , required BigInt registration , required BigInt expectedRevision , required bool reconcile })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sessionHandle, serializer);
+sse_encode_u_64(epoch, serializer);
+sse_encode_u_64(request, serializer);
+sse_encode_u_64(registration, serializer);
+sse_encode_u_64(expectedRevision, serializer);
+sse_encode_bool(reconcile, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 64, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_manual_backup_result,
           decodeErrorData: sse_decode_bridge_manual_backup_error,
-        ),
-        constMeta: kCrateApiRunManualBackupConstMeta,
-        argValues: [
-          hostHandle,
-          sessionHandle,
-          epoch,
-          request,
-          registration,
-          expectedRevision,
-          reconcile,
-        ],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiRunManualBackupConstMeta,
+            argValues: [hostHandle, sessionHandle, epoch, request, registration, expectedRevision, reconcile],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiRunManualBackupConstMeta => const TaskConstMeta(
-    debugName: "run_manual_backup",
-    argNames: [
-      "hostHandle",
-      "sessionHandle",
-      "epoch",
-      "request",
-      "registration",
-      "expectedRevision",
-      "reconcile",
-    ],
-  );
 
-  @override
-  Future<BridgeRecoveryCopyResult> crateApiRunRecoveryCopy({
-    required BigInt hostHandle,
-    required BigInt sourceHandle,
-    required BigInt request,
-    required BigInt registration,
-    required BigInt expectedRevision,
-    required bool reconcile,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sourceHandle, serializer);
-          sse_encode_u_64(request, serializer);
-          sse_encode_u_64(registration, serializer);
-          sse_encode_u_64(expectedRevision, serializer);
-          sse_encode_bool(reconcile, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 64,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiRunManualBackupConstMeta => const TaskConstMeta(
+            debugName: "run_manual_backup",
+            argNames: ["hostHandle", "sessionHandle", "epoch", "request", "registration", "expectedRevision", "reconcile"],
+        );
+        
+
+@override Future<BridgeRecoveryCopyResult> crateApiRunRecoveryCopy({required BigInt hostHandle , required BigInt sourceHandle , required BigInt request , required BigInt registration , required BigInt expectedRevision , required bool reconcile })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sourceHandle, serializer);
+sse_encode_u_64(request, serializer);
+sse_encode_u_64(registration, serializer);
+sse_encode_u_64(expectedRevision, serializer);
+sse_encode_bool(reconcile, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 65, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_recovery_copy_result,
           decodeErrorData: sse_decode_bridge_recovery_copy_error,
-        ),
-        constMeta: kCrateApiRunRecoveryCopyConstMeta,
-        argValues: [
-          hostHandle,
-          sourceHandle,
-          request,
-          registration,
-          expectedRevision,
-          reconcile,
-        ],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiRunRecoveryCopyConstMeta,
+            argValues: [hostHandle, sourceHandle, request, registration, expectedRevision, reconcile],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiRunRecoveryCopyConstMeta => const TaskConstMeta(
-    debugName: "run_recovery_copy",
-    argNames: [
-      "hostHandle",
-      "sourceHandle",
-      "request",
-      "registration",
-      "expectedRevision",
-      "reconcile",
-    ],
-  );
 
-  @override
-  Future<BridgeSessionCopyResult> crateApiRunSessionCopy({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required BigInt request,
-    required BigInt registration,
-    required BigInt expectedRevision,
-    required bool reconcile,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sessionHandle, serializer);
-          sse_encode_u_64(epoch, serializer);
-          sse_encode_u_64(request, serializer);
-          sse_encode_u_64(registration, serializer);
-          sse_encode_u_64(expectedRevision, serializer);
-          sse_encode_bool(reconcile, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 65,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiRunRecoveryCopyConstMeta => const TaskConstMeta(
+            debugName: "run_recovery_copy",
+            argNames: ["hostHandle", "sourceHandle", "request", "registration", "expectedRevision", "reconcile"],
+        );
+        
+
+@override Future<BridgeSessionCopyResult> crateApiRunSessionCopy({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt request , required BigInt registration , required BigInt expectedRevision , required bool reconcile })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sessionHandle, serializer);
+sse_encode_u_64(epoch, serializer);
+sse_encode_u_64(request, serializer);
+sse_encode_u_64(registration, serializer);
+sse_encode_u_64(expectedRevision, serializer);
+sse_encode_bool(reconcile, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 66, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_session_copy_result,
           decodeErrorData: sse_decode_bridge_session_copy_error,
-        ),
-        constMeta: kCrateApiRunSessionCopyConstMeta,
-        argValues: [
-          hostHandle,
-          sessionHandle,
-          epoch,
-          request,
-          registration,
-          expectedRevision,
-          reconcile,
-        ],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiRunSessionCopyConstMeta,
+            argValues: [hostHandle, sessionHandle, epoch, request, registration, expectedRevision, reconcile],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiRunSessionCopyConstMeta => const TaskConstMeta(
-    debugName: "run_session_copy",
-    argNames: [
-      "hostHandle",
-      "sessionHandle",
-      "epoch",
-      "request",
-      "registration",
-      "expectedRevision",
-      "reconcile",
-    ],
-  );
 
-  @override
-  Future<BridgeVaultCreationReceipt> crateApiRunVaultCreation({
-    required BigInt hostHandle,
-    required BigInt request,
-    required BigInt registration,
-    required bool reconcile,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(request, serializer);
-          sse_encode_u_64(registration, serializer);
-          sse_encode_bool(reconcile, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 66,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiRunSessionCopyConstMeta => const TaskConstMeta(
+            debugName: "run_session_copy",
+            argNames: ["hostHandle", "sessionHandle", "epoch", "request", "registration", "expectedRevision", "reconcile"],
+        );
+        
+
+@override Future<BridgeVaultCreationReceipt> crateApiRunVaultCreation({required BigInt hostHandle , required BigInt request , required BigInt registration , required bool reconcile })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(request, serializer);
+sse_encode_u_64(registration, serializer);
+sse_encode_bool(reconcile, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 67, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_vault_creation_receipt,
           decodeErrorData: sse_decode_bridge_vault_creation_error,
-        ),
-        constMeta: kCrateApiRunVaultCreationConstMeta,
-        argValues: [hostHandle, request, registration, reconcile],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiRunVaultCreationConstMeta,
+            argValues: [hostHandle, request, registration, reconcile],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiRunVaultCreationConstMeta => const TaskConstMeta(
-    debugName: "run_vault_creation",
-    argNames: ["hostHandle", "request", "registration", "reconcile"],
-  );
 
-  @override
-  Future<BridgeSaveState> crateApiSafeSave({
-    required BridgeSafeSaveRequest request,
-    required BridgeSafeSavePolicy policy,
-    required BigInt expectedRevision,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_box_autoadd_bridge_safe_save_request(request, serializer);
-          sse_encode_box_autoadd_bridge_safe_save_policy(policy, serializer);
-          sse_encode_u_64(expectedRevision, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 67,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiRunVaultCreationConstMeta => const TaskConstMeta(
+            debugName: "run_vault_creation",
+            argNames: ["hostHandle", "request", "registration", "reconcile"],
+        );
+        
+
+@override Future<BridgeSaveState> crateApiSafeSave({required BridgeSafeSaveRequest request , required BridgeSafeSavePolicy policy , required BigInt expectedRevision })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_box_autoadd_bridge_safe_save_request(request, serializer);
+sse_encode_box_autoadd_bridge_safe_save_policy(policy, serializer);
+sse_encode_u_64(expectedRevision, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 68, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_save_state,
           decodeErrorData: sse_decode_bridge_save_error,
-        ),
-        constMeta: kCrateApiSafeSaveConstMeta,
-        argValues: [request, policy, expectedRevision],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiSafeSaveConstMeta,
+            argValues: [request, policy, expectedRevision],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiSafeSaveConstMeta => const TaskConstMeta(
-    debugName: "safe_save",
-    argNames: ["request", "policy", "expectedRevision"],
-  );
 
-  @override
-  Future<BridgeVaultUnlock> crateApiUnlockVault({
-    required BigInt hostHandle,
-    required BigInt sourceHandle,
-    required String password,
-    required bool requestEditable,
-    required BigInt unlockAttempt,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(hostHandle, serializer);
-          sse_encode_u_64(sourceHandle, serializer);
-          sse_encode_String(password, serializer);
-          sse_encode_bool(requestEditable, serializer);
-          sse_encode_u_64(unlockAttempt, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 68,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiSafeSaveConstMeta => const TaskConstMeta(
+            debugName: "safe_save",
+            argNames: ["request", "policy", "expectedRevision"],
+        );
+        
+
+@override Future<BridgeVaultUnlock> crateApiUnlockVault({required BigInt hostHandle , required BigInt sourceHandle , required String password , required bool requestEditable , required BigInt unlockAttempt })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_u_64(hostHandle, serializer);
+sse_encode_u_64(sourceHandle, serializer);
+sse_encode_String(password, serializer);
+sse_encode_bool(requestEditable, serializer);
+sse_encode_u_64(unlockAttempt, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 69, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_vault_unlock,
           decodeErrorData: sse_decode_bridge_unlock_error,
-        ),
-        constMeta: kCrateApiUnlockVaultConstMeta,
-        argValues: [
-          hostHandle,
-          sourceHandle,
-          password,
-          requestEditable,
-          unlockAttempt,
-        ],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiUnlockVaultConstMeta,
+            argValues: [hostHandle, sourceHandle, password, requestEditable, unlockAttempt],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiUnlockVaultConstMeta => const TaskConstMeta(
-    debugName: "unlock_vault",
-    argNames: [
-      "hostHandle",
-      "sourceHandle",
-      "password",
-      "requestEditable",
-      "unlockAttempt",
-    ],
-  );
 
-  @override
-  Future<BridgeTotpMetadata?> crateApiValidateTotpUri({required String uri}) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_String(uri, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 69,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiUnlockVaultConstMeta => const TaskConstMeta(
+            debugName: "unlock_vault",
+            argNames: ["hostHandle", "sourceHandle", "password", "requestEditable", "unlockAttempt"],
+        );
+        
+
+@override Future<BridgeTotpMetadata?> crateApiValidateTotpUri({required String uri })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_String(uri, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 70, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_opt_box_autoadd_bridge_totp_metadata,
           decodeErrorData: sse_decode_bridge_read_error,
-        ),
-        constMeta: kCrateApiValidateTotpUriConstMeta,
-        argValues: [uri],
-        apiImpl: this,
-      ),
-    );
-  }
+        )
+        ,
+            constMeta: kCrateApiValidateTotpUriConstMeta,
+            argValues: [uri],
+            apiImpl: this,
+        )); }
 
-  TaskConstMeta get kCrateApiValidateTotpUriConstMeta =>
-      const TaskConstMeta(debugName: "validate_totp_uri", argNames: ["uri"]);
 
-  @override
-  Future<BridgeBackupVerification> crateApiVerifyBackup({
-    required BridgeBackupReadRequest request,
-    required BigInt entryToken,
-    required String password,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_box_autoadd_bridge_backup_read_request(
-            request,
-            serializer,
-          );
-          sse_encode_u_64(entryToken, serializer);
-          sse_encode_String(password, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 70,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
+        TaskConstMeta get kCrateApiValidateTotpUriConstMeta => const TaskConstMeta(
+            debugName: "validate_totp_uri",
+            argNames: ["uri"],
+        );
+        
+
+@override Future<BridgeBackupVerification> crateApiVerifyBackup({required BridgeBackupReadRequest request , required BigInt entryToken , required String password })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_box_autoadd_bridge_backup_read_request(request, serializer);
+sse_encode_u_64(entryToken, serializer);
+sse_encode_String(password, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 71, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
           decodeSuccessData: sse_decode_bridge_backup_verification,
           decodeErrorData: sse_decode_bridge_backup_read_error,
-        ),
-        constMeta: kCrateApiVerifyBackupConstMeta,
-        argValues: [request, entryToken, password],
-        apiImpl: this,
-      ),
-    );
-  }
-
-  TaskConstMeta get kCrateApiVerifyBackupConstMeta => const TaskConstMeta(
-    debugName: "verify_backup",
-    argNames: ["request", "entryToken", "password"],
-  );
-
-  @protected
-  String dco_decode_String(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return raw as String;
-  }
-
-  @protected
-  bool dco_decode_bool(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return raw as bool;
-  }
-
-  @protected
-  bool dco_decode_box_autoadd_bool(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return raw as bool;
-  }
-
-  @protected
-  BridgeBackupReadRequest dco_decode_box_autoadd_bridge_backup_read_request(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return dco_decode_bridge_backup_read_request(raw);
-  }
-
-  @protected
-  BridgeEntryContentMutation
-  dco_decode_box_autoadd_bridge_entry_content_mutation(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return dco_decode_bridge_entry_content_mutation(raw);
-  }
-
-  @protected
-  BridgeEntryIcon dco_decode_box_autoadd_bridge_entry_icon(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return dco_decode_bridge_entry_icon(raw);
-  }
-
-  @protected
-  BridgeEntryLocation dco_decode_box_autoadd_bridge_entry_location(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return dco_decode_bridge_entry_location(raw);
-  }
-
-  @protected
-  BridgeEntryQuery dco_decode_box_autoadd_bridge_entry_query(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return dco_decode_bridge_entry_query(raw);
-  }
-
-  @protected
-  BridgeEntryTotp dco_decode_box_autoadd_bridge_entry_totp(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return dco_decode_bridge_entry_totp(raw);
-  }
-
-  @protected
-  BridgeEntryWorkspace dco_decode_box_autoadd_bridge_entry_workspace(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return dco_decode_bridge_entry_workspace(raw);
-  }
-
-  @protected
-  BridgeGroupMutation dco_decode_box_autoadd_bridge_group_mutation(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return dco_decode_bridge_group_mutation(raw);
-  }
-
-  @protected
-  BridgePasswordOptions dco_decode_box_autoadd_bridge_password_options(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return dco_decode_bridge_password_options(raw);
-  }
-
-  @protected
-  BridgeRecoveryDiscardError
-  dco_decode_box_autoadd_bridge_recovery_discard_error(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return dco_decode_bridge_recovery_discard_error(raw);
-  }
-
-  @protected
-  BridgeSafeSavePolicy dco_decode_box_autoadd_bridge_safe_save_policy(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return dco_decode_bridge_safe_save_policy(raw);
-  }
-
-  @protected
-  BridgeSafeSaveRequest dco_decode_box_autoadd_bridge_safe_save_request(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return dco_decode_bridge_safe_save_request(raw);
-  }
-
-  @protected
-  BridgeStructuralActionKind
-  dco_decode_box_autoadd_bridge_structural_action_kind(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return dco_decode_bridge_structural_action_kind(raw);
-  }
-
-  @protected
-  BridgeTotpMetadata dco_decode_box_autoadd_bridge_totp_metadata(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return dco_decode_bridge_totp_metadata(raw);
-  }
-
-  @protected
-  BridgeVaultMetadataMutation
-  dco_decode_box_autoadd_bridge_vault_metadata_mutation(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return dco_decode_bridge_vault_metadata_mutation(raw);
-  }
-
-  @protected
-  PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return dco_decode_i_64(raw);
-  }
-
-  @protected
-  int dco_decode_box_autoadd_u_32(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return raw as int;
-  }
-
-  @protected
-  BigInt dco_decode_box_autoadd_u_64(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return dco_decode_u_64(raw);
-  }
-
-  @protected
-  BridgeAttachmentExportError dco_decode_bridge_attachment_export_error(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return BridgeAttachmentExportError.values[raw as int];
-  }
-
-  @protected
-  BridgeAttachmentExportResult dco_decode_bridge_attachment_export_result(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 5)
-      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
-    return BridgeAttachmentExportResult(
-      host: dco_decode_u_64(arr[0]),
-      sessionHandle: dco_decode_u_64(arr[1]),
-      epoch: dco_decode_u_64(arr[2]),
-      registration: dco_decode_u_64(arr[3]),
-      revision: dco_decode_u_64(arr[4]),
-    );
-  }
-
-  @protected
-  BridgeAttachmentPage dco_decode_bridge_attachment_page(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 5)
-      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
-    return BridgeAttachmentPage(
-      epoch: dco_decode_u_64(arr[0]),
-      revision: dco_decode_u_64(arr[1]),
-      total: dco_decode_u_64(arr[2]),
-      offset: dco_decode_u_64(arr[3]),
-      attachments: dco_decode_list_bridge_attachment_summary(arr[4]),
-    );
-  }
-
-  @protected
-  BridgeAttachmentSummary dco_decode_bridge_attachment_summary(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 2)
-      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
-    return BridgeAttachmentSummary(
-      name: dco_decode_String(arr[0]),
-      bytes: dco_decode_u_64(arr[1]),
-    );
-  }
-
-  @protected
-  BridgeBackupItem dco_decode_bridge_backup_item(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 5)
-      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
-    return BridgeBackupItem(
-      name: dco_decode_String(arr[0]),
-      bytes: dco_decode_u_64(arr[1]),
-      unixSeconds: dco_decode_u_64(arr[2]),
-      kind: dco_decode_bridge_backup_kind(arr[3]),
-      entryToken: dco_decode_u_64(arr[4]),
-    );
-  }
-
-  @protected
-  BridgeBackupKind dco_decode_bridge_backup_kind(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return BridgeBackupKind.values[raw as int];
-  }
-
-  @protected
-  BridgeBackupList dco_decode_bridge_backup_list(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 5)
-      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
-    return BridgeBackupList(
-      registration: dco_decode_u_64(arr[0]),
-      sourceEpoch: dco_decode_u_64(arr[1]),
-      total: dco_decode_u_64(arr[2]),
-      offset: dco_decode_u_64(arr[3]),
-      items: dco_decode_list_bridge_backup_item(arr[4]),
-    );
-  }
-
-  @protected
-  BridgeBackupReadError dco_decode_bridge_backup_read_error(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return BridgeBackupReadError.values[raw as int];
-  }
-
-  @protected
-  BridgeBackupReadRequest dco_decode_bridge_backup_read_request(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 6)
-      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
-    return BridgeBackupReadRequest(
-      hostHandle: dco_decode_u_64(arr[0]),
-      sourceHandle: dco_decode_u_64(arr[1]),
-      sourceEpoch: dco_decode_u_64(arr[2]),
-      sessionHandle: dco_decode_opt_box_autoadd_u_64(arr[3]),
-      epoch: dco_decode_opt_box_autoadd_u_64(arr[4]),
-      registration: dco_decode_u_64(arr[5]),
-    );
-  }
-
-  @protected
-  BridgeBackupRestoreError dco_decode_bridge_backup_restore_error(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return BridgeBackupRestoreError.values[raw as int];
-  }
-
-  @protected
-  BridgeBackupRestoreResult dco_decode_bridge_backup_restore_result(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 6)
-      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
-    return BridgeBackupRestoreResult(
-      host: dco_decode_u_64(arr[0]),
-      writer: dco_decode_u_64(arr[1]),
-      sessionHandle: dco_decode_u_64(arr[2]),
-      epoch: dco_decode_u_64(arr[3]),
-      readRegistration: dco_decode_u_64(arr[4]),
-      verifiedToken: dco_decode_u_64(arr[5]),
-    );
-  }
-
-  @protected
-  BridgeBackupVerification dco_decode_bridge_backup_verification(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 5)
-      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
-    return BridgeBackupVerification(
-      registration: dco_decode_u_64(arr[0]),
-      sourceEpoch: dco_decode_u_64(arr[1]),
-      name: dco_decode_opt_String(arr[2]),
-      total: dco_decode_u_64(arr[3]),
-      verifiedToken: dco_decode_u_64(arr[4]),
-    );
-  }
-
-  @protected
-  BridgeEditingAuthorization dco_decode_bridge_editing_authorization(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 11)
-      throw Exception('unexpected arr length: expect 11 but see ${arr.length}');
-    return BridgeEditingAuthorization(
-      host: dco_decode_u_64(arr[0]),
-      source: dco_decode_u_64(arr[1]),
-      sessionHandle: dco_decode_u_64(arr[2]),
-      epoch: dco_decode_u_64(arr[3]),
-      registration: dco_decode_u_64(arr[4]),
-      writer: dco_decode_u_64(arr[5]),
-      authority: dco_decode_u_64(arr[6]),
-      revision: dco_decode_u_64(arr[7]),
-      savedRevision: dco_decode_u_64(arr[8]),
-      sourceEpoch: dco_decode_u_64(arr[9]),
-      reusedWriter: dco_decode_bool(arr[10]),
-    );
-  }
-
-  @protected
-  BridgeEditingAuthorizationError dco_decode_bridge_editing_authorization_error(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return BridgeEditingAuthorizationError.values[raw as int];
-  }
-
-  @protected
-  BridgeEntryContentMutation dco_decode_bridge_entry_content_mutation(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 4)
-      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
-    return BridgeEntryContentMutation(
-      kind: dco_decode_bridge_entry_content_mutation_kind(arr[0]),
-      id: dco_decode_String(arr[1]),
-      index: dco_decode_opt_box_autoadd_u_64(arr[2]),
-      name: dco_decode_opt_String(arr[3]),
-    );
-  }
-
-  @protected
-  BridgeEntryContentMutationKind dco_decode_bridge_entry_content_mutation_kind(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return BridgeEntryContentMutationKind.values[raw as int];
-  }
-
-  @protected
-  BridgeEntryDetail dco_decode_bridge_entry_detail(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 8)
-      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
-    return BridgeEntryDetail(
-      epoch: dco_decode_u_64(arr[0]),
-      revision: dco_decode_u_64(arr[1]),
-      id: dco_decode_String(arr[2]),
-      fields: dco_decode_list_bridge_entry_field(arr[3]),
-      tags: dco_decode_list_String(arr[4]),
-      inheritedTags: dco_decode_list_String(arr[5]),
-      location: dco_decode_opt_box_autoadd_bridge_entry_location(arr[6]),
-      icon: dco_decode_opt_box_autoadd_bridge_entry_icon(arr[7]),
-    );
-  }
-
-  @protected
-  BridgeEntryField dco_decode_bridge_entry_field(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
-    return BridgeEntryField(
-      name: dco_decode_String(arr[0]),
-      protected: dco_decode_bool(arr[1]),
-      empty: dco_decode_bool(arr[2]),
-    );
-  }
-
-  @protected
-  BridgeEntryFieldInput dco_decode_bridge_entry_field_input(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 4)
-      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
-    return BridgeEntryFieldInput(
-      name: dco_decode_String(arr[0]),
-      value: dco_decode_String(arr[1]),
-      protected: dco_decode_opt_box_autoadd_bool(arr[2]),
-      remove: dco_decode_bool(arr[3]),
-    );
-  }
-
-  @protected
-  BridgeEntryFieldValue dco_decode_bridge_entry_field_value(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
-    return BridgeEntryFieldValue(
-      epoch: dco_decode_u_64(arr[0]),
-      revision: dco_decode_u_64(arr[1]),
-      value: dco_decode_String(arr[2]),
-    );
-  }
-
-  @protected
-  BridgeEntryIcon dco_decode_bridge_entry_icon(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
-    return BridgeEntryIcon(
-      kind: dco_decode_bridge_entry_icon_kind(arr[0]),
-      index: dco_decode_opt_box_autoadd_u_32(arr[1]),
-      base64: dco_decode_opt_String(arr[2]),
-    );
-  }
-
-  @protected
-  BridgeEntryIconKind dco_decode_bridge_entry_icon_kind(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return BridgeEntryIconKind.values[raw as int];
-  }
-
-  @protected
-  BridgeEntryLocation dco_decode_bridge_entry_location(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
-    return BridgeEntryLocation(
-      group: dco_decode_String(arr[0]),
-      name: dco_decode_String(arr[1]),
-      recycled: dco_decode_bool(arr[2]),
-    );
-  }
-
-  @protected
-  BridgeEntryMutation dco_decode_bridge_entry_mutation(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 4)
-      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
-    return BridgeEntryMutation(
-      kind: dco_decode_bridge_entry_mutation_kind(arr[0]),
-      id: dco_decode_String(arr[1]),
-      targetGroup: dco_decode_opt_String(arr[2]),
-      tags: dco_decode_list_String(arr[3]),
-    );
-  }
-
-  @protected
-  BridgeEntryMutationKind dco_decode_bridge_entry_mutation_kind(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return BridgeEntryMutationKind.values[raw as int];
-  }
-
-  @protected
-  BridgeEntryPage dco_decode_bridge_entry_page(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 5)
-      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
-    return BridgeEntryPage(
-      epoch: dco_decode_u_64(arr[0]),
-      revision: dco_decode_u_64(arr[1]),
-      offset: dco_decode_u_64(arr[2]),
-      total: dco_decode_u_64(arr[3]),
-      entries: dco_decode_list_bridge_entry_summary(arr[4]),
-    );
-  }
-
-  @protected
-  BridgeEntryQuery dco_decode_bridge_entry_query(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 2)
-      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
-    return BridgeEntryQuery(
-      kind: dco_decode_bridge_entry_query_kind(arr[0]),
-      value: dco_decode_String(arr[1]),
-    );
-  }
-
-  @protected
-  BridgeEntryQueryKind dco_decode_bridge_entry_query_kind(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return BridgeEntryQueryKind.values[raw as int];
-  }
-
-  @protected
-  BridgeEntrySummary dco_decode_bridge_entry_summary(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
-    return BridgeEntrySummary(
-      id: dco_decode_String(arr[0]),
-      title: dco_decode_opt_String(arr[1]),
-      username: dco_decode_opt_String(arr[2]),
-    );
-  }
-
-  @protected
-  BridgeEntryTotp dco_decode_bridge_entry_totp(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 8)
-      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
-    return BridgeEntryTotp(
-      epoch: dco_decode_u_64(arr[0]),
-      revision: dco_decode_u_64(arr[1]),
-      code: dco_decode_String(arr[2]),
-      digits: dco_decode_u_8(arr[3]),
-      period: dco_decode_u_32(arr[4]),
-      expiresIn: dco_decode_u_32(arr[5]),
-      sampledAt: dco_decode_u_64(arr[6]),
-      validUntil: dco_decode_u_64(arr[7]),
-    );
-  }
-
-  @protected
-  BridgeEntryWorkspace dco_decode_bridge_entry_workspace(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 6)
-      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
-    return BridgeEntryWorkspace(
-      id: dco_decode_opt_String(arr[0]),
-      group: dco_decode_opt_String(arr[1]),
-      tags: dco_decode_opt_list_String(arr[2]),
-      fields: dco_decode_list_bridge_entry_field_input(arr[3]),
-      removeAttachments: dco_decode_list_String(arr[4]),
-      attachmentTokens: dco_decode_list_String(arr[5]),
-    );
-  }
-
-  @protected
-  BridgeEntryWorkspaceResult dco_decode_bridge_entry_workspace_result(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 2)
-      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
-    return BridgeEntryWorkspaceResult(
-      state: dco_decode_bridge_save_state(arr[0]),
-      entryId: dco_decode_String(arr[1]),
-    );
-  }
-
-  @protected
-  BridgeGeneratedPassword dco_decode_bridge_generated_password(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 4)
-      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
-    return BridgeGeneratedPassword(
-      epoch: dco_decode_u_64(arr[0]),
-      revision: dco_decode_u_64(arr[1]),
-      value: dco_decode_String(arr[2]),
-      entropyBits: dco_decode_u_32(arr[3]),
-    );
-  }
-
-  @protected
-  BridgeGroupMutation dco_decode_bridge_group_mutation(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 5)
-      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
-    return BridgeGroupMutation(
-      kind: dco_decode_bridge_group_mutation_kind(arr[0]),
-      id: dco_decode_opt_String(arr[1]),
-      parent: dco_decode_opt_String(arr[2]),
-      name: dco_decode_opt_String(arr[3]),
-      tags: dco_decode_opt_list_String(arr[4]),
-    );
-  }
-
-  @protected
-  BridgeGroupMutationKind dco_decode_bridge_group_mutation_kind(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return BridgeGroupMutationKind.values[raw as int];
-  }
-
-  @protected
-  BridgeGroupPage dco_decode_bridge_group_page(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 5)
-      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
-    return BridgeGroupPage(
-      epoch: dco_decode_u_64(arr[0]),
-      revision: dco_decode_u_64(arr[1]),
-      offset: dco_decode_u_64(arr[2]),
-      total: dco_decode_u_64(arr[3]),
-      groups: dco_decode_list_bridge_group_summary(arr[4]),
-    );
-  }
-
-  @protected
-  BridgeGroupSummary dco_decode_bridge_group_summary(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 10)
-      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
-    return BridgeGroupSummary(
-      id: dco_decode_String(arr[0]),
-      parent: dco_decode_opt_String(arr[1]),
-      name: dco_decode_String(arr[2]),
-      path: dco_decode_String(arr[3]),
-      tags: dco_decode_list_String(arr[4]),
-      depth: dco_decode_u_32(arr[5]),
-      hasChildren: dco_decode_bool(arr[6]),
-      entries: dco_decode_u_64(arr[7]),
-      recycleBin: dco_decode_bool(arr[8]),
-      recycled: dco_decode_bool(arr[9]),
-    );
-  }
-
-  @protected
-  BridgeHistoryDetail dco_decode_bridge_history_detail(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 4)
-      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
-    return BridgeHistoryDetail(
-      epoch: dco_decode_u_64(arr[0]),
-      revision: dco_decode_u_64(arr[1]),
-      index: dco_decode_u_64(arr[2]),
-      fields: dco_decode_list_bridge_entry_field(arr[3]),
-    );
-  }
-
-  @protected
-  BridgeHistoryField dco_decode_bridge_history_field(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
-    return BridgeHistoryField(
-      epoch: dco_decode_u_64(arr[0]),
-      revision: dco_decode_u_64(arr[1]),
-      value: dco_decode_String(arr[2]),
-    );
-  }
-
-  @protected
-  BridgeHistoryPage dco_decode_bridge_history_page(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 5)
-      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
-    return BridgeHistoryPage(
-      epoch: dco_decode_u_64(arr[0]),
-      revision: dco_decode_u_64(arr[1]),
-      total: dco_decode_u_64(arr[2]),
-      offset: dco_decode_u_64(arr[3]),
-      history: dco_decode_list_bridge_history_summary(arr[4]),
-    );
-  }
-
-  @protected
-  BridgeHistorySummary dco_decode_bridge_history_summary(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 4)
-      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
-    return BridgeHistorySummary(
-      index: dco_decode_u_64(arr[0]),
-      modified: dco_decode_opt_String(arr[1]),
-      fields: dco_decode_u_64(arr[2]),
-      attachments: dco_decode_u_64(arr[3]),
-    );
-  }
-
-  @protected
-  BridgeHostSession dco_decode_bridge_host_session(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
-    return BridgeHostSession(
-      handle: dco_decode_u_64(arr[0]),
-      epoch: dco_decode_u_64(arr[1]),
-      unlocked: dco_decode_bool(arr[2]),
-    );
-  }
-
-  @protected
-  BridgeHostState dco_decode_bridge_host_state(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 2)
-      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
-    return BridgeHostState(
-      generation: dco_decode_u_64(arr[0]),
-      sessions: dco_decode_list_bridge_host_session(arr[1]),
-    );
-  }
-
-  @protected
-  BridgeManualBackupError dco_decode_bridge_manual_backup_error(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return BridgeManualBackupError.values[raw as int];
-  }
-
-  @protected
-  BridgeManualBackupOutcome dco_decode_bridge_manual_backup_outcome(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return BridgeManualBackupOutcome.values[raw as int];
-  }
-
-  @protected
-  BridgeManualBackupReceipt dco_decode_bridge_manual_backup_receipt(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 6)
-      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
-    return BridgeManualBackupReceipt(
-      host: dco_decode_u_64(arr[0]),
-      sessionHandle: dco_decode_u_64(arr[1]),
-      epoch: dco_decode_u_64(arr[2]),
-      registration: dco_decode_u_64(arr[3]),
-      request: dco_decode_u_64(arr[4]),
-      revision: dco_decode_u_64(arr[5]),
-    );
-  }
-
-  @protected
-  BridgeManualBackupResult dco_decode_bridge_manual_backup_result(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 7)
-      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
-    return BridgeManualBackupResult(
-      host: dco_decode_u_64(arr[0]),
-      sessionHandle: dco_decode_u_64(arr[1]),
-      epoch: dco_decode_u_64(arr[2]),
-      registration: dco_decode_u_64(arr[3]),
-      request: dco_decode_u_64(arr[4]),
-      revision: dco_decode_u_64(arr[5]),
-      outcome: dco_decode_bridge_manual_backup_outcome(arr[6]),
-    );
-  }
-
-  @protected
-  BridgePasswordOptions dco_decode_bridge_password_options(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 4)
-      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
-    return BridgePasswordOptions(
-      length: dco_decode_u_32(arr[0]),
-      classes: dco_decode_u_32(arr[1]),
-      excludeSimilar: dco_decode_bool(arr[2]),
-      excluded: dco_decode_String(arr[3]),
-    );
-  }
-
-  @protected
-  BridgeQuickUnlockError dco_decode_bridge_quick_unlock_error(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return BridgeQuickUnlockError.values[raw as int];
-  }
-
-  @protected
-  BridgeQuickUnlockState dco_decode_bridge_quick_unlock_state(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 6)
-      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
-    return BridgeQuickUnlockState(
-      host: dco_decode_u_64(arr[0]),
-      source: dco_decode_u_64(arr[1]),
-      enabled: dco_decode_bool(arr[2]),
-      canEnable: dco_decode_bool(arr[3]),
-      canDisable: dco_decode_bool(arr[4]),
-      canAuthenticate: dco_decode_bool(arr[5]),
-    );
-  }
-
-  @protected
-  BridgeReadError dco_decode_bridge_read_error(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return BridgeReadError.values[raw as int];
-  }
-
-  @protected
-  BridgeReadOnlyReason dco_decode_bridge_read_only_reason(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return BridgeReadOnlyReason.values[raw as int];
-  }
-
-  @protected
-  BridgeRecoveryCatalogError dco_decode_bridge_recovery_catalog_error(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return BridgeRecoveryCatalogError.values[raw as int];
-  }
-
-  @protected
-  BridgeRecoveryCatalogItem dco_decode_bridge_recovery_catalog_item(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
-    return BridgeRecoveryCatalogItem(
-      sourceId: dco_decode_list_prim_u_8_strict(arr[0]),
-      name: dco_decode_String(arr[1]),
-      unavailable: dco_decode_bool(arr[2]),
-    );
-  }
-
-  @protected
-  BridgeRecoveryCatalogPage dco_decode_bridge_recovery_catalog_page(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 6)
-      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
-    return BridgeRecoveryCatalogPage(
-      host: dco_decode_u_64(arr[0]),
-      registration: dco_decode_u_64(arr[1]),
-      generation: dco_decode_u_64(arr[2]),
-      offset: dco_decode_u_64(arr[3]),
-      nextOffset: dco_decode_opt_box_autoadd_u_64(arr[4]),
-      items: dco_decode_list_bridge_recovery_catalog_item(arr[5]),
-    );
-  }
-
-  @protected
-  BridgeRecoveryCleanupError dco_decode_bridge_recovery_cleanup_error(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return BridgeRecoveryCleanupError.values[raw as int];
-  }
-
-  @protected
-  BridgeRecoveryCleanupResult dco_decode_bridge_recovery_cleanup_result(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 4)
-      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
-    return BridgeRecoveryCleanupResult(
-      host: dco_decode_u_64(arr[0]),
-      source: dco_decode_u_64(arr[1]),
-      registration: dco_decode_u_64(arr[2]),
-      sourceEpoch: dco_decode_u_64(arr[3]),
-    );
-  }
-
-  @protected
-  BridgeRecoveryCopyCompletion dco_decode_bridge_recovery_copy_completion(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 5)
-      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
-    return BridgeRecoveryCopyCompletion(
-      host: dco_decode_u_64(arr[0]),
-      source: dco_decode_u_64(arr[1]),
-      request: dco_decode_u_64(arr[2]),
-      registration: dco_decode_u_64(arr[3]),
-      revision: dco_decode_u_64(arr[4]),
-    );
-  }
-
-  @protected
-  BridgeRecoveryCopyError dco_decode_bridge_recovery_copy_error(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return BridgeRecoveryCopyError.values[raw as int];
-  }
-
-  @protected
-  BridgeRecoveryCopyOutcome dco_decode_bridge_recovery_copy_outcome(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return BridgeRecoveryCopyOutcome.values[raw as int];
-  }
-
-  @protected
-  BridgeRecoveryCopyReceipt dco_decode_bridge_recovery_copy_receipt(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 5)
-      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
-    return BridgeRecoveryCopyReceipt(
-      host: dco_decode_u_64(arr[0]),
-      source: dco_decode_u_64(arr[1]),
-      registration: dco_decode_u_64(arr[2]),
-      request: dco_decode_u_64(arr[3]),
-      revision: dco_decode_u_64(arr[4]),
-    );
-  }
-
-  @protected
-  BridgeRecoveryCopyResult dco_decode_bridge_recovery_copy_result(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 6)
-      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
-    return BridgeRecoveryCopyResult(
-      host: dco_decode_u_64(arr[0]),
-      source: dco_decode_u_64(arr[1]),
-      request: dco_decode_u_64(arr[2]),
-      registration: dco_decode_u_64(arr[3]),
-      revision: dco_decode_u_64(arr[4]),
-      outcome: dco_decode_bridge_recovery_copy_outcome(arr[5]),
-    );
-  }
-
-  @protected
-  BridgeRecoveryDiscardError dco_decode_bridge_recovery_discard_error(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return BridgeRecoveryDiscardError.values[raw as int];
-  }
-
-  @protected
-  BridgeRecoveryDiscardExecution dco_decode_bridge_recovery_discard_execution(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 5)
-      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
-    return BridgeRecoveryDiscardExecution(
-      host: dco_decode_u_64(arr[0]),
-      ticket: dco_decode_u_64(arr[1]),
-      registration: dco_decode_u_64(arr[2]),
-      revoked: dco_decode_bool(arr[3]),
-      error: dco_decode_opt_box_autoadd_bridge_recovery_discard_error(arr[4]),
-    );
-  }
-
-  @protected
-  BridgeRecoveryDiscardTicket dco_decode_bridge_recovery_discard_ticket(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 4)
-      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
-    return BridgeRecoveryDiscardTicket(
-      host: dco_decode_u_64(arr[0]),
-      source: dco_decode_u_64(arr[1]),
-      registration: dco_decode_u_64(arr[2]),
-      ticket: dco_decode_u_64(arr[3]),
-    );
-  }
-
-  @protected
-  BridgeRecoveryDisposition dco_decode_bridge_recovery_disposition(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return BridgeRecoveryDisposition.values[raw as int];
-  }
-
-  @protected
-  BridgeRecoveryState dco_decode_bridge_recovery_state(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 5)
-      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
-    return BridgeRecoveryState(
-      host: dco_decode_u_64(arr[0]),
-      source: dco_decode_u_64(arr[1]),
-      sourceEpoch: dco_decode_u_64(arr[2]),
-      registration: dco_decode_u_64(arr[3]),
-      disposition: dco_decode_bridge_recovery_disposition(arr[4]),
-    );
-  }
-
-  @protected
-  BridgeRecoveryStateError dco_decode_bridge_recovery_state_error(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return BridgeRecoveryStateError.values[raw as int];
-  }
-
-  @protected
-  BridgeRecoveryUnlock dco_decode_bridge_recovery_unlock(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 8)
-      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
-    return BridgeRecoveryUnlock(
-      host: dco_decode_u_64(arr[0]),
-      source: dco_decode_u_64(arr[1]),
-      sessionHandle: dco_decode_u_64(arr[2]),
-      epoch: dco_decode_u_64(arr[3]),
-      vaultName: dco_decode_opt_String(arr[4]),
-      writer: dco_decode_u_64(arr[5]),
-      authority: dco_decode_u_64(arr[6]),
-      registration: dco_decode_u_64(arr[7]),
-    );
-  }
-
-  @protected
-  BridgeRecoveryUnlockError dco_decode_bridge_recovery_unlock_error(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return BridgeRecoveryUnlockError.values[raw as int];
-  }
-
-  @protected
-  BridgeSafeSavePolicy dco_decode_bridge_safe_save_policy(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 2)
-      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
-    return BridgeSafeSavePolicy(
-      automaticEnabled: dco_decode_bool(arr[0]),
-      retentionLimit: dco_decode_u_32(arr[1]),
-    );
-  }
-
-  @protected
-  BridgeSafeSaveRequest dco_decode_bridge_safe_save_request(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 5)
-      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
-    return BridgeSafeSaveRequest(
-      hostHandle: dco_decode_u_64(arr[0]),
-      writer: dco_decode_u_64(arr[1]),
-      sessionHandle: dco_decode_u_64(arr[2]),
-      epoch: dco_decode_u_64(arr[3]),
-      registration: dco_decode_u_64(arr[4]),
-    );
-  }
-
-  @protected
-  BridgeSaveError dco_decode_bridge_save_error(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return BridgeSaveError.values[raw as int];
-  }
-
-  @protected
-  BridgeSavePhase dco_decode_bridge_save_phase(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return BridgeSavePhase.values[raw as int];
-  }
-
-  @protected
-  BridgeSaveState dco_decode_bridge_save_state(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 4)
-      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
-    return BridgeSaveState(
-      epoch: dco_decode_u_64(arr[0]),
-      revision: dco_decode_u_64(arr[1]),
-      savedRevision: dco_decode_u_64(arr[2]),
-      phase: dco_decode_bridge_save_phase(arr[3]),
-    );
-  }
-
-  @protected
-  BridgeSessionCopyCompletion dco_decode_bridge_session_copy_completion(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 6)
-      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
-    return BridgeSessionCopyCompletion(
-      host: dco_decode_u_64(arr[0]),
-      sessionHandle: dco_decode_u_64(arr[1]),
-      epoch: dco_decode_u_64(arr[2]),
-      request: dco_decode_u_64(arr[3]),
-      registration: dco_decode_u_64(arr[4]),
-      revision: dco_decode_u_64(arr[5]),
-    );
-  }
-
-  @protected
-  BridgeSessionCopyError dco_decode_bridge_session_copy_error(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return BridgeSessionCopyError.values[raw as int];
-  }
-
-  @protected
-  BridgeSessionCopyOutcome dco_decode_bridge_session_copy_outcome(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return BridgeSessionCopyOutcome.values[raw as int];
-  }
-
-  @protected
-  BridgeSessionCopyReceipt dco_decode_bridge_session_copy_receipt(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 6)
-      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
-    return BridgeSessionCopyReceipt(
-      host: dco_decode_u_64(arr[0]),
-      sessionHandle: dco_decode_u_64(arr[1]),
-      epoch: dco_decode_u_64(arr[2]),
-      registration: dco_decode_u_64(arr[3]),
-      request: dco_decode_u_64(arr[4]),
-      revision: dco_decode_u_64(arr[5]),
-    );
-  }
-
-  @protected
-  BridgeSessionCopyResult dco_decode_bridge_session_copy_result(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 7)
-      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
-    return BridgeSessionCopyResult(
-      host: dco_decode_u_64(arr[0]),
-      sessionHandle: dco_decode_u_64(arr[1]),
-      epoch: dco_decode_u_64(arr[2]),
-      registration: dco_decode_u_64(arr[3]),
-      request: dco_decode_u_64(arr[4]),
-      revision: dco_decode_u_64(arr[5]),
-      outcome: dco_decode_bridge_session_copy_outcome(arr[6]),
-    );
-  }
-
-  @protected
-  BridgeSessionWriteState dco_decode_bridge_session_write_state(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 6)
-      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
-    return BridgeSessionWriteState(
-      epoch: dco_decode_u_64(arr[0]),
-      revision: dco_decode_u_64(arr[1]),
-      dirty: dco_decode_bool(arr[2]),
-      canSave: dco_decode_bool(arr[3]),
-      needsRecovery: dco_decode_bool(arr[4]),
-      readOnlyReasons: dco_decode_list_bridge_read_only_reason(arr[5]),
-    );
-  }
-
-  @protected
-  BridgeStructuralActionKind dco_decode_bridge_structural_action_kind(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return BridgeStructuralActionKind.values[raw as int];
-  }
-
-  @protected
-  BridgeStructuralHistory dco_decode_bridge_structural_history(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 12)
-      throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
-    return BridgeStructuralHistory(
-      epoch: dco_decode_u_64(arr[0]),
-      revision: dco_decode_u_64(arr[1]),
-      savedRevision: dco_decode_u_64(arr[2]),
-      cursor: dco_decode_u_64(arr[3]),
-      canUndo: dco_decode_bool(arr[4]),
-      canRedo: dco_decode_bool(arr[5]),
-      pending: dco_decode_bool(arr[6]),
-      undoKind: dco_decode_opt_box_autoadd_bridge_structural_action_kind(
-        arr[7],
-      ),
-      redoKind: dco_decode_opt_box_autoadd_bridge_structural_action_kind(
-        arr[8],
-      ),
-      undoCount: dco_decode_u_32(arr[9]),
-      redoCount: dco_decode_u_32(arr[10]),
-      blocked: dco_decode_bridge_structural_history_blocked(arr[11]),
-    );
-  }
-
-  @protected
-  BridgeStructuralHistoryBlocked dco_decode_bridge_structural_history_blocked(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return BridgeStructuralHistoryBlocked.values[raw as int];
-  }
-
-  @protected
-  BridgeStructuralHistoryDirection
-  dco_decode_bridge_structural_history_direction(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return BridgeStructuralHistoryDirection.values[raw as int];
-  }
-
-  @protected
-  BridgeTotpAlgorithm dco_decode_bridge_totp_algorithm(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return BridgeTotpAlgorithm.values[raw as int];
-  }
-
-  @protected
-  BridgeTotpMetadata dco_decode_bridge_totp_metadata(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
-    return BridgeTotpMetadata(
-      algorithm: dco_decode_bridge_totp_algorithm(arr[0]),
-      digits: dco_decode_u_8(arr[1]),
-      period: dco_decode_u_32(arr[2]),
-    );
-  }
-
-  @protected
-  BridgeUnlockError dco_decode_bridge_unlock_error(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return BridgeUnlockError.values[raw as int];
-  }
-
-  @protected
-  BridgeVaultCreationError dco_decode_bridge_vault_creation_error(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return BridgeVaultCreationError.values[raw as int];
-  }
-
-  @protected
-  BridgeVaultCreationPhase dco_decode_bridge_vault_creation_phase(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return BridgeVaultCreationPhase.values[raw as int];
-  }
-
-  @protected
-  BridgeVaultCreationReceipt dco_decode_bridge_vault_creation_receipt(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 4)
-      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
-    return BridgeVaultCreationReceipt(
-      host: dco_decode_u_64(arr[0]),
-      request: dco_decode_u_64(arr[1]),
-      registration: dco_decode_u_64(arr[2]),
-      phase: dco_decode_bridge_vault_creation_phase(arr[3]),
-    );
-  }
-
-  @protected
-  BridgeVaultMetadataMutation dco_decode_bridge_vault_metadata_mutation(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 5)
-      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
-    return BridgeVaultMetadataMutation(
-      name: dco_decode_opt_String(arr[0]),
-      historyMaxItems: dco_decode_opt_box_autoadd_i_64(arr[1]),
-      historyMaxSize: dco_decode_opt_box_autoadd_i_64(arr[2]),
-      recycleBinEnabled: dco_decode_opt_box_autoadd_bool(arr[3]),
-      confirmHistoryPruning: dco_decode_bool(arr[4]),
-    );
-  }
-
-  @protected
-  BridgeVaultSettings dco_decode_bridge_vault_settings(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 7)
-      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
-    return BridgeVaultSettings(
-      epoch: dco_decode_u_64(arr[0]),
-      revision: dco_decode_u_64(arr[1]),
-      name: dco_decode_opt_String(arr[2]),
-      historyMaxItems: dco_decode_opt_box_autoadd_i_64(arr[3]),
-      historyMaxSize: dco_decode_opt_box_autoadd_i_64(arr[4]),
-      recycleBinEnabled: dco_decode_opt_box_autoadd_bool(arr[5]),
-      recycleBinGroup: dco_decode_opt_String(arr[6]),
-    );
-  }
-
-  @protected
-  BridgeVaultUnlock dco_decode_bridge_vault_unlock(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 6)
-      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
-    return BridgeVaultUnlock(
-      host: dco_decode_u_64(arr[0]),
-      source: dco_decode_u_64(arr[1]),
-      sessionHandle: dco_decode_u_64(arr[2]),
-      epoch: dco_decode_u_64(arr[3]),
-      editable: dco_decode_bool(arr[4]),
-      vaultName: dco_decode_opt_String(arr[5]),
-    );
-  }
-
-  @protected
-  BridgeWebsiteLaunch dco_decode_bridge_website_launch(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
-    return BridgeWebsiteLaunch(
-      epoch: dco_decode_u_64(arr[0]),
-      revision: dco_decode_u_64(arr[1]),
-      launchToken: dco_decode_u_64(arr[2]),
-    );
-  }
-
-  @protected
-  int dco_decode_i_32(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return raw as int;
-  }
-
-  @protected
-  PlatformInt64 dco_decode_i_64(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return dcoDecodeI64(raw);
-  }
-
-  @protected
-  List<String> dco_decode_list_String(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return (raw as List<dynamic>).map(dco_decode_String).toList();
-  }
-
-  @protected
-  List<BridgeAttachmentSummary> dco_decode_list_bridge_attachment_summary(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return (raw as List<dynamic>)
-        .map(dco_decode_bridge_attachment_summary)
-        .toList();
-  }
-
-  @protected
-  List<BridgeBackupItem> dco_decode_list_bridge_backup_item(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return (raw as List<dynamic>).map(dco_decode_bridge_backup_item).toList();
-  }
-
-  @protected
-  List<BridgeEntryField> dco_decode_list_bridge_entry_field(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return (raw as List<dynamic>).map(dco_decode_bridge_entry_field).toList();
-  }
-
-  @protected
-  List<BridgeEntryFieldInput> dco_decode_list_bridge_entry_field_input(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return (raw as List<dynamic>)
-        .map(dco_decode_bridge_entry_field_input)
-        .toList();
-  }
-
-  @protected
-  List<BridgeEntryMutation> dco_decode_list_bridge_entry_mutation(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return (raw as List<dynamic>)
-        .map(dco_decode_bridge_entry_mutation)
-        .toList();
-  }
-
-  @protected
-  List<BridgeEntrySummary> dco_decode_list_bridge_entry_summary(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return (raw as List<dynamic>).map(dco_decode_bridge_entry_summary).toList();
-  }
-
-  @protected
-  List<BridgeGroupSummary> dco_decode_list_bridge_group_summary(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return (raw as List<dynamic>).map(dco_decode_bridge_group_summary).toList();
-  }
-
-  @protected
-  List<BridgeHistorySummary> dco_decode_list_bridge_history_summary(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return (raw as List<dynamic>)
-        .map(dco_decode_bridge_history_summary)
-        .toList();
-  }
-
-  @protected
-  List<BridgeHostSession> dco_decode_list_bridge_host_session(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return (raw as List<dynamic>).map(dco_decode_bridge_host_session).toList();
-  }
-
-  @protected
-  List<BridgeReadOnlyReason> dco_decode_list_bridge_read_only_reason(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return (raw as List<dynamic>)
-        .map(dco_decode_bridge_read_only_reason)
-        .toList();
-  }
-
-  @protected
-  List<BridgeRecoveryCatalogItem> dco_decode_list_bridge_recovery_catalog_item(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return (raw as List<dynamic>)
-        .map(dco_decode_bridge_recovery_catalog_item)
-        .toList();
-  }
-
-  @protected
-  Uint8List dco_decode_list_prim_u_8_strict(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return raw as Uint8List;
-  }
-
-  @protected
-  String? dco_decode_opt_String(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return raw == null ? null : dco_decode_String(raw);
-  }
-
-  @protected
-  bool? dco_decode_opt_box_autoadd_bool(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return raw == null ? null : dco_decode_box_autoadd_bool(raw);
-  }
-
-  @protected
-  BridgeEntryIcon? dco_decode_opt_box_autoadd_bridge_entry_icon(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return raw == null ? null : dco_decode_box_autoadd_bridge_entry_icon(raw);
-  }
-
-  @protected
-  BridgeEntryLocation? dco_decode_opt_box_autoadd_bridge_entry_location(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return raw == null
-        ? null
-        : dco_decode_box_autoadd_bridge_entry_location(raw);
-  }
-
-  @protected
-  BridgeEntryTotp? dco_decode_opt_box_autoadd_bridge_entry_totp(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return raw == null ? null : dco_decode_box_autoadd_bridge_entry_totp(raw);
-  }
-
-  @protected
-  BridgeRecoveryDiscardError?
-  dco_decode_opt_box_autoadd_bridge_recovery_discard_error(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return raw == null
-        ? null
-        : dco_decode_box_autoadd_bridge_recovery_discard_error(raw);
-  }
-
-  @protected
-  BridgeStructuralActionKind?
-  dco_decode_opt_box_autoadd_bridge_structural_action_kind(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return raw == null
-        ? null
-        : dco_decode_box_autoadd_bridge_structural_action_kind(raw);
-  }
-
-  @protected
-  BridgeTotpMetadata? dco_decode_opt_box_autoadd_bridge_totp_metadata(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return raw == null
-        ? null
-        : dco_decode_box_autoadd_bridge_totp_metadata(raw);
-  }
-
-  @protected
-  PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return raw == null ? null : dco_decode_box_autoadd_i_64(raw);
-  }
-
-  @protected
-  int? dco_decode_opt_box_autoadd_u_32(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return raw == null ? null : dco_decode_box_autoadd_u_32(raw);
-  }
-
-  @protected
-  BigInt? dco_decode_opt_box_autoadd_u_64(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return raw == null ? null : dco_decode_box_autoadd_u_64(raw);
-  }
-
-  @protected
-  List<String>? dco_decode_opt_list_String(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return raw == null ? null : dco_decode_list_String(raw);
-  }
-
-  @protected
-  int dco_decode_u_32(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return raw as int;
-  }
-
-  @protected
-  BigInt dco_decode_u_64(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return dcoDecodeU64(raw);
-  }
-
-  @protected
-  int dco_decode_u_8(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return raw as int;
-  }
-
-  @protected
-  void dco_decode_unit(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return;
-  }
-
-  @protected
-  String sse_decode_String(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_list_prim_u_8_strict(deserializer);
-    return utf8.decoder.convert(inner);
-  }
-
-  @protected
-  bool sse_decode_bool(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return deserializer.buffer.getUint8() != 0;
-  }
-
-  @protected
-  bool sse_decode_box_autoadd_bool(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return (sse_decode_bool(deserializer));
-  }
-
-  @protected
-  BridgeBackupReadRequest sse_decode_box_autoadd_bridge_backup_read_request(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return (sse_decode_bridge_backup_read_request(deserializer));
-  }
-
-  @protected
-  BridgeEntryContentMutation
-  sse_decode_box_autoadd_bridge_entry_content_mutation(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return (sse_decode_bridge_entry_content_mutation(deserializer));
-  }
-
-  @protected
-  BridgeEntryIcon sse_decode_box_autoadd_bridge_entry_icon(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return (sse_decode_bridge_entry_icon(deserializer));
-  }
-
-  @protected
-  BridgeEntryLocation sse_decode_box_autoadd_bridge_entry_location(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return (sse_decode_bridge_entry_location(deserializer));
-  }
-
-  @protected
-  BridgeEntryQuery sse_decode_box_autoadd_bridge_entry_query(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return (sse_decode_bridge_entry_query(deserializer));
-  }
-
-  @protected
-  BridgeEntryTotp sse_decode_box_autoadd_bridge_entry_totp(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return (sse_decode_bridge_entry_totp(deserializer));
-  }
-
-  @protected
-  BridgeEntryWorkspace sse_decode_box_autoadd_bridge_entry_workspace(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return (sse_decode_bridge_entry_workspace(deserializer));
-  }
-
-  @protected
-  BridgeGroupMutation sse_decode_box_autoadd_bridge_group_mutation(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return (sse_decode_bridge_group_mutation(deserializer));
-  }
-
-  @protected
-  BridgePasswordOptions sse_decode_box_autoadd_bridge_password_options(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return (sse_decode_bridge_password_options(deserializer));
-  }
-
-  @protected
-  BridgeRecoveryDiscardError
-  sse_decode_box_autoadd_bridge_recovery_discard_error(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return (sse_decode_bridge_recovery_discard_error(deserializer));
-  }
-
-  @protected
-  BridgeSafeSavePolicy sse_decode_box_autoadd_bridge_safe_save_policy(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return (sse_decode_bridge_safe_save_policy(deserializer));
-  }
-
-  @protected
-  BridgeSafeSaveRequest sse_decode_box_autoadd_bridge_safe_save_request(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return (sse_decode_bridge_safe_save_request(deserializer));
-  }
-
-  @protected
-  BridgeStructuralActionKind
-  sse_decode_box_autoadd_bridge_structural_action_kind(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return (sse_decode_bridge_structural_action_kind(deserializer));
-  }
-
-  @protected
-  BridgeTotpMetadata sse_decode_box_autoadd_bridge_totp_metadata(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return (sse_decode_bridge_totp_metadata(deserializer));
-  }
-
-  @protected
-  BridgeVaultMetadataMutation
-  sse_decode_box_autoadd_bridge_vault_metadata_mutation(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return (sse_decode_bridge_vault_metadata_mutation(deserializer));
-  }
-
-  @protected
-  PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return (sse_decode_i_64(deserializer));
-  }
-
-  @protected
-  int sse_decode_box_autoadd_u_32(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return (sse_decode_u_32(deserializer));
-  }
-
-  @protected
-  BigInt sse_decode_box_autoadd_u_64(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return (sse_decode_u_64(deserializer));
-  }
-
-  @protected
-  BridgeAttachmentExportError sse_decode_bridge_attachment_export_error(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return BridgeAttachmentExportError.values[inner];
-  }
-
-  @protected
-  BridgeAttachmentExportResult sse_decode_bridge_attachment_export_result(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_host = sse_decode_u_64(deserializer);
-    var var_sessionHandle = sse_decode_u_64(deserializer);
-    var var_epoch = sse_decode_u_64(deserializer);
-    var var_registration = sse_decode_u_64(deserializer);
-    var var_revision = sse_decode_u_64(deserializer);
-    return BridgeAttachmentExportResult(
-      host: var_host,
-      sessionHandle: var_sessionHandle,
-      epoch: var_epoch,
-      registration: var_registration,
-      revision: var_revision,
-    );
-  }
-
-  @protected
-  BridgeAttachmentPage sse_decode_bridge_attachment_page(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_epoch = sse_decode_u_64(deserializer);
-    var var_revision = sse_decode_u_64(deserializer);
-    var var_total = sse_decode_u_64(deserializer);
-    var var_offset = sse_decode_u_64(deserializer);
-    var var_attachments = sse_decode_list_bridge_attachment_summary(
-      deserializer,
-    );
-    return BridgeAttachmentPage(
-      epoch: var_epoch,
-      revision: var_revision,
-      total: var_total,
-      offset: var_offset,
-      attachments: var_attachments,
-    );
-  }
-
-  @protected
-  BridgeAttachmentSummary sse_decode_bridge_attachment_summary(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_name = sse_decode_String(deserializer);
-    var var_bytes = sse_decode_u_64(deserializer);
-    return BridgeAttachmentSummary(name: var_name, bytes: var_bytes);
-  }
-
-  @protected
-  BridgeBackupItem sse_decode_bridge_backup_item(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_name = sse_decode_String(deserializer);
-    var var_bytes = sse_decode_u_64(deserializer);
-    var var_unixSeconds = sse_decode_u_64(deserializer);
-    var var_kind = sse_decode_bridge_backup_kind(deserializer);
-    var var_entryToken = sse_decode_u_64(deserializer);
-    return BridgeBackupItem(
-      name: var_name,
-      bytes: var_bytes,
-      unixSeconds: var_unixSeconds,
-      kind: var_kind,
-      entryToken: var_entryToken,
-    );
-  }
-
-  @protected
-  BridgeBackupKind sse_decode_bridge_backup_kind(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return BridgeBackupKind.values[inner];
-  }
-
-  @protected
-  BridgeBackupList sse_decode_bridge_backup_list(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_registration = sse_decode_u_64(deserializer);
-    var var_sourceEpoch = sse_decode_u_64(deserializer);
-    var var_total = sse_decode_u_64(deserializer);
-    var var_offset = sse_decode_u_64(deserializer);
-    var var_items = sse_decode_list_bridge_backup_item(deserializer);
-    return BridgeBackupList(
-      registration: var_registration,
-      sourceEpoch: var_sourceEpoch,
-      total: var_total,
-      offset: var_offset,
-      items: var_items,
-    );
-  }
-
-  @protected
-  BridgeBackupReadError sse_decode_bridge_backup_read_error(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return BridgeBackupReadError.values[inner];
-  }
-
-  @protected
-  BridgeBackupReadRequest sse_decode_bridge_backup_read_request(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_hostHandle = sse_decode_u_64(deserializer);
-    var var_sourceHandle = sse_decode_u_64(deserializer);
-    var var_sourceEpoch = sse_decode_u_64(deserializer);
-    var var_sessionHandle = sse_decode_opt_box_autoadd_u_64(deserializer);
-    var var_epoch = sse_decode_opt_box_autoadd_u_64(deserializer);
-    var var_registration = sse_decode_u_64(deserializer);
-    return BridgeBackupReadRequest(
-      hostHandle: var_hostHandle,
-      sourceHandle: var_sourceHandle,
-      sourceEpoch: var_sourceEpoch,
-      sessionHandle: var_sessionHandle,
-      epoch: var_epoch,
-      registration: var_registration,
-    );
-  }
-
-  @protected
-  BridgeBackupRestoreError sse_decode_bridge_backup_restore_error(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return BridgeBackupRestoreError.values[inner];
-  }
-
-  @protected
-  BridgeBackupRestoreResult sse_decode_bridge_backup_restore_result(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_host = sse_decode_u_64(deserializer);
-    var var_writer = sse_decode_u_64(deserializer);
-    var var_sessionHandle = sse_decode_u_64(deserializer);
-    var var_epoch = sse_decode_u_64(deserializer);
-    var var_readRegistration = sse_decode_u_64(deserializer);
-    var var_verifiedToken = sse_decode_u_64(deserializer);
-    return BridgeBackupRestoreResult(
-      host: var_host,
-      writer: var_writer,
-      sessionHandle: var_sessionHandle,
-      epoch: var_epoch,
-      readRegistration: var_readRegistration,
-      verifiedToken: var_verifiedToken,
-    );
-  }
-
-  @protected
-  BridgeBackupVerification sse_decode_bridge_backup_verification(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_registration = sse_decode_u_64(deserializer);
-    var var_sourceEpoch = sse_decode_u_64(deserializer);
-    var var_name = sse_decode_opt_String(deserializer);
-    var var_total = sse_decode_u_64(deserializer);
-    var var_verifiedToken = sse_decode_u_64(deserializer);
-    return BridgeBackupVerification(
-      registration: var_registration,
-      sourceEpoch: var_sourceEpoch,
-      name: var_name,
-      total: var_total,
-      verifiedToken: var_verifiedToken,
-    );
-  }
-
-  @protected
-  BridgeEditingAuthorization sse_decode_bridge_editing_authorization(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_host = sse_decode_u_64(deserializer);
-    var var_source = sse_decode_u_64(deserializer);
-    var var_sessionHandle = sse_decode_u_64(deserializer);
-    var var_epoch = sse_decode_u_64(deserializer);
-    var var_registration = sse_decode_u_64(deserializer);
-    var var_writer = sse_decode_u_64(deserializer);
-    var var_authority = sse_decode_u_64(deserializer);
-    var var_revision = sse_decode_u_64(deserializer);
-    var var_savedRevision = sse_decode_u_64(deserializer);
-    var var_sourceEpoch = sse_decode_u_64(deserializer);
-    var var_reusedWriter = sse_decode_bool(deserializer);
-    return BridgeEditingAuthorization(
-      host: var_host,
-      source: var_source,
-      sessionHandle: var_sessionHandle,
-      epoch: var_epoch,
-      registration: var_registration,
-      writer: var_writer,
-      authority: var_authority,
-      revision: var_revision,
-      savedRevision: var_savedRevision,
-      sourceEpoch: var_sourceEpoch,
-      reusedWriter: var_reusedWriter,
-    );
-  }
-
-  @protected
-  BridgeEditingAuthorizationError sse_decode_bridge_editing_authorization_error(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return BridgeEditingAuthorizationError.values[inner];
-  }
-
-  @protected
-  BridgeEntryContentMutation sse_decode_bridge_entry_content_mutation(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_kind = sse_decode_bridge_entry_content_mutation_kind(deserializer);
-    var var_id = sse_decode_String(deserializer);
-    var var_index = sse_decode_opt_box_autoadd_u_64(deserializer);
-    var var_name = sse_decode_opt_String(deserializer);
-    return BridgeEntryContentMutation(
-      kind: var_kind,
-      id: var_id,
-      index: var_index,
-      name: var_name,
-    );
-  }
-
-  @protected
-  BridgeEntryContentMutationKind sse_decode_bridge_entry_content_mutation_kind(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return BridgeEntryContentMutationKind.values[inner];
-  }
-
-  @protected
-  BridgeEntryDetail sse_decode_bridge_entry_detail(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_epoch = sse_decode_u_64(deserializer);
-    var var_revision = sse_decode_u_64(deserializer);
-    var var_id = sse_decode_String(deserializer);
-    var var_fields = sse_decode_list_bridge_entry_field(deserializer);
-    var var_tags = sse_decode_list_String(deserializer);
-    var var_inheritedTags = sse_decode_list_String(deserializer);
-    var var_location = sse_decode_opt_box_autoadd_bridge_entry_location(
-      deserializer,
-    );
-    var var_icon = sse_decode_opt_box_autoadd_bridge_entry_icon(deserializer);
-    return BridgeEntryDetail(
-      epoch: var_epoch,
-      revision: var_revision,
-      id: var_id,
-      fields: var_fields,
-      tags: var_tags,
-      inheritedTags: var_inheritedTags,
-      location: var_location,
-      icon: var_icon,
-    );
-  }
-
-  @protected
-  BridgeEntryField sse_decode_bridge_entry_field(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_name = sse_decode_String(deserializer);
-    var var_protected = sse_decode_bool(deserializer);
-    var var_empty = sse_decode_bool(deserializer);
-    return BridgeEntryField(
-      name: var_name,
-      protected: var_protected,
-      empty: var_empty,
-    );
-  }
-
-  @protected
-  BridgeEntryFieldInput sse_decode_bridge_entry_field_input(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_name = sse_decode_String(deserializer);
-    var var_value = sse_decode_String(deserializer);
-    var var_protected = sse_decode_opt_box_autoadd_bool(deserializer);
-    var var_remove = sse_decode_bool(deserializer);
-    return BridgeEntryFieldInput(
-      name: var_name,
-      value: var_value,
-      protected: var_protected,
-      remove: var_remove,
-    );
-  }
-
-  @protected
-  BridgeEntryFieldValue sse_decode_bridge_entry_field_value(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_epoch = sse_decode_u_64(deserializer);
-    var var_revision = sse_decode_u_64(deserializer);
-    var var_value = sse_decode_String(deserializer);
-    return BridgeEntryFieldValue(
-      epoch: var_epoch,
-      revision: var_revision,
-      value: var_value,
-    );
-  }
-
-  @protected
-  BridgeEntryIcon sse_decode_bridge_entry_icon(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_kind = sse_decode_bridge_entry_icon_kind(deserializer);
-    var var_index = sse_decode_opt_box_autoadd_u_32(deserializer);
-    var var_base64 = sse_decode_opt_String(deserializer);
-    return BridgeEntryIcon(
-      kind: var_kind,
-      index: var_index,
-      base64: var_base64,
-    );
-  }
-
-  @protected
-  BridgeEntryIconKind sse_decode_bridge_entry_icon_kind(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return BridgeEntryIconKind.values[inner];
-  }
-
-  @protected
-  BridgeEntryLocation sse_decode_bridge_entry_location(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_group = sse_decode_String(deserializer);
-    var var_name = sse_decode_String(deserializer);
-    var var_recycled = sse_decode_bool(deserializer);
-    return BridgeEntryLocation(
-      group: var_group,
-      name: var_name,
-      recycled: var_recycled,
-    );
-  }
-
-  @protected
-  BridgeEntryMutation sse_decode_bridge_entry_mutation(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_kind = sse_decode_bridge_entry_mutation_kind(deserializer);
-    var var_id = sse_decode_String(deserializer);
-    var var_targetGroup = sse_decode_opt_String(deserializer);
-    var var_tags = sse_decode_list_String(deserializer);
-    return BridgeEntryMutation(
-      kind: var_kind,
-      id: var_id,
-      targetGroup: var_targetGroup,
-      tags: var_tags,
-    );
-  }
-
-  @protected
-  BridgeEntryMutationKind sse_decode_bridge_entry_mutation_kind(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return BridgeEntryMutationKind.values[inner];
-  }
-
-  @protected
-  BridgeEntryPage sse_decode_bridge_entry_page(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_epoch = sse_decode_u_64(deserializer);
-    var var_revision = sse_decode_u_64(deserializer);
-    var var_offset = sse_decode_u_64(deserializer);
-    var var_total = sse_decode_u_64(deserializer);
-    var var_entries = sse_decode_list_bridge_entry_summary(deserializer);
-    return BridgeEntryPage(
-      epoch: var_epoch,
-      revision: var_revision,
-      offset: var_offset,
-      total: var_total,
-      entries: var_entries,
-    );
-  }
-
-  @protected
-  BridgeEntryQuery sse_decode_bridge_entry_query(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_kind = sse_decode_bridge_entry_query_kind(deserializer);
-    var var_value = sse_decode_String(deserializer);
-    return BridgeEntryQuery(kind: var_kind, value: var_value);
-  }
-
-  @protected
-  BridgeEntryQueryKind sse_decode_bridge_entry_query_kind(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return BridgeEntryQueryKind.values[inner];
-  }
-
-  @protected
-  BridgeEntrySummary sse_decode_bridge_entry_summary(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_id = sse_decode_String(deserializer);
-    var var_title = sse_decode_opt_String(deserializer);
-    var var_username = sse_decode_opt_String(deserializer);
-    return BridgeEntrySummary(
-      id: var_id,
-      title: var_title,
-      username: var_username,
-    );
-  }
-
-  @protected
-  BridgeEntryTotp sse_decode_bridge_entry_totp(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_epoch = sse_decode_u_64(deserializer);
-    var var_revision = sse_decode_u_64(deserializer);
-    var var_code = sse_decode_String(deserializer);
-    var var_digits = sse_decode_u_8(deserializer);
-    var var_period = sse_decode_u_32(deserializer);
-    var var_expiresIn = sse_decode_u_32(deserializer);
-    var var_sampledAt = sse_decode_u_64(deserializer);
-    var var_validUntil = sse_decode_u_64(deserializer);
-    return BridgeEntryTotp(
-      epoch: var_epoch,
-      revision: var_revision,
-      code: var_code,
-      digits: var_digits,
-      period: var_period,
-      expiresIn: var_expiresIn,
-      sampledAt: var_sampledAt,
-      validUntil: var_validUntil,
-    );
-  }
-
-  @protected
-  BridgeEntryWorkspace sse_decode_bridge_entry_workspace(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_id = sse_decode_opt_String(deserializer);
-    var var_group = sse_decode_opt_String(deserializer);
-    var var_tags = sse_decode_opt_list_String(deserializer);
-    var var_fields = sse_decode_list_bridge_entry_field_input(deserializer);
-    var var_removeAttachments = sse_decode_list_String(deserializer);
-    var var_attachmentTokens = sse_decode_list_String(deserializer);
-    return BridgeEntryWorkspace(
-      id: var_id,
-      group: var_group,
-      tags: var_tags,
-      fields: var_fields,
-      removeAttachments: var_removeAttachments,
-      attachmentTokens: var_attachmentTokens,
-    );
-  }
-
-  @protected
-  BridgeEntryWorkspaceResult sse_decode_bridge_entry_workspace_result(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_state = sse_decode_bridge_save_state(deserializer);
-    var var_entryId = sse_decode_String(deserializer);
-    return BridgeEntryWorkspaceResult(state: var_state, entryId: var_entryId);
-  }
-
-  @protected
-  BridgeGeneratedPassword sse_decode_bridge_generated_password(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_epoch = sse_decode_u_64(deserializer);
-    var var_revision = sse_decode_u_64(deserializer);
-    var var_value = sse_decode_String(deserializer);
-    var var_entropyBits = sse_decode_u_32(deserializer);
-    return BridgeGeneratedPassword(
-      epoch: var_epoch,
-      revision: var_revision,
-      value: var_value,
-      entropyBits: var_entropyBits,
-    );
-  }
-
-  @protected
-  BridgeGroupMutation sse_decode_bridge_group_mutation(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_kind = sse_decode_bridge_group_mutation_kind(deserializer);
-    var var_id = sse_decode_opt_String(deserializer);
-    var var_parent = sse_decode_opt_String(deserializer);
-    var var_name = sse_decode_opt_String(deserializer);
-    var var_tags = sse_decode_opt_list_String(deserializer);
-    return BridgeGroupMutation(
-      kind: var_kind,
-      id: var_id,
-      parent: var_parent,
-      name: var_name,
-      tags: var_tags,
-    );
-  }
-
-  @protected
-  BridgeGroupMutationKind sse_decode_bridge_group_mutation_kind(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return BridgeGroupMutationKind.values[inner];
-  }
-
-  @protected
-  BridgeGroupPage sse_decode_bridge_group_page(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_epoch = sse_decode_u_64(deserializer);
-    var var_revision = sse_decode_u_64(deserializer);
-    var var_offset = sse_decode_u_64(deserializer);
-    var var_total = sse_decode_u_64(deserializer);
-    var var_groups = sse_decode_list_bridge_group_summary(deserializer);
-    return BridgeGroupPage(
-      epoch: var_epoch,
-      revision: var_revision,
-      offset: var_offset,
-      total: var_total,
-      groups: var_groups,
-    );
-  }
-
-  @protected
-  BridgeGroupSummary sse_decode_bridge_group_summary(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_id = sse_decode_String(deserializer);
-    var var_parent = sse_decode_opt_String(deserializer);
-    var var_name = sse_decode_String(deserializer);
-    var var_path = sse_decode_String(deserializer);
-    var var_tags = sse_decode_list_String(deserializer);
-    var var_depth = sse_decode_u_32(deserializer);
-    var var_hasChildren = sse_decode_bool(deserializer);
-    var var_entries = sse_decode_u_64(deserializer);
-    var var_recycleBin = sse_decode_bool(deserializer);
-    var var_recycled = sse_decode_bool(deserializer);
-    return BridgeGroupSummary(
-      id: var_id,
-      parent: var_parent,
-      name: var_name,
-      path: var_path,
-      tags: var_tags,
-      depth: var_depth,
-      hasChildren: var_hasChildren,
-      entries: var_entries,
-      recycleBin: var_recycleBin,
-      recycled: var_recycled,
-    );
-  }
-
-  @protected
-  BridgeHistoryDetail sse_decode_bridge_history_detail(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_epoch = sse_decode_u_64(deserializer);
-    var var_revision = sse_decode_u_64(deserializer);
-    var var_index = sse_decode_u_64(deserializer);
-    var var_fields = sse_decode_list_bridge_entry_field(deserializer);
-    return BridgeHistoryDetail(
-      epoch: var_epoch,
-      revision: var_revision,
-      index: var_index,
-      fields: var_fields,
-    );
-  }
-
-  @protected
-  BridgeHistoryField sse_decode_bridge_history_field(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_epoch = sse_decode_u_64(deserializer);
-    var var_revision = sse_decode_u_64(deserializer);
-    var var_value = sse_decode_String(deserializer);
-    return BridgeHistoryField(
-      epoch: var_epoch,
-      revision: var_revision,
-      value: var_value,
-    );
-  }
-
-  @protected
-  BridgeHistoryPage sse_decode_bridge_history_page(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_epoch = sse_decode_u_64(deserializer);
-    var var_revision = sse_decode_u_64(deserializer);
-    var var_total = sse_decode_u_64(deserializer);
-    var var_offset = sse_decode_u_64(deserializer);
-    var var_history = sse_decode_list_bridge_history_summary(deserializer);
-    return BridgeHistoryPage(
-      epoch: var_epoch,
-      revision: var_revision,
-      total: var_total,
-      offset: var_offset,
-      history: var_history,
-    );
-  }
-
-  @protected
-  BridgeHistorySummary sse_decode_bridge_history_summary(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_index = sse_decode_u_64(deserializer);
-    var var_modified = sse_decode_opt_String(deserializer);
-    var var_fields = sse_decode_u_64(deserializer);
-    var var_attachments = sse_decode_u_64(deserializer);
-    return BridgeHistorySummary(
-      index: var_index,
-      modified: var_modified,
-      fields: var_fields,
-      attachments: var_attachments,
-    );
-  }
-
-  @protected
-  BridgeHostSession sse_decode_bridge_host_session(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_handle = sse_decode_u_64(deserializer);
-    var var_epoch = sse_decode_u_64(deserializer);
-    var var_unlocked = sse_decode_bool(deserializer);
-    return BridgeHostSession(
-      handle: var_handle,
-      epoch: var_epoch,
-      unlocked: var_unlocked,
-    );
-  }
-
-  @protected
-  BridgeHostState sse_decode_bridge_host_state(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_generation = sse_decode_u_64(deserializer);
-    var var_sessions = sse_decode_list_bridge_host_session(deserializer);
-    return BridgeHostState(generation: var_generation, sessions: var_sessions);
-  }
-
-  @protected
-  BridgeManualBackupError sse_decode_bridge_manual_backup_error(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return BridgeManualBackupError.values[inner];
-  }
-
-  @protected
-  BridgeManualBackupOutcome sse_decode_bridge_manual_backup_outcome(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return BridgeManualBackupOutcome.values[inner];
-  }
-
-  @protected
-  BridgeManualBackupReceipt sse_decode_bridge_manual_backup_receipt(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_host = sse_decode_u_64(deserializer);
-    var var_sessionHandle = sse_decode_u_64(deserializer);
-    var var_epoch = sse_decode_u_64(deserializer);
-    var var_registration = sse_decode_u_64(deserializer);
-    var var_request = sse_decode_u_64(deserializer);
-    var var_revision = sse_decode_u_64(deserializer);
-    return BridgeManualBackupReceipt(
-      host: var_host,
-      sessionHandle: var_sessionHandle,
-      epoch: var_epoch,
-      registration: var_registration,
-      request: var_request,
-      revision: var_revision,
-    );
-  }
-
-  @protected
-  BridgeManualBackupResult sse_decode_bridge_manual_backup_result(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_host = sse_decode_u_64(deserializer);
-    var var_sessionHandle = sse_decode_u_64(deserializer);
-    var var_epoch = sse_decode_u_64(deserializer);
-    var var_registration = sse_decode_u_64(deserializer);
-    var var_request = sse_decode_u_64(deserializer);
-    var var_revision = sse_decode_u_64(deserializer);
-    var var_outcome = sse_decode_bridge_manual_backup_outcome(deserializer);
-    return BridgeManualBackupResult(
-      host: var_host,
-      sessionHandle: var_sessionHandle,
-      epoch: var_epoch,
-      registration: var_registration,
-      request: var_request,
-      revision: var_revision,
-      outcome: var_outcome,
-    );
-  }
-
-  @protected
-  BridgePasswordOptions sse_decode_bridge_password_options(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_length = sse_decode_u_32(deserializer);
-    var var_classes = sse_decode_u_32(deserializer);
-    var var_excludeSimilar = sse_decode_bool(deserializer);
-    var var_excluded = sse_decode_String(deserializer);
-    return BridgePasswordOptions(
-      length: var_length,
-      classes: var_classes,
-      excludeSimilar: var_excludeSimilar,
-      excluded: var_excluded,
-    );
-  }
-
-  @protected
-  BridgeQuickUnlockError sse_decode_bridge_quick_unlock_error(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return BridgeQuickUnlockError.values[inner];
-  }
-
-  @protected
-  BridgeQuickUnlockState sse_decode_bridge_quick_unlock_state(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_host = sse_decode_u_64(deserializer);
-    var var_source = sse_decode_u_64(deserializer);
-    var var_enabled = sse_decode_bool(deserializer);
-    var var_canEnable = sse_decode_bool(deserializer);
-    var var_canDisable = sse_decode_bool(deserializer);
-    var var_canAuthenticate = sse_decode_bool(deserializer);
-    return BridgeQuickUnlockState(
-      host: var_host,
-      source: var_source,
-      enabled: var_enabled,
-      canEnable: var_canEnable,
-      canDisable: var_canDisable,
-      canAuthenticate: var_canAuthenticate,
-    );
-  }
-
-  @protected
-  BridgeReadError sse_decode_bridge_read_error(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return BridgeReadError.values[inner];
-  }
-
-  @protected
-  BridgeReadOnlyReason sse_decode_bridge_read_only_reason(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return BridgeReadOnlyReason.values[inner];
-  }
-
-  @protected
-  BridgeRecoveryCatalogError sse_decode_bridge_recovery_catalog_error(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return BridgeRecoveryCatalogError.values[inner];
-  }
-
-  @protected
-  BridgeRecoveryCatalogItem sse_decode_bridge_recovery_catalog_item(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_sourceId = sse_decode_list_prim_u_8_strict(deserializer);
-    var var_name = sse_decode_String(deserializer);
-    var var_unavailable = sse_decode_bool(deserializer);
-    return BridgeRecoveryCatalogItem(
-      sourceId: var_sourceId,
-      name: var_name,
-      unavailable: var_unavailable,
-    );
-  }
-
-  @protected
-  BridgeRecoveryCatalogPage sse_decode_bridge_recovery_catalog_page(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_host = sse_decode_u_64(deserializer);
-    var var_registration = sse_decode_u_64(deserializer);
-    var var_generation = sse_decode_u_64(deserializer);
-    var var_offset = sse_decode_u_64(deserializer);
-    var var_nextOffset = sse_decode_opt_box_autoadd_u_64(deserializer);
-    var var_items = sse_decode_list_bridge_recovery_catalog_item(deserializer);
-    return BridgeRecoveryCatalogPage(
-      host: var_host,
-      registration: var_registration,
-      generation: var_generation,
-      offset: var_offset,
-      nextOffset: var_nextOffset,
-      items: var_items,
-    );
-  }
-
-  @protected
-  BridgeRecoveryCleanupError sse_decode_bridge_recovery_cleanup_error(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return BridgeRecoveryCleanupError.values[inner];
-  }
-
-  @protected
-  BridgeRecoveryCleanupResult sse_decode_bridge_recovery_cleanup_result(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_host = sse_decode_u_64(deserializer);
-    var var_source = sse_decode_u_64(deserializer);
-    var var_registration = sse_decode_u_64(deserializer);
-    var var_sourceEpoch = sse_decode_u_64(deserializer);
-    return BridgeRecoveryCleanupResult(
-      host: var_host,
-      source: var_source,
-      registration: var_registration,
-      sourceEpoch: var_sourceEpoch,
-    );
-  }
-
-  @protected
-  BridgeRecoveryCopyCompletion sse_decode_bridge_recovery_copy_completion(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_host = sse_decode_u_64(deserializer);
-    var var_source = sse_decode_u_64(deserializer);
-    var var_request = sse_decode_u_64(deserializer);
-    var var_registration = sse_decode_u_64(deserializer);
-    var var_revision = sse_decode_u_64(deserializer);
-    return BridgeRecoveryCopyCompletion(
-      host: var_host,
-      source: var_source,
-      request: var_request,
-      registration: var_registration,
-      revision: var_revision,
-    );
-  }
-
-  @protected
-  BridgeRecoveryCopyError sse_decode_bridge_recovery_copy_error(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return BridgeRecoveryCopyError.values[inner];
-  }
-
-  @protected
-  BridgeRecoveryCopyOutcome sse_decode_bridge_recovery_copy_outcome(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return BridgeRecoveryCopyOutcome.values[inner];
-  }
-
-  @protected
-  BridgeRecoveryCopyReceipt sse_decode_bridge_recovery_copy_receipt(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_host = sse_decode_u_64(deserializer);
-    var var_source = sse_decode_u_64(deserializer);
-    var var_registration = sse_decode_u_64(deserializer);
-    var var_request = sse_decode_u_64(deserializer);
-    var var_revision = sse_decode_u_64(deserializer);
-    return BridgeRecoveryCopyReceipt(
-      host: var_host,
-      source: var_source,
-      registration: var_registration,
-      request: var_request,
-      revision: var_revision,
-    );
-  }
-
-  @protected
-  BridgeRecoveryCopyResult sse_decode_bridge_recovery_copy_result(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_host = sse_decode_u_64(deserializer);
-    var var_source = sse_decode_u_64(deserializer);
-    var var_request = sse_decode_u_64(deserializer);
-    var var_registration = sse_decode_u_64(deserializer);
-    var var_revision = sse_decode_u_64(deserializer);
-    var var_outcome = sse_decode_bridge_recovery_copy_outcome(deserializer);
-    return BridgeRecoveryCopyResult(
-      host: var_host,
-      source: var_source,
-      request: var_request,
-      registration: var_registration,
-      revision: var_revision,
-      outcome: var_outcome,
-    );
-  }
-
-  @protected
-  BridgeRecoveryDiscardError sse_decode_bridge_recovery_discard_error(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return BridgeRecoveryDiscardError.values[inner];
-  }
-
-  @protected
-  BridgeRecoveryDiscardExecution sse_decode_bridge_recovery_discard_execution(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_host = sse_decode_u_64(deserializer);
-    var var_ticket = sse_decode_u_64(deserializer);
-    var var_registration = sse_decode_u_64(deserializer);
-    var var_revoked = sse_decode_bool(deserializer);
-    var var_error = sse_decode_opt_box_autoadd_bridge_recovery_discard_error(
-      deserializer,
-    );
-    return BridgeRecoveryDiscardExecution(
-      host: var_host,
-      ticket: var_ticket,
-      registration: var_registration,
-      revoked: var_revoked,
-      error: var_error,
-    );
-  }
-
-  @protected
-  BridgeRecoveryDiscardTicket sse_decode_bridge_recovery_discard_ticket(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_host = sse_decode_u_64(deserializer);
-    var var_source = sse_decode_u_64(deserializer);
-    var var_registration = sse_decode_u_64(deserializer);
-    var var_ticket = sse_decode_u_64(deserializer);
-    return BridgeRecoveryDiscardTicket(
-      host: var_host,
-      source: var_source,
-      registration: var_registration,
-      ticket: var_ticket,
-    );
-  }
-
-  @protected
-  BridgeRecoveryDisposition sse_decode_bridge_recovery_disposition(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return BridgeRecoveryDisposition.values[inner];
-  }
-
-  @protected
-  BridgeRecoveryState sse_decode_bridge_recovery_state(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_host = sse_decode_u_64(deserializer);
-    var var_source = sse_decode_u_64(deserializer);
-    var var_sourceEpoch = sse_decode_u_64(deserializer);
-    var var_registration = sse_decode_u_64(deserializer);
-    var var_disposition = sse_decode_bridge_recovery_disposition(deserializer);
-    return BridgeRecoveryState(
-      host: var_host,
-      source: var_source,
-      sourceEpoch: var_sourceEpoch,
-      registration: var_registration,
-      disposition: var_disposition,
-    );
-  }
-
-  @protected
-  BridgeRecoveryStateError sse_decode_bridge_recovery_state_error(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return BridgeRecoveryStateError.values[inner];
-  }
-
-  @protected
-  BridgeRecoveryUnlock sse_decode_bridge_recovery_unlock(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_host = sse_decode_u_64(deserializer);
-    var var_source = sse_decode_u_64(deserializer);
-    var var_sessionHandle = sse_decode_u_64(deserializer);
-    var var_epoch = sse_decode_u_64(deserializer);
-    var var_vaultName = sse_decode_opt_String(deserializer);
-    var var_writer = sse_decode_u_64(deserializer);
-    var var_authority = sse_decode_u_64(deserializer);
-    var var_registration = sse_decode_u_64(deserializer);
-    return BridgeRecoveryUnlock(
-      host: var_host,
-      source: var_source,
-      sessionHandle: var_sessionHandle,
-      epoch: var_epoch,
-      vaultName: var_vaultName,
-      writer: var_writer,
-      authority: var_authority,
-      registration: var_registration,
-    );
-  }
-
-  @protected
-  BridgeRecoveryUnlockError sse_decode_bridge_recovery_unlock_error(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return BridgeRecoveryUnlockError.values[inner];
-  }
-
-  @protected
-  BridgeSafeSavePolicy sse_decode_bridge_safe_save_policy(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_automaticEnabled = sse_decode_bool(deserializer);
-    var var_retentionLimit = sse_decode_u_32(deserializer);
-    return BridgeSafeSavePolicy(
-      automaticEnabled: var_automaticEnabled,
-      retentionLimit: var_retentionLimit,
-    );
-  }
-
-  @protected
-  BridgeSafeSaveRequest sse_decode_bridge_safe_save_request(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_hostHandle = sse_decode_u_64(deserializer);
-    var var_writer = sse_decode_u_64(deserializer);
-    var var_sessionHandle = sse_decode_u_64(deserializer);
-    var var_epoch = sse_decode_u_64(deserializer);
-    var var_registration = sse_decode_u_64(deserializer);
-    return BridgeSafeSaveRequest(
-      hostHandle: var_hostHandle,
-      writer: var_writer,
-      sessionHandle: var_sessionHandle,
-      epoch: var_epoch,
-      registration: var_registration,
-    );
-  }
-
-  @protected
-  BridgeSaveError sse_decode_bridge_save_error(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return BridgeSaveError.values[inner];
-  }
-
-  @protected
-  BridgeSavePhase sse_decode_bridge_save_phase(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return BridgeSavePhase.values[inner];
-  }
-
-  @protected
-  BridgeSaveState sse_decode_bridge_save_state(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_epoch = sse_decode_u_64(deserializer);
-    var var_revision = sse_decode_u_64(deserializer);
-    var var_savedRevision = sse_decode_u_64(deserializer);
-    var var_phase = sse_decode_bridge_save_phase(deserializer);
-    return BridgeSaveState(
-      epoch: var_epoch,
-      revision: var_revision,
-      savedRevision: var_savedRevision,
-      phase: var_phase,
-    );
-  }
-
-  @protected
-  BridgeSessionCopyCompletion sse_decode_bridge_session_copy_completion(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_host = sse_decode_u_64(deserializer);
-    var var_sessionHandle = sse_decode_u_64(deserializer);
-    var var_epoch = sse_decode_u_64(deserializer);
-    var var_request = sse_decode_u_64(deserializer);
-    var var_registration = sse_decode_u_64(deserializer);
-    var var_revision = sse_decode_u_64(deserializer);
-    return BridgeSessionCopyCompletion(
-      host: var_host,
-      sessionHandle: var_sessionHandle,
-      epoch: var_epoch,
-      request: var_request,
-      registration: var_registration,
-      revision: var_revision,
-    );
-  }
-
-  @protected
-  BridgeSessionCopyError sse_decode_bridge_session_copy_error(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return BridgeSessionCopyError.values[inner];
-  }
-
-  @protected
-  BridgeSessionCopyOutcome sse_decode_bridge_session_copy_outcome(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return BridgeSessionCopyOutcome.values[inner];
-  }
-
-  @protected
-  BridgeSessionCopyReceipt sse_decode_bridge_session_copy_receipt(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_host = sse_decode_u_64(deserializer);
-    var var_sessionHandle = sse_decode_u_64(deserializer);
-    var var_epoch = sse_decode_u_64(deserializer);
-    var var_registration = sse_decode_u_64(deserializer);
-    var var_request = sse_decode_u_64(deserializer);
-    var var_revision = sse_decode_u_64(deserializer);
-    return BridgeSessionCopyReceipt(
-      host: var_host,
-      sessionHandle: var_sessionHandle,
-      epoch: var_epoch,
-      registration: var_registration,
-      request: var_request,
-      revision: var_revision,
-    );
-  }
-
-  @protected
-  BridgeSessionCopyResult sse_decode_bridge_session_copy_result(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_host = sse_decode_u_64(deserializer);
-    var var_sessionHandle = sse_decode_u_64(deserializer);
-    var var_epoch = sse_decode_u_64(deserializer);
-    var var_registration = sse_decode_u_64(deserializer);
-    var var_request = sse_decode_u_64(deserializer);
-    var var_revision = sse_decode_u_64(deserializer);
-    var var_outcome = sse_decode_bridge_session_copy_outcome(deserializer);
-    return BridgeSessionCopyResult(
-      host: var_host,
-      sessionHandle: var_sessionHandle,
-      epoch: var_epoch,
-      registration: var_registration,
-      request: var_request,
-      revision: var_revision,
-      outcome: var_outcome,
-    );
-  }
-
-  @protected
-  BridgeSessionWriteState sse_decode_bridge_session_write_state(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_epoch = sse_decode_u_64(deserializer);
-    var var_revision = sse_decode_u_64(deserializer);
-    var var_dirty = sse_decode_bool(deserializer);
-    var var_canSave = sse_decode_bool(deserializer);
-    var var_needsRecovery = sse_decode_bool(deserializer);
-    var var_readOnlyReasons = sse_decode_list_bridge_read_only_reason(
-      deserializer,
-    );
-    return BridgeSessionWriteState(
-      epoch: var_epoch,
-      revision: var_revision,
-      dirty: var_dirty,
-      canSave: var_canSave,
-      needsRecovery: var_needsRecovery,
-      readOnlyReasons: var_readOnlyReasons,
-    );
-  }
-
-  @protected
-  BridgeStructuralActionKind sse_decode_bridge_structural_action_kind(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return BridgeStructuralActionKind.values[inner];
-  }
-
-  @protected
-  BridgeStructuralHistory sse_decode_bridge_structural_history(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_epoch = sse_decode_u_64(deserializer);
-    var var_revision = sse_decode_u_64(deserializer);
-    var var_savedRevision = sse_decode_u_64(deserializer);
-    var var_cursor = sse_decode_u_64(deserializer);
-    var var_canUndo = sse_decode_bool(deserializer);
-    var var_canRedo = sse_decode_bool(deserializer);
-    var var_pending = sse_decode_bool(deserializer);
-    var var_undoKind = sse_decode_opt_box_autoadd_bridge_structural_action_kind(
-      deserializer,
-    );
-    var var_redoKind = sse_decode_opt_box_autoadd_bridge_structural_action_kind(
-      deserializer,
-    );
-    var var_undoCount = sse_decode_u_32(deserializer);
-    var var_redoCount = sse_decode_u_32(deserializer);
-    var var_blocked = sse_decode_bridge_structural_history_blocked(
-      deserializer,
-    );
-    return BridgeStructuralHistory(
-      epoch: var_epoch,
-      revision: var_revision,
-      savedRevision: var_savedRevision,
-      cursor: var_cursor,
-      canUndo: var_canUndo,
-      canRedo: var_canRedo,
-      pending: var_pending,
-      undoKind: var_undoKind,
-      redoKind: var_redoKind,
-      undoCount: var_undoCount,
-      redoCount: var_redoCount,
-      blocked: var_blocked,
-    );
-  }
-
-  @protected
-  BridgeStructuralHistoryBlocked sse_decode_bridge_structural_history_blocked(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return BridgeStructuralHistoryBlocked.values[inner];
-  }
-
-  @protected
-  BridgeStructuralHistoryDirection
-  sse_decode_bridge_structural_history_direction(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return BridgeStructuralHistoryDirection.values[inner];
-  }
-
-  @protected
-  BridgeTotpAlgorithm sse_decode_bridge_totp_algorithm(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return BridgeTotpAlgorithm.values[inner];
-  }
-
-  @protected
-  BridgeTotpMetadata sse_decode_bridge_totp_metadata(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_algorithm = sse_decode_bridge_totp_algorithm(deserializer);
-    var var_digits = sse_decode_u_8(deserializer);
-    var var_period = sse_decode_u_32(deserializer);
-    return BridgeTotpMetadata(
-      algorithm: var_algorithm,
-      digits: var_digits,
-      period: var_period,
-    );
-  }
-
-  @protected
-  BridgeUnlockError sse_decode_bridge_unlock_error(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return BridgeUnlockError.values[inner];
-  }
-
-  @protected
-  BridgeVaultCreationError sse_decode_bridge_vault_creation_error(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return BridgeVaultCreationError.values[inner];
-  }
-
-  @protected
-  BridgeVaultCreationPhase sse_decode_bridge_vault_creation_phase(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return BridgeVaultCreationPhase.values[inner];
-  }
-
-  @protected
-  BridgeVaultCreationReceipt sse_decode_bridge_vault_creation_receipt(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_host = sse_decode_u_64(deserializer);
-    var var_request = sse_decode_u_64(deserializer);
-    var var_registration = sse_decode_u_64(deserializer);
-    var var_phase = sse_decode_bridge_vault_creation_phase(deserializer);
-    return BridgeVaultCreationReceipt(
-      host: var_host,
-      request: var_request,
-      registration: var_registration,
-      phase: var_phase,
-    );
-  }
-
-  @protected
-  BridgeVaultMetadataMutation sse_decode_bridge_vault_metadata_mutation(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_name = sse_decode_opt_String(deserializer);
-    var var_historyMaxItems = sse_decode_opt_box_autoadd_i_64(deserializer);
-    var var_historyMaxSize = sse_decode_opt_box_autoadd_i_64(deserializer);
-    var var_recycleBinEnabled = sse_decode_opt_box_autoadd_bool(deserializer);
-    var var_confirmHistoryPruning = sse_decode_bool(deserializer);
-    return BridgeVaultMetadataMutation(
-      name: var_name,
-      historyMaxItems: var_historyMaxItems,
-      historyMaxSize: var_historyMaxSize,
-      recycleBinEnabled: var_recycleBinEnabled,
-      confirmHistoryPruning: var_confirmHistoryPruning,
-    );
-  }
-
-  @protected
-  BridgeVaultSettings sse_decode_bridge_vault_settings(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_epoch = sse_decode_u_64(deserializer);
-    var var_revision = sse_decode_u_64(deserializer);
-    var var_name = sse_decode_opt_String(deserializer);
-    var var_historyMaxItems = sse_decode_opt_box_autoadd_i_64(deserializer);
-    var var_historyMaxSize = sse_decode_opt_box_autoadd_i_64(deserializer);
-    var var_recycleBinEnabled = sse_decode_opt_box_autoadd_bool(deserializer);
-    var var_recycleBinGroup = sse_decode_opt_String(deserializer);
-    return BridgeVaultSettings(
-      epoch: var_epoch,
-      revision: var_revision,
-      name: var_name,
-      historyMaxItems: var_historyMaxItems,
-      historyMaxSize: var_historyMaxSize,
-      recycleBinEnabled: var_recycleBinEnabled,
-      recycleBinGroup: var_recycleBinGroup,
-    );
-  }
-
-  @protected
-  BridgeVaultUnlock sse_decode_bridge_vault_unlock(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_host = sse_decode_u_64(deserializer);
-    var var_source = sse_decode_u_64(deserializer);
-    var var_sessionHandle = sse_decode_u_64(deserializer);
-    var var_epoch = sse_decode_u_64(deserializer);
-    var var_editable = sse_decode_bool(deserializer);
-    var var_vaultName = sse_decode_opt_String(deserializer);
-    return BridgeVaultUnlock(
-      host: var_host,
-      source: var_source,
-      sessionHandle: var_sessionHandle,
-      epoch: var_epoch,
-      editable: var_editable,
-      vaultName: var_vaultName,
-    );
-  }
-
-  @protected
-  BridgeWebsiteLaunch sse_decode_bridge_website_launch(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_epoch = sse_decode_u_64(deserializer);
-    var var_revision = sse_decode_u_64(deserializer);
-    var var_launchToken = sse_decode_u_64(deserializer);
-    return BridgeWebsiteLaunch(
-      epoch: var_epoch,
-      revision: var_revision,
-      launchToken: var_launchToken,
-    );
-  }
-
-  @protected
-  int sse_decode_i_32(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return deserializer.buffer.getInt32();
-  }
-
-  @protected
-  PlatformInt64 sse_decode_i_64(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return deserializer.buffer.getPlatformInt64();
-  }
-
-  @protected
-  List<String> sse_decode_list_String(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    var len_ = sse_decode_i_32(deserializer);
-    var ans_ = <String>[];
-    for (var idx_ = 0; idx_ < len_; ++idx_) {
-      ans_.add(sse_decode_String(deserializer));
-    }
-    return ans_;
-  }
-
-  @protected
-  List<BridgeAttachmentSummary> sse_decode_list_bridge_attachment_summary(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    var len_ = sse_decode_i_32(deserializer);
-    var ans_ = <BridgeAttachmentSummary>[];
-    for (var idx_ = 0; idx_ < len_; ++idx_) {
-      ans_.add(sse_decode_bridge_attachment_summary(deserializer));
-    }
-    return ans_;
-  }
-
-  @protected
-  List<BridgeBackupItem> sse_decode_list_bridge_backup_item(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    var len_ = sse_decode_i_32(deserializer);
-    var ans_ = <BridgeBackupItem>[];
-    for (var idx_ = 0; idx_ < len_; ++idx_) {
-      ans_.add(sse_decode_bridge_backup_item(deserializer));
-    }
-    return ans_;
-  }
-
-  @protected
-  List<BridgeEntryField> sse_decode_list_bridge_entry_field(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    var len_ = sse_decode_i_32(deserializer);
-    var ans_ = <BridgeEntryField>[];
-    for (var idx_ = 0; idx_ < len_; ++idx_) {
-      ans_.add(sse_decode_bridge_entry_field(deserializer));
-    }
-    return ans_;
-  }
-
-  @protected
-  List<BridgeEntryFieldInput> sse_decode_list_bridge_entry_field_input(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    var len_ = sse_decode_i_32(deserializer);
-    var ans_ = <BridgeEntryFieldInput>[];
-    for (var idx_ = 0; idx_ < len_; ++idx_) {
-      ans_.add(sse_decode_bridge_entry_field_input(deserializer));
-    }
-    return ans_;
-  }
-
-  @protected
-  List<BridgeEntryMutation> sse_decode_list_bridge_entry_mutation(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    var len_ = sse_decode_i_32(deserializer);
-    var ans_ = <BridgeEntryMutation>[];
-    for (var idx_ = 0; idx_ < len_; ++idx_) {
-      ans_.add(sse_decode_bridge_entry_mutation(deserializer));
-    }
-    return ans_;
-  }
-
-  @protected
-  List<BridgeEntrySummary> sse_decode_list_bridge_entry_summary(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    var len_ = sse_decode_i_32(deserializer);
-    var ans_ = <BridgeEntrySummary>[];
-    for (var idx_ = 0; idx_ < len_; ++idx_) {
-      ans_.add(sse_decode_bridge_entry_summary(deserializer));
-    }
-    return ans_;
-  }
-
-  @protected
-  List<BridgeGroupSummary> sse_decode_list_bridge_group_summary(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    var len_ = sse_decode_i_32(deserializer);
-    var ans_ = <BridgeGroupSummary>[];
-    for (var idx_ = 0; idx_ < len_; ++idx_) {
-      ans_.add(sse_decode_bridge_group_summary(deserializer));
-    }
-    return ans_;
-  }
-
-  @protected
-  List<BridgeHistorySummary> sse_decode_list_bridge_history_summary(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    var len_ = sse_decode_i_32(deserializer);
-    var ans_ = <BridgeHistorySummary>[];
-    for (var idx_ = 0; idx_ < len_; ++idx_) {
-      ans_.add(sse_decode_bridge_history_summary(deserializer));
-    }
-    return ans_;
-  }
-
-  @protected
-  List<BridgeHostSession> sse_decode_list_bridge_host_session(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    var len_ = sse_decode_i_32(deserializer);
-    var ans_ = <BridgeHostSession>[];
-    for (var idx_ = 0; idx_ < len_; ++idx_) {
-      ans_.add(sse_decode_bridge_host_session(deserializer));
-    }
-    return ans_;
-  }
-
-  @protected
-  List<BridgeReadOnlyReason> sse_decode_list_bridge_read_only_reason(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    var len_ = sse_decode_i_32(deserializer);
-    var ans_ = <BridgeReadOnlyReason>[];
-    for (var idx_ = 0; idx_ < len_; ++idx_) {
-      ans_.add(sse_decode_bridge_read_only_reason(deserializer));
-    }
-    return ans_;
-  }
-
-  @protected
-  List<BridgeRecoveryCatalogItem> sse_decode_list_bridge_recovery_catalog_item(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    var len_ = sse_decode_i_32(deserializer);
-    var ans_ = <BridgeRecoveryCatalogItem>[];
-    for (var idx_ = 0; idx_ < len_; ++idx_) {
-      ans_.add(sse_decode_bridge_recovery_catalog_item(deserializer));
-    }
-    return ans_;
-  }
-
-  @protected
-  Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var len_ = sse_decode_i_32(deserializer);
-    return deserializer.buffer.getUint8List(len_);
-  }
-
-  @protected
-  String? sse_decode_opt_String(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    if (sse_decode_bool(deserializer)) {
-      return (sse_decode_String(deserializer));
-    } else {
-      return null;
-    }
-  }
-
-  @protected
-  bool? sse_decode_opt_box_autoadd_bool(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    if (sse_decode_bool(deserializer)) {
-      return (sse_decode_box_autoadd_bool(deserializer));
-    } else {
-      return null;
-    }
-  }
-
-  @protected
-  BridgeEntryIcon? sse_decode_opt_box_autoadd_bridge_entry_icon(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    if (sse_decode_bool(deserializer)) {
-      return (sse_decode_box_autoadd_bridge_entry_icon(deserializer));
-    } else {
-      return null;
-    }
-  }
-
-  @protected
-  BridgeEntryLocation? sse_decode_opt_box_autoadd_bridge_entry_location(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    if (sse_decode_bool(deserializer)) {
-      return (sse_decode_box_autoadd_bridge_entry_location(deserializer));
-    } else {
-      return null;
-    }
-  }
-
-  @protected
-  BridgeEntryTotp? sse_decode_opt_box_autoadd_bridge_entry_totp(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    if (sse_decode_bool(deserializer)) {
-      return (sse_decode_box_autoadd_bridge_entry_totp(deserializer));
-    } else {
-      return null;
-    }
-  }
-
-  @protected
-  BridgeRecoveryDiscardError?
-  sse_decode_opt_box_autoadd_bridge_recovery_discard_error(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    if (sse_decode_bool(deserializer)) {
-      return (sse_decode_box_autoadd_bridge_recovery_discard_error(
-        deserializer,
-      ));
-    } else {
-      return null;
-    }
-  }
-
-  @protected
-  BridgeStructuralActionKind?
-  sse_decode_opt_box_autoadd_bridge_structural_action_kind(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    if (sse_decode_bool(deserializer)) {
-      return (sse_decode_box_autoadd_bridge_structural_action_kind(
-        deserializer,
-      ));
-    } else {
-      return null;
-    }
-  }
-
-  @protected
-  BridgeTotpMetadata? sse_decode_opt_box_autoadd_bridge_totp_metadata(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    if (sse_decode_bool(deserializer)) {
-      return (sse_decode_box_autoadd_bridge_totp_metadata(deserializer));
-    } else {
-      return null;
-    }
-  }
-
-  @protected
-  PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    if (sse_decode_bool(deserializer)) {
-      return (sse_decode_box_autoadd_i_64(deserializer));
-    } else {
-      return null;
-    }
-  }
-
-  @protected
-  int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    if (sse_decode_bool(deserializer)) {
-      return (sse_decode_box_autoadd_u_32(deserializer));
-    } else {
-      return null;
-    }
-  }
-
-  @protected
-  BigInt? sse_decode_opt_box_autoadd_u_64(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    if (sse_decode_bool(deserializer)) {
-      return (sse_decode_box_autoadd_u_64(deserializer));
-    } else {
-      return null;
-    }
-  }
-
-  @protected
-  List<String>? sse_decode_opt_list_String(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    if (sse_decode_bool(deserializer)) {
-      return (sse_decode_list_String(deserializer));
-    } else {
-      return null;
-    }
-  }
-
-  @protected
-  int sse_decode_u_32(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return deserializer.buffer.getUint32();
-  }
-
-  @protected
-  BigInt sse_decode_u_64(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return deserializer.buffer.getBigUint64();
-  }
-
-  @protected
-  int sse_decode_u_8(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return deserializer.buffer.getUint8();
-  }
-
-  @protected
-  void sse_decode_unit(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-  }
-
-  @protected
-  void sse_encode_String(String self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_list_prim_u_8_strict(utf8.encoder.convert(self), serializer);
-  }
-
-  @protected
-  void sse_encode_bool(bool self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    serializer.buffer.putUint8(self ? 1 : 0);
-  }
-
-  @protected
-  void sse_encode_box_autoadd_bool(bool self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_bool(self, serializer);
-  }
-
-  @protected
-  void sse_encode_box_autoadd_bridge_backup_read_request(
-    BridgeBackupReadRequest self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_bridge_backup_read_request(self, serializer);
-  }
-
-  @protected
-  void sse_encode_box_autoadd_bridge_entry_content_mutation(
-    BridgeEntryContentMutation self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_bridge_entry_content_mutation(self, serializer);
-  }
-
-  @protected
-  void sse_encode_box_autoadd_bridge_entry_icon(
-    BridgeEntryIcon self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_bridge_entry_icon(self, serializer);
-  }
-
-  @protected
-  void sse_encode_box_autoadd_bridge_entry_location(
-    BridgeEntryLocation self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_bridge_entry_location(self, serializer);
-  }
-
-  @protected
-  void sse_encode_box_autoadd_bridge_entry_query(
-    BridgeEntryQuery self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_bridge_entry_query(self, serializer);
-  }
-
-  @protected
-  void sse_encode_box_autoadd_bridge_entry_totp(
-    BridgeEntryTotp self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_bridge_entry_totp(self, serializer);
-  }
-
-  @protected
-  void sse_encode_box_autoadd_bridge_entry_workspace(
-    BridgeEntryWorkspace self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_bridge_entry_workspace(self, serializer);
-  }
-
-  @protected
-  void sse_encode_box_autoadd_bridge_group_mutation(
-    BridgeGroupMutation self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_bridge_group_mutation(self, serializer);
-  }
-
-  @protected
-  void sse_encode_box_autoadd_bridge_password_options(
-    BridgePasswordOptions self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_bridge_password_options(self, serializer);
-  }
-
-  @protected
-  void sse_encode_box_autoadd_bridge_recovery_discard_error(
-    BridgeRecoveryDiscardError self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_bridge_recovery_discard_error(self, serializer);
-  }
-
-  @protected
-  void sse_encode_box_autoadd_bridge_safe_save_policy(
-    BridgeSafeSavePolicy self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_bridge_safe_save_policy(self, serializer);
-  }
-
-  @protected
-  void sse_encode_box_autoadd_bridge_safe_save_request(
-    BridgeSafeSaveRequest self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_bridge_safe_save_request(self, serializer);
-  }
-
-  @protected
-  void sse_encode_box_autoadd_bridge_structural_action_kind(
-    BridgeStructuralActionKind self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_bridge_structural_action_kind(self, serializer);
-  }
-
-  @protected
-  void sse_encode_box_autoadd_bridge_totp_metadata(
-    BridgeTotpMetadata self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_bridge_totp_metadata(self, serializer);
-  }
-
-  @protected
-  void sse_encode_box_autoadd_bridge_vault_metadata_mutation(
-    BridgeVaultMetadataMutation self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_bridge_vault_metadata_mutation(self, serializer);
-  }
-
-  @protected
-  void sse_encode_box_autoadd_i_64(
-    PlatformInt64 self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_64(self, serializer);
-  }
-
-  @protected
-  void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_32(self, serializer);
-  }
-
-  @protected
-  void sse_encode_box_autoadd_u_64(BigInt self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_attachment_export_error(
-    BridgeAttachmentExportError self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_attachment_export_result(
-    BridgeAttachmentExportResult self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.host, serializer);
-    sse_encode_u_64(self.sessionHandle, serializer);
-    sse_encode_u_64(self.epoch, serializer);
-    sse_encode_u_64(self.registration, serializer);
-    sse_encode_u_64(self.revision, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_attachment_page(
-    BridgeAttachmentPage self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.epoch, serializer);
-    sse_encode_u_64(self.revision, serializer);
-    sse_encode_u_64(self.total, serializer);
-    sse_encode_u_64(self.offset, serializer);
-    sse_encode_list_bridge_attachment_summary(self.attachments, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_attachment_summary(
-    BridgeAttachmentSummary self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_String(self.name, serializer);
-    sse_encode_u_64(self.bytes, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_backup_item(
-    BridgeBackupItem self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_String(self.name, serializer);
-    sse_encode_u_64(self.bytes, serializer);
-    sse_encode_u_64(self.unixSeconds, serializer);
-    sse_encode_bridge_backup_kind(self.kind, serializer);
-    sse_encode_u_64(self.entryToken, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_backup_kind(
-    BridgeBackupKind self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_backup_list(
-    BridgeBackupList self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.registration, serializer);
-    sse_encode_u_64(self.sourceEpoch, serializer);
-    sse_encode_u_64(self.total, serializer);
-    sse_encode_u_64(self.offset, serializer);
-    sse_encode_list_bridge_backup_item(self.items, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_backup_read_error(
-    BridgeBackupReadError self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_backup_read_request(
-    BridgeBackupReadRequest self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.hostHandle, serializer);
-    sse_encode_u_64(self.sourceHandle, serializer);
-    sse_encode_u_64(self.sourceEpoch, serializer);
-    sse_encode_opt_box_autoadd_u_64(self.sessionHandle, serializer);
-    sse_encode_opt_box_autoadd_u_64(self.epoch, serializer);
-    sse_encode_u_64(self.registration, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_backup_restore_error(
-    BridgeBackupRestoreError self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_backup_restore_result(
-    BridgeBackupRestoreResult self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.host, serializer);
-    sse_encode_u_64(self.writer, serializer);
-    sse_encode_u_64(self.sessionHandle, serializer);
-    sse_encode_u_64(self.epoch, serializer);
-    sse_encode_u_64(self.readRegistration, serializer);
-    sse_encode_u_64(self.verifiedToken, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_backup_verification(
-    BridgeBackupVerification self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.registration, serializer);
-    sse_encode_u_64(self.sourceEpoch, serializer);
-    sse_encode_opt_String(self.name, serializer);
-    sse_encode_u_64(self.total, serializer);
-    sse_encode_u_64(self.verifiedToken, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_editing_authorization(
-    BridgeEditingAuthorization self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.host, serializer);
-    sse_encode_u_64(self.source, serializer);
-    sse_encode_u_64(self.sessionHandle, serializer);
-    sse_encode_u_64(self.epoch, serializer);
-    sse_encode_u_64(self.registration, serializer);
-    sse_encode_u_64(self.writer, serializer);
-    sse_encode_u_64(self.authority, serializer);
-    sse_encode_u_64(self.revision, serializer);
-    sse_encode_u_64(self.savedRevision, serializer);
-    sse_encode_u_64(self.sourceEpoch, serializer);
-    sse_encode_bool(self.reusedWriter, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_editing_authorization_error(
-    BridgeEditingAuthorizationError self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_entry_content_mutation(
-    BridgeEntryContentMutation self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_bridge_entry_content_mutation_kind(self.kind, serializer);
-    sse_encode_String(self.id, serializer);
-    sse_encode_opt_box_autoadd_u_64(self.index, serializer);
-    sse_encode_opt_String(self.name, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_entry_content_mutation_kind(
-    BridgeEntryContentMutationKind self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_entry_detail(
-    BridgeEntryDetail self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.epoch, serializer);
-    sse_encode_u_64(self.revision, serializer);
-    sse_encode_String(self.id, serializer);
-    sse_encode_list_bridge_entry_field(self.fields, serializer);
-    sse_encode_list_String(self.tags, serializer);
-    sse_encode_list_String(self.inheritedTags, serializer);
-    sse_encode_opt_box_autoadd_bridge_entry_location(self.location, serializer);
-    sse_encode_opt_box_autoadd_bridge_entry_icon(self.icon, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_entry_field(
-    BridgeEntryField self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_String(self.name, serializer);
-    sse_encode_bool(self.protected, serializer);
-    sse_encode_bool(self.empty, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_entry_field_input(
-    BridgeEntryFieldInput self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_String(self.name, serializer);
-    sse_encode_String(self.value, serializer);
-    sse_encode_opt_box_autoadd_bool(self.protected, serializer);
-    sse_encode_bool(self.remove, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_entry_field_value(
-    BridgeEntryFieldValue self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.epoch, serializer);
-    sse_encode_u_64(self.revision, serializer);
-    sse_encode_String(self.value, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_entry_icon(
-    BridgeEntryIcon self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_bridge_entry_icon_kind(self.kind, serializer);
-    sse_encode_opt_box_autoadd_u_32(self.index, serializer);
-    sse_encode_opt_String(self.base64, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_entry_icon_kind(
-    BridgeEntryIconKind self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_entry_location(
-    BridgeEntryLocation self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_String(self.group, serializer);
-    sse_encode_String(self.name, serializer);
-    sse_encode_bool(self.recycled, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_entry_mutation(
-    BridgeEntryMutation self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_bridge_entry_mutation_kind(self.kind, serializer);
-    sse_encode_String(self.id, serializer);
-    sse_encode_opt_String(self.targetGroup, serializer);
-    sse_encode_list_String(self.tags, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_entry_mutation_kind(
-    BridgeEntryMutationKind self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_entry_page(
-    BridgeEntryPage self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.epoch, serializer);
-    sse_encode_u_64(self.revision, serializer);
-    sse_encode_u_64(self.offset, serializer);
-    sse_encode_u_64(self.total, serializer);
-    sse_encode_list_bridge_entry_summary(self.entries, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_entry_query(
-    BridgeEntryQuery self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_bridge_entry_query_kind(self.kind, serializer);
-    sse_encode_String(self.value, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_entry_query_kind(
-    BridgeEntryQueryKind self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_entry_summary(
-    BridgeEntrySummary self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_String(self.id, serializer);
-    sse_encode_opt_String(self.title, serializer);
-    sse_encode_opt_String(self.username, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_entry_totp(
-    BridgeEntryTotp self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.epoch, serializer);
-    sse_encode_u_64(self.revision, serializer);
-    sse_encode_String(self.code, serializer);
-    sse_encode_u_8(self.digits, serializer);
-    sse_encode_u_32(self.period, serializer);
-    sse_encode_u_32(self.expiresIn, serializer);
-    sse_encode_u_64(self.sampledAt, serializer);
-    sse_encode_u_64(self.validUntil, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_entry_workspace(
-    BridgeEntryWorkspace self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_opt_String(self.id, serializer);
-    sse_encode_opt_String(self.group, serializer);
-    sse_encode_opt_list_String(self.tags, serializer);
-    sse_encode_list_bridge_entry_field_input(self.fields, serializer);
-    sse_encode_list_String(self.removeAttachments, serializer);
-    sse_encode_list_String(self.attachmentTokens, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_entry_workspace_result(
-    BridgeEntryWorkspaceResult self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_bridge_save_state(self.state, serializer);
-    sse_encode_String(self.entryId, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_generated_password(
-    BridgeGeneratedPassword self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.epoch, serializer);
-    sse_encode_u_64(self.revision, serializer);
-    sse_encode_String(self.value, serializer);
-    sse_encode_u_32(self.entropyBits, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_group_mutation(
-    BridgeGroupMutation self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_bridge_group_mutation_kind(self.kind, serializer);
-    sse_encode_opt_String(self.id, serializer);
-    sse_encode_opt_String(self.parent, serializer);
-    sse_encode_opt_String(self.name, serializer);
-    sse_encode_opt_list_String(self.tags, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_group_mutation_kind(
-    BridgeGroupMutationKind self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_group_page(
-    BridgeGroupPage self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.epoch, serializer);
-    sse_encode_u_64(self.revision, serializer);
-    sse_encode_u_64(self.offset, serializer);
-    sse_encode_u_64(self.total, serializer);
-    sse_encode_list_bridge_group_summary(self.groups, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_group_summary(
-    BridgeGroupSummary self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_String(self.id, serializer);
-    sse_encode_opt_String(self.parent, serializer);
-    sse_encode_String(self.name, serializer);
-    sse_encode_String(self.path, serializer);
-    sse_encode_list_String(self.tags, serializer);
-    sse_encode_u_32(self.depth, serializer);
-    sse_encode_bool(self.hasChildren, serializer);
-    sse_encode_u_64(self.entries, serializer);
-    sse_encode_bool(self.recycleBin, serializer);
-    sse_encode_bool(self.recycled, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_history_detail(
-    BridgeHistoryDetail self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.epoch, serializer);
-    sse_encode_u_64(self.revision, serializer);
-    sse_encode_u_64(self.index, serializer);
-    sse_encode_list_bridge_entry_field(self.fields, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_history_field(
-    BridgeHistoryField self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.epoch, serializer);
-    sse_encode_u_64(self.revision, serializer);
-    sse_encode_String(self.value, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_history_page(
-    BridgeHistoryPage self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.epoch, serializer);
-    sse_encode_u_64(self.revision, serializer);
-    sse_encode_u_64(self.total, serializer);
-    sse_encode_u_64(self.offset, serializer);
-    sse_encode_list_bridge_history_summary(self.history, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_history_summary(
-    BridgeHistorySummary self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.index, serializer);
-    sse_encode_opt_String(self.modified, serializer);
-    sse_encode_u_64(self.fields, serializer);
-    sse_encode_u_64(self.attachments, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_host_session(
-    BridgeHostSession self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.handle, serializer);
-    sse_encode_u_64(self.epoch, serializer);
-    sse_encode_bool(self.unlocked, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_host_state(
-    BridgeHostState self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.generation, serializer);
-    sse_encode_list_bridge_host_session(self.sessions, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_manual_backup_error(
-    BridgeManualBackupError self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_manual_backup_outcome(
-    BridgeManualBackupOutcome self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_manual_backup_receipt(
-    BridgeManualBackupReceipt self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.host, serializer);
-    sse_encode_u_64(self.sessionHandle, serializer);
-    sse_encode_u_64(self.epoch, serializer);
-    sse_encode_u_64(self.registration, serializer);
-    sse_encode_u_64(self.request, serializer);
-    sse_encode_u_64(self.revision, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_manual_backup_result(
-    BridgeManualBackupResult self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.host, serializer);
-    sse_encode_u_64(self.sessionHandle, serializer);
-    sse_encode_u_64(self.epoch, serializer);
-    sse_encode_u_64(self.registration, serializer);
-    sse_encode_u_64(self.request, serializer);
-    sse_encode_u_64(self.revision, serializer);
-    sse_encode_bridge_manual_backup_outcome(self.outcome, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_password_options(
-    BridgePasswordOptions self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_32(self.length, serializer);
-    sse_encode_u_32(self.classes, serializer);
-    sse_encode_bool(self.excludeSimilar, serializer);
-    sse_encode_String(self.excluded, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_quick_unlock_error(
-    BridgeQuickUnlockError self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_quick_unlock_state(
-    BridgeQuickUnlockState self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.host, serializer);
-    sse_encode_u_64(self.source, serializer);
-    sse_encode_bool(self.enabled, serializer);
-    sse_encode_bool(self.canEnable, serializer);
-    sse_encode_bool(self.canDisable, serializer);
-    sse_encode_bool(self.canAuthenticate, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_read_error(
-    BridgeReadError self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_read_only_reason(
-    BridgeReadOnlyReason self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_recovery_catalog_error(
-    BridgeRecoveryCatalogError self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_recovery_catalog_item(
-    BridgeRecoveryCatalogItem self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_list_prim_u_8_strict(self.sourceId, serializer);
-    sse_encode_String(self.name, serializer);
-    sse_encode_bool(self.unavailable, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_recovery_catalog_page(
-    BridgeRecoveryCatalogPage self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.host, serializer);
-    sse_encode_u_64(self.registration, serializer);
-    sse_encode_u_64(self.generation, serializer);
-    sse_encode_u_64(self.offset, serializer);
-    sse_encode_opt_box_autoadd_u_64(self.nextOffset, serializer);
-    sse_encode_list_bridge_recovery_catalog_item(self.items, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_recovery_cleanup_error(
-    BridgeRecoveryCleanupError self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_recovery_cleanup_result(
-    BridgeRecoveryCleanupResult self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.host, serializer);
-    sse_encode_u_64(self.source, serializer);
-    sse_encode_u_64(self.registration, serializer);
-    sse_encode_u_64(self.sourceEpoch, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_recovery_copy_completion(
-    BridgeRecoveryCopyCompletion self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.host, serializer);
-    sse_encode_u_64(self.source, serializer);
-    sse_encode_u_64(self.request, serializer);
-    sse_encode_u_64(self.registration, serializer);
-    sse_encode_u_64(self.revision, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_recovery_copy_error(
-    BridgeRecoveryCopyError self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_recovery_copy_outcome(
-    BridgeRecoveryCopyOutcome self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_recovery_copy_receipt(
-    BridgeRecoveryCopyReceipt self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.host, serializer);
-    sse_encode_u_64(self.source, serializer);
-    sse_encode_u_64(self.registration, serializer);
-    sse_encode_u_64(self.request, serializer);
-    sse_encode_u_64(self.revision, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_recovery_copy_result(
-    BridgeRecoveryCopyResult self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.host, serializer);
-    sse_encode_u_64(self.source, serializer);
-    sse_encode_u_64(self.request, serializer);
-    sse_encode_u_64(self.registration, serializer);
-    sse_encode_u_64(self.revision, serializer);
-    sse_encode_bridge_recovery_copy_outcome(self.outcome, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_recovery_discard_error(
-    BridgeRecoveryDiscardError self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_recovery_discard_execution(
-    BridgeRecoveryDiscardExecution self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.host, serializer);
-    sse_encode_u_64(self.ticket, serializer);
-    sse_encode_u_64(self.registration, serializer);
-    sse_encode_bool(self.revoked, serializer);
-    sse_encode_opt_box_autoadd_bridge_recovery_discard_error(
-      self.error,
-      serializer,
-    );
-  }
-
-  @protected
-  void sse_encode_bridge_recovery_discard_ticket(
-    BridgeRecoveryDiscardTicket self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.host, serializer);
-    sse_encode_u_64(self.source, serializer);
-    sse_encode_u_64(self.registration, serializer);
-    sse_encode_u_64(self.ticket, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_recovery_disposition(
-    BridgeRecoveryDisposition self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_recovery_state(
-    BridgeRecoveryState self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.host, serializer);
-    sse_encode_u_64(self.source, serializer);
-    sse_encode_u_64(self.sourceEpoch, serializer);
-    sse_encode_u_64(self.registration, serializer);
-    sse_encode_bridge_recovery_disposition(self.disposition, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_recovery_state_error(
-    BridgeRecoveryStateError self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_recovery_unlock(
-    BridgeRecoveryUnlock self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.host, serializer);
-    sse_encode_u_64(self.source, serializer);
-    sse_encode_u_64(self.sessionHandle, serializer);
-    sse_encode_u_64(self.epoch, serializer);
-    sse_encode_opt_String(self.vaultName, serializer);
-    sse_encode_u_64(self.writer, serializer);
-    sse_encode_u_64(self.authority, serializer);
-    sse_encode_u_64(self.registration, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_recovery_unlock_error(
-    BridgeRecoveryUnlockError self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_safe_save_policy(
-    BridgeSafeSavePolicy self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_bool(self.automaticEnabled, serializer);
-    sse_encode_u_32(self.retentionLimit, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_safe_save_request(
-    BridgeSafeSaveRequest self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.hostHandle, serializer);
-    sse_encode_u_64(self.writer, serializer);
-    sse_encode_u_64(self.sessionHandle, serializer);
-    sse_encode_u_64(self.epoch, serializer);
-    sse_encode_u_64(self.registration, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_save_error(
-    BridgeSaveError self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_save_phase(
-    BridgeSavePhase self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_save_state(
-    BridgeSaveState self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.epoch, serializer);
-    sse_encode_u_64(self.revision, serializer);
-    sse_encode_u_64(self.savedRevision, serializer);
-    sse_encode_bridge_save_phase(self.phase, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_session_copy_completion(
-    BridgeSessionCopyCompletion self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.host, serializer);
-    sse_encode_u_64(self.sessionHandle, serializer);
-    sse_encode_u_64(self.epoch, serializer);
-    sse_encode_u_64(self.request, serializer);
-    sse_encode_u_64(self.registration, serializer);
-    sse_encode_u_64(self.revision, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_session_copy_error(
-    BridgeSessionCopyError self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_session_copy_outcome(
-    BridgeSessionCopyOutcome self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_session_copy_receipt(
-    BridgeSessionCopyReceipt self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.host, serializer);
-    sse_encode_u_64(self.sessionHandle, serializer);
-    sse_encode_u_64(self.epoch, serializer);
-    sse_encode_u_64(self.registration, serializer);
-    sse_encode_u_64(self.request, serializer);
-    sse_encode_u_64(self.revision, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_session_copy_result(
-    BridgeSessionCopyResult self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.host, serializer);
-    sse_encode_u_64(self.sessionHandle, serializer);
-    sse_encode_u_64(self.epoch, serializer);
-    sse_encode_u_64(self.registration, serializer);
-    sse_encode_u_64(self.request, serializer);
-    sse_encode_u_64(self.revision, serializer);
-    sse_encode_bridge_session_copy_outcome(self.outcome, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_session_write_state(
-    BridgeSessionWriteState self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.epoch, serializer);
-    sse_encode_u_64(self.revision, serializer);
-    sse_encode_bool(self.dirty, serializer);
-    sse_encode_bool(self.canSave, serializer);
-    sse_encode_bool(self.needsRecovery, serializer);
-    sse_encode_list_bridge_read_only_reason(self.readOnlyReasons, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_structural_action_kind(
-    BridgeStructuralActionKind self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_structural_history(
-    BridgeStructuralHistory self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.epoch, serializer);
-    sse_encode_u_64(self.revision, serializer);
-    sse_encode_u_64(self.savedRevision, serializer);
-    sse_encode_u_64(self.cursor, serializer);
-    sse_encode_bool(self.canUndo, serializer);
-    sse_encode_bool(self.canRedo, serializer);
-    sse_encode_bool(self.pending, serializer);
-    sse_encode_opt_box_autoadd_bridge_structural_action_kind(
-      self.undoKind,
-      serializer,
-    );
-    sse_encode_opt_box_autoadd_bridge_structural_action_kind(
-      self.redoKind,
-      serializer,
-    );
-    sse_encode_u_32(self.undoCount, serializer);
-    sse_encode_u_32(self.redoCount, serializer);
-    sse_encode_bridge_structural_history_blocked(self.blocked, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_structural_history_blocked(
-    BridgeStructuralHistoryBlocked self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_structural_history_direction(
-    BridgeStructuralHistoryDirection self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_totp_algorithm(
-    BridgeTotpAlgorithm self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_totp_metadata(
-    BridgeTotpMetadata self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_bridge_totp_algorithm(self.algorithm, serializer);
-    sse_encode_u_8(self.digits, serializer);
-    sse_encode_u_32(self.period, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_unlock_error(
-    BridgeUnlockError self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_vault_creation_error(
-    BridgeVaultCreationError self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_vault_creation_phase(
-    BridgeVaultCreationPhase self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_vault_creation_receipt(
-    BridgeVaultCreationReceipt self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.host, serializer);
-    sse_encode_u_64(self.request, serializer);
-    sse_encode_u_64(self.registration, serializer);
-    sse_encode_bridge_vault_creation_phase(self.phase, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_vault_metadata_mutation(
-    BridgeVaultMetadataMutation self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_opt_String(self.name, serializer);
-    sse_encode_opt_box_autoadd_i_64(self.historyMaxItems, serializer);
-    sse_encode_opt_box_autoadd_i_64(self.historyMaxSize, serializer);
-    sse_encode_opt_box_autoadd_bool(self.recycleBinEnabled, serializer);
-    sse_encode_bool(self.confirmHistoryPruning, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_vault_settings(
-    BridgeVaultSettings self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.epoch, serializer);
-    sse_encode_u_64(self.revision, serializer);
-    sse_encode_opt_String(self.name, serializer);
-    sse_encode_opt_box_autoadd_i_64(self.historyMaxItems, serializer);
-    sse_encode_opt_box_autoadd_i_64(self.historyMaxSize, serializer);
-    sse_encode_opt_box_autoadd_bool(self.recycleBinEnabled, serializer);
-    sse_encode_opt_String(self.recycleBinGroup, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_vault_unlock(
-    BridgeVaultUnlock self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.host, serializer);
-    sse_encode_u_64(self.source, serializer);
-    sse_encode_u_64(self.sessionHandle, serializer);
-    sse_encode_u_64(self.epoch, serializer);
-    sse_encode_bool(self.editable, serializer);
-    sse_encode_opt_String(self.vaultName, serializer);
-  }
-
-  @protected
-  void sse_encode_bridge_website_launch(
-    BridgeWebsiteLaunch self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_64(self.epoch, serializer);
-    sse_encode_u_64(self.revision, serializer);
-    sse_encode_u_64(self.launchToken, serializer);
-  }
-
-  @protected
-  void sse_encode_i_32(int self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    serializer.buffer.putInt32(self);
-  }
-
-  @protected
-  void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    serializer.buffer.putPlatformInt64(self);
-  }
-
-  @protected
-  void sse_encode_list_String(List<String> self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.length, serializer);
-    for (final item in self) {
-      sse_encode_String(item, serializer);
-    }
-  }
-
-  @protected
-  void sse_encode_list_bridge_attachment_summary(
-    List<BridgeAttachmentSummary> self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.length, serializer);
-    for (final item in self) {
-      sse_encode_bridge_attachment_summary(item, serializer);
-    }
-  }
-
-  @protected
-  void sse_encode_list_bridge_backup_item(
-    List<BridgeBackupItem> self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.length, serializer);
-    for (final item in self) {
-      sse_encode_bridge_backup_item(item, serializer);
-    }
-  }
-
-  @protected
-  void sse_encode_list_bridge_entry_field(
-    List<BridgeEntryField> self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.length, serializer);
-    for (final item in self) {
-      sse_encode_bridge_entry_field(item, serializer);
-    }
-  }
-
-  @protected
-  void sse_encode_list_bridge_entry_field_input(
-    List<BridgeEntryFieldInput> self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.length, serializer);
-    for (final item in self) {
-      sse_encode_bridge_entry_field_input(item, serializer);
-    }
-  }
-
-  @protected
-  void sse_encode_list_bridge_entry_mutation(
-    List<BridgeEntryMutation> self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.length, serializer);
-    for (final item in self) {
-      sse_encode_bridge_entry_mutation(item, serializer);
-    }
-  }
-
-  @protected
-  void sse_encode_list_bridge_entry_summary(
-    List<BridgeEntrySummary> self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.length, serializer);
-    for (final item in self) {
-      sse_encode_bridge_entry_summary(item, serializer);
-    }
-  }
-
-  @protected
-  void sse_encode_list_bridge_group_summary(
-    List<BridgeGroupSummary> self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.length, serializer);
-    for (final item in self) {
-      sse_encode_bridge_group_summary(item, serializer);
-    }
-  }
-
-  @protected
-  void sse_encode_list_bridge_history_summary(
-    List<BridgeHistorySummary> self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.length, serializer);
-    for (final item in self) {
-      sse_encode_bridge_history_summary(item, serializer);
-    }
-  }
-
-  @protected
-  void sse_encode_list_bridge_host_session(
-    List<BridgeHostSession> self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.length, serializer);
-    for (final item in self) {
-      sse_encode_bridge_host_session(item, serializer);
-    }
-  }
-
-  @protected
-  void sse_encode_list_bridge_read_only_reason(
-    List<BridgeReadOnlyReason> self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.length, serializer);
-    for (final item in self) {
-      sse_encode_bridge_read_only_reason(item, serializer);
-    }
-  }
-
-  @protected
-  void sse_encode_list_bridge_recovery_catalog_item(
-    List<BridgeRecoveryCatalogItem> self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.length, serializer);
-    for (final item in self) {
-      sse_encode_bridge_recovery_catalog_item(item, serializer);
-    }
-  }
-
-  @protected
-  void sse_encode_list_prim_u_8_strict(
-    Uint8List self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.length, serializer);
-    serializer.buffer.putUint8List(self);
-  }
-
-  @protected
-  void sse_encode_opt_String(String? self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    sse_encode_bool(self != null, serializer);
-    if (self != null) {
-      sse_encode_String(self, serializer);
-    }
-  }
-
-  @protected
-  void sse_encode_opt_box_autoadd_bool(bool? self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    sse_encode_bool(self != null, serializer);
-    if (self != null) {
-      sse_encode_box_autoadd_bool(self, serializer);
-    }
-  }
-
-  @protected
-  void sse_encode_opt_box_autoadd_bridge_entry_icon(
-    BridgeEntryIcon? self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    sse_encode_bool(self != null, serializer);
-    if (self != null) {
-      sse_encode_box_autoadd_bridge_entry_icon(self, serializer);
-    }
-  }
-
-  @protected
-  void sse_encode_opt_box_autoadd_bridge_entry_location(
-    BridgeEntryLocation? self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    sse_encode_bool(self != null, serializer);
-    if (self != null) {
-      sse_encode_box_autoadd_bridge_entry_location(self, serializer);
-    }
-  }
-
-  @protected
-  void sse_encode_opt_box_autoadd_bridge_entry_totp(
-    BridgeEntryTotp? self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    sse_encode_bool(self != null, serializer);
-    if (self != null) {
-      sse_encode_box_autoadd_bridge_entry_totp(self, serializer);
-    }
-  }
-
-  @protected
-  void sse_encode_opt_box_autoadd_bridge_recovery_discard_error(
-    BridgeRecoveryDiscardError? self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    sse_encode_bool(self != null, serializer);
-    if (self != null) {
-      sse_encode_box_autoadd_bridge_recovery_discard_error(self, serializer);
-    }
-  }
-
-  @protected
-  void sse_encode_opt_box_autoadd_bridge_structural_action_kind(
-    BridgeStructuralActionKind? self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    sse_encode_bool(self != null, serializer);
-    if (self != null) {
-      sse_encode_box_autoadd_bridge_structural_action_kind(self, serializer);
-    }
-  }
-
-  @protected
-  void sse_encode_opt_box_autoadd_bridge_totp_metadata(
-    BridgeTotpMetadata? self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    sse_encode_bool(self != null, serializer);
-    if (self != null) {
-      sse_encode_box_autoadd_bridge_totp_metadata(self, serializer);
-    }
-  }
-
-  @protected
-  void sse_encode_opt_box_autoadd_i_64(
-    PlatformInt64? self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    sse_encode_bool(self != null, serializer);
-    if (self != null) {
-      sse_encode_box_autoadd_i_64(self, serializer);
-    }
-  }
-
-  @protected
-  void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    sse_encode_bool(self != null, serializer);
-    if (self != null) {
-      sse_encode_box_autoadd_u_32(self, serializer);
-    }
-  }
-
-  @protected
-  void sse_encode_opt_box_autoadd_u_64(BigInt? self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    sse_encode_bool(self != null, serializer);
-    if (self != null) {
-      sse_encode_box_autoadd_u_64(self, serializer);
-    }
-  }
-
-  @protected
-  void sse_encode_opt_list_String(
-    List<String>? self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    sse_encode_bool(self != null, serializer);
-    if (self != null) {
-      sse_encode_list_String(self, serializer);
-    }
-  }
-
-  @protected
-  void sse_encode_u_32(int self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    serializer.buffer.putUint32(self);
-  }
-
-  @protected
-  void sse_encode_u_64(BigInt self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    serializer.buffer.putBigUint64(self);
-  }
-
-  @protected
-  void sse_encode_u_8(int self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    serializer.buffer.putUint8(self);
-  }
-
-  @protected
-  void sse_encode_unit(void self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-  }
-}
+        )
+        ,
+            constMeta: kCrateApiVerifyBackupConstMeta,
+            argValues: [request, entryToken, password],
+            apiImpl: this,
+        )); }
+
+
+        TaskConstMeta get kCrateApiVerifyBackupConstMeta => const TaskConstMeta(
+            debugName: "verify_backup",
+            argNames: ["request", "entryToken", "password"],
+        );
+        
+
+
+
+                  @protected String dco_decode_String(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return raw as String; }
+
+@protected bool dco_decode_bool(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return raw as bool; }
+
+@protected bool dco_decode_box_autoadd_bool(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return raw as bool; }
+
+@protected BridgeBackupReadRequest dco_decode_box_autoadd_bridge_backup_read_request(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return dco_decode_bridge_backup_read_request(raw); }
+
+@protected BridgeEntryContentMutation dco_decode_box_autoadd_bridge_entry_content_mutation(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return dco_decode_bridge_entry_content_mutation(raw); }
+
+@protected BridgeEntryIcon dco_decode_box_autoadd_bridge_entry_icon(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return dco_decode_bridge_entry_icon(raw); }
+
+@protected BridgeEntryLocation dco_decode_box_autoadd_bridge_entry_location(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return dco_decode_bridge_entry_location(raw); }
+
+@protected BridgeEntryQuery dco_decode_box_autoadd_bridge_entry_query(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return dco_decode_bridge_entry_query(raw); }
+
+@protected BridgeEntryTotp dco_decode_box_autoadd_bridge_entry_totp(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return dco_decode_bridge_entry_totp(raw); }
+
+@protected BridgeEntryWorkspace dco_decode_box_autoadd_bridge_entry_workspace(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return dco_decode_bridge_entry_workspace(raw); }
+
+@protected BridgeGroupMutation dco_decode_box_autoadd_bridge_group_mutation(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return dco_decode_bridge_group_mutation(raw); }
+
+@protected BridgePasswordOptions dco_decode_box_autoadd_bridge_password_options(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return dco_decode_bridge_password_options(raw); }
+
+@protected BridgeRecoveryDiscardError dco_decode_box_autoadd_bridge_recovery_discard_error(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return dco_decode_bridge_recovery_discard_error(raw); }
+
+@protected BridgeSafeSavePolicy dco_decode_box_autoadd_bridge_safe_save_policy(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return dco_decode_bridge_safe_save_policy(raw); }
+
+@protected BridgeSafeSaveRequest dco_decode_box_autoadd_bridge_safe_save_request(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return dco_decode_bridge_safe_save_request(raw); }
+
+@protected BridgeStructuralActionKind dco_decode_box_autoadd_bridge_structural_action_kind(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return dco_decode_bridge_structural_action_kind(raw); }
+
+@protected BridgeTotpMetadata dco_decode_box_autoadd_bridge_totp_metadata(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return dco_decode_bridge_totp_metadata(raw); }
+
+@protected BridgeVaultMetadataMutation dco_decode_box_autoadd_bridge_vault_metadata_mutation(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return dco_decode_bridge_vault_metadata_mutation(raw); }
+
+@protected PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return dco_decode_i_64(raw); }
+
+@protected int dco_decode_box_autoadd_u_32(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return raw as int; }
+
+@protected BigInt dco_decode_box_autoadd_u_64(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return dco_decode_u_64(raw); }
+
+@protected BridgeAttachmentExportError dco_decode_bridge_attachment_export_error(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return BridgeAttachmentExportError.values[raw as int]; }
+
+@protected BridgeAttachmentExportResult dco_decode_bridge_attachment_export_result(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 5) throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+                return BridgeAttachmentExportResult(host: dco_decode_u_64(arr[0]),
+sessionHandle: dco_decode_u_64(arr[1]),
+epoch: dco_decode_u_64(arr[2]),
+registration: dco_decode_u_64(arr[3]),
+revision: dco_decode_u_64(arr[4]),); }
+
+@protected BridgeAttachmentPage dco_decode_bridge_attachment_page(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 5) throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+                return BridgeAttachmentPage(epoch: dco_decode_u_64(arr[0]),
+revision: dco_decode_u_64(arr[1]),
+total: dco_decode_u_64(arr[2]),
+offset: dco_decode_u_64(arr[3]),
+attachments: dco_decode_list_bridge_attachment_summary(arr[4]),); }
+
+@protected BridgeAttachmentSummary dco_decode_bridge_attachment_summary(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 2) throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+                return BridgeAttachmentSummary(name: dco_decode_String(arr[0]),
+bytes: dco_decode_u_64(arr[1]),); }
+
+@protected BridgeAttachmentTextPreview dco_decode_bridge_attachment_text_preview(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 3) throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+                return BridgeAttachmentTextPreview(epoch: dco_decode_u_64(arr[0]),
+revision: dco_decode_u_64(arr[1]),
+text: dco_decode_String(arr[2]),); }
+
+@protected BridgeBackupItem dco_decode_bridge_backup_item(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 5) throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+                return BridgeBackupItem(name: dco_decode_String(arr[0]),
+bytes: dco_decode_u_64(arr[1]),
+unixSeconds: dco_decode_u_64(arr[2]),
+kind: dco_decode_bridge_backup_kind(arr[3]),
+entryToken: dco_decode_u_64(arr[4]),); }
+
+@protected BridgeBackupKind dco_decode_bridge_backup_kind(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return BridgeBackupKind.values[raw as int]; }
+
+@protected BridgeBackupList dco_decode_bridge_backup_list(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 5) throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+                return BridgeBackupList(registration: dco_decode_u_64(arr[0]),
+sourceEpoch: dco_decode_u_64(arr[1]),
+total: dco_decode_u_64(arr[2]),
+offset: dco_decode_u_64(arr[3]),
+items: dco_decode_list_bridge_backup_item(arr[4]),); }
+
+@protected BridgeBackupReadError dco_decode_bridge_backup_read_error(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return BridgeBackupReadError.values[raw as int]; }
+
+@protected BridgeBackupReadRequest dco_decode_bridge_backup_read_request(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 6) throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+                return BridgeBackupReadRequest(hostHandle: dco_decode_u_64(arr[0]),
+sourceHandle: dco_decode_u_64(arr[1]),
+sourceEpoch: dco_decode_u_64(arr[2]),
+sessionHandle: dco_decode_opt_box_autoadd_u_64(arr[3]),
+epoch: dco_decode_opt_box_autoadd_u_64(arr[4]),
+registration: dco_decode_u_64(arr[5]),); }
+
+@protected BridgeBackupRestoreError dco_decode_bridge_backup_restore_error(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return BridgeBackupRestoreError.values[raw as int]; }
+
+@protected BridgeBackupRestoreResult dco_decode_bridge_backup_restore_result(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 6) throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+                return BridgeBackupRestoreResult(host: dco_decode_u_64(arr[0]),
+writer: dco_decode_u_64(arr[1]),
+sessionHandle: dco_decode_u_64(arr[2]),
+epoch: dco_decode_u_64(arr[3]),
+readRegistration: dco_decode_u_64(arr[4]),
+verifiedToken: dco_decode_u_64(arr[5]),); }
+
+@protected BridgeBackupVerification dco_decode_bridge_backup_verification(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 5) throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+                return BridgeBackupVerification(registration: dco_decode_u_64(arr[0]),
+sourceEpoch: dco_decode_u_64(arr[1]),
+name: dco_decode_opt_String(arr[2]),
+total: dco_decode_u_64(arr[3]),
+verifiedToken: dco_decode_u_64(arr[4]),); }
+
+@protected BridgeEditingAuthorization dco_decode_bridge_editing_authorization(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 11) throw Exception('unexpected arr length: expect 11 but see ${arr.length}');
+                return BridgeEditingAuthorization(host: dco_decode_u_64(arr[0]),
+source: dco_decode_u_64(arr[1]),
+sessionHandle: dco_decode_u_64(arr[2]),
+epoch: dco_decode_u_64(arr[3]),
+registration: dco_decode_u_64(arr[4]),
+writer: dco_decode_u_64(arr[5]),
+authority: dco_decode_u_64(arr[6]),
+revision: dco_decode_u_64(arr[7]),
+savedRevision: dco_decode_u_64(arr[8]),
+sourceEpoch: dco_decode_u_64(arr[9]),
+reusedWriter: dco_decode_bool(arr[10]),); }
+
+@protected BridgeEditingAuthorizationError dco_decode_bridge_editing_authorization_error(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return BridgeEditingAuthorizationError.values[raw as int]; }
+
+@protected BridgeEntryContentMutation dco_decode_bridge_entry_content_mutation(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 4) throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+                return BridgeEntryContentMutation(kind: dco_decode_bridge_entry_content_mutation_kind(arr[0]),
+id: dco_decode_String(arr[1]),
+index: dco_decode_opt_box_autoadd_u_64(arr[2]),
+name: dco_decode_opt_String(arr[3]),); }
+
+@protected BridgeEntryContentMutationKind dco_decode_bridge_entry_content_mutation_kind(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return BridgeEntryContentMutationKind.values[raw as int]; }
+
+@protected BridgeEntryDetail dco_decode_bridge_entry_detail(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 8) throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
+                return BridgeEntryDetail(epoch: dco_decode_u_64(arr[0]),
+revision: dco_decode_u_64(arr[1]),
+id: dco_decode_String(arr[2]),
+fields: dco_decode_list_bridge_entry_field(arr[3]),
+tags: dco_decode_list_String(arr[4]),
+inheritedTags: dco_decode_list_String(arr[5]),
+location: dco_decode_opt_box_autoadd_bridge_entry_location(arr[6]),
+icon: dco_decode_opt_box_autoadd_bridge_entry_icon(arr[7]),); }
+
+@protected BridgeEntryField dco_decode_bridge_entry_field(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 3) throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+                return BridgeEntryField(name: dco_decode_String(arr[0]),
+protected: dco_decode_bool(arr[1]),
+empty: dco_decode_bool(arr[2]),); }
+
+@protected BridgeEntryFieldInput dco_decode_bridge_entry_field_input(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 4) throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+                return BridgeEntryFieldInput(name: dco_decode_String(arr[0]),
+value: dco_decode_String(arr[1]),
+protected: dco_decode_opt_box_autoadd_bool(arr[2]),
+remove: dco_decode_bool(arr[3]),); }
+
+@protected BridgeEntryFieldValue dco_decode_bridge_entry_field_value(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 3) throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+                return BridgeEntryFieldValue(epoch: dco_decode_u_64(arr[0]),
+revision: dco_decode_u_64(arr[1]),
+value: dco_decode_String(arr[2]),); }
+
+@protected BridgeEntryIcon dco_decode_bridge_entry_icon(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 3) throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+                return BridgeEntryIcon(kind: dco_decode_bridge_entry_icon_kind(arr[0]),
+index: dco_decode_opt_box_autoadd_u_32(arr[1]),
+base64: dco_decode_opt_String(arr[2]),); }
+
+@protected BridgeEntryIconKind dco_decode_bridge_entry_icon_kind(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return BridgeEntryIconKind.values[raw as int]; }
+
+@protected BridgeEntryLocation dco_decode_bridge_entry_location(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 3) throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+                return BridgeEntryLocation(group: dco_decode_String(arr[0]),
+name: dco_decode_String(arr[1]),
+recycled: dco_decode_bool(arr[2]),); }
+
+@protected BridgeEntryMutation dco_decode_bridge_entry_mutation(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 4) throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+                return BridgeEntryMutation(kind: dco_decode_bridge_entry_mutation_kind(arr[0]),
+id: dco_decode_String(arr[1]),
+targetGroup: dco_decode_opt_String(arr[2]),
+tags: dco_decode_list_String(arr[3]),); }
+
+@protected BridgeEntryMutationKind dco_decode_bridge_entry_mutation_kind(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return BridgeEntryMutationKind.values[raw as int]; }
+
+@protected BridgeEntryPage dco_decode_bridge_entry_page(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 5) throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+                return BridgeEntryPage(epoch: dco_decode_u_64(arr[0]),
+revision: dco_decode_u_64(arr[1]),
+offset: dco_decode_u_64(arr[2]),
+total: dco_decode_u_64(arr[3]),
+entries: dco_decode_list_bridge_entry_summary(arr[4]),); }
+
+@protected BridgeEntryQuery dco_decode_bridge_entry_query(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 2) throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+                return BridgeEntryQuery(kind: dco_decode_bridge_entry_query_kind(arr[0]),
+value: dco_decode_String(arr[1]),); }
+
+@protected BridgeEntryQueryKind dco_decode_bridge_entry_query_kind(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return BridgeEntryQueryKind.values[raw as int]; }
+
+@protected BridgeEntrySummary dco_decode_bridge_entry_summary(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 3) throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+                return BridgeEntrySummary(id: dco_decode_String(arr[0]),
+title: dco_decode_opt_String(arr[1]),
+username: dco_decode_opt_String(arr[2]),); }
+
+@protected BridgeEntryTotp dco_decode_bridge_entry_totp(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 8) throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
+                return BridgeEntryTotp(epoch: dco_decode_u_64(arr[0]),
+revision: dco_decode_u_64(arr[1]),
+code: dco_decode_String(arr[2]),
+digits: dco_decode_u_8(arr[3]),
+period: dco_decode_u_32(arr[4]),
+expiresIn: dco_decode_u_32(arr[5]),
+sampledAt: dco_decode_u_64(arr[6]),
+validUntil: dco_decode_u_64(arr[7]),); }
+
+@protected BridgeEntryWorkspace dco_decode_bridge_entry_workspace(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 6) throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+                return BridgeEntryWorkspace(id: dco_decode_opt_String(arr[0]),
+group: dco_decode_opt_String(arr[1]),
+tags: dco_decode_opt_list_String(arr[2]),
+fields: dco_decode_list_bridge_entry_field_input(arr[3]),
+removeAttachments: dco_decode_list_String(arr[4]),
+attachmentTokens: dco_decode_list_String(arr[5]),); }
+
+@protected BridgeEntryWorkspaceResult dco_decode_bridge_entry_workspace_result(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 2) throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+                return BridgeEntryWorkspaceResult(state: dco_decode_bridge_save_state(arr[0]),
+entryId: dco_decode_String(arr[1]),); }
+
+@protected BridgeGeneratedPassword dco_decode_bridge_generated_password(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 4) throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+                return BridgeGeneratedPassword(epoch: dco_decode_u_64(arr[0]),
+revision: dco_decode_u_64(arr[1]),
+value: dco_decode_String(arr[2]),
+entropyBits: dco_decode_u_32(arr[3]),); }
+
+@protected BridgeGroupMutation dco_decode_bridge_group_mutation(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 5) throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+                return BridgeGroupMutation(kind: dco_decode_bridge_group_mutation_kind(arr[0]),
+id: dco_decode_opt_String(arr[1]),
+parent: dco_decode_opt_String(arr[2]),
+name: dco_decode_opt_String(arr[3]),
+tags: dco_decode_opt_list_String(arr[4]),); }
+
+@protected BridgeGroupMutationKind dco_decode_bridge_group_mutation_kind(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return BridgeGroupMutationKind.values[raw as int]; }
+
+@protected BridgeGroupPage dco_decode_bridge_group_page(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 5) throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+                return BridgeGroupPage(epoch: dco_decode_u_64(arr[0]),
+revision: dco_decode_u_64(arr[1]),
+offset: dco_decode_u_64(arr[2]),
+total: dco_decode_u_64(arr[3]),
+groups: dco_decode_list_bridge_group_summary(arr[4]),); }
+
+@protected BridgeGroupSummary dco_decode_bridge_group_summary(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 10) throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
+                return BridgeGroupSummary(id: dco_decode_String(arr[0]),
+parent: dco_decode_opt_String(arr[1]),
+name: dco_decode_String(arr[2]),
+path: dco_decode_String(arr[3]),
+tags: dco_decode_list_String(arr[4]),
+depth: dco_decode_u_32(arr[5]),
+hasChildren: dco_decode_bool(arr[6]),
+entries: dco_decode_u_64(arr[7]),
+recycleBin: dco_decode_bool(arr[8]),
+recycled: dco_decode_bool(arr[9]),); }
+
+@protected BridgeHistoryDetail dco_decode_bridge_history_detail(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 4) throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+                return BridgeHistoryDetail(epoch: dco_decode_u_64(arr[0]),
+revision: dco_decode_u_64(arr[1]),
+index: dco_decode_u_64(arr[2]),
+fields: dco_decode_list_bridge_entry_field(arr[3]),); }
+
+@protected BridgeHistoryField dco_decode_bridge_history_field(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 3) throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+                return BridgeHistoryField(epoch: dco_decode_u_64(arr[0]),
+revision: dco_decode_u_64(arr[1]),
+value: dco_decode_String(arr[2]),); }
+
+@protected BridgeHistoryPage dco_decode_bridge_history_page(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 5) throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+                return BridgeHistoryPage(epoch: dco_decode_u_64(arr[0]),
+revision: dco_decode_u_64(arr[1]),
+total: dco_decode_u_64(arr[2]),
+offset: dco_decode_u_64(arr[3]),
+history: dco_decode_list_bridge_history_summary(arr[4]),); }
+
+@protected BridgeHistorySummary dco_decode_bridge_history_summary(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 4) throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+                return BridgeHistorySummary(index: dco_decode_u_64(arr[0]),
+modified: dco_decode_opt_String(arr[1]),
+fields: dco_decode_u_64(arr[2]),
+attachments: dco_decode_u_64(arr[3]),); }
+
+@protected BridgeHostSession dco_decode_bridge_host_session(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 3) throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+                return BridgeHostSession(handle: dco_decode_u_64(arr[0]),
+epoch: dco_decode_u_64(arr[1]),
+unlocked: dco_decode_bool(arr[2]),); }
+
+@protected BridgeHostState dco_decode_bridge_host_state(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 2) throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+                return BridgeHostState(generation: dco_decode_u_64(arr[0]),
+sessions: dco_decode_list_bridge_host_session(arr[1]),); }
+
+@protected BridgeManualBackupError dco_decode_bridge_manual_backup_error(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return BridgeManualBackupError.values[raw as int]; }
+
+@protected BridgeManualBackupOutcome dco_decode_bridge_manual_backup_outcome(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return BridgeManualBackupOutcome.values[raw as int]; }
+
+@protected BridgeManualBackupReceipt dco_decode_bridge_manual_backup_receipt(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 6) throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+                return BridgeManualBackupReceipt(host: dco_decode_u_64(arr[0]),
+sessionHandle: dco_decode_u_64(arr[1]),
+epoch: dco_decode_u_64(arr[2]),
+registration: dco_decode_u_64(arr[3]),
+request: dco_decode_u_64(arr[4]),
+revision: dco_decode_u_64(arr[5]),); }
+
+@protected BridgeManualBackupResult dco_decode_bridge_manual_backup_result(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 7) throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+                return BridgeManualBackupResult(host: dco_decode_u_64(arr[0]),
+sessionHandle: dco_decode_u_64(arr[1]),
+epoch: dco_decode_u_64(arr[2]),
+registration: dco_decode_u_64(arr[3]),
+request: dco_decode_u_64(arr[4]),
+revision: dco_decode_u_64(arr[5]),
+outcome: dco_decode_bridge_manual_backup_outcome(arr[6]),); }
+
+@protected BridgePasswordOptions dco_decode_bridge_password_options(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 4) throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+                return BridgePasswordOptions(length: dco_decode_u_32(arr[0]),
+classes: dco_decode_u_32(arr[1]),
+excludeSimilar: dco_decode_bool(arr[2]),
+excluded: dco_decode_String(arr[3]),); }
+
+@protected BridgeQuickUnlockError dco_decode_bridge_quick_unlock_error(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return BridgeQuickUnlockError.values[raw as int]; }
+
+@protected BridgeQuickUnlockState dco_decode_bridge_quick_unlock_state(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 6) throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+                return BridgeQuickUnlockState(host: dco_decode_u_64(arr[0]),
+source: dco_decode_u_64(arr[1]),
+enabled: dco_decode_bool(arr[2]),
+canEnable: dco_decode_bool(arr[3]),
+canDisable: dco_decode_bool(arr[4]),
+canAuthenticate: dco_decode_bool(arr[5]),); }
+
+@protected BridgeReadError dco_decode_bridge_read_error(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return BridgeReadError.values[raw as int]; }
+
+@protected BridgeReadOnlyReason dco_decode_bridge_read_only_reason(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return BridgeReadOnlyReason.values[raw as int]; }
+
+@protected BridgeRecoveryCatalogError dco_decode_bridge_recovery_catalog_error(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return BridgeRecoveryCatalogError.values[raw as int]; }
+
+@protected BridgeRecoveryCatalogItem dco_decode_bridge_recovery_catalog_item(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 3) throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+                return BridgeRecoveryCatalogItem(sourceId: dco_decode_list_prim_u_8_strict(arr[0]),
+name: dco_decode_String(arr[1]),
+unavailable: dco_decode_bool(arr[2]),); }
+
+@protected BridgeRecoveryCatalogPage dco_decode_bridge_recovery_catalog_page(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 6) throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+                return BridgeRecoveryCatalogPage(host: dco_decode_u_64(arr[0]),
+registration: dco_decode_u_64(arr[1]),
+generation: dco_decode_u_64(arr[2]),
+offset: dco_decode_u_64(arr[3]),
+nextOffset: dco_decode_opt_box_autoadd_u_64(arr[4]),
+items: dco_decode_list_bridge_recovery_catalog_item(arr[5]),); }
+
+@protected BridgeRecoveryCleanupError dco_decode_bridge_recovery_cleanup_error(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return BridgeRecoveryCleanupError.values[raw as int]; }
+
+@protected BridgeRecoveryCleanupResult dco_decode_bridge_recovery_cleanup_result(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 4) throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+                return BridgeRecoveryCleanupResult(host: dco_decode_u_64(arr[0]),
+source: dco_decode_u_64(arr[1]),
+registration: dco_decode_u_64(arr[2]),
+sourceEpoch: dco_decode_u_64(arr[3]),); }
+
+@protected BridgeRecoveryCopyCompletion dco_decode_bridge_recovery_copy_completion(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 5) throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+                return BridgeRecoveryCopyCompletion(host: dco_decode_u_64(arr[0]),
+source: dco_decode_u_64(arr[1]),
+request: dco_decode_u_64(arr[2]),
+registration: dco_decode_u_64(arr[3]),
+revision: dco_decode_u_64(arr[4]),); }
+
+@protected BridgeRecoveryCopyError dco_decode_bridge_recovery_copy_error(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return BridgeRecoveryCopyError.values[raw as int]; }
+
+@protected BridgeRecoveryCopyOutcome dco_decode_bridge_recovery_copy_outcome(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return BridgeRecoveryCopyOutcome.values[raw as int]; }
+
+@protected BridgeRecoveryCopyReceipt dco_decode_bridge_recovery_copy_receipt(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 5) throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+                return BridgeRecoveryCopyReceipt(host: dco_decode_u_64(arr[0]),
+source: dco_decode_u_64(arr[1]),
+registration: dco_decode_u_64(arr[2]),
+request: dco_decode_u_64(arr[3]),
+revision: dco_decode_u_64(arr[4]),); }
+
+@protected BridgeRecoveryCopyResult dco_decode_bridge_recovery_copy_result(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 6) throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+                return BridgeRecoveryCopyResult(host: dco_decode_u_64(arr[0]),
+source: dco_decode_u_64(arr[1]),
+request: dco_decode_u_64(arr[2]),
+registration: dco_decode_u_64(arr[3]),
+revision: dco_decode_u_64(arr[4]),
+outcome: dco_decode_bridge_recovery_copy_outcome(arr[5]),); }
+
+@protected BridgeRecoveryDiscardError dco_decode_bridge_recovery_discard_error(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return BridgeRecoveryDiscardError.values[raw as int]; }
+
+@protected BridgeRecoveryDiscardExecution dco_decode_bridge_recovery_discard_execution(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 5) throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+                return BridgeRecoveryDiscardExecution(host: dco_decode_u_64(arr[0]),
+ticket: dco_decode_u_64(arr[1]),
+registration: dco_decode_u_64(arr[2]),
+revoked: dco_decode_bool(arr[3]),
+error: dco_decode_opt_box_autoadd_bridge_recovery_discard_error(arr[4]),); }
+
+@protected BridgeRecoveryDiscardTicket dco_decode_bridge_recovery_discard_ticket(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 4) throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+                return BridgeRecoveryDiscardTicket(host: dco_decode_u_64(arr[0]),
+source: dco_decode_u_64(arr[1]),
+registration: dco_decode_u_64(arr[2]),
+ticket: dco_decode_u_64(arr[3]),); }
+
+@protected BridgeRecoveryDisposition dco_decode_bridge_recovery_disposition(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return BridgeRecoveryDisposition.values[raw as int]; }
+
+@protected BridgeRecoveryState dco_decode_bridge_recovery_state(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 5) throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+                return BridgeRecoveryState(host: dco_decode_u_64(arr[0]),
+source: dco_decode_u_64(arr[1]),
+sourceEpoch: dco_decode_u_64(arr[2]),
+registration: dco_decode_u_64(arr[3]),
+disposition: dco_decode_bridge_recovery_disposition(arr[4]),); }
+
+@protected BridgeRecoveryStateError dco_decode_bridge_recovery_state_error(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return BridgeRecoveryStateError.values[raw as int]; }
+
+@protected BridgeRecoveryUnlock dco_decode_bridge_recovery_unlock(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 8) throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
+                return BridgeRecoveryUnlock(host: dco_decode_u_64(arr[0]),
+source: dco_decode_u_64(arr[1]),
+sessionHandle: dco_decode_u_64(arr[2]),
+epoch: dco_decode_u_64(arr[3]),
+vaultName: dco_decode_opt_String(arr[4]),
+writer: dco_decode_u_64(arr[5]),
+authority: dco_decode_u_64(arr[6]),
+registration: dco_decode_u_64(arr[7]),); }
+
+@protected BridgeRecoveryUnlockError dco_decode_bridge_recovery_unlock_error(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return BridgeRecoveryUnlockError.values[raw as int]; }
+
+@protected BridgeSafeSavePolicy dco_decode_bridge_safe_save_policy(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 2) throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+                return BridgeSafeSavePolicy(automaticEnabled: dco_decode_bool(arr[0]),
+retentionLimit: dco_decode_u_32(arr[1]),); }
+
+@protected BridgeSafeSaveRequest dco_decode_bridge_safe_save_request(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 5) throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+                return BridgeSafeSaveRequest(hostHandle: dco_decode_u_64(arr[0]),
+writer: dco_decode_u_64(arr[1]),
+sessionHandle: dco_decode_u_64(arr[2]),
+epoch: dco_decode_u_64(arr[3]),
+registration: dco_decode_u_64(arr[4]),); }
+
+@protected BridgeSaveError dco_decode_bridge_save_error(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return BridgeSaveError.values[raw as int]; }
+
+@protected BridgeSavePhase dco_decode_bridge_save_phase(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return BridgeSavePhase.values[raw as int]; }
+
+@protected BridgeSaveState dco_decode_bridge_save_state(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 4) throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+                return BridgeSaveState(epoch: dco_decode_u_64(arr[0]),
+revision: dco_decode_u_64(arr[1]),
+savedRevision: dco_decode_u_64(arr[2]),
+phase: dco_decode_bridge_save_phase(arr[3]),); }
+
+@protected BridgeSessionCopyCompletion dco_decode_bridge_session_copy_completion(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 6) throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+                return BridgeSessionCopyCompletion(host: dco_decode_u_64(arr[0]),
+sessionHandle: dco_decode_u_64(arr[1]),
+epoch: dco_decode_u_64(arr[2]),
+request: dco_decode_u_64(arr[3]),
+registration: dco_decode_u_64(arr[4]),
+revision: dco_decode_u_64(arr[5]),); }
+
+@protected BridgeSessionCopyError dco_decode_bridge_session_copy_error(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return BridgeSessionCopyError.values[raw as int]; }
+
+@protected BridgeSessionCopyOutcome dco_decode_bridge_session_copy_outcome(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return BridgeSessionCopyOutcome.values[raw as int]; }
+
+@protected BridgeSessionCopyReceipt dco_decode_bridge_session_copy_receipt(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 6) throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+                return BridgeSessionCopyReceipt(host: dco_decode_u_64(arr[0]),
+sessionHandle: dco_decode_u_64(arr[1]),
+epoch: dco_decode_u_64(arr[2]),
+registration: dco_decode_u_64(arr[3]),
+request: dco_decode_u_64(arr[4]),
+revision: dco_decode_u_64(arr[5]),); }
+
+@protected BridgeSessionCopyResult dco_decode_bridge_session_copy_result(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 7) throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+                return BridgeSessionCopyResult(host: dco_decode_u_64(arr[0]),
+sessionHandle: dco_decode_u_64(arr[1]),
+epoch: dco_decode_u_64(arr[2]),
+registration: dco_decode_u_64(arr[3]),
+request: dco_decode_u_64(arr[4]),
+revision: dco_decode_u_64(arr[5]),
+outcome: dco_decode_bridge_session_copy_outcome(arr[6]),); }
+
+@protected BridgeSessionWriteState dco_decode_bridge_session_write_state(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 6) throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+                return BridgeSessionWriteState(epoch: dco_decode_u_64(arr[0]),
+revision: dco_decode_u_64(arr[1]),
+dirty: dco_decode_bool(arr[2]),
+canSave: dco_decode_bool(arr[3]),
+needsRecovery: dco_decode_bool(arr[4]),
+readOnlyReasons: dco_decode_list_bridge_read_only_reason(arr[5]),); }
+
+@protected BridgeStructuralActionKind dco_decode_bridge_structural_action_kind(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return BridgeStructuralActionKind.values[raw as int]; }
+
+@protected BridgeStructuralHistory dco_decode_bridge_structural_history(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 12) throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
+                return BridgeStructuralHistory(epoch: dco_decode_u_64(arr[0]),
+revision: dco_decode_u_64(arr[1]),
+savedRevision: dco_decode_u_64(arr[2]),
+cursor: dco_decode_u_64(arr[3]),
+canUndo: dco_decode_bool(arr[4]),
+canRedo: dco_decode_bool(arr[5]),
+pending: dco_decode_bool(arr[6]),
+undoKind: dco_decode_opt_box_autoadd_bridge_structural_action_kind(arr[7]),
+redoKind: dco_decode_opt_box_autoadd_bridge_structural_action_kind(arr[8]),
+undoCount: dco_decode_u_32(arr[9]),
+redoCount: dco_decode_u_32(arr[10]),
+blocked: dco_decode_bridge_structural_history_blocked(arr[11]),); }
+
+@protected BridgeStructuralHistoryBlocked dco_decode_bridge_structural_history_blocked(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return BridgeStructuralHistoryBlocked.values[raw as int]; }
+
+@protected BridgeStructuralHistoryDirection dco_decode_bridge_structural_history_direction(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return BridgeStructuralHistoryDirection.values[raw as int]; }
+
+@protected BridgeTotpAlgorithm dco_decode_bridge_totp_algorithm(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return BridgeTotpAlgorithm.values[raw as int]; }
+
+@protected BridgeTotpMetadata dco_decode_bridge_totp_metadata(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 3) throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+                return BridgeTotpMetadata(algorithm: dco_decode_bridge_totp_algorithm(arr[0]),
+digits: dco_decode_u_8(arr[1]),
+period: dco_decode_u_32(arr[2]),); }
+
+@protected BridgeUnlockError dco_decode_bridge_unlock_error(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return BridgeUnlockError.values[raw as int]; }
+
+@protected BridgeVaultCreationError dco_decode_bridge_vault_creation_error(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return BridgeVaultCreationError.values[raw as int]; }
+
+@protected BridgeVaultCreationPhase dco_decode_bridge_vault_creation_phase(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return BridgeVaultCreationPhase.values[raw as int]; }
+
+@protected BridgeVaultCreationReceipt dco_decode_bridge_vault_creation_receipt(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 4) throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+                return BridgeVaultCreationReceipt(host: dco_decode_u_64(arr[0]),
+request: dco_decode_u_64(arr[1]),
+registration: dco_decode_u_64(arr[2]),
+phase: dco_decode_bridge_vault_creation_phase(arr[3]),); }
+
+@protected BridgeVaultMetadataMutation dco_decode_bridge_vault_metadata_mutation(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 5) throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+                return BridgeVaultMetadataMutation(name: dco_decode_opt_String(arr[0]),
+historyMaxItems: dco_decode_opt_box_autoadd_i_64(arr[1]),
+historyMaxSize: dco_decode_opt_box_autoadd_i_64(arr[2]),
+recycleBinEnabled: dco_decode_opt_box_autoadd_bool(arr[3]),
+confirmHistoryPruning: dco_decode_bool(arr[4]),); }
+
+@protected BridgeVaultSettings dco_decode_bridge_vault_settings(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 7) throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+                return BridgeVaultSettings(epoch: dco_decode_u_64(arr[0]),
+revision: dco_decode_u_64(arr[1]),
+name: dco_decode_opt_String(arr[2]),
+historyMaxItems: dco_decode_opt_box_autoadd_i_64(arr[3]),
+historyMaxSize: dco_decode_opt_box_autoadd_i_64(arr[4]),
+recycleBinEnabled: dco_decode_opt_box_autoadd_bool(arr[5]),
+recycleBinGroup: dco_decode_opt_String(arr[6]),); }
+
+@protected BridgeVaultUnlock dco_decode_bridge_vault_unlock(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 6) throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+                return BridgeVaultUnlock(host: dco_decode_u_64(arr[0]),
+source: dco_decode_u_64(arr[1]),
+sessionHandle: dco_decode_u_64(arr[2]),
+epoch: dco_decode_u_64(arr[3]),
+editable: dco_decode_bool(arr[4]),
+vaultName: dco_decode_opt_String(arr[5]),); }
+
+@protected BridgeWebsiteLaunch dco_decode_bridge_website_launch(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 3) throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+                return BridgeWebsiteLaunch(epoch: dco_decode_u_64(arr[0]),
+revision: dco_decode_u_64(arr[1]),
+launchToken: dco_decode_u_64(arr[2]),); }
+
+@protected int dco_decode_i_32(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return raw as int; }
+
+@protected PlatformInt64 dco_decode_i_64(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return dcoDecodeI64(raw); }
+
+@protected List<String> dco_decode_list_String(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return (raw as List<dynamic>).map(dco_decode_String).toList(); }
+
+@protected List<BridgeAttachmentSummary> dco_decode_list_bridge_attachment_summary(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return (raw as List<dynamic>).map(dco_decode_bridge_attachment_summary).toList(); }
+
+@protected List<BridgeBackupItem> dco_decode_list_bridge_backup_item(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return (raw as List<dynamic>).map(dco_decode_bridge_backup_item).toList(); }
+
+@protected List<BridgeEntryField> dco_decode_list_bridge_entry_field(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return (raw as List<dynamic>).map(dco_decode_bridge_entry_field).toList(); }
+
+@protected List<BridgeEntryFieldInput> dco_decode_list_bridge_entry_field_input(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return (raw as List<dynamic>).map(dco_decode_bridge_entry_field_input).toList(); }
+
+@protected List<BridgeEntryMutation> dco_decode_list_bridge_entry_mutation(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return (raw as List<dynamic>).map(dco_decode_bridge_entry_mutation).toList(); }
+
+@protected List<BridgeEntrySummary> dco_decode_list_bridge_entry_summary(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return (raw as List<dynamic>).map(dco_decode_bridge_entry_summary).toList(); }
+
+@protected List<BridgeGroupSummary> dco_decode_list_bridge_group_summary(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return (raw as List<dynamic>).map(dco_decode_bridge_group_summary).toList(); }
+
+@protected List<BridgeHistorySummary> dco_decode_list_bridge_history_summary(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return (raw as List<dynamic>).map(dco_decode_bridge_history_summary).toList(); }
+
+@protected List<BridgeHostSession> dco_decode_list_bridge_host_session(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return (raw as List<dynamic>).map(dco_decode_bridge_host_session).toList(); }
+
+@protected List<BridgeReadOnlyReason> dco_decode_list_bridge_read_only_reason(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return (raw as List<dynamic>).map(dco_decode_bridge_read_only_reason).toList(); }
+
+@protected List<BridgeRecoveryCatalogItem> dco_decode_list_bridge_recovery_catalog_item(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return (raw as List<dynamic>).map(dco_decode_bridge_recovery_catalog_item).toList(); }
+
+@protected Uint8List dco_decode_list_prim_u_8_strict(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return raw as Uint8List; }
+
+@protected String? dco_decode_opt_String(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return raw == null ? null : dco_decode_String(raw); }
+
+@protected bool? dco_decode_opt_box_autoadd_bool(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return raw == null ? null : dco_decode_box_autoadd_bool(raw); }
+
+@protected BridgeEntryIcon? dco_decode_opt_box_autoadd_bridge_entry_icon(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return raw == null ? null : dco_decode_box_autoadd_bridge_entry_icon(raw); }
+
+@protected BridgeEntryLocation? dco_decode_opt_box_autoadd_bridge_entry_location(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return raw == null ? null : dco_decode_box_autoadd_bridge_entry_location(raw); }
+
+@protected BridgeEntryTotp? dco_decode_opt_box_autoadd_bridge_entry_totp(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return raw == null ? null : dco_decode_box_autoadd_bridge_entry_totp(raw); }
+
+@protected BridgeRecoveryDiscardError? dco_decode_opt_box_autoadd_bridge_recovery_discard_error(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return raw == null ? null : dco_decode_box_autoadd_bridge_recovery_discard_error(raw); }
+
+@protected BridgeStructuralActionKind? dco_decode_opt_box_autoadd_bridge_structural_action_kind(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return raw == null ? null : dco_decode_box_autoadd_bridge_structural_action_kind(raw); }
+
+@protected BridgeTotpMetadata? dco_decode_opt_box_autoadd_bridge_totp_metadata(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return raw == null ? null : dco_decode_box_autoadd_bridge_totp_metadata(raw); }
+
+@protected PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return raw == null ? null : dco_decode_box_autoadd_i_64(raw); }
+
+@protected int? dco_decode_opt_box_autoadd_u_32(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return raw == null ? null : dco_decode_box_autoadd_u_32(raw); }
+
+@protected BigInt? dco_decode_opt_box_autoadd_u_64(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return raw == null ? null : dco_decode_box_autoadd_u_64(raw); }
+
+@protected List<String>? dco_decode_opt_list_String(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return raw == null ? null : dco_decode_list_String(raw); }
+
+@protected int dco_decode_u_32(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return raw as int; }
+
+@protected BigInt dco_decode_u_64(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return dcoDecodeU64(raw); }
+
+@protected int dco_decode_u_8(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return raw as int; }
+
+@protected void dco_decode_unit(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return; }
+
+@protected String sse_decode_String(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_list_prim_u_8_strict(deserializer);
+        return utf8.decoder.convert(inner); }
+
+@protected bool sse_decode_bool(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+return deserializer.buffer.getUint8() != 0; }
+
+@protected bool sse_decode_box_autoadd_bool(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+return (sse_decode_bool(deserializer)); }
+
+@protected BridgeBackupReadRequest sse_decode_box_autoadd_bridge_backup_read_request(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+return (sse_decode_bridge_backup_read_request(deserializer)); }
+
+@protected BridgeEntryContentMutation sse_decode_box_autoadd_bridge_entry_content_mutation(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+return (sse_decode_bridge_entry_content_mutation(deserializer)); }
+
+@protected BridgeEntryIcon sse_decode_box_autoadd_bridge_entry_icon(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+return (sse_decode_bridge_entry_icon(deserializer)); }
+
+@protected BridgeEntryLocation sse_decode_box_autoadd_bridge_entry_location(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+return (sse_decode_bridge_entry_location(deserializer)); }
+
+@protected BridgeEntryQuery sse_decode_box_autoadd_bridge_entry_query(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+return (sse_decode_bridge_entry_query(deserializer)); }
+
+@protected BridgeEntryTotp sse_decode_box_autoadd_bridge_entry_totp(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+return (sse_decode_bridge_entry_totp(deserializer)); }
+
+@protected BridgeEntryWorkspace sse_decode_box_autoadd_bridge_entry_workspace(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+return (sse_decode_bridge_entry_workspace(deserializer)); }
+
+@protected BridgeGroupMutation sse_decode_box_autoadd_bridge_group_mutation(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+return (sse_decode_bridge_group_mutation(deserializer)); }
+
+@protected BridgePasswordOptions sse_decode_box_autoadd_bridge_password_options(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+return (sse_decode_bridge_password_options(deserializer)); }
+
+@protected BridgeRecoveryDiscardError sse_decode_box_autoadd_bridge_recovery_discard_error(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+return (sse_decode_bridge_recovery_discard_error(deserializer)); }
+
+@protected BridgeSafeSavePolicy sse_decode_box_autoadd_bridge_safe_save_policy(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+return (sse_decode_bridge_safe_save_policy(deserializer)); }
+
+@protected BridgeSafeSaveRequest sse_decode_box_autoadd_bridge_safe_save_request(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+return (sse_decode_bridge_safe_save_request(deserializer)); }
+
+@protected BridgeStructuralActionKind sse_decode_box_autoadd_bridge_structural_action_kind(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+return (sse_decode_bridge_structural_action_kind(deserializer)); }
+
+@protected BridgeTotpMetadata sse_decode_box_autoadd_bridge_totp_metadata(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+return (sse_decode_bridge_totp_metadata(deserializer)); }
+
+@protected BridgeVaultMetadataMutation sse_decode_box_autoadd_bridge_vault_metadata_mutation(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+return (sse_decode_bridge_vault_metadata_mutation(deserializer)); }
+
+@protected PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+return (sse_decode_i_64(deserializer)); }
+
+@protected int sse_decode_box_autoadd_u_32(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+return (sse_decode_u_32(deserializer)); }
+
+@protected BigInt sse_decode_box_autoadd_u_64(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+return (sse_decode_u_64(deserializer)); }
+
+@protected BridgeAttachmentExportError sse_decode_bridge_attachment_export_error(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_i_32(deserializer);
+        return BridgeAttachmentExportError.values[inner]; }
+
+@protected BridgeAttachmentExportResult sse_decode_bridge_attachment_export_result(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_host = sse_decode_u_64(deserializer);
+var var_sessionHandle = sse_decode_u_64(deserializer);
+var var_epoch = sse_decode_u_64(deserializer);
+var var_registration = sse_decode_u_64(deserializer);
+var var_revision = sse_decode_u_64(deserializer);
+return BridgeAttachmentExportResult(host: var_host, sessionHandle: var_sessionHandle, epoch: var_epoch, registration: var_registration, revision: var_revision); }
+
+@protected BridgeAttachmentPage sse_decode_bridge_attachment_page(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_epoch = sse_decode_u_64(deserializer);
+var var_revision = sse_decode_u_64(deserializer);
+var var_total = sse_decode_u_64(deserializer);
+var var_offset = sse_decode_u_64(deserializer);
+var var_attachments = sse_decode_list_bridge_attachment_summary(deserializer);
+return BridgeAttachmentPage(epoch: var_epoch, revision: var_revision, total: var_total, offset: var_offset, attachments: var_attachments); }
+
+@protected BridgeAttachmentSummary sse_decode_bridge_attachment_summary(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_name = sse_decode_String(deserializer);
+var var_bytes = sse_decode_u_64(deserializer);
+return BridgeAttachmentSummary(name: var_name, bytes: var_bytes); }
+
+@protected BridgeAttachmentTextPreview sse_decode_bridge_attachment_text_preview(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_epoch = sse_decode_u_64(deserializer);
+var var_revision = sse_decode_u_64(deserializer);
+var var_text = sse_decode_String(deserializer);
+return BridgeAttachmentTextPreview(epoch: var_epoch, revision: var_revision, text: var_text); }
+
+@protected BridgeBackupItem sse_decode_bridge_backup_item(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_name = sse_decode_String(deserializer);
+var var_bytes = sse_decode_u_64(deserializer);
+var var_unixSeconds = sse_decode_u_64(deserializer);
+var var_kind = sse_decode_bridge_backup_kind(deserializer);
+var var_entryToken = sse_decode_u_64(deserializer);
+return BridgeBackupItem(name: var_name, bytes: var_bytes, unixSeconds: var_unixSeconds, kind: var_kind, entryToken: var_entryToken); }
+
+@protected BridgeBackupKind sse_decode_bridge_backup_kind(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_i_32(deserializer);
+        return BridgeBackupKind.values[inner]; }
+
+@protected BridgeBackupList sse_decode_bridge_backup_list(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_registration = sse_decode_u_64(deserializer);
+var var_sourceEpoch = sse_decode_u_64(deserializer);
+var var_total = sse_decode_u_64(deserializer);
+var var_offset = sse_decode_u_64(deserializer);
+var var_items = sse_decode_list_bridge_backup_item(deserializer);
+return BridgeBackupList(registration: var_registration, sourceEpoch: var_sourceEpoch, total: var_total, offset: var_offset, items: var_items); }
+
+@protected BridgeBackupReadError sse_decode_bridge_backup_read_error(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_i_32(deserializer);
+        return BridgeBackupReadError.values[inner]; }
+
+@protected BridgeBackupReadRequest sse_decode_bridge_backup_read_request(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_hostHandle = sse_decode_u_64(deserializer);
+var var_sourceHandle = sse_decode_u_64(deserializer);
+var var_sourceEpoch = sse_decode_u_64(deserializer);
+var var_sessionHandle = sse_decode_opt_box_autoadd_u_64(deserializer);
+var var_epoch = sse_decode_opt_box_autoadd_u_64(deserializer);
+var var_registration = sse_decode_u_64(deserializer);
+return BridgeBackupReadRequest(hostHandle: var_hostHandle, sourceHandle: var_sourceHandle, sourceEpoch: var_sourceEpoch, sessionHandle: var_sessionHandle, epoch: var_epoch, registration: var_registration); }
+
+@protected BridgeBackupRestoreError sse_decode_bridge_backup_restore_error(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_i_32(deserializer);
+        return BridgeBackupRestoreError.values[inner]; }
+
+@protected BridgeBackupRestoreResult sse_decode_bridge_backup_restore_result(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_host = sse_decode_u_64(deserializer);
+var var_writer = sse_decode_u_64(deserializer);
+var var_sessionHandle = sse_decode_u_64(deserializer);
+var var_epoch = sse_decode_u_64(deserializer);
+var var_readRegistration = sse_decode_u_64(deserializer);
+var var_verifiedToken = sse_decode_u_64(deserializer);
+return BridgeBackupRestoreResult(host: var_host, writer: var_writer, sessionHandle: var_sessionHandle, epoch: var_epoch, readRegistration: var_readRegistration, verifiedToken: var_verifiedToken); }
+
+@protected BridgeBackupVerification sse_decode_bridge_backup_verification(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_registration = sse_decode_u_64(deserializer);
+var var_sourceEpoch = sse_decode_u_64(deserializer);
+var var_name = sse_decode_opt_String(deserializer);
+var var_total = sse_decode_u_64(deserializer);
+var var_verifiedToken = sse_decode_u_64(deserializer);
+return BridgeBackupVerification(registration: var_registration, sourceEpoch: var_sourceEpoch, name: var_name, total: var_total, verifiedToken: var_verifiedToken); }
+
+@protected BridgeEditingAuthorization sse_decode_bridge_editing_authorization(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_host = sse_decode_u_64(deserializer);
+var var_source = sse_decode_u_64(deserializer);
+var var_sessionHandle = sse_decode_u_64(deserializer);
+var var_epoch = sse_decode_u_64(deserializer);
+var var_registration = sse_decode_u_64(deserializer);
+var var_writer = sse_decode_u_64(deserializer);
+var var_authority = sse_decode_u_64(deserializer);
+var var_revision = sse_decode_u_64(deserializer);
+var var_savedRevision = sse_decode_u_64(deserializer);
+var var_sourceEpoch = sse_decode_u_64(deserializer);
+var var_reusedWriter = sse_decode_bool(deserializer);
+return BridgeEditingAuthorization(host: var_host, source: var_source, sessionHandle: var_sessionHandle, epoch: var_epoch, registration: var_registration, writer: var_writer, authority: var_authority, revision: var_revision, savedRevision: var_savedRevision, sourceEpoch: var_sourceEpoch, reusedWriter: var_reusedWriter); }
+
+@protected BridgeEditingAuthorizationError sse_decode_bridge_editing_authorization_error(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_i_32(deserializer);
+        return BridgeEditingAuthorizationError.values[inner]; }
+
+@protected BridgeEntryContentMutation sse_decode_bridge_entry_content_mutation(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_kind = sse_decode_bridge_entry_content_mutation_kind(deserializer);
+var var_id = sse_decode_String(deserializer);
+var var_index = sse_decode_opt_box_autoadd_u_64(deserializer);
+var var_name = sse_decode_opt_String(deserializer);
+return BridgeEntryContentMutation(kind: var_kind, id: var_id, index: var_index, name: var_name); }
+
+@protected BridgeEntryContentMutationKind sse_decode_bridge_entry_content_mutation_kind(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_i_32(deserializer);
+        return BridgeEntryContentMutationKind.values[inner]; }
+
+@protected BridgeEntryDetail sse_decode_bridge_entry_detail(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_epoch = sse_decode_u_64(deserializer);
+var var_revision = sse_decode_u_64(deserializer);
+var var_id = sse_decode_String(deserializer);
+var var_fields = sse_decode_list_bridge_entry_field(deserializer);
+var var_tags = sse_decode_list_String(deserializer);
+var var_inheritedTags = sse_decode_list_String(deserializer);
+var var_location = sse_decode_opt_box_autoadd_bridge_entry_location(deserializer);
+var var_icon = sse_decode_opt_box_autoadd_bridge_entry_icon(deserializer);
+return BridgeEntryDetail(epoch: var_epoch, revision: var_revision, id: var_id, fields: var_fields, tags: var_tags, inheritedTags: var_inheritedTags, location: var_location, icon: var_icon); }
+
+@protected BridgeEntryField sse_decode_bridge_entry_field(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_name = sse_decode_String(deserializer);
+var var_protected = sse_decode_bool(deserializer);
+var var_empty = sse_decode_bool(deserializer);
+return BridgeEntryField(name: var_name, protected: var_protected, empty: var_empty); }
+
+@protected BridgeEntryFieldInput sse_decode_bridge_entry_field_input(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_name = sse_decode_String(deserializer);
+var var_value = sse_decode_String(deserializer);
+var var_protected = sse_decode_opt_box_autoadd_bool(deserializer);
+var var_remove = sse_decode_bool(deserializer);
+return BridgeEntryFieldInput(name: var_name, value: var_value, protected: var_protected, remove: var_remove); }
+
+@protected BridgeEntryFieldValue sse_decode_bridge_entry_field_value(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_epoch = sse_decode_u_64(deserializer);
+var var_revision = sse_decode_u_64(deserializer);
+var var_value = sse_decode_String(deserializer);
+return BridgeEntryFieldValue(epoch: var_epoch, revision: var_revision, value: var_value); }
+
+@protected BridgeEntryIcon sse_decode_bridge_entry_icon(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_kind = sse_decode_bridge_entry_icon_kind(deserializer);
+var var_index = sse_decode_opt_box_autoadd_u_32(deserializer);
+var var_base64 = sse_decode_opt_String(deserializer);
+return BridgeEntryIcon(kind: var_kind, index: var_index, base64: var_base64); }
+
+@protected BridgeEntryIconKind sse_decode_bridge_entry_icon_kind(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_i_32(deserializer);
+        return BridgeEntryIconKind.values[inner]; }
+
+@protected BridgeEntryLocation sse_decode_bridge_entry_location(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_group = sse_decode_String(deserializer);
+var var_name = sse_decode_String(deserializer);
+var var_recycled = sse_decode_bool(deserializer);
+return BridgeEntryLocation(group: var_group, name: var_name, recycled: var_recycled); }
+
+@protected BridgeEntryMutation sse_decode_bridge_entry_mutation(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_kind = sse_decode_bridge_entry_mutation_kind(deserializer);
+var var_id = sse_decode_String(deserializer);
+var var_targetGroup = sse_decode_opt_String(deserializer);
+var var_tags = sse_decode_list_String(deserializer);
+return BridgeEntryMutation(kind: var_kind, id: var_id, targetGroup: var_targetGroup, tags: var_tags); }
+
+@protected BridgeEntryMutationKind sse_decode_bridge_entry_mutation_kind(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_i_32(deserializer);
+        return BridgeEntryMutationKind.values[inner]; }
+
+@protected BridgeEntryPage sse_decode_bridge_entry_page(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_epoch = sse_decode_u_64(deserializer);
+var var_revision = sse_decode_u_64(deserializer);
+var var_offset = sse_decode_u_64(deserializer);
+var var_total = sse_decode_u_64(deserializer);
+var var_entries = sse_decode_list_bridge_entry_summary(deserializer);
+return BridgeEntryPage(epoch: var_epoch, revision: var_revision, offset: var_offset, total: var_total, entries: var_entries); }
+
+@protected BridgeEntryQuery sse_decode_bridge_entry_query(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_kind = sse_decode_bridge_entry_query_kind(deserializer);
+var var_value = sse_decode_String(deserializer);
+return BridgeEntryQuery(kind: var_kind, value: var_value); }
+
+@protected BridgeEntryQueryKind sse_decode_bridge_entry_query_kind(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_i_32(deserializer);
+        return BridgeEntryQueryKind.values[inner]; }
+
+@protected BridgeEntrySummary sse_decode_bridge_entry_summary(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_id = sse_decode_String(deserializer);
+var var_title = sse_decode_opt_String(deserializer);
+var var_username = sse_decode_opt_String(deserializer);
+return BridgeEntrySummary(id: var_id, title: var_title, username: var_username); }
+
+@protected BridgeEntryTotp sse_decode_bridge_entry_totp(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_epoch = sse_decode_u_64(deserializer);
+var var_revision = sse_decode_u_64(deserializer);
+var var_code = sse_decode_String(deserializer);
+var var_digits = sse_decode_u_8(deserializer);
+var var_period = sse_decode_u_32(deserializer);
+var var_expiresIn = sse_decode_u_32(deserializer);
+var var_sampledAt = sse_decode_u_64(deserializer);
+var var_validUntil = sse_decode_u_64(deserializer);
+return BridgeEntryTotp(epoch: var_epoch, revision: var_revision, code: var_code, digits: var_digits, period: var_period, expiresIn: var_expiresIn, sampledAt: var_sampledAt, validUntil: var_validUntil); }
+
+@protected BridgeEntryWorkspace sse_decode_bridge_entry_workspace(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_id = sse_decode_opt_String(deserializer);
+var var_group = sse_decode_opt_String(deserializer);
+var var_tags = sse_decode_opt_list_String(deserializer);
+var var_fields = sse_decode_list_bridge_entry_field_input(deserializer);
+var var_removeAttachments = sse_decode_list_String(deserializer);
+var var_attachmentTokens = sse_decode_list_String(deserializer);
+return BridgeEntryWorkspace(id: var_id, group: var_group, tags: var_tags, fields: var_fields, removeAttachments: var_removeAttachments, attachmentTokens: var_attachmentTokens); }
+
+@protected BridgeEntryWorkspaceResult sse_decode_bridge_entry_workspace_result(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_state = sse_decode_bridge_save_state(deserializer);
+var var_entryId = sse_decode_String(deserializer);
+return BridgeEntryWorkspaceResult(state: var_state, entryId: var_entryId); }
+
+@protected BridgeGeneratedPassword sse_decode_bridge_generated_password(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_epoch = sse_decode_u_64(deserializer);
+var var_revision = sse_decode_u_64(deserializer);
+var var_value = sse_decode_String(deserializer);
+var var_entropyBits = sse_decode_u_32(deserializer);
+return BridgeGeneratedPassword(epoch: var_epoch, revision: var_revision, value: var_value, entropyBits: var_entropyBits); }
+
+@protected BridgeGroupMutation sse_decode_bridge_group_mutation(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_kind = sse_decode_bridge_group_mutation_kind(deserializer);
+var var_id = sse_decode_opt_String(deserializer);
+var var_parent = sse_decode_opt_String(deserializer);
+var var_name = sse_decode_opt_String(deserializer);
+var var_tags = sse_decode_opt_list_String(deserializer);
+return BridgeGroupMutation(kind: var_kind, id: var_id, parent: var_parent, name: var_name, tags: var_tags); }
+
+@protected BridgeGroupMutationKind sse_decode_bridge_group_mutation_kind(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_i_32(deserializer);
+        return BridgeGroupMutationKind.values[inner]; }
+
+@protected BridgeGroupPage sse_decode_bridge_group_page(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_epoch = sse_decode_u_64(deserializer);
+var var_revision = sse_decode_u_64(deserializer);
+var var_offset = sse_decode_u_64(deserializer);
+var var_total = sse_decode_u_64(deserializer);
+var var_groups = sse_decode_list_bridge_group_summary(deserializer);
+return BridgeGroupPage(epoch: var_epoch, revision: var_revision, offset: var_offset, total: var_total, groups: var_groups); }
+
+@protected BridgeGroupSummary sse_decode_bridge_group_summary(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_id = sse_decode_String(deserializer);
+var var_parent = sse_decode_opt_String(deserializer);
+var var_name = sse_decode_String(deserializer);
+var var_path = sse_decode_String(deserializer);
+var var_tags = sse_decode_list_String(deserializer);
+var var_depth = sse_decode_u_32(deserializer);
+var var_hasChildren = sse_decode_bool(deserializer);
+var var_entries = sse_decode_u_64(deserializer);
+var var_recycleBin = sse_decode_bool(deserializer);
+var var_recycled = sse_decode_bool(deserializer);
+return BridgeGroupSummary(id: var_id, parent: var_parent, name: var_name, path: var_path, tags: var_tags, depth: var_depth, hasChildren: var_hasChildren, entries: var_entries, recycleBin: var_recycleBin, recycled: var_recycled); }
+
+@protected BridgeHistoryDetail sse_decode_bridge_history_detail(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_epoch = sse_decode_u_64(deserializer);
+var var_revision = sse_decode_u_64(deserializer);
+var var_index = sse_decode_u_64(deserializer);
+var var_fields = sse_decode_list_bridge_entry_field(deserializer);
+return BridgeHistoryDetail(epoch: var_epoch, revision: var_revision, index: var_index, fields: var_fields); }
+
+@protected BridgeHistoryField sse_decode_bridge_history_field(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_epoch = sse_decode_u_64(deserializer);
+var var_revision = sse_decode_u_64(deserializer);
+var var_value = sse_decode_String(deserializer);
+return BridgeHistoryField(epoch: var_epoch, revision: var_revision, value: var_value); }
+
+@protected BridgeHistoryPage sse_decode_bridge_history_page(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_epoch = sse_decode_u_64(deserializer);
+var var_revision = sse_decode_u_64(deserializer);
+var var_total = sse_decode_u_64(deserializer);
+var var_offset = sse_decode_u_64(deserializer);
+var var_history = sse_decode_list_bridge_history_summary(deserializer);
+return BridgeHistoryPage(epoch: var_epoch, revision: var_revision, total: var_total, offset: var_offset, history: var_history); }
+
+@protected BridgeHistorySummary sse_decode_bridge_history_summary(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_index = sse_decode_u_64(deserializer);
+var var_modified = sse_decode_opt_String(deserializer);
+var var_fields = sse_decode_u_64(deserializer);
+var var_attachments = sse_decode_u_64(deserializer);
+return BridgeHistorySummary(index: var_index, modified: var_modified, fields: var_fields, attachments: var_attachments); }
+
+@protected BridgeHostSession sse_decode_bridge_host_session(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_handle = sse_decode_u_64(deserializer);
+var var_epoch = sse_decode_u_64(deserializer);
+var var_unlocked = sse_decode_bool(deserializer);
+return BridgeHostSession(handle: var_handle, epoch: var_epoch, unlocked: var_unlocked); }
+
+@protected BridgeHostState sse_decode_bridge_host_state(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_generation = sse_decode_u_64(deserializer);
+var var_sessions = sse_decode_list_bridge_host_session(deserializer);
+return BridgeHostState(generation: var_generation, sessions: var_sessions); }
+
+@protected BridgeManualBackupError sse_decode_bridge_manual_backup_error(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_i_32(deserializer);
+        return BridgeManualBackupError.values[inner]; }
+
+@protected BridgeManualBackupOutcome sse_decode_bridge_manual_backup_outcome(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_i_32(deserializer);
+        return BridgeManualBackupOutcome.values[inner]; }
+
+@protected BridgeManualBackupReceipt sse_decode_bridge_manual_backup_receipt(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_host = sse_decode_u_64(deserializer);
+var var_sessionHandle = sse_decode_u_64(deserializer);
+var var_epoch = sse_decode_u_64(deserializer);
+var var_registration = sse_decode_u_64(deserializer);
+var var_request = sse_decode_u_64(deserializer);
+var var_revision = sse_decode_u_64(deserializer);
+return BridgeManualBackupReceipt(host: var_host, sessionHandle: var_sessionHandle, epoch: var_epoch, registration: var_registration, request: var_request, revision: var_revision); }
+
+@protected BridgeManualBackupResult sse_decode_bridge_manual_backup_result(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_host = sse_decode_u_64(deserializer);
+var var_sessionHandle = sse_decode_u_64(deserializer);
+var var_epoch = sse_decode_u_64(deserializer);
+var var_registration = sse_decode_u_64(deserializer);
+var var_request = sse_decode_u_64(deserializer);
+var var_revision = sse_decode_u_64(deserializer);
+var var_outcome = sse_decode_bridge_manual_backup_outcome(deserializer);
+return BridgeManualBackupResult(host: var_host, sessionHandle: var_sessionHandle, epoch: var_epoch, registration: var_registration, request: var_request, revision: var_revision, outcome: var_outcome); }
+
+@protected BridgePasswordOptions sse_decode_bridge_password_options(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_length = sse_decode_u_32(deserializer);
+var var_classes = sse_decode_u_32(deserializer);
+var var_excludeSimilar = sse_decode_bool(deserializer);
+var var_excluded = sse_decode_String(deserializer);
+return BridgePasswordOptions(length: var_length, classes: var_classes, excludeSimilar: var_excludeSimilar, excluded: var_excluded); }
+
+@protected BridgeQuickUnlockError sse_decode_bridge_quick_unlock_error(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_i_32(deserializer);
+        return BridgeQuickUnlockError.values[inner]; }
+
+@protected BridgeQuickUnlockState sse_decode_bridge_quick_unlock_state(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_host = sse_decode_u_64(deserializer);
+var var_source = sse_decode_u_64(deserializer);
+var var_enabled = sse_decode_bool(deserializer);
+var var_canEnable = sse_decode_bool(deserializer);
+var var_canDisable = sse_decode_bool(deserializer);
+var var_canAuthenticate = sse_decode_bool(deserializer);
+return BridgeQuickUnlockState(host: var_host, source: var_source, enabled: var_enabled, canEnable: var_canEnable, canDisable: var_canDisable, canAuthenticate: var_canAuthenticate); }
+
+@protected BridgeReadError sse_decode_bridge_read_error(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_i_32(deserializer);
+        return BridgeReadError.values[inner]; }
+
+@protected BridgeReadOnlyReason sse_decode_bridge_read_only_reason(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_i_32(deserializer);
+        return BridgeReadOnlyReason.values[inner]; }
+
+@protected BridgeRecoveryCatalogError sse_decode_bridge_recovery_catalog_error(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_i_32(deserializer);
+        return BridgeRecoveryCatalogError.values[inner]; }
+
+@protected BridgeRecoveryCatalogItem sse_decode_bridge_recovery_catalog_item(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_sourceId = sse_decode_list_prim_u_8_strict(deserializer);
+var var_name = sse_decode_String(deserializer);
+var var_unavailable = sse_decode_bool(deserializer);
+return BridgeRecoveryCatalogItem(sourceId: var_sourceId, name: var_name, unavailable: var_unavailable); }
+
+@protected BridgeRecoveryCatalogPage sse_decode_bridge_recovery_catalog_page(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_host = sse_decode_u_64(deserializer);
+var var_registration = sse_decode_u_64(deserializer);
+var var_generation = sse_decode_u_64(deserializer);
+var var_offset = sse_decode_u_64(deserializer);
+var var_nextOffset = sse_decode_opt_box_autoadd_u_64(deserializer);
+var var_items = sse_decode_list_bridge_recovery_catalog_item(deserializer);
+return BridgeRecoveryCatalogPage(host: var_host, registration: var_registration, generation: var_generation, offset: var_offset, nextOffset: var_nextOffset, items: var_items); }
+
+@protected BridgeRecoveryCleanupError sse_decode_bridge_recovery_cleanup_error(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_i_32(deserializer);
+        return BridgeRecoveryCleanupError.values[inner]; }
+
+@protected BridgeRecoveryCleanupResult sse_decode_bridge_recovery_cleanup_result(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_host = sse_decode_u_64(deserializer);
+var var_source = sse_decode_u_64(deserializer);
+var var_registration = sse_decode_u_64(deserializer);
+var var_sourceEpoch = sse_decode_u_64(deserializer);
+return BridgeRecoveryCleanupResult(host: var_host, source: var_source, registration: var_registration, sourceEpoch: var_sourceEpoch); }
+
+@protected BridgeRecoveryCopyCompletion sse_decode_bridge_recovery_copy_completion(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_host = sse_decode_u_64(deserializer);
+var var_source = sse_decode_u_64(deserializer);
+var var_request = sse_decode_u_64(deserializer);
+var var_registration = sse_decode_u_64(deserializer);
+var var_revision = sse_decode_u_64(deserializer);
+return BridgeRecoveryCopyCompletion(host: var_host, source: var_source, request: var_request, registration: var_registration, revision: var_revision); }
+
+@protected BridgeRecoveryCopyError sse_decode_bridge_recovery_copy_error(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_i_32(deserializer);
+        return BridgeRecoveryCopyError.values[inner]; }
+
+@protected BridgeRecoveryCopyOutcome sse_decode_bridge_recovery_copy_outcome(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_i_32(deserializer);
+        return BridgeRecoveryCopyOutcome.values[inner]; }
+
+@protected BridgeRecoveryCopyReceipt sse_decode_bridge_recovery_copy_receipt(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_host = sse_decode_u_64(deserializer);
+var var_source = sse_decode_u_64(deserializer);
+var var_registration = sse_decode_u_64(deserializer);
+var var_request = sse_decode_u_64(deserializer);
+var var_revision = sse_decode_u_64(deserializer);
+return BridgeRecoveryCopyReceipt(host: var_host, source: var_source, registration: var_registration, request: var_request, revision: var_revision); }
+
+@protected BridgeRecoveryCopyResult sse_decode_bridge_recovery_copy_result(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_host = sse_decode_u_64(deserializer);
+var var_source = sse_decode_u_64(deserializer);
+var var_request = sse_decode_u_64(deserializer);
+var var_registration = sse_decode_u_64(deserializer);
+var var_revision = sse_decode_u_64(deserializer);
+var var_outcome = sse_decode_bridge_recovery_copy_outcome(deserializer);
+return BridgeRecoveryCopyResult(host: var_host, source: var_source, request: var_request, registration: var_registration, revision: var_revision, outcome: var_outcome); }
+
+@protected BridgeRecoveryDiscardError sse_decode_bridge_recovery_discard_error(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_i_32(deserializer);
+        return BridgeRecoveryDiscardError.values[inner]; }
+
+@protected BridgeRecoveryDiscardExecution sse_decode_bridge_recovery_discard_execution(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_host = sse_decode_u_64(deserializer);
+var var_ticket = sse_decode_u_64(deserializer);
+var var_registration = sse_decode_u_64(deserializer);
+var var_revoked = sse_decode_bool(deserializer);
+var var_error = sse_decode_opt_box_autoadd_bridge_recovery_discard_error(deserializer);
+return BridgeRecoveryDiscardExecution(host: var_host, ticket: var_ticket, registration: var_registration, revoked: var_revoked, error: var_error); }
+
+@protected BridgeRecoveryDiscardTicket sse_decode_bridge_recovery_discard_ticket(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_host = sse_decode_u_64(deserializer);
+var var_source = sse_decode_u_64(deserializer);
+var var_registration = sse_decode_u_64(deserializer);
+var var_ticket = sse_decode_u_64(deserializer);
+return BridgeRecoveryDiscardTicket(host: var_host, source: var_source, registration: var_registration, ticket: var_ticket); }
+
+@protected BridgeRecoveryDisposition sse_decode_bridge_recovery_disposition(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_i_32(deserializer);
+        return BridgeRecoveryDisposition.values[inner]; }
+
+@protected BridgeRecoveryState sse_decode_bridge_recovery_state(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_host = sse_decode_u_64(deserializer);
+var var_source = sse_decode_u_64(deserializer);
+var var_sourceEpoch = sse_decode_u_64(deserializer);
+var var_registration = sse_decode_u_64(deserializer);
+var var_disposition = sse_decode_bridge_recovery_disposition(deserializer);
+return BridgeRecoveryState(host: var_host, source: var_source, sourceEpoch: var_sourceEpoch, registration: var_registration, disposition: var_disposition); }
+
+@protected BridgeRecoveryStateError sse_decode_bridge_recovery_state_error(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_i_32(deserializer);
+        return BridgeRecoveryStateError.values[inner]; }
+
+@protected BridgeRecoveryUnlock sse_decode_bridge_recovery_unlock(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_host = sse_decode_u_64(deserializer);
+var var_source = sse_decode_u_64(deserializer);
+var var_sessionHandle = sse_decode_u_64(deserializer);
+var var_epoch = sse_decode_u_64(deserializer);
+var var_vaultName = sse_decode_opt_String(deserializer);
+var var_writer = sse_decode_u_64(deserializer);
+var var_authority = sse_decode_u_64(deserializer);
+var var_registration = sse_decode_u_64(deserializer);
+return BridgeRecoveryUnlock(host: var_host, source: var_source, sessionHandle: var_sessionHandle, epoch: var_epoch, vaultName: var_vaultName, writer: var_writer, authority: var_authority, registration: var_registration); }
+
+@protected BridgeRecoveryUnlockError sse_decode_bridge_recovery_unlock_error(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_i_32(deserializer);
+        return BridgeRecoveryUnlockError.values[inner]; }
+
+@protected BridgeSafeSavePolicy sse_decode_bridge_safe_save_policy(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_automaticEnabled = sse_decode_bool(deserializer);
+var var_retentionLimit = sse_decode_u_32(deserializer);
+return BridgeSafeSavePolicy(automaticEnabled: var_automaticEnabled, retentionLimit: var_retentionLimit); }
+
+@protected BridgeSafeSaveRequest sse_decode_bridge_safe_save_request(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_hostHandle = sse_decode_u_64(deserializer);
+var var_writer = sse_decode_u_64(deserializer);
+var var_sessionHandle = sse_decode_u_64(deserializer);
+var var_epoch = sse_decode_u_64(deserializer);
+var var_registration = sse_decode_u_64(deserializer);
+return BridgeSafeSaveRequest(hostHandle: var_hostHandle, writer: var_writer, sessionHandle: var_sessionHandle, epoch: var_epoch, registration: var_registration); }
+
+@protected BridgeSaveError sse_decode_bridge_save_error(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_i_32(deserializer);
+        return BridgeSaveError.values[inner]; }
+
+@protected BridgeSavePhase sse_decode_bridge_save_phase(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_i_32(deserializer);
+        return BridgeSavePhase.values[inner]; }
+
+@protected BridgeSaveState sse_decode_bridge_save_state(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_epoch = sse_decode_u_64(deserializer);
+var var_revision = sse_decode_u_64(deserializer);
+var var_savedRevision = sse_decode_u_64(deserializer);
+var var_phase = sse_decode_bridge_save_phase(deserializer);
+return BridgeSaveState(epoch: var_epoch, revision: var_revision, savedRevision: var_savedRevision, phase: var_phase); }
+
+@protected BridgeSessionCopyCompletion sse_decode_bridge_session_copy_completion(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_host = sse_decode_u_64(deserializer);
+var var_sessionHandle = sse_decode_u_64(deserializer);
+var var_epoch = sse_decode_u_64(deserializer);
+var var_request = sse_decode_u_64(deserializer);
+var var_registration = sse_decode_u_64(deserializer);
+var var_revision = sse_decode_u_64(deserializer);
+return BridgeSessionCopyCompletion(host: var_host, sessionHandle: var_sessionHandle, epoch: var_epoch, request: var_request, registration: var_registration, revision: var_revision); }
+
+@protected BridgeSessionCopyError sse_decode_bridge_session_copy_error(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_i_32(deserializer);
+        return BridgeSessionCopyError.values[inner]; }
+
+@protected BridgeSessionCopyOutcome sse_decode_bridge_session_copy_outcome(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_i_32(deserializer);
+        return BridgeSessionCopyOutcome.values[inner]; }
+
+@protected BridgeSessionCopyReceipt sse_decode_bridge_session_copy_receipt(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_host = sse_decode_u_64(deserializer);
+var var_sessionHandle = sse_decode_u_64(deserializer);
+var var_epoch = sse_decode_u_64(deserializer);
+var var_registration = sse_decode_u_64(deserializer);
+var var_request = sse_decode_u_64(deserializer);
+var var_revision = sse_decode_u_64(deserializer);
+return BridgeSessionCopyReceipt(host: var_host, sessionHandle: var_sessionHandle, epoch: var_epoch, registration: var_registration, request: var_request, revision: var_revision); }
+
+@protected BridgeSessionCopyResult sse_decode_bridge_session_copy_result(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_host = sse_decode_u_64(deserializer);
+var var_sessionHandle = sse_decode_u_64(deserializer);
+var var_epoch = sse_decode_u_64(deserializer);
+var var_registration = sse_decode_u_64(deserializer);
+var var_request = sse_decode_u_64(deserializer);
+var var_revision = sse_decode_u_64(deserializer);
+var var_outcome = sse_decode_bridge_session_copy_outcome(deserializer);
+return BridgeSessionCopyResult(host: var_host, sessionHandle: var_sessionHandle, epoch: var_epoch, registration: var_registration, request: var_request, revision: var_revision, outcome: var_outcome); }
+
+@protected BridgeSessionWriteState sse_decode_bridge_session_write_state(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_epoch = sse_decode_u_64(deserializer);
+var var_revision = sse_decode_u_64(deserializer);
+var var_dirty = sse_decode_bool(deserializer);
+var var_canSave = sse_decode_bool(deserializer);
+var var_needsRecovery = sse_decode_bool(deserializer);
+var var_readOnlyReasons = sse_decode_list_bridge_read_only_reason(deserializer);
+return BridgeSessionWriteState(epoch: var_epoch, revision: var_revision, dirty: var_dirty, canSave: var_canSave, needsRecovery: var_needsRecovery, readOnlyReasons: var_readOnlyReasons); }
+
+@protected BridgeStructuralActionKind sse_decode_bridge_structural_action_kind(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_i_32(deserializer);
+        return BridgeStructuralActionKind.values[inner]; }
+
+@protected BridgeStructuralHistory sse_decode_bridge_structural_history(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_epoch = sse_decode_u_64(deserializer);
+var var_revision = sse_decode_u_64(deserializer);
+var var_savedRevision = sse_decode_u_64(deserializer);
+var var_cursor = sse_decode_u_64(deserializer);
+var var_canUndo = sse_decode_bool(deserializer);
+var var_canRedo = sse_decode_bool(deserializer);
+var var_pending = sse_decode_bool(deserializer);
+var var_undoKind = sse_decode_opt_box_autoadd_bridge_structural_action_kind(deserializer);
+var var_redoKind = sse_decode_opt_box_autoadd_bridge_structural_action_kind(deserializer);
+var var_undoCount = sse_decode_u_32(deserializer);
+var var_redoCount = sse_decode_u_32(deserializer);
+var var_blocked = sse_decode_bridge_structural_history_blocked(deserializer);
+return BridgeStructuralHistory(epoch: var_epoch, revision: var_revision, savedRevision: var_savedRevision, cursor: var_cursor, canUndo: var_canUndo, canRedo: var_canRedo, pending: var_pending, undoKind: var_undoKind, redoKind: var_redoKind, undoCount: var_undoCount, redoCount: var_redoCount, blocked: var_blocked); }
+
+@protected BridgeStructuralHistoryBlocked sse_decode_bridge_structural_history_blocked(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_i_32(deserializer);
+        return BridgeStructuralHistoryBlocked.values[inner]; }
+
+@protected BridgeStructuralHistoryDirection sse_decode_bridge_structural_history_direction(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_i_32(deserializer);
+        return BridgeStructuralHistoryDirection.values[inner]; }
+
+@protected BridgeTotpAlgorithm sse_decode_bridge_totp_algorithm(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_i_32(deserializer);
+        return BridgeTotpAlgorithm.values[inner]; }
+
+@protected BridgeTotpMetadata sse_decode_bridge_totp_metadata(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_algorithm = sse_decode_bridge_totp_algorithm(deserializer);
+var var_digits = sse_decode_u_8(deserializer);
+var var_period = sse_decode_u_32(deserializer);
+return BridgeTotpMetadata(algorithm: var_algorithm, digits: var_digits, period: var_period); }
+
+@protected BridgeUnlockError sse_decode_bridge_unlock_error(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_i_32(deserializer);
+        return BridgeUnlockError.values[inner]; }
+
+@protected BridgeVaultCreationError sse_decode_bridge_vault_creation_error(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_i_32(deserializer);
+        return BridgeVaultCreationError.values[inner]; }
+
+@protected BridgeVaultCreationPhase sse_decode_bridge_vault_creation_phase(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_i_32(deserializer);
+        return BridgeVaultCreationPhase.values[inner]; }
+
+@protected BridgeVaultCreationReceipt sse_decode_bridge_vault_creation_receipt(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_host = sse_decode_u_64(deserializer);
+var var_request = sse_decode_u_64(deserializer);
+var var_registration = sse_decode_u_64(deserializer);
+var var_phase = sse_decode_bridge_vault_creation_phase(deserializer);
+return BridgeVaultCreationReceipt(host: var_host, request: var_request, registration: var_registration, phase: var_phase); }
+
+@protected BridgeVaultMetadataMutation sse_decode_bridge_vault_metadata_mutation(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_name = sse_decode_opt_String(deserializer);
+var var_historyMaxItems = sse_decode_opt_box_autoadd_i_64(deserializer);
+var var_historyMaxSize = sse_decode_opt_box_autoadd_i_64(deserializer);
+var var_recycleBinEnabled = sse_decode_opt_box_autoadd_bool(deserializer);
+var var_confirmHistoryPruning = sse_decode_bool(deserializer);
+return BridgeVaultMetadataMutation(name: var_name, historyMaxItems: var_historyMaxItems, historyMaxSize: var_historyMaxSize, recycleBinEnabled: var_recycleBinEnabled, confirmHistoryPruning: var_confirmHistoryPruning); }
+
+@protected BridgeVaultSettings sse_decode_bridge_vault_settings(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_epoch = sse_decode_u_64(deserializer);
+var var_revision = sse_decode_u_64(deserializer);
+var var_name = sse_decode_opt_String(deserializer);
+var var_historyMaxItems = sse_decode_opt_box_autoadd_i_64(deserializer);
+var var_historyMaxSize = sse_decode_opt_box_autoadd_i_64(deserializer);
+var var_recycleBinEnabled = sse_decode_opt_box_autoadd_bool(deserializer);
+var var_recycleBinGroup = sse_decode_opt_String(deserializer);
+return BridgeVaultSettings(epoch: var_epoch, revision: var_revision, name: var_name, historyMaxItems: var_historyMaxItems, historyMaxSize: var_historyMaxSize, recycleBinEnabled: var_recycleBinEnabled, recycleBinGroup: var_recycleBinGroup); }
+
+@protected BridgeVaultUnlock sse_decode_bridge_vault_unlock(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_host = sse_decode_u_64(deserializer);
+var var_source = sse_decode_u_64(deserializer);
+var var_sessionHandle = sse_decode_u_64(deserializer);
+var var_epoch = sse_decode_u_64(deserializer);
+var var_editable = sse_decode_bool(deserializer);
+var var_vaultName = sse_decode_opt_String(deserializer);
+return BridgeVaultUnlock(host: var_host, source: var_source, sessionHandle: var_sessionHandle, epoch: var_epoch, editable: var_editable, vaultName: var_vaultName); }
+
+@protected BridgeWebsiteLaunch sse_decode_bridge_website_launch(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_epoch = sse_decode_u_64(deserializer);
+var var_revision = sse_decode_u_64(deserializer);
+var var_launchToken = sse_decode_u_64(deserializer);
+return BridgeWebsiteLaunch(epoch: var_epoch, revision: var_revision, launchToken: var_launchToken); }
+
+@protected int sse_decode_i_32(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+return deserializer.buffer.getInt32(); }
+
+@protected PlatformInt64 sse_decode_i_64(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+return deserializer.buffer.getPlatformInt64(); }
+
+@protected List<String> sse_decode_list_String(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+        var len_ = sse_decode_i_32(deserializer);
+        var ans_ = <String>[];
+        for (var idx_ = 0; idx_ < len_; ++idx_) { ans_.add(sse_decode_String(deserializer)); }
+        return ans_;
+         }
+
+@protected List<BridgeAttachmentSummary> sse_decode_list_bridge_attachment_summary(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+        var len_ = sse_decode_i_32(deserializer);
+        var ans_ = <BridgeAttachmentSummary>[];
+        for (var idx_ = 0; idx_ < len_; ++idx_) { ans_.add(sse_decode_bridge_attachment_summary(deserializer)); }
+        return ans_;
+         }
+
+@protected List<BridgeBackupItem> sse_decode_list_bridge_backup_item(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+        var len_ = sse_decode_i_32(deserializer);
+        var ans_ = <BridgeBackupItem>[];
+        for (var idx_ = 0; idx_ < len_; ++idx_) { ans_.add(sse_decode_bridge_backup_item(deserializer)); }
+        return ans_;
+         }
+
+@protected List<BridgeEntryField> sse_decode_list_bridge_entry_field(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+        var len_ = sse_decode_i_32(deserializer);
+        var ans_ = <BridgeEntryField>[];
+        for (var idx_ = 0; idx_ < len_; ++idx_) { ans_.add(sse_decode_bridge_entry_field(deserializer)); }
+        return ans_;
+         }
+
+@protected List<BridgeEntryFieldInput> sse_decode_list_bridge_entry_field_input(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+        var len_ = sse_decode_i_32(deserializer);
+        var ans_ = <BridgeEntryFieldInput>[];
+        for (var idx_ = 0; idx_ < len_; ++idx_) { ans_.add(sse_decode_bridge_entry_field_input(deserializer)); }
+        return ans_;
+         }
+
+@protected List<BridgeEntryMutation> sse_decode_list_bridge_entry_mutation(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+        var len_ = sse_decode_i_32(deserializer);
+        var ans_ = <BridgeEntryMutation>[];
+        for (var idx_ = 0; idx_ < len_; ++idx_) { ans_.add(sse_decode_bridge_entry_mutation(deserializer)); }
+        return ans_;
+         }
+
+@protected List<BridgeEntrySummary> sse_decode_list_bridge_entry_summary(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+        var len_ = sse_decode_i_32(deserializer);
+        var ans_ = <BridgeEntrySummary>[];
+        for (var idx_ = 0; idx_ < len_; ++idx_) { ans_.add(sse_decode_bridge_entry_summary(deserializer)); }
+        return ans_;
+         }
+
+@protected List<BridgeGroupSummary> sse_decode_list_bridge_group_summary(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+        var len_ = sse_decode_i_32(deserializer);
+        var ans_ = <BridgeGroupSummary>[];
+        for (var idx_ = 0; idx_ < len_; ++idx_) { ans_.add(sse_decode_bridge_group_summary(deserializer)); }
+        return ans_;
+         }
+
+@protected List<BridgeHistorySummary> sse_decode_list_bridge_history_summary(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+        var len_ = sse_decode_i_32(deserializer);
+        var ans_ = <BridgeHistorySummary>[];
+        for (var idx_ = 0; idx_ < len_; ++idx_) { ans_.add(sse_decode_bridge_history_summary(deserializer)); }
+        return ans_;
+         }
+
+@protected List<BridgeHostSession> sse_decode_list_bridge_host_session(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+        var len_ = sse_decode_i_32(deserializer);
+        var ans_ = <BridgeHostSession>[];
+        for (var idx_ = 0; idx_ < len_; ++idx_) { ans_.add(sse_decode_bridge_host_session(deserializer)); }
+        return ans_;
+         }
+
+@protected List<BridgeReadOnlyReason> sse_decode_list_bridge_read_only_reason(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+        var len_ = sse_decode_i_32(deserializer);
+        var ans_ = <BridgeReadOnlyReason>[];
+        for (var idx_ = 0; idx_ < len_; ++idx_) { ans_.add(sse_decode_bridge_read_only_reason(deserializer)); }
+        return ans_;
+         }
+
+@protected List<BridgeRecoveryCatalogItem> sse_decode_list_bridge_recovery_catalog_item(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+        var len_ = sse_decode_i_32(deserializer);
+        var ans_ = <BridgeRecoveryCatalogItem>[];
+        for (var idx_ = 0; idx_ < len_; ++idx_) { ans_.add(sse_decode_bridge_recovery_catalog_item(deserializer)); }
+        return ans_;
+         }
+
+@protected Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var len_ = sse_decode_i_32(deserializer);
+                return deserializer.buffer.getUint8List(len_); }
+
+@protected String? sse_decode_opt_String(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+            if (sse_decode_bool(deserializer)) {
+                return (sse_decode_String(deserializer));
+            } else {
+                return null;
+            }
+             }
+
+@protected bool? sse_decode_opt_box_autoadd_bool(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+            if (sse_decode_bool(deserializer)) {
+                return (sse_decode_box_autoadd_bool(deserializer));
+            } else {
+                return null;
+            }
+             }
+
+@protected BridgeEntryIcon? sse_decode_opt_box_autoadd_bridge_entry_icon(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+            if (sse_decode_bool(deserializer)) {
+                return (sse_decode_box_autoadd_bridge_entry_icon(deserializer));
+            } else {
+                return null;
+            }
+             }
+
+@protected BridgeEntryLocation? sse_decode_opt_box_autoadd_bridge_entry_location(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+            if (sse_decode_bool(deserializer)) {
+                return (sse_decode_box_autoadd_bridge_entry_location(deserializer));
+            } else {
+                return null;
+            }
+             }
+
+@protected BridgeEntryTotp? sse_decode_opt_box_autoadd_bridge_entry_totp(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+            if (sse_decode_bool(deserializer)) {
+                return (sse_decode_box_autoadd_bridge_entry_totp(deserializer));
+            } else {
+                return null;
+            }
+             }
+
+@protected BridgeRecoveryDiscardError? sse_decode_opt_box_autoadd_bridge_recovery_discard_error(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+            if (sse_decode_bool(deserializer)) {
+                return (sse_decode_box_autoadd_bridge_recovery_discard_error(deserializer));
+            } else {
+                return null;
+            }
+             }
+
+@protected BridgeStructuralActionKind? sse_decode_opt_box_autoadd_bridge_structural_action_kind(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+            if (sse_decode_bool(deserializer)) {
+                return (sse_decode_box_autoadd_bridge_structural_action_kind(deserializer));
+            } else {
+                return null;
+            }
+             }
+
+@protected BridgeTotpMetadata? sse_decode_opt_box_autoadd_bridge_totp_metadata(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+            if (sse_decode_bool(deserializer)) {
+                return (sse_decode_box_autoadd_bridge_totp_metadata(deserializer));
+            } else {
+                return null;
+            }
+             }
+
+@protected PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+            if (sse_decode_bool(deserializer)) {
+                return (sse_decode_box_autoadd_i_64(deserializer));
+            } else {
+                return null;
+            }
+             }
+
+@protected int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+            if (sse_decode_bool(deserializer)) {
+                return (sse_decode_box_autoadd_u_32(deserializer));
+            } else {
+                return null;
+            }
+             }
+
+@protected BigInt? sse_decode_opt_box_autoadd_u_64(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+            if (sse_decode_bool(deserializer)) {
+                return (sse_decode_box_autoadd_u_64(deserializer));
+            } else {
+                return null;
+            }
+             }
+
+@protected List<String>? sse_decode_opt_list_String(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+            if (sse_decode_bool(deserializer)) {
+                return (sse_decode_list_String(deserializer));
+            } else {
+                return null;
+            }
+             }
+
+@protected int sse_decode_u_32(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+return deserializer.buffer.getUint32(); }
+
+@protected BigInt sse_decode_u_64(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+return deserializer.buffer.getBigUint64(); }
+
+@protected int sse_decode_u_8(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+return deserializer.buffer.getUint8(); }
+
+@protected void sse_decode_unit(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+ }
+
+@protected void sse_encode_String(String self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_list_prim_u_8_strict(utf8.encoder.convert(self), serializer); }
+
+@protected void sse_encode_bool(bool self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+serializer.buffer.putUint8(self ? 1 : 0); }
+
+@protected void sse_encode_box_autoadd_bool(bool self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_bool(self, serializer); }
+
+@protected void sse_encode_box_autoadd_bridge_backup_read_request(BridgeBackupReadRequest self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_bridge_backup_read_request(self, serializer); }
+
+@protected void sse_encode_box_autoadd_bridge_entry_content_mutation(BridgeEntryContentMutation self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_bridge_entry_content_mutation(self, serializer); }
+
+@protected void sse_encode_box_autoadd_bridge_entry_icon(BridgeEntryIcon self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_bridge_entry_icon(self, serializer); }
+
+@protected void sse_encode_box_autoadd_bridge_entry_location(BridgeEntryLocation self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_bridge_entry_location(self, serializer); }
+
+@protected void sse_encode_box_autoadd_bridge_entry_query(BridgeEntryQuery self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_bridge_entry_query(self, serializer); }
+
+@protected void sse_encode_box_autoadd_bridge_entry_totp(BridgeEntryTotp self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_bridge_entry_totp(self, serializer); }
+
+@protected void sse_encode_box_autoadd_bridge_entry_workspace(BridgeEntryWorkspace self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_bridge_entry_workspace(self, serializer); }
+
+@protected void sse_encode_box_autoadd_bridge_group_mutation(BridgeGroupMutation self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_bridge_group_mutation(self, serializer); }
+
+@protected void sse_encode_box_autoadd_bridge_password_options(BridgePasswordOptions self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_bridge_password_options(self, serializer); }
+
+@protected void sse_encode_box_autoadd_bridge_recovery_discard_error(BridgeRecoveryDiscardError self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_bridge_recovery_discard_error(self, serializer); }
+
+@protected void sse_encode_box_autoadd_bridge_safe_save_policy(BridgeSafeSavePolicy self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_bridge_safe_save_policy(self, serializer); }
+
+@protected void sse_encode_box_autoadd_bridge_safe_save_request(BridgeSafeSaveRequest self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_bridge_safe_save_request(self, serializer); }
+
+@protected void sse_encode_box_autoadd_bridge_structural_action_kind(BridgeStructuralActionKind self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_bridge_structural_action_kind(self, serializer); }
+
+@protected void sse_encode_box_autoadd_bridge_totp_metadata(BridgeTotpMetadata self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_bridge_totp_metadata(self, serializer); }
+
+@protected void sse_encode_box_autoadd_bridge_vault_metadata_mutation(BridgeVaultMetadataMutation self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_bridge_vault_metadata_mutation(self, serializer); }
+
+@protected void sse_encode_box_autoadd_i_64(PlatformInt64 self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_64(self, serializer); }
+
+@protected void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_32(self, serializer); }
+
+@protected void sse_encode_box_autoadd_u_64(BigInt self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self, serializer); }
+
+@protected void sse_encode_bridge_attachment_export_error(BridgeAttachmentExportError self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.index, serializer); }
+
+@protected void sse_encode_bridge_attachment_export_result(BridgeAttachmentExportResult self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.host, serializer);
+sse_encode_u_64(self.sessionHandle, serializer);
+sse_encode_u_64(self.epoch, serializer);
+sse_encode_u_64(self.registration, serializer);
+sse_encode_u_64(self.revision, serializer);
+ }
+
+@protected void sse_encode_bridge_attachment_page(BridgeAttachmentPage self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.epoch, serializer);
+sse_encode_u_64(self.revision, serializer);
+sse_encode_u_64(self.total, serializer);
+sse_encode_u_64(self.offset, serializer);
+sse_encode_list_bridge_attachment_summary(self.attachments, serializer);
+ }
+
+@protected void sse_encode_bridge_attachment_summary(BridgeAttachmentSummary self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_String(self.name, serializer);
+sse_encode_u_64(self.bytes, serializer);
+ }
+
+@protected void sse_encode_bridge_attachment_text_preview(BridgeAttachmentTextPreview self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.epoch, serializer);
+sse_encode_u_64(self.revision, serializer);
+sse_encode_String(self.text, serializer);
+ }
+
+@protected void sse_encode_bridge_backup_item(BridgeBackupItem self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_String(self.name, serializer);
+sse_encode_u_64(self.bytes, serializer);
+sse_encode_u_64(self.unixSeconds, serializer);
+sse_encode_bridge_backup_kind(self.kind, serializer);
+sse_encode_u_64(self.entryToken, serializer);
+ }
+
+@protected void sse_encode_bridge_backup_kind(BridgeBackupKind self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.index, serializer); }
+
+@protected void sse_encode_bridge_backup_list(BridgeBackupList self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.registration, serializer);
+sse_encode_u_64(self.sourceEpoch, serializer);
+sse_encode_u_64(self.total, serializer);
+sse_encode_u_64(self.offset, serializer);
+sse_encode_list_bridge_backup_item(self.items, serializer);
+ }
+
+@protected void sse_encode_bridge_backup_read_error(BridgeBackupReadError self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.index, serializer); }
+
+@protected void sse_encode_bridge_backup_read_request(BridgeBackupReadRequest self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.hostHandle, serializer);
+sse_encode_u_64(self.sourceHandle, serializer);
+sse_encode_u_64(self.sourceEpoch, serializer);
+sse_encode_opt_box_autoadd_u_64(self.sessionHandle, serializer);
+sse_encode_opt_box_autoadd_u_64(self.epoch, serializer);
+sse_encode_u_64(self.registration, serializer);
+ }
+
+@protected void sse_encode_bridge_backup_restore_error(BridgeBackupRestoreError self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.index, serializer); }
+
+@protected void sse_encode_bridge_backup_restore_result(BridgeBackupRestoreResult self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.host, serializer);
+sse_encode_u_64(self.writer, serializer);
+sse_encode_u_64(self.sessionHandle, serializer);
+sse_encode_u_64(self.epoch, serializer);
+sse_encode_u_64(self.readRegistration, serializer);
+sse_encode_u_64(self.verifiedToken, serializer);
+ }
+
+@protected void sse_encode_bridge_backup_verification(BridgeBackupVerification self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.registration, serializer);
+sse_encode_u_64(self.sourceEpoch, serializer);
+sse_encode_opt_String(self.name, serializer);
+sse_encode_u_64(self.total, serializer);
+sse_encode_u_64(self.verifiedToken, serializer);
+ }
+
+@protected void sse_encode_bridge_editing_authorization(BridgeEditingAuthorization self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.host, serializer);
+sse_encode_u_64(self.source, serializer);
+sse_encode_u_64(self.sessionHandle, serializer);
+sse_encode_u_64(self.epoch, serializer);
+sse_encode_u_64(self.registration, serializer);
+sse_encode_u_64(self.writer, serializer);
+sse_encode_u_64(self.authority, serializer);
+sse_encode_u_64(self.revision, serializer);
+sse_encode_u_64(self.savedRevision, serializer);
+sse_encode_u_64(self.sourceEpoch, serializer);
+sse_encode_bool(self.reusedWriter, serializer);
+ }
+
+@protected void sse_encode_bridge_editing_authorization_error(BridgeEditingAuthorizationError self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.index, serializer); }
+
+@protected void sse_encode_bridge_entry_content_mutation(BridgeEntryContentMutation self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_bridge_entry_content_mutation_kind(self.kind, serializer);
+sse_encode_String(self.id, serializer);
+sse_encode_opt_box_autoadd_u_64(self.index, serializer);
+sse_encode_opt_String(self.name, serializer);
+ }
+
+@protected void sse_encode_bridge_entry_content_mutation_kind(BridgeEntryContentMutationKind self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.index, serializer); }
+
+@protected void sse_encode_bridge_entry_detail(BridgeEntryDetail self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.epoch, serializer);
+sse_encode_u_64(self.revision, serializer);
+sse_encode_String(self.id, serializer);
+sse_encode_list_bridge_entry_field(self.fields, serializer);
+sse_encode_list_String(self.tags, serializer);
+sse_encode_list_String(self.inheritedTags, serializer);
+sse_encode_opt_box_autoadd_bridge_entry_location(self.location, serializer);
+sse_encode_opt_box_autoadd_bridge_entry_icon(self.icon, serializer);
+ }
+
+@protected void sse_encode_bridge_entry_field(BridgeEntryField self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_String(self.name, serializer);
+sse_encode_bool(self.protected, serializer);
+sse_encode_bool(self.empty, serializer);
+ }
+
+@protected void sse_encode_bridge_entry_field_input(BridgeEntryFieldInput self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_String(self.name, serializer);
+sse_encode_String(self.value, serializer);
+sse_encode_opt_box_autoadd_bool(self.protected, serializer);
+sse_encode_bool(self.remove, serializer);
+ }
+
+@protected void sse_encode_bridge_entry_field_value(BridgeEntryFieldValue self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.epoch, serializer);
+sse_encode_u_64(self.revision, serializer);
+sse_encode_String(self.value, serializer);
+ }
+
+@protected void sse_encode_bridge_entry_icon(BridgeEntryIcon self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_bridge_entry_icon_kind(self.kind, serializer);
+sse_encode_opt_box_autoadd_u_32(self.index, serializer);
+sse_encode_opt_String(self.base64, serializer);
+ }
+
+@protected void sse_encode_bridge_entry_icon_kind(BridgeEntryIconKind self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.index, serializer); }
+
+@protected void sse_encode_bridge_entry_location(BridgeEntryLocation self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_String(self.group, serializer);
+sse_encode_String(self.name, serializer);
+sse_encode_bool(self.recycled, serializer);
+ }
+
+@protected void sse_encode_bridge_entry_mutation(BridgeEntryMutation self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_bridge_entry_mutation_kind(self.kind, serializer);
+sse_encode_String(self.id, serializer);
+sse_encode_opt_String(self.targetGroup, serializer);
+sse_encode_list_String(self.tags, serializer);
+ }
+
+@protected void sse_encode_bridge_entry_mutation_kind(BridgeEntryMutationKind self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.index, serializer); }
+
+@protected void sse_encode_bridge_entry_page(BridgeEntryPage self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.epoch, serializer);
+sse_encode_u_64(self.revision, serializer);
+sse_encode_u_64(self.offset, serializer);
+sse_encode_u_64(self.total, serializer);
+sse_encode_list_bridge_entry_summary(self.entries, serializer);
+ }
+
+@protected void sse_encode_bridge_entry_query(BridgeEntryQuery self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_bridge_entry_query_kind(self.kind, serializer);
+sse_encode_String(self.value, serializer);
+ }
+
+@protected void sse_encode_bridge_entry_query_kind(BridgeEntryQueryKind self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.index, serializer); }
+
+@protected void sse_encode_bridge_entry_summary(BridgeEntrySummary self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_String(self.id, serializer);
+sse_encode_opt_String(self.title, serializer);
+sse_encode_opt_String(self.username, serializer);
+ }
+
+@protected void sse_encode_bridge_entry_totp(BridgeEntryTotp self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.epoch, serializer);
+sse_encode_u_64(self.revision, serializer);
+sse_encode_String(self.code, serializer);
+sse_encode_u_8(self.digits, serializer);
+sse_encode_u_32(self.period, serializer);
+sse_encode_u_32(self.expiresIn, serializer);
+sse_encode_u_64(self.sampledAt, serializer);
+sse_encode_u_64(self.validUntil, serializer);
+ }
+
+@protected void sse_encode_bridge_entry_workspace(BridgeEntryWorkspace self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_opt_String(self.id, serializer);
+sse_encode_opt_String(self.group, serializer);
+sse_encode_opt_list_String(self.tags, serializer);
+sse_encode_list_bridge_entry_field_input(self.fields, serializer);
+sse_encode_list_String(self.removeAttachments, serializer);
+sse_encode_list_String(self.attachmentTokens, serializer);
+ }
+
+@protected void sse_encode_bridge_entry_workspace_result(BridgeEntryWorkspaceResult self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_bridge_save_state(self.state, serializer);
+sse_encode_String(self.entryId, serializer);
+ }
+
+@protected void sse_encode_bridge_generated_password(BridgeGeneratedPassword self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.epoch, serializer);
+sse_encode_u_64(self.revision, serializer);
+sse_encode_String(self.value, serializer);
+sse_encode_u_32(self.entropyBits, serializer);
+ }
+
+@protected void sse_encode_bridge_group_mutation(BridgeGroupMutation self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_bridge_group_mutation_kind(self.kind, serializer);
+sse_encode_opt_String(self.id, serializer);
+sse_encode_opt_String(self.parent, serializer);
+sse_encode_opt_String(self.name, serializer);
+sse_encode_opt_list_String(self.tags, serializer);
+ }
+
+@protected void sse_encode_bridge_group_mutation_kind(BridgeGroupMutationKind self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.index, serializer); }
+
+@protected void sse_encode_bridge_group_page(BridgeGroupPage self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.epoch, serializer);
+sse_encode_u_64(self.revision, serializer);
+sse_encode_u_64(self.offset, serializer);
+sse_encode_u_64(self.total, serializer);
+sse_encode_list_bridge_group_summary(self.groups, serializer);
+ }
+
+@protected void sse_encode_bridge_group_summary(BridgeGroupSummary self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_String(self.id, serializer);
+sse_encode_opt_String(self.parent, serializer);
+sse_encode_String(self.name, serializer);
+sse_encode_String(self.path, serializer);
+sse_encode_list_String(self.tags, serializer);
+sse_encode_u_32(self.depth, serializer);
+sse_encode_bool(self.hasChildren, serializer);
+sse_encode_u_64(self.entries, serializer);
+sse_encode_bool(self.recycleBin, serializer);
+sse_encode_bool(self.recycled, serializer);
+ }
+
+@protected void sse_encode_bridge_history_detail(BridgeHistoryDetail self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.epoch, serializer);
+sse_encode_u_64(self.revision, serializer);
+sse_encode_u_64(self.index, serializer);
+sse_encode_list_bridge_entry_field(self.fields, serializer);
+ }
+
+@protected void sse_encode_bridge_history_field(BridgeHistoryField self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.epoch, serializer);
+sse_encode_u_64(self.revision, serializer);
+sse_encode_String(self.value, serializer);
+ }
+
+@protected void sse_encode_bridge_history_page(BridgeHistoryPage self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.epoch, serializer);
+sse_encode_u_64(self.revision, serializer);
+sse_encode_u_64(self.total, serializer);
+sse_encode_u_64(self.offset, serializer);
+sse_encode_list_bridge_history_summary(self.history, serializer);
+ }
+
+@protected void sse_encode_bridge_history_summary(BridgeHistorySummary self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.index, serializer);
+sse_encode_opt_String(self.modified, serializer);
+sse_encode_u_64(self.fields, serializer);
+sse_encode_u_64(self.attachments, serializer);
+ }
+
+@protected void sse_encode_bridge_host_session(BridgeHostSession self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.handle, serializer);
+sse_encode_u_64(self.epoch, serializer);
+sse_encode_bool(self.unlocked, serializer);
+ }
+
+@protected void sse_encode_bridge_host_state(BridgeHostState self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.generation, serializer);
+sse_encode_list_bridge_host_session(self.sessions, serializer);
+ }
+
+@protected void sse_encode_bridge_manual_backup_error(BridgeManualBackupError self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.index, serializer); }
+
+@protected void sse_encode_bridge_manual_backup_outcome(BridgeManualBackupOutcome self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.index, serializer); }
+
+@protected void sse_encode_bridge_manual_backup_receipt(BridgeManualBackupReceipt self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.host, serializer);
+sse_encode_u_64(self.sessionHandle, serializer);
+sse_encode_u_64(self.epoch, serializer);
+sse_encode_u_64(self.registration, serializer);
+sse_encode_u_64(self.request, serializer);
+sse_encode_u_64(self.revision, serializer);
+ }
+
+@protected void sse_encode_bridge_manual_backup_result(BridgeManualBackupResult self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.host, serializer);
+sse_encode_u_64(self.sessionHandle, serializer);
+sse_encode_u_64(self.epoch, serializer);
+sse_encode_u_64(self.registration, serializer);
+sse_encode_u_64(self.request, serializer);
+sse_encode_u_64(self.revision, serializer);
+sse_encode_bridge_manual_backup_outcome(self.outcome, serializer);
+ }
+
+@protected void sse_encode_bridge_password_options(BridgePasswordOptions self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_32(self.length, serializer);
+sse_encode_u_32(self.classes, serializer);
+sse_encode_bool(self.excludeSimilar, serializer);
+sse_encode_String(self.excluded, serializer);
+ }
+
+@protected void sse_encode_bridge_quick_unlock_error(BridgeQuickUnlockError self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.index, serializer); }
+
+@protected void sse_encode_bridge_quick_unlock_state(BridgeQuickUnlockState self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.host, serializer);
+sse_encode_u_64(self.source, serializer);
+sse_encode_bool(self.enabled, serializer);
+sse_encode_bool(self.canEnable, serializer);
+sse_encode_bool(self.canDisable, serializer);
+sse_encode_bool(self.canAuthenticate, serializer);
+ }
+
+@protected void sse_encode_bridge_read_error(BridgeReadError self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.index, serializer); }
+
+@protected void sse_encode_bridge_read_only_reason(BridgeReadOnlyReason self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.index, serializer); }
+
+@protected void sse_encode_bridge_recovery_catalog_error(BridgeRecoveryCatalogError self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.index, serializer); }
+
+@protected void sse_encode_bridge_recovery_catalog_item(BridgeRecoveryCatalogItem self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_list_prim_u_8_strict(self.sourceId, serializer);
+sse_encode_String(self.name, serializer);
+sse_encode_bool(self.unavailable, serializer);
+ }
+
+@protected void sse_encode_bridge_recovery_catalog_page(BridgeRecoveryCatalogPage self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.host, serializer);
+sse_encode_u_64(self.registration, serializer);
+sse_encode_u_64(self.generation, serializer);
+sse_encode_u_64(self.offset, serializer);
+sse_encode_opt_box_autoadd_u_64(self.nextOffset, serializer);
+sse_encode_list_bridge_recovery_catalog_item(self.items, serializer);
+ }
+
+@protected void sse_encode_bridge_recovery_cleanup_error(BridgeRecoveryCleanupError self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.index, serializer); }
+
+@protected void sse_encode_bridge_recovery_cleanup_result(BridgeRecoveryCleanupResult self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.host, serializer);
+sse_encode_u_64(self.source, serializer);
+sse_encode_u_64(self.registration, serializer);
+sse_encode_u_64(self.sourceEpoch, serializer);
+ }
+
+@protected void sse_encode_bridge_recovery_copy_completion(BridgeRecoveryCopyCompletion self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.host, serializer);
+sse_encode_u_64(self.source, serializer);
+sse_encode_u_64(self.request, serializer);
+sse_encode_u_64(self.registration, serializer);
+sse_encode_u_64(self.revision, serializer);
+ }
+
+@protected void sse_encode_bridge_recovery_copy_error(BridgeRecoveryCopyError self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.index, serializer); }
+
+@protected void sse_encode_bridge_recovery_copy_outcome(BridgeRecoveryCopyOutcome self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.index, serializer); }
+
+@protected void sse_encode_bridge_recovery_copy_receipt(BridgeRecoveryCopyReceipt self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.host, serializer);
+sse_encode_u_64(self.source, serializer);
+sse_encode_u_64(self.registration, serializer);
+sse_encode_u_64(self.request, serializer);
+sse_encode_u_64(self.revision, serializer);
+ }
+
+@protected void sse_encode_bridge_recovery_copy_result(BridgeRecoveryCopyResult self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.host, serializer);
+sse_encode_u_64(self.source, serializer);
+sse_encode_u_64(self.request, serializer);
+sse_encode_u_64(self.registration, serializer);
+sse_encode_u_64(self.revision, serializer);
+sse_encode_bridge_recovery_copy_outcome(self.outcome, serializer);
+ }
+
+@protected void sse_encode_bridge_recovery_discard_error(BridgeRecoveryDiscardError self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.index, serializer); }
+
+@protected void sse_encode_bridge_recovery_discard_execution(BridgeRecoveryDiscardExecution self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.host, serializer);
+sse_encode_u_64(self.ticket, serializer);
+sse_encode_u_64(self.registration, serializer);
+sse_encode_bool(self.revoked, serializer);
+sse_encode_opt_box_autoadd_bridge_recovery_discard_error(self.error, serializer);
+ }
+
+@protected void sse_encode_bridge_recovery_discard_ticket(BridgeRecoveryDiscardTicket self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.host, serializer);
+sse_encode_u_64(self.source, serializer);
+sse_encode_u_64(self.registration, serializer);
+sse_encode_u_64(self.ticket, serializer);
+ }
+
+@protected void sse_encode_bridge_recovery_disposition(BridgeRecoveryDisposition self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.index, serializer); }
+
+@protected void sse_encode_bridge_recovery_state(BridgeRecoveryState self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.host, serializer);
+sse_encode_u_64(self.source, serializer);
+sse_encode_u_64(self.sourceEpoch, serializer);
+sse_encode_u_64(self.registration, serializer);
+sse_encode_bridge_recovery_disposition(self.disposition, serializer);
+ }
+
+@protected void sse_encode_bridge_recovery_state_error(BridgeRecoveryStateError self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.index, serializer); }
+
+@protected void sse_encode_bridge_recovery_unlock(BridgeRecoveryUnlock self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.host, serializer);
+sse_encode_u_64(self.source, serializer);
+sse_encode_u_64(self.sessionHandle, serializer);
+sse_encode_u_64(self.epoch, serializer);
+sse_encode_opt_String(self.vaultName, serializer);
+sse_encode_u_64(self.writer, serializer);
+sse_encode_u_64(self.authority, serializer);
+sse_encode_u_64(self.registration, serializer);
+ }
+
+@protected void sse_encode_bridge_recovery_unlock_error(BridgeRecoveryUnlockError self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.index, serializer); }
+
+@protected void sse_encode_bridge_safe_save_policy(BridgeSafeSavePolicy self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_bool(self.automaticEnabled, serializer);
+sse_encode_u_32(self.retentionLimit, serializer);
+ }
+
+@protected void sse_encode_bridge_safe_save_request(BridgeSafeSaveRequest self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.hostHandle, serializer);
+sse_encode_u_64(self.writer, serializer);
+sse_encode_u_64(self.sessionHandle, serializer);
+sse_encode_u_64(self.epoch, serializer);
+sse_encode_u_64(self.registration, serializer);
+ }
+
+@protected void sse_encode_bridge_save_error(BridgeSaveError self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.index, serializer); }
+
+@protected void sse_encode_bridge_save_phase(BridgeSavePhase self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.index, serializer); }
+
+@protected void sse_encode_bridge_save_state(BridgeSaveState self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.epoch, serializer);
+sse_encode_u_64(self.revision, serializer);
+sse_encode_u_64(self.savedRevision, serializer);
+sse_encode_bridge_save_phase(self.phase, serializer);
+ }
+
+@protected void sse_encode_bridge_session_copy_completion(BridgeSessionCopyCompletion self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.host, serializer);
+sse_encode_u_64(self.sessionHandle, serializer);
+sse_encode_u_64(self.epoch, serializer);
+sse_encode_u_64(self.request, serializer);
+sse_encode_u_64(self.registration, serializer);
+sse_encode_u_64(self.revision, serializer);
+ }
+
+@protected void sse_encode_bridge_session_copy_error(BridgeSessionCopyError self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.index, serializer); }
+
+@protected void sse_encode_bridge_session_copy_outcome(BridgeSessionCopyOutcome self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.index, serializer); }
+
+@protected void sse_encode_bridge_session_copy_receipt(BridgeSessionCopyReceipt self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.host, serializer);
+sse_encode_u_64(self.sessionHandle, serializer);
+sse_encode_u_64(self.epoch, serializer);
+sse_encode_u_64(self.registration, serializer);
+sse_encode_u_64(self.request, serializer);
+sse_encode_u_64(self.revision, serializer);
+ }
+
+@protected void sse_encode_bridge_session_copy_result(BridgeSessionCopyResult self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.host, serializer);
+sse_encode_u_64(self.sessionHandle, serializer);
+sse_encode_u_64(self.epoch, serializer);
+sse_encode_u_64(self.registration, serializer);
+sse_encode_u_64(self.request, serializer);
+sse_encode_u_64(self.revision, serializer);
+sse_encode_bridge_session_copy_outcome(self.outcome, serializer);
+ }
+
+@protected void sse_encode_bridge_session_write_state(BridgeSessionWriteState self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.epoch, serializer);
+sse_encode_u_64(self.revision, serializer);
+sse_encode_bool(self.dirty, serializer);
+sse_encode_bool(self.canSave, serializer);
+sse_encode_bool(self.needsRecovery, serializer);
+sse_encode_list_bridge_read_only_reason(self.readOnlyReasons, serializer);
+ }
+
+@protected void sse_encode_bridge_structural_action_kind(BridgeStructuralActionKind self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.index, serializer); }
+
+@protected void sse_encode_bridge_structural_history(BridgeStructuralHistory self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.epoch, serializer);
+sse_encode_u_64(self.revision, serializer);
+sse_encode_u_64(self.savedRevision, serializer);
+sse_encode_u_64(self.cursor, serializer);
+sse_encode_bool(self.canUndo, serializer);
+sse_encode_bool(self.canRedo, serializer);
+sse_encode_bool(self.pending, serializer);
+sse_encode_opt_box_autoadd_bridge_structural_action_kind(self.undoKind, serializer);
+sse_encode_opt_box_autoadd_bridge_structural_action_kind(self.redoKind, serializer);
+sse_encode_u_32(self.undoCount, serializer);
+sse_encode_u_32(self.redoCount, serializer);
+sse_encode_bridge_structural_history_blocked(self.blocked, serializer);
+ }
+
+@protected void sse_encode_bridge_structural_history_blocked(BridgeStructuralHistoryBlocked self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.index, serializer); }
+
+@protected void sse_encode_bridge_structural_history_direction(BridgeStructuralHistoryDirection self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.index, serializer); }
+
+@protected void sse_encode_bridge_totp_algorithm(BridgeTotpAlgorithm self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.index, serializer); }
+
+@protected void sse_encode_bridge_totp_metadata(BridgeTotpMetadata self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_bridge_totp_algorithm(self.algorithm, serializer);
+sse_encode_u_8(self.digits, serializer);
+sse_encode_u_32(self.period, serializer);
+ }
+
+@protected void sse_encode_bridge_unlock_error(BridgeUnlockError self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.index, serializer); }
+
+@protected void sse_encode_bridge_vault_creation_error(BridgeVaultCreationError self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.index, serializer); }
+
+@protected void sse_encode_bridge_vault_creation_phase(BridgeVaultCreationPhase self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.index, serializer); }
+
+@protected void sse_encode_bridge_vault_creation_receipt(BridgeVaultCreationReceipt self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.host, serializer);
+sse_encode_u_64(self.request, serializer);
+sse_encode_u_64(self.registration, serializer);
+sse_encode_bridge_vault_creation_phase(self.phase, serializer);
+ }
+
+@protected void sse_encode_bridge_vault_metadata_mutation(BridgeVaultMetadataMutation self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_opt_String(self.name, serializer);
+sse_encode_opt_box_autoadd_i_64(self.historyMaxItems, serializer);
+sse_encode_opt_box_autoadd_i_64(self.historyMaxSize, serializer);
+sse_encode_opt_box_autoadd_bool(self.recycleBinEnabled, serializer);
+sse_encode_bool(self.confirmHistoryPruning, serializer);
+ }
+
+@protected void sse_encode_bridge_vault_settings(BridgeVaultSettings self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.epoch, serializer);
+sse_encode_u_64(self.revision, serializer);
+sse_encode_opt_String(self.name, serializer);
+sse_encode_opt_box_autoadd_i_64(self.historyMaxItems, serializer);
+sse_encode_opt_box_autoadd_i_64(self.historyMaxSize, serializer);
+sse_encode_opt_box_autoadd_bool(self.recycleBinEnabled, serializer);
+sse_encode_opt_String(self.recycleBinGroup, serializer);
+ }
+
+@protected void sse_encode_bridge_vault_unlock(BridgeVaultUnlock self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.host, serializer);
+sse_encode_u_64(self.source, serializer);
+sse_encode_u_64(self.sessionHandle, serializer);
+sse_encode_u_64(self.epoch, serializer);
+sse_encode_bool(self.editable, serializer);
+sse_encode_opt_String(self.vaultName, serializer);
+ }
+
+@protected void sse_encode_bridge_website_launch(BridgeWebsiteLaunch self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_u_64(self.epoch, serializer);
+sse_encode_u_64(self.revision, serializer);
+sse_encode_u_64(self.launchToken, serializer);
+ }
+
+@protected void sse_encode_i_32(int self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+serializer.buffer.putInt32(self); }
+
+@protected void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+serializer.buffer.putPlatformInt64(self); }
+
+@protected void sse_encode_list_String(List<String> self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.length, serializer);
+        for (final item in self) { sse_encode_String(item, serializer); } }
+
+@protected void sse_encode_list_bridge_attachment_summary(List<BridgeAttachmentSummary> self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.length, serializer);
+        for (final item in self) { sse_encode_bridge_attachment_summary(item, serializer); } }
+
+@protected void sse_encode_list_bridge_backup_item(List<BridgeBackupItem> self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.length, serializer);
+        for (final item in self) { sse_encode_bridge_backup_item(item, serializer); } }
+
+@protected void sse_encode_list_bridge_entry_field(List<BridgeEntryField> self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.length, serializer);
+        for (final item in self) { sse_encode_bridge_entry_field(item, serializer); } }
+
+@protected void sse_encode_list_bridge_entry_field_input(List<BridgeEntryFieldInput> self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.length, serializer);
+        for (final item in self) { sse_encode_bridge_entry_field_input(item, serializer); } }
+
+@protected void sse_encode_list_bridge_entry_mutation(List<BridgeEntryMutation> self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.length, serializer);
+        for (final item in self) { sse_encode_bridge_entry_mutation(item, serializer); } }
+
+@protected void sse_encode_list_bridge_entry_summary(List<BridgeEntrySummary> self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.length, serializer);
+        for (final item in self) { sse_encode_bridge_entry_summary(item, serializer); } }
+
+@protected void sse_encode_list_bridge_group_summary(List<BridgeGroupSummary> self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.length, serializer);
+        for (final item in self) { sse_encode_bridge_group_summary(item, serializer); } }
+
+@protected void sse_encode_list_bridge_history_summary(List<BridgeHistorySummary> self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.length, serializer);
+        for (final item in self) { sse_encode_bridge_history_summary(item, serializer); } }
+
+@protected void sse_encode_list_bridge_host_session(List<BridgeHostSession> self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.length, serializer);
+        for (final item in self) { sse_encode_bridge_host_session(item, serializer); } }
+
+@protected void sse_encode_list_bridge_read_only_reason(List<BridgeReadOnlyReason> self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.length, serializer);
+        for (final item in self) { sse_encode_bridge_read_only_reason(item, serializer); } }
+
+@protected void sse_encode_list_bridge_recovery_catalog_item(List<BridgeRecoveryCatalogItem> self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.length, serializer);
+        for (final item in self) { sse_encode_bridge_recovery_catalog_item(item, serializer); } }
+
+@protected void sse_encode_list_prim_u_8_strict(Uint8List self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.length, serializer);
+                    serializer.buffer.putUint8List(self); }
+
+@protected void sse_encode_opt_String(String? self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+                sse_encode_bool(self != null, serializer);
+                if (self != null) {
+                    sse_encode_String(self, serializer);
+                }
+                 }
+
+@protected void sse_encode_opt_box_autoadd_bool(bool? self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+                sse_encode_bool(self != null, serializer);
+                if (self != null) {
+                    sse_encode_box_autoadd_bool(self, serializer);
+                }
+                 }
+
+@protected void sse_encode_opt_box_autoadd_bridge_entry_icon(BridgeEntryIcon? self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+                sse_encode_bool(self != null, serializer);
+                if (self != null) {
+                    sse_encode_box_autoadd_bridge_entry_icon(self, serializer);
+                }
+                 }
+
+@protected void sse_encode_opt_box_autoadd_bridge_entry_location(BridgeEntryLocation? self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+                sse_encode_bool(self != null, serializer);
+                if (self != null) {
+                    sse_encode_box_autoadd_bridge_entry_location(self, serializer);
+                }
+                 }
+
+@protected void sse_encode_opt_box_autoadd_bridge_entry_totp(BridgeEntryTotp? self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+                sse_encode_bool(self != null, serializer);
+                if (self != null) {
+                    sse_encode_box_autoadd_bridge_entry_totp(self, serializer);
+                }
+                 }
+
+@protected void sse_encode_opt_box_autoadd_bridge_recovery_discard_error(BridgeRecoveryDiscardError? self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+                sse_encode_bool(self != null, serializer);
+                if (self != null) {
+                    sse_encode_box_autoadd_bridge_recovery_discard_error(self, serializer);
+                }
+                 }
+
+@protected void sse_encode_opt_box_autoadd_bridge_structural_action_kind(BridgeStructuralActionKind? self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+                sse_encode_bool(self != null, serializer);
+                if (self != null) {
+                    sse_encode_box_autoadd_bridge_structural_action_kind(self, serializer);
+                }
+                 }
+
+@protected void sse_encode_opt_box_autoadd_bridge_totp_metadata(BridgeTotpMetadata? self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+                sse_encode_bool(self != null, serializer);
+                if (self != null) {
+                    sse_encode_box_autoadd_bridge_totp_metadata(self, serializer);
+                }
+                 }
+
+@protected void sse_encode_opt_box_autoadd_i_64(PlatformInt64? self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+                sse_encode_bool(self != null, serializer);
+                if (self != null) {
+                    sse_encode_box_autoadd_i_64(self, serializer);
+                }
+                 }
+
+@protected void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+                sse_encode_bool(self != null, serializer);
+                if (self != null) {
+                    sse_encode_box_autoadd_u_32(self, serializer);
+                }
+                 }
+
+@protected void sse_encode_opt_box_autoadd_u_64(BigInt? self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+                sse_encode_bool(self != null, serializer);
+                if (self != null) {
+                    sse_encode_box_autoadd_u_64(self, serializer);
+                }
+                 }
+
+@protected void sse_encode_opt_list_String(List<String>? self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+                sse_encode_bool(self != null, serializer);
+                if (self != null) {
+                    sse_encode_list_String(self, serializer);
+                }
+                 }
+
+@protected void sse_encode_u_32(int self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+serializer.buffer.putUint32(self); }
+
+@protected void sse_encode_u_64(BigInt self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+serializer.buffer.putBigUint64(self); }
+
+@protected void sse_encode_u_8(int self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+serializer.buffer.putUint8(self); }
+
+@protected void sse_encode_unit(void self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+ }
+                }
+                

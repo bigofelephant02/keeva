@@ -11,12 +11,14 @@ class AttachmentsDialog extends StatefulWidget {
     required this.initialRevision,
     required this.refreshRevision,
     required this.action,
+    this.preview,
   });
   final bool editable;
   final Future<BridgeAttachmentPage?> Function(int, int) request;
   final int initialRevision;
   final Future<int?> Function() refreshRevision;
   final Future<bool> Function(String, Map<String, dynamic>) action;
+  final Future<String?> Function(String, int)? preview;
   @override
   State<AttachmentsDialog> createState() => _AttachmentsDialogState();
 }
@@ -25,7 +27,37 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
   List<BridgeAttachmentSummary> items = [];
   int offset = 0, total = 0, revision = 0, request = 0;
   bool loading = true, working = false, submissionBlocked = false, readFailed = false;
-  String? error, status, removing;
+  String? error, status, removing, previewName;
+  final previewText = TextEditingController();
+
+  @override
+  void dispose() {
+    previewText.clear();
+    previewText.dispose();
+    super.dispose();
+  }
+
+  bool canPreview(BridgeAttachmentSummary item) =>
+      widget.preview != null && item.bytes <= BigInt.from(256 * 1024) &&
+      const {'txt', 'md', 'csv', 'json', 'xml', 'yaml', 'yml', 'ini', 'conf', 'log'}
+          .contains(item.name.split('.').last.toLowerCase());
+
+  Future<void> openPreview(BridgeAttachmentSummary item) async {
+    if (working || loading || previewName != null) return;
+    final id = request;
+    setState(() { working = true; error = null; status = null; removing = null; });
+    try {
+      final text = await widget.preview!(item.name, revision);
+      if (!current(id) || text == null) return;
+      previewText.text = text;
+      setState(() => previewName = item.name);
+    } catch (_) {
+      if (current(id)) setState(() => error = '无法预览此附件，请保存到文件后查看。');
+    } finally {
+      if (mounted) setState(() => working = false);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -123,14 +155,28 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
       : '$bytes 字节';
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('附件'),
+    title: Text(previewName ?? '附件'),
     content: SizedBox(
       width: 600,
       height: 340,
       child: Column(
         children: [
           Expanded(
-            child: loading
+            child: previewName != null
+                ? TextField(
+                    controller: previewText,
+                    readOnly: true,
+                    expands: true,
+                    maxLines: null,
+                    minLines: null,
+                    enableIMEPersonalizedLearning: false,
+                    enableSuggestions: false,
+                    autocorrect: false,
+                    autofillHints: null,
+                    style: const TextStyle(fontFamily: 'monospace'),
+                    decoration: const InputDecoration(border: InputBorder.none),
+                  )
+                : loading
                 ? const Center(child: CircularProgressIndicator())
                 : readFailed
                 ? const Center(child: Icon(Icons.error_outline))
@@ -151,6 +197,12 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
+                              if (canPreview(item))
+                                IconButton(
+                                  tooltip: '预览附件',
+                                  onPressed: working ? null : () => openPreview(item),
+                                  icon: const Icon(Icons.preview_outlined),
+                                ),
                               IconButton(
                                 tooltip: '导出附件',
                                 onPressed: working
@@ -215,7 +267,7 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
             ),
           if (status != null) Text(status!),
           if (working) const LinearProgressIndicator(),
-          if (!loading && !readFailed && total > 100)
+          if (previewName == null && !loading && !readFailed && total > 100)
             Row(
             children: [
               IconButton(
@@ -239,7 +291,16 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
       ),
     ),
     actions: [
-      if (widget.editable)
+      if (previewName != null)
+        TextButton.icon(
+          onPressed: () => setState(() {
+            previewText.clear();
+            previewName = null;
+          }),
+          icon: const Icon(Icons.arrow_back),
+          label: const Text('返回附件'),
+        ),
+      if (widget.editable && previewName == null)
         TextButton.icon(
           key: const Key('add-attachment'),
           onPressed: working || loading || readFailed || submissionBlocked

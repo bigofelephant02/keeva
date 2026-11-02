@@ -8002,6 +8002,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         return AttachmentsDialog(
           editable: current['editable'] == true && !selectedRecycled,
           initialRevision: initialRevision,
+          preview: (name, revision) async {
+            if (!valid()) return null;
+            return attachment_bridge.previewEntryAttachmentText(
+              session, id, revision, name, isCurrent: valid,
+            );
+          },
           refreshRevision: () async {
             final detail = await readEntryDetail(session, id);
             return valid() ? detail.revision.toInt() : null;

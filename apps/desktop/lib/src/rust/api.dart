@@ -4,3268 +4,2302 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import 'frb_generated.dart';
-
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `project_host_state`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
 
-Future<BridgeGeneratedPassword> generatePassword({
-  required BigInt hostHandle,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-  required BridgePasswordOptions options,
-}) => RustLib.instance.api.crateApiGeneratePassword(
-  hostHandle: hostHandle,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-  options: options,
-);
+            // These functions are ignored because they are not marked as `pub`: `project_host_state`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
 
-Future<BridgeGeneratedPassword> generatePassphrase({
-  required BigInt hostHandle,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-  required int words,
-}) => RustLib.instance.api.crateApiGeneratePassphrase(
-  hostHandle: hostHandle,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-  words: words,
-);
 
-Future<BridgeBackupList> queryBackupList({
-  required BridgeBackupReadRequest request,
-  required BigInt offset,
-  required int limit,
-}) => RustLib.instance.api.crateApiQueryBackupList(
-  request: request,
-  offset: offset,
-  limit: limit,
-);
+            Future<BridgeGeneratedPassword>  generatePassword({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BridgePasswordOptions options }) => RustLib.instance.api.crateApiGeneratePassword(hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch, options: options);
 
-Future<BridgeBackupVerification> verifyBackup({
-  required BridgeBackupReadRequest request,
-  required BigInt entryToken,
-  required String password,
-}) => RustLib.instance.api.crateApiVerifyBackup(
-  request: request,
-  entryToken: entryToken,
-  password: password,
-);
+Future<BridgeGeneratedPassword>  generatePassphrase({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required int words }) => RustLib.instance.api.crateApiGeneratePassphrase(hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch, words: words);
 
-Future<BridgeSessionWriteState> querySessionWriteState({
-  required BigInt hostHandle,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-}) => RustLib.instance.api.crateApiQuerySessionWriteState(
-  hostHandle: hostHandle,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-);
+Future<BridgeBackupList>  queryBackupList({required BridgeBackupReadRequest request , required BigInt offset , required int limit }) => RustLib.instance.api.crateApiQueryBackupList(request: request, offset: offset, limit: limit);
 
-Future<BridgeVaultUnlock> unlockVault({
-  required BigInt hostHandle,
-  required BigInt sourceHandle,
-  required String password,
-  required bool requestEditable,
-  required BigInt unlockAttempt,
-}) => RustLib.instance.api.crateApiUnlockVault(
-  hostHandle: hostHandle,
-  sourceHandle: sourceHandle,
-  password: password,
-  requestEditable: requestEditable,
-  unlockAttempt: unlockAttempt,
-);
+Future<BridgeBackupVerification>  verifyBackup({required BridgeBackupReadRequest request , required BigInt entryToken , required String password }) => RustLib.instance.api.crateApiVerifyBackup(request: request, entryToken: entryToken, password: password);
+
+Future<BridgeSessionWriteState>  querySessionWriteState({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch }) => RustLib.instance.api.crateApiQuerySessionWriteState(hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch);
+
+Future<BridgeVaultUnlock>  unlockVault({required BigInt hostHandle , required BigInt sourceHandle , required String password , required bool requestEditable , required BigInt unlockAttempt }) => RustLib.instance.api.crateApiUnlockVault(hostHandle: hostHandle, sourceHandle: sourceHandle, password: password, requestEditable: requestEditable, unlockAttempt: unlockAttempt);
 
 /// Caller uses only when platform acceptance failed or its UI intent expired.
 /// This is epoch-exact cleanup, not an inference about Native publication.
-Future<void> abandonVaultUnlock({
-  required BigInt hostHandle,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-}) => RustLib.instance.api.crateApiAbandonVaultUnlock(
-  hostHandle: hostHandle,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-);
+Future<void>  abandonVaultUnlock({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch }) => RustLib.instance.api.crateApiAbandonVaultUnlock(hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch);
 
-Future<BridgeWebsiteLaunch> prepareEntryWebsite({
-  required BigInt hostHandle,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-  required String entryId,
-  required BigInt expectedRevision,
-}) => RustLib.instance.api.crateApiPrepareEntryWebsite(
-  hostHandle: hostHandle,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-  entryId: entryId,
-  expectedRevision: expectedRevision,
-);
+Future<BridgeWebsiteLaunch>  prepareEntryWebsite({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required String entryId , required BigInt expectedRevision }) => RustLib.instance.api.crateApiPrepareEntryWebsite(hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch, entryId: entryId, expectedRevision: expectedRevision);
 
-Future<BridgeEntryFieldValue> queryEntryField({
-  required BigInt hostHandle,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-  required String entryId,
-  required String fieldName,
-  required BigInt expectedRevision,
-}) => RustLib.instance.api.crateApiQueryEntryField(
-  hostHandle: hostHandle,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-  entryId: entryId,
-  fieldName: fieldName,
-  expectedRevision: expectedRevision,
-);
+Future<BridgeEntryFieldValue>  queryEntryField({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required String entryId , required String fieldName , required BigInt expectedRevision }) => RustLib.instance.api.crateApiQueryEntryField(hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch, entryId: entryId, fieldName: fieldName, expectedRevision: expectedRevision);
 
-Future<BridgeHistoryPage> queryEntryHistoryPage({
-  required BigInt hostHandle,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-  required String entryId,
-  required BigInt expectedRevision,
-  required BigInt offset,
-  required int limit,
-}) => RustLib.instance.api.crateApiQueryEntryHistoryPage(
-  hostHandle: hostHandle,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-  entryId: entryId,
-  expectedRevision: expectedRevision,
-  offset: offset,
-  limit: limit,
-);
+Future<BridgeAttachmentTextPreview>  queryAttachmentTextPreview({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required String entryId , required BigInt expectedRevision , required String attachmentName }) => RustLib.instance.api.crateApiQueryAttachmentTextPreview(hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch, entryId: entryId, expectedRevision: expectedRevision, attachmentName: attachmentName);
 
-Future<BridgeHistoryDetail> queryHistoryDetail({
-  required BigInt hostHandle,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-  required String entryId,
-  required BigInt index,
-  required BigInt expectedRevision,
-}) => RustLib.instance.api.crateApiQueryHistoryDetail(
-  hostHandle: hostHandle,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-  entryId: entryId,
-  index: index,
-  expectedRevision: expectedRevision,
-);
+Future<BridgeHistoryPage>  queryEntryHistoryPage({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required String entryId , required BigInt expectedRevision , required BigInt offset , required int limit }) => RustLib.instance.api.crateApiQueryEntryHistoryPage(hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch, entryId: entryId, expectedRevision: expectedRevision, offset: offset, limit: limit);
 
-Future<BridgeHistoryField> queryHistoryField({
-  required BigInt hostHandle,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-  required String entryId,
-  required BigInt index,
-  required BigInt expectedRevision,
-  required String fieldName,
-}) => RustLib.instance.api.crateApiQueryHistoryField(
-  hostHandle: hostHandle,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-  entryId: entryId,
-  index: index,
-  expectedRevision: expectedRevision,
-  fieldName: fieldName,
-);
+Future<BridgeHistoryDetail>  queryHistoryDetail({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required String entryId , required BigInt index , required BigInt expectedRevision }) => RustLib.instance.api.crateApiQueryHistoryDetail(hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch, entryId: entryId, index: index, expectedRevision: expectedRevision);
 
-Future<BridgeAttachmentPage> queryEntryAttachments({
-  required BigInt hostHandle,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-  required String entryId,
-  required BigInt expectedRevision,
-  required BigInt offset,
-  required int limit,
-}) => RustLib.instance.api.crateApiQueryEntryAttachments(
-  hostHandle: hostHandle,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-  entryId: entryId,
-  expectedRevision: expectedRevision,
-  offset: offset,
-  limit: limit,
-);
+Future<BridgeHistoryField>  queryHistoryField({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required String entryId , required BigInt index , required BigInt expectedRevision , required String fieldName }) => RustLib.instance.api.crateApiQueryHistoryField(hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch, entryId: entryId, index: index, expectedRevision: expectedRevision, fieldName: fieldName);
+
+Future<BridgeAttachmentPage>  queryEntryAttachments({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required String entryId , required BigInt expectedRevision , required BigInt offset , required int limit }) => RustLib.instance.api.crateApiQueryEntryAttachments(hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch, entryId: entryId, expectedRevision: expectedRevision, offset: offset, limit: limit);
 
 /// Parse metadata only. Invalid URI is None; the input is zeroized on every exit.
-Future<BridgeTotpMetadata?> validateTotpUri({required String uri}) =>
-    RustLib.instance.api.crateApiValidateTotpUri(uri: uri);
+Future<BridgeTotpMetadata?>  validateTotpUri({required String uri }) => RustLib.instance.api.crateApiValidateTotpUri(uri: uri);
 
 /// Generate against the displayed revision. None time samples the Rust clock;
 /// Some(0) is the real Unix epoch, never a sentinel. No URI/secret is returned.
-Future<BridgeEntryTotp?> queryEntryTotp({
-  required BigInt hostHandle,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-  required String entryId,
-  required BigInt expectedRevision,
-  BigInt? unixSeconds,
-}) => RustLib.instance.api.crateApiQueryEntryTotp(
-  hostHandle: hostHandle,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-  entryId: entryId,
-  expectedRevision: expectedRevision,
-  unixSeconds: unixSeconds,
-);
+Future<BridgeEntryTotp?>  queryEntryTotp({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required String entryId , required BigInt expectedRevision , BigInt? unixSeconds }) => RustLib.instance.api.crateApiQueryEntryTotp(hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch, entryId: entryId, expectedRevision: expectedRevision, unixSeconds: unixSeconds);
 
-Future<BridgeEntryWorkspaceResult> commitEntryWorkspace({
-  required BridgeSafeSaveRequest request,
-  required BigInt expectedRevision,
-  required BridgeEntryWorkspace workspace,
-}) => RustLib.instance.api.crateApiCommitEntryWorkspace(
-  request: request,
-  expectedRevision: expectedRevision,
-  workspace: workspace,
-);
+Future<BridgeEntryWorkspaceResult>  commitEntryWorkspace({required BridgeSafeSaveRequest request , required BigInt expectedRevision , required BridgeEntryWorkspace workspace }) => RustLib.instance.api.crateApiCommitEntryWorkspace(request: request, expectedRevision: expectedRevision, workspace: workspace);
 
-Future<BridgeSaveState> addEntryAttachment({
-  required BridgeSafeSaveRequest request,
-  required BigInt expectedRevision,
-  required String id,
-  required String attachmentToken,
-}) => RustLib.instance.api.crateApiAddEntryAttachment(
-  request: request,
-  expectedRevision: expectedRevision,
-  id: id,
-  attachmentToken: attachmentToken,
-);
+Future<BridgeSaveState>  addEntryAttachment({required BridgeSafeSaveRequest request , required BigInt expectedRevision , required String id , required String attachmentToken }) => RustLib.instance.api.crateApiAddEntryAttachment(request: request, expectedRevision: expectedRevision, id: id, attachmentToken: attachmentToken);
 
-Future<void> discardStagedAttachments({
-  required BridgeSafeSaveRequest request,
-  required List<String> tokens,
-}) => RustLib.instance.api.crateApiDiscardStagedAttachments(
-  request: request,
-  tokens: tokens,
-);
+Future<void>  discardStagedAttachments({required BridgeSafeSaveRequest request , required List<String> tokens }) => RustLib.instance.api.crateApiDiscardStagedAttachments(request: request, tokens: tokens);
 
 /// Current save metadata from the exact existing writer; performs no FD IO.
-Future<BridgeSaveState> querySaveState({
-  required BridgeSafeSaveRequest request,
-}) => RustLib.instance.api.crateApiQuerySaveState(request: request);
+Future<BridgeSaveState>  querySaveState({required BridgeSafeSaveRequest request }) => RustLib.instance.api.crateApiQuerySaveState(request: request);
 
 /// Stage a pure master password only after a mandatory high-risk protection
 /// point. The caller saves precisely the returned candidate revision.
-Future<BridgeSaveState> changeMasterPassword({
-  required BridgeSafeSaveRequest request,
-  required BigInt expectedRevision,
-  required String newPassword,
-  required BridgeSafeSavePolicy policy,
-}) => RustLib.instance.api.crateApiChangeMasterPassword(
-  request: request,
-  expectedRevision: expectedRevision,
-  newPassword: newPassword,
-  policy: policy,
-);
+Future<BridgeSaveState>  changeMasterPassword({required BridgeSafeSaveRequest request , required BigInt expectedRevision , required String newPassword , required BridgeSafeSavePolicy policy }) => RustLib.instance.api.crateApiChangeMasterPassword(request: request, expectedRevision: expectedRevision, newPassword: newPassword, policy: policy);
 
 /// Normal safe save, including Rust-owned daily backup admission. High-risk
 /// mutations keep their separate mandatory snapshot transaction.
-Future<BridgeSaveState> safeSave({
-  required BridgeSafeSaveRequest request,
-  required BridgeSafeSavePolicy policy,
-  required BigInt expectedRevision,
-}) => RustLib.instance.api.crateApiSafeSave(
-  request: request,
-  policy: policy,
-  expectedRevision: expectedRevision,
-);
+Future<BridgeSaveState>  safeSave({required BridgeSafeSaveRequest request , required BridgeSafeSavePolicy policy , required BigInt expectedRevision }) => RustLib.instance.api.crateApiSafeSave(request: request, policy: policy, expectedRevision: expectedRevision);
 
-Future<BridgeStructuralHistory> queryStructuralHistory({
-  required BridgeSafeSaveRequest request,
-}) => RustLib.instance.api.crateApiQueryStructuralHistory(request: request);
+Future<BridgeStructuralHistory>  queryStructuralHistory({required BridgeSafeSaveRequest request }) => RustLib.instance.api.crateApiQueryStructuralHistory(request: request);
 
-Future<BridgeSaveState> executeStructuralHistory({
-  required BridgeSafeSaveRequest request,
-  required BigInt expectedRevision,
-  required BigInt cursor,
-  required BridgeStructuralHistoryDirection direction,
-  required BridgeSafeSavePolicy policy,
-}) => RustLib.instance.api.crateApiExecuteStructuralHistory(
-  request: request,
-  expectedRevision: expectedRevision,
-  cursor: cursor,
-  direction: direction,
-  policy: policy,
-);
+Future<BridgeSaveState>  executeStructuralHistory({required BridgeSafeSaveRequest request , required BigInt expectedRevision , required BigInt cursor , required BridgeStructuralHistoryDirection direction , required BridgeSafeSavePolicy policy }) => RustLib.instance.api.crateApiExecuteStructuralHistory(request: request, expectedRevision: expectedRevision, cursor: cursor, direction: direction, policy: policy);
 
-Future<BridgeSaveState> mutateEntries({
-  required BridgeSafeSaveRequest request,
-  required BigInt expectedRevision,
-  required List<BridgeEntryMutation> operations,
-  required BridgeSafeSavePolicy policy,
-}) => RustLib.instance.api.crateApiMutateEntries(
-  request: request,
-  expectedRevision: expectedRevision,
-  operations: operations,
-  policy: policy,
-);
+Future<BridgeSaveState>  mutateEntries({required BridgeSafeSaveRequest request , required BigInt expectedRevision , required List<BridgeEntryMutation> operations , required BridgeSafeSavePolicy policy }) => RustLib.instance.api.crateApiMutateEntries(request: request, expectedRevision: expectedRevision, operations: operations, policy: policy);
 
-Future<BridgeSaveState> mutateGroup({
-  required BridgeSafeSaveRequest request,
-  required BigInt expectedRevision,
-  required BridgeGroupMutation mutation,
-  required BridgeSafeSavePolicy policy,
-}) => RustLib.instance.api.crateApiMutateGroup(
-  request: request,
-  expectedRevision: expectedRevision,
-  mutation: mutation,
-  policy: policy,
-);
+Future<BridgeSaveState>  mutateGroup({required BridgeSafeSaveRequest request , required BigInt expectedRevision , required BridgeGroupMutation mutation , required BridgeSafeSavePolicy policy }) => RustLib.instance.api.crateApiMutateGroup(request: request, expectedRevision: expectedRevision, mutation: mutation, policy: policy);
 
-Future<BridgeSaveState> mutateMetadata({
-  required BridgeSafeSaveRequest request,
-  required BigInt expectedRevision,
-  required BridgeVaultMetadataMutation mutation,
-  required BridgeSafeSavePolicy policy,
-}) => RustLib.instance.api.crateApiMutateMetadata(
-  request: request,
-  expectedRevision: expectedRevision,
-  mutation: mutation,
-  policy: policy,
-);
+Future<BridgeSaveState>  mutateMetadata({required BridgeSafeSaveRequest request , required BigInt expectedRevision , required BridgeVaultMetadataMutation mutation , required BridgeSafeSavePolicy policy }) => RustLib.instance.api.crateApiMutateMetadata(request: request, expectedRevision: expectedRevision, mutation: mutation, policy: policy);
 
-Future<BridgeSaveState> mutateEntryContent({
-  required BridgeSafeSaveRequest request,
-  required BigInt expectedRevision,
-  required BridgeEntryContentMutation mutation,
-  required BridgeSafeSavePolicy policy,
-}) => RustLib.instance.api.crateApiMutateEntryContent(
-  request: request,
-  expectedRevision: expectedRevision,
-  mutation: mutation,
-  policy: policy,
-);
+Future<BridgeSaveState>  mutateEntryContent({required BridgeSafeSaveRequest request , required BigInt expectedRevision , required BridgeEntryContentMutation mutation , required BridgeSafeSavePolicy policy }) => RustLib.instance.api.crateApiMutateEntryContent(request: request, expectedRevision: expectedRevision, mutation: mutation, policy: policy);
 
-Future<BridgeSaveState> emptyRecycleBin({
-  required BridgeSafeSaveRequest request,
-  required BigInt expectedRevision,
-  required BridgeSafeSavePolicy policy,
-}) => RustLib.instance.api.crateApiEmptyRecycleBin(
-  request: request,
-  expectedRevision: expectedRevision,
-  policy: policy,
-);
+Future<BridgeSaveState>  emptyRecycleBin({required BridgeSafeSaveRequest request , required BigInt expectedRevision , required BridgeSafeSavePolicy policy }) => RustLib.instance.api.crateApiEmptyRecycleBin(request: request, expectedRevision: expectedRevision, policy: policy);
 
-Future<int> bridgeAbiVersion() =>
-    RustLib.instance.api.crateApiBridgeAbiVersion();
+Future<int>  bridgeAbiVersion() => RustLib.instance.api.crateApiBridgeAbiVersion();
 
-Future<BridgeHostState> hostStateTyped({required BigInt hostHandle}) =>
-    RustLib.instance.api.crateApiHostStateTyped(hostHandle: hostHandle);
+Future<BridgeHostState>  hostStateTyped({required BigInt hostHandle }) => RustLib.instance.api.crateApiHostStateTyped(hostHandle: hostHandle);
 
-Future<BridgeEntryPage> queryEntryPage({
-  required BigInt hostHandle,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-  required BigInt offset,
-  required BridgeEntryQuery query,
-}) => RustLib.instance.api.crateApiQueryEntryPage(
-  hostHandle: hostHandle,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-  offset: offset,
-  query: query,
-);
+Future<BridgeEntryPage>  queryEntryPage({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt offset , required BridgeEntryQuery query }) => RustLib.instance.api.crateApiQueryEntryPage(hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch, offset: offset, query: query);
 
-Future<BridgeVaultSettings> queryVaultSettings({
-  required BigInt hostHandle,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-}) => RustLib.instance.api.crateApiQueryVaultSettings(
-  hostHandle: hostHandle,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-);
+Future<BridgeVaultSettings>  queryVaultSettings({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch }) => RustLib.instance.api.crateApiQueryVaultSettings(hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch);
 
-Future<BridgeEntryDetail> queryEntryDetail({
-  required BigInt hostHandle,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-  required String entryId,
-}) => RustLib.instance.api.crateApiQueryEntryDetail(
-  hostHandle: hostHandle,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-  entryId: entryId,
-);
+Future<BridgeEntryDetail>  queryEntryDetail({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required String entryId }) => RustLib.instance.api.crateApiQueryEntryDetail(hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch, entryId: entryId);
 
-Future<BridgeGroupPage> queryGroupPage({
-  required BigInt hostHandle,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-  required BigInt offset,
-}) => RustLib.instance.api.crateApiQueryGroupPage(
-  hostHandle: hostHandle,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-  offset: offset,
-);
+Future<BridgeGroupPage>  queryGroupPage({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt offset }) => RustLib.instance.api.crateApiQueryGroupPage(hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch, offset: offset);
 
-Future<BridgeRecoveryUnlock> restoreVault({
-  required BigInt hostHandle,
-  required BigInt sourceHandle,
-  required BigInt registration,
-  required String password,
-}) => RustLib.instance.api.crateApiRestoreVault(
-  hostHandle: hostHandle,
-  sourceHandle: sourceHandle,
-  registration: registration,
-  password: password,
-);
+Future<BridgeRecoveryUnlock>  restoreVault({required BigInt hostHandle , required BigInt sourceHandle , required BigInt registration , required String password }) => RustLib.instance.api.crateApiRestoreVault(hostHandle: hostHandle, sourceHandle: sourceHandle, registration: registration, password: password);
 
 /// Exact cleanup only when platform adoption failed or caller intent expired.
-Future<void> abandonRecoveryUnlock({
-  required BigInt hostHandle,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-  required BigInt writer,
-}) => RustLib.instance.api.crateApiAbandonRecoveryUnlock(
-  hostHandle: hostHandle,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-  writer: writer,
-);
+Future<void>  abandonRecoveryUnlock({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt writer }) => RustLib.instance.api.crateApiAbandonRecoveryUnlock(hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch, writer: writer);
 
-Future<BridgeBackupRestoreResult> restoreVerifiedBackup({
-  required BridgeSafeSaveRequest request,
-  required BridgeBackupReadRequest read,
-  required BigInt verifiedToken,
-  required BigInt expectedRevision,
-  required int retentionLimit,
-  required String password,
-}) => RustLib.instance.api.crateApiRestoreVerifiedBackup(
-  request: request,
-  read: read,
-  verifiedToken: verifiedToken,
-  expectedRevision: expectedRevision,
-  retentionLimit: retentionLimit,
-  password: password,
-);
+Future<BridgeBackupRestoreResult>  restoreVerifiedBackup({required BridgeSafeSaveRequest request , required BridgeBackupReadRequest read , required BigInt verifiedToken , required BigInt expectedRevision , required int retentionLimit , required String password }) => RustLib.instance.api.crateApiRestoreVerifiedBackup(request: request, read: read, verifiedToken: verifiedToken, expectedRevision: expectedRevision, retentionLimit: retentionLimit, password: password);
 
-Future<BridgeRecoveryCleanupResult> cleanupSavedRecovery({
-  required BigInt hostHandle,
-  required BigInt sourceHandle,
-  required BigInt registration,
-}) => RustLib.instance.api.crateApiCleanupSavedRecovery(
-  hostHandle: hostHandle,
-  sourceHandle: sourceHandle,
-  registration: registration,
-);
+Future<BridgeRecoveryCleanupResult>  cleanupSavedRecovery({required BigInt hostHandle , required BigInt sourceHandle , required BigInt registration }) => RustLib.instance.api.crateApiCleanupSavedRecovery(hostHandle: hostHandle, sourceHandle: sourceHandle, registration: registration);
 
-Future<BridgeAttachmentExportResult> exportEntryAttachment({
-  required BigInt hostHandle,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-  required BigInt registration,
-  required String entryId,
-  required String attachmentName,
-  required BigInt expectedRevision,
-}) => RustLib.instance.api.crateApiExportEntryAttachment(
-  hostHandle: hostHandle,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-  registration: registration,
-  entryId: entryId,
-  attachmentName: attachmentName,
-  expectedRevision: expectedRevision,
-);
+Future<BridgeAttachmentExportResult>  exportEntryAttachment({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt registration , required String entryId , required String attachmentName , required BigInt expectedRevision }) => RustLib.instance.api.crateApiExportEntryAttachment(hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch, registration: registration, entryId: entryId, attachmentName: attachmentName, expectedRevision: expectedRevision);
 
-Future<BridgeEditingAuthorization> authorizeVaultEditing({
-  required BigInt hostHandle,
-  required BigInt sourceHandle,
-  required BigInt registration,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-  required BigInt expectedRevision,
-  BigInt? previousWriter,
-  BigInt? previousAuthority,
-}) => RustLib.instance.api.crateApiAuthorizeVaultEditing(
-  hostHandle: hostHandle,
-  sourceHandle: sourceHandle,
-  registration: registration,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-  expectedRevision: expectedRevision,
-  previousWriter: previousWriter,
-  previousAuthority: previousAuthority,
-);
+Future<BridgeEditingAuthorization>  authorizeVaultEditing({required BigInt hostHandle , required BigInt sourceHandle , required BigInt registration , required BigInt sessionHandle , required BigInt epoch , required BigInt expectedRevision , BigInt? previousWriter , BigInt? previousAuthority }) => RustLib.instance.api.crateApiAuthorizeVaultEditing(hostHandle: hostHandle, sourceHandle: sourceHandle, registration: registration, sessionHandle: sessionHandle, epoch: epoch, expectedRevision: expectedRevision, previousWriter: previousWriter, previousAuthority: previousAuthority);
 
-Future<void> confirmEditingAuthorization({
-  required BigInt hostHandle,
-  required BigInt sourceHandle,
-  required BigInt registration,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-  required BigInt writer,
-  required BigInt authority,
-}) => RustLib.instance.api.crateApiConfirmEditingAuthorization(
-  hostHandle: hostHandle,
-  sourceHandle: sourceHandle,
-  registration: registration,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-  writer: writer,
-  authority: authority,
-);
+Future<void>  confirmEditingAuthorization({required BigInt hostHandle , required BigInt sourceHandle , required BigInt registration , required BigInt sessionHandle , required BigInt epoch , required BigInt writer , required BigInt authority }) => RustLib.instance.api.crateApiConfirmEditingAuthorization(hostHandle: hostHandle, sourceHandle: sourceHandle, registration: registration, sessionHandle: sessionHandle, epoch: epoch, writer: writer, authority: authority);
 
-Future<void> abandonEditingAuthorization({
-  required BigInt hostHandle,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-  required BigInt writer,
-  required BigInt authority,
-  required bool reusedWriter,
-}) => RustLib.instance.api.crateApiAbandonEditingAuthorization(
-  hostHandle: hostHandle,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-  writer: writer,
-  authority: authority,
-  reusedWriter: reusedWriter,
-);
+Future<void>  abandonEditingAuthorization({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt writer , required BigInt authority , required bool reusedWriter }) => RustLib.instance.api.crateApiAbandonEditingAuthorization(hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch, writer: writer, authority: authority, reusedWriter: reusedWriter);
 
-Future<BridgeRecoveryState> queryRecoveryState({
-  required BigInt hostHandle,
-  required BigInt sourceHandle,
-  required BigInt registration,
-}) => RustLib.instance.api.crateApiQueryRecoveryState(
-  hostHandle: hostHandle,
-  sourceHandle: sourceHandle,
-  registration: registration,
-);
+Future<BridgeRecoveryState>  queryRecoveryState({required BigInt hostHandle , required BigInt sourceHandle , required BigInt registration }) => RustLib.instance.api.crateApiQueryRecoveryState(hostHandle: hostHandle, sourceHandle: sourceHandle, registration: registration);
 
-Future<BridgeManualBackupReceipt> prepareManualBackup({
-  required BigInt hostHandle,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-  required BigInt registration,
-  required BigInt expectedRevision,
-}) => RustLib.instance.api.crateApiPrepareManualBackup(
-  hostHandle: hostHandle,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-  registration: registration,
-  expectedRevision: expectedRevision,
-);
+Future<BridgeManualBackupReceipt>  prepareManualBackup({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt registration , required BigInt expectedRevision }) => RustLib.instance.api.crateApiPrepareManualBackup(hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch, registration: registration, expectedRevision: expectedRevision);
 
 /// Transfer exact pending-plan ownership only after the platform observer adopts it.
-Future<void> confirmManualBackup({
-  required BigInt hostHandle,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-  required BigInt registration,
-  required BigInt request,
-  required BigInt expectedRevision,
-}) => RustLib.instance.api.crateApiConfirmManualBackup(
-  hostHandle: hostHandle,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-  registration: registration,
-  request: request,
-  expectedRevision: expectedRevision,
-);
+Future<void>  confirmManualBackup({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt registration , required BigInt request , required BigInt expectedRevision }) => RustLib.instance.api.crateApiConfirmManualBackup(hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch, registration: registration, request: request, expectedRevision: expectedRevision);
 
 /// Reconciliation is explicit and restricted to the original pinned destination.
-Future<BridgeManualBackupResult> runManualBackup({
-  required BigInt hostHandle,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-  required BigInt request,
-  required BigInt registration,
-  required BigInt expectedRevision,
-  required bool reconcile,
-}) => RustLib.instance.api.crateApiRunManualBackup(
-  hostHandle: hostHandle,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-  request: request,
-  registration: registration,
-  expectedRevision: expectedRevision,
-  reconcile: reconcile,
-);
+Future<BridgeManualBackupResult>  runManualBackup({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt request , required BigInt registration , required BigInt expectedRevision , required bool reconcile }) => RustLib.instance.api.crateApiRunManualBackup(hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch, request: request, registration: registration, expectedRevision: expectedRevision, reconcile: reconcile);
 
 /// Idempotent resource release, including after lock/shutdown or lost confirm ACK.
-Future<void> cancelManualBackup({
-  required BigInt hostHandle,
-  required BigInt request,
-}) => RustLib.instance.api.crateApiCancelManualBackup(
-  hostHandle: hostHandle,
-  request: request,
-);
+Future<void>  cancelManualBackup({required BigInt hostHandle , required BigInt request }) => RustLib.instance.api.crateApiCancelManualBackup(hostHandle: hostHandle, request: request);
 
-Future<BridgeSessionCopyReceipt> prepareSessionCopy({
-  required BigInt hostHandle,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-  required BigInt registration,
-  required BigInt expectedRevision,
-}) => RustLib.instance.api.crateApiPrepareSessionCopy(
-  hostHandle: hostHandle,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-  registration: registration,
-  expectedRevision: expectedRevision,
-);
+Future<BridgeSessionCopyReceipt>  prepareSessionCopy({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt registration , required BigInt expectedRevision }) => RustLib.instance.api.crateApiPrepareSessionCopy(hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch, registration: registration, expectedRevision: expectedRevision);
 
 /// Transfer exact pending-plan ownership only after the platform observer adopts it.
-Future<void> confirmSessionCopy({
-  required BigInt hostHandle,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-  required BigInt registration,
-  required BigInt request,
-  required BigInt expectedRevision,
-}) => RustLib.instance.api.crateApiConfirmSessionCopy(
-  hostHandle: hostHandle,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-  registration: registration,
-  request: request,
-  expectedRevision: expectedRevision,
-);
+Future<void>  confirmSessionCopy({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt registration , required BigInt request , required BigInt expectedRevision }) => RustLib.instance.api.crateApiConfirmSessionCopy(hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch, registration: registration, request: request, expectedRevision: expectedRevision);
 
 /// Reconciliation is explicit and restricted to the original pinned destination.
-Future<BridgeSessionCopyResult> runSessionCopy({
-  required BigInt hostHandle,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-  required BigInt request,
-  required BigInt registration,
-  required BigInt expectedRevision,
-  required bool reconcile,
-}) => RustLib.instance.api.crateApiRunSessionCopy(
-  hostHandle: hostHandle,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-  request: request,
-  registration: registration,
-  expectedRevision: expectedRevision,
-  reconcile: reconcile,
-);
+Future<BridgeSessionCopyResult>  runSessionCopy({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt request , required BigInt registration , required BigInt expectedRevision , required bool reconcile }) => RustLib.instance.api.crateApiRunSessionCopy(hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch, request: request, registration: registration, expectedRevision: expectedRevision, reconcile: reconcile);
 
 /// Idempotent resource release, including after lock/shutdown or lost confirm ACK.
-Future<void> cancelSessionCopy({
-  required BigInt hostHandle,
-  required BigInt request,
-}) => RustLib.instance.api.crateApiCancelSessionCopy(
-  hostHandle: hostHandle,
-  request: request,
-);
+Future<void>  cancelSessionCopy({required BigInt hostHandle , required BigInt request }) => RustLib.instance.api.crateApiCancelSessionCopy(hostHandle: hostHandle, request: request);
 
-Future<BridgeSessionCopyCompletion> finishSessionCopy({
-  required BigInt hostHandle,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-  required BigInt request,
-  required BigInt registration,
-  required BigInt expectedRevision,
-}) => RustLib.instance.api.crateApiFinishSessionCopy(
-  hostHandle: hostHandle,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-  request: request,
-  registration: registration,
-  expectedRevision: expectedRevision,
-);
+Future<BridgeSessionCopyCompletion>  finishSessionCopy({required BigInt hostHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt request , required BigInt registration , required BigInt expectedRevision }) => RustLib.instance.api.crateApiFinishSessionCopy(hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch, request: request, registration: registration, expectedRevision: expectedRevision);
 
 /// Fresh main-password authentication; no credential reaches Native.
-Future<BridgeRecoveryCopyReceipt> prepareRecoveryCopy({
-  required BigInt hostHandle,
-  required BigInt sourceHandle,
-  required BigInt registration,
-  required String password,
-}) => RustLib.instance.api.crateApiPrepareRecoveryCopy(
-  hostHandle: hostHandle,
-  sourceHandle: sourceHandle,
-  registration: registration,
-  password: password,
-);
+Future<BridgeRecoveryCopyReceipt>  prepareRecoveryCopy({required BigInt hostHandle , required BigInt sourceHandle , required BigInt registration , required String password }) => RustLib.instance.api.crateApiPrepareRecoveryCopy(hostHandle: hostHandle, sourceHandle: sourceHandle, registration: registration, password: password);
 
-Future<void> confirmRecoveryCopy({
-  required BigInt hostHandle,
-  required BigInt sourceHandle,
-  required BigInt registration,
-  required BigInt request,
-}) => RustLib.instance.api.crateApiConfirmRecoveryCopy(
-  hostHandle: hostHandle,
-  sourceHandle: sourceHandle,
-  registration: registration,
-  request: request,
-);
+Future<void>  confirmRecoveryCopy({required BigInt hostHandle , required BigInt sourceHandle , required BigInt registration , required BigInt request }) => RustLib.instance.api.crateApiConfirmRecoveryCopy(hostHandle: hostHandle, sourceHandle: sourceHandle, registration: registration, request: request);
 
-Future<void> cancelRecoveryCopy({
-  required BigInt hostHandle,
-  required BigInt request,
-}) => RustLib.instance.api.crateApiCancelRecoveryCopy(
-  hostHandle: hostHandle,
-  request: request,
-);
+Future<void>  cancelRecoveryCopy({required BigInt hostHandle , required BigInt request }) => RustLib.instance.api.crateApiCancelRecoveryCopy(hostHandle: hostHandle, request: request);
 
-Future<BridgeRecoveryCopyResult> runRecoveryCopy({
-  required BigInt hostHandle,
-  required BigInt sourceHandle,
-  required BigInt request,
-  required BigInt registration,
-  required BigInt expectedRevision,
-  required bool reconcile,
-}) => RustLib.instance.api.crateApiRunRecoveryCopy(
-  hostHandle: hostHandle,
-  sourceHandle: sourceHandle,
-  request: request,
-  registration: registration,
-  expectedRevision: expectedRevision,
-  reconcile: reconcile,
-);
+Future<BridgeRecoveryCopyResult>  runRecoveryCopy({required BigInt hostHandle , required BigInt sourceHandle , required BigInt request , required BigInt registration , required BigInt expectedRevision , required bool reconcile }) => RustLib.instance.api.crateApiRunRecoveryCopy(hostHandle: hostHandle, sourceHandle: sourceHandle, request: request, registration: registration, expectedRevision: expectedRevision, reconcile: reconcile);
 
-Future<BridgeRecoveryCopyCompletion> finishRecoveryCopy({
-  required BigInt hostHandle,
-  required BigInt sourceHandle,
-  required BigInt request,
-  required BigInt registration,
-  required BigInt expectedRevision,
-}) => RustLib.instance.api.crateApiFinishRecoveryCopy(
-  hostHandle: hostHandle,
-  sourceHandle: sourceHandle,
-  request: request,
-  registration: registration,
-  expectedRevision: expectedRevision,
-);
+Future<BridgeRecoveryCopyCompletion>  finishRecoveryCopy({required BigInt hostHandle , required BigInt sourceHandle , required BigInt request , required BigInt registration , required BigInt expectedRevision }) => RustLib.instance.api.crateApiFinishRecoveryCopy(hostHandle: hostHandle, sourceHandle: sourceHandle, request: request, registration: registration, expectedRevision: expectedRevision);
 
-Future<BridgeRecoveryCatalogPage> queryRecoveryCatalog({
-  required BigInt hostHandle,
-  required BigInt registration,
-}) => RustLib.instance.api.crateApiQueryRecoveryCatalog(
-  hostHandle: hostHandle,
-  registration: registration,
-);
+Future<BridgeRecoveryCatalogPage>  queryRecoveryCatalog({required BigInt hostHandle , required BigInt registration }) => RustLib.instance.api.crateApiQueryRecoveryCatalog(hostHandle: hostHandle, registration: registration);
 
-Future<BridgeRecoveryDiscardTicket> prepareRecoveryDiscard({
-  required BigInt hostHandle,
-  required BigInt source,
-  required BigInt registration,
-}) => RustLib.instance.api.crateApiPrepareRecoveryDiscard(
-  hostHandle: hostHandle,
-  source: source,
-  registration: registration,
-);
+Future<BridgeRecoveryDiscardTicket>  prepareRecoveryDiscard({required BigInt hostHandle , required BigInt source , required BigInt registration }) => RustLib.instance.api.crateApiPrepareRecoveryDiscard(hostHandle: hostHandle, source: source, registration: registration);
 
-Future<void> cancelRecoveryDiscard({
-  required BigInt hostHandle,
-  required BigInt ticket,
-}) => RustLib.instance.api.crateApiCancelRecoveryDiscard(
-  hostHandle: hostHandle,
-  ticket: ticket,
-);
+Future<void>  cancelRecoveryDiscard({required BigInt hostHandle , required BigInt ticket }) => RustLib.instance.api.crateApiCancelRecoveryDiscard(hostHandle: hostHandle, ticket: ticket);
 
-Future<BridgeRecoveryDiscardExecution> executeRecoveryDiscard({
-  required BigInt hostHandle,
-  required BigInt ticket,
-  required BigInt registration,
-}) => RustLib.instance.api.crateApiExecuteRecoveryDiscard(
-  hostHandle: hostHandle,
-  ticket: ticket,
-  registration: registration,
-);
+Future<BridgeRecoveryDiscardExecution>  executeRecoveryDiscard({required BigInt hostHandle , required BigInt ticket , required BigInt registration }) => RustLib.instance.api.crateApiExecuteRecoveryDiscard(hostHandle: hostHandle, ticket: ticket, registration: registration);
 
-Future<BridgeVaultCreationReceipt> prepareVaultCreation({
-  required BigInt hostHandle,
-  required BigInt registration,
-  required String title,
-  required String password,
-}) => RustLib.instance.api.crateApiPrepareVaultCreation(
-  hostHandle: hostHandle,
-  registration: registration,
-  title: title,
-  password: password,
-);
+Future<BridgeVaultCreationReceipt>  prepareVaultCreation({required BigInt hostHandle , required BigInt registration , required String title , required String password }) => RustLib.instance.api.crateApiPrepareVaultCreation(hostHandle: hostHandle, registration: registration, title: title, password: password);
 
-Future<BridgeVaultCreationReceipt> queryVaultCreation({
-  required BigInt hostHandle,
-  required BigInt registration,
-}) => RustLib.instance.api.crateApiQueryVaultCreation(
-  hostHandle: hostHandle,
-  registration: registration,
-);
+Future<BridgeVaultCreationReceipt>  queryVaultCreation({required BigInt hostHandle , required BigInt registration }) => RustLib.instance.api.crateApiQueryVaultCreation(hostHandle: hostHandle, registration: registration);
 
-Future<BridgeVaultCreationReceipt> runVaultCreation({
-  required BigInt hostHandle,
-  required BigInt request,
-  required BigInt registration,
-  required bool reconcile,
-}) => RustLib.instance.api.crateApiRunVaultCreation(
-  hostHandle: hostHandle,
-  request: request,
-  registration: registration,
-  reconcile: reconcile,
-);
+Future<BridgeVaultCreationReceipt>  runVaultCreation({required BigInt hostHandle , required BigInt request , required BigInt registration , required bool reconcile }) => RustLib.instance.api.crateApiRunVaultCreation(hostHandle: hostHandle, request: request, registration: registration, reconcile: reconcile);
 
-Future<void> cancelVaultCreation({
-  required BigInt hostHandle,
-  required BigInt request,
-}) => RustLib.instance.api.crateApiCancelVaultCreation(
-  hostHandle: hostHandle,
-  request: request,
-);
+Future<void>  cancelVaultCreation({required BigInt hostHandle , required BigInt request }) => RustLib.instance.api.crateApiCancelVaultCreation(hostHandle: hostHandle, request: request);
 
-Future<BridgeQuickUnlockState> queryVaultQuickUnlock({
-  required BigInt hostHandle,
-  required BigInt sourceHandle,
-  BigInt? sessionHandle,
-  BigInt? epoch,
-}) => RustLib.instance.api.crateApiQueryVaultQuickUnlock(
-  hostHandle: hostHandle,
-  sourceHandle: sourceHandle,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-);
+Future<BridgeQuickUnlockState>  queryVaultQuickUnlock({required BigInt hostHandle , required BigInt sourceHandle , BigInt? sessionHandle , BigInt? epoch }) => RustLib.instance.api.crateApiQueryVaultQuickUnlock(hostHandle: hostHandle, sourceHandle: sourceHandle, sessionHandle: sessionHandle, epoch: epoch);
 
-Future<BridgeQuickUnlockState> enableVaultQuickUnlock({
-  required BigInt hostHandle,
-  required BigInt sourceHandle,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-  required BigInt operation,
-}) => RustLib.instance.api.crateApiEnableVaultQuickUnlock(
-  hostHandle: hostHandle,
-  sourceHandle: sourceHandle,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-  operation: operation,
-);
+Future<BridgeQuickUnlockState>  enableVaultQuickUnlock({required BigInt hostHandle , required BigInt sourceHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt operation }) => RustLib.instance.api.crateApiEnableVaultQuickUnlock(hostHandle: hostHandle, sourceHandle: sourceHandle, sessionHandle: sessionHandle, epoch: epoch, operation: operation);
 
-Future<BridgeQuickUnlockState> disableVaultQuickUnlock({
-  required BigInt hostHandle,
-  required BigInt sourceHandle,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-  required BigInt operation,
-}) => RustLib.instance.api.crateApiDisableVaultQuickUnlock(
-  hostHandle: hostHandle,
-  sourceHandle: sourceHandle,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-  operation: operation,
-);
+Future<BridgeQuickUnlockState>  disableVaultQuickUnlock({required BigInt hostHandle , required BigInt sourceHandle , required BigInt sessionHandle , required BigInt epoch , required BigInt operation }) => RustLib.instance.api.crateApiDisableVaultQuickUnlock(hostHandle: hostHandle, sourceHandle: sourceHandle, sessionHandle: sessionHandle, epoch: epoch, operation: operation);
 
-Future<void> cancelVaultQuickUnlock({
-  required BigInt hostHandle,
-  required BigInt sourceHandle,
-  required BigInt operation,
-}) => RustLib.instance.api.crateApiCancelVaultQuickUnlock(
-  hostHandle: hostHandle,
-  sourceHandle: sourceHandle,
-  operation: operation,
-);
+Future<void>  cancelVaultQuickUnlock({required BigInt hostHandle , required BigInt sourceHandle , required BigInt operation }) => RustLib.instance.api.crateApiCancelVaultQuickUnlock(hostHandle: hostHandle, sourceHandle: sourceHandle, operation: operation);
 
-Future<BridgeVaultUnlock> quickUnlockVault({
-  required BigInt hostHandle,
-  required BigInt sourceHandle,
-  required bool requestEditable,
-  required BigInt unlockAttempt,
-}) => RustLib.instance.api.crateApiQuickUnlockVault(
-  hostHandle: hostHandle,
-  sourceHandle: sourceHandle,
-  requestEditable: requestEditable,
-  unlockAttempt: unlockAttempt,
-);
+Future<BridgeVaultUnlock>  quickUnlockVault({required BigInt hostHandle , required BigInt sourceHandle , required bool requestEditable , required BigInt unlockAttempt }) => RustLib.instance.api.crateApiQuickUnlockVault(hostHandle: hostHandle, sourceHandle: sourceHandle, requestEditable: requestEditable, unlockAttempt: unlockAttempt);
 
-enum BridgeAttachmentExportError {
-  invalidArgument,
-  invalidHandle,
-  locked,
-  staleEpoch,
-  conflict,
-  notFound,
-  resourceLimit,
-  storageUnavailable,
-  commitUncertain,
-  internal,
-}
+            enum BridgeAttachmentExportError {
+                    invalidArgument,
+invalidHandle,
+locked,
+staleEpoch,
+conflict,
+notFound,
+resourceLimit,
+storageUnavailable,
+commitUncertain,
+internal,
+                    ;
+                    
+                }
 
-class BridgeAttachmentExportResult {
-  final BigInt host;
-  final BigInt sessionHandle;
-  final BigInt epoch;
-  final BigInt registration;
-  final BigInt revision;
+class BridgeAttachmentExportResult  {
+                final BigInt host;
+final BigInt sessionHandle;
+final BigInt epoch;
+final BigInt registration;
+final BigInt revision;
 
-  const BridgeAttachmentExportResult({
-    required this.host,
-    required this.sessionHandle,
-    required this.epoch,
-    required this.registration,
-    required this.revision,
-  });
+                const BridgeAttachmentExportResult({required this.host ,required this.sessionHandle ,required this.epoch ,required this.registration ,required this.revision ,});
 
-  @override
-  int get hashCode =>
-      host.hashCode ^
-      sessionHandle.hashCode ^
-      epoch.hashCode ^
-      registration.hashCode ^
-      revision.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeAttachmentExportResult &&
-          runtimeType == other.runtimeType &&
-          host == other.host &&
-          sessionHandle == other.sessionHandle &&
-          epoch == other.epoch &&
-          registration == other.registration &&
-          revision == other.revision;
-}
 
-class BridgeAttachmentPage {
-  final BigInt epoch;
-  final BigInt revision;
-  final BigInt total;
-  final BigInt offset;
-  final List<BridgeAttachmentSummary> attachments;
 
-  const BridgeAttachmentPage({
-    required this.epoch,
-    required this.revision,
-    required this.total,
-    required this.offset,
-    required this.attachments,
-  });
 
-  @override
-  int get hashCode =>
-      epoch.hashCode ^
-      revision.hashCode ^
-      total.hashCode ^
-      offset.hashCode ^
-      attachments.hashCode;
+        @override
+        int get hashCode => host.hashCode^sessionHandle.hashCode^epoch.hashCode^registration.hashCode^revision.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeAttachmentPage &&
-          runtimeType == other.runtimeType &&
-          epoch == other.epoch &&
-          revision == other.revision &&
-          total == other.total &&
-          offset == other.offset &&
-          attachments == other.attachments;
-}
 
-class BridgeAttachmentSummary {
-  final String name;
-  final BigInt bytes;
 
-  const BridgeAttachmentSummary({required this.name, required this.bytes});
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeAttachmentExportResult &&
+                runtimeType == other.runtimeType
+                && host == other.host&& sessionHandle == other.sessionHandle&& epoch == other.epoch&& registration == other.registration&& revision == other.revision;
 
-  @override
-  int get hashCode => name.hashCode ^ bytes.hashCode;
+            }
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeAttachmentSummary &&
-          runtimeType == other.runtimeType &&
-          name == other.name &&
-          bytes == other.bytes;
-}
+class BridgeAttachmentPage  {
+                final BigInt epoch;
+final BigInt revision;
+final BigInt total;
+final BigInt offset;
+final List<BridgeAttachmentSummary> attachments;
 
-class BridgeBackupItem {
-  final String name;
-  final BigInt bytes;
-  final BigInt unixSeconds;
-  final BridgeBackupKind kind;
-  final BigInt entryToken;
+                const BridgeAttachmentPage({required this.epoch ,required this.revision ,required this.total ,required this.offset ,required this.attachments ,});
 
-  const BridgeBackupItem({
-    required this.name,
-    required this.bytes,
-    required this.unixSeconds,
-    required this.kind,
-    required this.entryToken,
-  });
 
-  @override
-  int get hashCode =>
-      name.hashCode ^
-      bytes.hashCode ^
-      unixSeconds.hashCode ^
-      kind.hashCode ^
-      entryToken.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeBackupItem &&
-          runtimeType == other.runtimeType &&
-          name == other.name &&
-          bytes == other.bytes &&
-          unixSeconds == other.unixSeconds &&
-          kind == other.kind &&
-          entryToken == other.entryToken;
-}
 
-enum BridgeBackupKind { automatic, highRisk }
 
-class BridgeBackupList {
-  final BigInt registration;
-  final BigInt sourceEpoch;
-  final BigInt total;
-  final BigInt offset;
-  final List<BridgeBackupItem> items;
+        @override
+        int get hashCode => epoch.hashCode^revision.hashCode^total.hashCode^offset.hashCode^attachments.hashCode;
 
-  const BridgeBackupList({
-    required this.registration,
-    required this.sourceEpoch,
-    required this.total,
-    required this.offset,
-    required this.items,
-  });
 
-  @override
-  int get hashCode =>
-      registration.hashCode ^
-      sourceEpoch.hashCode ^
-      total.hashCode ^
-      offset.hashCode ^
-      items.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeBackupList &&
-          runtimeType == other.runtimeType &&
-          registration == other.registration &&
-          sourceEpoch == other.sourceEpoch &&
-          total == other.total &&
-          offset == other.offset &&
-          items == other.items;
-}
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeAttachmentPage &&
+                runtimeType == other.runtimeType
+                && epoch == other.epoch&& revision == other.revision&& total == other.total&& offset == other.offset&& attachments == other.attachments;
+
+            }
+
+class BridgeAttachmentSummary  {
+                final String name;
+final BigInt bytes;
+
+                const BridgeAttachmentSummary({required this.name ,required this.bytes ,});
+
+
+
+
+
+        @override
+        int get hashCode => name.hashCode^bytes.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeAttachmentSummary &&
+                runtimeType == other.runtimeType
+                && name == other.name&& bytes == other.bytes;
+
+            }
+
+class BridgeAttachmentTextPreview  {
+                final BigInt epoch;
+final BigInt revision;
+final String text;
+
+                const BridgeAttachmentTextPreview({required this.epoch ,required this.revision ,required this.text ,});
+
+
+
+
+
+        @override
+        int get hashCode => epoch.hashCode^revision.hashCode^text.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeAttachmentTextPreview &&
+                runtimeType == other.runtimeType
+                && epoch == other.epoch&& revision == other.revision&& text == other.text;
+
+            }
+
+class BridgeBackupItem  {
+                final String name;
+final BigInt bytes;
+final BigInt unixSeconds;
+final BridgeBackupKind kind;
+final BigInt entryToken;
+
+                const BridgeBackupItem({required this.name ,required this.bytes ,required this.unixSeconds ,required this.kind ,required this.entryToken ,});
+
+
+
+
+
+        @override
+        int get hashCode => name.hashCode^bytes.hashCode^unixSeconds.hashCode^kind.hashCode^entryToken.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeBackupItem &&
+                runtimeType == other.runtimeType
+                && name == other.name&& bytes == other.bytes&& unixSeconds == other.unixSeconds&& kind == other.kind&& entryToken == other.entryToken;
+
+            }
+
+enum BridgeBackupKind {
+                    automatic,
+highRisk,
+                    ;
+                    
+                }
+
+class BridgeBackupList  {
+                final BigInt registration;
+final BigInt sourceEpoch;
+final BigInt total;
+final BigInt offset;
+final List<BridgeBackupItem> items;
+
+                const BridgeBackupList({required this.registration ,required this.sourceEpoch ,required this.total ,required this.offset ,required this.items ,});
+
+
+
+
+
+        @override
+        int get hashCode => registration.hashCode^sourceEpoch.hashCode^total.hashCode^offset.hashCode^items.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeBackupList &&
+                runtimeType == other.runtimeType
+                && registration == other.registration&& sourceEpoch == other.sourceEpoch&& total == other.total&& offset == other.offset&& items == other.items;
+
+            }
 
 enum BridgeBackupReadError {
-  invalidArgument,
-  invalidHandle,
-  locked,
-  staleEpoch,
-  conflict,
-  notFound,
-  resourceLimit,
-  storageUnavailable,
-  corruptBackup,
-  authenticationFailed,
-  unsupportedFormat,
-  invalidDatabase,
-  invalidKeyFile,
-  internal,
-}
+                    invalidArgument,
+invalidHandle,
+locked,
+staleEpoch,
+conflict,
+notFound,
+resourceLimit,
+storageUnavailable,
+corruptBackup,
+authenticationFailed,
+unsupportedFormat,
+invalidDatabase,
+invalidKeyFile,
+internal,
+                    ;
+                    
+                }
 
-class BridgeBackupReadRequest {
-  final BigInt hostHandle;
-  final BigInt sourceHandle;
-  final BigInt sourceEpoch;
-  final BigInt? sessionHandle;
-  final BigInt? epoch;
-  final BigInt registration;
+class BridgeBackupReadRequest  {
+                final BigInt hostHandle;
+final BigInt sourceHandle;
+final BigInt sourceEpoch;
+final BigInt? sessionHandle;
+final BigInt? epoch;
+final BigInt registration;
 
-  const BridgeBackupReadRequest({
-    required this.hostHandle,
-    required this.sourceHandle,
-    required this.sourceEpoch,
-    this.sessionHandle,
-    this.epoch,
-    required this.registration,
-  });
+                const BridgeBackupReadRequest({required this.hostHandle ,required this.sourceHandle ,required this.sourceEpoch ,this.sessionHandle ,this.epoch ,required this.registration ,});
 
-  @override
-  int get hashCode =>
-      hostHandle.hashCode ^
-      sourceHandle.hashCode ^
-      sourceEpoch.hashCode ^
-      sessionHandle.hashCode ^
-      epoch.hashCode ^
-      registration.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeBackupReadRequest &&
-          runtimeType == other.runtimeType &&
-          hostHandle == other.hostHandle &&
-          sourceHandle == other.sourceHandle &&
-          sourceEpoch == other.sourceEpoch &&
-          sessionHandle == other.sessionHandle &&
-          epoch == other.epoch &&
-          registration == other.registration;
-}
+
+
+
+        @override
+        int get hashCode => hostHandle.hashCode^sourceHandle.hashCode^sourceEpoch.hashCode^sessionHandle.hashCode^epoch.hashCode^registration.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeBackupReadRequest &&
+                runtimeType == other.runtimeType
+                && hostHandle == other.hostHandle&& sourceHandle == other.sourceHandle&& sourceEpoch == other.sourceEpoch&& sessionHandle == other.sessionHandle&& epoch == other.epoch&& registration == other.registration;
+
+            }
 
 enum BridgeBackupRestoreError {
-  invalidArgument,
-  invalidHandle,
-  locked,
-  staleEpoch,
-  authenticationFailed,
-  invalidDatabase,
-  invalidKeyFile,
-  unsupportedFormat,
-  conflict,
-  notFound,
-  resourceLimit,
-  storageUnavailable,
-  recoveryRequired,
-  backupFailed,
-  commitUncertain,
-  internal,
-}
+                    invalidArgument,
+invalidHandle,
+locked,
+staleEpoch,
+authenticationFailed,
+invalidDatabase,
+invalidKeyFile,
+unsupportedFormat,
+conflict,
+notFound,
+resourceLimit,
+storageUnavailable,
+recoveryRequired,
+backupFailed,
+commitUncertain,
+internal,
+                    ;
+                    
+                }
 
-class BridgeBackupRestoreResult {
-  final BigInt host;
-  final BigInt writer;
-  final BigInt sessionHandle;
-  final BigInt epoch;
-  final BigInt readRegistration;
-  final BigInt verifiedToken;
+class BridgeBackupRestoreResult  {
+                final BigInt host;
+final BigInt writer;
+final BigInt sessionHandle;
+final BigInt epoch;
+final BigInt readRegistration;
+final BigInt verifiedToken;
 
-  const BridgeBackupRestoreResult({
-    required this.host,
-    required this.writer,
-    required this.sessionHandle,
-    required this.epoch,
-    required this.readRegistration,
-    required this.verifiedToken,
-  });
+                const BridgeBackupRestoreResult({required this.host ,required this.writer ,required this.sessionHandle ,required this.epoch ,required this.readRegistration ,required this.verifiedToken ,});
 
-  @override
-  int get hashCode =>
-      host.hashCode ^
-      writer.hashCode ^
-      sessionHandle.hashCode ^
-      epoch.hashCode ^
-      readRegistration.hashCode ^
-      verifiedToken.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeBackupRestoreResult &&
-          runtimeType == other.runtimeType &&
-          host == other.host &&
-          writer == other.writer &&
-          sessionHandle == other.sessionHandle &&
-          epoch == other.epoch &&
-          readRegistration == other.readRegistration &&
-          verifiedToken == other.verifiedToken;
-}
 
-class BridgeBackupVerification {
-  final BigInt registration;
-  final BigInt sourceEpoch;
-  final String? name;
-  final BigInt total;
-  final BigInt verifiedToken;
 
-  const BridgeBackupVerification({
-    required this.registration,
-    required this.sourceEpoch,
-    this.name,
-    required this.total,
-    required this.verifiedToken,
-  });
 
-  @override
-  int get hashCode =>
-      registration.hashCode ^
-      sourceEpoch.hashCode ^
-      name.hashCode ^
-      total.hashCode ^
-      verifiedToken.hashCode;
+        @override
+        int get hashCode => host.hashCode^writer.hashCode^sessionHandle.hashCode^epoch.hashCode^readRegistration.hashCode^verifiedToken.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeBackupVerification &&
-          runtimeType == other.runtimeType &&
-          registration == other.registration &&
-          sourceEpoch == other.sourceEpoch &&
-          name == other.name &&
-          total == other.total &&
-          verifiedToken == other.verifiedToken;
-}
 
-class BridgeEditingAuthorization {
-  final BigInt host;
-  final BigInt source;
-  final BigInt sessionHandle;
-  final BigInt epoch;
-  final BigInt registration;
-  final BigInt writer;
-  final BigInt authority;
-  final BigInt revision;
-  final BigInt savedRevision;
-  final BigInt sourceEpoch;
-  final bool reusedWriter;
 
-  const BridgeEditingAuthorization({
-    required this.host,
-    required this.source,
-    required this.sessionHandle,
-    required this.epoch,
-    required this.registration,
-    required this.writer,
-    required this.authority,
-    required this.revision,
-    required this.savedRevision,
-    required this.sourceEpoch,
-    required this.reusedWriter,
-  });
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeBackupRestoreResult &&
+                runtimeType == other.runtimeType
+                && host == other.host&& writer == other.writer&& sessionHandle == other.sessionHandle&& epoch == other.epoch&& readRegistration == other.readRegistration&& verifiedToken == other.verifiedToken;
 
-  @override
-  int get hashCode =>
-      host.hashCode ^
-      source.hashCode ^
-      sessionHandle.hashCode ^
-      epoch.hashCode ^
-      registration.hashCode ^
-      writer.hashCode ^
-      authority.hashCode ^
-      revision.hashCode ^
-      savedRevision.hashCode ^
-      sourceEpoch.hashCode ^
-      reusedWriter.hashCode;
+            }
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeEditingAuthorization &&
-          runtimeType == other.runtimeType &&
-          host == other.host &&
-          source == other.source &&
-          sessionHandle == other.sessionHandle &&
-          epoch == other.epoch &&
-          registration == other.registration &&
-          writer == other.writer &&
-          authority == other.authority &&
-          revision == other.revision &&
-          savedRevision == other.savedRevision &&
-          sourceEpoch == other.sourceEpoch &&
-          reusedWriter == other.reusedWriter;
-}
+class BridgeBackupVerification  {
+                final BigInt registration;
+final BigInt sourceEpoch;
+final String? name;
+final BigInt total;
+final BigInt verifiedToken;
+
+                const BridgeBackupVerification({required this.registration ,required this.sourceEpoch ,this.name ,required this.total ,required this.verifiedToken ,});
+
+
+
+
+
+        @override
+        int get hashCode => registration.hashCode^sourceEpoch.hashCode^name.hashCode^total.hashCode^verifiedToken.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeBackupVerification &&
+                runtimeType == other.runtimeType
+                && registration == other.registration&& sourceEpoch == other.sourceEpoch&& name == other.name&& total == other.total&& verifiedToken == other.verifiedToken;
+
+            }
+
+class BridgeEditingAuthorization  {
+                final BigInt host;
+final BigInt source;
+final BigInt sessionHandle;
+final BigInt epoch;
+final BigInt registration;
+final BigInt writer;
+final BigInt authority;
+final BigInt revision;
+final BigInt savedRevision;
+final BigInt sourceEpoch;
+final bool reusedWriter;
+
+                const BridgeEditingAuthorization({required this.host ,required this.source ,required this.sessionHandle ,required this.epoch ,required this.registration ,required this.writer ,required this.authority ,required this.revision ,required this.savedRevision ,required this.sourceEpoch ,required this.reusedWriter ,});
+
+
+
+
+
+        @override
+        int get hashCode => host.hashCode^source.hashCode^sessionHandle.hashCode^epoch.hashCode^registration.hashCode^writer.hashCode^authority.hashCode^revision.hashCode^savedRevision.hashCode^sourceEpoch.hashCode^reusedWriter.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeEditingAuthorization &&
+                runtimeType == other.runtimeType
+                && host == other.host&& source == other.source&& sessionHandle == other.sessionHandle&& epoch == other.epoch&& registration == other.registration&& writer == other.writer&& authority == other.authority&& revision == other.revision&& savedRevision == other.savedRevision&& sourceEpoch == other.sourceEpoch&& reusedWriter == other.reusedWriter;
+
+            }
 
 enum BridgeEditingAuthorizationError {
-  invalidArgument,
-  invalidHandle,
-  locked,
-  staleEpoch,
-  unsupportedFormat,
-  conflict,
-  notFound,
-  resourceLimit,
-  storageUnavailable,
-  recoveryRequired,
-  commitUncertain,
-  internal,
-}
+                    invalidArgument,
+invalidHandle,
+locked,
+staleEpoch,
+unsupportedFormat,
+conflict,
+notFound,
+resourceLimit,
+storageUnavailable,
+recoveryRequired,
+commitUncertain,
+internal,
+                    ;
+                    
+                }
 
-class BridgeEntryContentMutation {
-  final BridgeEntryContentMutationKind kind;
-  final String id;
-  final BigInt? index;
-  final String? name;
+class BridgeEntryContentMutation  {
+                final BridgeEntryContentMutationKind kind;
+final String id;
+final BigInt? index;
+final String? name;
 
-  const BridgeEntryContentMutation({
-    required this.kind,
-    required this.id,
-    this.index,
-    this.name,
-  });
+                const BridgeEntryContentMutation({required this.kind ,required this.id ,this.index ,this.name ,});
 
-  @override
-  int get hashCode =>
-      kind.hashCode ^ id.hashCode ^ index.hashCode ^ name.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeEntryContentMutation &&
-          runtimeType == other.runtimeType &&
-          kind == other.kind &&
-          id == other.id &&
-          index == other.index &&
-          name == other.name;
-}
+
+
+
+        @override
+        int get hashCode => kind.hashCode^id.hashCode^index.hashCode^name.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeEntryContentMutation &&
+                runtimeType == other.runtimeType
+                && kind == other.kind&& id == other.id&& index == other.index&& name == other.name;
+
+            }
 
 enum BridgeEntryContentMutationKind {
-  restoreHistory,
-  deleteHistory,
-  removeAttachment,
-  removeField,
-}
+                    restoreHistory,
+deleteHistory,
+removeAttachment,
+removeField,
+                    ;
+                    
+                }
 
-class BridgeEntryDetail {
-  final BigInt epoch;
-  final BigInt revision;
-  final String id;
-  final List<BridgeEntryField> fields;
-  final List<String> tags;
-  final List<String> inheritedTags;
-  final BridgeEntryLocation? location;
-  final BridgeEntryIcon? icon;
+class BridgeEntryDetail  {
+                final BigInt epoch;
+final BigInt revision;
+final String id;
+final List<BridgeEntryField> fields;
+final List<String> tags;
+final List<String> inheritedTags;
+final BridgeEntryLocation? location;
+final BridgeEntryIcon? icon;
 
-  const BridgeEntryDetail({
-    required this.epoch,
-    required this.revision,
-    required this.id,
-    required this.fields,
-    required this.tags,
-    required this.inheritedTags,
-    this.location,
-    this.icon,
-  });
+                const BridgeEntryDetail({required this.epoch ,required this.revision ,required this.id ,required this.fields ,required this.tags ,required this.inheritedTags ,this.location ,this.icon ,});
 
-  @override
-  int get hashCode =>
-      epoch.hashCode ^
-      revision.hashCode ^
-      id.hashCode ^
-      fields.hashCode ^
-      tags.hashCode ^
-      inheritedTags.hashCode ^
-      location.hashCode ^
-      icon.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeEntryDetail &&
-          runtimeType == other.runtimeType &&
-          epoch == other.epoch &&
-          revision == other.revision &&
-          id == other.id &&
-          fields == other.fields &&
-          tags == other.tags &&
-          inheritedTags == other.inheritedTags &&
-          location == other.location &&
-          icon == other.icon;
-}
+
+
+
+        @override
+        int get hashCode => epoch.hashCode^revision.hashCode^id.hashCode^fields.hashCode^tags.hashCode^inheritedTags.hashCode^location.hashCode^icon.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeEntryDetail &&
+                runtimeType == other.runtimeType
+                && epoch == other.epoch&& revision == other.revision&& id == other.id&& fields == other.fields&& tags == other.tags&& inheritedTags == other.inheritedTags&& location == other.location&& icon == other.icon;
+
+            }
 
 /// Selected-entry metadata only. Secret values require their existing separate
 /// capability-bound read and never enter this projection.
-class BridgeEntryField {
-  final String name;
-  final bool protected;
-  final bool empty;
+class BridgeEntryField  {
+                final String name;
+final bool protected;
+final bool empty;
 
-  const BridgeEntryField({
-    required this.name,
-    required this.protected,
-    required this.empty,
-  });
+                const BridgeEntryField({required this.name ,required this.protected ,required this.empty ,});
 
-  @override
-  int get hashCode => name.hashCode ^ protected.hashCode ^ empty.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeEntryField &&
-          runtimeType == other.runtimeType &&
-          name == other.name &&
-          protected == other.protected &&
-          empty == other.empty;
-}
+
+
+
+        @override
+        int get hashCode => name.hashCode^protected.hashCode^empty.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeEntryField &&
+                runtimeType == other.runtimeType
+                && name == other.name&& protected == other.protected&& empty == other.empty;
+
+            }
 
 /// A field delta. None protection retains the existing protection setting.
-class BridgeEntryFieldInput {
-  final String name;
-  final String value;
-  final bool? protected;
-  final bool remove;
+class BridgeEntryFieldInput  {
+                final String name;
+final String value;
+final bool? protected;
+final bool remove;
 
-  const BridgeEntryFieldInput({
-    required this.name,
-    required this.value,
-    this.protected,
-    required this.remove,
-  });
+                const BridgeEntryFieldInput({required this.name ,required this.value ,this.protected ,required this.remove ,});
 
-  @override
-  int get hashCode =>
-      name.hashCode ^ value.hashCode ^ protected.hashCode ^ remove.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeEntryFieldInput &&
-          runtimeType == other.runtimeType &&
-          name == other.name &&
-          value == other.value &&
-          protected == other.protected &&
-          remove == other.remove;
-}
+
+
+
+        @override
+        int get hashCode => name.hashCode^value.hashCode^protected.hashCode^remove.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeEntryFieldInput &&
+                runtimeType == other.runtimeType
+                && name == other.name&& value == other.value&& protected == other.protected&& remove == other.remove;
+
+            }
 
 /// Explicit single-value disclosure; never a full entry projection.
-class BridgeEntryFieldValue {
-  final BigInt epoch;
-  final BigInt revision;
-  final String value;
+class BridgeEntryFieldValue  {
+                final BigInt epoch;
+final BigInt revision;
+final String value;
 
-  const BridgeEntryFieldValue({
-    required this.epoch,
-    required this.revision,
-    required this.value,
-  });
+                const BridgeEntryFieldValue({required this.epoch ,required this.revision ,required this.value ,});
 
-  @override
-  int get hashCode => epoch.hashCode ^ revision.hashCode ^ value.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeEntryFieldValue &&
-          runtimeType == other.runtimeType &&
-          epoch == other.epoch &&
-          revision == other.revision &&
-          value == other.value;
-}
 
-class BridgeEntryIcon {
-  final BridgeEntryIconKind kind;
-  final int? index;
-  final String? base64;
 
-  const BridgeEntryIcon({required this.kind, this.index, this.base64});
 
-  @override
-  int get hashCode => kind.hashCode ^ index.hashCode ^ base64.hashCode;
+        @override
+        int get hashCode => epoch.hashCode^revision.hashCode^value.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeEntryIcon &&
-          runtimeType == other.runtimeType &&
-          kind == other.kind &&
-          index == other.index &&
-          base64 == other.base64;
-}
 
-enum BridgeEntryIconKind { builtIn, customPng }
 
-class BridgeEntryLocation {
-  final String group;
-  final String name;
-  final bool recycled;
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeEntryFieldValue &&
+                runtimeType == other.runtimeType
+                && epoch == other.epoch&& revision == other.revision&& value == other.value;
 
-  const BridgeEntryLocation({
-    required this.group,
-    required this.name,
-    required this.recycled,
-  });
+            }
 
-  @override
-  int get hashCode => group.hashCode ^ name.hashCode ^ recycled.hashCode;
+class BridgeEntryIcon  {
+                final BridgeEntryIconKind kind;
+final int? index;
+final String? base64;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeEntryLocation &&
-          runtimeType == other.runtimeType &&
-          group == other.group &&
-          name == other.name &&
-          recycled == other.recycled;
-}
+                const BridgeEntryIcon({required this.kind ,this.index ,this.base64 ,});
 
-class BridgeEntryMutation {
-  final BridgeEntryMutationKind kind;
-  final String id;
-  final String? targetGroup;
-  final List<String> tags;
 
-  const BridgeEntryMutation({
-    required this.kind,
-    required this.id,
-    this.targetGroup,
-    required this.tags,
-  });
 
-  @override
-  int get hashCode =>
-      kind.hashCode ^ id.hashCode ^ targetGroup.hashCode ^ tags.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeEntryMutation &&
-          runtimeType == other.runtimeType &&
-          kind == other.kind &&
-          id == other.id &&
-          targetGroup == other.targetGroup &&
-          tags == other.tags;
-}
+
+        @override
+        int get hashCode => kind.hashCode^index.hashCode^base64.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeEntryIcon &&
+                runtimeType == other.runtimeType
+                && kind == other.kind&& index == other.index&& base64 == other.base64;
+
+            }
+
+enum BridgeEntryIconKind {
+                    builtIn,
+customPng,
+                    ;
+                    
+                }
+
+class BridgeEntryLocation  {
+                final String group;
+final String name;
+final bool recycled;
+
+                const BridgeEntryLocation({required this.group ,required this.name ,required this.recycled ,});
+
+
+
+
+
+        @override
+        int get hashCode => group.hashCode^name.hashCode^recycled.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeEntryLocation &&
+                runtimeType == other.runtimeType
+                && group == other.group&& name == other.name&& recycled == other.recycled;
+
+            }
+
+class BridgeEntryMutation  {
+                final BridgeEntryMutationKind kind;
+final String id;
+final String? targetGroup;
+final List<String> tags;
+
+                const BridgeEntryMutation({required this.kind ,required this.id ,this.targetGroup ,required this.tags ,});
+
+
+
+
+
+        @override
+        int get hashCode => kind.hashCode^id.hashCode^targetGroup.hashCode^tags.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeEntryMutation &&
+                runtimeType == other.runtimeType
+                && kind == other.kind&& id == other.id&& targetGroup == other.targetGroup&& tags == other.tags;
+
+            }
 
 enum BridgeEntryMutationKind {
-  copy,
-  move,
-  addTags,
-  removeTags,
-  trash,
-  restore,
-  delete,
-}
+                    copy,
+move,
+addTags,
+removeTags,
+trash,
+restore,
+delete,
+                    ;
+                    
+                }
 
-class BridgeEntryPage {
-  final BigInt epoch;
-  final BigInt revision;
-  final BigInt offset;
-  final BigInt total;
-  final List<BridgeEntrySummary> entries;
+class BridgeEntryPage  {
+                final BigInt epoch;
+final BigInt revision;
+final BigInt offset;
+final BigInt total;
+final List<BridgeEntrySummary> entries;
 
-  const BridgeEntryPage({
-    required this.epoch,
-    required this.revision,
-    required this.offset,
-    required this.total,
-    required this.entries,
-  });
+                const BridgeEntryPage({required this.epoch ,required this.revision ,required this.offset ,required this.total ,required this.entries ,});
 
-  @override
-  int get hashCode =>
-      epoch.hashCode ^
-      revision.hashCode ^
-      offset.hashCode ^
-      total.hashCode ^
-      entries.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeEntryPage &&
-          runtimeType == other.runtimeType &&
-          epoch == other.epoch &&
-          revision == other.revision &&
-          offset == other.offset &&
-          total == other.total &&
-          entries == other.entries;
-}
 
-class BridgeEntryQuery {
-  final BridgeEntryQueryKind kind;
-  final String value;
 
-  const BridgeEntryQuery({required this.kind, required this.value});
 
-  @override
-  int get hashCode => kind.hashCode ^ value.hashCode;
+        @override
+        int get hashCode => epoch.hashCode^revision.hashCode^offset.hashCode^total.hashCode^entries.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeEntryQuery &&
-          runtimeType == other.runtimeType &&
-          kind == other.kind &&
-          value == other.value;
-}
 
-enum BridgeEntryQueryKind { all, search, group, tag }
 
-class BridgeEntrySummary {
-  final String id;
-  final String? title;
-  final String? username;
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeEntryPage &&
+                runtimeType == other.runtimeType
+                && epoch == other.epoch&& revision == other.revision&& offset == other.offset&& total == other.total&& entries == other.entries;
 
-  const BridgeEntrySummary({required this.id, this.title, this.username});
+            }
 
-  @override
-  int get hashCode => id.hashCode ^ title.hashCode ^ username.hashCode;
+class BridgeEntryQuery  {
+                final BridgeEntryQueryKind kind;
+final String value;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeEntrySummary &&
-          runtimeType == other.runtimeType &&
-          id == other.id &&
-          title == other.title &&
-          username == other.username;
-}
+                const BridgeEntryQuery({required this.kind ,required this.value ,});
 
-class BridgeEntryTotp {
-  final BigInt epoch;
-  final BigInt revision;
-  final String code;
-  final int digits;
-  final int period;
-  final int expiresIn;
-  final BigInt sampledAt;
-  final BigInt validUntil;
 
-  const BridgeEntryTotp({
-    required this.epoch,
-    required this.revision,
-    required this.code,
-    required this.digits,
-    required this.period,
-    required this.expiresIn,
-    required this.sampledAt,
-    required this.validUntil,
-  });
 
-  @override
-  int get hashCode =>
-      epoch.hashCode ^
-      revision.hashCode ^
-      code.hashCode ^
-      digits.hashCode ^
-      period.hashCode ^
-      expiresIn.hashCode ^
-      sampledAt.hashCode ^
-      validUntil.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeEntryTotp &&
-          runtimeType == other.runtimeType &&
-          epoch == other.epoch &&
-          revision == other.revision &&
-          code == other.code &&
-          digits == other.digits &&
-          period == other.period &&
-          expiresIn == other.expiresIn &&
-          sampledAt == other.sampledAt &&
-          validUntil == other.validUntil;
-}
 
-class BridgeEntryWorkspace {
-  final String? id;
-  final String? group;
-  final List<String>? tags;
-  final List<BridgeEntryFieldInput> fields;
-  final List<String> removeAttachments;
-  final List<String> attachmentTokens;
+        @override
+        int get hashCode => kind.hashCode^value.hashCode;
 
-  const BridgeEntryWorkspace({
-    this.id,
-    this.group,
-    this.tags,
-    required this.fields,
-    required this.removeAttachments,
-    required this.attachmentTokens,
-  });
 
-  @override
-  int get hashCode =>
-      id.hashCode ^
-      group.hashCode ^
-      tags.hashCode ^
-      fields.hashCode ^
-      removeAttachments.hashCode ^
-      attachmentTokens.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeEntryWorkspace &&
-          runtimeType == other.runtimeType &&
-          id == other.id &&
-          group == other.group &&
-          tags == other.tags &&
-          fields == other.fields &&
-          removeAttachments == other.removeAttachments &&
-          attachmentTokens == other.attachmentTokens;
-}
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeEntryQuery &&
+                runtimeType == other.runtimeType
+                && kind == other.kind&& value == other.value;
 
-class BridgeEntryWorkspaceResult {
-  final BridgeSaveState state;
-  final String entryId;
+            }
 
-  const BridgeEntryWorkspaceResult({
-    required this.state,
-    required this.entryId,
-  });
+enum BridgeEntryQueryKind {
+                    all,
+search,
+group,
+tag,
+                    ;
+                    
+                }
 
-  @override
-  int get hashCode => state.hashCode ^ entryId.hashCode;
+class BridgeEntrySummary  {
+                final String id;
+final String? title;
+final String? username;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeEntryWorkspaceResult &&
-          runtimeType == other.runtimeType &&
-          state == other.state &&
-          entryId == other.entryId;
-}
+                const BridgeEntrySummary({required this.id ,this.title ,this.username ,});
+
+
+
+
+
+        @override
+        int get hashCode => id.hashCode^title.hashCode^username.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeEntrySummary &&
+                runtimeType == other.runtimeType
+                && id == other.id&& title == other.title&& username == other.username;
+
+            }
+
+class BridgeEntryTotp  {
+                final BigInt epoch;
+final BigInt revision;
+final String code;
+final int digits;
+final int period;
+final int expiresIn;
+final BigInt sampledAt;
+final BigInt validUntil;
+
+                const BridgeEntryTotp({required this.epoch ,required this.revision ,required this.code ,required this.digits ,required this.period ,required this.expiresIn ,required this.sampledAt ,required this.validUntil ,});
+
+
+
+
+
+        @override
+        int get hashCode => epoch.hashCode^revision.hashCode^code.hashCode^digits.hashCode^period.hashCode^expiresIn.hashCode^sampledAt.hashCode^validUntil.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeEntryTotp &&
+                runtimeType == other.runtimeType
+                && epoch == other.epoch&& revision == other.revision&& code == other.code&& digits == other.digits&& period == other.period&& expiresIn == other.expiresIn&& sampledAt == other.sampledAt&& validUntil == other.validUntil;
+
+            }
+
+class BridgeEntryWorkspace  {
+                final String? id;
+final String? group;
+final List<String>? tags;
+final List<BridgeEntryFieldInput> fields;
+final List<String> removeAttachments;
+final List<String> attachmentTokens;
+
+                const BridgeEntryWorkspace({this.id ,this.group ,this.tags ,required this.fields ,required this.removeAttachments ,required this.attachmentTokens ,});
+
+
+
+
+
+        @override
+        int get hashCode => id.hashCode^group.hashCode^tags.hashCode^fields.hashCode^removeAttachments.hashCode^attachmentTokens.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeEntryWorkspace &&
+                runtimeType == other.runtimeType
+                && id == other.id&& group == other.group&& tags == other.tags&& fields == other.fields&& removeAttachments == other.removeAttachments&& attachmentTokens == other.attachmentTokens;
+
+            }
+
+class BridgeEntryWorkspaceResult  {
+                final BridgeSaveState state;
+final String entryId;
+
+                const BridgeEntryWorkspaceResult({required this.state ,required this.entryId ,});
+
+
+
+
+
+        @override
+        int get hashCode => state.hashCode^entryId.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeEntryWorkspaceResult &&
+                runtimeType == other.runtimeType
+                && state == other.state&& entryId == other.entryId;
+
+            }
 
 /// Ephemeral success payload. Never Debug/cache/log generated values.
-class BridgeGeneratedPassword {
-  final BigInt epoch;
-  final BigInt revision;
-  final String value;
-  final int entropyBits;
+class BridgeGeneratedPassword  {
+                final BigInt epoch;
+final BigInt revision;
+final String value;
+final int entropyBits;
 
-  const BridgeGeneratedPassword({
-    required this.epoch,
-    required this.revision,
-    required this.value,
-    required this.entropyBits,
-  });
+                const BridgeGeneratedPassword({required this.epoch ,required this.revision ,required this.value ,required this.entropyBits ,});
 
-  @override
-  int get hashCode =>
-      epoch.hashCode ^
-      revision.hashCode ^
-      value.hashCode ^
-      entropyBits.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeGeneratedPassword &&
-          runtimeType == other.runtimeType &&
-          epoch == other.epoch &&
-          revision == other.revision &&
-          value == other.value &&
-          entropyBits == other.entropyBits;
-}
 
-class BridgeGroupMutation {
-  final BridgeGroupMutationKind kind;
-  final String? id;
-  final String? parent;
-  final String? name;
-  final List<String>? tags;
 
-  const BridgeGroupMutation({
-    required this.kind,
-    this.id,
-    this.parent,
-    this.name,
-    this.tags,
-  });
 
-  @override
-  int get hashCode =>
-      kind.hashCode ^
-      id.hashCode ^
-      parent.hashCode ^
-      name.hashCode ^
-      tags.hashCode;
+        @override
+        int get hashCode => epoch.hashCode^revision.hashCode^value.hashCode^entropyBits.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeGroupMutation &&
-          runtimeType == other.runtimeType &&
-          kind == other.kind &&
-          id == other.id &&
-          parent == other.parent &&
-          name == other.name &&
-          tags == other.tags;
-}
 
-enum BridgeGroupMutationKind { create, rename, move, trash, restore, delete }
 
-class BridgeGroupPage {
-  final BigInt epoch;
-  final BigInt revision;
-  final BigInt offset;
-  final BigInt total;
-  final List<BridgeGroupSummary> groups;
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeGeneratedPassword &&
+                runtimeType == other.runtimeType
+                && epoch == other.epoch&& revision == other.revision&& value == other.value&& entropyBits == other.entropyBits;
 
-  const BridgeGroupPage({
-    required this.epoch,
-    required this.revision,
-    required this.offset,
-    required this.total,
-    required this.groups,
-  });
+            }
 
-  @override
-  int get hashCode =>
-      epoch.hashCode ^
-      revision.hashCode ^
-      offset.hashCode ^
-      total.hashCode ^
-      groups.hashCode;
+class BridgeGroupMutation  {
+                final BridgeGroupMutationKind kind;
+final String? id;
+final String? parent;
+final String? name;
+final List<String>? tags;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeGroupPage &&
-          runtimeType == other.runtimeType &&
-          epoch == other.epoch &&
-          revision == other.revision &&
-          offset == other.offset &&
-          total == other.total &&
-          groups == other.groups;
-}
+                const BridgeGroupMutation({required this.kind ,this.id ,this.parent ,this.name ,this.tags ,});
 
-class BridgeGroupSummary {
-  final String id;
-  final String? parent;
-  final String name;
-  final String path;
-  final List<String> tags;
-  final int depth;
-  final bool hasChildren;
-  final BigInt entries;
-  final bool recycleBin;
-  final bool recycled;
 
-  const BridgeGroupSummary({
-    required this.id,
-    this.parent,
-    required this.name,
-    required this.path,
-    required this.tags,
-    required this.depth,
-    required this.hasChildren,
-    required this.entries,
-    required this.recycleBin,
-    required this.recycled,
-  });
 
-  @override
-  int get hashCode =>
-      id.hashCode ^
-      parent.hashCode ^
-      name.hashCode ^
-      path.hashCode ^
-      tags.hashCode ^
-      depth.hashCode ^
-      hasChildren.hashCode ^
-      entries.hashCode ^
-      recycleBin.hashCode ^
-      recycled.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeGroupSummary &&
-          runtimeType == other.runtimeType &&
-          id == other.id &&
-          parent == other.parent &&
-          name == other.name &&
-          path == other.path &&
-          tags == other.tags &&
-          depth == other.depth &&
-          hasChildren == other.hasChildren &&
-          entries == other.entries &&
-          recycleBin == other.recycleBin &&
-          recycled == other.recycled;
-}
 
-class BridgeHistoryDetail {
-  final BigInt epoch;
-  final BigInt revision;
-  final BigInt index;
-  final List<BridgeEntryField> fields;
+        @override
+        int get hashCode => kind.hashCode^id.hashCode^parent.hashCode^name.hashCode^tags.hashCode;
 
-  const BridgeHistoryDetail({
-    required this.epoch,
-    required this.revision,
-    required this.index,
-    required this.fields,
-  });
 
-  @override
-  int get hashCode =>
-      epoch.hashCode ^ revision.hashCode ^ index.hashCode ^ fields.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeHistoryDetail &&
-          runtimeType == other.runtimeType &&
-          epoch == other.epoch &&
-          revision == other.revision &&
-          index == other.index &&
-          fields == other.fields;
-}
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeGroupMutation &&
+                runtimeType == other.runtimeType
+                && kind == other.kind&& id == other.id&& parent == other.parent&& name == other.name&& tags == other.tags;
 
-class BridgeHistoryField {
-  final BigInt epoch;
-  final BigInt revision;
-  final String value;
+            }
 
-  const BridgeHistoryField({
-    required this.epoch,
-    required this.revision,
-    required this.value,
-  });
+enum BridgeGroupMutationKind {
+                    create,
+rename,
+move,
+trash,
+restore,
+delete,
+                    ;
+                    
+                }
 
-  @override
-  int get hashCode => epoch.hashCode ^ revision.hashCode ^ value.hashCode;
+class BridgeGroupPage  {
+                final BigInt epoch;
+final BigInt revision;
+final BigInt offset;
+final BigInt total;
+final List<BridgeGroupSummary> groups;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeHistoryField &&
-          runtimeType == other.runtimeType &&
-          epoch == other.epoch &&
-          revision == other.revision &&
-          value == other.value;
-}
+                const BridgeGroupPage({required this.epoch ,required this.revision ,required this.offset ,required this.total ,required this.groups ,});
 
-class BridgeHistoryPage {
-  final BigInt epoch;
-  final BigInt revision;
-  final BigInt total;
-  final BigInt offset;
-  final List<BridgeHistorySummary> history;
 
-  const BridgeHistoryPage({
-    required this.epoch,
-    required this.revision,
-    required this.total,
-    required this.offset,
-    required this.history,
-  });
 
-  @override
-  int get hashCode =>
-      epoch.hashCode ^
-      revision.hashCode ^
-      total.hashCode ^
-      offset.hashCode ^
-      history.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeHistoryPage &&
-          runtimeType == other.runtimeType &&
-          epoch == other.epoch &&
-          revision == other.revision &&
-          total == other.total &&
-          offset == other.offset &&
-          history == other.history;
-}
 
-class BridgeHistorySummary {
-  final BigInt index;
-  final String? modified;
-  final BigInt fields;
-  final BigInt attachments;
+        @override
+        int get hashCode => epoch.hashCode^revision.hashCode^offset.hashCode^total.hashCode^groups.hashCode;
 
-  const BridgeHistorySummary({
-    required this.index,
-    this.modified,
-    required this.fields,
-    required this.attachments,
-  });
 
-  @override
-  int get hashCode =>
-      index.hashCode ^
-      modified.hashCode ^
-      fields.hashCode ^
-      attachments.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeHistorySummary &&
-          runtimeType == other.runtimeType &&
-          index == other.index &&
-          modified == other.modified &&
-          fields == other.fields &&
-          attachments == other.attachments;
-}
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeGroupPage &&
+                runtimeType == other.runtimeType
+                && epoch == other.epoch&& revision == other.revision&& offset == other.offset&& total == other.total&& groups == other.groups;
 
-class BridgeHostSession {
-  final BigInt handle;
-  final BigInt epoch;
-  final bool unlocked;
+            }
 
-  const BridgeHostSession({
-    required this.handle,
-    required this.epoch,
-    required this.unlocked,
-  });
+class BridgeGroupSummary  {
+                final String id;
+final String? parent;
+final String name;
+final String path;
+final List<String> tags;
+final int depth;
+final bool hasChildren;
+final BigInt entries;
+final bool recycleBin;
+final bool recycled;
 
-  @override
-  int get hashCode => handle.hashCode ^ epoch.hashCode ^ unlocked.hashCode;
+                const BridgeGroupSummary({required this.id ,this.parent ,required this.name ,required this.path ,required this.tags ,required this.depth ,required this.hasChildren ,required this.entries ,required this.recycleBin ,required this.recycled ,});
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeHostSession &&
-          runtimeType == other.runtimeType &&
-          handle == other.handle &&
-          epoch == other.epoch &&
-          unlocked == other.unlocked;
-}
 
-class BridgeHostState {
-  final BigInt generation;
-  final List<BridgeHostSession> sessions;
 
-  const BridgeHostState({required this.generation, required this.sessions});
 
-  @override
-  int get hashCode => generation.hashCode ^ sessions.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeHostState &&
-          runtimeType == other.runtimeType &&
-          generation == other.generation &&
-          sessions == other.sessions;
-}
+        @override
+        int get hashCode => id.hashCode^parent.hashCode^name.hashCode^path.hashCode^tags.hashCode^depth.hashCode^hasChildren.hashCode^entries.hashCode^recycleBin.hashCode^recycled.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeGroupSummary &&
+                runtimeType == other.runtimeType
+                && id == other.id&& parent == other.parent&& name == other.name&& path == other.path&& tags == other.tags&& depth == other.depth&& hasChildren == other.hasChildren&& entries == other.entries&& recycleBin == other.recycleBin&& recycled == other.recycled;
+
+            }
+
+class BridgeHistoryDetail  {
+                final BigInt epoch;
+final BigInt revision;
+final BigInt index;
+final List<BridgeEntryField> fields;
+
+                const BridgeHistoryDetail({required this.epoch ,required this.revision ,required this.index ,required this.fields ,});
+
+
+
+
+
+        @override
+        int get hashCode => epoch.hashCode^revision.hashCode^index.hashCode^fields.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeHistoryDetail &&
+                runtimeType == other.runtimeType
+                && epoch == other.epoch&& revision == other.revision&& index == other.index&& fields == other.fields;
+
+            }
+
+class BridgeHistoryField  {
+                final BigInt epoch;
+final BigInt revision;
+final String value;
+
+                const BridgeHistoryField({required this.epoch ,required this.revision ,required this.value ,});
+
+
+
+
+
+        @override
+        int get hashCode => epoch.hashCode^revision.hashCode^value.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeHistoryField &&
+                runtimeType == other.runtimeType
+                && epoch == other.epoch&& revision == other.revision&& value == other.value;
+
+            }
+
+class BridgeHistoryPage  {
+                final BigInt epoch;
+final BigInt revision;
+final BigInt total;
+final BigInt offset;
+final List<BridgeHistorySummary> history;
+
+                const BridgeHistoryPage({required this.epoch ,required this.revision ,required this.total ,required this.offset ,required this.history ,});
+
+
+
+
+
+        @override
+        int get hashCode => epoch.hashCode^revision.hashCode^total.hashCode^offset.hashCode^history.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeHistoryPage &&
+                runtimeType == other.runtimeType
+                && epoch == other.epoch&& revision == other.revision&& total == other.total&& offset == other.offset&& history == other.history;
+
+            }
+
+class BridgeHistorySummary  {
+                final BigInt index;
+final String? modified;
+final BigInt fields;
+final BigInt attachments;
+
+                const BridgeHistorySummary({required this.index ,this.modified ,required this.fields ,required this.attachments ,});
+
+
+
+
+
+        @override
+        int get hashCode => index.hashCode^modified.hashCode^fields.hashCode^attachments.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeHistorySummary &&
+                runtimeType == other.runtimeType
+                && index == other.index&& modified == other.modified&& fields == other.fields&& attachments == other.attachments;
+
+            }
+
+class BridgeHostSession  {
+                final BigInt handle;
+final BigInt epoch;
+final bool unlocked;
+
+                const BridgeHostSession({required this.handle ,required this.epoch ,required this.unlocked ,});
+
+
+
+
+
+        @override
+        int get hashCode => handle.hashCode^epoch.hashCode^unlocked.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeHostSession &&
+                runtimeType == other.runtimeType
+                && handle == other.handle&& epoch == other.epoch&& unlocked == other.unlocked;
+
+            }
+
+class BridgeHostState  {
+                final BigInt generation;
+final List<BridgeHostSession> sessions;
+
+                const BridgeHostState({required this.generation ,required this.sessions ,});
+
+
+
+
+
+        @override
+        int get hashCode => generation.hashCode^sessions.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeHostState &&
+                runtimeType == other.runtimeType
+                && generation == other.generation&& sessions == other.sessions;
+
+            }
 
 enum BridgeManualBackupError {
-  invalidArgument,
-  invalidHandle,
-  locked,
-  staleEpoch,
-  unsupportedFormat,
-  conflict,
-  notFound,
-  resourceLimit,
-  storageUnavailable,
-  recoveryRequired,
-  commitUncertain,
-  internal,
-}
+                    invalidArgument,
+invalidHandle,
+locked,
+staleEpoch,
+unsupportedFormat,
+conflict,
+notFound,
+resourceLimit,
+storageUnavailable,
+recoveryRequired,
+commitUncertain,
+internal,
+                    ;
+                    
+                }
 
-enum BridgeManualBackupOutcome { created, readyToCreate }
+enum BridgeManualBackupOutcome {
+                    created,
+readyToCreate,
+                    ;
+                    
+                }
 
 /// Exact create-only manual backup plan. No file content or path is exposed.
-class BridgeManualBackupReceipt {
-  final BigInt host;
-  final BigInt sessionHandle;
-  final BigInt epoch;
-  final BigInt registration;
-  final BigInt request;
-  final BigInt revision;
+class BridgeManualBackupReceipt  {
+                final BigInt host;
+final BigInt sessionHandle;
+final BigInt epoch;
+final BigInt registration;
+final BigInt request;
+final BigInt revision;
 
-  const BridgeManualBackupReceipt({
-    required this.host,
-    required this.sessionHandle,
-    required this.epoch,
-    required this.registration,
-    required this.request,
-    required this.revision,
-  });
+                const BridgeManualBackupReceipt({required this.host ,required this.sessionHandle ,required this.epoch ,required this.registration ,required this.request ,required this.revision ,});
 
-  @override
-  int get hashCode =>
-      host.hashCode ^
-      sessionHandle.hashCode ^
-      epoch.hashCode ^
-      registration.hashCode ^
-      request.hashCode ^
-      revision.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeManualBackupReceipt &&
-          runtimeType == other.runtimeType &&
-          host == other.host &&
-          sessionHandle == other.sessionHandle &&
-          epoch == other.epoch &&
-          registration == other.registration &&
-          request == other.request &&
-          revision == other.revision;
-}
 
-class BridgeManualBackupResult {
-  final BigInt host;
-  final BigInt sessionHandle;
-  final BigInt epoch;
-  final BigInt registration;
-  final BigInt request;
-  final BigInt revision;
-  final BridgeManualBackupOutcome outcome;
 
-  const BridgeManualBackupResult({
-    required this.host,
-    required this.sessionHandle,
-    required this.epoch,
-    required this.registration,
-    required this.request,
-    required this.revision,
-    required this.outcome,
-  });
 
-  @override
-  int get hashCode =>
-      host.hashCode ^
-      sessionHandle.hashCode ^
-      epoch.hashCode ^
-      registration.hashCode ^
-      request.hashCode ^
-      revision.hashCode ^
-      outcome.hashCode;
+        @override
+        int get hashCode => host.hashCode^sessionHandle.hashCode^epoch.hashCode^registration.hashCode^request.hashCode^revision.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeManualBackupResult &&
-          runtimeType == other.runtimeType &&
-          host == other.host &&
-          sessionHandle == other.sessionHandle &&
-          epoch == other.epoch &&
-          registration == other.registration &&
-          request == other.request &&
-          revision == other.revision &&
-          outcome == other.outcome;
-}
 
-class BridgePasswordOptions {
-  final int length;
-  final int classes;
-  final bool excludeSimilar;
-  final String excluded;
 
-  const BridgePasswordOptions({
-    required this.length,
-    required this.classes,
-    required this.excludeSimilar,
-    required this.excluded,
-  });
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeManualBackupReceipt &&
+                runtimeType == other.runtimeType
+                && host == other.host&& sessionHandle == other.sessionHandle&& epoch == other.epoch&& registration == other.registration&& request == other.request&& revision == other.revision;
 
-  @override
-  int get hashCode =>
-      length.hashCode ^
-      classes.hashCode ^
-      excludeSimilar.hashCode ^
-      excluded.hashCode;
+            }
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgePasswordOptions &&
-          runtimeType == other.runtimeType &&
-          length == other.length &&
-          classes == other.classes &&
-          excludeSimilar == other.excludeSimilar &&
-          excluded == other.excluded;
-}
+class BridgeManualBackupResult  {
+                final BigInt host;
+final BigInt sessionHandle;
+final BigInt epoch;
+final BigInt registration;
+final BigInt request;
+final BigInt revision;
+final BridgeManualBackupOutcome outcome;
+
+                const BridgeManualBackupResult({required this.host ,required this.sessionHandle ,required this.epoch ,required this.registration ,required this.request ,required this.revision ,required this.outcome ,});
+
+
+
+
+
+        @override
+        int get hashCode => host.hashCode^sessionHandle.hashCode^epoch.hashCode^registration.hashCode^request.hashCode^revision.hashCode^outcome.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeManualBackupResult &&
+                runtimeType == other.runtimeType
+                && host == other.host&& sessionHandle == other.sessionHandle&& epoch == other.epoch&& registration == other.registration&& request == other.request&& revision == other.revision&& outcome == other.outcome;
+
+            }
+
+class BridgePasswordOptions  {
+                final int length;
+final int classes;
+final bool excludeSimilar;
+final String excluded;
+
+                const BridgePasswordOptions({required this.length ,required this.classes ,required this.excludeSimilar ,required this.excluded ,});
+
+
+
+
+
+        @override
+        int get hashCode => length.hashCode^classes.hashCode^excludeSimilar.hashCode^excluded.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgePasswordOptions &&
+                runtimeType == other.runtimeType
+                && length == other.length&& classes == other.classes&& excludeSimilar == other.excludeSimilar&& excluded == other.excluded;
+
+            }
 
 enum BridgeQuickUnlockError {
-  invalidArgument,
-  invalidHandle,
-  locked,
-  staleEpoch,
-  authenticationFailed,
-  invalidDatabase,
-  invalidKeyFile,
-  unsupportedFormat,
-  conflict,
-  notFound,
-  resourceLimit,
-  internal,
-  cancelled,
-  unavailable,
-  uncertain,
-}
+                    invalidArgument,
+invalidHandle,
+locked,
+staleEpoch,
+authenticationFailed,
+invalidDatabase,
+invalidKeyFile,
+unsupportedFormat,
+conflict,
+notFound,
+resourceLimit,
+internal,
+cancelled,
+unavailable,
+uncertain,
+                    ;
+                    
+                }
 
-class BridgeQuickUnlockState {
-  final BigInt host;
-  final BigInt source;
-  final bool enabled;
-  final bool canEnable;
-  final bool canDisable;
-  final bool canAuthenticate;
+class BridgeQuickUnlockState  {
+                final BigInt host;
+final BigInt source;
+final bool enabled;
+final bool canEnable;
+final bool canDisable;
+final bool canAuthenticate;
 
-  const BridgeQuickUnlockState({
-    required this.host,
-    required this.source,
-    required this.enabled,
-    required this.canEnable,
-    required this.canDisable,
-    required this.canAuthenticate,
-  });
+                const BridgeQuickUnlockState({required this.host ,required this.source ,required this.enabled ,required this.canEnable ,required this.canDisable ,required this.canAuthenticate ,});
 
-  @override
-  int get hashCode =>
-      host.hashCode ^
-      source.hashCode ^
-      enabled.hashCode ^
-      canEnable.hashCode ^
-      canDisable.hashCode ^
-      canAuthenticate.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeQuickUnlockState &&
-          runtimeType == other.runtimeType &&
-          host == other.host &&
-          source == other.source &&
-          enabled == other.enabled &&
-          canEnable == other.canEnable &&
-          canDisable == other.canDisable &&
-          canAuthenticate == other.canAuthenticate;
-}
+
+
+
+        @override
+        int get hashCode => host.hashCode^source.hashCode^enabled.hashCode^canEnable.hashCode^canDisable.hashCode^canAuthenticate.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeQuickUnlockState &&
+                runtimeType == other.runtimeType
+                && host == other.host&& source == other.source&& enabled == other.enabled&& canEnable == other.canEnable&& canDisable == other.canDisable&& canAuthenticate == other.canAuthenticate;
+
+            }
 
 enum BridgeReadError {
-  invalidArgument,
-  invalidHandle,
-  locked,
-  staleEpoch,
-  authenticationFailed,
-  invalidDatabase,
-  invalidKeyFile,
-  unsupportedFormat,
-  conflict,
-  notFound,
-  resourceLimit,
-  internal,
-}
+                    invalidArgument,
+invalidHandle,
+locked,
+staleEpoch,
+authenticationFailed,
+invalidDatabase,
+invalidKeyFile,
+unsupportedFormat,
+conflict,
+notFound,
+resourceLimit,
+internal,
+                    ;
+                    
+                }
 
 /// Non-sensitive restrictions from the authoritative Core session.
 enum BridgeReadOnlyReason {
-  writerUnavailable,
-  formatNotFullyValidated,
-  unmodeledData,
-  ambiguousKeys,
-  unresolvedReferences,
-  noStorageSource,
-  readOnlySource,
-  writePermissionRequired,
-}
+                    writerUnavailable,
+formatNotFullyValidated,
+unmodeledData,
+ambiguousKeys,
+unresolvedReferences,
+noStorageSource,
+readOnlySource,
+writePermissionRequired,
+                    ;
+                    
+                }
 
 enum BridgeRecoveryCatalogError {
-  invalidArgument,
-  invalidHandle,
-  staleEpoch,
-  resourceLimit,
-  storageUnavailable,
-  internal,
-  recoveryRequired,
-}
+                    invalidArgument,
+invalidHandle,
+staleEpoch,
+resourceLimit,
+storageUnavailable,
+internal,
+recoveryRequired,
+                    ;
+                    
+                }
 
-class BridgeRecoveryCatalogItem {
-  final Uint8List sourceId;
-  final String name;
-  final bool unavailable;
+class BridgeRecoveryCatalogItem  {
+                final Uint8List sourceId;
+final String name;
+final bool unavailable;
 
-  const BridgeRecoveryCatalogItem({
-    required this.sourceId,
-    required this.name,
-    required this.unavailable,
-  });
+                const BridgeRecoveryCatalogItem({required this.sourceId ,required this.name ,required this.unavailable ,});
 
-  @override
-  int get hashCode => sourceId.hashCode ^ name.hashCode ^ unavailable.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeRecoveryCatalogItem &&
-          runtimeType == other.runtimeType &&
-          sourceId == other.sourceId &&
-          name == other.name &&
-          unavailable == other.unavailable;
-}
 
-class BridgeRecoveryCatalogPage {
-  final BigInt host;
-  final BigInt registration;
-  final BigInt generation;
-  final BigInt offset;
-  final BigInt? nextOffset;
-  final List<BridgeRecoveryCatalogItem> items;
 
-  const BridgeRecoveryCatalogPage({
-    required this.host,
-    required this.registration,
-    required this.generation,
-    required this.offset,
-    this.nextOffset,
-    required this.items,
-  });
 
-  @override
-  int get hashCode =>
-      host.hashCode ^
-      registration.hashCode ^
-      generation.hashCode ^
-      offset.hashCode ^
-      nextOffset.hashCode ^
-      items.hashCode;
+        @override
+        int get hashCode => sourceId.hashCode^name.hashCode^unavailable.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeRecoveryCatalogPage &&
-          runtimeType == other.runtimeType &&
-          host == other.host &&
-          registration == other.registration &&
-          generation == other.generation &&
-          offset == other.offset &&
-          nextOffset == other.nextOffset &&
-          items == other.items;
-}
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeRecoveryCatalogItem &&
+                runtimeType == other.runtimeType
+                && sourceId == other.sourceId&& name == other.name&& unavailable == other.unavailable;
+
+            }
+
+class BridgeRecoveryCatalogPage  {
+                final BigInt host;
+final BigInt registration;
+final BigInt generation;
+final BigInt offset;
+final BigInt? nextOffset;
+final List<BridgeRecoveryCatalogItem> items;
+
+                const BridgeRecoveryCatalogPage({required this.host ,required this.registration ,required this.generation ,required this.offset ,this.nextOffset ,required this.items ,});
+
+
+
+
+
+        @override
+        int get hashCode => host.hashCode^registration.hashCode^generation.hashCode^offset.hashCode^nextOffset.hashCode^items.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeRecoveryCatalogPage &&
+                runtimeType == other.runtimeType
+                && host == other.host&& registration == other.registration&& generation == other.generation&& offset == other.offset&& nextOffset == other.nextOffset&& items == other.items;
+
+            }
 
 enum BridgeRecoveryCleanupError {
-  invalidArgument,
-  invalidHandle,
-  locked,
-  staleEpoch,
-  conflict,
-  notFound,
-  resourceLimit,
-  storageUnavailable,
-  recoveryRequired,
-  commitUncertain,
-  internal,
-}
+                    invalidArgument,
+invalidHandle,
+locked,
+staleEpoch,
+conflict,
+notFound,
+resourceLimit,
+storageUnavailable,
+recoveryRequired,
+commitUncertain,
+internal,
+                    ;
+                    
+                }
 
-class BridgeRecoveryCleanupResult {
-  final BigInt host;
-  final BigInt source;
-  final BigInt registration;
-  final BigInt sourceEpoch;
+class BridgeRecoveryCleanupResult  {
+                final BigInt host;
+final BigInt source;
+final BigInt registration;
+final BigInt sourceEpoch;
 
-  const BridgeRecoveryCleanupResult({
-    required this.host,
-    required this.source,
-    required this.registration,
-    required this.sourceEpoch,
-  });
+                const BridgeRecoveryCleanupResult({required this.host ,required this.source ,required this.registration ,required this.sourceEpoch ,});
 
-  @override
-  int get hashCode =>
-      host.hashCode ^
-      source.hashCode ^
-      registration.hashCode ^
-      sourceEpoch.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeRecoveryCleanupResult &&
-          runtimeType == other.runtimeType &&
-          host == other.host &&
-          source == other.source &&
-          registration == other.registration &&
-          sourceEpoch == other.sourceEpoch;
-}
 
-class BridgeRecoveryCopyCompletion {
-  final BigInt host;
-  final BigInt source;
-  final BigInt request;
-  final BigInt registration;
-  final BigInt revision;
 
-  const BridgeRecoveryCopyCompletion({
-    required this.host,
-    required this.source,
-    required this.request,
-    required this.registration,
-    required this.revision,
-  });
 
-  @override
-  int get hashCode =>
-      host.hashCode ^
-      source.hashCode ^
-      request.hashCode ^
-      registration.hashCode ^
-      revision.hashCode;
+        @override
+        int get hashCode => host.hashCode^source.hashCode^registration.hashCode^sourceEpoch.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeRecoveryCopyCompletion &&
-          runtimeType == other.runtimeType &&
-          host == other.host &&
-          source == other.source &&
-          request == other.request &&
-          registration == other.registration &&
-          revision == other.revision;
-}
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeRecoveryCleanupResult &&
+                runtimeType == other.runtimeType
+                && host == other.host&& source == other.source&& registration == other.registration&& sourceEpoch == other.sourceEpoch;
+
+            }
+
+class BridgeRecoveryCopyCompletion  {
+                final BigInt host;
+final BigInt source;
+final BigInt request;
+final BigInt registration;
+final BigInt revision;
+
+                const BridgeRecoveryCopyCompletion({required this.host ,required this.source ,required this.request ,required this.registration ,required this.revision ,});
+
+
+
+
+
+        @override
+        int get hashCode => host.hashCode^source.hashCode^request.hashCode^registration.hashCode^revision.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeRecoveryCopyCompletion &&
+                runtimeType == other.runtimeType
+                && host == other.host&& source == other.source&& request == other.request&& registration == other.registration&& revision == other.revision;
+
+            }
 
 enum BridgeRecoveryCopyError {
-  invalidArgument,
-  invalidHandle,
-  locked,
-  staleEpoch,
-  invalidCredentials,
-  invalidDatabase,
-  unsupportedFormat,
-  conflict,
-  notFound,
-  resourceLimit,
-  storageUnavailable,
-  recoveryRequired,
-  commitUncertain,
-  internal,
-}
+                    invalidArgument,
+invalidHandle,
+locked,
+staleEpoch,
+invalidCredentials,
+invalidDatabase,
+unsupportedFormat,
+conflict,
+notFound,
+resourceLimit,
+storageUnavailable,
+recoveryRequired,
+commitUncertain,
+internal,
+                    ;
+                    
+                }
 
-enum BridgeRecoveryCopyOutcome { created, readyToCreate }
+enum BridgeRecoveryCopyOutcome {
+                    created,
+readyToCreate,
+                    ;
+                    
+                }
 
-class BridgeRecoveryCopyReceipt {
-  final BigInt host;
-  final BigInt source;
-  final BigInt registration;
-  final BigInt request;
-  final BigInt revision;
+class BridgeRecoveryCopyReceipt  {
+                final BigInt host;
+final BigInt source;
+final BigInt registration;
+final BigInt request;
+final BigInt revision;
 
-  const BridgeRecoveryCopyReceipt({
-    required this.host,
-    required this.source,
-    required this.registration,
-    required this.request,
-    required this.revision,
-  });
+                const BridgeRecoveryCopyReceipt({required this.host ,required this.source ,required this.registration ,required this.request ,required this.revision ,});
 
-  @override
-  int get hashCode =>
-      host.hashCode ^
-      source.hashCode ^
-      registration.hashCode ^
-      request.hashCode ^
-      revision.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeRecoveryCopyReceipt &&
-          runtimeType == other.runtimeType &&
-          host == other.host &&
-          source == other.source &&
-          registration == other.registration &&
-          request == other.request &&
-          revision == other.revision;
-}
 
-class BridgeRecoveryCopyResult {
-  final BigInt host;
-  final BigInt source;
-  final BigInt request;
-  final BigInt registration;
-  final BigInt revision;
-  final BridgeRecoveryCopyOutcome outcome;
 
-  const BridgeRecoveryCopyResult({
-    required this.host,
-    required this.source,
-    required this.request,
-    required this.registration,
-    required this.revision,
-    required this.outcome,
-  });
 
-  @override
-  int get hashCode =>
-      host.hashCode ^
-      source.hashCode ^
-      request.hashCode ^
-      registration.hashCode ^
-      revision.hashCode ^
-      outcome.hashCode;
+        @override
+        int get hashCode => host.hashCode^source.hashCode^registration.hashCode^request.hashCode^revision.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeRecoveryCopyResult &&
-          runtimeType == other.runtimeType &&
-          host == other.host &&
-          source == other.source &&
-          request == other.request &&
-          registration == other.registration &&
-          revision == other.revision &&
-          outcome == other.outcome;
-}
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeRecoveryCopyReceipt &&
+                runtimeType == other.runtimeType
+                && host == other.host&& source == other.source&& registration == other.registration&& request == other.request&& revision == other.revision;
+
+            }
+
+class BridgeRecoveryCopyResult  {
+                final BigInt host;
+final BigInt source;
+final BigInt request;
+final BigInt registration;
+final BigInt revision;
+final BridgeRecoveryCopyOutcome outcome;
+
+                const BridgeRecoveryCopyResult({required this.host ,required this.source ,required this.request ,required this.registration ,required this.revision ,required this.outcome ,});
+
+
+
+
+
+        @override
+        int get hashCode => host.hashCode^source.hashCode^request.hashCode^registration.hashCode^revision.hashCode^outcome.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeRecoveryCopyResult &&
+                runtimeType == other.runtimeType
+                && host == other.host&& source == other.source&& request == other.request&& registration == other.registration&& revision == other.revision&& outcome == other.outcome;
+
+            }
 
 enum BridgeRecoveryDiscardError {
-  invalidArgument,
-  invalidHandle,
-  staleEpoch,
-  conflict,
-  notFound,
-  resourceLimit,
-  storageUnavailable,
-  recoveryRequired,
-  commitUncertain,
-  internal,
-}
+                    invalidArgument,
+invalidHandle,
+staleEpoch,
+conflict,
+notFound,
+resourceLimit,
+storageUnavailable,
+recoveryRequired,
+commitUncertain,
+internal,
+                    ;
+                    
+                }
 
-class BridgeRecoveryDiscardExecution {
-  final BigInt host;
-  final BigInt ticket;
-  final BigInt registration;
-  final bool revoked;
-  final BridgeRecoveryDiscardError? error;
+class BridgeRecoveryDiscardExecution  {
+                final BigInt host;
+final BigInt ticket;
+final BigInt registration;
+final bool revoked;
+final BridgeRecoveryDiscardError? error;
 
-  const BridgeRecoveryDiscardExecution({
-    required this.host,
-    required this.ticket,
-    required this.registration,
-    required this.revoked,
-    this.error,
-  });
+                const BridgeRecoveryDiscardExecution({required this.host ,required this.ticket ,required this.registration ,required this.revoked ,this.error ,});
 
-  @override
-  int get hashCode =>
-      host.hashCode ^
-      ticket.hashCode ^
-      registration.hashCode ^
-      revoked.hashCode ^
-      error.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeRecoveryDiscardExecution &&
-          runtimeType == other.runtimeType &&
-          host == other.host &&
-          ticket == other.ticket &&
-          registration == other.registration &&
-          revoked == other.revoked &&
-          error == other.error;
-}
 
-class BridgeRecoveryDiscardTicket {
-  final BigInt host;
-  final BigInt source;
-  final BigInt registration;
-  final BigInt ticket;
 
-  const BridgeRecoveryDiscardTicket({
-    required this.host,
-    required this.source,
-    required this.registration,
-    required this.ticket,
-  });
 
-  @override
-  int get hashCode =>
-      host.hashCode ^ source.hashCode ^ registration.hashCode ^ ticket.hashCode;
+        @override
+        int get hashCode => host.hashCode^ticket.hashCode^registration.hashCode^revoked.hashCode^error.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeRecoveryDiscardTicket &&
-          runtimeType == other.runtimeType &&
-          host == other.host &&
-          source == other.source &&
-          registration == other.registration &&
-          ticket == other.ticket;
-}
 
-enum BridgeRecoveryDisposition { none, unsaved, alreadySaved, conflict }
 
-class BridgeRecoveryState {
-  final BigInt host;
-  final BigInt source;
-  final BigInt sourceEpoch;
-  final BigInt registration;
-  final BridgeRecoveryDisposition disposition;
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeRecoveryDiscardExecution &&
+                runtimeType == other.runtimeType
+                && host == other.host&& ticket == other.ticket&& registration == other.registration&& revoked == other.revoked&& error == other.error;
 
-  const BridgeRecoveryState({
-    required this.host,
-    required this.source,
-    required this.sourceEpoch,
-    required this.registration,
-    required this.disposition,
-  });
+            }
 
-  @override
-  int get hashCode =>
-      host.hashCode ^
-      source.hashCode ^
-      sourceEpoch.hashCode ^
-      registration.hashCode ^
-      disposition.hashCode;
+class BridgeRecoveryDiscardTicket  {
+                final BigInt host;
+final BigInt source;
+final BigInt registration;
+final BigInt ticket;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeRecoveryState &&
-          runtimeType == other.runtimeType &&
-          host == other.host &&
-          source == other.source &&
-          sourceEpoch == other.sourceEpoch &&
-          registration == other.registration &&
-          disposition == other.disposition;
-}
+                const BridgeRecoveryDiscardTicket({required this.host ,required this.source ,required this.registration ,required this.ticket ,});
+
+
+
+
+
+        @override
+        int get hashCode => host.hashCode^source.hashCode^registration.hashCode^ticket.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeRecoveryDiscardTicket &&
+                runtimeType == other.runtimeType
+                && host == other.host&& source == other.source&& registration == other.registration&& ticket == other.ticket;
+
+            }
+
+enum BridgeRecoveryDisposition {
+                    none,
+unsaved,
+alreadySaved,
+conflict,
+                    ;
+                    
+                }
+
+class BridgeRecoveryState  {
+                final BigInt host;
+final BigInt source;
+final BigInt sourceEpoch;
+final BigInt registration;
+final BridgeRecoveryDisposition disposition;
+
+                const BridgeRecoveryState({required this.host ,required this.source ,required this.sourceEpoch ,required this.registration ,required this.disposition ,});
+
+
+
+
+
+        @override
+        int get hashCode => host.hashCode^source.hashCode^sourceEpoch.hashCode^registration.hashCode^disposition.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeRecoveryState &&
+                runtimeType == other.runtimeType
+                && host == other.host&& source == other.source&& sourceEpoch == other.sourceEpoch&& registration == other.registration&& disposition == other.disposition;
+
+            }
 
 enum BridgeRecoveryStateError {
-  invalidArgument,
-  invalidHandle,
-  locked,
-  staleEpoch,
-  conflict,
-  notFound,
-  resourceLimit,
-  storageUnavailable,
-  recoveryRequired,
-  internal,
-}
+                    invalidArgument,
+invalidHandle,
+locked,
+staleEpoch,
+conflict,
+notFound,
+resourceLimit,
+storageUnavailable,
+recoveryRequired,
+internal,
+                    ;
+                    
+                }
 
-class BridgeRecoveryUnlock {
-  final BigInt host;
-  final BigInt source;
-  final BigInt sessionHandle;
-  final BigInt epoch;
-  final String? vaultName;
-  final BigInt writer;
-  final BigInt authority;
-  final BigInt registration;
+class BridgeRecoveryUnlock  {
+                final BigInt host;
+final BigInt source;
+final BigInt sessionHandle;
+final BigInt epoch;
+final String? vaultName;
+final BigInt writer;
+final BigInt authority;
+final BigInt registration;
 
-  const BridgeRecoveryUnlock({
-    required this.host,
-    required this.source,
-    required this.sessionHandle,
-    required this.epoch,
-    this.vaultName,
-    required this.writer,
-    required this.authority,
-    required this.registration,
-  });
+                const BridgeRecoveryUnlock({required this.host ,required this.source ,required this.sessionHandle ,required this.epoch ,this.vaultName ,required this.writer ,required this.authority ,required this.registration ,});
 
-  @override
-  int get hashCode =>
-      host.hashCode ^
-      source.hashCode ^
-      sessionHandle.hashCode ^
-      epoch.hashCode ^
-      vaultName.hashCode ^
-      writer.hashCode ^
-      authority.hashCode ^
-      registration.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeRecoveryUnlock &&
-          runtimeType == other.runtimeType &&
-          host == other.host &&
-          source == other.source &&
-          sessionHandle == other.sessionHandle &&
-          epoch == other.epoch &&
-          vaultName == other.vaultName &&
-          writer == other.writer &&
-          authority == other.authority &&
-          registration == other.registration;
-}
+
+
+
+        @override
+        int get hashCode => host.hashCode^source.hashCode^sessionHandle.hashCode^epoch.hashCode^vaultName.hashCode^writer.hashCode^authority.hashCode^registration.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeRecoveryUnlock &&
+                runtimeType == other.runtimeType
+                && host == other.host&& source == other.source&& sessionHandle == other.sessionHandle&& epoch == other.epoch&& vaultName == other.vaultName&& writer == other.writer&& authority == other.authority&& registration == other.registration;
+
+            }
 
 enum BridgeRecoveryUnlockError {
-  invalidArgument,
-  invalidHandle,
-  locked,
-  staleEpoch,
-  authenticationFailed,
-  invalidDatabase,
-  invalidKeyFile,
-  unsupportedFormat,
-  conflict,
-  notFound,
-  resourceLimit,
-  storageUnavailable,
-  recoveryRequired,
-  commitUncertain,
-  internal,
-}
+                    invalidArgument,
+invalidHandle,
+locked,
+staleEpoch,
+authenticationFailed,
+invalidDatabase,
+invalidKeyFile,
+unsupportedFormat,
+conflict,
+notFound,
+resourceLimit,
+storageUnavailable,
+recoveryRequired,
+commitUncertain,
+internal,
+                    ;
+                    
+                }
 
-class BridgeSafeSavePolicy {
-  final bool automaticEnabled;
-  final int retentionLimit;
+class BridgeSafeSavePolicy  {
+                final bool automaticEnabled;
+final int retentionLimit;
 
-  const BridgeSafeSavePolicy({
-    required this.automaticEnabled,
-    required this.retentionLimit,
-  });
+                const BridgeSafeSavePolicy({required this.automaticEnabled ,required this.retentionLimit ,});
 
-  @override
-  int get hashCode => automaticEnabled.hashCode ^ retentionLimit.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeSafeSavePolicy &&
-          runtimeType == other.runtimeType &&
-          automaticEnabled == other.automaticEnabled &&
-          retentionLimit == other.retentionLimit;
-}
+
+
+
+        @override
+        int get hashCode => automaticEnabled.hashCode^retentionLimit.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeSafeSavePolicy &&
+                runtimeType == other.runtimeType
+                && automaticEnabled == other.automaticEnabled&& retentionLimit == other.retentionLimit;
+
+            }
 
 /// Exact existing Native writer capability; never a path, file descriptor or first-match lookup.
-class BridgeSafeSaveRequest {
-  final BigInt hostHandle;
-  final BigInt writer;
-  final BigInt sessionHandle;
-  final BigInt epoch;
-  final BigInt registration;
+class BridgeSafeSaveRequest  {
+                final BigInt hostHandle;
+final BigInt writer;
+final BigInt sessionHandle;
+final BigInt epoch;
+final BigInt registration;
 
-  const BridgeSafeSaveRequest({
-    required this.hostHandle,
-    required this.writer,
-    required this.sessionHandle,
-    required this.epoch,
-    required this.registration,
-  });
+                const BridgeSafeSaveRequest({required this.hostHandle ,required this.writer ,required this.sessionHandle ,required this.epoch ,required this.registration ,});
 
-  @override
-  int get hashCode =>
-      hostHandle.hashCode ^
-      writer.hashCode ^
-      sessionHandle.hashCode ^
-      epoch.hashCode ^
-      registration.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeSafeSaveRequest &&
-          runtimeType == other.runtimeType &&
-          hostHandle == other.hostHandle &&
-          writer == other.writer &&
-          sessionHandle == other.sessionHandle &&
-          epoch == other.epoch &&
-          registration == other.registration;
-}
+
+
+
+        @override
+        int get hashCode => hostHandle.hashCode^writer.hashCode^sessionHandle.hashCode^epoch.hashCode^registration.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeSafeSaveRequest &&
+                runtimeType == other.runtimeType
+                && hostHandle == other.hostHandle&& writer == other.writer&& sessionHandle == other.sessionHandle&& epoch == other.epoch&& registration == other.registration;
+
+            }
 
 enum BridgeSaveError {
-  invalidArgument,
-  invalidHandle,
-  locked,
-  staleEpoch,
-  unsupportedFormat,
-  conflict,
-  notFound,
-  resourceLimit,
-  storageUnavailable,
-  recoveryRequired,
-  backupFailed,
-  commitUncertain,
-  internal,
-}
+                    invalidArgument,
+invalidHandle,
+locked,
+staleEpoch,
+unsupportedFormat,
+conflict,
+notFound,
+resourceLimit,
+storageUnavailable,
+recoveryRequired,
+backupFailed,
+commitUncertain,
+internal,
+                    ;
+                    
+                }
 
 enum BridgeSavePhase {
-  clean,
-  dirty,
-  encoding,
-  prepared,
-  saving,
-  conflict,
-  recoveryRequired,
-  uncertain,
-  reopenRequired,
-}
+                    clean,
+dirty,
+encoding,
+prepared,
+saving,
+conflict,
+recoveryRequired,
+uncertain,
+reopenRequired,
+                    ;
+                    
+                }
 
-class BridgeSaveState {
-  final BigInt epoch;
-  final BigInt revision;
-  final BigInt savedRevision;
-  final BridgeSavePhase phase;
+class BridgeSaveState  {
+                final BigInt epoch;
+final BigInt revision;
+final BigInt savedRevision;
+final BridgeSavePhase phase;
 
-  const BridgeSaveState({
-    required this.epoch,
-    required this.revision,
-    required this.savedRevision,
-    required this.phase,
-  });
+                const BridgeSaveState({required this.epoch ,required this.revision ,required this.savedRevision ,required this.phase ,});
 
-  @override
-  int get hashCode =>
-      epoch.hashCode ^
-      revision.hashCode ^
-      savedRevision.hashCode ^
-      phase.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeSaveState &&
-          runtimeType == other.runtimeType &&
-          epoch == other.epoch &&
-          revision == other.revision &&
-          savedRevision == other.savedRevision &&
-          phase == other.phase;
-}
+
+
+
+        @override
+        int get hashCode => epoch.hashCode^revision.hashCode^savedRevision.hashCode^phase.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeSaveState &&
+                runtimeType == other.runtimeType
+                && epoch == other.epoch&& revision == other.revision&& savedRevision == other.savedRevision&& phase == other.phase;
+
+            }
 
 /// Receipt of exact ordinary-copy session closure and private draft archival.
-class BridgeSessionCopyCompletion {
-  final BigInt host;
-  final BigInt sessionHandle;
-  final BigInt epoch;
-  final BigInt request;
-  final BigInt registration;
-  final BigInt revision;
+class BridgeSessionCopyCompletion  {
+                final BigInt host;
+final BigInt sessionHandle;
+final BigInt epoch;
+final BigInt request;
+final BigInt registration;
+final BigInt revision;
 
-  const BridgeSessionCopyCompletion({
-    required this.host,
-    required this.sessionHandle,
-    required this.epoch,
-    required this.request,
-    required this.registration,
-    required this.revision,
-  });
+                const BridgeSessionCopyCompletion({required this.host ,required this.sessionHandle ,required this.epoch ,required this.request ,required this.registration ,required this.revision ,});
 
-  @override
-  int get hashCode =>
-      host.hashCode ^
-      sessionHandle.hashCode ^
-      epoch.hashCode ^
-      request.hashCode ^
-      registration.hashCode ^
-      revision.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeSessionCopyCompletion &&
-          runtimeType == other.runtimeType &&
-          host == other.host &&
-          sessionHandle == other.sessionHandle &&
-          epoch == other.epoch &&
-          request == other.request &&
-          registration == other.registration &&
-          revision == other.revision;
-}
+
+
+
+        @override
+        int get hashCode => host.hashCode^sessionHandle.hashCode^epoch.hashCode^request.hashCode^registration.hashCode^revision.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeSessionCopyCompletion &&
+                runtimeType == other.runtimeType
+                && host == other.host&& sessionHandle == other.sessionHandle&& epoch == other.epoch&& request == other.request&& registration == other.registration&& revision == other.revision;
+
+            }
 
 enum BridgeSessionCopyError {
-  invalidArgument,
-  invalidHandle,
-  locked,
-  staleEpoch,
-  unsupportedFormat,
-  conflict,
-  notFound,
-  resourceLimit,
-  storageUnavailable,
-  recoveryRequired,
-  commitUncertain,
-  internal,
-}
+                    invalidArgument,
+invalidHandle,
+locked,
+staleEpoch,
+unsupportedFormat,
+conflict,
+notFound,
+resourceLimit,
+storageUnavailable,
+recoveryRequired,
+commitUncertain,
+internal,
+                    ;
+                    
+                }
 
-enum BridgeSessionCopyOutcome { created, readyToCreate }
+enum BridgeSessionCopyOutcome {
+                    created,
+readyToCreate,
+                    ;
+                    
+                }
 
 /// Exact ordinary session copy; Created does not close its original session. No file content or path is exposed.
-class BridgeSessionCopyReceipt {
-  final BigInt host;
-  final BigInt sessionHandle;
-  final BigInt epoch;
-  final BigInt registration;
-  final BigInt request;
-  final BigInt revision;
+class BridgeSessionCopyReceipt  {
+                final BigInt host;
+final BigInt sessionHandle;
+final BigInt epoch;
+final BigInt registration;
+final BigInt request;
+final BigInt revision;
 
-  const BridgeSessionCopyReceipt({
-    required this.host,
-    required this.sessionHandle,
-    required this.epoch,
-    required this.registration,
-    required this.request,
-    required this.revision,
-  });
+                const BridgeSessionCopyReceipt({required this.host ,required this.sessionHandle ,required this.epoch ,required this.registration ,required this.request ,required this.revision ,});
 
-  @override
-  int get hashCode =>
-      host.hashCode ^
-      sessionHandle.hashCode ^
-      epoch.hashCode ^
-      registration.hashCode ^
-      request.hashCode ^
-      revision.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeSessionCopyReceipt &&
-          runtimeType == other.runtimeType &&
-          host == other.host &&
-          sessionHandle == other.sessionHandle &&
-          epoch == other.epoch &&
-          registration == other.registration &&
-          request == other.request &&
-          revision == other.revision;
-}
 
-class BridgeSessionCopyResult {
-  final BigInt host;
-  final BigInt sessionHandle;
-  final BigInt epoch;
-  final BigInt registration;
-  final BigInt request;
-  final BigInt revision;
-  final BridgeSessionCopyOutcome outcome;
 
-  const BridgeSessionCopyResult({
-    required this.host,
-    required this.sessionHandle,
-    required this.epoch,
-    required this.registration,
-    required this.request,
-    required this.revision,
-    required this.outcome,
-  });
 
-  @override
-  int get hashCode =>
-      host.hashCode ^
-      sessionHandle.hashCode ^
-      epoch.hashCode ^
-      registration.hashCode ^
-      request.hashCode ^
-      revision.hashCode ^
-      outcome.hashCode;
+        @override
+        int get hashCode => host.hashCode^sessionHandle.hashCode^epoch.hashCode^registration.hashCode^request.hashCode^revision.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeSessionCopyResult &&
-          runtimeType == other.runtimeType &&
-          host == other.host &&
-          sessionHandle == other.sessionHandle &&
-          epoch == other.epoch &&
-          registration == other.registration &&
-          request == other.request &&
-          revision == other.revision &&
-          outcome == other.outcome;
-}
 
-class BridgeSessionWriteState {
-  final BigInt epoch;
-  final BigInt revision;
-  final bool dirty;
-  final bool canSave;
-  final bool needsRecovery;
-  final List<BridgeReadOnlyReason> readOnlyReasons;
 
-  const BridgeSessionWriteState({
-    required this.epoch,
-    required this.revision,
-    required this.dirty,
-    required this.canSave,
-    required this.needsRecovery,
-    required this.readOnlyReasons,
-  });
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeSessionCopyReceipt &&
+                runtimeType == other.runtimeType
+                && host == other.host&& sessionHandle == other.sessionHandle&& epoch == other.epoch&& registration == other.registration&& request == other.request&& revision == other.revision;
 
-  @override
-  int get hashCode =>
-      epoch.hashCode ^
-      revision.hashCode ^
-      dirty.hashCode ^
-      canSave.hashCode ^
-      needsRecovery.hashCode ^
-      readOnlyReasons.hashCode;
+            }
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeSessionWriteState &&
-          runtimeType == other.runtimeType &&
-          epoch == other.epoch &&
-          revision == other.revision &&
-          dirty == other.dirty &&
-          canSave == other.canSave &&
-          needsRecovery == other.needsRecovery &&
-          readOnlyReasons == other.readOnlyReasons;
-}
+class BridgeSessionCopyResult  {
+                final BigInt host;
+final BigInt sessionHandle;
+final BigInt epoch;
+final BigInt registration;
+final BigInt request;
+final BigInt revision;
+final BridgeSessionCopyOutcome outcome;
+
+                const BridgeSessionCopyResult({required this.host ,required this.sessionHandle ,required this.epoch ,required this.registration ,required this.request ,required this.revision ,required this.outcome ,});
+
+
+
+
+
+        @override
+        int get hashCode => host.hashCode^sessionHandle.hashCode^epoch.hashCode^registration.hashCode^request.hashCode^revision.hashCode^outcome.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeSessionCopyResult &&
+                runtimeType == other.runtimeType
+                && host == other.host&& sessionHandle == other.sessionHandle&& epoch == other.epoch&& registration == other.registration&& request == other.request&& revision == other.revision&& outcome == other.outcome;
+
+            }
+
+class BridgeSessionWriteState  {
+                final BigInt epoch;
+final BigInt revision;
+final bool dirty;
+final bool canSave;
+final bool needsRecovery;
+final List<BridgeReadOnlyReason> readOnlyReasons;
+
+                const BridgeSessionWriteState({required this.epoch ,required this.revision ,required this.dirty ,required this.canSave ,required this.needsRecovery ,required this.readOnlyReasons ,});
+
+
+
+
+
+        @override
+        int get hashCode => epoch.hashCode^revision.hashCode^dirty.hashCode^canSave.hashCode^needsRecovery.hashCode^readOnlyReasons.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeSessionWriteState &&
+                runtimeType == other.runtimeType
+                && epoch == other.epoch&& revision == other.revision&& dirty == other.dirty&& canSave == other.canSave&& needsRecovery == other.needsRecovery&& readOnlyReasons == other.readOnlyReasons;
+
+            }
 
 enum BridgeStructuralActionKind {
-  entryMove,
-  entryTags,
-  entryTrash,
-  entryRestore,
-  entryCopy,
-  groupCreate,
-  groupRename,
-  groupMove,
-  groupTrash,
-  groupRestore,
-  batch,
-}
+                    entryMove,
+entryTags,
+entryTrash,
+entryRestore,
+entryCopy,
+groupCreate,
+groupRename,
+groupMove,
+groupTrash,
+groupRestore,
+batch,
+                    ;
+                    
+                }
 
-class BridgeStructuralHistory {
-  final BigInt epoch;
-  final BigInt revision;
-  final BigInt savedRevision;
-  final BigInt cursor;
-  final bool canUndo;
-  final bool canRedo;
-  final bool pending;
-  final BridgeStructuralActionKind? undoKind;
-  final BridgeStructuralActionKind? redoKind;
-  final int undoCount;
-  final int redoCount;
-  final BridgeStructuralHistoryBlocked blocked;
+class BridgeStructuralHistory  {
+                final BigInt epoch;
+final BigInt revision;
+final BigInt savedRevision;
+final BigInt cursor;
+final bool canUndo;
+final bool canRedo;
+final bool pending;
+final BridgeStructuralActionKind? undoKind;
+final BridgeStructuralActionKind? redoKind;
+final int undoCount;
+final int redoCount;
+final BridgeStructuralHistoryBlocked blocked;
 
-  const BridgeStructuralHistory({
-    required this.epoch,
-    required this.revision,
-    required this.savedRevision,
-    required this.cursor,
-    required this.canUndo,
-    required this.canRedo,
-    required this.pending,
-    this.undoKind,
-    this.redoKind,
-    required this.undoCount,
-    required this.redoCount,
-    required this.blocked,
-  });
+                const BridgeStructuralHistory({required this.epoch ,required this.revision ,required this.savedRevision ,required this.cursor ,required this.canUndo ,required this.canRedo ,required this.pending ,this.undoKind ,this.redoKind ,required this.undoCount ,required this.redoCount ,required this.blocked ,});
 
-  @override
-  int get hashCode =>
-      epoch.hashCode ^
-      revision.hashCode ^
-      savedRevision.hashCode ^
-      cursor.hashCode ^
-      canUndo.hashCode ^
-      canRedo.hashCode ^
-      pending.hashCode ^
-      undoKind.hashCode ^
-      redoKind.hashCode ^
-      undoCount.hashCode ^
-      redoCount.hashCode ^
-      blocked.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeStructuralHistory &&
-          runtimeType == other.runtimeType &&
-          epoch == other.epoch &&
-          revision == other.revision &&
-          savedRevision == other.savedRevision &&
-          cursor == other.cursor &&
-          canUndo == other.canUndo &&
-          canRedo == other.canRedo &&
-          pending == other.pending &&
-          undoKind == other.undoKind &&
-          redoKind == other.redoKind &&
-          undoCount == other.undoCount &&
-          redoCount == other.redoCount &&
-          blocked == other.blocked;
-}
 
-enum BridgeStructuralHistoryBlocked { none, unsavedChanges, commitUncertain }
 
-enum BridgeStructuralHistoryDirection { undo, redo }
 
-enum BridgeTotpAlgorithm { sha1, sha256, sha512 }
+        @override
+        int get hashCode => epoch.hashCode^revision.hashCode^savedRevision.hashCode^cursor.hashCode^canUndo.hashCode^canRedo.hashCode^pending.hashCode^undoKind.hashCode^redoKind.hashCode^undoCount.hashCode^redoCount.hashCode^blocked.hashCode;
 
-class BridgeTotpMetadata {
-  final BridgeTotpAlgorithm algorithm;
-  final int digits;
-  final int period;
 
-  const BridgeTotpMetadata({
-    required this.algorithm,
-    required this.digits,
-    required this.period,
-  });
 
-  @override
-  int get hashCode => algorithm.hashCode ^ digits.hashCode ^ period.hashCode;
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeStructuralHistory &&
+                runtimeType == other.runtimeType
+                && epoch == other.epoch&& revision == other.revision&& savedRevision == other.savedRevision&& cursor == other.cursor&& canUndo == other.canUndo&& canRedo == other.canRedo&& pending == other.pending&& undoKind == other.undoKind&& redoKind == other.redoKind&& undoCount == other.undoCount&& redoCount == other.redoCount&& blocked == other.blocked;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeTotpMetadata &&
-          runtimeType == other.runtimeType &&
-          algorithm == other.algorithm &&
-          digits == other.digits &&
-          period == other.period;
-}
+            }
+
+enum BridgeStructuralHistoryBlocked {
+                    none,
+unsavedChanges,
+commitUncertain,
+                    ;
+                    
+                }
+
+enum BridgeStructuralHistoryDirection {
+                    undo,
+redo,
+                    ;
+                    
+                }
+
+enum BridgeTotpAlgorithm {
+                    sha1,
+sha256,
+sha512,
+                    ;
+                    
+                }
+
+class BridgeTotpMetadata  {
+                final BridgeTotpAlgorithm algorithm;
+final int digits;
+final int period;
+
+                const BridgeTotpMetadata({required this.algorithm ,required this.digits ,required this.period ,});
+
+
+
+
+
+        @override
+        int get hashCode => algorithm.hashCode^digits.hashCode^period.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeTotpMetadata &&
+                runtimeType == other.runtimeType
+                && algorithm == other.algorithm&& digits == other.digits&& period == other.period;
+
+            }
 
 enum BridgeUnlockError {
-  invalidArgument,
-  invalidHandle,
-  locked,
-  staleEpoch,
-  authenticationFailed,
-  invalidDatabase,
-  invalidKeyFile,
-  unsupportedFormat,
-  conflict,
-  notFound,
-  resourceLimit,
-  internal,
-}
+                    invalidArgument,
+invalidHandle,
+locked,
+staleEpoch,
+authenticationFailed,
+invalidDatabase,
+invalidKeyFile,
+unsupportedFormat,
+conflict,
+notFound,
+resourceLimit,
+internal,
+                    ;
+                    
+                }
 
 enum BridgeVaultCreationError {
-  invalidArgument,
-  invalidHandle,
-  staleEpoch,
-  conflict,
-  notFound,
-  resourceLimit,
-  storageUnavailable,
-  recoveryRequired,
-  commitUncertain,
-  internal,
-}
+                    invalidArgument,
+invalidHandle,
+staleEpoch,
+conflict,
+notFound,
+resourceLimit,
+storageUnavailable,
+recoveryRequired,
+commitUncertain,
+internal,
+                    ;
+                    
+                }
 
-enum BridgeVaultCreationPhase { readyToCreate, created, needsReconciliation }
+enum BridgeVaultCreationPhase {
+                    readyToCreate,
+created,
+needsReconciliation,
+                    ;
+                    
+                }
 
-class BridgeVaultCreationReceipt {
-  final BigInt host;
-  final BigInt request;
-  final BigInt registration;
-  final BridgeVaultCreationPhase phase;
+class BridgeVaultCreationReceipt  {
+                final BigInt host;
+final BigInt request;
+final BigInt registration;
+final BridgeVaultCreationPhase phase;
 
-  const BridgeVaultCreationReceipt({
-    required this.host,
-    required this.request,
-    required this.registration,
-    required this.phase,
-  });
+                const BridgeVaultCreationReceipt({required this.host ,required this.request ,required this.registration ,required this.phase ,});
 
-  @override
-  int get hashCode =>
-      host.hashCode ^ request.hashCode ^ registration.hashCode ^ phase.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeVaultCreationReceipt &&
-          runtimeType == other.runtimeType &&
-          host == other.host &&
-          request == other.request &&
-          registration == other.registration &&
-          phase == other.phase;
-}
 
-class BridgeVaultMetadataMutation {
-  final String? name;
-  final PlatformInt64? historyMaxItems;
-  final PlatformInt64? historyMaxSize;
-  final bool? recycleBinEnabled;
-  final bool confirmHistoryPruning;
 
-  const BridgeVaultMetadataMutation({
-    this.name,
-    this.historyMaxItems,
-    this.historyMaxSize,
-    this.recycleBinEnabled,
-    required this.confirmHistoryPruning,
-  });
 
-  @override
-  int get hashCode =>
-      name.hashCode ^
-      historyMaxItems.hashCode ^
-      historyMaxSize.hashCode ^
-      recycleBinEnabled.hashCode ^
-      confirmHistoryPruning.hashCode;
+        @override
+        int get hashCode => host.hashCode^request.hashCode^registration.hashCode^phase.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeVaultMetadataMutation &&
-          runtimeType == other.runtimeType &&
-          name == other.name &&
-          historyMaxItems == other.historyMaxItems &&
-          historyMaxSize == other.historyMaxSize &&
-          recycleBinEnabled == other.recycleBinEnabled &&
-          confirmHistoryPruning == other.confirmHistoryPruning;
-}
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeVaultCreationReceipt &&
+                runtimeType == other.runtimeType
+                && host == other.host&& request == other.request&& registration == other.registration&& phase == other.phase;
+
+            }
+
+class BridgeVaultMetadataMutation  {
+                final String? name;
+final PlatformInt64? historyMaxItems;
+final PlatformInt64? historyMaxSize;
+final bool? recycleBinEnabled;
+final bool confirmHistoryPruning;
+
+                const BridgeVaultMetadataMutation({this.name ,this.historyMaxItems ,this.historyMaxSize ,this.recycleBinEnabled ,required this.confirmHistoryPruning ,});
+
+
+
+
+
+        @override
+        int get hashCode => name.hashCode^historyMaxItems.hashCode^historyMaxSize.hashCode^recycleBinEnabled.hashCode^confirmHistoryPruning.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeVaultMetadataMutation &&
+                runtimeType == other.runtimeType
+                && name == other.name&& historyMaxItems == other.historyMaxItems&& historyMaxSize == other.historyMaxSize&& recycleBinEnabled == other.recycleBinEnabled&& confirmHistoryPruning == other.confirmHistoryPruning;
+
+            }
 
 /// Authenticated vault metadata only; callers must keep its epoch/revision bound.
 /// Missing or unlimited history parameters are not replaced with defaults.
-class BridgeVaultSettings {
-  final BigInt epoch;
-  final BigInt revision;
-  final String? name;
-  final PlatformInt64? historyMaxItems;
-  final PlatformInt64? historyMaxSize;
-  final bool? recycleBinEnabled;
-  final String? recycleBinGroup;
+class BridgeVaultSettings  {
+                final BigInt epoch;
+final BigInt revision;
+final String? name;
+final PlatformInt64? historyMaxItems;
+final PlatformInt64? historyMaxSize;
+final bool? recycleBinEnabled;
+final String? recycleBinGroup;
 
-  const BridgeVaultSettings({
-    required this.epoch,
-    required this.revision,
-    this.name,
-    this.historyMaxItems,
-    this.historyMaxSize,
-    this.recycleBinEnabled,
-    this.recycleBinGroup,
-  });
+                const BridgeVaultSettings({required this.epoch ,required this.revision ,this.name ,this.historyMaxItems ,this.historyMaxSize ,this.recycleBinEnabled ,this.recycleBinGroup ,});
 
-  @override
-  int get hashCode =>
-      epoch.hashCode ^
-      revision.hashCode ^
-      name.hashCode ^
-      historyMaxItems.hashCode ^
-      historyMaxSize.hashCode ^
-      recycleBinEnabled.hashCode ^
-      recycleBinGroup.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeVaultSettings &&
-          runtimeType == other.runtimeType &&
-          epoch == other.epoch &&
-          revision == other.revision &&
-          name == other.name &&
-          historyMaxItems == other.historyMaxItems &&
-          historyMaxSize == other.historyMaxSize &&
-          recycleBinEnabled == other.recycleBinEnabled &&
-          recycleBinGroup == other.recycleBinGroup;
-}
 
-class BridgeVaultUnlock {
-  final BigInt host;
-  final BigInt source;
-  final BigInt sessionHandle;
-  final BigInt epoch;
-  final bool editable;
-  final String? vaultName;
 
-  const BridgeVaultUnlock({
-    required this.host,
-    required this.source,
-    required this.sessionHandle,
-    required this.epoch,
-    required this.editable,
-    this.vaultName,
-  });
 
-  @override
-  int get hashCode =>
-      host.hashCode ^
-      source.hashCode ^
-      sessionHandle.hashCode ^
-      epoch.hashCode ^
-      editable.hashCode ^
-      vaultName.hashCode;
+        @override
+        int get hashCode => epoch.hashCode^revision.hashCode^name.hashCode^historyMaxItems.hashCode^historyMaxSize.hashCode^recycleBinEnabled.hashCode^recycleBinGroup.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeVaultUnlock &&
-          runtimeType == other.runtimeType &&
-          host == other.host &&
-          source == other.source &&
-          sessionHandle == other.sessionHandle &&
-          epoch == other.epoch &&
-          editable == other.editable &&
-          vaultName == other.vaultName;
-}
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeVaultSettings &&
+                runtimeType == other.runtimeType
+                && epoch == other.epoch&& revision == other.revision&& name == other.name&& historyMaxItems == other.historyMaxItems&& historyMaxSize == other.historyMaxSize&& recycleBinEnabled == other.recycleBinEnabled&& recycleBinGroup == other.recycleBinGroup;
+
+            }
+
+class BridgeVaultUnlock  {
+                final BigInt host;
+final BigInt source;
+final BigInt sessionHandle;
+final BigInt epoch;
+final bool editable;
+final String? vaultName;
+
+                const BridgeVaultUnlock({required this.host ,required this.source ,required this.sessionHandle ,required this.epoch ,required this.editable ,this.vaultName ,});
+
+
+
+
+
+        @override
+        int get hashCode => host.hashCode^source.hashCode^sessionHandle.hashCode^epoch.hashCode^editable.hashCode^vaultName.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeVaultUnlock &&
+                runtimeType == other.runtimeType
+                && host == other.host&& source == other.source&& sessionHandle == other.sessionHandle&& epoch == other.epoch&& editable == other.editable&& vaultName == other.vaultName;
+
+            }
 
 /// A one-shot launch capability; the URL never crosses the Dart bridge.
-class BridgeWebsiteLaunch {
-  final BigInt epoch;
-  final BigInt revision;
-  final BigInt launchToken;
+class BridgeWebsiteLaunch  {
+                final BigInt epoch;
+final BigInt revision;
+final BigInt launchToken;
 
-  const BridgeWebsiteLaunch({
-    required this.epoch,
-    required this.revision,
-    required this.launchToken,
-  });
+                const BridgeWebsiteLaunch({required this.epoch ,required this.revision ,required this.launchToken ,});
 
-  @override
-  int get hashCode => epoch.hashCode ^ revision.hashCode ^ launchToken.hashCode;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeWebsiteLaunch &&
-          runtimeType == other.runtimeType &&
-          epoch == other.epoch &&
-          revision == other.revision &&
-          launchToken == other.launchToken;
-}
+
+
+
+        @override
+        int get hashCode => epoch.hashCode^revision.hashCode^launchToken.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is BridgeWebsiteLaunch &&
+                runtimeType == other.runtimeType
+                && epoch == other.epoch&& revision == other.revision&& launchToken == other.launchToken;
+
+            }
+            
