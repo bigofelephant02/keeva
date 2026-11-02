@@ -25,6 +25,18 @@ class TokenCatalog extends StatelessWidget {
           const SizedBox(height: 6), Text(entry.key), Text('#${entry.value.toARGB32().toRadixString(16).substring(2).toUpperCase()}', style: Theme.of(context).textTheme.bodySmall),
         ])),
       ]), description: '颜色来自共享 Token，不由页面逐个选色。当前演示使用低饱和蓝灰回退，未模拟系统强调色读取。'),
+      block(context, '字号与行盒', Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (final entry in <String, TextStyle>{
+          '页面标题': KTypography(d.profile).pageTitle,
+          '详情标题': KTypography(d.profile).title,
+          '区块标题': KTypography(d.profile).section,
+          '正文与输入': KTypography(d.profile).body,
+          '按钮与标签': KTypography(d.profile).control,
+          '辅助说明': KTypography(d.profile).caption,
+        }.entries) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(
+          '${entry.key}：${entry.value.fontSize!.toInt()} / ${(entry.value.fontSize! * entry.value.height!).round()} · 字重 ${entry.value.fontWeight!.value}',
+          style: Theme.of(context).textTheme.bodySmall)),
+      ]), description: '字号 / 行高（逻辑像素）。阅读文字与控件文字分开定义，切换预设查看各端候选值。'),
       block(context, '文字层级', Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('解锁密码库', style: Theme.of(context).textTheme.headlineSmall), const SizedBox(height: 12),
         Text('Northwind 账户', style: Theme.of(context).textTheme.titleLarge), const SizedBox(height: 12),
@@ -54,18 +66,34 @@ class ComponentCatalog extends StatefulWidget {
 class _ComponentCatalogState extends State<ComponentCatalog> {
   final account = TextEditingController(text: 'design@example.invalid');
   final password = TextEditingController(text: 'demo-only');
-  bool hidden = true, error = false, selected = true, favorite = false;
+  bool hidden = true, error = false, selected = true, favorite = false, saving = false;
   String menu = '尚未选择菜单动作';
   @override
   void dispose() { account.clear(); account.dispose(); password.clear(); password.dispose(); super.dispose(); }
   @override
   Widget build(BuildContext context) => Material(color: KDesign.of(context).background, child: ListView(padding: const EdgeInsets.all(24), children: [
-    block(context, '按钮', Wrap(spacing: 8, runSpacing: 8, children: [
-      KButton('保存', kind: KButtonKind.primary, onPressed: () {}), KButton('取消', onPressed: () {}),
+    block(context, '按钮', Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+      KButton('保存', kind: KButtonKind.primary, busy: saving, onPressed: () async {
+        setState(() => saving = true);
+        await Future<void>.delayed(const Duration(milliseconds: 1500));
+        if (mounted) setState(() => saving = false);
+      }), KButton('取消', onPressed: () {}),
       KButton('选择文件', kind: KButtonKind.quiet, icon: Icons.folder_open_outlined, onPressed: () {}),
-      const KButton('不可用'), const KButton('正在保存…', kind: KButtonKind.primary, busy: true),
+      const KButton('不可用'), const KButton('保存', kind: KButtonKind.primary, busy: true),
       KButton('永久删除', kind: KButtonKind.danger, onPressed: () {}),
-    ]), description: '可悬停、按下和用Tab查看焦点。默认、禁用和忙碌状态共用Token。'),
+    ]), description: '可悬停、按下和用Tab查看焦点。统一行盒、图标槽位和上下留白；加载保留原按钮尺寸。'),
+    block(context, '对齐与文字长度', Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        KButton('保存', onPressed: () {}), KButton('Save', onPressed: () {}),
+        KButton('保存 Save', icon: Icons.check, onPressed: () {}),
+        KButton('选择密码库文件', icon: Icons.folder_open_outlined, onPressed: () {}),
+      ]),
+      const SizedBox(height: 12),
+      KButton('解锁密码库', kind: KButtonKind.primary, onPressed: () {}),
+      const SizedBox(height: 12),
+      Align(alignment: Alignment.centerLeft, child: SizedBox(width: 160,
+        child: KButton('选择另一个密码库文件', icon: Icons.folder_open_outlined, onPressed: () {}))),
+    ]), description: '中英文、图文、铺满和长文字共用同一组件；可切换文字大小观察换行。'),
     block(context, '图标按钮', Wrap(spacing: 8, runSpacing: 8, children: [
       KIconAction(icon: favorite ? Icons.star : Icons.star_outline, label: '收藏', selected: favorite, onPressed: () => setState(() => favorite = !favorite)),
       KIconAction(icon: Icons.edit_outlined, label: '编辑', onPressed: () {}),

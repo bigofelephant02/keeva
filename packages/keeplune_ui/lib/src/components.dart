@@ -13,27 +13,44 @@ class KButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = KDesign.of(context);
+    final type = KTypography(d.profile);
     final filled = kind == KButtonKind.primary;
-    final color = d.actionFill;
-    final foreground = filled ? d.onAccent : kind == KButtonKind.danger ? d.danger : d.text;
+    final disabled = onPressed == null && !busy;
+    final foreground = disabled ? d.secondary.withValues(alpha: .55)
+        : filled ? d.onAccent : kind == KButtonKind.danger ? d.danger : d.text;
+    final line = MediaQuery.textScalerOf(context).scale(type.control.fontSize!) * type.control.height!;
+    final content = Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+      if (icon != null) ...[
+        SizedBox(width: type.buttonIcon, height: line, child: Center(child: Icon(icon, size: type.buttonIcon))),
+        const SizedBox(width: 6),
+      ],
+      Flexible(child: Text(label, textAlign: TextAlign.center,
+        textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even))),
+    ]);
     return TextButton(
       onPressed: busy ? null : onPressed, autofocus: autofocus,
       style: ButtonStyle(
+        // Own the geometry: Material's adaptive density must not shrink this box.
+        visualDensity: VisualDensity.standard,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        alignment: Alignment.center,
         animationDuration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : KMotion.feedback,
-        minimumSize: WidgetStatePropertyAll(Size(d.profile.target, d.profile.target)),
-        padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 14, vertical: 7)),
-        foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.disabled) ? d.secondary.withValues(alpha: .55) : foreground),
-        backgroundColor: WidgetStateProperty.resolveWith((s) => filled ? (s.contains(WidgetState.disabled) ? d.navigation : color) : kind == KButtonKind.secondary ? d.surface : Colors.transparent),
-        overlayColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.pressed) ? d.text.withValues(alpha: .10) : s.contains(WidgetState.hovered) ? d.text.withValues(alpha: .05) : Colors.transparent),
+        minimumSize: WidgetStatePropertyAll(Size(64, d.profile.target)),
+        padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: d.profile.touch ? 16 : 12, vertical: d.profile.touch ? 11 : 8)),
+        foregroundColor: WidgetStatePropertyAll(foreground),
+        backgroundColor: WidgetStatePropertyAll(filled ? (disabled ? d.navigation : d.actionFill) : kind == KButtonKind.secondary ? d.surface : Colors.transparent),
+        overlayColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.pressed) ? foreground.withValues(alpha: .12) : s.contains(WidgetState.hovered) ? foreground.withValues(alpha: .06) : Colors.transparent),
         side: WidgetStateProperty.resolveWith((s) => BorderSide(color: s.contains(WidgetState.focused) ? d.accent : kind == KButtonKind.secondary ? d.separator : Colors.transparent, width: s.contains(WidgetState.focused) ? 2 : 1)),
         shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(KRadius.control))),
-        textStyle: WidgetStatePropertyAll(Theme.of(context).textTheme.bodyMedium!),
+        textStyle: WidgetStatePropertyAll(type.control),
       ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (busy) ...[SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: foreground)), const SizedBox(width: 8)]
-        else if (icon != null) ...[Icon(icon, size: d.profile.iconSize), const SizedBox(width: 8)],
-        Flexible(child: Text(label, textAlign: TextAlign.center)),
-      ]),
+      child: Semantics(label: busy ? '$label，正在处理' : null, child: Stack(alignment: Alignment.center, children: [
+        // Keep the original label's size during loading, including wrapped labels.
+        Visibility(visible: !busy, maintainSize: true, maintainAnimation: true, maintainState: true,
+          child: ConstrainedBox(constraints: BoxConstraints(minHeight: line), child: content)),
+        if (busy) ExcludeSemantics(child: SizedBox.square(dimension: type.buttonIcon,
+          child: CircularProgressIndicator(strokeWidth: 1.5, color: foreground))),
+      ])),
     );
   }
 }
@@ -71,10 +88,11 @@ class KField extends StatelessWidget {
     final d = KDesign.of(context);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (label.isNotEmpty) ...[
-        Text(label, style: Theme.of(context).textTheme.bodyMedium),
+        Text(label, style: KTypography(d.profile).control.copyWith(color: d.text)),
         const SizedBox(height: 6),
       ],
       ConstrainedBox(constraints: BoxConstraints(minHeight: d.profile.fieldHeight), child: TextField(
+        style: KTypography(d.profile).body.copyWith(color: d.text),
         controller: controller, obscureText: obscure, enabled: enabled, readOnly: readOnly,
         maxLines: obscure ? 1 : lines, keyboardType: keyboardType, textInputAction: inputAction,
         onChanged: onChanged, onSubmitted: onSubmitted,

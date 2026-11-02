@@ -7,11 +7,35 @@ extension KProfileMetrics on KProfile {
   bool get touch => this != KProfile.desktop;
   double get target => switch (this) { KProfile.desktop => 34, KProfile.ios => 44, KProfile.android => 48 };
   double get fieldHeight => touch ? 48 : 38;
-  double get bodySize => touch ? 16 : 13;
+  double get bodySize => this == KProfile.ios ? 17 : touch ? 16 : 14;
   double get captionSize => touch ? 14 : 12;
   double get rowHeight => touch ? 64 : 52;
   double get iconSize => touch ? 22 : 18;
   String get label => switch (this) { KProfile.desktop => '桌面', KProfile.ios => 'iOS', KProfile.android => 'Android' };
+}
+
+/// Semantic type roles; sizes and line boxes are deliberately independent.
+class KTypography {
+  KTypography(this.profile);
+  final KProfile profile;
+  String get family => switch (defaultTargetPlatform) {
+    TargetPlatform.macOS || TargetPlatform.iOS => '.AppleSystemUIFont',
+    TargetPlatform.android => 'Roboto',
+    TargetPlatform.windows => 'Segoe UI',
+    _ => 'sans-serif',
+  };
+  TextStyle role(double size, double line, [FontWeight weight = FontWeight.w400]) => TextStyle(
+    fontFamily: family, fontSize: size, height: line / size,
+    fontWeight: weight, leadingDistribution: TextLeadingDistribution.even,
+  );
+  TextStyle get pageTitle => role(profile.touch ? 28 : 24, profile.touch ? 34 : 30, FontWeight.w600);
+  TextStyle get title => role(profile.touch ? 22 : 20, profile.touch ? 28 : 26, FontWeight.w500);
+  TextStyle get section => role(profile.touch ? 17 : 14, profile.touch ? 24 : 20, FontWeight.w500);
+  TextStyle get body => role(profile.bodySize, profile.touch ? 24 : 20);
+  TextStyle get control => role(profile.touch ? profile.bodySize : 13, profile.touch ? 22 : 18);
+  TextStyle get caption => role(profile.captionSize, profile.touch ? 20 : 16);
+  double get controlLine => profile.touch ? 22 : 18;
+  double get buttonIcon => profile.touch ? 20 : 16;
 }
 
 abstract final class KSpace {
@@ -73,35 +97,20 @@ class KDesign extends ThemeExtension<KDesign> {
       onSurfaceVariant: secondary, outline: border, outlineVariant: separator,
       error: danger, surfaceTint: Colors.transparent,
     );
-    // Typography follows the actual host, not the gallery's density preview.
-    final host = defaultTargetPlatform;
-    final family = switch (host) {
-      TargetPlatform.macOS || TargetPlatform.iOS => '.AppleSystemUIFont',
-      TargetPlatform.android => 'Roboto',
-      TargetPlatform.windows => 'Segoe UI',
-      _ => 'sans-serif',
-    };
-    TextStyle role(double size, {FontWeight weight = FontWeight.w400,
-        double height = 1.35, Color? color}) => TextStyle(
-      fontFamily: family, fontSize: size, fontWeight: weight,
-      height: height, color: color ?? text,
-    );
-    final body = profile.bodySize;
-    final caption = profile.captionSize;
+    final typography = KTypography(profile);
+    final family = typography.family;
     final type = TextTheme(
-      displayLarge: role(32, weight: FontWeight.w600, height: 1.2),
-      displayMedium: role(28, weight: FontWeight.w600, height: 1.2),
-      displaySmall: role(26, weight: FontWeight.w600, height: 1.2),
-      headlineLarge: role(26, weight: FontWeight.w600, height: 1.25),
-      headlineMedium: role(24, weight: FontWeight.w600, height: 1.25),
-      headlineSmall: role(24, weight: FontWeight.w600, height: 1.25),
-      titleLarge: role(profile.touch ? 22 : 20, weight: FontWeight.w500, height: 1.25),
-      titleMedium: role(profile.touch ? 17 : 13, weight: FontWeight.w500),
-      titleSmall: role(body, weight: FontWeight.w500),
-      bodyLarge: role(body), bodyMedium: role(body),
-      bodySmall: role(caption, color: secondary),
-      labelLarge: role(body), labelMedium: role(caption),
-      labelSmall: role(caption, color: secondary),
+      displayLarge: typography.pageTitle, displayMedium: typography.pageTitle,
+      displaySmall: typography.pageTitle, headlineLarge: typography.pageTitle,
+      headlineMedium: typography.pageTitle, headlineSmall: typography.pageTitle,
+      titleLarge: typography.title, titleMedium: typography.section,
+      titleSmall: typography.section, bodyLarge: typography.body,
+      bodyMedium: typography.body, bodySmall: typography.caption.copyWith(color: secondary),
+      labelLarge: typography.control, labelMedium: typography.control,
+      labelSmall: typography.caption.copyWith(color: secondary),
+    ).apply(bodyColor: text, displayColor: text).copyWith(
+      bodySmall: typography.caption.copyWith(color: secondary),
+      labelSmall: typography.caption.copyWith(color: secondary),
     );
     return ThemeData(
       // Material provides Flutter primitives; all exposed components are styled
