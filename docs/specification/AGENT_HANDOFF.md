@@ -1,3 +1,7 @@
+## 当前任务：共同完善跨平台设计语言（2026-11-02）
+
+用户要求先形成设计文档、查看现状并完善语言，本轮不再直接改UI。草案入口：../design/KEEPLUNE_DESIGN_LANGUAGE.md（0.1，待讨论）。其中区分源码/截图现状、已有产品决定、新提案与待讨论事项；包含跨平台共同规则与平台适配、Token、组件、提示分级及解锁错误示例。用户未确认的尺寸/样式不能自动升级为规格或据此批量改界面。后续先共同完善这份文档，再安排样板页面；本地运行/不安装及用户自行测试的既有约定保留。
+
 ## 当前用户要求：本地运行供用户测试（2026-11-02）
 
 26724df文件访问失效提示/重新选择按钮已完成本地Release构建，运行路径为apps/desktop/build/macos/Build/Products/Release/Keeplune.app。Applications中的Release94正常退出但未替换；本地运行同为0.1.0(94)，请以进程路径区分，不能凭版本号推断包含修复。stdout/stderr分别/tmp/keeplune-local-release.stdout.log、.stderr.log，构建/tmp/keeplune-local-release-build.log。用户接手操作，不主动读取真实库或代做GUI验收，日志不提交。测试期间保留本地包，结束后再正常清理。
