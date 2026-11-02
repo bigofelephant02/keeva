@@ -3920,7 +3920,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
-  Future<void> page(int next, {int? started}) async {
+  Future<void> page(int next, {int? started, bool retryChanged = true}) async {
     if (!mounted) return;
     final generation = started ?? operation,
         current = token,
@@ -3941,7 +3941,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     });
     try {
       if (favoritesOnly || recentOnly) {
-        final wanted = recentOnly ? recentEntryIDs.toSet() : favoriteIDs;
+        final recentOrder = List<String>.of(recentEntryIDs);
+        final wanted = recentOnly ? recentOrder.toSet() : favoriteIDs.toSet();
+        int? scanRevision, scanTotal;
+        final seen = <String>{};
         final matches = <Map<String, dynamic>>[];
         var scanned = 0;
         var sourceTotal = 0;
@@ -3958,8 +3961,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 token?['epoch'] != current['epoch'])
               return;
             if (projection.epoch != current['epoch']) return;
+            if (projection.revision == null ||
+                (scanRevision != null && scanRevision != projection.revision) ||
+                (scanTotal != null && scanTotal != projection.total)) {
+              throw PlatformException(code: 'core_10', message: '条目列表已改变，请重试加载');
+            }
+            scanRevision = projection.revision;
+            scanTotal = projection.total;
             sourceTotal = projection.total;
             for (final entry in projection.entries) {
+              if (!seen.add(entry['id'] as String)) {
+                throw PlatformException(code: 'core_10', message: '条目列表已改变，请重试加载');
+              }
               if (wanted.contains(entry['id'])) matches.add(entry);
             }
             if (projection.entries.isEmpty) break;
@@ -3968,12 +3981,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         }
         if (recentOnly) {
           final positions = {
-            for (var index = 0; index < recentEntryIDs.length; index++)
-              recentEntryIDs[index]: index,
+            for (var index = 0; index < recentOrder.length; index++)
+              recentOrder[index]: index,
           };
           matches.sort(
-            (a, b) => (positions[a['id']] ?? recentEntryIDs.length).compareTo(
-              positions[b['id']] ?? recentEntryIDs.length,
+            (a, b) => (positions[a['id']] ?? recentOrder.length).compareTo(
+              positions[b['id']] ?? recentOrder.length,
             ),
           );
         }
@@ -4015,6 +4028,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         clearSelection();
       });
     } on PlatformException catch (e) {
+      if (mounted && generation == operation && request == searchRequest &&
+          retryChanged && (e.code == 'core_10' || e.code == 'conflict')) {
+        await page(0, started: generation, retryChanged: false);
+        return;
+      }
       if (mounted && generation == operation && request == searchRequest)
         setState(() {
           entries = [];

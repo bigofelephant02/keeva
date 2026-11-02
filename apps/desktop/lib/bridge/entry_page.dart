@@ -21,8 +21,12 @@ class BridgeEntryPage {
     required this.epoch,
     required this.total,
     required this.entries,
+    this.revision,
+    this.offset = 0,
   });
   final int epoch;
+  final int? revision;
+  final int offset;
   final int total;
   final List<Map<String, dynamic>> entries;
 
@@ -34,11 +38,16 @@ class BridgeEntryPage {
         page.offset > maxInt ||
         page.total < BigInt.zero ||
         page.total > maxInt ||
+        page.revision < BigInt.zero || page.revision > maxInt ||
+        page.entries.length > 100 ||
+        page.entries.map((entry) => entry.id).toSet().length != page.entries.length ||
         page.entries.any((entry) => entry.id.isEmpty)) {
       return null;
     }
     return BridgeEntryPage(
       epoch: page.epoch.toInt(),
+      revision: page.revision.toInt(),
+      offset: page.offset.toInt(),
       total: page.total.toInt(),
       entries: [
         for (final entry in page.entries)

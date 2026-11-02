@@ -34,7 +34,7 @@ Future<BridgeEntryPage> readEntryPage(
       query: request,
     );
     final page = BridgeEntryPage.fromFrb(typed);
-    if (page == null) throw StateError('Invalid typed entry projection');
+    if (page == null || page.offset != offset) throw StateError('Invalid typed entry projection');
     return page;
   } on frb.BridgeReadError catch (error) {
     throw PlatformException(
