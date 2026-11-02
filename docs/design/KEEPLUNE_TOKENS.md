@@ -1,6 +1,6 @@
 # Keeplune Token 合同
 
-版本：0.7 · 2026-11-02
+版本：0.8 · 2026-11-02
 
 当前合同用于独立Flutter设计工厂，正式产品尚未迁入。设计方向已确认，实际观感待用户评审。数值为产品选择，不声称等于Apple系统控件。
 
@@ -30,7 +30,7 @@ HIG列出的默认字号为macOS 13pt、iOS 17pt。我们保留桌面控件13，
 
 ## 3. Fidelity动态色与中性表面
 
-Flutter使用`ColorScheme.fromSeed(dynamicSchemeVariant: DynamicSchemeVariant.fidelity)`。源色是算法输入，不保证全部生成色等于输入HEX。可传任意`sourceColor`，三个快捷源色与H5一致：#37665B、#715C82、#806441。浅深主题分别生成；动态角色contrastLevel为0或.5。中性角色不受源色或增强对比开关影响。
+Flutter使用`ColorScheme.fromSeed(dynamicSchemeVariant: DynamicSchemeVariant.fidelity)`。源色是算法输入，不保证全部生成色等于输入HEX。品牌源色固定为`#4F5BD5`（靛蓝）。设计工具可传任意`sourceColor`用于探索，产品不默认提供换色入口。H5已采用靛蓝；Flutter默认源色仍为旧候选，待实现同步，旧预设不再代表设计决策。浅深主题分别生成；动态角色contrastLevel为0或.5。中性角色不受源色或增强对比开关影响。
 
 | 角色 | 浅色 / 深色，或生成映射 |
 | --- | --- |
