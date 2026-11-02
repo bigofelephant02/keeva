@@ -334,10 +334,13 @@ class PreferencesForm extends StatelessWidget {
         const SizedBox(height: 12),
         Text(location.isDefault ? '备份位置：默认位置' : '备份位置：所选文件夹'),
         const SizedBox(height: 4),
-        SelectableText(
-          location.path.isEmpty ? '无法读取已选位置' : location.path,
-          key: const Key('backup-location-path'),
-        ),
+        if (location.isDefault)
+          const Text('保存在本机，由 Keeplune 管理。')
+        else
+          SelectableText(
+            location.path.isEmpty ? '无法读取已选位置' : location.path,
+            key: const Key('backup-location-path'),
+          ),
         const SizedBox(height: 8),
         const Text('更改位置不会移动或删除原位置的备份。'),
         if (!location.available)
@@ -346,15 +349,12 @@ class PreferencesForm extends StatelessWidget {
             child: Semantics(
               liveRegion: true,
               child: Text(
-                '此备份位置暂时不可用，无法创建备份。请连接对应磁盘或重新选择文件夹。',
+                location.isDefault
+                    ? '暂时无法创建备份，请检查存储空间或选择其他备份位置。'
+                    : '备份文件夹暂时不可用，请连接对应磁盘或重新选择文件夹。',
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             ),
-          ),
-        if (!location.canChange)
-          const Padding(
-            padding: EdgeInsets.only(top: 8),
-            child: Text('当前位置暂时无法更改，请稍后重试或重新打开设置核对。'),
           ),
         Wrap(
           spacing: 12,
@@ -445,9 +445,9 @@ class PreferencesForm extends StatelessWidget {
                 : quickUnlock?.configured == true
                 ? (quickUnlockAvailable!
                       ? '已开启，仍可使用主密码解锁。'
-                      : '已开启，但此 Mac 当前无法使用生物识别，请使用主密码。')
+                      : '已开启，Touch ID 当前不可用，请使用主密码。')
                 : !quickUnlockAvailable!
-                ? '此 Mac 当前没有可用的生物识别，仍需输入主密码。'
+                ? 'Touch ID 当前不可用，请使用主密码。'
                 : quickUnlock?.canEnable == true
                 ? '开启后可使用 Touch ID，主密码始终可用。'
                 : '请先用主密码解锁密码库。',

@@ -245,3 +245,7 @@ SettingsWindowHost + settings_window.dart已接偏好/备份位置写入receipt�
 ## 保存前按需续权（未验证实现）
 
 main.saveCurrentSession统一原6处safeSave调用；bridge.safeSaveVault在冻结revision后获取scope，仅save_scope_unavailable且Rust保存尚未调用时执行一次renewAuthorization回调。回调通过现有typed编辑授权，并在前后查Rustrevision/needsRecovery；bad scope/未知提交结果不续权或重写。用户要求后未跑任何验证，旧测试调用顺序可能需用户自行核对。不要自动恢复测试、构建或GUI；保持实现推进，小任务提交。
+
+## 备份设置内容简化（未验证）
+
+PreferencesForm默认位置不再输出内部container路径，外部路径仍SelectableText；失败提示区分位置类型，Touch ID只说明当前不可用。未改实际路径/授权/备份策略，未运行验证。继续遵守实现优先及用户自行验证；不要为了旧UI断言恢复内部路径常驻显示。
