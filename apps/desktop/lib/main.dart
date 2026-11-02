@@ -2561,24 +2561,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         editing ||
         leaving)
       return;
-    try {
-      final raw = await coreChannel.invokeMapMethod<String, dynamic>(
-        'preferences',
-      );
-      if (!mounted ||
-          started != operation ||
-          name != null ||
-          busy ||
-          editing ||
-          leaving ||
-          !AppPreferences.fromMap(raw).restoreRecentVault ||
-          recentVaults.isEmpty)
-        return;
-      final id = recentVaults.first['id'];
-      if (id is String && id.isNotEmpty) await open(recentID: id);
-    } catch (_) {
-      // Preferences unavailable: keep the welcome screen and explicit open flow.
-    }
+    if (recentVaults.isEmpty) return;
+    final id = recentVaults.first['id'];
+    if (id is String && id.isNotEmpty) await open(recentID: id);
   }
 
   // Temporary translation at the legacy application boundary. New pages use
@@ -2618,8 +2603,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   Future<void> forgetRecentVault(String id) async {
     if (busy || editing || leaving) return;
     try {
-      await platformCall((locations) => locations.forgetRecent(id));
+      final removedCurrent = await platformCall((locations) => locations.forgetRecent(id));
       await loadRecentVaults();
+      if (removedCurrent && mounted) {
+        await closeCurrentVault();
+        if (mounted && sourceSelection == null && recentVaults.isNotEmpty) {
+          await open(recentID: recentVaults.first['id'] as String);
+        }
+      }
     } on PlatformException catch (e) {
       if (mounted) setState(() => failure(e));
     }
@@ -10490,11 +10481,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                       )
                     : name == null
                     ? WelcomePage(
-                        recent: [for (final item in recentVaults) RecentLocation(id: item['id'] as String, name: item['name'] as String)],
-                        recentError: recentError,
-                        onRetryRecent: loadRecentVaults,
-                        onOpenRecent: busy || editing || leaving ? null : (id) => open(recentID: id),
-                        onForgetRecent: busy || editing || leaving ? null : forgetRecentVault,
                         onCreate: commandHandler(AppCommand.newVault),
                         onOpen: commands.isEnabled(AppCommand.open)
                             ? () => commands.invoke(AppCommand.open)
@@ -10542,6 +10528,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                               '',
                                             ),
                                         enabled: !busy && !leaving,
+                                        recent: [for (final item in recentVaults) RecentLocation(id: item['id'] as String, name: item['name'] as String)],
+                                        onOpenRecent: (id) => open(recentID: id),
+                                        onForgetRecent: forgetRecentVault,
+                                        canCreate: commands.isEnabled(AppCommand.newVault),
+
                                         canSwitch: commands.isEnabled(
                                           AppCommand.open,
                                         ),
@@ -10553,7 +10544,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                             action ==
                                                     VaultMenuAction.switchVault
                                                 ? AppCommand.open
-                                                : AppCommand.closeVault,
+                                                : action == VaultMenuAction.createVault ? AppCommand.newVault : AppCommand.closeVault,
                                           ),
                                         ),
                                       ),

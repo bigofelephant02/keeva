@@ -87,8 +87,8 @@ class MacosVaultLocations implements VaultLocations {
   }
 
   @override
-  Future<void> forgetRecent(String id) async {
-    await call<Object>('forgetRecentVault', {'id': id});
+  Future<bool> forgetRecent(String id) async {
+    return await call<bool>('forgetRecentVault', {'id': id}) ?? false;
   }
 
   @override

@@ -66,5 +66,5 @@ class UnsupportedLocations implements VaultLocations {
   @override
   Future<void> clearRecent() async => unavailable();
   @override
-  Future<void> forgetRecent(String id) async => unavailable();
+  Future<bool> forgetRecent(String id) async => unavailable();
 }

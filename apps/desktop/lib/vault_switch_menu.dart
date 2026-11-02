@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
-enum VaultMenuAction { switchVault, closeVault }
+import 'platform/contracts.dart';
+
+enum VaultMenuAction { switchVault, closeVault, createVault }
 
 class VaultSwitchMenu extends StatelessWidget {
   const VaultSwitchMenu({
@@ -11,8 +13,15 @@ class VaultSwitchMenu extends StatelessWidget {
     required this.canSwitch,
     required this.canClose,
     required this.enabled,
+    this.recent = const [],
+    this.onOpenRecent,
+    this.onForgetRecent,
+    this.canCreate = false,
   });
   final String name;
+  final List<RecentLocation> recent;
+  final ValueChanged<String>? onOpenRecent, onForgetRecent;
+  final bool canCreate;
   final bool enabled, canSwitch, canClose;
   final ValueChanged<VaultMenuAction> onSelected;
 
@@ -28,8 +37,8 @@ class VaultSwitchMenu extends StatelessWidget {
     final menu = KMenuMetrics(profile);
     return Theme(
       data: d.theme(),
-      child: PopupMenuButton<VaultMenuAction>(
-        tooltip: '切换或关闭密码库',
+      child: PopupMenuButton<Object>(
+        tooltip: '切换密码库',
         enabled: enabled,
         position: PopupMenuPosition.under,
         offset: const Offset(0, 6),
@@ -46,23 +55,67 @@ class VaultSwitchMenu extends StatelessWidget {
           borderRadius: BorderRadius.circular(KRadius.popover),
           side: BorderSide(color: d.separator),
         ),
-        onSelected: onSelected,
-        itemBuilder: (_) => [
+        onSelected: (value) {
+          if (value is String) {
+            onOpenRecent?.call(value);
+          } else if (value is VaultMenuAction) {
+            onSelected(value);
+          }
+        },
+        itemBuilder: (menuContext) => [
+          for (final location in recent)
+            PopupMenuItem<Object>(
+              value: location.id,
+              height: menu.rowHeight,
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.folder_outlined,
+                    size: menu.icon,
+                    color: d.secondary,
+                  ),
+                  const SizedBox(width: KMenuMetrics.iconGap),
+                  Expanded(
+                    child: Text(
+                      location.name.replaceFirst(
+                        RegExp(r'\.kdbx$', caseSensitive: false),
+                        '',
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: d.typography.control,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: '移除记录',
+                    icon: Icon(Icons.close, size: menu.icon),
+                    onPressed: onForgetRecent == null
+                        ? null
+                        : () {
+                            Navigator.of(menuContext).pop();
+                            onForgetRecent!(location.id);
+                          },
+                  ),
+                ],
+              ),
+            ),
+          if (recent.isNotEmpty) const PopupMenuDivider(),
+
           item(
             d,
             menu,
             VaultMenuAction.switchVault,
             Icons.folder_open_outlined,
-            '切换密码库…',
+            '打开其他密码库…',
             canSwitch,
           ),
           item(
             d,
             menu,
-            VaultMenuAction.closeVault,
-            Icons.close,
-            '关闭密码库',
-            canClose,
+            VaultMenuAction.createVault,
+            Icons.add,
+            '新建密码库',
+            canCreate,
           ),
         ],
         child: ConstrainedBox(
@@ -96,7 +149,7 @@ class VaultSwitchMenu extends StatelessWidget {
     );
   }
 
-  PopupMenuItem<VaultMenuAction> item(
+  PopupMenuItem<Object> item(
     KDesign d,
     KMenuMetrics menu,
     VaultMenuAction action,
