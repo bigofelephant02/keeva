@@ -206,7 +206,7 @@ class _DesignWorkbenchState extends State<DesignWorkbench> {
                               controls(setState),
                               const SizedBox(height: 24),
                               Text(
-                                '设计候选 0.4\n独立开发入口，无密码库连接。',
+                                '设计候选 0.5\n独立开发入口，无密码库连接。',
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                             ],

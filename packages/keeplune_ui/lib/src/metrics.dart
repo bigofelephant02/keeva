@@ -88,8 +88,6 @@ abstract final class KStroke {
 
 abstract final class KStateOpacity {
   static const hover = .06, pressed = .12;
-  static const selectionLight = .10, selectionDark = .19;
-  static const noticeLight = .06, noticeDark = .10;
 }
 
 abstract final class KDepth {

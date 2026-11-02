@@ -3,7 +3,7 @@
 macOS风格的共享Flutter Token与组件。当前仅由`tools/design_gallery`开发演示引用，正式应用没有接入，不连接Rust或平台密码库能力。设计规则以`docs/design/KEEPLUNE_DESIGN_LANGUAGE.md`、`docs/design/KEEPLUNE_TOKENS.md`及用户决定为准，组件仍待用户评审。
 
 - `KDesign`：浅深颜色角色、可读文字、对比偏好、平台输入Profile及主题。
-- `KPalette`：浅色/深色与各自增强对比的显式语义颜色。
+- `KPalette`：MD tonalSpot生成的浅色/深色及增强对比语义色板，映射至macOS风格组件。
 - `KTypography`：页面、详情、区块、正文、控件、辅助、等宽角色。
 - `KMetrics`：命中区、内边距和图标槽位。
 - `KSpace/KRadius/KStroke/KLayout/KMotion/KDepth`：间距、形状、边界、布局、动效与层次候选。

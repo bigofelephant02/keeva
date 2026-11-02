@@ -56,11 +56,19 @@ class TokenCatalog extends StatelessWidget {
         'focus': d.focus,
         'selection': d.selection,
         'inactiveSelection': d.inactiveSelection,
+        'onSelection': d.onSelection,
+        'primaryContainer': d.primaryContainer,
+        'onPrimaryContainer': d.onPrimaryContainer,
+        'secondaryContainer': d.secondaryContainer,
       },
       '反馈与遮罩': {
         'danger': d.danger,
+        'dangerContainer': d.dangerContainer,
+        'onDangerContainer': d.onDangerContainer,
         'warning': d.warning,
+        'warningContainer': d.warningContainer,
         'success': d.success,
+        'successContainer': d.successContainer,
         'scrim': d.scrim,
         'shadow': d.shadow,
       },
@@ -74,7 +82,7 @@ class TokenCatalog extends StatelessWidget {
             context,
             '使用原则',
             const Text(
-              '内容平整、操作克制、反馈就近。基础尺度 → 语义角色 → 组件规格。切换浅深色、增强对比与输入尺寸，观察同一套规则如何适配。',
+              'macOS控件语言 + Material Design语义配色。低饱和蓝灰主色，表面按明度分层；选中、提示使用容器色与对应文字色。切换浅深色和增强对比查看变化。',
             ),
           ),
           for (final group in groups.entries)

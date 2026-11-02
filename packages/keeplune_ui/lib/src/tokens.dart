@@ -57,20 +57,18 @@ class KDesign extends ThemeExtension<KDesign> {
   Color get success => palette[KColorRole.success];
   Color get scrim => palette[KColorRole.scrim];
   Color get shadow => palette[KColorRole.shadow];
-  Color get selection => accent.withValues(
-    alpha: highContrast
-        ? .24
-        : dark
-        ? KStateOpacity.selectionDark
-        : KStateOpacity.selectionLight,
-  );
-  Color noticeFill(Color color) => color.withValues(
-    alpha: highContrast
-        ? .16
-        : dark
-        ? KStateOpacity.noticeDark
-        : KStateOpacity.noticeLight,
-  );
+  Color get selection => palette[KColorRole.selection];
+  Color get onSelection => palette[KColorRole.onSelection];
+  Color get primaryContainer => palette[KColorRole.primaryContainer];
+  Color get onPrimaryContainer => palette[KColorRole.onPrimaryContainer];
+  Color get secondaryContainer => palette[KColorRole.secondaryContainer];
+  Color get onSecondaryContainer => palette[KColorRole.onSecondaryContainer];
+  Color get dangerContainer => palette[KColorRole.dangerContainer];
+  Color get onDangerContainer => palette[KColorRole.onDangerContainer];
+  Color get warningContainer => palette[KColorRole.warningContainer];
+  Color get onWarningContainer => palette[KColorRole.onWarningContainer];
+  Color get successContainer => palette[KColorRole.successContainer];
+  Color get onSuccessContainer => palette[KColorRole.onSuccessContainer];
   Color hoverOverlay(Color foreground) =>
       foreground.withValues(alpha: KStateOpacity.hover);
   Color pressedOverlay(Color foreground) =>
@@ -108,6 +106,12 @@ class KDesign extends ThemeExtension<KDesign> {
       brightness: brightness,
       secondary: accent,
       onSecondary: surface,
+      primaryContainer: primaryContainer,
+      onPrimaryContainer: onPrimaryContainer,
+      secondaryContainer: secondaryContainer,
+      onSecondaryContainer: onSecondaryContainer,
+      errorContainer: dangerContainer,
+      onErrorContainer: onDangerContainer,
       primary: actionFill,
       onPrimary: onAccent,
       surface: surface,

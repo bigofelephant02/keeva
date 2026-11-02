@@ -157,7 +157,7 @@ class KIconAction extends StatelessWidget {
     final foreground = onPressed == null
         ? d.disabled
         : selected
-        ? d.accent
+        ? d.onSelection
         : d.secondary;
     return Tooltip(
       message: label,
@@ -313,10 +313,16 @@ class KNotice extends StatelessWidget {
       KNoticeKind.warning => d.warning,
       KNoticeKind.success => d.success,
     };
+    final (container, foreground) = switch (kind) {
+      KNoticeKind.info => (d.primaryContainer, d.onPrimaryContainer),
+      KNoticeKind.error => (d.dangerContainer, d.onDangerContainer),
+      KNoticeKind.warning => (d.warningContainer, d.onWarningContainer),
+      KNoticeKind.success => (d.successContainer, d.onSuccessContainer),
+    };
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: d.noticeFill(color),
+        color: container,
         borderRadius: BorderRadius.circular(KRadius.notice),
       ),
       child: Column(
@@ -336,7 +342,12 @@ class KNotice extends StatelessWidget {
                 color: color,
               ),
               const SizedBox(width: 8),
-              Expanded(child: Text(message)),
+              Expanded(
+                child: Text(
+                  message,
+                  style: d.typography.body.copyWith(color: foreground),
+                ),
+              ),
             ],
           ),
           if (action != null)
@@ -390,7 +401,7 @@ class KListRow extends StatelessWidget {
                 Icon(
                   icon,
                   size: d.profile.iconSize,
-                  color: selected ? d.accent : d.secondary,
+                  color: selected ? d.onSelection : d.secondary,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -401,14 +412,19 @@ class KListRow extends StatelessWidget {
                         title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodyMedium,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: selected ? d.onSelection : d.text,
+                        ),
                       ),
                       if (subtitle != null)
                         Text(
                           subtitle!,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: selected ? d.onSelection : d.secondary,
+                              ),
                         ),
                     ],
                   ),

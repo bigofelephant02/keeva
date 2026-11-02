@@ -1,6 +1,6 @@
 # Keeplune Token 合同
 
-版本：0.4 候选 · 2026-11-02
+版本：0.5 候选 · 2026-11-02
 
 本次以用户认可的按钮几何、低饱和蓝灰和文字层级为起点，扩展成完整的跨平台Token。当前作用于独立Flutter设计工作台，正式产品迁移需在设计确认后进行。下列精确数值是Keeplune的产品选择，不声称等同Apple系统控件或由HIG强制规定。
 
@@ -9,7 +9,7 @@
 | 依据 | 采用的原则 | Keeplune / Flutter落地 |
 | --- | --- | --- |
 | [Apple Typography](https://developer.apple.com/design/human-interface-guidelines/typography) | 系统字体、语义文字角色、字号/字重/行距共同建立层级 | `KTypography`；阅读与控件文字分开；字体取实际宿主；保留系统缩放 |
-| [Apple Color](https://developer.apple.com/design/human-interface-guidelines/color) | 颜色含义稳定，适配浅深外观和增强对比 | 显式四套语义色板；强调文字与主按钮填充分离，不由单个品牌色生成全部颜色 |
+| [Apple Color](https://developer.apple.com/design/human-interface-guidelines/color) | 颜色含义稳定，适配浅深外观和增强对比 | 四套语义色板；使用MD色调生成并映射为产品角色，强调文字与按钮填充分离 |
 | [Apple Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons) | 同组按钮靠样式区别主次；有按下反馈；短标签和足够命中区 | 同一几何、可见焦点、稳定加载；主按钮不额外放大；危险操作不默认提交 |
 | [Apple Layout](https://developer.apple.com/design/human-interface-guidelines/layout) | 对齐、分组、渐进呈现；随窗口和大字适应 | 语义间距，内容最大宽度，约束驱动分栏，文本可换行增高 |
 | [Apple Motion](https://developer.apple.com/design/human-interface-guidelines/motion) | 动效短、准确、可减少，不延迟频繁操作 | 控件120ms、内容候选180ms；系统减少动效时过渡归零 |
@@ -28,38 +28,38 @@ HIG列出的默认字号为macOS 13pt、iOS 17pt。我们保留桌面控件13，
 
 代码入口：`packages/keeplune_ui/lib/keeplune_ui.dart`。源码拆分为`palette.dart`、`typography.dart`、`metrics.dart`、`tokens.dart`与`components.dart`，避免一个大主题文件不断堆积。
 
-## 3. 颜色与表面
+## 3. 颜色与表面（0.5：macOS外观 + MD语义配色）
 
-采用中性表面、低饱和蓝灰。普通正文和普通操作为中性色；蓝色用于必要的主操作、链接、选中和焦点。颜色不能单独承担错误说明。
+用户要求借鉴Material Design色彩语言。依据[MD Color roles](https://m3.material.io/styles/color/roles)及[Flutter ColorScheme.fromSeed](https://api.flutter.dev/flutter/material/ColorScheme/ColorScheme.fromSeed.html)，采用低饱和`tonalSpot`色调策略，种子色`#466B91`。种子色是生成起点，不代表每个最终角色都等于该HEX。实际色值直接在工作台读取。
 
-| Token | 浅色 | 深色 | 用途 |
-| --- | --- | --- | --- |
-| background | #F5F5F7 | #202023 | 页面背景 |
-| surface | #FFFFFF | #252528 | 内容区域 |
-| navigation | #EDEEF1 | #2C2C30 | 导航及禁用填充 |
-| input | #FFFFFF | #303034 | 可编辑字段 |
-| elevated | #FFFFFF | #343438 | 菜单、对话框 |
-| text | #202127 | #F5F5F7 | 主要阅读 |
-| secondary | #62646E | #B5B6BF | 辅助说明 |
-| placeholder | #62646E | #B5B6BF | 输入提示，不替代固定标签 |
-| disabled | #999BA4 | #777983 | 当前不可操作内容 |
-| border | #858892 | #81838D | 必须辨认的控件边界 |
-| separator | #D6D7DD | #46464C | 轻分组线，不承担交互边界 |
-| accent / focus | #466B91 | #9BB4CE | 强调文字与焦点 |
-| actionFill | #466B91 | #4D7094 | 主按钮实色背景 |
-| onAccent | #FFFFFF | #FFFFFF | 当前指定主按钮背景上的文字 |
-| inactiveSelection | #E3E4E9 | #3B3C43 | 非活动选择的候选颜色 |
-| danger | #B52832 | #FF989B | 错误、破坏性操作 |
-| warning | #805500 | #ECC275 | 需注意的后果 |
-| success | #286B40 | #8ED5A8 | 确有必要的成功反馈 |
-| scrim | 黑色40% | 黑色60% | 模态遮罩 |
-| shadow | 黑色14% | 黑色40% | 浮层阴影颜色 |
+控件几何、字体与窗口规则仍沿用已经确认的macOS风格；没有启用Material默认组件外观。四套色板在初始化时缓存：浅/深 + 普通/增强对比。普通contrastLevel=0，增强=.5。
 
-`selection`：强调色浅色10%、深色19%。提示背景：对应状态色浅色6%、深色10%。这些透明色需与实际底色合成后判断可读性，工作台展示色值时保留Alpha。
+| Keeplune角色 | MD映射 / 处理 | 用途 |
+| --- | --- | --- |
+| background | surface | 整体页面 |
+| surface | 浅色surfaceContainerLowest；深色surfaceContainerLow | 内容阅读层 |
+| navigation | surfaceContainer | 导航区域 |
+| input / elevated | 浅色surfaceContainerLowest；深色surfaceContainerHigh | 字段 / 临时浮层 |
+| text / secondary | onSurface / onSurfaceVariant | 主次阅读 |
+| placeholder | onSurfaceVariant | 可读输入提示，保留固定标签 |
+| disabled | content至onSurface的38%混色 | 当前不可用，不代表忙碌 |
+| border / separator | outline / outlineVariant | 交互边界 / 轻分隔 |
+| accent / focus | primary | 强调文字 / 焦点边框 |
+| actionFill / onAccent | 浅色色板primary / onPrimary，浅深模式均采用此成对处理 | 保留深蓝灰白字的主按钮 |
+| selection / onSelection | primaryContainer / onPrimaryContainer | 选中项及其文字、图标 |
+| inactiveSelection | secondaryContainer | 非活动选择候选 |
+| secondaryContainer / onSecondaryContainer | 同名MD角色 | 中性辅助容器 |
+| primaryContainer / onPrimaryContainer | 柔化primaryContainer / 对应前景 | 普通信息提示 |
+| danger / dangerContainer / onDangerContainer | error / 柔化errorContainer / onErrorContainer | 错误提示 |
+| warning / warningContainer / onWarningContainer | 以#8A641F生成的primary角色组 | 警告 |
+| success / successContainer / onSuccessContainer | 以#326B52生成的primary角色组 | 必要成功反馈 |
+| scrim / shadow | 黑色40%/14%（浅）、60%/40%（深） | 模态遮罩 / 浮层阴影 |
 
-**增强对比**：浅色辅助文字/占位符#42444D，控件边界#565862，分隔#858892，强调/主填充/焦点#304F71；深色辅助文字/占位符#DDDDE3，边界#B4B6C0，分隔#92949F，强调/焦点#C0D7ED，主填充#3B5876。选中24%、提示16%。不仅加粗分隔，也提升文字与控件区分。
+柔化提示容器：内容表面向对应MD容器色混合，浅色55%、深色70%；增强对比使用完整容器色及配对前景。选中项使用完整实色容器，不再靠主色的固定透明度模拟。提示底色和文字色配对使用，不能只替换背景而继续套主文字色。
 
-当前色板不读取系统强调色。后续平台适配若提供强调色，需成对解析`accent/actionFill/onAccent/focus/selection`，不能把任意系统颜色直接替换白字按钮的底色。可读性目标仍需后续视觉/对比验收，本次构建不代表已通过。
+不把tertiary额外铺到密码列表，不让整个界面变成多色卡片。成功色仍不作为品牌色。辅助文字、边界、焦点和选中状态有不同语义。提示强度由后果决定，正常保存成功不新增大横幅。
+
+MD算法用于生成协调色阶，映射和提示容器柔化属于Keeplune的定制；不能据官方算法的对比说明宣称所有定制组合已通过视觉或对比验收。当前未接系统动态壁纸色或系统强调色，避免预览不稳定。
 
 ## 4. 字体
 
