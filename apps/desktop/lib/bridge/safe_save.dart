@@ -70,7 +70,8 @@ PlatformException saveError(frb.BridgeSaveError error) => switch (error) {
 
 /// Rust performs the save and backup transaction. Native only lends the exact
 /// existing scope identity and refreshes optional location metadata afterwards.
-/// There is no legacy save fallback or automatic retry, including uncertain IO.
+/// An unavailable scope is known to precede the Rust save call. Unknown save
+/// results and invalid scope replies never qualify for automatic write retry.
 Future<SafeWriteScope> prepareSafeWriteScope(
   BridgeUnlockState session, {
   required bool Function() isCurrent,
@@ -93,12 +94,12 @@ Future<SafeWriteScope> prepareSafeWriteScope(
       throw _revoked();
     throw PlatformException(
       code: 'save_scope_unavailable',
-      message: '无法取得保存授权，请重新授权或重新打开密码库',
+      message: '保存权限暂时不可用，修改仍保留，请重试保存。',
     );
   } catch (_) {
     throw PlatformException(
       code: 'save_scope_unavailable',
-      message: '无法取得保存授权，请重新授权或重新打开密码库',
+      message: '保存权限暂时不可用，修改仍保留，请重试保存。',
     );
   }
   if (!isCurrent()) throw _revoked();
@@ -117,7 +118,7 @@ Future<SafeWriteScope> prepareSafeWriteScope(
       (scope['backupLimit'] as int) > 0xffffffff) {
     throw PlatformException(
       code: 'save_scope_invalid',
-      message: '保存授权已改变，请重新授权或重新打开密码库',
+      message: '保存状态已改变，修改仍保留，请重新打开密码库。',
     );
   }
   return SafeWriteScope(
@@ -145,8 +146,9 @@ Future<frb.BridgeSaveState> safeSaveVault(
   BridgeUnlockState session, {
   required bool Function() isCurrent,
   int? expectedRevision,
+  Future<bool> Function(int revision)? renewAuthorization,
 }) async {
-  final scope = await prepareSafeWriteScope(session, isCurrent: isCurrent);
+  if (!isCurrent()) throw _revoked();
   if (expectedRevision == null) {
     try {
       final current = await frb.queryVaultSettings(
@@ -166,6 +168,19 @@ Future<frb.BridgeSaveState> safeSaveVault(
   if (expectedRevision < 0 || expectedRevision > _maxTransportInteger)
     throw _unconfirmed();
   if (!isCurrent()) throw _revoked();
+  late SafeWriteScope scope;
+  try {
+    scope = await prepareSafeWriteScope(session, isCurrent: isCurrent);
+  } on PlatformException catch (error) {
+    // No Rust save has run at this point. Renew only this unavailable platform
+    // capability, once, while keeping the original session and revision.
+    if (error.code != 'save_scope_unavailable' || renewAuthorization == null)
+      rethrow;
+    if (!isCurrent()) throw _revoked();
+    if (!await renewAuthorization(expectedRevision)) rethrow;
+    if (!isCurrent()) throw _revoked();
+    scope = await prepareSafeWriteScope(session, isCurrent: isCurrent);
+  }
   final frb.BridgeSaveState saved;
   try {
     saved = await frb.safeSave(

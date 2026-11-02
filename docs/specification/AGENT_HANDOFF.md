@@ -241,3 +241,7 @@ frb_handler.rs已接生成器静态handler，panic_boundary共用C/FRB撤销，p
 ## 设置自动核对实现交接（用户自行验证）
 
 SettingsWindowHost + settings_window.dart已接偏好/备份位置写入receipt与一次自动核对。正常偏好三键{preferences,presentation,operation}，位置两键{presentation,operation}；snapshot包含窄receipt。不能恢复裸旧ACK或按值相等就误认本次成功。源版本94未构建，用户自行验证；自动继续目标不代表恢复测试/构建授权。
+
+## 保存前按需续权（未验证实现）
+
+main.saveCurrentSession统一原6处safeSave调用；bridge.safeSaveVault在冻结revision后获取scope，仅save_scope_unavailable且Rust保存尚未调用时执行一次renewAuthorization回调。回调通过现有typed编辑授权，并在前后查Rustrevision/needsRecovery；bad scope/未知提交结果不续权或重写。用户要求后未跑任何验证，旧测试调用顺序可能需用户自行核对。不要自动恢复测试、构建或GUI；保持实现推进，小任务提交。

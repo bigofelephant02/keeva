@@ -1061,7 +1061,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               return revision;
             },
             save: (revision) async {
-              await safeSaveVault(
+              await saveCurrentSession(
                 session,
                 expectedRevision: revision,
                 isCurrent: valid,
@@ -5112,7 +5112,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           dirty = true;
         }),
         save: (revision) async {
-          await safeSaveVault(
+          await saveCurrentSession(
             session,
             expectedRevision: revision,
             isCurrent: valid,
@@ -5252,6 +5252,62 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     });
   }
 
+  Future<BridgeSaveState> saveCurrentSession(
+    BridgeUnlockState session, {
+    required bool Function() isCurrent,
+    int? expectedRevision,
+  }) {
+    return safeSaveVault(
+      session,
+      expectedRevision: expectedRevision,
+      isCurrent: isCurrent,
+      renewAuthorization: (revision) async {
+        final current = token;
+        final active = BridgeUnlockState.parse(current);
+        if (!isCurrent() ||
+            active == null ||
+            active.host != session.host ||
+            active.handle != session.handle ||
+            active.epoch != session.epoch ||
+            active.selection != session.selection) {
+          throw PlatformException(code: 'core_4', message: '保存操作已失效');
+        }
+        final before = await state_bridge.readSessionWriteState(
+          session,
+          isCurrent: isCurrent,
+        );
+        if (before.needsRecovery) {
+          throw PlatformException(
+            code: 'core_14',
+            message: '上次保存尚未完成，修改仍保留，请重新打开密码库。',
+          );
+        }
+        if (before.revision != BigInt.from(revision)) {
+          throw PlatformException(code: 'core_10', message: '密码库已改变，修改仍保留。');
+        }
+        if (!await authorizeSelectedEditing(current)) return false;
+        if (!isCurrent()) {
+          throw PlatformException(code: 'core_4', message: '保存操作已失效');
+        }
+        final after = await state_bridge.readSessionWriteState(
+          session,
+          isCurrent: isCurrent,
+        );
+        if (after.needsRecovery) {
+          throw PlatformException(
+            code: 'core_14',
+            message: '上次保存尚未完成，修改仍保留，请重新打开密码库。',
+          );
+        }
+        if (after.revision != BigInt.from(revision)) {
+          throw PlatformException(code: 'core_10', message: '密码库已改变，修改仍保留。');
+        }
+        if (isCurrent()) setState(() => authorized = after.canSave);
+        return after.canSave;
+      },
+    );
+  }
+
   Future<Map<String, dynamic>> saveBoundSession(
     Map<String, dynamic> current, {
     int? expectedRevision,
@@ -5261,7 +5317,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     final session = BridgeUnlockState.parse(current);
     if (session == null)
       throw PlatformException(code: 'core_1', message: '保存会话无效，请重新打开密码库');
-    final saved = await safeSaveVault(
+    final saved = await saveCurrentSession(
       session,
       isCurrent: () =>
           mounted && started == operation && identical(current, token),
@@ -7502,7 +7558,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                     setState(() => dirty = true);
                   },
                   save: (accepted) async {
-                    await safeSaveVault(
+                    await saveCurrentSession(
                       session,
                       expectedRevision: accepted,
                       isCurrent: () => valid() && dialog.mounted,
@@ -7657,7 +7713,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               setState(() => dirty = true);
             },
             save: (accepted) async {
-              await safeSaveVault(
+              await saveCurrentSession(
                 session,
                 expectedRevision: accepted,
                 isCurrent: isCurrent,
@@ -7952,7 +8008,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 setState(() => dirty = true);
               },
               save: (accepted) async {
-                await safeSaveVault(
+                await saveCurrentSession(
                   session,
                   expectedRevision: accepted,
                   isCurrent: () => valid() && dialog.mounted,
