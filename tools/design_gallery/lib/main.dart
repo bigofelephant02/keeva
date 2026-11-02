@@ -5,7 +5,11 @@ import 'package:keeplune_ui/keeplune_ui.dart';
 import 'catalogs.dart';
 import 'samples.dart';
 
-void main() => runApp(const DesignWorkbench());
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  registerKeepluneFontLicenses();
+  runApp(const DesignWorkbench());
+}
 
 class DesignWorkbench extends StatefulWidget {
   const DesignWorkbench({super.key});

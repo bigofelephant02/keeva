@@ -73,11 +73,15 @@ HIG列出的默认字号为macOS 13pt、iOS 17pt。我们保留桌面控件13，
 | body | 14 / 20 / 400 | 17 / 24 / 400 | 16 / 24 / 400 |
 | control | 13 / 18 / 400 | 17 / 22 / 400 | 16 / 22 / 400 |
 | caption | 12 / 16 / 400 | 14 / 20 / 400 | 14 / 20 / 400 |
-| code | 正文尺寸、等宽 | 正文尺寸、等宽 | 正文尺寸、等宽 |
+| code | 正文尺寸，字体按宿主映射 | 正文尺寸、Menlo | 正文尺寸、鸿蒙字体 |
 
-macOS/iOS使用Apple系统字体入口与系统中文回退；Android使用Roboto与系统回退，Windows使用Segoe UI。等宽内容在Apple宿主使用Menlo、Windows使用Consolas，其他使用monospace。字体文件不随包复制，也不把SF字体打包到Android。工作台的输入Profile不会改变宿主字体。
+macOS/iOS继续使用Apple系统字体及系统中文回退。**所有非Apple宿主（Android、Windows、Linux等）统一使用用户指定的[HarmonyOS Sans SC 3500字版](https://github.com/iamdennisme/harmonyos-sans-collection/tree/main/simplified-chinese/3500-charset)**，不再默认Roboto/Segoe UI。字体随共享包离线提供，未覆盖的生僻字、其他文字及Emoji由系统回退，不能声称3500字库覆盖所有用户内容。
 
-行距上下均分，按钮使用control行盒。正文不使用负字间距；不逐按钮添加文字偏移；不裁切放大文本。`TextScaler`由宿主传入。代码字体仅用于需要逐字符辨认的密码/验证码，不用于网址、标题或普通说明。
+实际引入Regular400与Medium500，约1.71MiB；该目录无独立600字体，因此非Apple的pageTitle改用实际500，利用字号区分层级，不把Medium冒充Semibold、不合成粗体。上述表格中的600仅适用于Apple宿主，输入Profile不会改变实际宿主字体。Apple的code使用Menlo；非Apple的code也使用鸿蒙字体，属于比例字体，不再承诺等宽。
+
+来源固定于`2ec54b3577d420aba8ce9555d9d8bac1b9ed4956`；原始TTF未经修改，原许可与每个文件SHA-256保存在共享包字体目录。应用启动调用`registerKeepluneFontLicenses()`注册许可；工作台提供字体来源说明与许可入口。未来产品迁入时，关于/许可页需保留HarmonyOS Sans Fonts使用声明及许可。
+
+行距上下均分，按钮使用control行盒。正文不使用负字间距；不逐按钮添加文字偏移；不裁切放大文本。`TextScaler`由宿主传入。code角色仅用于需要逐字符辨认的密码/验证码，不用于网址、标题或普通说明。
 
 ## 5. 间距、形状、边界与层次
 

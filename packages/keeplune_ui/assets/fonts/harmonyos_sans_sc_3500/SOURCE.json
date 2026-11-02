@@ -1,0 +1,24 @@
+{
+  "repository": "https://github.com/iamdennisme/harmonyos-sans-collection",
+  "commit": "2ec54b3577d420aba8ce9555d9d8bac1b9ed4956",
+  "files": [
+    {
+      "file": "HarmonyOS_SansSC_Regular.ttf",
+      "source": "simplified-chinese/3500-charset/HarmonyOS_SansSC_Regular.ttf",
+      "bytes": 896804,
+      "sha256": "63c61a5bbd4d2d75b45066fb4d3a39b230bc1247f6557c081f498a767aa89e8d"
+    },
+    {
+      "file": "HarmonyOS_SansSC_Medium.ttf",
+      "source": "simplified-chinese/3500-charset/HarmonyOS_SansSC_Medium.ttf",
+      "bytes": 893388,
+      "sha256": "c44665d88a1eea17c2146e3d3102bda9b421c3a130b0f3af92600b6b8e3115a4"
+    },
+    {
+      "file": "LICENSE.txt",
+      "source": "LICENSE",
+      "bytes": 32766,
+      "sha256": "7d7acf8e3ac928ae7f34aaa9f8e348dd0476dbb52caaa058e402894d4f6efe73"
+    }
+  ]
+}

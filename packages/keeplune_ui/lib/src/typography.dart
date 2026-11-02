@@ -7,12 +7,12 @@ import 'metrics.dart';
 class KTypography {
   KTypography(this.profile);
   final KProfile profile;
-  String get family => switch (defaultTargetPlatform) {
-    TargetPlatform.macOS || TargetPlatform.iOS => '.AppleSystemUIFont',
-    TargetPlatform.android => 'Roboto',
-    TargetPlatform.windows => 'Segoe UI',
-    _ => 'sans-serif',
-  };
+  bool get apple =>
+      defaultTargetPlatform == TargetPlatform.macOS ||
+      defaultTargetPlatform == TargetPlatform.iOS;
+  String get family =>
+      apple ? '.AppleSystemUIFont' : 'packages/keeplune_ui/HarmonyOSSansSC3500';
+  FontWeight get headingWeight => apple ? FontWeight.w600 : FontWeight.w500;
   TextStyle role(
     double size,
     double line, [
@@ -25,7 +25,7 @@ class KTypography {
     leadingDistribution: TextLeadingDistribution.even,
   );
   TextStyle get pageTitle =>
-      role(profile.touch ? 28 : 24, profile.touch ? 34 : 30, FontWeight.w600);
+      role(profile.touch ? 28 : 24, profile.touch ? 34 : 30, headingWeight);
   TextStyle get title =>
       role(profile.touch ? 22 : 20, profile.touch ? 28 : 26, FontWeight.w500);
   TextStyle get section =>
@@ -35,11 +35,7 @@ class KTypography {
       role(profile.touch ? profile.bodySize : 13, profile.touch ? 22 : 18);
   TextStyle get caption => role(profile.captionSize, profile.touch ? 20 : 16);
   double get controlLine => profile.touch ? 22 : 18;
-  TextStyle get code => body.copyWith(
-    fontFamily: switch (defaultTargetPlatform) {
-      TargetPlatform.macOS || TargetPlatform.iOS => 'Menlo',
-      TargetPlatform.windows => 'Consolas',
-      _ => 'monospace',
-    },
-  );
+  // HarmonyOS Sans remains the text face on non-Apple hosts, including secrets.
+  // It is proportional; do not claim fixed-width glyphs there.
+  TextStyle get code => body.copyWith(fontFamily: apple ? 'Menlo' : family);
 }

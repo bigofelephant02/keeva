@@ -142,6 +142,33 @@ class TokenCatalog extends StatelessWidget {
           ),
           block(
             context,
+            '字体来源',
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  d.typography.apple
+                      ? '当前宿主：Apple系统字体'
+                      : '当前宿主：HarmonyOS Sans SC · 3500字版',
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  '非Apple平台使用HarmonyOS Sans Fonts（Regular / Medium）。未覆盖字符由系统回退。Copyright 2021 Huawei Device Co., Ltd.',
+                ),
+                const SizedBox(height: 8),
+                KButton(
+                  '字体许可',
+                  kind: KButtonKind.quiet,
+                  onPressed: () => showLicensePage(
+                    context: context,
+                    applicationName: 'Keeplune Design',
+                  ),
+                ),
+              ],
+            ),
+          ),
+          block(
+            context,
             '字号与行盒',
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,

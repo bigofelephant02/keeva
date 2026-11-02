@@ -7,3 +7,13 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+flutter:
+  assets:
+    - assets/fonts/harmonyos_sans_sc_3500/LICENSE.txt
+  fonts:
+    - family: HarmonyOSSansSC3500
+      fonts:
+        - asset: assets/fonts/harmonyos_sans_sc_3500/HarmonyOS_SansSC_Regular.ttf
+          weight: 400
+        - asset: assets/fonts/harmonyos_sans_sc_3500/HarmonyOS_SansSC_Medium.ttf
+          weight: 500
