@@ -1,3 +1,9 @@
+## 2026-11-02：用户请求交付Release94并自行验收
+
+Rust local-product Release与Flutter macOS Release构建成功，无需编译修复；内层与应用ad-hoc签名、部署目标及源码冻结检查完成。正式~/Applications/Keeplune.app未运行，已替换为0.1.0(94)，旧包及本次build包注销移Trash，库/密钥/容器未动；未启动应用或运行功能测试。zip见target/release-artifacts/Keeplune-0.1.0-94.zip，构建日志见evidence/release94-delivery-2026-11-02/build.log，安装事实见current-application-installation.json。
+
+用户验收清单release94-user-acceptance.md按日常流程及异常流程列出，Touch ID/profile/公证及完整互操作、安全性能均明确未完成。仅完成本次打包交付，不关闭G-03/V1正式发布，仍30/37已验收、7未验收。用户本次授权构建打包，不等于恢复持续自动测试/GUI。
+
 ## 2026-11-02：剩余关卡描述纠正
 
 TASKS的A-05父项仍把已删除的创建/恢复/另存旧Swift路由列为待迁，F-04b仍围绕旧禁用决策描述；按既有迁移记录改为实际剩余产品故障路径/真实系统验收，不重复开发。当前实现表补入自定义字段保护/重命名、分组索引及二维码有界读取；没有把实现当验收，仍30/37、7未验收。未运行测试/分析/构建/GUI/审计，正式应用未更新。
