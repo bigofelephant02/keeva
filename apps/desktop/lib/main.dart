@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'welcome_page.dart';
 import 'entry_theme.dart';
+import 'workspace_header.dart';
 import 'platform/composition.dart';
 import 'platform/contracts.dart';
 
@@ -8724,10 +8725,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       : ListView(
           padding: const EdgeInsets.all(24),
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
+            WorkspaceHeader(
+              title: Row(
                   children: [
                     entryIcon(),
                     const SizedBox(width: 12),
@@ -8743,9 +8742,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                     ),
                   ],
                 ),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Wrap(
+              actions: Wrap(
                     alignment: WrapAlignment.end,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
@@ -8768,11 +8765,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                             message: token?['editable'] == true
                                 ? '编辑条目'
                                 : (sourceNotice ?? '当前密码库为只读，无法编辑条目'),
-                            child: TextButton.icon(
+                            child: KButton(
+                              '编辑',
+                              kind: KButtonKind.tonal,
                               key: const Key('edit-entry-workspace'),
                               onPressed: commandHandler(AppCommand.editEntry),
-                              icon: const Icon(Icons.edit_outlined),
-                              label: const Text('编辑'),
+                              icon: Icons.edit_outlined,
                             ),
                           ),
                         PopupMenuButton<String>(
@@ -8898,8 +8896,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                       ],
                     ],
                   ),
-                ),
-              ],
             ),
             if (selectedEntryGroupLabel case final groupLabel?) ...[
               const SizedBox(height: 4),
@@ -9039,7 +9035,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                           Expanded(
                             child: Text(
                               fieldLabel(field['name'] as String),
-                              style: Theme.of(context).textTheme.labelLarge,
+                              style: Theme.of(context).textTheme.bodySmall,
                             ),
                           ),
                           if (field['name'] == 'URL')
@@ -9613,7 +9609,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                           .colorScheme
                                           .surfaceContainer,
                                       child: Padding(
-                                        padding: const EdgeInsets.all(20),
+                                        padding: const EdgeInsets.all(12),
                                         child: Column(
                                           crossAxisAlignment:
                                               CrossAxisAlignment.start,
@@ -10363,15 +10359,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                             key: Key(
                                                               'entry-$index',
                                                             ),
-                                                            dense:
-                                                                widget
-                                                                    .listDensity ==
-                                                                'compact',
+                                                            dense: false,
                                                             minVerticalPadding:
                                                                 widget.listDensity ==
                                                                     'compact'
                                                                 ? 4
-                                                                : 12,
+                                                                : 8,
                                                             selected:
                                                                 selected ==
                                                                 entry['id'],
