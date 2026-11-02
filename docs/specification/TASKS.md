@@ -346,7 +346,8 @@
 - [x] **F-04b配置归属与改密撤销（有限自动化验证）** source唯一持久owner、认证前配置见证、所有bound改密先持久推进generation，旧会话/在途请求不能重标新版本；实际Core接受点接线。Core24、Native241/2父调用child、真实KDBX六场景及独立读取、Foundation67/348.960s通过。无产品系统桥接/真实Keychain证明；见quick-unlock-configuration.md。
 - [x] **F-04b配置后Core认证（有限自动化验证）** 原source预算/快照/epoch发布、durableEnabled+Committed journal、Quick不再登记、provider取消最终门及跨process磁盘exact-current门；36定向/严格Clippy通过。平台联合与真实系统证明另验，见quick-unlock-source-authentication.md。
 - [x] **F-04b真实平台接线与联合链路（合成系统后端）** C ABI27 source私有FD能力/Swift vtable取消、app primary前接纳、实际Rust→Swift→KDBX与跨process热缓存门；Core36/Native247及真实child/joint/Foundation70/347.463s、Release90本地签名构建通过。无真实Keychain或产品开启UI证明，app未安装并清理；见quick-unlock-platform-integration.md。
-- [ ] **F-04b** 解决规格 §3.3 与当前禁用决策的差距：设计并验证可选择开启的安全快速解锁，或由产品需求明确批准调整 V1 范围；不得仅凭“设备支持生物识别”就存储主密码或声称已启用。认证材料、Core登记/撤销、系统provider及新摘要4.1六组互操作有限切片已实现；持久配置owner及改密撤销已补有限验证；Native私有scope/系统桥已补实际联合合成验证；typed产品状态/开启/关闭/quick attempt、冷协调及正确签名profile/真机合成库仍待完成。
+- [x] **F-04b类型化产品接入（有限合成验收）** Rust状态/开启/关闭/精确取消/quick attempt及自动冷协调、活动债务重试已接现有Flutter设置与锁定页；修复重新开启槽/日志争锁，Swift保持平台边界。Foundation70/291.093s、Native252/4 ignored、最终Flutter125/analyze及Release91有限GUI通过；真实Keychain/Touch ID仍缺，见typed-quick-unlock-contract.md。
+- [ ] **F-04b** 解决规格 §3.3 与当前禁用决策的差距：设计并验证可选择开启的安全快速解锁，或由产品需求明确批准调整 V1 范围；不得仅凭“设备支持生物识别”就存储主密码或声称已启用。认证材料、Core登记/撤销、系统provider及新摘要4.1六组互操作有限切片已实现；持久配置owner及改密撤销已补有限验证；Native私有scope/系统桥已补实际联合合成验证；typed产品接入与冷协调已有限验证，正确签名profile/真实Keychain及生物识别合成库仍待完成。
 
 ### G — V1 发布门槛
 
