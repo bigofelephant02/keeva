@@ -2038,6 +2038,9 @@ final class NativeQRCodeDropFactory: NSObject, FlutterPlatformViewFactory {
     init(messenger: FlutterBinaryMessenger, read: @escaping (NSPasteboard, @escaping FlutterResult) -> Void) {
         self.messenger = messenger; self.read = read
     }
+    func createArgsCodec() -> (FlutterMessageCodec & NSObjectProtocol)? {
+        FlutterStandardMessageCodec.sharedInstance()
+    }
     func create(withViewIdentifier viewId: Int64, arguments args: Any?) -> NSView {
         NativeQRCodeDropView(channel: FlutterMethodChannel(name: "dev.keeplune/qr-drop/\(viewId)", binaryMessenger: messenger), read: read)
     }
