@@ -95,3 +95,14 @@ abstract final class KStateOpacity {
 abstract final class KDepth {
   static const content = 0.0, popover = 8.0, dialog = 16.0;
 }
+
+/// Compact action menus; touch profiles preserve larger targets.
+class KMenuMetrics {
+  const KMenuMetrics(this.profile);
+  final KProfile profile;
+  static const inset = 6.0, horizontalPadding = 10.0, iconGap = 10.0;
+  static const elevation = 4.0;
+  double get width => profile.touch ? 240 : 208;
+  double get rowHeight => profile.touch ? profile.target : 34;
+  double get icon => profile.touch ? 20 : 16;
+}
