@@ -1,4 +1,8 @@
-## 2026-11-02 最新：平台真实接线已验证，下一步typed UI
+## 当前接续入口（2026-11-02，实现优先）
+
+先读[current-implementation.md](current-implementation.md)：停止主动验证后的实现汇总、现有源码入口与固定7项未验收范围。TOTP typed UI/图片三入口、附件文本预览、分组拖放与分页协调、栏宽持久化均已写入代码，待用户验证，不要按下方旧“下一步”重复开发。用户仍要求不运行测试/分析/构建/GUI/审计；不自动更新应用。
+
+## 2026-11-02 历史快照：平台真实接线与当时下一步
 
 以quick-unlock-platform-integration.md为最新合同。当前源ABI27/FRB2，Release90编译/本地签名通过但未启动或安装，app已注销移Trash；正式仍65。Core36、Native247/4 ignored、严格Clippy、最终Foundation70/347.463s通过，三个child由父运行、joint由Foundation显式运行。旧357.156s绿测随后发现跨process缓存漏洞，不当最终证据。
 

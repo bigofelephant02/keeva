@@ -1,3 +1,7 @@
+## 2026-11-02：当前实现交接表收敛
+
+新增current-implementation.md，集中列出本批已提交实现与待用户验证状态，7项顶层未验收单列；更新HANDOFF入口及TASKS已被后续实现替代的“尚缺”说明，避免重复开发TOTP/附件/栏宽。没有运行验证、没有改变30/37验收计数，也没有宣称规格已全部实现。
+
 ## 2026-11-02：二维码系统能力独立适配器，已实现待用户验证
 
 选图/显式剪贴板/拖放/ImageIO/Vision与透明拖入平台表面从CoreBridge移至NativeQRCodeImageReader，使用独立图像队列，不与库IO排队。CoreBridge仅窄转发与generation结果撤销，Flutter保留界面及确认，Rust保留OTP解释/校验。Xcode源登记同步维护，无业务/保存规则迁Swift。未测试/分析/构建/实机，未更新应用；固定30/37已验收、7未验收保持。
