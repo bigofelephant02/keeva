@@ -9,7 +9,7 @@ struct NativeCommandAvailability {
     "saveRequested", "openRequested", "openRecentRequested", "newRequested",
     "saveAsRequested", "settingsRequested", "vaultSettingsRequested",
     "toggleSidebarRequested", "lockRequested", "manualBackupRequested",
-    "backupListRequested"
+    "backupListRequested", "closeVaultRequested"
   ]
   private var enabled: Set<String> = []
   private(set) var documentEdited = false

@@ -50,7 +50,8 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
   @objc private func saveAsVault(_ sender: Any?) { vaultWindow?.requestAction("saveAsRequested") }
   @objc private func saveVault(_ sender: Any?) { vaultWindow?.requestAction("saveRequested") }
   @objc private func lockVault(_ sender: Any?) { vaultWindow?.requestAction("lockRequested") }
-  @objc private func closeVault(_ sender: Any?) { editingWindow?.performClose(sender) }
+  @objc private func closeCurrentVault(_ sender: Any?) { vaultWindow?.requestAction("closeVaultRequested") }
+  @objc private func closeWindow(_ sender: Any?) { editingWindow?.performClose(sender) }
   private func editingSelector(_ action: Selector?) -> Selector? {
     if action == #selector(copySelection(_:)) { return NSSelectorFromString("copy:") }
     if action == #selector(cutSelection(_:)) { return NSSelectorFromString("cut:") }
@@ -108,7 +109,7 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
       let original = NSMenuItem(title: menuItem.title, action: selector, keyEquivalent: menuItem.keyEquivalent)
       return (target as? NSMenuItemValidation)?.validateMenuItem(original) ?? true
     }
-    if menuItem.action == #selector(closeVault(_:)) {
+    if menuItem.action == #selector(closeWindow(_:)) {
       return editingWindow?.styleMask.contains(.closable) == true
     }
     if let selector = editingSelector(menuItem.action) {
@@ -133,7 +134,8 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
       #selector(openVault(_:)): "openRequested", #selector(browseVaultBackups(_:)): "backupListRequested",
       #selector(showVaultSettings(_:)): "vaultSettingsRequested", #selector(manualBackup(_:)): "manualBackupRequested",
       #selector(saveAsVault(_:)): "saveAsRequested", #selector(saveVault(_:)): "saveRequested",
-      #selector(lockVault(_:)): "lockRequested"
+      #selector(lockVault(_:)): "lockRequested",
+      #selector(closeCurrentVault(_:)): "closeVaultRequested"
     ]
     guard let selector = menuItem.action, let name = messages[selector],
           NSApp.modalWindow == nil, let window = vaultWindow else { return false }

@@ -782,6 +782,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     'vaultSettingsRequested': AppCommand.vaultSettings,
     'toggleSidebarRequested': AppCommand.toggleSidebar,
     'lockRequested': AppCommand.lock,
+    'closeVaultRequested': AppCommand.closeVault,
     'manualBackupRequested': AppCommand.manualBackup,
     'backupListRequested': AppCommand.backupList,
   };
@@ -799,6 +800,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     'save-as' => AppCommand.saveAs,
     'vault-settings' => AppCommand.vaultSettings,
     'lock' => AppCommand.lock,
+    'close-vault' => AppCommand.closeVault,
     _ => null,
   };
   bool compactMenuEnabled(String action) {
@@ -1265,6 +1267,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             AppCommand.open: CommandBinding(
               enabled: () => mounted && !busy && !leaving,
               execute: () => open(),
+            ),
+            AppCommand.closeVault: CommandBinding(
+              enabled: () =>
+                  mounted && sourceSelection != null && !busy && !leaving &&
+                  !creatingVault && (!editing || workspaceOpen),
+              execute: closeCurrentVault,
             ),
             AppCommand.openRecent: CommandBinding(
               enabled: () => mounted && !busy && !editing && !leaving,
@@ -6001,6 +6009,42 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
+  Future<void> closeCurrentVault() async {
+    if (busy || leaving || creatingVault || sourceSelection == null) return;
+    if (workspaceOpen) {
+      await closeEntryWorkspace();
+      if (!mounted || workspaceOpen) return;
+    }
+    if (editing || !await mayLeave() || !mounted) return;
+    final selection = sourceSelection;
+    if (selection == null) return;
+    final started = sessionController.advance();
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final closed = await coreChannel.invokeMethod<bool>(
+        'closeSelection',
+        {'selection': selection},
+      );
+      if (!mounted || started != operation) return;
+      if (closed != true) {
+        throw PlatformException(code: 'stale', message: '密码库已改变，请重试');
+      }
+      setState(() {
+        clearView();
+        name = null;
+        sourceSelection = null;
+        error = null;
+      });
+    } on PlatformException catch (e) {
+      if (mounted && started == operation) setState(() => failure(e));
+    } finally {
+      if (mounted && started == operation) setState(() => busy = false);
+    }
+  }
+
   Future<bool> mayLeave() async {
     if (busy || editing || leaving) return false;
     final started = operation, selection = sourceSelection, current = token;
@@ -8837,6 +8881,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                               value: 'lock',
                               enabled: compactMenuEnabled('lock'),
                               child: Text('锁定'),
+                            ),
+                          if (sourceSelection != null)
+                            PopupMenuItem(
+                              value: 'close-vault',
+                              enabled: compactMenuEnabled('close-vault'),
+                              child: const Text('关闭密码库'),
                             ),
                         ],
                       ),
