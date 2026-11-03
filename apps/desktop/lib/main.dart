@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'welcome_page.dart';
 import 'entry_theme.dart';
+import 'save_conflict_dialog.dart';
 import 'entry_avatar.dart';
 import 'entry_presentation.dart';
 import 'application/entry_order.dart';
@@ -5626,28 +5627,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         barrierDismissible: false,
         builder: (context) {
           editorContext = context;
-          return AlertDialog(
-            title: const Text('密码库文件已改变'),
-            content: Text(
-              '文件可能已被其他应用修改，当前修改尚未保存。可以保留当前修改另存为新文件，或放弃当前修改并重新载入磁盘上的文件。${discardConfirmation == null ? '\n暂时无法确认要放弃的修改，请先另存，或取消后重试。' : ''}',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, 'cancel'),
-                child: const Text('取消'),
-              ),
-              TextButton(
-                onPressed: discardConfirmation == null
-                    ? null
-                    : () => Navigator.pop(context, 'reload'),
-                child: const Text('重新载入'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(context, 'copy'),
-                child: const Text('保留修改另存'),
-              ),
-            ],
-          );
+          return SaveConflictDialog(canReload: discardConfirmation != null);
         },
       );
       editorContext = null;
