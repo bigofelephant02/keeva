@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'platform/contracts.dart';
+import 'vault_name_label.dart';
 
 enum VaultMenuAction { switchVault, closeVault, createVault }
 
@@ -122,28 +123,7 @@ class VaultSwitchMenu extends StatelessWidget {
           constraints: BoxConstraints(minHeight: d.metrics.target),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SizedBox(width: 22),
-                Flexible(
-                  child: Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: d.typography.control.copyWith(
-                      color: enabled ? d.secondary : d.disabled,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Icon(
-                  Icons.expand_more,
-                  size: 16,
-                  color: enabled ? d.secondary : d.disabled,
-                ),
-              ],
-            ),
+            child: VaultNameLabel(name, enabled: enabled),
           ),
         ),
       ),

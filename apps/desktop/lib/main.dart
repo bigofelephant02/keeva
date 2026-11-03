@@ -98,6 +98,7 @@ import 'src/rust/api.dart'
 
 import 'bridge/host_state.dart';
 import 'application/app_entry.dart';
+import 'application/vault_access_page.dart';
 import 'keelune_theme.dart';
 
 typedef GroupDragData = ({String id, int operation, Object? session});
@@ -348,6 +349,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   }
 
   final Set<String> collapsedGroups = {};
+  bool entryRestoring = true;
   List<Map<String, dynamic>> recentVaults = [];
   String? recentError;
   int recentRequest = 0;
@@ -1644,7 +1646,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         unawaited(refreshLockedRecovery());
       }
     });
-    unawaited(restoreStartupVault());
+    unawaited(restoreStartupVault().whenComplete(() {
+      if (mounted) setState(() => entryRestoring = false);
+    }));
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
       unawaited(synchronize());
     });
@@ -10597,49 +10601,27 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                             );
                           },
                         )
-                      : name == null
-                      ? WelcomePage(
-                          feedback: entryFeedback(),
+                      : VaultAccessPage(
+                          state: VaultAccessState(
+                            loading: entryRestoring,
+                            hasRecords: recentVaults.isNotEmpty,
+                            hasSelection: name != null,
+                            recordsUnavailable: recentError != null,
+                          ),
+                          focusKey: ValueKey('authentication-focus-$sourceSelection'),
+                          title: recovery == 4 ? '恢复保留的修改' : '解锁密码库',
+                          submitLabel: recovery == 4 ? '验证并恢复' : '解锁',
+                          feedback: showPasswordError ? null : entryFeedback(),
+                          busy: busy,
+                          onRetry: loadRecentVaults,
                           onCreate: commandHandler(AppCommand.newVault),
-                          onOpen: commands.isEnabled(AppCommand.open)
-                              ? () => commands.invoke(AppCommand.open)
-                              : null,
-                        )
-                      : Center(
-                          child: SingleChildScrollView(
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 368),
-                              child: Padding(
-                                padding: const EdgeInsets.all(24),
-                                child: FocusScope(
-                                  key: ValueKey(
-                                    name == null
-                                        ? 'welcome-focus'
-                                        : 'authentication-focus-$sourceSelection',
-                                  ),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Image.asset(
-                                        'branding/keeplune-mark.png',
-                                        width: 64,
-                                        height: 64,
-                                        excludeFromSemantics: true,
-                                      ),
-                                      const SizedBox(height: 24),
-                                      Text(
-                                        recovery == 4 ? '恢复保留的修改' : '解锁密码库',
-                                        style: entryDesign(context)
-                                            .typography
-                                            .title,
-                                      ),
-                                      const SizedBox(height: 4),
-                                      ...[
-                                        VaultSwitchMenu(
+                          onOpen: commandHandler(AppCommand.open),
+                          onUnlock: busy || name == null ? null : unlock,
+                          selector: VaultSwitchMenu(
                                           key: const Key('locked-vault-menu'),
                                           name:
                                               lockedVaultName ??
-                                              name!.replaceFirst(
+                                              (name ?? (recentVaults.isNotEmpty ? recentVaults.first['name'] as String : '密码库')).replaceFirst(
                                                 RegExp(
                                                   r'\.kdbx$',
                                                   caseSensitive: false,
@@ -10681,14 +10663,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                             ),
                                           ),
                                         ),
-                                        const SizedBox(height: 24),
-                                        if (!showPasswordError &&
-                                            entryFeedback() != null) ...[
-                                          entryFeedback()!,
-                                          const SizedBox(height: 16),
-                                        ],
-                                        const EntryFieldLabel('主密码'),
-                                        Semantics(
+                          passwordField: Semantics(
                                           label: '主密码',
                                           child: protectedTextField(
                                             TextField(
@@ -10728,48 +10703,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                             ),
                                           ),
                                         ),
-                                        const SizedBox(height: 16),
-                                        SizedBox(
-                                          width: double.infinity,
-                                          child: KButton(
-                                            recovery == 4 ? '验证并恢复' : '解锁',
-                                            key: const Key('unlock'),
-                                            kind: KButtonKind.primary,
-                                            busy: busy,
-                                            onPressed: busy ? null : unlock,
-                                          ),
-                                        ),
-
-                                        Visibility(
-                                          visible: showQuickUnlock,
-                                          maintainSize: false,
-                                          maintainState: false,
-                                          maintainAnimation: false,
-                                          child: ExcludeFocus(
-                                            excluding: !showQuickUnlock,
-                                            child: Padding(
-                                              padding: const EdgeInsets.only(
-                                                top: 12,
-                                              ),
-                                              child: KButton(
-                                                '使用 Touch ID',
-                                                key: const Key('quick-unlock'),
-                                                onPressed:
-                                                    !showQuickUnlock || busy
-                                                    ? null
-                                                    : unlockWithTouchId,
-                                                icon: Icons.fingerprint,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
+                          alternative: showQuickUnlock ? KButton(
+                            '使用 Touch ID', key: const Key('quick-unlock'),
+                            onPressed: busy ? null : unlockWithTouchId,
+                            icon: Icons.fingerprint,
+                          ) : null,
                         ),
                 ),
               ],

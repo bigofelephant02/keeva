@@ -4,8 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import '../adaptive_page_surface.dart';
-import '../welcome_page.dart';
+import '../vault_name_label.dart';
 import 'document_vaults.dart';
+import 'vault_access_page.dart';
 
 String vaultDisplayName(String value) {
   final label = value.replaceFirst(RegExp(r'\.kdbx$', caseSensitive: false), '');
@@ -151,6 +152,60 @@ class _VaultEntryPageState extends State<VaultEntryPage>
     }
   }
 
+  Widget accessPage() => VaultAccessPage(
+    state: VaultAccessState(hasRecords: model.recent.isNotEmpty,
+      hasSelection: model.name != null, loading: restoring,
+      recordsUnavailable: model.recentError != null),
+    busy: model.busy,
+    onOpen: model.busy ? null : () => model.open(),
+    onCreate: model.busy ? null : () => setState(() { creating = true; validation = null; }),
+    onRetry: model.busy ? null : model.loadRecent,
+    onUnlock: model.busy ? null : submit,
+    feedback: (validation ?? model.error) == null ? null : Text(validation ?? model.error!, style: TextStyle(color: entryDesign(context).danger)),
+    selector: Center(child: ConstrainedBox(
+                                        constraints: const BoxConstraints(maxWidth: 256),
+                                        child: IntrinsicWidth(child: TextButton(
+                                          onPressed: model.busy ? null : switchVault,
+                                          style: TextButton.styleFrom(
+                                            foregroundColor: entryDesign(context).secondary,
+                                            disabledForegroundColor: entryDesign(context).disabled,
+                                            textStyle: entryDesign(context).typography.control,
+                                            alignment: Alignment.center,
+                                            minimumSize: Size(64, entryDesign(context).metrics.target),
+                                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                          ),
+                                          child: VaultNameLabel(model.name ?? '密码库', enabled: !model.busy),
+                                        )),
+                                      )),
+    passwordField: TextField(
+                                      style: entryDesign(context).typography.body,
+                                      textAlignVertical:
+                                          TextAlignVertical.center,
+                                      controller: password,
+                                      enabled: !model.busy,
+                                      obscureText: obscure,
+                                      autocorrect: false,
+                                      enableSuggestions: false,
+                                      enableIMEPersonalizedLearning: false,
+                                      onSubmitted: (_) {
+                                        if (!creating && !model.busy) submit();
+                                      },
+                                      decoration: InputDecoration(
+                                        suffixIcon: IconButton(
+                                          tooltip: obscure ? '显示主密码' : '隐藏主密码',
+                                          onPressed: () => setState(
+                                            () => obscure = !obscure,
+                                          ),
+                                          icon: Icon(
+                                            obscure
+                                                ? Icons.visibility_outlined
+                                                : Icons.visibility_off_outlined,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final d = KDesign(
@@ -191,62 +246,15 @@ class _VaultEntryPageState extends State<VaultEntryPage>
                   ],
                 ),
               Expanded(
-                child: restoring
-                    ? const Center(child: CircularProgressIndicator())
-                    : model.name == null && model.recentError != null
-                    ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text('无法读取密码库记录，请重试。', style: d.typography.body),
-                          const SizedBox(height: 16),
-                          KButton('重试', onPressed: model.busy ? null : model.loadRecent),
-                        ],
-                      )))
-                    : welcome
-                    ? Stack(
-                        children: [
-                          WelcomePage(
-                            recent: model.recent,
-                            recentError: model.recentError,
-                            onRetryRecent: model.loadRecent,
-                            onOpenRecent: model.busy
-                                ? null
-                                : (id) => model.openRecent(id),
-                            onForgetRecent: model.busy
-                                ? null
-                                : model.forgetRecent,
-                            onOpen: model.busy ? null : () => model.open(),
-                            onCreate: model.busy
-                                ? null
-                                : () => setState(() {
-                                    creating = true;
-                                    validation = null;
-                                  }),
-                          ),
-                          if (model.error != null)
-                            Align(
-                              alignment: Alignment.bottomCenter,
-                              child: Padding(
-                                padding: const EdgeInsets.all(24),
-                                child: Text(
-                                  model.error!,
-                                  style: d.typography.body.copyWith(
-                                    color: d.theme().colorScheme.error,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          if (model.busy)
-                            const Center(child: CircularProgressIndicator()),
-                        ],
-                      )
+                child: !creating && !model.unlocked
+                    ? accessPage()
                     : model.unlocked
                     ? Column(
                         children: [
                           Padding(
                             padding: const EdgeInsets.all(24),
                             child: Text(
-                              vaultDisplayName(model.name!),
+                              vaultDisplayName(model.name ?? '密码库'),
                               style: d.typography.pageTitle,
                             ),
                           ),
@@ -308,38 +316,11 @@ class _VaultEntryPageState extends State<VaultEntryPage>
                                     ),
                                     const SizedBox(height: 24),
                                     Text(
-                                      creating ? '新建密码库' : '解锁密码库',
+                                      '新建密码库',
                                       textAlign: TextAlign.center,
                                       style: d.typography.pageTitle,
                                     ),
                                     const SizedBox(height: 12),
-                                    if (!creating)
-                                      Center(child: ConstrainedBox(
-                                        constraints: const BoxConstraints(maxWidth: 256),
-                                        child: IntrinsicWidth(child: TextButton(
-                                          onPressed: model.busy ? null : switchVault,
-                                          style: TextButton.styleFrom(
-                                            foregroundColor: d.secondary,
-                                            disabledForegroundColor: d.disabled,
-                                            textStyle: d.typography.control,
-                                            alignment: Alignment.center,
-                                            minimumSize: Size(64, d.metrics.target),
-                                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                          ),
-                                          child: Row(mainAxisSize: MainAxisSize.min,
-                                            mainAxisAlignment: MainAxisAlignment.center,
-                                            children: [
-                                              const SizedBox(width: 24),
-                                              Flexible(child: Text(vaultDisplayName(model.name!),
-                                                maxLines: 1, softWrap: false,
-                                                textWidthBasis: TextWidthBasis.longestLine,
-                                                overflow: TextOverflow.ellipsis)),
-                                              const SizedBox(width: 6),
-                                              const Icon(Icons.expand_more, size: 18),
-                                            ],
-                                          ),
-                                        )),
-                                      )),
                                     const SizedBox(height: 24),
                                     if (creating) ...[
                                       const EntryFieldLabel('密码库名称'),
@@ -419,7 +400,7 @@ class _VaultEntryPageState extends State<VaultEntryPage>
                                     ],
                                     const SizedBox(height: 24),
                                     KButton(
-                                      creating ? '创建' : '解锁',
+                                      '创建',
                                       busy: model.busy,
                                       kind: KButtonKind.primary,
                                       onPressed: model.busy ? null : submit,
