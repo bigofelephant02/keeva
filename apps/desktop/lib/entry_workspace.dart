@@ -123,6 +123,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
   static const standard = {'Title', 'UserName', 'Password', 'URL', 'Notes'};
   final newFieldName = TextEditingController();
   bool generating = false;
+  bool showNotes = false;
   bool addingField = false, protectNewField = true;
   String? addFieldError;
   EntryDraftField? renamingField;
@@ -535,6 +536,15 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
         );
         final notes = widget.fields.where((f) => f.name == 'Notes');
         final custom = widget.fields.where((f) => !standard.contains(f.name));
+        final hasNotes = notes.any(
+          (f) => f.controller.text.isNotEmpty || f.removed,
+        );
+        final hasExtras =
+            custom.isNotEmpty ||
+            hasNotes ||
+            widget.attachments.isNotEmpty ||
+            widget.addedAttachments.isNotEmpty;
+
         final primaryHeading = !widget.creating
             ? '登录信息'
             : switch (widget.template) {
@@ -704,217 +714,264 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                           ],
                         ],
                         const SizedBox(height: 24),
+                        const Divider(),
+                        const SizedBox(height: 24),
                         Text(
                           primaryHeading,
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         const SizedBox(height: 16),
                         for (final field in login) fieldRow(field, wide),
-                        const SizedBox(height: 24),
-                        Row(
+                        const SizedBox(height: 8),
+                        const Divider(),
+                        ExpansionTile(
+                          key: const PageStorageKey('entry-extra-section'),
+                          maintainState: true,
+                          initiallyExpanded: hasExtras,
+                          tilePadding: EdgeInsets.zero,
+                          childrenPadding: const EdgeInsets.only(top: 12),
+                          shape: const Border(),
+                          collapsedShape: const Border(),
+                          title: Text(
+                            '补充信息',
+                            style: KDesign.of(context).typography.section,
+                          ),
                           children: [
-                            Expanded(
-                              child: Text(
-                                customHeading,
-                                style: Theme.of(context).textTheme.titleMedium,
-                              ),
-                            ),
-                            if (!widget.fields.any(
-                              (field) => field.name == 'otp' && !field.removed,
-                            ))
-                              TextButton.icon(
-                                key: const Key('workspace-add-totp'),
-                                onPressed: inputBlocked
-                                    ? null
-                                    : widget.onAddTotp,
-                                icon: const Icon(Icons.timer_outlined),
-                                label: const Text('添加 TOTP'),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-                        for (final field in custom) fieldRow(field, wide),
-                        if (addingField) ...[
-                          TextField(
-                            key: const Key('workspace-new-field-name'),
-                            controller: newFieldName,
-                            autofocus: true,
-                            enabled: !inputBlocked,
-                            autofillHints: null,
-                            enableIMEPersonalizedLearning: false,
-                            enableSuggestions: false,
-                            autocorrect: false,
-                            smartDashesType: SmartDashesType.disabled,
-                            smartQuotesType: SmartQuotesType.disabled,
-                            spellCheckConfiguration:
-                                const SpellCheckConfiguration.disabled(),
-                            decoration: const InputDecoration(
-                              labelText: '字段名称',
-                              border: OutlineInputBorder(),
-                            ),
-                          ),
-                          CheckboxListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: const Text('保护此字段'),
-                            value: protectNewField,
-                            onChanged: inputBlocked
-                                ? null
-                                : (value) => setState(
-                                    () => protectNewField = value ?? true,
-                                  ),
-                          ),
-                          if (addFieldError != null)
-                            Text(
-                              addFieldError!,
-                              style: TextStyle(
-                                color: Theme.of(context).colorScheme.error,
-                              ),
-                            ),
-                          Row(
-                            children: [
-                              TextButton(
-                                onPressed: () => setState(() {
-                                  newFieldName.clear();
-                                  addingField = false;
-                                  renamingField = null;
-                                  addFieldError = null;
-                                }),
-                                child: Text(
-                                  renamingField == null ? '取消添加' : '取消重命名',
-                                ),
-                              ),
-                              FilledButton(
-                                key: const Key('workspace-confirm-field'),
-                                onPressed: inputBlocked ? null : addField,
-                                child: Text(
-                                  renamingField == null ? '添加字段' : '应用名称',
-                                ),
-                              ),
-                            ],
-                          ),
-                        ] else
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: TextButton.icon(
-                              key: const Key('workspace-add-field'),
-                              onPressed: inputBlocked
-                                  ? null
-                                  : () => setState(() => addingField = true),
-                              icon: const Icon(Icons.add),
-                              label: const Text('添加自定义字段'),
-                            ),
-                          ),
-                        if (notes.isNotEmpty) ...[
-                          const SizedBox(height: 24),
-                          for (final field in notes) fieldRow(field, wide),
-                        ],
-                        const SizedBox(height: 24),
-                        if (widget.attachments.isNotEmpty ||
-                            widget.addedAttachments.isNotEmpty ||
-                            !widget.staged) ...[
-                          Text(
-                            '附件',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: 6),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 4,
-                            children: [
-                              for (final attachment in widget.attachments)
-                                FilterChip(
-                                  key: Key(
-                                    'workspace-attachment-${attachment['name']}',
-                                  ),
-                                  label: Text(
-                                    '${attachment['name']} · ${attachmentSize(attachment['bytes'])}',
-                                  ),
-                                  selected: widget.removedAttachments.contains(
-                                    attachment['name'],
-                                  ),
-                                  onSelected: inputBlocked
-                                      ? null
-                                      : (_) => widget.onToggleAttachmentRemoval(
-                                          attachment['name'] as String,
-                                        ),
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          if (widget.attachments.length <
-                              widget.attachmentTotal)
-                            TextButton(
-                              key: const Key('workspace-load-more-attachments'),
-                              onPressed:
-                                  inputBlocked || widget.loadingMoreAttachments
-                                  ? null
-                                  : widget.onLoadMoreAttachments,
-                              child: Text(
-                                widget.loadingMoreAttachments
-                                    ? '正在读取附件…'
-                                    : '加载更多附件（已显示 ${widget.attachments.length}/${widget.attachmentTotal}）',
-                              ),
-                            ),
-                          if (widget.addedAttachments.isNotEmpty) ...[
-                            const SizedBox(height: 8),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 4,
+                            Row(
                               children: [
-                                for (final attachment
-                                    in widget.addedAttachments)
-                                  InputChip(
-                                    key: Key(
-                                      'workspace-added-${attachment['name']}',
+                                if (custom.isNotEmpty || addingField)
+                                  Expanded(
+                                    child: Text(
+                                      customHeading,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleMedium,
                                     ),
-                                    label: Text(
-                                      '${attachment['name']} · ${attachmentSize(attachment['bytes'])}',
-                                    ),
-                                    onDeleted: inputBlocked
+                                  ),
+                                if (!widget.fields.any(
+                                  (field) =>
+                                      field.name == 'otp' && !field.removed,
+                                ))
+                                  TextButton.icon(
+                                    key: const Key('workspace-add-totp'),
+                                    onPressed: inputBlocked
                                         ? null
-                                        : () => widget.onRemoveAddedAttachment(
-                                            attachment['token'] as String,
-                                          ),
+                                        : widget.onAddTotp,
+                                    icon: const Icon(Icons.timer_outlined),
+                                    label: const Text('添加 TOTP'),
                                   ),
                               ],
                             ),
-                          ],
-                          const SizedBox(height: 6),
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: KButton(
-                              '添加附件',
-                              key: const Key('workspace-add-attachment'),
-                              onPressed: inputBlocked
-                                  ? null
-                                  : widget.onAddAttachment,
-                              icon: Icons.attach_file,
-                            ),
-                          ),
-                          Text(
-                            '新附件随条目保存；选中的已有附件会被移除。',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                          if ([
-                            ...widget.attachments,
-                            ...widget.addedAttachments,
-                          ].any(
-                            (item) =>
-                                (item['bytes'] as int? ?? 0) >=
-                                    10 * 1024 * 1024 &&
-                                !widget.removedAttachments.contains(
-                                  item['name'],
+                            const SizedBox(height: 16),
+                            for (final field in custom) fieldRow(field, wide),
+                            if (addingField) ...[
+                              TextField(
+                                key: const Key('workspace-new-field-name'),
+                                controller: newFieldName,
+                                autofocus: true,
+                                enabled: !inputBlocked,
+                                autofillHints: null,
+                                enableIMEPersonalizedLearning: false,
+                                enableSuggestions: false,
+                                autocorrect: false,
+                                smartDashesType: SmartDashesType.disabled,
+                                smartQuotesType: SmartQuotesType.disabled,
+                                spellCheckConfiguration:
+                                    const SpellCheckConfiguration.disabled(),
+                                decoration: const InputDecoration(
+                                  labelText: '字段名称',
+                                  border: OutlineInputBorder(),
                                 ),
-                          ))
-                            Padding(
-                              padding: const EdgeInsets.only(top: 8),
-                              child: Text(
-                                '大附件可能增加打开、保存和备份时间，历史版本也可能保留附件。',
-                                style: Theme.of(context).textTheme.bodySmall,
                               ),
-                            ),
-                          const SizedBox(height: 16),
-                        ],
+                              CheckboxListTile(
+                                contentPadding: EdgeInsets.zero,
+                                title: const Text('保护此字段'),
+                                value: protectNewField,
+                                onChanged: inputBlocked
+                                    ? null
+                                    : (value) => setState(
+                                        () => protectNewField = value ?? true,
+                                      ),
+                              ),
+                              if (addFieldError != null)
+                                Text(
+                                  addFieldError!,
+                                  style: TextStyle(
+                                    color: Theme.of(context).colorScheme.error,
+                                  ),
+                                ),
+                              Row(
+                                children: [
+                                  TextButton(
+                                    onPressed: () => setState(() {
+                                      newFieldName.clear();
+                                      addingField = false;
+                                      renamingField = null;
+                                      addFieldError = null;
+                                    }),
+                                    child: Text(
+                                      renamingField == null ? '取消添加' : '取消重命名',
+                                    ),
+                                  ),
+                                  FilledButton(
+                                    key: const Key('workspace-confirm-field'),
+                                    onPressed: inputBlocked ? null : addField,
+                                    child: Text(
+                                      renamingField == null ? '添加字段' : '应用名称',
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ] else
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: TextButton.icon(
+                                  key: const Key('workspace-add-field'),
+                                  onPressed: inputBlocked
+                                      ? null
+                                      : () =>
+                                            setState(() => addingField = true),
+                                  icon: const Icon(Icons.add),
+                                  label: const Text('添加自定义字段'),
+                                ),
+                              ),
+                            if (notes.isNotEmpty &&
+                                (showNotes || hasNotes)) ...[
+                              const SizedBox(height: 24),
+                              for (final field in notes) fieldRow(field, wide),
+                            ],
+                            if (notes.isNotEmpty && !showNotes && !hasNotes)
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: TextButton.icon(
+                                  onPressed: inputBlocked
+                                      ? null
+                                      : () => setState(() => showNotes = true),
+                                  icon: const Icon(Icons.notes_outlined),
+                                  label: const Text('添加备注'),
+                                ),
+                              ),
+                            const SizedBox(height: 16),
+                            if (widget.attachments.isNotEmpty ||
+                                widget.addedAttachments.isNotEmpty ||
+                                !widget.staged) ...[
+                              if (widget.attachments.isNotEmpty ||
+                                  widget.addedAttachments.isNotEmpty)
+                                Text(
+                                  '附件',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleMedium,
+                                ),
+                              const SizedBox(height: 6),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 4,
+                                children: [
+                                  for (final attachment in widget.attachments)
+                                    FilterChip(
+                                      key: Key(
+                                        'workspace-attachment-${attachment['name']}',
+                                      ),
+                                      label: Text(
+                                        '${attachment['name']} · ${attachmentSize(attachment['bytes'])}',
+                                      ),
+                                      selected: widget.removedAttachments
+                                          .contains(attachment['name']),
+                                      onSelected: inputBlocked
+                                          ? null
+                                          : (_) => widget
+                                                .onToggleAttachmentRemoval(
+                                                  attachment['name'] as String,
+                                                ),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              if (widget.attachments.length <
+                                  widget.attachmentTotal)
+                                TextButton(
+                                  key: const Key(
+                                    'workspace-load-more-attachments',
+                                  ),
+                                  onPressed:
+                                      inputBlocked ||
+                                          widget.loadingMoreAttachments
+                                      ? null
+                                      : widget.onLoadMoreAttachments,
+                                  child: Text(
+                                    widget.loadingMoreAttachments
+                                        ? '正在读取附件…'
+                                        : '加载更多附件（已显示 ${widget.attachments.length}/${widget.attachmentTotal}）',
+                                  ),
+                                ),
+                              if (widget.addedAttachments.isNotEmpty) ...[
+                                const SizedBox(height: 8),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 4,
+                                  children: [
+                                    for (final attachment
+                                        in widget.addedAttachments)
+                                      InputChip(
+                                        key: Key(
+                                          'workspace-added-${attachment['name']}',
+                                        ),
+                                        label: Text(
+                                          '${attachment['name']} · ${attachmentSize(attachment['bytes'])}',
+                                        ),
+                                        onDeleted: inputBlocked
+                                            ? null
+                                            : () => widget
+                                                  .onRemoveAddedAttachment(
+                                                    attachment['token']
+                                                        as String,
+                                                  ),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                              const SizedBox(height: 6),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: KButton(
+                                  '添加附件',
+                                  key: const Key('workspace-add-attachment'),
+                                  onPressed: inputBlocked
+                                      ? null
+                                      : widget.onAddAttachment,
+                                  icon: Icons.attach_file,
+                                ),
+                              ),
+                              if (widget.removedAttachments.isNotEmpty)
+                                Text(
+                                  '选中的附件将在保存后移除。',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              if ([
+                                ...widget.attachments,
+                                ...widget.addedAttachments,
+                              ].any(
+                                (item) =>
+                                    (item['bytes'] as int? ?? 0) >=
+                                        10 * 1024 * 1024 &&
+                                    !widget.removedAttachments.contains(
+                                      item['name'],
+                                    ),
+                              ))
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 8),
+                                  child: Text(
+                                    '大附件可能增加打开、保存和备份时间，历史版本也可能保留附件。',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall,
+                                  ),
+                                ),
+                              const SizedBox(height: 16),
+                            ],
+                          ],
+                        ),
                       ],
                     ),
                   ),
