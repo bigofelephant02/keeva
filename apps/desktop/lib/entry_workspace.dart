@@ -462,55 +462,26 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
         semanticLabel: label(field.name),
       ),
     );
-    if (!wide) {
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(child: Text(label(field.name))),
-                orderAction,
-              ],
-            ),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                Expanded(child: input),
-                if (generatorAction != null) generatorAction,
-              ],
-            ),
-          ],
-        ),
-      );
-    }
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(
-            width: 112,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 9),
-              child: Text(label(field.name)),
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label(field.name),
+                  style: KDesign.of(context).typography.caption
+                      .copyWith(color: KDesign.of(context).accent),
+                ),
+              ),
+              if (generatorAction != null) generatorAction,
+              orderAction,
+            ],
           ),
-          Expanded(child: input),
-          const SizedBox(width: 8),
-          SizedBox(
-            width: 72,
-            child: Row(
-              children: [
-                if (generatorAction != null)
-                  generatorAction
-                else
-                  const SizedBox(width: 36),
-                Expanded(child: orderAction),
-              ],
-            ),
-          ),
+          const SizedBox(height: 6),
+          input,
         ],
       ),
     );
@@ -590,7 +561,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
         );
         final workspaceTitle = Text(
           widget.creating ? '新建条目' : '编辑条目',
-          style: Theme.of(context).textTheme.headlineSmall,
+          style: Theme.of(context).textTheme.titleLarge,
         );
         final workspaceActions = Wrap(
           alignment: WrapAlignment.end,
@@ -636,7 +607,8 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
         );
         return ColoredBox(
           color: KDesign.of(context).surface,
-          child: Center(
+          child: Align(
+            alignment: Alignment.topLeft,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 720),
               child: Column(
@@ -721,7 +693,45 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         const SizedBox(height: 16),
-                        for (final field in login) fieldRow(field, wide),
+                        for (final field in login.where(
+                          (f) => f.name == 'Title',
+                        ))
+                          fieldRow(field, wide),
+                        if (login.any(
+                          (f) => f.name == 'UserName' || f.name == 'Password',
+                        ))
+                          Container(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+                            decoration: ShapeDecoration(
+                              color: KDesign.of(context).surface,
+                              shape: RoundedSuperellipseBorder(
+                                borderRadius: BorderRadius.circular(
+                                  KRadius.notice,
+                                ),
+                                side: BorderSide(
+                                  color: KDesign.of(context).separator,
+                                ),
+                              ),
+                            ),
+                            child: Column(
+                              children: [
+                                for (final field in login.where(
+                                  (f) =>
+                                      f.name == 'UserName' ||
+                                      f.name == 'Password',
+                                ))
+                                  fieldRow(field, wide),
+                              ],
+                            ),
+                          ),
+                        const SizedBox(height: 16),
+                        for (final field in login.where(
+                          (f) =>
+                              f.name != 'Title' &&
+                              f.name != 'UserName' &&
+                              f.name != 'Password',
+                        ))
+                          fieldRow(field, wide),
                         const SizedBox(height: 8),
                         const Divider(),
                         ExpansionTile(

@@ -8658,6 +8658,56 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     return Icon(symbol, size: 28, semanticLabel: '条目图标');
   }
 
+  Widget contextPane(Widget child) => ExcludeFocus(
+    excluding: workspaceOpen,
+    child: IgnorePointer(ignoring: workspaceOpen, child: child),
+  );
+
+  Widget entryEditor() => workspaceLoading
+      ? const Center(child: CircularProgressIndicator())
+      : EntryWorkspace(
+          fields: workspaceFields,
+          creating: workspaceCreating,
+          saving: workspaceSaving,
+          staged: workspaceStaged,
+          submissionBlocked: workspaceSubmissionBlocked,
+          error: workspaceError,
+          onSave: () => unawaited(commands.invoke(AppCommand.save)),
+          onCancel: () => unawaited(closeEntryWorkspace()),
+          onAddField: (name, protected) {
+            setState(
+              () => workspaceFields.add(
+                EntryDraftField(name, protected, '', isNew: true),
+              ),
+            );
+            recordWorkspaceChange(immediate: true);
+          },
+          template: workspaceTemplate,
+          onTemplateSelected: selectWorkspaceTemplate,
+          generatePassword: generatePassword,
+          groupName: workspaceGroupLabel,
+          onChooseGroup: () => unawaited(chooseWorkspaceGroup()),
+          canUndo: commands.isEnabled(AppCommand.undoDraft),
+          canRedo: commands.isEnabled(AppCommand.redoDraft),
+          onUndo: () => unawaited(commands.invoke(AppCommand.undoDraft)),
+          onRedo: () => unawaited(commands.invoke(AppCommand.redoDraft)),
+          onDraftChanged: recordWorkspaceChange,
+          onAddTotp: addWorkspaceTotp,
+          onMoveField: moveWorkspaceField,
+          attachments: workspaceAttachments,
+          attachmentTotal: workspaceAttachmentTotal,
+          loadingMoreAttachments: loadingMoreWorkspaceAttachments,
+          onLoadMoreAttachments: loadMoreWorkspaceAttachments,
+          addedAttachments: workspaceAddedAttachments,
+          onAddAttachment: stageWorkspaceAttachment,
+          onRemoveAddedAttachment: removeWorkspaceAttachment,
+          removedAttachments: workspaceRemovedAttachments,
+          onToggleAttachmentRemoval: (name) =>
+              draftAttachmentsController.toggleRemoval(workspaceInstance, name),
+          tags: workspaceTags,
+          onTagsChanged: setWorkspaceTags,
+        );
+
   Widget detailPanel() => batchSelecting
       ? Center(
           child: Column(
@@ -9309,6 +9359,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               ? entryDesign(context).theme()
               : Theme.of(context),
           child: Scaffold(
+            backgroundColor: KDesign.of(context).surface,
             appBar: defaultTargetPlatform == TargetPlatform.macOS
                 ? null
                 : AppBar(
@@ -9520,95 +9571,23 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                   child: unlocked
                       ? LayoutBuilder(
                           builder: (context, constraints) {
-                            if (workspaceOpen) {
-                              return workspaceLoading
-                                  ? const Center(
-                                      child: CircularProgressIndicator(),
-                                    )
-                                  : EntryWorkspace(
-                                      fields: workspaceFields,
-                                      creating: workspaceCreating,
-                                      saving: workspaceSaving,
-                                      staged: workspaceStaged,
-                                      submissionBlocked:
-                                          workspaceSubmissionBlocked,
-                                      error: workspaceError,
-                                      onSave: () => unawaited(
-                                        commands.invoke(AppCommand.save),
-                                      ),
-                                      onCancel: () =>
-                                          unawaited(closeEntryWorkspace()),
-                                      onAddField: (name, protected) {
-                                        setState(
-                                          () => workspaceFields.add(
-                                            EntryDraftField(
-                                              name,
-                                              protected,
-                                              '',
-                                              isNew: true,
-                                            ),
-                                          ),
-                                        );
-                                        recordWorkspaceChange(immediate: true);
-                                      },
-                                      template: workspaceTemplate,
-                                      onTemplateSelected:
-                                          selectWorkspaceTemplate,
-                                      generatePassword: generatePassword,
-                                      groupName: workspaceGroupLabel,
-                                      onChooseGroup: () =>
-                                          unawaited(chooseWorkspaceGroup()),
-                                      canUndo: commands.isEnabled(
-                                        AppCommand.undoDraft,
-                                      ),
-                                      canRedo: commands.isEnabled(
-                                        AppCommand.redoDraft,
-                                      ),
-                                      onUndo: () => unawaited(
-                                        commands.invoke(AppCommand.undoDraft),
-                                      ),
-                                      onRedo: () => unawaited(
-                                        commands.invoke(AppCommand.redoDraft),
-                                      ),
-                                      onDraftChanged: recordWorkspaceChange,
-                                      onAddTotp: addWorkspaceTotp,
-                                      onMoveField: moveWorkspaceField,
-                                      attachments: workspaceAttachments,
-                                      attachmentTotal: workspaceAttachmentTotal,
-                                      loadingMoreAttachments:
-                                          loadingMoreWorkspaceAttachments,
-                                      onLoadMoreAttachments:
-                                          loadMoreWorkspaceAttachments,
-                                      addedAttachments:
-                                          workspaceAddedAttachments,
-                                      onAddAttachment: stageWorkspaceAttachment,
-                                      onRemoveAddedAttachment:
-                                          removeWorkspaceAttachment,
-                                      removedAttachments:
-                                          workspaceRemovedAttachments,
-                                      onToggleAttachmentRemoval: (name) =>
-                                          draftAttachmentsController
-                                              .toggleRemoval(
-                                                workspaceInstance,
-                                                name,
-                                              ),
-                                      tags: workspaceTags,
-                                      onTagsChanged: setWorkspaceTags,
-                                    );
-                            }
                             final width = constraints.maxWidth;
                             final wide = width >= 1120;
                             final medium = width >= 820 && !wide;
                             final narrow = !wide && !medium;
-                            final showSidebar = narrow
+                            final showSidebar = workspaceOpen && narrow
+                                ? false
+                                : narrow
                                 ? navigation.pane == NavigationPane.groups
                                 : medium && selected != null
                                 ? navigation.mediumSidebarRequested
                                 : navigation.sidebarVisible;
                             final showList =
-                                !narrow ||
-                                navigation.pane == NavigationPane.entries;
+                                (!workspaceOpen || !narrow) &&
+                                (!narrow ||
+                                    navigation.pane == NavigationPane.entries);
                             final showDetail =
+                                workspaceOpen ||
                                 wide ||
                                 (medium && !showSidebar) ||
                                 (narrow &&
@@ -9626,486 +9605,495 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                             return Row(
                               children: [
                                 if (showSidebar)
-                                  Container(
-                                    key: const Key('sidebar-pane'),
-                                    width: narrow ? width : sidebarWidth,
-                                    child: Material(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .surfaceContainer,
-                                      child: Padding(
-                                        padding: const EdgeInsets.all(12),
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            if (narrow)
-                                              Align(
-                                                alignment: Alignment.centerLeft,
-                                                child: TextButton.icon(
-                                                  key: const Key(
-                                                    'groups-to-list',
-                                                  ),
-                                                  onPressed: () =>
-                                                      navigationController
-                                                          .showPane(
-                                                            NavigationPane
-                                                                .entries,
-                                                          ),
-                                                  icon: const Icon(
-                                                    Icons.arrow_back,
-                                                  ),
-                                                  label: const Text('条目'),
-                                                ),
-                                              ),
-                                            ListTile(
-                                              minTileHeight: 34,
-                                              selectedTileColor: KDesign.of(
-                                                context,
-                                              ).navigationSelection,
-                                              selectedColor: KDesign.of(context)
-                                                  .onNavigationSelection,
-                                              minVerticalPadding: 0,
-                                              visualDensity:
-                                                  VisualDensity.standard,
-                                              contentPadding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 12,
-                                                  ),
-                                              selected:
-                                                  selectedGroup == null &&
-                                                  !favoritesOnly &&
-                                                  !recentOnly &&
-                                                  tagFilter == null,
-                                              leading: const Icon(
-                                                Icons.key_outlined,
-                                              ),
-                                              title: const Text('全部条目'),
-                                              onTap: () => chooseGroup(null),
-                                            ),
-                                            ListTile(
-                                              minTileHeight: 34,
-                                              selectedTileColor: KDesign.of(
-                                                context,
-                                              ).navigationSelection,
-                                              selectedColor: KDesign.of(context)
-                                                  .onNavigationSelection,
-                                              minVerticalPadding: 0,
-                                              visualDensity:
-                                                  VisualDensity.standard,
-                                              key: const Key(
-                                                'favorites-filter',
-                                              ),
-                                              contentPadding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 12,
-                                                  ),
-                                              selected: favoritesOnly,
-                                              leading: const Icon(
-                                                Icons.star_outline,
-                                              ),
-                                              title: const Text('收藏'),
-                                              trailing: favoriteIDs.isEmpty
-                                                  ? null
-                                                  : Text(
-                                                      '${favoriteIDs.length}',
+                                  contextPane(
+                                    Container(
+                                      key: const Key('sidebar-pane'),
+                                      width: narrow ? width : sidebarWidth,
+                                      child: Material(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .surfaceContainer,
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(12),
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              if (narrow)
+                                                Align(
+                                                  alignment:
+                                                      Alignment.centerLeft,
+                                                  child: TextButton.icon(
+                                                    key: const Key(
+                                                      'groups-to-list',
                                                     ),
-                                              onTap: busy || editing
-                                                  ? null
-                                                  : () async {
-                                                      setState(() {
-                                                        selectedGroup = null;
-                                                        favoritesOnly =
-                                                            !favoritesOnly;
-                                                        recentOnly = false;
-                                                        tagFilter = null;
-                                                        clearSelection();
+                                                    onPressed: () =>
                                                         navigationController
                                                             .showPane(
                                                               NavigationPane
                                                                   .entries,
-                                                            );
-                                                      });
-                                                      await page(0);
-                                                    },
-                                            ),
-                                            ListTile(
-                                              minTileHeight: 34,
-                                              selectedTileColor: KDesign.of(
-                                                context,
-                                              ).navigationSelection,
-                                              selectedColor: KDesign.of(context)
-                                                  .onNavigationSelection,
-                                              minVerticalPadding: 0,
-                                              visualDensity:
-                                                  VisualDensity.standard,
-                                              key: const Key('recent-filter'),
-                                              contentPadding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 12,
-                                                  ),
-                                              selected: recentOnly,
-                                              leading: const Icon(
-                                                Icons.history,
-                                              ),
-                                              title: const Text('最近使用'),
-                                              trailing: recentEntryIDs.isEmpty
-                                                  ? null
-                                                  : Text(
-                                                      '${recentEntryIDs.length}',
-                                                    ),
-                                              onTap: busy || editing
-                                                  ? null
-                                                  : () async {
-                                                      setState(() {
-                                                        selectedGroup = null;
-                                                        recentOnly =
-                                                            !recentOnly;
-                                                        favoritesOnly = false;
-                                                        tagFilter = null;
-                                                        clearSelection();
-                                                        navigationController
-                                                            .showPane(
-                                                              NavigationPane
-                                                                  .entries,
-                                                            );
-                                                      });
-                                                      await page(0);
-                                                    },
-                                            ),
-                                            ListTile(
-                                              minTileHeight: 34,
-                                              selectedTileColor: KDesign.of(
-                                                context,
-                                              ).navigationSelection,
-                                              selectedColor: KDesign.of(context)
-                                                  .onNavigationSelection,
-                                              minVerticalPadding: 0,
-                                              visualDensity:
-                                                  VisualDensity.standard,
-                                              key: const Key('tag-filter'),
-                                              contentPadding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 12,
-                                                  ),
-                                              selected: tagFilter != null,
-                                              leading: const Icon(
-                                                Icons.label_outline,
-                                              ),
-                                              title: Text(
-                                                tagFilter == null
-                                                    ? '按标签筛选'
-                                                    : '标签：$tagFilter',
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                              onTap: busy || editing
-                                                  ? null
-                                                  : filterByTag,
-                                            ),
-                                            Expanded(
-                                              child: ListView(
-                                                children: [
-                                                  for (final group
-                                                      in visibleGroups())
-                                                    groupDragSurface(
-                                                      group,
-                                                      ListTile(
-                                                        minTileHeight: 34,
-                                                        selectedTileColor:
-                                                            KDesign.of(
-                                                              context,
-                                                            ).navigationSelection,
-                                                        selectedColor: KDesign.of(
-                                                          context,
-                                                        ).onNavigationSelection,
-                                                        minVerticalPadding: 0,
-                                                        visualDensity:
-                                                            VisualDensity
-                                                                .standard,
-                                                        key: ValueKey(
-                                                          'group-${group['id']}',
-                                                        ),
-                                                        dense: true,
-                                                        selected:
-                                                            selectedGroup ==
-                                                            group['id'],
-                                                        contentPadding:
-                                                            EdgeInsets.only(
-                                                              right: 12,
-                                                              left:
-                                                                  12 +
-                                                                  groupIndent(
-                                                                    group,
-                                                                  ),
                                                             ),
-                                                        leading:
-                                                            groupHasChildren(
-                                                              group,
-                                                            )
-                                                            ? IconButton(
-                                                                key: Key(
-                                                                  'group-disclosure-${group['id']}',
-                                                                ),
-                                                                tooltip:
-                                                                    collapsedGroups
-                                                                        .contains(
-                                                                          group['id'],
-                                                                        )
-                                                                    ? '展开分组'
-                                                                    : '折叠分组',
-                                                                onPressed: () => setState(() {
-                                                                  final id =
-                                                                      group['id']
-                                                                          as String;
-                                                                  if (!collapsedGroups
-                                                                      .add(
-                                                                        id,
-                                                                      )) {
-                                                                    collapsedGroups
-                                                                        .remove(
-                                                                          id,
-                                                                        );
-                                                                  }
-                                                                }),
-                                                                icon: Icon(
-                                                                  collapsedGroups
+                                                    icon: const Icon(
+                                                      Icons.arrow_back,
+                                                    ),
+                                                    label: const Text('条目'),
+                                                  ),
+                                                ),
+                                              ListTile(
+                                                minTileHeight: 34,
+                                                selectedTileColor: KDesign.of(
+                                                  context,
+                                                ).navigationSelection,
+                                                selectedColor: KDesign.of(
+                                                  context,
+                                                ).onNavigationSelection,
+                                                minVerticalPadding: 0,
+                                                visualDensity:
+                                                    VisualDensity.standard,
+                                                contentPadding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 12,
+                                                    ),
+                                                selected:
+                                                    selectedGroup == null &&
+                                                    !favoritesOnly &&
+                                                    !recentOnly &&
+                                                    tagFilter == null,
+                                                leading: const Icon(
+                                                  Icons.key_outlined,
+                                                ),
+                                                title: const Text('全部条目'),
+                                                onTap: () => chooseGroup(null),
+                                              ),
+                                              ListTile(
+                                                minTileHeight: 34,
+                                                selectedTileColor: KDesign.of(
+                                                  context,
+                                                ).navigationSelection,
+                                                selectedColor: KDesign.of(
+                                                  context,
+                                                ).onNavigationSelection,
+                                                minVerticalPadding: 0,
+                                                visualDensity:
+                                                    VisualDensity.standard,
+                                                key: const Key(
+                                                  'favorites-filter',
+                                                ),
+                                                contentPadding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 12,
+                                                    ),
+                                                selected: favoritesOnly,
+                                                leading: const Icon(
+                                                  Icons.star_outline,
+                                                ),
+                                                title: const Text('收藏'),
+                                                trailing: favoriteIDs.isEmpty
+                                                    ? null
+                                                    : Text(
+                                                        '${favoriteIDs.length}',
+                                                      ),
+                                                onTap: busy || editing
+                                                    ? null
+                                                    : () async {
+                                                        setState(() {
+                                                          selectedGroup = null;
+                                                          favoritesOnly =
+                                                              !favoritesOnly;
+                                                          recentOnly = false;
+                                                          tagFilter = null;
+                                                          clearSelection();
+                                                          navigationController
+                                                              .showPane(
+                                                                NavigationPane
+                                                                    .entries,
+                                                              );
+                                                        });
+                                                        await page(0);
+                                                      },
+                                              ),
+                                              ListTile(
+                                                minTileHeight: 34,
+                                                selectedTileColor: KDesign.of(
+                                                  context,
+                                                ).navigationSelection,
+                                                selectedColor: KDesign.of(
+                                                  context,
+                                                ).onNavigationSelection,
+                                                minVerticalPadding: 0,
+                                                visualDensity:
+                                                    VisualDensity.standard,
+                                                key: const Key('recent-filter'),
+                                                contentPadding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 12,
+                                                    ),
+                                                selected: recentOnly,
+                                                leading: const Icon(
+                                                  Icons.history,
+                                                ),
+                                                title: const Text('最近使用'),
+                                                trailing: recentEntryIDs.isEmpty
+                                                    ? null
+                                                    : Text(
+                                                        '${recentEntryIDs.length}',
+                                                      ),
+                                                onTap: busy || editing
+                                                    ? null
+                                                    : () async {
+                                                        setState(() {
+                                                          selectedGroup = null;
+                                                          recentOnly =
+                                                              !recentOnly;
+                                                          favoritesOnly = false;
+                                                          tagFilter = null;
+                                                          clearSelection();
+                                                          navigationController
+                                                              .showPane(
+                                                                NavigationPane
+                                                                    .entries,
+                                                              );
+                                                        });
+                                                        await page(0);
+                                                      },
+                                              ),
+                                              ListTile(
+                                                minTileHeight: 34,
+                                                selectedTileColor: KDesign.of(
+                                                  context,
+                                                ).navigationSelection,
+                                                selectedColor: KDesign.of(
+                                                  context,
+                                                ).onNavigationSelection,
+                                                minVerticalPadding: 0,
+                                                visualDensity:
+                                                    VisualDensity.standard,
+                                                key: const Key('tag-filter'),
+                                                contentPadding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 12,
+                                                    ),
+                                                selected: tagFilter != null,
+                                                leading: const Icon(
+                                                  Icons.label_outline,
+                                                ),
+                                                title: Text(
+                                                  tagFilter == null
+                                                      ? '按标签筛选'
+                                                      : '标签：$tagFilter',
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
+                                                onTap: busy || editing
+                                                    ? null
+                                                    : filterByTag,
+                                              ),
+                                              Expanded(
+                                                child: ListView(
+                                                  children: [
+                                                    for (final group
+                                                        in visibleGroups())
+                                                      groupDragSurface(
+                                                        group,
+                                                        ListTile(
+                                                          minTileHeight: 34,
+                                                          selectedTileColor:
+                                                              KDesign.of(
+                                                                context,
+                                                              ).navigationSelection,
+                                                          selectedColor: KDesign.of(
+                                                            context,
+                                                          ).onNavigationSelection,
+                                                          minVerticalPadding: 0,
+                                                          visualDensity:
+                                                              VisualDensity
+                                                                  .standard,
+                                                          key: ValueKey(
+                                                            'group-${group['id']}',
+                                                          ),
+                                                          dense: true,
+                                                          selected:
+                                                              selectedGroup ==
+                                                              group['id'],
+                                                          contentPadding:
+                                                              EdgeInsets.only(
+                                                                right: 12,
+                                                                left:
+                                                                    12 +
+                                                                    groupIndent(
+                                                                      group,
+                                                                    ),
+                                                              ),
+                                                          leading:
+                                                              groupHasChildren(
+                                                                group,
+                                                              )
+                                                              ? IconButton(
+                                                                  key: Key(
+                                                                    'group-disclosure-${group['id']}',
+                                                                  ),
+                                                                  tooltip:
+                                                                      collapsedGroups
                                                                           .contains(
                                                                             group['id'],
                                                                           )
+                                                                      ? '展开分组'
+                                                                      : '折叠分组',
+                                                                  onPressed: () => setState(() {
+                                                                    final id =
+                                                                        group['id']
+                                                                            as String;
+                                                                    if (!collapsedGroups
+                                                                        .add(
+                                                                          id,
+                                                                        )) {
+                                                                      collapsedGroups
+                                                                          .remove(
+                                                                            id,
+                                                                          );
+                                                                    }
+                                                                  }),
+                                                                  icon: Icon(
+                                                                    collapsedGroups.contains(
+                                                                          group['id'],
+                                                                        )
+                                                                        ? Icons
+                                                                              .chevron_right
+                                                                        : Icons
+                                                                              .expand_more,
+                                                                    size: 18,
+                                                                  ),
+                                                                )
+                                                              : Icon(
+                                                                  group['recycle_bin'] ==
+                                                                          true
                                                                       ? Icons
-                                                                            .chevron_right
+                                                                            .delete_outline
                                                                       : Icons
-                                                                            .expand_more,
+                                                                            .folder_outlined,
                                                                   size: 18,
                                                                 ),
-                                                              )
-                                                            : Icon(
-                                                                group['recycle_bin'] ==
-                                                                        true
-                                                                    ? Icons
-                                                                          .delete_outline
-                                                                    : Icons
-                                                                          .folder_outlined,
-                                                                size: 18,
-                                                              ),
-                                                        title: Tooltip(
-                                                          message:
-                                                              '${group['path'] ?? group['name']} · 第 ${group['depth']} 层',
-                                                          child: Text(
-                                                            (group['name']
-                                                                        as String)
-                                                                    .isEmpty
-                                                                ? '密码库'
-                                                                : group['name']
-                                                                      as String,
-                                                            overflow:
-                                                                TextOverflow
-                                                                    .ellipsis,
-                                                          ),
-                                                        ),
-                                                        onTap: () =>
-                                                            chooseGroup(
-                                                              group['id']
-                                                                  as String,
+                                                          title: Tooltip(
+                                                            message:
+                                                                '${group['path'] ?? group['name']} · 第 ${group['depth']} 层',
+                                                            child: Text(
+                                                              (group['name']
+                                                                          as String)
+                                                                      .isEmpty
+                                                                  ? '密码库'
+                                                                  : group['name']
+                                                                        as String,
+                                                              overflow:
+                                                                  TextOverflow
+                                                                      .ellipsis,
                                                             ),
-                                                        trailing:
-                                                            token?['editable'] ==
-                                                                    true &&
-                                                                (((group['depth']
-                                                                                as int?) ??
-                                                                            0) <=
-                                                                        1 ||
-                                                                    selectedGroup ==
-                                                                        group['id'])
-                                                            ? PopupMenuButton<
-                                                                String
-                                                              >(
-                                                                tooltip: '分组操作',
-                                                                icon: const Icon(
-                                                                  Icons
-                                                                      .more_vert,
-                                                                  semanticLabel:
+                                                          ),
+                                                          onTap: () =>
+                                                              chooseGroup(
+                                                                group['id']
+                                                                    as String,
+                                                              ),
+                                                          trailing:
+                                                              token?['editable'] ==
+                                                                      true &&
+                                                                  (((group['depth']
+                                                                                  as int?) ??
+                                                                              0) <=
+                                                                          1 ||
+                                                                      selectedGroup ==
+                                                                          group['id'])
+                                                              ? PopupMenuButton<
+                                                                  String
+                                                                >(
+                                                                  tooltip:
                                                                       '分组操作',
-                                                                ),
-                                                                enabled:
-                                                                    groupMenuAvailable(
-                                                                      group,
-                                                                    ),
-                                                                itemBuilder: (_) => [
-                                                                  if (group['recycle_bin'] !=
-                                                                          true &&
-                                                                      group['recycled'] !=
-                                                                          true)
-                                                                    PopupMenuItem(
-                                                                      value: 'new-child',
-                                                                      enabled:
-                                                                          groupMenuEnabled(
-                                                                            'new-child',
-                                                                            group,
-                                                                          ),
-                                                                      child:
-                                                                          Text(
-                                                                            '新建子分组…',
-                                                                          ),
-                                                                    ),
-                                                                  PopupMenuItem(
-                                                                    value: 'rename',
-                                                                    enabled:
-                                                                        groupMenuEnabled(
-                                                                          'rename',
-                                                                          group,
-                                                                        ),
-                                                                    child: Text(
-                                                                      '重命名',
-                                                                    ),
+                                                                  icon: const Icon(
+                                                                    Icons
+                                                                        .more_vert,
+                                                                    semanticLabel:
+                                                                        '分组操作',
                                                                   ),
-                                                                  if (group['parent'] !=
-                                                                          null &&
-                                                                      group['recycle_bin'] !=
-                                                                          true)
-                                                                    PopupMenuItem(
-                                                                      value: 'move',
-                                                                      enabled:
-                                                                          groupMenuEnabled(
-                                                                            'move',
-                                                                            group,
-                                                                          ),
-                                                                      child:
-                                                                          Text(
-                                                                            '移动到…',
-                                                                          ),
-                                                                    ),
-                                                                  if (group['recycle_bin'] ==
-                                                                      true)
-                                                                    PopupMenuItem(
-                                                                      value: 'empty_recycle_bin',
-                                                                      enabled:
-                                                                          groupMenuEnabled(
-                                                                            'empty_recycle_bin',
-                                                                            group,
-                                                                          ),
-                                                                      child:
-                                                                          Text(
-                                                                            '清空回收站…',
-                                                                          ),
-                                                                    )
-                                                                  else if (group['parent'] !=
-                                                                          null &&
-                                                                      group['recycled'] ==
-                                                                          true) ...[
-                                                                    PopupMenuItem(
-                                                                      value: 'restore_group',
-                                                                      enabled:
-                                                                          groupMenuEnabled(
-                                                                            'restore_group',
-                                                                            group,
-                                                                          ),
-                                                                      child:
-                                                                          Text(
-                                                                            '恢复分组',
-                                                                          ),
-                                                                    ),
-                                                                    PopupMenuItem(
-                                                                      value: 'delete_group',
-                                                                      enabled:
-                                                                          groupMenuEnabled(
-                                                                            'delete_group',
-                                                                            group,
-                                                                          ),
-                                                                      child:
-                                                                          Text(
-                                                                            '永久删除…',
-                                                                          ),
-                                                                    ),
-                                                                  ] else if (group['parent'] !=
-                                                                      null)
-                                                                    PopupMenuItem(
-                                                                      value: 'trash_group',
-                                                                      enabled:
-                                                                          groupMenuEnabled(
-                                                                            'trash_group',
-                                                                            group,
-                                                                          ),
-                                                                      child:
-                                                                          Text(
-                                                                            '移入回收站',
-                                                                          ),
-                                                                    ),
-                                                                ],
-                                                                onSelected: (action) =>
-                                                                    action ==
-                                                                        'new-child'
-                                                                    ? dispatchGroupEditor(
-                                                                        parent:
-                                                                            group['id']
-                                                                                as String,
-                                                                      )
-                                                                    : action ==
-                                                                          'move'
-                                                                    ? dispatchGroupOperation(
-                                                                        'move',
-                                                                        group,
-                                                                      )
-                                                                    : action == 'rename'
-                                                                    ? dispatchGroupEditor(
-                                                                        group:
-                                                                            group,
-                                                                      )
-                                                                    : dispatchGroupOperation(
-                                                                        action,
+                                                                  enabled:
+                                                                      groupMenuAvailable(
                                                                         group,
                                                                       ),
-                                                                iconSize: 16,
+                                                                  itemBuilder: (_) => [
+                                                                    if (group['recycle_bin'] !=
+                                                                            true &&
+                                                                        group['recycled'] !=
+                                                                            true)
+                                                                      PopupMenuItem(
+                                                                        value: 'new-child',
+                                                                        enabled:
+                                                                            groupMenuEnabled(
+                                                                              'new-child',
+                                                                              group,
+                                                                            ),
+                                                                        child:
+                                                                            Text(
+                                                                              '新建子分组…',
+                                                                            ),
+                                                                      ),
+                                                                    PopupMenuItem(
+                                                                      value: 'rename',
+                                                                      enabled:
+                                                                          groupMenuEnabled(
+                                                                            'rename',
+                                                                            group,
+                                                                          ),
+                                                                      child:
+                                                                          Text(
+                                                                            '重命名',
+                                                                          ),
+                                                                    ),
+                                                                    if (group['parent'] !=
+                                                                            null &&
+                                                                        group['recycle_bin'] !=
+                                                                            true)
+                                                                      PopupMenuItem(
+                                                                        value: 'move',
+                                                                        enabled:
+                                                                            groupMenuEnabled(
+                                                                              'move',
+                                                                              group,
+                                                                            ),
+                                                                        child:
+                                                                            Text(
+                                                                              '移动到…',
+                                                                            ),
+                                                                      ),
+                                                                    if (group['recycle_bin'] ==
+                                                                        true)
+                                                                      PopupMenuItem(
+                                                                        value: 'empty_recycle_bin',
+                                                                        enabled:
+                                                                            groupMenuEnabled(
+                                                                              'empty_recycle_bin',
+                                                                              group,
+                                                                            ),
+                                                                        child:
+                                                                            Text(
+                                                                              '清空回收站…',
+                                                                            ),
+                                                                      )
+                                                                    else if (group['parent'] !=
+                                                                            null &&
+                                                                        group['recycled'] ==
+                                                                            true) ...[
+                                                                      PopupMenuItem(
+                                                                        value: 'restore_group',
+                                                                        enabled:
+                                                                            groupMenuEnabled(
+                                                                              'restore_group',
+                                                                              group,
+                                                                            ),
+                                                                        child:
+                                                                            Text(
+                                                                              '恢复分组',
+                                                                            ),
+                                                                      ),
+                                                                      PopupMenuItem(
+                                                                        value: 'delete_group',
+                                                                        enabled:
+                                                                            groupMenuEnabled(
+                                                                              'delete_group',
+                                                                              group,
+                                                                            ),
+                                                                        child:
+                                                                            Text(
+                                                                              '永久删除…',
+                                                                            ),
+                                                                      ),
+                                                                    ] else if (group['parent'] !=
+                                                                        null)
+                                                                      PopupMenuItem(
+                                                                        value: 'trash_group',
+                                                                        enabled:
+                                                                            groupMenuEnabled(
+                                                                              'trash_group',
+                                                                              group,
+                                                                            ),
+                                                                        child:
+                                                                            Text(
+                                                                              '移入回收站',
+                                                                            ),
+                                                                      ),
+                                                                  ],
+                                                                  onSelected: (action) =>
+                                                                      action ==
+                                                                          'new-child'
+                                                                      ? dispatchGroupEditor(
+                                                                          parent:
+                                                                              group['id'] as String,
+                                                                        )
+                                                                      : action == 'move'
+                                                                      ? dispatchGroupOperation(
+                                                                          'move',
+                                                                          group,
+                                                                        )
+                                                                      : action == 'rename'
+                                                                      ? dispatchGroupEditor(
+                                                                          group:
+                                                                              group,
+                                                                        )
+                                                                      : dispatchGroupOperation(
+                                                                          action,
+                                                                          group,
+                                                                        ),
+                                                                  iconSize: 16,
+                                                                )
+                                                              : null,
+                                                          onLongPress:
+                                                              groupMenuEnabled(
+                                                                'rename',
+                                                                group,
                                                               )
-                                                            : null,
-                                                        onLongPress:
-                                                            groupMenuEnabled(
-                                                              'rename',
-                                                              group,
-                                                            )
-                                                            ? () =>
-                                                                  dispatchGroupEditor(
-                                                                    group:
-                                                                        group,
-                                                                  )
-                                                            : null,
+                                                              ? () =>
+                                                                    dispatchGroupEditor(
+                                                                      group:
+                                                                          group,
+                                                                    )
+                                                              : null,
+                                                        ),
                                                       ),
-                                                    ),
-                                                  if (groups.length <
-                                                      groupTotal)
-                                                    TextButton(
-                                                      onPressed: () =>
-                                                          loadGroups(
-                                                            more: true,
-                                                          ),
-                                                      child: const Text('更多分组'),
-                                                    ),
-                                                ],
-                                              ),
-                                            ),
-                                            if (token?['editable'] == true &&
-                                                defaultTargetPlatform !=
-                                                    TargetPlatform.macOS)
-                                              TextButton.icon(
-                                                key: const Key('new-group'),
-                                                onPressed:
-                                                    commands.isArgumentEnabled(
-                                                      groupEditorCommand,
-                                                      const GroupEditorRequest(),
-                                                    )
-                                                    ? () =>
-                                                          dispatchGroupEditor()
-                                                    : null,
-                                                icon: const Icon(
-                                                  Icons
-                                                      .create_new_folder_outlined,
+                                                    if (groups.length <
+                                                        groupTotal)
+                                                      TextButton(
+                                                        onPressed: () =>
+                                                            loadGroups(
+                                                              more: true,
+                                                            ),
+                                                        child: const Text(
+                                                          '更多分组',
+                                                        ),
+                                                      ),
+                                                  ],
                                                 ),
-                                                label: const Text('新建分组'),
                                               ),
-                                            if (dirty ||
-                                                token?['editable'] != true)
-                                              Text(dirty ? '有未保存的修改' : '只读'),
-                                          ],
+                                              if (token?['editable'] == true &&
+                                                  defaultTargetPlatform !=
+                                                      TargetPlatform.macOS)
+                                                TextButton.icon(
+                                                  key: const Key('new-group'),
+                                                  onPressed:
+                                                      commands.isArgumentEnabled(
+                                                        groupEditorCommand,
+                                                        const GroupEditorRequest(),
+                                                      )
+                                                      ? () =>
+                                                            dispatchGroupEditor()
+                                                      : null,
+                                                  icon: const Icon(
+                                                    Icons
+                                                        .create_new_folder_outlined,
+                                                  ),
+                                                  label: const Text('新建分组'),
+                                                ),
+                                              if (dirty ||
+                                                  token?['editable'] != true)
+                                                Text(dirty ? '有未保存的修改' : '只读'),
+                                            ],
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -10131,463 +10119,488 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                     ),
                                   ),
                                 if (showList)
-                                  Container(
-                                    width: wide
-                                        ? effectiveListWidth
-                                        : medium
-                                        ? (showSidebar
-                                              ? width - sidebarWidth - 6
-                                              : effectiveListWidth)
-                                        : width,
-                                    child: Material(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .surface,
-                                      child: Column(
-                                        children: [
-                                          if (narrow)
-                                            Align(
-                                              alignment: Alignment.centerLeft,
-                                              child: TextButton.icon(
-                                                key: const Key(
-                                                  'list-to-groups',
+                                  contextPane(
+                                    Container(
+                                      width: wide
+                                          ? effectiveListWidth
+                                          : medium
+                                          ? (showSidebar
+                                                ? width - sidebarWidth - 6
+                                                : effectiveListWidth)
+                                          : width,
+                                      child: Material(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .surface,
+                                        child: Column(
+                                          children: [
+                                            if (narrow)
+                                              Align(
+                                                alignment: Alignment.centerLeft,
+                                                child: TextButton.icon(
+                                                  key: const Key(
+                                                    'list-to-groups',
+                                                  ),
+                                                  onPressed: () =>
+                                                      navigationController
+                                                          .showPane(
+                                                            NavigationPane
+                                                                .groups,
+                                                          ),
+                                                  icon: const Icon(
+                                                    Icons.arrow_back,
+                                                  ),
+                                                  label: const Text('分组'),
                                                 ),
-                                                onPressed: () =>
-                                                    navigationController
-                                                        .showPane(
-                                                          NavigationPane.groups,
+                                              ),
+                                            Padding(
+                                              padding: const EdgeInsets.all(16),
+                                              child: Row(
+                                                children: [
+                                                  Expanded(
+                                                    child: platformSearchField(
+                                                      TextField(
+                                                        autofillHints: null,
+                                                        enableIMEPersonalizedLearning:
+                                                            false,
+                                                        enableSuggestions:
+                                                            false,
+                                                        autocorrect: false,
+                                                        smartDashesType:
+                                                            SmartDashesType
+                                                                .disabled,
+                                                        smartQuotesType:
+                                                            SmartQuotesType
+                                                                .disabled,
+                                                        spellCheckConfiguration:
+                                                            const SpellCheckConfiguration.disabled(),
+                                                        key: const Key(
+                                                          'filter',
                                                         ),
-                                                icon: const Icon(
-                                                  Icons.arrow_back,
-                                                ),
-                                                label: const Text('分组'),
+                                                        controller: filter,
+                                                        focusNode: searchFocus,
+                                                        onChanged:
+                                                            searchChanged,
+                                                        decoration:
+                                                            const InputDecoration(
+                                                              prefixIcon: Icon(
+                                                                Icons.search,
+                                                              ),
+                                                              hintText: '搜索标题、用户名、网址或分组',
+                                                              border:
+                                                                  OutlineInputBorder(),
+                                                            ),
+                                                      ),
+                                                      onNavigate:
+                                                          moveSelectionBy,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 8),
+                                                  if (defaultTargetPlatform ==
+                                                          TargetPlatform
+                                                              .macOS &&
+                                                      !batchSelecting &&
+                                                      token?['editable'] ==
+                                                          true)
+                                                    IconButton(
+                                                      key: const Key(
+                                                        'batch-select-toggle',
+                                                      ),
+                                                      tooltip: '选择多个条目',
+                                                      onPressed: busy || editing
+                                                          ? null
+                                                          : beginBatchSelection,
+                                                      icon: const Icon(
+                                                        Icons.checklist,
+                                                        semanticLabel: '选择多个条目',
+                                                      ),
+                                                    ),
+                                                ],
                                               ),
                                             ),
-                                          Padding(
-                                            padding: const EdgeInsets.all(16),
-                                            child: Row(
-                                              children: [
-                                                Expanded(
-                                                  child: platformSearchField(
-                                                    TextField(
-                                                      autofillHints: null,
-                                                      enableIMEPersonalizedLearning:
-                                                          false,
-                                                      enableSuggestions: false,
-                                                      autocorrect: false,
-                                                      smartDashesType:
-                                                          SmartDashesType
-                                                              .disabled,
-                                                      smartQuotesType:
-                                                          SmartQuotesType
-                                                              .disabled,
-                                                      spellCheckConfiguration:
-                                                          const SpellCheckConfiguration.disabled(),
-                                                      key: const Key('filter'),
-                                                      controller: filter,
-                                                      focusNode: searchFocus,
-                                                      onChanged: searchChanged,
-                                                      decoration:
-                                                          const InputDecoration(
-                                                            prefixIcon: Icon(
-                                                              Icons.search,
+                                            Padding(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 16,
+                                                  ),
+                                              child: Row(
+                                                children: [
+                                                  if (!batchSelecting &&
+                                                      defaultTargetPlatform !=
+                                                          TargetPlatform.macOS)
+                                                    TextButton.icon(
+                                                      key: const Key(
+                                                        'batch-select-toggle',
+                                                      ),
+                                                      onPressed:
+                                                          token?['editable'] !=
+                                                                  true ||
+                                                              busy ||
+                                                              editing
+                                                          ? null
+                                                          : beginBatchSelection,
+                                                      icon: const Icon(
+                                                        Icons.checklist,
+                                                      ),
+                                                      label: const Text('批量选择'),
+                                                    )
+                                                  else if (batchSelecting) ...[
+                                                    Text(
+                                                      batchIDs.isEmpty
+                                                          ? '选择条目'
+                                                          : '已选 ${batchIDs.length}',
+                                                    ),
+                                                    const Spacer(),
+                                                    if (batchIDs.isNotEmpty &&
+                                                        !recycledGroup)
+                                                      IconButton(
+                                                        key: const Key(
+                                                          'batch-move',
+                                                        ),
+                                                        tooltip: '移动所选条目',
+                                                        onPressed:
+                                                            commandHandler(
+                                                              AppCommand
+                                                                  .batchMove,
                                                             ),
-                                                            hintText: '搜索标题、用户名、网址或分组',
-                                                            border:
-                                                                OutlineInputBorder(),
-                                                          ),
-                                                    ),
-                                                    onNavigate: moveSelectionBy,
-                                                  ),
-                                                ),
-                                                const SizedBox(width: 8),
-                                                if (defaultTargetPlatform ==
-                                                        TargetPlatform.macOS &&
-                                                    !batchSelecting &&
-                                                    token?['editable'] == true)
-                                                  IconButton(
-                                                    key: const Key(
-                                                      'batch-select-toggle',
-                                                    ),
-                                                    tooltip: '选择多个条目',
-                                                    onPressed: busy || editing
-                                                        ? null
-                                                        : beginBatchSelection,
-                                                    icon: const Icon(
-                                                      Icons.checklist,
-                                                      semanticLabel: '选择多个条目',
-                                                    ),
-                                                  ),
-                                              ],
-                                            ),
-                                          ),
-                                          Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 16,
-                                            ),
-                                            child: Row(
-                                              children: [
-                                                if (!batchSelecting &&
-                                                    defaultTargetPlatform !=
-                                                        TargetPlatform.macOS)
-                                                  TextButton.icon(
-                                                    key: const Key(
-                                                      'batch-select-toggle',
-                                                    ),
-                                                    onPressed:
-                                                        token?['editable'] !=
-                                                                true ||
-                                                            busy ||
-                                                            editing
-                                                        ? null
-                                                        : beginBatchSelection,
-                                                    icon: const Icon(
-                                                      Icons.checklist,
-                                                    ),
-                                                    label: const Text('批量选择'),
-                                                  )
-                                                else if (batchSelecting) ...[
-                                                  Text(
-                                                    batchIDs.isEmpty
-                                                        ? '选择条目'
-                                                        : '已选 ${batchIDs.length}',
-                                                  ),
-                                                  const Spacer(),
-                                                  if (batchIDs.isNotEmpty &&
-                                                      !recycledGroup)
-                                                    IconButton(
-                                                      key: const Key(
-                                                        'batch-move',
+                                                        icon: const Icon(
+                                                          Icons
+                                                              .drive_file_move_outlined,
+                                                          semanticLabel:
+                                                              '移动所选条目',
+                                                        ),
                                                       ),
-                                                      tooltip: '移动所选条目',
-                                                      onPressed: commandHandler(
-                                                        AppCommand.batchMove,
+                                                    if (batchIDs.isNotEmpty)
+                                                      IconButton(
+                                                        key: const Key(
+                                                          'batch-tags',
+                                                        ),
+                                                        tooltip: '添加标签',
+                                                        onPressed:
+                                                            commandHandler(
+                                                              AppCommand
+                                                                  .batchTags,
+                                                            ),
+                                                        icon: const Icon(
+                                                          Icons.label_outline,
+                                                          semanticLabel:
+                                                              '为所选条目添加标签',
+                                                        ),
                                                       ),
-                                                      icon: const Icon(
-                                                        Icons
-                                                            .drive_file_move_outlined,
-                                                        semanticLabel: '移动所选条目',
-                                                      ),
-                                                    ),
-                                                  if (batchIDs.isNotEmpty)
-                                                    IconButton(
-                                                      key: const Key(
-                                                        'batch-tags',
-                                                      ),
-                                                      tooltip: '添加标签',
-                                                      onPressed: commandHandler(
-                                                        AppCommand.batchTags,
-                                                      ),
-                                                      icon: const Icon(
-                                                        Icons.label_outline,
-                                                        semanticLabel:
-                                                            '为所选条目添加标签',
-                                                      ),
-                                                    ),
-                                                  if (batchIDs.isNotEmpty)
-                                                    IconButton(
-                                                      key: const Key(
-                                                        'batch-recycle',
-                                                      ),
-                                                      tooltip: recycledGroup
-                                                          ? '恢复所选条目'
-                                                          : '移入回收站',
-                                                      onPressed: commandHandler(
-                                                        recycledGroup
-                                                            ? AppCommand
-                                                                  .batchRestore
-                                                            : AppCommand
-                                                                  .batchTrash,
-                                                      ),
-                                                      icon: Icon(
-                                                        recycledGroup
-                                                            ? Icons
-                                                                  .restore_outlined
-                                                            : Icons
-                                                                  .delete_outline,
-                                                        semanticLabel:
-                                                            recycledGroup
+                                                    if (batchIDs.isNotEmpty)
+                                                      IconButton(
+                                                        key: const Key(
+                                                          'batch-recycle',
+                                                        ),
+                                                        tooltip: recycledGroup
                                                             ? '恢复所选条目'
                                                             : '移入回收站',
+                                                        onPressed: commandHandler(
+                                                          recycledGroup
+                                                              ? AppCommand
+                                                                    .batchRestore
+                                                              : AppCommand
+                                                                    .batchTrash,
+                                                        ),
+                                                        icon: Icon(
+                                                          recycledGroup
+                                                              ? Icons
+                                                                    .restore_outlined
+                                                              : Icons
+                                                                    .delete_outline,
+                                                          semanticLabel:
+                                                              recycledGroup
+                                                              ? '恢复所选条目'
+                                                              : '移入回收站',
+                                                        ),
                                                       ),
+                                                    TextButton(
+                                                      key: const Key(
+                                                        'batch-cancel',
+                                                      ),
+                                                      onPressed: busy
+                                                          ? null
+                                                          : () => setState(() {
+                                                              batchSelecting =
+                                                                  false;
+                                                              batchIDs.clear();
+                                                              batchAnchorID =
+                                                                  null;
+                                                              selectionRequest++;
+                                                            }),
+                                                      child: const Text('取消'),
                                                     ),
-                                                  TextButton(
-                                                    key: const Key(
-                                                      'batch-cancel',
-                                                    ),
-                                                    onPressed: busy
-                                                        ? null
-                                                        : () => setState(() {
-                                                            batchSelecting =
-                                                                false;
-                                                            batchIDs.clear();
-                                                            batchAnchorID =
-                                                                null;
-                                                            selectionRequest++;
-                                                          }),
-                                                    child: const Text('取消'),
-                                                  ),
+                                                  ],
                                                 ],
-                                              ],
+                                              ),
                                             ),
-                                          ),
-                                          Expanded(
-                                            child: Focus(
-                                              focusNode: entryListFocus,
-                                              onKeyEvent: (node, event) {
-                                                if (event is! KeyDownEvent ||
-                                                    event.logicalKey !=
-                                                        LogicalKeyboardKey
-                                                            .keyA ||
-                                                    !HardwareKeyboard
-                                                        .instance
-                                                        .isMetaPressed ||
-                                                    token?['editable'] !=
-                                                        true ||
-                                                    busy ||
-                                                    editing ||
-                                                    entries.isEmpty) {
-                                                  return KeyEventResult.ignored;
-                                                }
-                                                selectAllVisibleEntries();
-                                                return KeyEventResult.handled;
-                                              },
-                                              child: Builder(
-                                                builder: (context) {
-                                                  if (loadingFilteredEntries) {
-                                                    return const Center(
-                                                      child:
-                                                          CircularProgressIndicator(),
-                                                    );
+                                            Expanded(
+                                              child: Focus(
+                                                focusNode: entryListFocus,
+                                                onKeyEvent: (node, event) {
+                                                  if (event is! KeyDownEvent ||
+                                                      event.logicalKey !=
+                                                          LogicalKeyboardKey
+                                                              .keyA ||
+                                                      !HardwareKeyboard
+                                                          .instance
+                                                          .isMetaPressed ||
+                                                      token?['editable'] !=
+                                                          true ||
+                                                      busy ||
+                                                      editing ||
+                                                      entries.isEmpty) {
+                                                    return KeyEventResult
+                                                        .ignored;
                                                   }
-                                                  if (entryListError != null) {
-                                                    return Center(
-                                                      child: Padding(
-                                                        padding:
-                                                            const EdgeInsets.all(
-                                                              20,
-                                                            ),
-                                                        child: Column(
-                                                          mainAxisSize:
-                                                              MainAxisSize.min,
-                                                          children: [
-                                                            Text(
-                                                              entryListError!,
-                                                              textAlign:
-                                                                  TextAlign
-                                                                      .center,
-                                                            ),
-                                                            const SizedBox(
-                                                              height: 8,
-                                                            ),
-                                                            TextButton(
-                                                              onPressed:
-                                                                  busy ||
-                                                                      editing ||
-                                                                      leaving
-                                                                  ? null
-                                                                  : () =>
-                                                                        page(0),
-                                                              child: const Text(
-                                                                '重试加载',
+                                                  selectAllVisibleEntries();
+                                                  return KeyEventResult.handled;
+                                                },
+                                                child: Builder(
+                                                  builder: (context) {
+                                                    if (loadingFilteredEntries) {
+                                                      return const Center(
+                                                        child:
+                                                            CircularProgressIndicator(),
+                                                      );
+                                                    }
+                                                    if (entryListError !=
+                                                        null) {
+                                                      return Center(
+                                                        child: Padding(
+                                                          padding:
+                                                              const EdgeInsets.all(
+                                                                20,
                                                               ),
-                                                            ),
-                                                          ],
-                                                        ),
-                                                      ),
-                                                    );
-                                                  }
-                                                  final shown = entries;
-                                                  if (shown.isEmpty)
-                                                    return Center(
-                                                      child: Text(
-                                                        recentOnly
-                                                            ? '没有最近使用的条目'
-                                                            : favoritesOnly
-                                                            ? '没有收藏条目'
-                                                            : '没有匹配的条目',
-                                                      ),
-                                                    );
-                                                  return ListView.builder(
-                                                    padding:
-                                                        const EdgeInsets.symmetric(
-                                                          horizontal: 12,
-                                                        ),
-                                                    itemCount: shown.length,
-                                                    itemBuilder: (context, index) {
-                                                      final entry =
-                                                          shown[index];
-                                                      return GestureDetector(
-                                                        onSecondaryTapDown:
-                                                            (
-                                                              details,
-                                                            ) => unawaited(
-                                                              showEntryContextMenu(
-                                                                entry,
-                                                                details
-                                                                    .globalPosition,
+                                                          child: Column(
+                                                            mainAxisSize:
+                                                                MainAxisSize
+                                                                    .min,
+                                                            children: [
+                                                              Text(
+                                                                entryListError!,
+                                                                textAlign:
+                                                                    TextAlign
+                                                                        .center,
                                                               ),
-                                                            ),
-                                                        child: Listener(
-                                                          onPointerDown: (_) {
-                                                            pointerEntryID =
-                                                                entry['id']
-                                                                    as String;
-                                                            pointerModifiers =
-                                                                coreChannel
-                                                                    .invokeMapMethod<
-                                                                      String,
-                                                                      bool
-                                                                    >(
-                                                                      'pointerModifiers',
-                                                                    )
-                                                                    .catchError(
-                                                                      (
-                                                                        Object
-                                                                        _,
-                                                                      ) => null,
-                                                                    );
-                                                          },
-                                                          child: ListTile(
-                                                            key: Key(
-                                                              'entry-$index',
-                                                            ),
-                                                            dense: false,
-                                                            minVerticalPadding:
-                                                                widget.listDensity ==
-                                                                    'compact'
-                                                                ? 4
-                                                                : 8,
-                                                            selected:
-                                                                selected ==
-                                                                entry['id'],
-                                                            leading:
-                                                                batchSelecting
-                                                                ? Checkbox(
-                                                                    key: Key(
-                                                                      'batch-check-${entry['id']}',
+                                                              const SizedBox(
+                                                                height: 8,
+                                                              ),
+                                                              TextButton(
+                                                                onPressed:
+                                                                    busy ||
+                                                                        editing ||
+                                                                        leaving
+                                                                    ? null
+                                                                    : () =>
+                                                                          page(
+                                                                            0,
+                                                                          ),
+                                                                child:
+                                                                    const Text(
+                                                                      '重试加载',
                                                                     ),
-                                                                    value: batchIDs
-                                                                        .contains(
-                                                                          entry['id'],
-                                                                        ),
-                                                                    onChanged:
-                                                                        busy
-                                                                        ? null
-                                                                        : (_) {
-                                                                            pointerEntryID =
-                                                                                null;
-                                                                            pointerModifiers =
-                                                                                null;
-                                                                            toggleBatchSelection(
-                                                                              entry['id'] as String,
-                                                                            );
-                                                                          },
-                                                                  )
-                                                                : Icon(
-                                                                    favoriteIDs.contains(
-                                                                          entry['id'],
-                                                                        )
-                                                                        ? Icons
-                                                                              .star
-                                                                        : Icons
-                                                                              .key_outlined,
-                                                                    semanticLabel:
-                                                                        favoriteIDs.contains(
-                                                                          entry['id'],
-                                                                        )
-                                                                        ? '已收藏'
-                                                                        : '条目',
-                                                                  ),
-                                                            title: Text(
-                                                              entry['title']
-                                                                      as String? ??
-                                                                  '条目',
-                                                              maxLines: 1,
-                                                              overflow:
-                                                                  TextOverflow
-                                                                      .ellipsis,
-                                                            ),
-                                                            subtitle:
-                                                                (entry['username']
-                                                                            as String?)
-                                                                        ?.isNotEmpty ==
-                                                                    true
-                                                                ? Text(
-                                                                    entry['username']
-                                                                        as String,
-                                                                    maxLines: 1,
-                                                                    overflow:
-                                                                        TextOverflow
-                                                                            .ellipsis,
-                                                                  )
-                                                                : null,
-                                                            onTap: busy
-                                                                ? null
-                                                                : () => unawaited(
-                                                                    activateEntry(
-                                                                      entry,
-                                                                      shown,
-                                                                    ),
-                                                                  ),
+                                                              ),
+                                                            ],
                                                           ),
                                                         ),
                                                       );
-                                                    },
-                                                  );
-                                                },
+                                                    }
+                                                    final shown = entries;
+                                                    if (shown.isEmpty)
+                                                      return Center(
+                                                        child: Text(
+                                                          recentOnly
+                                                              ? '没有最近使用的条目'
+                                                              : favoritesOnly
+                                                              ? '没有收藏条目'
+                                                              : '没有匹配的条目',
+                                                        ),
+                                                      );
+                                                    return ListView.builder(
+                                                      padding:
+                                                          const EdgeInsets.symmetric(
+                                                            horizontal: 12,
+                                                          ),
+                                                      itemCount: shown.length,
+                                                      itemBuilder: (context, index) {
+                                                        final entry =
+                                                            shown[index];
+                                                        return GestureDetector(
+                                                          onSecondaryTapDown:
+                                                              (
+                                                                details,
+                                                              ) => unawaited(
+                                                                showEntryContextMenu(
+                                                                  entry,
+                                                                  details
+                                                                      .globalPosition,
+                                                                ),
+                                                              ),
+                                                          child: Listener(
+                                                            onPointerDown: (_) {
+                                                              pointerEntryID =
+                                                                  entry['id']
+                                                                      as String;
+                                                              pointerModifiers =
+                                                                  coreChannel
+                                                                      .invokeMapMethod<
+                                                                        String,
+                                                                        bool
+                                                                      >(
+                                                                        'pointerModifiers',
+                                                                      )
+                                                                      .catchError(
+                                                                        (
+                                                                          Object
+                                                                          _,
+                                                                        ) =>
+                                                                            null,
+                                                                      );
+                                                            },
+                                                            child: ListTile(
+                                                              key: Key(
+                                                                'entry-$index',
+                                                              ),
+                                                              dense: false,
+                                                              minVerticalPadding:
+                                                                  widget.listDensity ==
+                                                                      'compact'
+                                                                  ? 4
+                                                                  : 8,
+                                                              selected:
+                                                                  selected ==
+                                                                  entry['id'],
+                                                              leading:
+                                                                  batchSelecting
+                                                                  ? Checkbox(
+                                                                      key: Key(
+                                                                        'batch-check-${entry['id']}',
+                                                                      ),
+                                                                      value: batchIDs
+                                                                          .contains(
+                                                                            entry['id'],
+                                                                          ),
+                                                                      onChanged:
+                                                                          busy
+                                                                          ? null
+                                                                          : (
+                                                                              _,
+                                                                            ) {
+                                                                              pointerEntryID = null;
+                                                                              pointerModifiers = null;
+                                                                              toggleBatchSelection(
+                                                                                entry['id'] as String,
+                                                                              );
+                                                                            },
+                                                                    )
+                                                                  : Icon(
+                                                                      favoriteIDs.contains(
+                                                                            entry['id'],
+                                                                          )
+                                                                          ? Icons.star
+                                                                          : Icons.key_outlined,
+                                                                      semanticLabel:
+                                                                          favoriteIDs.contains(
+                                                                            entry['id'],
+                                                                          )
+                                                                          ? '已收藏'
+                                                                          : '条目',
+                                                                    ),
+                                                              title: Text(
+                                                                entry['title']
+                                                                        as String? ??
+                                                                    '条目',
+                                                                maxLines: 1,
+                                                                overflow:
+                                                                    TextOverflow
+                                                                        .ellipsis,
+                                                              ),
+                                                              subtitle:
+                                                                  (entry['username']
+                                                                              as String?)
+                                                                          ?.isNotEmpty ==
+                                                                      true
+                                                                  ? Text(
+                                                                      entry['username']
+                                                                          as String,
+                                                                      maxLines:
+                                                                          1,
+                                                                      overflow:
+                                                                          TextOverflow
+                                                                              .ellipsis,
+                                                                    )
+                                                                  : null,
+                                                              onTap: busy
+                                                                  ? null
+                                                                  : () => unawaited(
+                                                                      activateEntry(
+                                                                        entry,
+                                                                        shown,
+                                                                      ),
+                                                                    ),
+                                                            ),
+                                                          ),
+                                                        );
+                                                      },
+                                                    );
+                                                  },
+                                                ),
                                               ),
                                             ),
-                                          ),
-                                          Row(
-                                            children: [
-                                              if (offset > 0 ||
-                                                  offset + entries.length <
-                                                      total)
-                                                IconButton(
-                                                  onPressed: offset > 0
-                                                      ? () => page(offset - 100)
-                                                      : null,
-                                                  tooltip: '上一页条目',
-                                                  icon: const Icon(
-                                                    Icons.chevron_left,
-                                                    semanticLabel: '上一页条目',
+                                            Row(
+                                              children: [
+                                                if (offset > 0 ||
+                                                    offset + entries.length <
+                                                        total)
+                                                  IconButton(
+                                                    onPressed: offset > 0
+                                                        ? () =>
+                                                              page(offset - 100)
+                                                        : null,
+                                                    tooltip: '上一页条目',
+                                                    icon: const Icon(
+                                                      Icons.chevron_left,
+                                                      semanticLabel: '上一页条目',
+                                                    ),
+                                                  ),
+                                                Expanded(
+                                                  child: Padding(
+                                                    padding:
+                                                        const EdgeInsets.symmetric(
+                                                          horizontal: 16,
+                                                          vertical: 8,
+                                                        ),
+                                                    child: Text(
+                                                      '$total 个条目',
+                                                      textAlign: TextAlign.left,
+                                                      style: Theme.of(context)
+                                                          .textTheme
+                                                          .bodySmall,
+                                                    ),
                                                   ),
                                                 ),
-                                              Expanded(
-                                                child: Padding(
-                                                  padding:
-                                                      const EdgeInsets.symmetric(
-                                                        horizontal: 16,
-                                                        vertical: 8,
-                                                      ),
-                                                  child: Text(
-                                                    '$total 个条目',
-                                                    textAlign: TextAlign.left,
-                                                    style: Theme.of(context)
-                                                        .textTheme
-                                                        .bodySmall,
+                                                if (offset > 0 ||
+                                                    offset + entries.length <
+                                                        total)
+                                                  IconButton(
+                                                    onPressed:
+                                                        offset +
+                                                                entries.length <
+                                                            total
+                                                        ? () =>
+                                                              page(offset + 100)
+                                                        : null,
+                                                    tooltip: '下一页条目',
+                                                    icon: const Icon(
+                                                      Icons.chevron_right,
+                                                      semanticLabel: '下一页条目',
+                                                    ),
                                                   ),
-                                                ),
-                                              ),
-                                              if (offset > 0 ||
-                                                  offset + entries.length <
-                                                      total)
-                                                IconButton(
-                                                  onPressed:
-                                                      offset + entries.length <
-                                                          total
-                                                      ? () => page(offset + 100)
-                                                      : null,
-                                                  tooltip: '下一页条目',
-                                                  icon: const Icon(
-                                                    Icons.chevron_right,
-                                                    semanticLabel: '下一页条目',
-                                                  ),
-                                                ),
-                                            ],
-                                          ),
-                                        ],
+                                              ],
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -10619,7 +10632,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                           .surface,
                                       child: Column(
                                         children: [
-                                          if (narrow)
+                                          if (narrow && !workspaceOpen)
                                             Align(
                                               alignment: Alignment.centerLeft,
                                               child: TextButton.icon(
@@ -10644,10 +10657,22 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                               child: GestureDetector(
                                                 behavior:
                                                     HitTestBehavior.translucent,
-                                                onTap: () =>
+                                                onTap: workspaceOpen ? null : () =>
                                                     inspectorActionFocus
                                                         .requestFocus(),
-                                                child: detailPanel(),
+                                                child: workspaceOpen
+                                                    ? entryEditor()
+                                                    : Align(
+                                                        alignment:
+                                                            Alignment.topLeft,
+                                                        child: ConstrainedBox(
+                                                          constraints:
+                                                              const BoxConstraints(
+                                                                maxWidth: 720,
+                                                              ),
+                                                          child: detailPanel(),
+                                                        ),
+                                                      ),
                                               ),
                                             ),
                                           ),
