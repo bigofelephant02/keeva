@@ -1,3 +1,4 @@
+import '../../lib/application/vault_workspace_access.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/document_vaults.dart';
@@ -5,6 +6,7 @@ import 'package:keeplune/application/vault_entry_page.dart';
 import 'package:keeplune/platform/contracts.dart';
 
 class Entry extends ChangeNotifier implements VaultEntryUseCase {
+  @override VaultWorkspaceAccess? get workspace => null;
   @override
   List<RecentLocation> recent = [];
   @override

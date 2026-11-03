@@ -1,3 +1,4 @@
+import 'vault_workspace_page.dart';
 import '../entry_theme.dart';
 
 import 'package:flutter/material.dart';
@@ -24,6 +25,7 @@ class VaultEntryPage extends StatefulWidget {
 class _VaultEntryPageState extends State<VaultEntryPage>
     with WidgetsBindingObserver {
   late final VaultEntryUseCase model = widget.createUseCase();
+  final workspaceNavigator = GlobalKey<NavigatorState>();
   final title = TextEditingController(text: '我的密码库');
   final password = TextEditingController();
   final confirmation = TextEditingController();
@@ -217,7 +219,7 @@ class _VaultEntryPageState extends State<VaultEntryPage>
           color: d.surface,
           child: Column(
             children: [
-              if (!welcome && (creating || model.unlocked))
+              if (!welcome && creating)
                 Row(
                   children: [
                     KIconButton(
@@ -237,44 +239,17 @@ class _VaultEntryPageState extends State<VaultEntryPage>
               Expanded(
                 child: !creating && !model.unlocked
                     ? accessPage()
-                    : model.unlocked
-                    ? Column(
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Text(
-                              vaultDisplayName(model.name ?? '密码库'),
-                              style: d.typography.pageTitle,
-                            ),
+                    : !creating && model.unlocked
+                    ? NavigatorPopHandler(
+                        onPopWithResult: (_) => workspaceNavigator.currentState?.maybePop(),
+                        child: Navigator(key: workspaceNavigator, onGenerateRoute: (_) => MaterialPageRoute<void>(
+                          builder: (_) => VaultWorkspacePage(
+                            access: model.workspace!,
+                            name: vaultDisplayName(model.name ?? '密码库'),
+                            onSwitch: switchVault,
+                            onLock: model.lock,
                           ),
-                          Text(
-                            '只读',
-                            style: d.typography.body.copyWith(
-                              color: d.secondary,
-                            ),
-                          ),
-                          Expanded(
-                            child: model.entries.isEmpty
-                                ? Center(
-                                    child: Text(
-                                      '暂无条目',
-                                      style: d.typography.body.copyWith(
-                                        color: d.secondary,
-                                      ),
-                                    ),
-                                  )
-                                : ListView.builder(
-                                    itemCount: model.entries.length,
-                                    itemBuilder: (_, i) => KItem(
-                                      leading: const Icon(Icons.key_outlined),
-                                      title: Text(
-                                        model.entries[i].title,
-                                        style: d.typography.body,
-                                      ),
-                                    ),
-                                  ),
-                          ),
-                        ],
+                        )),
                       )
                     : LayoutBuilder(
                         builder: (context, bounds) => SingleChildScrollView(

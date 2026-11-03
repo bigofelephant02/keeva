@@ -1,3 +1,5 @@
+import 'vault_workspace_access.dart';
+import '../bridge/editing_state.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -23,6 +25,7 @@ abstract interface class VaultEntryUseCase implements Listenable {
   String? get error;
   String? get name;
   bool get unlocked;
+  VaultWorkspaceAccess? get workspace;
   List<DocumentEntry> get entries;
   Future<bool> open();
   Future<bool> create(String title, String password);
@@ -86,6 +89,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   String? error;
   String? get name => _document?.name ?? (recent.isNotEmpty ? recent.first.name : null);
   bool get unlocked => _session != null;
+  VaultWorkspaceAccess? _workspace;
+  VaultWorkspaceAccess? get workspace => _workspace;
+
   List<DocumentEntry> entries = const [];
   Future<void> _initialize() => _initializing ??= runtime.initialize();
   String _message(Object e) => switch (e) {
@@ -142,6 +148,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       candidate = null;
       _source = source;
       _session = null;
+    _workspace = null;
       _document = selected;
       entries = const [];
       if (previous != null) await files.release(previous.id);
@@ -228,6 +235,11 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       );
       if (generation != _generation) return;
       _session = result;
+      _workspace = RustVaultWorkspaceAccess(BridgeUnlockState(
+        host: result.host.toInt(), handle: result.sessionHandle.toInt(),
+        epoch: result.epoch.toInt(), editable: result.editable,
+        selection: _document!.id,
+      ), () => !_disposed && generation == _generation && identical(_session, result));
       entries = [
         for (final e in page.entries) DocumentEntry(e.id, e.title ?? '未命名条目'),
       ];
@@ -237,6 +249,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         _host = null;
         _source = null;
         _session = null;
+    _workspace = null;
       }
       rethrow;
     }
@@ -249,6 +262,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     _host = null;
     _source = null;
     _session = null;
+    _workspace = null;
     entries = const [];
     busy = false;
     error = null;
@@ -261,6 +275,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     _host = null;
     _source = null;
     _session = null;
+    _workspace = null;
     final old = _document;
     _document = null;
     _activeRecentId = null;

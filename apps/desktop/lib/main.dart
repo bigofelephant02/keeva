@@ -1,3 +1,4 @@
+import 'entry_list_row.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -10376,22 +10377,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                                             null,
                                                                       );
                                                             },
-                                                            child: KItem(
-                                                              key: Key(
-                                                                'entry-$index',
-                                                              ),
-                                                              dense: false,
-                                                              minTileHeight: widget.listDensity == 'compact' ? 56 : 64,
-                                                              horizontalTitleGap: 14,
-                                                              contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                                                              minVerticalPadding:
-                                                                  widget.listDensity ==
-                                                                      'compact'
-                                                                  ? 4
-                                                                  : 6,
-                                                              selected:
-                                                                  selected ==
-                                                                  entry['id'],
+                                                            child: EntryListRow(
+                                                              key: Key('entry-$index'),
+                                                              compact: widget.listDensity == 'compact',
+                                                              selected: selected == entry['id'],
+                                                              title: entry['title'] as String? ?? '条目',
+                                                              username: entry['username'] as String?,
                                                               leading:
                                                                   batchSelecting
                                                                   ? KCheckbox(
@@ -10419,32 +10410,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                                       title: entry['title'] as String? ?? '',
                                                                       size: 40,
                                                                     ),
-                                                              title: Text(
-                                                                entry['title']
-                                                                        as String? ??
-                                                                    '条目',
-                                                                style: entryDesign(context).typography.entryTitle,
-                                                                maxLines: 1,
-                                                                overflow:
-                                                                    TextOverflow
-                                                                        .ellipsis,
-                                                              ),
-                                                              subtitle:
-                                                                  (entry['username']
-                                                                              as String?)
-                                                                          ?.isNotEmpty ==
-                                                                      true
-                                                                  ? Text(
-                                                                      entry['username']
-                                                                          as String,
-                                                                      style: entryDesign(context).typography.entrySubtitle.copyWith(color: entryDesign(context).secondary),
-                                                                      maxLines:
-                                                                          1,
-                                                                      overflow:
-                                                                          TextOverflow
-                                                                              .ellipsis,
-                                                                    )
-                                                                  : null,
                                                               onTap: busy
                                                                   ? null
                                                                   : () => unawaited(

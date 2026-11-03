@@ -1,3 +1,7 @@
+## 2026-11-03 移动工作区接续
+
+移动入口已从欢迎/解锁后的静态标题占位改为Rust查询驱动工作区。读取端口为application/vault_workspace_access.dart，响应式内容位于vault_workspace_page.dart；双端共用EntryListRow/entry_order。详情字段、历史字段按需读取、会话撤销；锁定移除嵌套导航及浮层。尚未完成文档安全回写、编辑/新建、受保护复制、导出与设置修改；当前不展示这些无效动作。桌面旧详情/编辑仍需合并共享，不能宣称全部适配完成。接续执行TASKS顶部共享工作区队列，先打通安全回写，不另建Android/iOS业务页面或绕过Rust保存规则。固定30/37、7未验收。
+
 ## 当前任务：原生响应式设计工作台（2026-11-02，用户纠正后）
 
 规范0.3及packages/keeplune_ui候选已接独立tools/design_gallery。用户明确不接受H5/固定画布，现为macOS Flutter原生Release窗口，随真实窗口约束响应；iOS/Android仅尺寸/输入Profile，无手机框/键盘占位，未做真机承诺。运行python3 scripts/run_design_gallery.py；本地Keeplune Design.app已打开供用户查看。原7357 Web服务已停止、Web入口和产物已移除。正式产品未引用/安装/迁移，共享组件与样板均待用户评审，不运行整套Rust/库测试。
