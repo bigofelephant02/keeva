@@ -9646,7 +9646,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                   ),
                                                 ),
                                               ListTile(
-                                                minTileHeight: 34,
+                                                minTileHeight: 38,
                                                 selectedTileColor: KDesign.of(
                                                   context,
                                                 ).navigationSelection,
@@ -9672,7 +9672,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                 onTap: () => chooseGroup(null),
                                               ),
                                               ListTile(
-                                                minTileHeight: 34,
+                                                minTileHeight: 38,
                                                 selectedTileColor: KDesign.of(
                                                   context,
                                                 ).navigationSelection,
@@ -9719,7 +9719,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                       },
                                               ),
                                               ListTile(
-                                                minTileHeight: 34,
+                                                minTileHeight: 38,
                                                 selectedTileColor: KDesign.of(
                                                   context,
                                                 ).navigationSelection,
@@ -9764,7 +9764,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                       },
                                               ),
                                               ListTile(
-                                                minTileHeight: 34,
+                                                minTileHeight: 38,
                                                 selectedTileColor: KDesign.of(
                                                   context,
                                                 ).navigationSelection,
@@ -9802,7 +9802,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                       groupDragSurface(
                                                         group,
                                                         ListTile(
-                                                          minTileHeight: 34,
+                                                          minTileHeight: 38,
                                                           selectedTileColor:
                                                               KDesign.of(
                                                                 context,

@@ -5,18 +5,18 @@ enum KProfile { desktop, ios, android }
 extension KProfileMetrics on KProfile {
   bool get touch => this != KProfile.desktop;
   double get target => switch (this) {
-    KProfile.desktop => 34,
+    KProfile.desktop => 36,
     KProfile.ios => 44,
     KProfile.android => 48,
   };
-  double get fieldHeight => touch ? 48 : 38;
+  double get fieldHeight => touch ? 48 : 40;
   double get bodySize => this == KProfile.ios
       ? 17
       : touch
       ? 16
-      : 14;
-  double get captionSize => touch ? 14 : 12;
-  double get rowHeight => touch ? 64 : 52;
+      : 15;
+  double get captionSize => touch ? 14 : 13;
+  double get rowHeight => touch ? 64 : 60;
   double get iconSize => touch ? 22 : 18;
   String get label => switch (this) {
     KProfile.desktop => '桌面',
