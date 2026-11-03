@@ -311,12 +311,30 @@ class _VaultEntryPageState extends State<VaultEntryPage>
                                     ),
                                     const SizedBox(height: 12),
                                     if (!creating)
-                                      Center(child: TextButton(
-                                        onPressed: model.busy ? null : switchVault,
-                                        child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                          Flexible(child: Text(vaultDisplayName(model.name!), overflow: TextOverflow.ellipsis)),
-                                          const SizedBox(width: 6), const Icon(Icons.expand_more, size: 18),
-                                        ]),
+                                      Center(child: ConstrainedBox(
+                                        constraints: const BoxConstraints(maxWidth: 256),
+                                        child: IntrinsicWidth(child: TextButton(
+                                          onPressed: model.busy ? null : switchVault,
+                                          style: TextButton.styleFrom(
+                                            foregroundColor: d.secondary,
+                                            disabledForegroundColor: d.disabled,
+                                            textStyle: d.typography.control,
+                                            alignment: Alignment.center,
+                                            minimumSize: Size(64, d.metrics.target),
+                                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                          ),
+                                          child: Row(mainAxisSize: MainAxisSize.min,
+                                            mainAxisAlignment: MainAxisAlignment.center,
+                                            children: [
+                                              Flexible(child: Text(vaultDisplayName(model.name!),
+                                                maxLines: 1, softWrap: false,
+                                                textWidthBasis: TextWidthBasis.longestLine,
+                                                overflow: TextOverflow.ellipsis)),
+                                              const SizedBox(width: 6),
+                                              const Icon(Icons.expand_more, size: 18),
+                                            ],
+                                          ),
+                                        )),
                                       )),
                                     const SizedBox(height: 24),
                                     if (creating) ...[
