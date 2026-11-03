@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'welcome_page.dart';
 import 'entry_theme.dart';
+import 'entry_avatar.dart';
 import 'workspace_header.dart';
 import 'platform/composition.dart';
 import 'platform/contracts.dart';
@@ -8625,30 +8626,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         'Notes': '备注',
       }[key] ??
       key;
-  Widget entryIcon() {
-    final icon = selectedIcon;
-    if (icon?['kind'] == 'custom_png') {
-      final bytes = selectedIconBytes;
-      if (bytes != null && bytes.isNotEmpty) {
-        return Semantics(
-          label: '条目图标',
-          child: ClipRRect(
-            key: const Key('selected-entry-icon'),
-            borderRadius: BorderRadius.circular(6),
-            child: Image.memory(
-              bytes,
-              width: 32,
-              height: 32,
-              fit: BoxFit.contain,
-              errorBuilder: (_, _, _) =>
-                  const Icon(Icons.key_outlined, size: 28),
-            ),
-          ),
-        );
-      }
-    }
-    final index = icon?['index'];
-    final symbol = switch (index) {
+  Widget entryIcon() => EntryAvatar(
+    title: selectedTitle ?? '',
+    bytes: selectedIconBytes,
+    symbol: switch (selectedIcon?['index']) {
       1 => Icons.public_outlined,
       2 => Icons.warning_amber_outlined,
       3 => Icons.dns_outlined,
@@ -8659,10 +8640,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       8 => Icons.code_outlined,
       9 => Icons.badge_outlined,
       10 => Icons.alternate_email,
-      _ => Icons.key_outlined,
-    };
-    return Icon(symbol, size: 28, semanticLabel: '条目图标');
-  }
+      _ => null,
+    },
+    size: 48,
+  );
 
   Widget contextPane(Widget child) => ExcludeFocus(
     excluding: workspaceOpen,
@@ -10500,23 +10481,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                                               );
                                                                             },
                                                                     )
-                                                                  : Icon(
-                                                                      favoriteIDs.contains(
-                                                                            entry['id'],
-                                                                          )
-                                                                          ? Icons.star
-                                                                          : Icons.key_outlined,
-                                                                      semanticLabel:
-                                                                          favoriteIDs.contains(
-                                                                            entry['id'],
-                                                                          )
-                                                                          ? '已收藏'
-                                                                          : '条目',
+                                                                  : EntryAvatar(
+                                                                      title: entry['title'] as String? ?? '',
                                                                     ),
                                                               title: Text(
                                                                 entry['title']
                                                                         as String? ??
                                                                     '条目',
+                                                                style: entryDesign(context).typography.body.copyWith(fontWeight: FontWeight.w500),
                                                                 maxLines: 1,
                                                                 overflow:
                                                                     TextOverflow
@@ -10530,6 +10502,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                                   ? Text(
                                                                       entry['username']
                                                                           as String,
+                                                                      style: entryDesign(context).typography.caption.copyWith(color: entryDesign(context).secondary),
                                                                       maxLines:
                                                                           1,
                                                                       overflow:
