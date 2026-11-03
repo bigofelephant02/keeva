@@ -8807,7 +8807,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                             : (sourceNotice ?? '当前密码库为只读，无法编辑条目'),
                         child: KButton(
                           '编辑',
-                          kind: KButtonKind.tonal,
+                          kind: KButtonKind.quiet,
                           key: const Key('edit-entry-workspace'),
                           onPressed: commandHandler(AppCommand.editEntry),
                           icon: Icons.edit_outlined,
@@ -8928,15 +8928,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               ),
             ),
             if (selectedEntryGroupLabel case final groupLabel?) ...[
-              const SizedBox(height: 4),
-              Text(
+              const SizedBox(height: 16),
+              Row(children: [
+                Icon(Icons.key_rounded, size: 14, color: entryDesign(context).secondary),
+                const SizedBox(width: 8),
+                Expanded(child: Text(
                 groupLabel,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
-              ),
+              )),
+              ]),
             ],
             if (selectedTags.isNotEmpty ||
                 selectedInheritedTags.isNotEmpty) ...[
