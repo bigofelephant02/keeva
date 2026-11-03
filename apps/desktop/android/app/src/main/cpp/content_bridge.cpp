@@ -1,0 +1,61 @@
+#include <jni.h>
+#include <dlfcn.h>
+#include "keeplune.h"
+
+// The existing Rust image owns authority and clears URL bytes after this
+// synchronous callback. No vault/URL cache or second Rust image is created.
+using Revision = uint32_t (*)(uint64_t, KlSessionToken, uint64_t *);
+struct Launch {
+  JNIEnv *env;
+  jobject adapter;
+  uint64_t host;
+  KlSessionToken session;
+  Revision revision;
+};
+static uint32_t launch(void *raw, const uint8_t *bytes, size_t length, uint64_t revision) {
+  auto *c = static_cast<Launch *>(raw);
+  if (!bytes || length == 0 || length > 8192) return 1;
+  uint64_t current = 0;
+  const auto status = c->revision(c->host, c->session, &current);
+  if (status != 0) return status;
+  if (current != revision) return 10;
+  JNIEnv *env = c->env;
+  jbyteArray buffer = env->NewByteArray(static_cast<jsize>(length));
+  if (!buffer) { env->ExceptionClear(); return 9; }
+  env->SetByteArrayRegion(buffer, 0, static_cast<jsize>(length), reinterpret_cast<const jbyte *>(bytes));
+  jclass strings = env->FindClass("java/lang/String");
+  jmethodID constructor = strings ? env->GetMethodID(strings, "<init>", "([BLjava/lang/String;)V") : nullptr;
+  jstring encoding = env->NewStringUTF("UTF-8");
+  jobject url = constructor && encoding ? env->NewObject(strings, constructor, buffer, encoding) : nullptr;
+  jclass adapterClass = env->GetObjectClass(c->adapter);
+  jmethodID open = adapterClass ? env->GetMethodID(adapterClass, "openWebsite", "(Ljava/lang/String;)Z") : nullptr;
+  bool opened = false;
+  if (!env->ExceptionCheck() && url && open) opened = env->CallBooleanMethod(c->adapter, open, url) == JNI_TRUE;
+  if (env->ExceptionCheck()) { env->ExceptionClear(); opened = false; }
+  // Clear temporary byte storage; Java URL exists only for the OS handoff.
+  jbyte *data = env->GetByteArrayElements(buffer, nullptr);
+  if (data) { for (size_t i = 0; i < length; ++i) data[i] = 0; env->ReleaseByteArrayElements(buffer, data, 0); }
+  if (env->ExceptionCheck()) env->ExceptionClear();
+  env->DeleteLocalRef(buffer);
+  if (encoding) env->DeleteLocalRef(encoding);
+  if (url) env->DeleteLocalRef(url);
+  if (strings) env->DeleteLocalRef(strings);
+  if (adapterClass) env->DeleteLocalRef(adapterClass);
+  return opened ? 0 : 11;
+}
+extern "C" JNIEXPORT jint JNICALL
+Java_dev_keeplune_keeplune_ContentActions_consumeWebsite(JNIEnv *env, jobject adapter,
+    jlong host, jlong handle, jlong epoch, jlong ticket) {
+  if (host <= 0 || handle <= 0 || epoch <= 0 || ticket <= 0) return 1;
+  void *library = dlopen("libvault_native.so", RTLD_NOW | RTLD_NOLOAD);
+  if (!library) return 2;
+  using Consume = uint32_t (*)(uint64_t, KlSessionToken, uint64_t, KlWebsiteConsumer, void *);
+  auto consume = reinterpret_cast<Consume>(dlsym(library, "kl_website_consume"));
+  auto revision = reinterpret_cast<Revision>(dlsym(library, "kl_session_revision"));
+  if (!consume || !revision) { dlclose(library); return 2; }
+  KlSessionToken session{static_cast<uint64_t>(handle), static_cast<uint64_t>(epoch)};
+  Launch context{env, adapter, static_cast<uint64_t>(host), session, revision};
+  const auto status = consume(context.host, session, static_cast<uint64_t>(ticket), launch, &context);
+  dlclose(library);
+  return static_cast<jint>(status);
+}

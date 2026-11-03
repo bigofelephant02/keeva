@@ -1,5 +1,8 @@
+import '../preferences_dialog.dart';
+import '../platform/content_actions.dart';
 import 'vault_workspace_access.dart';
 import '../bridge/editing_state.dart';
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -36,7 +39,16 @@ abstract interface class VaultEntryUseCase implements Listenable {
 }
 
 class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
-  DocumentVaults(this.files, this.runtime);
+  DocumentVaults(
+    this.files,
+    this.runtime, {
+    this.clipboard,
+    this.websiteLauncher,
+    this.preferences,
+  });
+  final AppPreferences Function()? preferences;
+  final SensitiveClipboard? clipboard;
+  final EntryWebsiteLauncher? websiteLauncher;
   final DocumentFiles files;
   final CoreRuntime runtime;
   Future<void>? _initializing;
@@ -87,7 +99,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
 
   bool busy = false;
   String? error;
-  String? get name => _document?.name ?? (recent.isNotEmpty ? recent.first.name : null);
+  String? get name =>
+      _document?.name ?? (recent.isNotEmpty ? recent.first.name : null);
   bool get unlocked => _session != null;
   VaultWorkspaceAccess? _workspace;
   VaultWorkspaceAccess? get workspace => _workspace;
@@ -148,7 +161,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       candidate = null;
       _source = source;
       _session = null;
-    _workspace = null;
+      _workspace = null;
       _document = selected;
       entries = const [];
       if (previous != null) await files.release(previous.id);
@@ -235,11 +248,22 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       );
       if (generation != _generation) return;
       _session = result;
-      _workspace = RustVaultWorkspaceAccess(BridgeUnlockState(
-        host: result.host.toInt(), handle: result.sessionHandle.toInt(),
-        epoch: result.epoch.toInt(), editable: result.editable,
-        selection: _document!.id,
-      ), () => !_disposed && generation == _generation && identical(_session, result));
+      _workspace = RustVaultWorkspaceAccess(
+        BridgeUnlockState(
+          host: result.host.toInt(),
+          handle: result.sessionHandle.toInt(),
+          epoch: result.epoch.toInt(),
+          editable: result.editable,
+          selection: _document!.id,
+        ),
+        () =>
+            !_disposed &&
+            generation == _generation &&
+            identical(_session, result),
+        clipboard: clipboard,
+        websiteLauncher: websiteLauncher,
+        clipboardSeconds: () => preferences?.call().clipboardSeconds ?? 30,
+      );
       entries = [
         for (final e in page.entries) DocumentEntry(e.id, e.title ?? '未命名条目'),
       ];
@@ -249,7 +273,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         _host = null;
         _source = null;
         _session = null;
-    _workspace = null;
+        _workspace = null;
       }
       rethrow;
     }

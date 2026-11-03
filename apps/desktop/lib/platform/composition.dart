@@ -1,3 +1,6 @@
+import 'preference_storage.dart';
+import 'content_actions.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,6 +25,15 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       locations: UnsupportedLocations(),
       runtime: AndroidDocumentRuntime(),
       documentFiles: const AndroidDocumentFiles(),
+      websiteLauncher: const ChannelWebsiteLauncher(
+        MethodChannel('dev.keeplune/content'),
+      ),
+      clipboard: const ChannelSensitiveClipboard(
+        MethodChannel('dev.keeplune/content'),
+      ),
+      preferences: const ChannelPreferenceStorage(
+        MethodChannel('dev.keeplune/content'),
+      ),
     );
   }
   if (platform == TargetPlatform.macOS) {
@@ -33,6 +45,12 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       },
       locations: const MacosVaultLocations(MethodChannel('dev.keeplune/core')),
       runtime: MacosCoreRuntime(),
+      clipboard: const MacosSensitiveClipboard(
+        MethodChannel('dev.keeplune/core'),
+      ),
+      preferences: const ChannelPreferenceStorage(
+        MethodChannel('dev.keeplune/core'),
+      ),
     );
   }
   return PlatformServices(

@@ -1,3 +1,6 @@
+import 'document_publication.dart';
+import 'preference_storage.dart';
+import 'content_actions.dart';
 import 'document_files.dart';
 
 /// Platform-independent contracts. Never expose bookmarks, URIs, passwords or
@@ -60,11 +63,19 @@ class PlatformServices {
     required this.locations,
     required this.runtime,
     this.documentFiles,
+    this.clipboard,
+    this.websiteLauncher,
+    this.preferences,
+    this.documentPublication,
   }) : capabilities = Set.unmodifiable(capabilities);
   final Set<PlatformCapability> capabilities;
   final VaultLocations locations;
   final CoreRuntime runtime;
   final DocumentFiles? documentFiles;
+  final SensitiveClipboard? clipboard;
+  final EntryWebsiteLauncher? websiteLauncher;
+  final PreferenceStorage? preferences;
+  final DocumentPublication? documentPublication;
   bool supports(PlatformCapability capability) =>
       capabilities.contains(capability);
 }

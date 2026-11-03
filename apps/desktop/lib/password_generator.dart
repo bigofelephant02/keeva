@@ -1,4 +1,5 @@
 import 'package:keeplune_ui/keeplune_ui.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -20,11 +21,15 @@ class PasswordGenerator extends StatefulWidget {
     required this.onGenerated,
     required this.onBusyChanged,
     this.enabled = true,
+    this.inline = false,
+    this.showUseAction = true,
+    this.copy,
   });
   final Future<GeneratedPassword?> Function(Map<String, dynamic>) generate;
   final ValueChanged<String> onGenerated;
   final ValueChanged<bool> onBusyChanged;
-  final bool enabled;
+  final bool enabled, inline, showUseAction;
+  final Future<bool> Function(String)? copy;
 
   @override
   State<PasswordGenerator> createState() => _PasswordGeneratorState();
@@ -66,6 +71,15 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
     super.dispose();
   }
 
+  @override
+  void initState() {
+    super.initState();
+    if (widget.inline)
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) generatePreview();
+      });
+  }
+
   void openPreview() {
     if (portal.isShowing) {
       closePreview();
@@ -73,7 +87,7 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
     }
     portal.show();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && portal.isShowing) {
+      if (mounted && (widget.inline || portal.isShowing)) {
         popoverFocus.requestFocus();
         unawaited(generatePreview());
       }
@@ -101,7 +115,7 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
       error = null;
     });
     regeneration = Timer(const Duration(milliseconds: 250), () {
-      if (mounted && portal.isShowing && widget.enabled) {
+      if (mounted && (widget.inline || portal.isShowing) && widget.enabled) {
         unawaited(generatePreview());
       }
     });
@@ -134,7 +148,7 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
       );
       if (!mounted ||
           current != request ||
-          !portal.isShowing ||
+          (!widget.inline && !portal.isShowing) ||
           !widget.enabled) {
         return;
       }
@@ -143,7 +157,9 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
         if (value == null) error = '暂时无法生成密码，请重试';
       });
     } on PlatformException catch (failure) {
-      if (mounted && current == request && portal.isShowing) {
+      if (mounted &&
+          current == request &&
+          (widget.inline || portal.isShowing)) {
         setState(
           () => error = failure.code == 'core_1'
               ? (phraseMode ? '请选择 6 至 12 个单词' : '排除字符后没有可用的字符，请调整选项')
@@ -151,7 +167,9 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
         );
       }
     } catch (_) {
-      if (mounted && current == request && portal.isShowing) {
+      if (mounted &&
+          current == request &&
+          (widget.inline || portal.isShowing)) {
         setState(() => error = '暂时无法生成密码，请重试');
       }
     } finally {
@@ -163,82 +181,85 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
   }
 
   @override
-  Widget build(BuildContext context) => OverlayPortal(
-    controller: portal,
-    overlayChildBuilder: (overlayContext) {
-      final box = anchorKey.currentContext?.findRenderObject() as RenderBox?;
-      final screen = MediaQuery.sizeOf(context);
-      final position = box?.localToGlobal(Offset.zero) ?? Offset.zero;
-      final size = box?.size ?? const Size(48, 48);
-      const width = 340.0;
-      final below = screen.height - position.dy - size.height;
-      final above = position.dy;
-      final showAbove = below < 330 && above > below;
-      final available = (showAbove ? above : below) - 16;
-      final panelHeight = available.clamp(180.0, 440.0);
-      final dx = (screen.width - position.dx < width + 12)
-          ? -width + size.width
-          : 0.0;
-      return Focus(
-        focusNode: popoverFocus,
-        onKeyEvent: (node, event) {
-          if (event is KeyDownEvent &&
-              event.logicalKey == LogicalKeyboardKey.escape) {
-            closePreview();
-            triggerFocus.requestFocus();
-            return KeyEventResult.handled;
-          }
-          return KeyEventResult.ignored;
-        },
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onTap: closePreview,
-              ),
-            ),
-            CompositedTransformFollower(
-              link: anchor,
-              showWhenUnlinked: false,
-              offset: Offset(
-                dx,
-                showAbove ? -panelHeight - 8 : size.height + 8,
-              ),
-              child: Material(
-                key: const Key('generator-popover'),
-                elevation: 8,
-                borderRadius: BorderRadius.circular(12),
-                clipBehavior: Clip.antiAlias,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: width,
-                    maxHeight: panelHeight,
+  Widget build(BuildContext context) => widget.inline
+      ? SingleChildScrollView(child: _panel(context))
+      : OverlayPortal(
+          controller: portal,
+          overlayChildBuilder: (overlayContext) {
+            final box =
+                anchorKey.currentContext?.findRenderObject() as RenderBox?;
+            final screen = MediaQuery.sizeOf(context);
+            final position = box?.localToGlobal(Offset.zero) ?? Offset.zero;
+            final size = box?.size ?? const Size(48, 48);
+            const width = 340.0;
+            final below = screen.height - position.dy - size.height;
+            final above = position.dy;
+            final showAbove = below < 330 && above > below;
+            final available = (showAbove ? above : below) - 16;
+            final panelHeight = available.clamp(180.0, 440.0);
+            final dx = (screen.width - position.dx < width + 12)
+                ? -width + size.width
+                : 0.0;
+            return Focus(
+              focusNode: popoverFocus,
+              onKeyEvent: (node, event) {
+                if (event is KeyDownEvent &&
+                    event.logicalKey == LogicalKeyboardKey.escape) {
+                  closePreview();
+                  triggerFocus.requestFocus();
+                  return KeyEventResult.handled;
+                }
+                return KeyEventResult.ignored;
+              },
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.translucent,
+                      onTap: closePreview,
+                    ),
                   ),
-                  child: SingleChildScrollView(child: _panel(context)),
-                ),
+                  CompositedTransformFollower(
+                    link: anchor,
+                    showWhenUnlinked: false,
+                    offset: Offset(
+                      dx,
+                      showAbove ? -panelHeight - 8 : size.height + 8,
+                    ),
+                    child: Material(
+                      key: const Key('generator-popover'),
+                      elevation: 8,
+                      borderRadius: BorderRadius.circular(12),
+                      clipBehavior: Clip.antiAlias,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: width,
+                          maxHeight: panelHeight,
+                        ),
+                        child: SingleChildScrollView(child: _panel(context)),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+          child: CompositedTransformTarget(
+            key: anchorKey,
+            link: anchor,
+            child: Semantics(
+              container: true,
+              explicitChildNodes: true,
+              child: KIconButton(
+                key: const Key('open-password-generator'),
+                focusNode: triggerFocus,
+                tooltip: '生成密码',
+                onPressed: widget.enabled ? openPreview : null,
+                icon: const Icon(Icons.casino_outlined, semanticLabel: '生成密码'),
               ),
             ),
-          ],
-        ),
-      );
-    },
-    child: CompositedTransformTarget(
-      key: anchorKey,
-      link: anchor,
-      child: Semantics(
-        container: true,
-        explicitChildNodes: true,
-        child: KIconButton(
-          key: const Key('open-password-generator'),
-          focusNode: triggerFocus,
-          tooltip: '生成密码',
-          onPressed: widget.enabled ? openPreview : null,
-          icon: const Icon(Icons.casino_outlined, semanticLabel: '生成密码'),
-        ),
-      ),
-    ),
-  );
+          ),
+        );
 
   Widget _panel(BuildContext context) => SizedBox(
     width: 340,
@@ -421,25 +442,27 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
                 icon: const Icon(Icons.refresh),
                 label: Text(preview == null ? '生成' : '重新生成'),
               ),
-              if (preview != null)
+              if (preview != null && (!widget.inline || widget.copy != null))
                 KIconButton(
                   key: const Key('copy-generated-password'),
                   tooltip: '复制候选密码',
-                  onPressed: () => protectedClipboard.copy(preview!.value),
+                  onPressed: () =>
+                      (widget.copy ?? protectedClipboard.copy)(preview!.value),
                   icon: const Icon(Icons.copy_outlined),
                 ),
-              KPrimaryAction(
-                key: const Key('use-generated-password'),
-                onPressed: preview == null || busy || !widget.enabled
-                    ? null
-                    : () {
-                        final value = preview!.value;
-                        widget.onGenerated(value);
-                        preview = null;
-                        closePreview();
-                      },
-                child: const Text('使用此密码'),
-              ),
+              if (widget.showUseAction)
+                KPrimaryAction(
+                  key: const Key('use-generated-password'),
+                  onPressed: preview == null || busy || !widget.enabled
+                      ? null
+                      : () {
+                          final value = preview!.value;
+                          widget.onGenerated(value);
+                          preview = null;
+                          closePreview();
+                        },
+                  child: const Text('使用此密码'),
+                ),
             ],
           ),
         ],

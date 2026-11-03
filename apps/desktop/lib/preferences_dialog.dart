@@ -178,6 +178,8 @@ class PreferencesForm extends StatelessWidget {
     this.focusNodes,
     this.onPreferenceEdited,
     this.canUseVaultActions = false,
+    this.showRestoreOptions = true,
+    this.showBackupOptions = true,
     this.canManualBackup = false,
     this.canBrowseBackups = false,
     this.onManualBackup,
@@ -198,6 +200,7 @@ class PreferencesForm extends StatelessWidget {
   final VoidCallback? onChooseBackupLocation, onUseDefaultBackupLocation;
   final AppPreferences value;
   final bool enabled, canUseVaultActions, canManualBackup, canBrowseBackups;
+  final bool showRestoreOptions, showBackupOptions;
   final bool? quickUnlockAvailable;
   final QuickUnlockPresentation? quickUnlock;
   final ValueChanged<bool>? onQuickUnlockChanged;
@@ -208,37 +211,39 @@ class PreferencesForm extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Text('通用', style: Theme.of(context).textTheme.titleSmall),
-      const SizedBox(height: 8),
-      KSwitchRow(
-        key: const Key('restore-recent-preference'),
-        focusNode: focusNodes?['restore-recent-preference'],
-        contentPadding: EdgeInsets.zero,
-        title: const Text('启动时打开最近的密码库'),
-        subtitle: const Text('仍需解锁，不保存主密码。'),
-        value: value.restoreRecentVault,
-        onChanged: !enabled
-            ? null
-            : (enabled) => change(
-                value.copyWith(restoreRecentVault: enabled),
-                'restore-recent-preference',
-              ),
-      ),
-      KSwitchRow(
-        key: const Key('restore-navigation-preference'),
-        focusNode: focusNodes?['restore-navigation-preference'],
-        contentPadding: EdgeInsets.zero,
-        title: const Text('恢复上次浏览位置'),
-        subtitle: const Text('解锁后恢复分组或栏目，不恢复搜索和条目详情。'),
-        value: value.restoreNavigation,
-        onChanged: !enabled
-            ? null
-            : (enabled) => change(
-                value.copyWith(restoreNavigation: enabled),
-                'restore-navigation-preference',
-              ),
-      ),
-      const Divider(height: 32),
+      if (showRestoreOptions) ...[
+        Text('通用', style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 8),
+        KSwitchRow(
+          key: const Key('restore-recent-preference'),
+          focusNode: focusNodes?['restore-recent-preference'],
+          contentPadding: EdgeInsets.zero,
+          title: const Text('启动时打开最近的密码库'),
+          subtitle: const Text('仍需解锁，不保存主密码。'),
+          value: value.restoreRecentVault,
+          onChanged: !enabled
+              ? null
+              : (enabled) => change(
+                  value.copyWith(restoreRecentVault: enabled),
+                  'restore-recent-preference',
+                ),
+        ),
+        KSwitchRow(
+          key: const Key('restore-navigation-preference'),
+          focusNode: focusNodes?['restore-navigation-preference'],
+          contentPadding: EdgeInsets.zero,
+          title: const Text('恢复上次浏览位置'),
+          subtitle: const Text('解锁后恢复分组或栏目，不恢复搜索和条目详情。'),
+          value: value.restoreNavigation,
+          onChanged: !enabled
+              ? null
+              : (enabled) => change(
+                  value.copyWith(restoreNavigation: enabled),
+                  'restore-navigation-preference',
+                ),
+        ),
+        const Divider(height: 32),
+      ],
       Text('外观', style: Theme.of(context).textTheme.titleSmall),
       const SizedBox(height: 12),
       DropdownButtonFormField<String>(
@@ -330,107 +335,114 @@ class PreferencesForm extends StatelessWidget {
       const Text('只清理由 Keeplune 复制且未被替换的内容。修改此选项会立即清除仍属于 Keeplune 的复制内容。'),
       const SizedBox(height: 24),
       const Divider(height: 24),
-      Text('备份', style: Theme.of(context).textTheme.titleSmall),
-      if (backupLocation case final location?) ...[
-        const SizedBox(height: 12),
-        Text(location.isDefault ? '备份位置：默认位置' : '备份位置：所选文件夹'),
-        const SizedBox(height: 4),
-        if (location.isDefault)
-          const Text('保存在本机，由 Keeplune 管理。')
-        else
-          SelectableText(
-            location.path.isEmpty ? '无法读取已选位置' : location.path,
-            key: const Key('backup-location-path'),
-          ),
-        const SizedBox(height: 8),
-        const Text('更改位置不会移动或删除原位置的备份。'),
-        if (!location.available)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Semantics(
-              liveRegion: true,
-              child: Text(
-                location.isDefault
-                    ? '暂时无法创建备份，请检查存储空间或选择其他备份位置。'
-                    : '备份文件夹暂时不可用，请连接对应磁盘或重新选择文件夹。',
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+      if (showBackupOptions) ...[
+        Text('备份', style: Theme.of(context).textTheme.titleSmall),
+        if (backupLocation case final location?) ...[
+          const SizedBox(height: 12),
+          Text(location.isDefault ? '备份位置：默认位置' : '备份位置：所选文件夹'),
+          const SizedBox(height: 4),
+          if (location.isDefault)
+            const Text('保存在本机，由 Keeplune 管理。')
+          else
+            SelectableText(
+              location.path.isEmpty ? '无法读取已选位置' : location.path,
+              key: const Key('backup-location-path'),
+            ),
+          const SizedBox(height: 8),
+          const Text('更改位置不会移动或删除原位置的备份。'),
+          if (!location.available)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  location.isDefault
+                      ? '暂时无法创建备份，请检查存储空间或选择其他备份位置。'
+                      : '备份文件夹暂时不可用，请连接对应磁盘或重新选择文件夹。',
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
               ),
             ),
-          ),
-        Wrap(
-          spacing: 12,
-          runSpacing: 8,
-          children: [
-            KTextAction(
-              key: const Key('choose-backup-location'),
-              onPressed: enabled && location.canChange
-                  ? onChooseBackupLocation
-                  : null,
-              child: const Text('更改…'),
-            ),
-            if (!location.isDefault)
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            children: [
               KTextAction(
-                key: const Key('default-backup-location'),
+                key: const Key('choose-backup-location'),
                 onPressed: enabled && location.canChange
-                    ? onUseDefaultBackupLocation
+                    ? onChooseBackupLocation
                     : null,
-                child: const Text('使用默认位置'),
+                child: const Text('更改…'),
               ),
-          ],
-        ),
-      ],
-      KSwitchRow(
-        key: const Key('backup-enabled'),
-        focusNode: focusNodes?['backup-enabled'],
-        contentPadding: EdgeInsets.zero,
-        title: const Text('自动备份'),
-        subtitle: const Text('开启后每日首次保存时备份；高风险操作前始终备份。'),
-        value: value.backupEnabled,
-        onChanged: !enabled
-            ? null
-            : (enabled) => change(
-                value.copyWith(backupEnabled: enabled),
-                'backup-enabled',
-              ),
-      ),
-      if (value.backupEnabled)
-        DropdownButtonFormField<int>(
-          key: const Key('backup-limit'),
-          focusNode: focusNodes?['backup-limit'],
-          initialValue: value.backupLimit,
-          decoration: const InputDecoration(labelText: '自动备份份数'),
-          items: [
-            for (final count in AppPreferences.backupChoices)
-              DropdownMenuItem(value: count, child: Text('$count 份')),
-          ],
+              if (!location.isDefault)
+                KTextAction(
+                  key: const Key('default-backup-location'),
+                  onPressed: enabled && location.canChange
+                      ? onUseDefaultBackupLocation
+                      : null,
+                  child: const Text('使用默认位置'),
+                ),
+            ],
+          ),
+        ],
+        KSwitchRow(
+          key: const Key('backup-enabled'),
+          focusNode: focusNodes?['backup-enabled'],
+          contentPadding: EdgeInsets.zero,
+          title: const Text('自动备份'),
+          subtitle: const Text('开启后每日首次保存时备份；高风险操作前始终备份。'),
+          value: value.backupEnabled,
           onChanged: !enabled
               ? null
-              : (choice) {
-                  if (choice != null)
-                    change(value.copyWith(backupLimit: choice), 'backup-limit');
-                },
+              : (enabled) => change(
+                  value.copyWith(backupEnabled: enabled),
+                  'backup-enabled',
+                ),
         ),
+        if (value.backupEnabled)
+          DropdownButtonFormField<int>(
+            key: const Key('backup-limit'),
+            focusNode: focusNodes?['backup-limit'],
+            initialValue: value.backupLimit,
+            decoration: const InputDecoration(labelText: '自动备份份数'),
+            items: [
+              for (final count in AppPreferences.backupChoices)
+                DropdownMenuItem(value: count, child: Text('$count 份')),
+            ],
+            onChanged: !enabled
+                ? null
+                : (choice) {
+                    if (choice != null)
+                      change(
+                        value.copyWith(backupLimit: choice),
+                        'backup-limit',
+                      );
+                  },
+          ),
 
-      if (onManualBackup != null || onBrowseBackups != null) ...[
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 12,
-          runSpacing: 8,
-          children: [
-            if (onManualBackup != null)
-              KTextAction(
-                key: const Key('settings-manual-backup'),
-                onPressed: enabled && canManualBackup ? onManualBackup : null,
-                child: const Text('手动备份…'),
-              ),
-            if (onBrowseBackups != null)
-              KTextAction(
-                key: const Key('settings-browse-backups'),
-                onPressed: enabled && canBrowseBackups ? onBrowseBackups : null,
-                child: const Text('浏览备份…'),
-              ),
-          ],
-        ),
+        if (onManualBackup != null || onBrowseBackups != null) ...[
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              if (onManualBackup != null)
+                KTextAction(
+                  key: const Key('settings-manual-backup'),
+                  onPressed: enabled && canManualBackup ? onManualBackup : null,
+                  child: const Text('手动备份…'),
+                ),
+              if (onBrowseBackups != null)
+                KTextAction(
+                  key: const Key('settings-browse-backups'),
+                  onPressed: enabled && canBrowseBackups
+                      ? onBrowseBackups
+                      : null,
+                  child: const Text('浏览备份…'),
+                ),
+            ],
+          ),
+        ],
       ],
       if (quickUnlockAvailable != null) ...[
         const Divider(height: 32),
@@ -480,10 +492,13 @@ class PreferencesForm extends StatelessWidget {
 class PreferencesDialog extends StatefulWidget {
   final AppPreferences initial;
   final Future<AppPreferences> Function(AppPreferences) save;
+  final bool showRestoreOptions, showBackupOptions;
   const PreferencesDialog({
     super.key,
     required this.initial,
     required this.save,
+    this.showRestoreOptions = true,
+    this.showBackupOptions = true,
   });
   @override
   State<PreferencesDialog> createState() => _PreferencesDialogState();
@@ -527,6 +542,8 @@ class _PreferencesDialogState extends State<PreferencesDialog> {
             PreferencesForm(
               value: value,
               enabled: !saving,
+              showRestoreOptions: widget.showRestoreOptions,
+              showBackupOptions: widget.showBackupOptions,
               onChanged: (next) => setState(() => value = next),
             ),
             if (error != null)

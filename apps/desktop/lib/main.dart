@@ -122,6 +122,10 @@ Future<void> main() async {
   ProtectedClipboardBinding();
   registerKeepluneFontLicenses();
   final services = createPlatformServices(defaultTargetPlatform);
+  if (services.documentFiles != null && services.clipboard != null) {
+    protectedClipboard.platformTransport = services.clipboard;
+    await protectedClipboard.refresh();
+  }
   runApp(
     ProviderScope(
       overrides: [platformServicesProvider.overrideWithValue(services)],

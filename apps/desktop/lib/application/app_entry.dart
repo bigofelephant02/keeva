@@ -1,3 +1,5 @@
+import 'app_preferences.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -28,19 +30,32 @@ class AppEntry extends ConsumerWidget {
         child: readyApplication,
       );
     }
+    final preferences = ref.watch(appPreferencesProvider);
     return MaterialApp(
       title: 'Keeplune',
+      themeMode: preferences.themeMode,
       debugShowCheckedModeBanner: false,
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       supportedLocales: const [Locale('zh', 'CN'), Locale('en')],
       locale: const Locale('zh', 'CN'),
-      theme: KDesign.forPlatform(platform: defaultTargetPlatform, brightness: Brightness.light).theme(),
-      darkTheme: KDesign.forPlatform(platform: defaultTargetPlatform, brightness: Brightness.dark).theme(),
+      theme: KDesign.forPlatform(
+        platform: defaultTargetPlatform,
+        brightness: Brightness.light,
+      ).theme(),
+      darkTheme: KDesign.forPlatform(
+        platform: defaultTargetPlatform,
+        brightness: Brightness.dark,
+      ).theme(),
       home: Builder(
         builder: (context) => services.documentFiles != null
             ? VaultEntryPage(
-                createUseCase: () =>
-                    DocumentVaults(services.documentFiles!, services.runtime),
+                createUseCase: () => DocumentVaults(
+                  services.documentFiles!,
+                  services.runtime,
+                  clipboard: services.clipboard,
+                  websiteLauncher: services.websiteLauncher,
+                  preferences: () => ref.read(appPreferencesProvider),
+                ),
               )
             : AdaptivePageSurface(
                 color: KDesign(

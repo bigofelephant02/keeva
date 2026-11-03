@@ -1,3 +1,5 @@
+import 'platform/content_actions.dart';
+
 import 'dart:convert';
 import 'dart:ui' as ui;
 
@@ -10,6 +12,7 @@ import 'package:flutter/widgets.dart';
 class ClipboardRelay {
   ClipboardRelay(this.channel);
   final MethodChannel channel;
+  SensitiveClipboard? platformTransport;
   String? _context;
   int _revision = 0;
   VoidCallback? onFailure;
@@ -29,7 +32,9 @@ class ClipboardRelay {
   Future<void> refresh() async {
     final revision = _revision;
     try {
-      final context = await channel.invokeMethod<String>('clipboardContext');
+      final context = platformTransport != null
+          ? 'clipboard-generation-$revision'
+          : await channel.invokeMethod<String>('clipboardContext');
       if (revision == _revision) _context = context;
     } catch (_) {
       /* Copy stays unavailable until a fresh context is obtained. */
@@ -59,16 +64,24 @@ class ClipboardRelay {
           windowValid &&
           text.length <= 1024 * 1024 &&
           utf8.encode(text).length <= 1024 * 1024) {
-        copied =
-            await channel.invokeMethod<bool>('copyText', {
-              'context': context,
-              'text': text,
-              if (notBeforeUnixSeconds != null)
-                'notBeforeUnixSeconds': notBeforeUnixSeconds,
-              if (notAfterUnixSeconds != null)
-                'notAfterUnixSeconds': notAfterUnixSeconds,
-            }) ==
-            true;
+        final transport = platformTransport;
+        copied = transport != null
+            ? await transport.copy(
+                text,
+                lifetimeSeconds: notAfterUnixSeconds == null
+                    ? null
+                    : (notAfterUnixSeconds - now).clamp(1, 30),
+              )
+            : await channel.invokeMethod<bool>('copyText', {
+                    'context': context,
+                    'text': text,
+                    if (notBeforeUnixSeconds != null)
+                      'notBeforeUnixSeconds': notBeforeUnixSeconds,
+                    if (notAfterUnixSeconds != null)
+                      'notAfterUnixSeconds': notAfterUnixSeconds,
+                  }) ==
+                  true;
+        if (revision != _revision) copied = false;
       }
     } catch (_) {
       /* Report a task-level failure without serializing the value. */

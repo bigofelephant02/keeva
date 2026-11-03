@@ -1,0 +1,92 @@
+package dev.keeplune.keeplune
+
+import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.PersistableBundle
+import io.flutter.plugin.common.MethodChannel
+import java.util.UUID
+
+/** Narrow OS adapter. Never stores vault state, field history or copied text. */
+class ContentActions(private val activity: Activity, channel: MethodChannel) {
+    private external fun consumeWebsite(host: Long, handle: Long, epoch: Long, ticket: Long): Int
+    private var bridgeLoaded = false
+    // Called synchronously by the Rust one-use ticket consumer on the UI thread.
+    fun openWebsite(value: String): Boolean = try {
+        val uri = android.net.Uri.parse(value.trim())
+        if (!activity.hasWindowFocus() || uri.scheme?.lowercase() !in listOf("https", "http") || uri.host.isNullOrBlank() || uri.userInfo != null) false
+        else { activity.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri).addCategory(android.content.Intent.CATEGORY_BROWSABLE)); true }
+    } catch (_: Exception) { false }
+    private val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    private val handler = Handler(Looper.getMainLooper())
+    private var owned: String? = null
+    private var expires = 0L
+    private val preferences = activity.getSharedPreferences("app-preferences", Activity.MODE_PRIVATE)
+    private val ownerKey = "dev.keeplune.clipboard.owner"
+    init {
+        channel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "openPreparedWebsite" -> try {
+                    val host = call.argument<Number>("host")?.toLong() ?: throw IllegalArgumentException()
+                    val handle = call.argument<Number>("handle")?.toLong() ?: throw IllegalArgumentException()
+                    val epoch = call.argument<Number>("epoch")?.toLong() ?: throw IllegalArgumentException()
+                    val ticket = call.argument<Number>("ticket")?.toLong() ?: throw IllegalArgumentException()
+                    require(activity.hasWindowFocus())
+                    if (!bridgeLoaded) { System.loadLibrary("keeplune_android_bridge"); bridgeLoaded = true }
+                    result.success(consumeWebsite(host, handle, epoch, ticket) == 0)
+                } catch (_: LinkageError) { result.error("website", "无法打开网址，请重试。", null) }
+                catch (_: Exception) { result.error("website", "无法打开网址，请重试。", null) }
+                "preferences" -> try {
+                    val data = org.json.JSONObject(preferences.getString("value", "{}"))
+                    result.success(data.keys().asSequence().associateWith { data.get(it) })
+                } catch (_: Exception) { result.error("preferences", "无法读取设置。", null) }
+                "setPreferences" -> try {
+                    val value = call.arguments as? Map<*, *> ?: throw IllegalArgumentException()
+                    require(value.size <= 16 && value.keys.all { it is String } &&
+                        value.values.all { it is String || it is Boolean || it is Int })
+                    val encoded = org.json.JSONObject(value).toString()
+                    require(encoded.length <= 4096)
+                    check(preferences.edit().putString("value", encoded).commit())
+                    // The currently owned clipboard is cleared when its policy changes.
+                    if (owned != null) { expires = 0L; clearExpired() }
+                    result.success(value)
+                } catch (_: Exception) { result.error("preferences", "无法保存设置，请重试。", null) }
+                "copySensitiveText" -> try {
+                    val text = call.argument<String>("text") ?: throw IllegalArgumentException()
+                    val seconds = call.argument<Int>("seconds") ?: org.json.JSONObject(preferences.getString("value", "{}")).optInt("clipboardSeconds", 30)
+                    require(text.toByteArray(Charsets.UTF_8).size <= 8192 && seconds in 1..300)
+                    require(activity.hasWindowFocus())
+                    val nonce = UUID.randomUUID().toString()
+                    val clip = ClipData.newPlainText("Keeplune", text)
+                    clip.description.extras = PersistableBundle().apply {
+                        putBoolean("android.content.extra.IS_SENSITIVE", true)
+                        putString(ownerKey, nonce)
+                    }
+                    clipboard.setPrimaryClip(clip)
+                    owned = nonce
+                    expires = android.os.SystemClock.elapsedRealtime() + seconds * 1000L
+                    handler.postDelayed({ clearExpired() }, seconds * 1000L)
+                    result.success(true)
+                } catch (_: Exception) { result.error("clipboard", "未能复制，请重试。", null) }
+                else -> result.notImplemented()
+            }
+        }
+    }
+    // Background restrictions can prevent observation; retry on resume. Never
+    // clear a clip that was replaced by another app or a newer copy gesture.
+    fun clearExpired() {
+        val nonce = owned ?: return
+        if (android.os.SystemClock.elapsedRealtime() < expires) return
+        try {
+            val description = clipboard.primaryClipDescription ?: return
+            if (description.extras?.getString(ownerKey) != nonce) { owned = null; return }
+            if (Build.VERSION.SDK_INT >= 28) clipboard.clearPrimaryClip()
+            else clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
+            owned = null
+        } catch (_: Exception) { /* Retry while foreground; no secret logs. */ }
+    }
+}
