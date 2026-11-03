@@ -106,29 +106,32 @@ class _VaultEntryPageState extends State<VaultEntryPage>
 
   Future<void> switchVault() async {
     if (model.busy) return;
+    final d = entryDesign(context);
     final choice = await showModalBottomSheet<String>(
       context: context,
       useSafeArea: true,
+      backgroundColor: d.elevated,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
       isScrollControlled: true,
       builder: (sheet) => EntryTheme(child: SingleChildScrollView(
         child: Padding(padding: const EdgeInsets.all(20), child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('切换密码库', style: Theme.of(context).textTheme.titleLarge),
+            Text('密码库', style: d.typography.section),
             const SizedBox(height: 16),
             for (final record in model.recent)
               ListTile(
                 leading: Icon(record.name == model.name ? Icons.check : Icons.folder_outlined),
-                title: Text(vaultDisplayName(record.name)),
+                title: Text(vaultDisplayName(record.name), maxLines: 1, overflow: TextOverflow.ellipsis, style: d.typography.body),
                 onTap: () => Navigator.pop(sheet, 'recent:${record.id}'),
                 trailing: IconButton(tooltip: '移除记录', icon: const Icon(Icons.close, size: 18),
                   onPressed: () => Navigator.pop(sheet, 'forget:${record.id}')),
               ),
             const Divider(),
-            ListTile(leading: const Icon(Icons.folder_open), title: const Text('打开其他密码库…'),
+            ListTile(leading: const Icon(Icons.folder_open), title: Text('打开其他密码库…', style: d.typography.body),
               onTap: () => Navigator.pop(sheet, 'open')),
-            ListTile(leading: const Icon(Icons.add), title: const Text('新建密码库…'),
+            ListTile(leading: const Icon(Icons.add), title: Text('新建密码库…', style: d.typography.body),
               onTap: () => Navigator.pop(sheet, 'create')),
           ],
         )),
@@ -420,18 +423,6 @@ class _VaultEntryPageState extends State<VaultEntryPage>
                                       kind: KButtonKind.primary,
                                       onPressed: model.busy ? null : submit,
                                     ),
-                                    if (!creating) ...[
-                                      const SizedBox(height: 12),
-                                      KButton(
-                                        '切换密码库',
-                                        onPressed: model.busy
-                                            ? null
-                                            : () {
-                                                password.clear();
-                                                model.open();
-                                              },
-                                      ),
-                                    ],
                                   ],
                                 ),
                               ),
