@@ -1151,7 +1151,10 @@ fn save_scoped(
             .save_prepare_recovery_revision(c.token, c.binding, &blob, revision),
         None => c.host.save_prepare_recovery(c.token, c.binding, &blob),
     }
-    .map_err(Status::from)?;
+    .map_err(|error| {
+        eprintln!("[save-conflict] stage=recovery-plan");
+        Status::from(error)
+    })?;
     c.host.save_begin(plan.ticket).map_err(Status::from)?;
     drop(provider);
     fence.core = Some((c.host.clone(), plan.ticket));

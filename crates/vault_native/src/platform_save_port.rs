@@ -389,6 +389,7 @@ pub(crate) fn safe_save_typed(
     let c = validate(&r)?;
     let initial = c.host.save_status(c.binding).map_err(Status::from)?;
     if initial.revision != expected_revision {
+        eprintln!("[save-conflict] stage=save-entry reason=revision-mismatch");
         return Err(Status::Conflict);
     }
     let initially_clean =
@@ -409,6 +410,7 @@ pub(crate) fn safe_save_typed(
             || (initially_clean
                 && (state.phase != SavePhase::Clean || state.saved_revision != expected_revision))
         {
+            eprintln!("[save-conflict] stage=save-scope reason=state-changed");
             return Err(Status::Conflict);
         }
         fence.preliminary = Some((
@@ -426,7 +428,10 @@ pub(crate) fn safe_save_typed(
             .map_err(storage)?;
         c.host
             .save_check_base(c.binding, &original)
-            .map_err(Status::from)?;
+            .map_err(|error| {
+                eprintln!("[save-conflict] stage=base-check");
+                Status::from(error)
+            })?;
         if state.phase == SavePhase::Clean && state.saved_revision == expected_revision {
             fence.check().map_err(|_| Status::StaleEpoch)?;
             confirmed = Some(

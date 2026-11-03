@@ -258,6 +258,7 @@ impl<D: Directory> Transaction<D> {
                     .map_err(|_| StorageError::Unavailable)?;
                 let (known, stamp) = observed.get(name).ok_or(StorageError::Conflict)?;
                 if *known != version {
+                    eprintln!("[save-conflict] stage=storage reason=observation-version-mismatch");
                     return Err(StorageError::Conflict);
                 }
                 Some(stamp.clone())
@@ -265,6 +266,7 @@ impl<D: Directory> Transaction<D> {
             None => None,
         };
         if current.as_ref().map(|file| &file.stamp) != expected_stamp.as_ref() {
+            eprintln!("[save-conflict] stage=storage reason=file-stamp-changed");
             return Err(StorageError::Conflict);
         }
         let mut pending = self.directory.create_new(&paths.new)?;
