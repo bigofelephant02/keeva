@@ -10183,8 +10183,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                     enabled: !busy && !editing && !loadingFilteredEntries,
                                                     onSelected: (value) {
                                                       setState(() {
-                                                        if (value == 'ascending' || value == 'descending') {
-                                                          orderDescending = value == 'descending';
+                                                        if (value == entryOrder.name) {
+                                                          orderDescending = !orderDescending;
                                                         } else {
                                                           entryOrder = EntryOrder.values.byName(value);
                                                           orderDescending = entryOrder != EntryOrder.title;
@@ -10194,10 +10194,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                     },
                                                     itemBuilder: (_) => [
                                                       for (final order in EntryOrder.values)
-                                                        CheckedPopupMenuItem(value: order.name, checked: entryOrder == order, child: Text(order.label)),
-                                                      const PopupMenuDivider(),
-                                                      CheckedPopupMenuItem(value: 'ascending', checked: !orderDescending, child: Text(entryOrder == EntryOrder.title ? '正序 A–Z' : '正序 · 由早到晚')),
-                                                      CheckedPopupMenuItem(value: 'descending', checked: orderDescending, child: Text(entryOrder == EntryOrder.title ? '反序 Z–A' : '反序 · 由晚到早')),
+                                                        CheckedPopupMenuItem(
+                                                          value: order.name,
+                                                          checked: entryOrder == order,
+                                                          child: Row(children: [
+                                                            Expanded(child: Text(order.label)),
+                                                            if (entryOrder == order)
+                                                              Icon(orderDescending ? Icons.arrow_downward : Icons.arrow_upward,
+                                                                size: 16, semanticLabel: orderDescending ? '倒序，再次选择切换正序' : '正序，再次选择切换倒序'),
+                                                          ]),
+                                                        ),
                                                     ],
                                                   ),
                                                   if (defaultTargetPlatform ==
