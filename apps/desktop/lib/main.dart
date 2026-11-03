@@ -1921,6 +1921,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     navigationController.toggleSidebar(
       MediaQuery.sizeOf(context).width,
       hasSelection: selected != null,
+      threeColumnMin: sidebarWidth + 260 + 320 + 12,
     );
   }
 
@@ -9572,7 +9573,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                       ? LayoutBuilder(
                           builder: (context, constraints) {
                             final width = constraints.maxWidth;
-                            final wide = width >= 1120;
+                            final wide = width >= sidebarWidth + 260 + 320 + 12;
                             final medium = width >= 820 && !wide;
                             final narrow = !wide && !medium;
                             final showSidebar = workspaceOpen && narrow
@@ -10657,9 +10658,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                               child: GestureDetector(
                                                 behavior:
                                                     HitTestBehavior.translucent,
-                                                onTap: workspaceOpen ? null : () =>
-                                                    inspectorActionFocus
-                                                        .requestFocus(),
+                                                onTap: workspaceOpen
+                                                    ? null
+                                                    : () => inspectorActionFocus
+                                                          .requestFocus(),
                                                 child: workspaceOpen
                                                     ? entryEditor()
                                                     : Align(

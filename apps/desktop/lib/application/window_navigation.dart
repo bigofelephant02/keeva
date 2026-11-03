@@ -20,6 +20,8 @@ final windowNavigationProvider =
     );
 
 class WindowNavigationController extends Notifier<WindowNavigation> {
+  bool _sidebarManuallyHidden = false;
+
   @override
   WindowNavigation build() => const WindowNavigation();
 
@@ -33,25 +35,30 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
 
   void showContent(NavigationPane pane, double width) {
     state = WindowNavigation(
-      sidebarVisible: width < 1120 ? false : state.sidebarVisible,
+      sidebarVisible: !_sidebarManuallyHidden,
       pane: pane,
     );
   }
 
-  void toggleSidebar(double width, {required bool hasSelection}) {
+  void toggleSidebar(
+    double width, {
+    required bool hasSelection,
+    double threeColumnMin = 828,
+  }) {
     if (width < 820) {
       showPane(
         state.pane == NavigationPane.groups
             ? NavigationPane.entries
             : NavigationPane.groups,
       );
-    } else if (width < 1120 && hasSelection) {
+    } else if (width < threeColumnMin && hasSelection) {
       state = WindowNavigation(
         sidebarVisible: state.sidebarVisible,
         mediumSidebarRequested: !state.mediumSidebarRequested,
         pane: state.pane,
       );
     } else {
+      _sidebarManuallyHidden = state.sidebarVisible;
       state = WindowNavigation(
         sidebarVisible: !state.sidebarVisible,
         mediumSidebarRequested: state.mediumSidebarRequested,
