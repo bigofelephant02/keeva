@@ -31,6 +31,7 @@ class KTypography {
       role(profile.touch ? 22 : 24, profile.touch ? 28 : 30, FontWeight.w500);
   TextStyle get section =>
       role(profile.touch ? 17 : 16, profile.touch ? 24 : 22, FontWeight.w500);
+  TextStyle get dialogTitle => role(20, 26, headingWeight);
   TextStyle get entryTitle => role(17, 24, FontWeight.w500);
   TextStyle get entrySubtitle => role(14, 20);
   TextStyle get body => role(profile.bodySize, profile.touch ? 24 : 22);

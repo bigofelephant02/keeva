@@ -63,6 +63,7 @@ class KButton extends StatelessWidget {
     );
     return TextButton(
       onPressed: busy ? null : onPressed,
+      clipBehavior: Clip.antiAlias,
       autofocus: autofocus,
       style: ButtonStyle(
         // Own the geometry: Material's adaptive density must not shrink this box.
@@ -104,7 +105,7 @@ class KButton extends StatelessWidget {
           ),
         ),
         shape: WidgetStatePropertyAll(
-          RoundedSuperellipseBorder(
+          RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(KRadius.controlFor(d.profile)),
           ),
         ),
