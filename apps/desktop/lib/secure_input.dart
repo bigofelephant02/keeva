@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 
 import 'protected_clipboard.dart';
 import 'entry_theme.dart';
+
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 // Concealed Mac input must use a real NSSecureTextField. In the pinned engine,
@@ -316,12 +317,15 @@ class _SecureInputState extends State<_SecureInput> {
             (widget.field.enabled ?? true) && _problem == null && !_revoked,
         'autofocus': autofocus,
         'fontSize': MediaQuery.textScalerOf(context).scale(
-          widget.searching ? 14 : entryDesign(context).typography.body.fontSize!,
+          widget.searching
+              ? 14
+              : entryDesign(context).typography.body.fontSize!,
         ),
         if (!widget.searching)
-          'lineHeight': MediaQuery.textScalerOf(context).scale(
-            entryDesign(context).typography.body.fontSize!,
-          ) * entryDesign(context).typography.body.height!,
+          'lineHeight':
+              MediaQuery.textScalerOf(context)
+                  .scale(entryDesign(context).typography.body.fontSize!) *
+              entryDesign(context).typography.body.height!,
       });
     } catch (_) {
       if (_current)
@@ -398,7 +402,7 @@ class _SecureInputState extends State<_SecureInput> {
         canRequestFocus:
             (widget.field.enabled ?? true) && !_revoked && _problem == null,
         child: SizedBox(
-          height: MediaQuery.textScalerOf(context).scale(14) + 22,
+          height: MediaQuery.textScalerOf(context).scale(14) + 20,
           child: _problem != null
               ? Text(
                   _problem!,
@@ -410,13 +414,17 @@ class _SecureInputState extends State<_SecureInput> {
         ),
       );
     }
-    final content = EntryTheme(child: KInputSurface(
-      focused: _focus.hasFocus,
-      enabled: (widget.field.enabled ?? true) && !_revoked,
-      error: decoration.errorText,
-      trailing: widget.field.decoration?.suffixIcon,
-      child: _view == null ? const SizedBox.expand() : _SecureSurface(controller: _view!),
-    ));
+    final content = EntryTheme(
+      child: KInputSurface(
+        focused: _focus.hasFocus,
+        enabled: (widget.field.enabled ?? true) && !_revoked,
+        error: decoration.errorText,
+        trailing: widget.field.decoration?.suffixIcon,
+        child: _view == null
+            ? const SizedBox.expand()
+            : _SecureSurface(controller: _view!),
+      ),
+    );
     return Focus(
       focusNode: _focus,
       canRequestFocus:
@@ -425,8 +433,10 @@ class _SecureInputState extends State<_SecureInput> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (widget.field.decoration?.label != null || widget.field.decoration?.labelText != null) ...[
-            widget.field.decoration?.label ?? Text(widget.field.decoration!.labelText!),
+          if (widget.field.decoration?.label != null ||
+              widget.field.decoration?.labelText != null) ...[
+            widget.field.decoration?.label ??
+                Text(widget.field.decoration!.labelText!),
             const SizedBox(height: KSpace.labelField),
           ],
           content,

@@ -116,7 +116,7 @@ private final class NativeSecureInputView: NSView, NSTextFieldDelegate {
         field.isEnabled = false
         field.translatesAutoresizingMaskIntoConstraints = false
         addSubview(field)
-        let height = field.heightAnchor.constraint(equalToConstant: searching ? 28 : 24)
+        let height = field.heightAnchor.constraint(equalToConstant: searching ? 34 : 24)
         inputHeight = height
         NSLayoutConstraint.activate([
             field.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -155,7 +155,7 @@ private final class NativeSecureInputView: NSView, NSTextFieldDelegate {
                     }
                     self.field.font = NSFont.systemFont(ofSize: size)
                     if self.searching {
-                        self.inputHeight?.constant = size + 14
+                        self.inputHeight?.constant = size + 20
                     } else if let lineHeight = args["lineHeight"] as? Double,
                               lineHeight.isFinite, lineHeight >= size, lineHeight <= 256 {
                         self.inputHeight?.constant = lineHeight

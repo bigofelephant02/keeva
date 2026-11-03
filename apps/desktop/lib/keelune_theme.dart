@@ -12,11 +12,15 @@ abstract final class KeepluneTheme {
     Color accent = fallbackAccent,
     bool highContrast = false,
   }) {
-    final d = KDesign(profile: switch (defaultTargetPlatform) {
-      TargetPlatform.iOS => KProfile.ios,
-      TargetPlatform.android => KProfile.android,
-      _ => KProfile.desktop,
-    }, brightness: brightness, highContrast: highContrast);
+    final d = KDesign(
+      profile: switch (defaultTargetPlatform) {
+        TargetPlatform.iOS => KProfile.ios,
+        TargetPlatform.android => KProfile.android,
+        _ => KProfile.desktop,
+      },
+      brightness: brightness,
+      highContrast: highContrast,
+    );
     final base = d.theme();
     final shape = RoundedSuperellipseBorder(
       borderRadius: BorderRadius.circular(KRadius.control),
@@ -43,17 +47,27 @@ abstract final class KeepluneTheme {
         titleTextStyle: d.typography.body.copyWith(color: d.text),
         subtitleTextStyle: d.typography.caption.copyWith(color: d.secondary),
         iconColor: d.secondary,
-        selectedColor: d.onSelection,
-        selectedTileColor: d.selection,
+        selectedColor: d.text,
+        selectedTileColor: Color.alphaBlend(
+          d.accent.withValues(
+            alpha: brightness == Brightness.dark ? 0.20 : 0.09,
+          ),
+          d.surface,
+        ),
         shape: shape,
       ),
-      iconButtonTheme: IconButtonThemeData(style: ButtonStyle(
-        minimumSize: WidgetStatePropertyAll(Size.square(d.metrics.target)),
-        iconSize: WidgetStatePropertyAll(d.metrics.icon),
-        foregroundColor: WidgetStateProperty.resolveWith((states) =>
-          states.contains(WidgetState.disabled) ? d.disabled : d.secondary),
-        shape: WidgetStatePropertyAll(shape),
-      )),
+      iconButtonTheme: IconButtonThemeData(
+        style: ButtonStyle(
+          minimumSize: WidgetStatePropertyAll(Size.square(d.metrics.target)),
+          iconSize: WidgetStatePropertyAll(d.metrics.icon),
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.disabled)
+                ? d.disabled
+                : d.secondary,
+          ),
+          shape: WidgetStatePropertyAll(shape),
+        ),
+      ),
       textButtonTheme: TextButtonThemeData(style: button),
       outlinedButtonTheme: OutlinedButtonThemeData(style: button),
       filledButtonTheme: FilledButtonThemeData(style: button),

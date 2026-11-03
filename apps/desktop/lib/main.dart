@@ -8696,7 +8696,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           ),
         )
       : selected == null
-      ? const Center(child: Text('选择条目查看详情'))
+      ? Center(
+          child: Text('选择条目查看详情', style: Theme.of(context).textTheme.bodySmall),
+        )
       : loadingDetail
       ? const Center(child: CircularProgressIndicator())
       : detailError != null
@@ -8727,175 +8729,165 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           children: [
             WorkspaceHeader(
               title: Row(
-                  children: [
-                    entryIcon(),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: SelectableText(
-                        defaultTargetPlatform == TargetPlatform.macOS
-                            ? (selectedTitle?.isNotEmpty == true
-                                  ? selectedTitle!
-                                  : '条目')
-                            : '条目详情',
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
+                children: [
+                  entryIcon(),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: SelectableText(
+                      defaultTargetPlatform == TargetPlatform.macOS
+                          ? (selectedTitle?.isNotEmpty == true
+                                ? selectedTitle!
+                                : '条目')
+                          : '条目详情',
+                      style: Theme.of(context).textTheme.titleLarge,
                     ),
-                  ],
-                ),
+                  ),
+                ],
+              ),
               actions: Wrap(
-                    alignment: WrapAlignment.end,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      IconButton(
-                        key: const Key('favorite-entry'),
-                        tooltip: favoriteIDs.contains(selected) ? '取消收藏' : '收藏',
-                        onPressed: commandHandler(AppCommand.favoriteEntry),
-                        icon: Icon(
-                          favoriteIDs.contains(selected)
-                              ? Icons.star
-                              : Icons.star_border,
-                          semanticLabel: favoriteIDs.contains(selected)
-                              ? '取消收藏'
-                              : '收藏',
+                alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  IconButton(
+                    key: const Key('favorite-entry'),
+                    tooltip: favoriteIDs.contains(selected) ? '取消收藏' : '收藏',
+                    onPressed: commandHandler(AppCommand.favoriteEntry),
+                    icon: Icon(
+                      favoriteIDs.contains(selected)
+                          ? Icons.star
+                          : Icons.star_border,
+                      semanticLabel: favoriteIDs.contains(selected)
+                          ? '取消收藏'
+                          : '收藏',
+                    ),
+                  ),
+                  if (defaultTargetPlatform == TargetPlatform.macOS) ...[
+                    if (!selectedRecycled)
+                      Tooltip(
+                        message: token?['editable'] == true
+                            ? '编辑条目'
+                            : (sourceNotice ?? '当前密码库为只读，无法编辑条目'),
+                        child: KButton(
+                          '编辑',
+                          kind: KButtonKind.tonal,
+                          key: const Key('edit-entry-workspace'),
+                          onPressed: commandHandler(AppCommand.editEntry),
+                          icon: Icons.edit_outlined,
                         ),
                       ),
-                      if (defaultTargetPlatform == TargetPlatform.macOS) ...[
-                        if (!selectedRecycled)
-                          Tooltip(
-                            message: token?['editable'] == true
-                                ? '编辑条目'
-                                : (sourceNotice ?? '当前密码库为只读，无法编辑条目'),
-                            child: KButton(
-                              '编辑',
-                              kind: KButtonKind.tonal,
-                              key: const Key('edit-entry-workspace'),
-                              onPressed: commandHandler(AppCommand.editEntry),
-                              icon: Icons.edit_outlined,
-                            ),
-                          ),
-                        PopupMenuButton<String>(
-                          key: const Key('entry-more-actions'),
-                          tooltip: '更多条目操作',
-                          enabled: [
-                            'attachments',
-                            'history',
-                            'move',
-                            'restore',
-                            'trash',
-                            'delete',
-                          ].any(entryMenuEnabled),
-                          icon: const Icon(
-                            Icons.more_horiz,
-                            semanticLabel: '更多条目操作',
-                          ),
-                          onSelected: (action) {
-                            final command = entryMenuCommand(action);
-                            if (command != null)
-                              unawaited(commands.invoke(command));
-                          },
-                          itemBuilder: (_) => [
+                    PopupMenuButton<String>(
+                      key: const Key('entry-more-actions'),
+                      tooltip: '更多条目操作',
+                      enabled: [
+                        'attachments',
+                        'history',
+                        'move',
+                        'restore',
+                        'trash',
+                        'delete',
+                      ].any(entryMenuEnabled),
+                      icon: const Icon(
+                        Icons.more_horiz,
+                        semanticLabel: '更多条目操作',
+                      ),
+                      onSelected: (action) {
+                        final command = entryMenuCommand(action);
+                        if (command != null)
+                          unawaited(commands.invoke(command));
+                      },
+                      itemBuilder: (_) => [
+                        PopupMenuItem<String>(
+                          value: 'attachments',
+                          enabled: entryMenuEnabled('attachments'),
+                          child: Text('附件…'),
+                        ),
+                        PopupMenuItem<String>(
+                          value: 'history',
+                          enabled: entryMenuEnabled('history'),
+                          child: Text('历史记录…'),
+                        ),
+                        if (token?['editable'] == true) ...[
+                          const PopupMenuDivider(),
+                          if (!selectedRecycled)
                             PopupMenuItem<String>(
-                              value: 'attachments',
-                              enabled: entryMenuEnabled('attachments'),
-                              child: Text('附件…'),
+                              value: 'move',
+                              enabled: entryMenuEnabled('move'),
+                              child: Text('移动到…'),
                             ),
+                          if (selectedRecycled)
                             PopupMenuItem<String>(
-                              value: 'history',
-                              enabled: entryMenuEnabled('history'),
-                              child: Text('历史记录…'),
+                              value: 'restore',
+                              enabled: entryMenuEnabled('restore'),
+                              child: Text('恢复条目'),
                             ),
-                            if (token?['editable'] == true) ...[
-                              const PopupMenuDivider(),
-                              if (!selectedRecycled)
-                                PopupMenuItem<String>(
-                                  value: 'move',
-                                  enabled: entryMenuEnabled('move'),
-                                  child: Text('移动到…'),
-                                ),
-                              if (selectedRecycled)
-                                PopupMenuItem<String>(
-                                  value: 'restore',
-                                  enabled: entryMenuEnabled('restore'),
-                                  child: Text('恢复条目'),
-                                ),
-                              PopupMenuItem(
-                                value: selectedRecycled ? 'delete' : 'trash',
-                                enabled: commands.isEnabled(
-                                  selectedRecycled
-                                      ? AppCommand.deleteEntry
-                                      : AppCommand.trashEntry,
-                                ),
-                                child: Text(
-                                  selectedRecycled ? '永久删除…' : '移入回收站',
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ] else ...[
-                        IconButton(
-                          tooltip: '附件',
-                          onPressed: commandHandler(AppCommand.attachments),
-                          icon: const Icon(
-                            Icons.attach_file,
-                            semanticLabel: '附件',
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: '历史记录',
-                          onPressed: commandHandler(AppCommand.history),
-                          icon: const Icon(
-                            Icons.history,
-                            semanticLabel: '历史记录',
-                          ),
-                        ),
-                        if (token?['editable'] == true && selectedRecycled)
-                          IconButton(
-                            tooltip: '恢复条目',
-                            onPressed: commandHandler(AppCommand.restoreEntry),
-                            icon: const Icon(
-                              Icons.restore_outlined,
-                              semanticLabel: '恢复条目',
-                            ),
-                          ),
-                        if (token?['editable'] == true)
-                          IconButton(
-                            tooltip: selectedRecycled ? '永久删除条目' : '移入回收站',
-                            onPressed: commandHandler(
+                          PopupMenuItem(
+                            value: selectedRecycled ? 'delete' : 'trash',
+                            enabled: commands.isEnabled(
                               selectedRecycled
                                   ? AppCommand.deleteEntry
                                   : AppCommand.trashEntry,
                             ),
-                            icon: Icon(
-                              Icons.delete_outline,
-                              semanticLabel: selectedRecycled
-                                  ? '永久删除条目'
-                                  : '移入回收站',
-                            ),
+                            child: Text(selectedRecycled ? '永久删除…' : '移入回收站'),
                           ),
-                        if (token?['editable'] == true)
-                          IconButton(
-                            tooltip: '移动条目',
-                            onPressed: commandHandler(AppCommand.moveEntry),
-                            icon: const Icon(
-                              Icons.drive_file_move_outlined,
-                              semanticLabel: '移动条目',
-                            ),
-                          ),
-                        Tooltip(
-                          message: token?['editable'] == true
-                              ? '编辑条目'
-                              : (sourceNotice ?? '当前密码库为只读，无法编辑条目'),
-                          child: TextButton.icon(
-                            key: const Key('edit-entry-workspace'),
-                            onPressed: commandHandler(AppCommand.editEntry),
-                            icon: const Icon(Icons.edit_note_outlined),
-                            label: const Text('编辑条目'),
-                          ),
-                        ),
+                        ],
                       ],
-                    ],
-                  ),
+                    ),
+                  ] else ...[
+                    IconButton(
+                      tooltip: '附件',
+                      onPressed: commandHandler(AppCommand.attachments),
+                      icon: const Icon(Icons.attach_file, semanticLabel: '附件'),
+                    ),
+                    IconButton(
+                      tooltip: '历史记录',
+                      onPressed: commandHandler(AppCommand.history),
+                      icon: const Icon(Icons.history, semanticLabel: '历史记录'),
+                    ),
+                    if (token?['editable'] == true && selectedRecycled)
+                      IconButton(
+                        tooltip: '恢复条目',
+                        onPressed: commandHandler(AppCommand.restoreEntry),
+                        icon: const Icon(
+                          Icons.restore_outlined,
+                          semanticLabel: '恢复条目',
+                        ),
+                      ),
+                    if (token?['editable'] == true)
+                      IconButton(
+                        tooltip: selectedRecycled ? '永久删除条目' : '移入回收站',
+                        onPressed: commandHandler(
+                          selectedRecycled
+                              ? AppCommand.deleteEntry
+                              : AppCommand.trashEntry,
+                        ),
+                        icon: Icon(
+                          Icons.delete_outline,
+                          semanticLabel: selectedRecycled ? '永久删除条目' : '移入回收站',
+                        ),
+                      ),
+                    if (token?['editable'] == true)
+                      IconButton(
+                        tooltip: '移动条目',
+                        onPressed: commandHandler(AppCommand.moveEntry),
+                        icon: const Icon(
+                          Icons.drive_file_move_outlined,
+                          semanticLabel: '移动条目',
+                        ),
+                      ),
+                    Tooltip(
+                      message: token?['editable'] == true
+                          ? '编辑条目'
+                          : (sourceNotice ?? '当前密码库为只读，无法编辑条目'),
+                      child: TextButton.icon(
+                        key: const Key('edit-entry-workspace'),
+                        onPressed: commandHandler(AppCommand.editEntry),
+                        icon: const Icon(Icons.edit_note_outlined),
+                        label: const Text('编辑条目'),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
             if (selectedEntryGroupLabel case final groupLabel?) ...[
               const SizedBox(height: 4),
@@ -9634,7 +9626,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                 ),
                                               ),
                                             ListTile(
-                                              contentPadding: EdgeInsets.zero,
+                                              minTileHeight: 34,
+                                              minVerticalPadding: 0,
+                                              visualDensity:
+                                                  VisualDensity.standard,
+                                              contentPadding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 12,
+                                                  ),
                                               selected:
                                                   selectedGroup == null &&
                                                   !favoritesOnly &&
@@ -9647,10 +9646,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                               onTap: () => chooseGroup(null),
                                             ),
                                             ListTile(
+                                              minTileHeight: 34,
+                                              minVerticalPadding: 0,
+                                              visualDensity:
+                                                  VisualDensity.standard,
                                               key: const Key(
                                                 'favorites-filter',
                                               ),
-                                              contentPadding: EdgeInsets.zero,
+                                              contentPadding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 12,
+                                                  ),
                                               selected: favoritesOnly,
                                               leading: const Icon(
                                                 Icons.star_outline,
@@ -9681,8 +9687,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                     },
                                             ),
                                             ListTile(
+                                              minTileHeight: 34,
+                                              minVerticalPadding: 0,
+                                              visualDensity:
+                                                  VisualDensity.standard,
                                               key: const Key('recent-filter'),
-                                              contentPadding: EdgeInsets.zero,
+                                              contentPadding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 12,
+                                                  ),
                                               selected: recentOnly,
                                               leading: const Icon(
                                                 Icons.history,
@@ -9713,8 +9726,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                     },
                                             ),
                                             ListTile(
+                                              minTileHeight: 34,
+                                              minVerticalPadding: 0,
+                                              visualDensity:
+                                                  VisualDensity.standard,
                                               key: const Key('tag-filter'),
-                                              contentPadding: EdgeInsets.zero,
+                                              contentPadding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 12,
+                                                  ),
                                               selected: tagFilter != null,
                                               leading: const Icon(
                                                 Icons.label_outline,
@@ -9737,6 +9757,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                     groupDragSurface(
                                                       group,
                                                       ListTile(
+                                                        minTileHeight: 34,
+                                                        minVerticalPadding: 0,
+                                                        visualDensity:
+                                                            VisualDensity
+                                                                .standard,
                                                         key: ValueKey(
                                                           'group-${group['id']}',
                                                         ),
@@ -10112,6 +10137,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                     onNavigate: moveSelectionBy,
                                                   ),
                                                 ),
+                                                const SizedBox(width: 8),
                                                 if (defaultTargetPlatform ==
                                                         TargetPlatform.macOS &&
                                                     !batchSelecting &&
@@ -10320,6 +10346,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                       ),
                                                     );
                                                   return ListView.builder(
+                                                    padding:
+                                                        const EdgeInsets.symmetric(
+                                                          horizontal: 12,
+                                                        ),
                                                     itemCount: shown.length,
                                                     itemBuilder: (context, index) {
                                                       final entry =
@@ -10462,9 +10492,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                   ),
                                                 ),
                                               Expanded(
-                                                child: Text(
-                                                  '$total 个条目',
-                                                  textAlign: TextAlign.center,
+                                                child: Padding(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 16,
+                                                        vertical: 8,
+                                                      ),
+                                                  child: Text(
+                                                    '$total 个条目',
+                                                    textAlign: TextAlign.left,
+                                                    style: Theme.of(context)
+                                                        .textTheme
+                                                        .bodySmall,
+                                                  ),
                                                 ),
                                               ),
                                               if (offset > 0 ||
