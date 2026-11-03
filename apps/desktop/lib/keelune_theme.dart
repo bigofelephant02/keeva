@@ -77,3 +77,28 @@ abstract final class KeepluneTheme {
     );
   }
 }
+
+/// Flat desktop thumb; avoids the adaptive Cupertino thumb's shadow.
+class KeepluneScrollBehavior extends MaterialScrollBehavior {
+  const KeepluneScrollBehavior();
+
+  @override
+  Widget buildScrollbar(BuildContext context, Widget child, ScrollableDetails details) {
+    if (axisDirectionToAxis(details.direction) != Axis.vertical) return child;
+    switch (getPlatform(context)) {
+      case TargetPlatform.macOS:
+      case TargetPlatform.windows:
+      case TargetPlatform.linux:
+        return RawScrollbar(
+          controller: details.controller,
+          thickness: 4,
+          radius: const Radius.circular(2),
+          crossAxisMargin: 4,
+          thumbColor: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: .5),
+          child: child,
+        );
+      default:
+        return child;
+    }
+  }
+}

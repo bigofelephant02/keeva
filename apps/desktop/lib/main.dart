@@ -210,6 +210,7 @@ class _KeepluneAppState extends State<KeepluneApp> with WidgetsBindingObserver {
   Widget build(BuildContext context) => MaterialApp(
     title: 'Keeplune · 月匣',
     debugShowCheckedModeBanner: false,
+    scrollBehavior: const KeepluneScrollBehavior(),
     themeMode: appearance,
     locale: const Locale('zh', 'CN'),
     supportedLocales: const [Locale('zh', 'CN')],
