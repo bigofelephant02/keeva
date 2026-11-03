@@ -164,7 +164,7 @@ class _VaultEntryPageState extends State<VaultEntryPage>
     feedback: (validation ?? model.error) == null ? null : Text(validation ?? model.error!, style: TextStyle(color: entryDesign(context).danger)),
     selector: Center(child: ConstrainedBox(
                                         constraints: const BoxConstraints(maxWidth: 256),
-                                        child: IntrinsicWidth(child: TextButton(
+                                        child: TextButton(
                                           onPressed: model.busy ? null : switchVault,
                                           style: TextButton.styleFrom(
                                             foregroundColor: entryDesign(context).secondary,
@@ -174,8 +174,8 @@ class _VaultEntryPageState extends State<VaultEntryPage>
                                             minimumSize: Size(64, entryDesign(context).metrics.target),
                                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                                           ),
-                                          child: VaultNameLabel(model.name ?? '密码库', enabled: !model.busy),
-                                        )),
+                                          child: VaultNameLabel(model.name ?? '密码库', enabled: !model.busy, measureContent: true),
+                                        ),
                                       )),
     passwordField: TextField(
                                       style: entryDesign(context).typography.body,
