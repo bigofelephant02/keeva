@@ -3121,28 +3121,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     });
   }
 
-  void beginBatchSelection() {
-    if (token?['editable'] != true || busy || editing) return;
-    setState(() {
-      batchSelecting = true;
-      batchIDs.clear();
-      batchAnchorID = selected;
-      clearSelection();
-    });
-  }
+  void beginBatchSelection() {} // Multi-selection is deferred.
 
-  void selectAllVisibleEntries() {
-    if (token?['editable'] != true || busy || editing || entries.isEmpty)
-      return;
-    setState(() {
-      batchSelecting = true;
-      batchIDs
-        ..clear()
-        ..addAll(entries.map((entry) => entry['id'] as String));
-      batchAnchorID = entries.first['id'] as String;
-      clearSelection();
-    });
-  }
+
+  void selectAllVisibleEntries() {} // Multi-selection is deferred.
+
 
   Future<void> activateEntry(
     Map<String, dynamic> entry,
@@ -3164,43 +3147,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         token == null ||
         !entries.any((item) => item['id'] == id))
       return;
-    final keyboard = HardwareKeyboard.instance;
-    final metaPressed =
-        nativeModifiers?['meta'] == true || keyboard.isMetaPressed;
-    final shiftPressed =
-        nativeModifiers?['shift'] == true || keyboard.isShiftPressed;
-    if (token?['editable'] == true &&
-        !busy &&
-        !editing &&
-        (metaPressed || shiftPressed)) {
-      setState(() {
-        final anchor = batchAnchorID ?? selected ?? id;
-        if (!batchSelecting) {
-          batchSelecting = true;
-          if (selected != null) batchIDs.add(selected!);
-          clearSelection();
-        }
-        if (shiftPressed) {
-          final start = visible.indexWhere((item) => item['id'] == anchor);
-          final end = visible.indexWhere((item) => item['id'] == id);
-          if (start >= 0 && end >= 0) {
-            for (final item in visible.sublist(
-              start < end ? start : end,
-              (start > end ? start : end) + 1,
-            )) {
-              batchIDs.add(item['id'] as String);
-            }
-          } else {
-            batchIDs.add(id);
-          }
-        } else if (!batchIDs.remove(id)) {
-          batchIDs.add(id);
-        }
-        batchAnchorID = id;
-        selectionRequest++;
-      });
-      return;
-    }
     if (batchSelecting) {
       setState(() {
         batchSelecting = false;
@@ -10179,7 +10125,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                   const SizedBox(width: 8),
                                                   PopupMenuButton<String>(
                                                     tooltip: '排序：${entryOrder.label}',
-                                                    icon: const Icon(Icons.sort),
+                                                    style: ButtonStyle(
+                                                      fixedSize: const WidgetStatePropertyAll(Size(36, 36)),
+                                                      padding: const WidgetStatePropertyAll(EdgeInsets.all(8)),
+                                                      shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
+                                                      overlayColor: WidgetStatePropertyAll(entryDesign(context).text.withValues(alpha: .04)),
+                                                    ),
+                                                    splashRadius: 18,
+                                                    icon: const Icon(Icons.sort, size: 18),
                                                     enabled: !busy && !editing && !loadingFilteredEntries,
                                                     onSelected: (value) {
                                                       setState(() {
@@ -10206,25 +10159,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                         ),
                                                     ],
                                                   ),
-                                                  if (defaultTargetPlatform ==
-                                                          TargetPlatform
-                                                              .macOS &&
-                                                      !batchSelecting &&
-                                                      token?['editable'] ==
-                                                          true)
-                                                    IconButton(
-                                                      key: const Key(
-                                                        'batch-select-toggle',
-                                                      ),
-                                                      tooltip: '选择多个条目',
-                                                      onPressed: busy || editing
-                                                          ? null
-                                                          : beginBatchSelection,
-                                                      icon: const Icon(
-                                                        Icons.checklist,
-                                                        semanticLabel: '选择多个条目',
-                                                      ),
-                                                    ),
                                                 ],
                                               ),
                                             ),
@@ -10235,26 +10169,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                   ),
                                               child: Row(
                                                 children: [
-                                                  if (!batchSelecting &&
-                                                      defaultTargetPlatform !=
-                                                          TargetPlatform.macOS)
-                                                    TextButton.icon(
-                                                      key: const Key(
-                                                        'batch-select-toggle',
-                                                      ),
-                                                      onPressed:
-                                                          token?['editable'] !=
-                                                                  true ||
-                                                              busy ||
-                                                              editing
-                                                          ? null
-                                                          : beginBatchSelection,
-                                                      icon: const Icon(
-                                                        Icons.checklist,
-                                                      ),
-                                                      label: const Text('批量选择'),
-                                                    )
-                                                  else if (batchSelecting) ...[
+                                                  if (batchSelecting) ...[
                                                     Text(
                                                       batchIDs.isEmpty
                                                           ? '选择条目'
