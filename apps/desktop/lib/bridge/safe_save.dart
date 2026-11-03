@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart' show kDebugMode, debugPrint;
 
 import '../src/rust/api.dart' as frb;
 import 'editing_state.dart';
@@ -182,6 +183,7 @@ Future<frb.BridgeSaveState> safeSaveVault(
     scope = await prepareSafeWriteScope(session, isCurrent: isCurrent);
   }
   final frb.BridgeSaveState saved;
+  if (kDebugMode) debugPrint('[save] stage=write begin');
   try {
     saved = await frb.safeSave(
       request: scope.request,
@@ -189,10 +191,12 @@ Future<frb.BridgeSaveState> safeSaveVault(
       expectedRevision: BigInt.from(expectedRevision),
     );
   } on frb.BridgeSaveError catch (error) {
+    if (kDebugMode) debugPrint('[save] stage=write error=${error.name}');
     throw saveError(error);
   } catch (_) {
     throw _unconfirmed();
   }
+  if (kDebugMode) debugPrint('[save] stage=write completed');
   final maximum = BigInt.from(_maxTransportInteger);
   if (saved.epoch != BigInt.from(session.epoch) ||
       saved.revision != BigInt.from(expectedRevision) ||

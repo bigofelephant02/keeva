@@ -13,7 +13,7 @@ import 'vault_switch_menu.dart';
 
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart'
-    show defaultTargetPlatform, TargetPlatform, listEquals;
+    show defaultTargetPlatform, TargetPlatform, listEquals, kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -5363,12 +5363,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         isCurrent: valid,
         validateTotp: _validateTotp,
         accept: (draft) async {
+          if (kDebugMode) debugPrint('[save] stage=accept begin');
           final accepted = await workspace_bridge.commitEntryWorkspace(
             session,
             expected,
             draft,
             isCurrent: valid,
           );
+          if (kDebugMode) debugPrint('[save] stage=accept completed');
           workspaceAcceptedEntryId = accepted.entryId;
           return accepted.revision;
         },
@@ -5426,6 +5428,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           started != operation ||
           !draftLifecycleController.accepts(instance))
         return;
+      if (kDebugMode) {
+        debugPrint('[save] stage=editor error=${e.code} staged=$workspaceStaged');
+      }
       if (workspaceReceipt.pendingRevision == null &&
           ['workspace_unconfirmed', 'core_14', 'core_15'].contains(e.code)) {
         setState(() {
