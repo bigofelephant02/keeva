@@ -26,8 +26,8 @@ class SaveConflictDialog extends StatelessWidget {
                 Text('修改尚未保存', style: d.typography.dialogTitle),
                 const SizedBox(height: 12),
                 Text(canReload
-                    ? '另存一份可保留修改。重新载入会放弃这次修改。'
-                    : '可以另存一份，保留这次修改。',
+                    ? '你可以将修改保存为新文件，也可以放弃修改，重新打开密码库。'
+                    : '你可以将这次修改保存为新文件。',
                   style: d.typography.body.copyWith(color: d.secondary)),
                 const SizedBox(height: 24),
                 Wrap(
@@ -38,9 +38,9 @@ class SaveConflictDialog extends StatelessWidget {
                     KButton('取消', kind: KButtonKind.quiet, autofocus: !d.profile.touch,
                       onPressed: () => Navigator.pop(context, 'cancel')),
                     if (canReload)
-                      KButton('重新载入', kind: KButtonKind.quiet,
+                      KButton('放弃修改并重新打开', kind: KButtonKind.quiet,
                         onPressed: () => Navigator.pop(context, 'reload')),
-                    KButton('另存一份…', kind: KButtonKind.tonal,
+                    KButton('另存为新文件…', kind: KButtonKind.tonal,
                       onPressed: () => Navigator.pop(context, 'copy')),
                   ],
                 ),

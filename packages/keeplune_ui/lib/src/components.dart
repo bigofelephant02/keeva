@@ -108,7 +108,7 @@ class KButton extends StatelessWidget {
         ),
         shape: WidgetStatePropertyAll(
           RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(d.profile.touch ? 24 : KRadius.controlFor(d.profile)),
+            borderRadius: BorderRadius.circular(KRadius.control),
           ),
         ),
         textStyle: WidgetStatePropertyAll(type.control),
