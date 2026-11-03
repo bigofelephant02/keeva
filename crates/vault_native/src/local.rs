@@ -1160,7 +1160,12 @@ fn save_scoped(
     fence.core = Some((c.host.clone(), plan.ticket));
     let outcome = (|| {
         let p = c.file.bind(fd, &fence)?;
-        p.commit(&c.name, plan.encrypted(), Some(plan.expected))?;
+        // Storage versions belong to this provider's exact observation, not
+        // to the KDBX bytes. Metadata-only changes can refresh that version
+        // while save_check_base above still proves identical encrypted bytes.
+        // Fence the commit against that verified observation; the provider
+        // still rejects any content/identity/stamp change after the read.
+        p.commit(&c.name, plan.encrypted(), Some(observed.version))?;
         p.read_snapshot(&c.name)
     })();
     let result = match outcome {
