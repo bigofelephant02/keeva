@@ -65,6 +65,8 @@ class KDesign extends ThemeExtension<KDesign> {
   Color get scrim => palette[KColorRole.scrim];
   Color get shadow => palette[KColorRole.shadow];
   Color get selection => palette[KColorRole.selection];
+  Color get navigationSelection => palette[KColorRole.navigationSelection];
+  Color get onNavigationSelection => palette[KColorRole.onNavigationSelection];
   Color get onSelection => palette[KColorRole.onSelection];
   Color get primaryContainer => palette[KColorRole.primaryContainer];
   Color get onPrimaryContainer => palette[KColorRole.onPrimaryContainer];

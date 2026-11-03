@@ -47,13 +47,8 @@ abstract final class KeepluneTheme {
         titleTextStyle: d.typography.body.copyWith(color: d.text),
         subtitleTextStyle: d.typography.caption.copyWith(color: d.secondary),
         iconColor: d.secondary,
-        selectedColor: d.text,
-        selectedTileColor: Color.alphaBlend(
-          d.accent.withValues(
-            alpha: brightness == Brightness.dark ? 0.20 : 0.09,
-          ),
-          d.surface,
-        ),
+        selectedColor: d.onSelection,
+        selectedTileColor: d.selection,
         shape: shape,
       ),
       iconButtonTheme: IconButtonThemeData(

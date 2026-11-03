@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:material_color_utilities/material_color_utilities.dart';
 
 /// MD tonal palettes mapped to Keeplune roles, independent of component shapes.
 enum KColorRole {
@@ -20,6 +21,8 @@ enum KColorRole {
   selection,
   onSelection,
   inactiveSelection,
+  navigationSelection,
+  onNavigationSelection,
   primaryContainer,
   onPrimaryContainer,
   secondaryContainer,
@@ -65,6 +68,10 @@ class KPalette {
           contrastLevel: level,
         );
     final c = tones(seed, brightness);
+    // Product selection roles use the source's HCT tonal palette, not opacity.
+    final primaryTones = TonalPalette.fromHct(Hct.fromInt(seed.toARGB32()));
+    Color primaryTone(int tone) => Color(primaryTones.get(tone));
+
     // Use the appearance-specific MD foreground/background pair.
     final button = c;
     final warning = tones(const Color(0xff8a641f), brightness);
@@ -90,8 +97,14 @@ class KPalette {
         KColorRole.actionFill: button.primary,
         KColorRole.onAccent: button.onPrimary,
         KColorRole.focus: c.primary,
-        KColorRole.selection: c.primaryContainer,
-        KColorRole.onSelection: c.onPrimaryContainer,
+        KColorRole.selection: primaryTone(
+          dark ? (contrast ? 35 : 25) : (contrast ? 88 : 94),
+        ),
+        KColorRole.onSelection: primaryTone(dark ? 95 : 20),
+        KColorRole.navigationSelection: primaryTone(
+          dark ? (contrast ? 40 : 30) : (contrast ? 85 : 90),
+        ),
+        KColorRole.onNavigationSelection: primaryTone(dark ? 95 : 20),
         KColorRole.inactiveSelection: c.secondaryContainer,
         KColorRole.primaryContainer: c.primaryContainer,
         KColorRole.onPrimaryContainer: c.onPrimaryContainer,
@@ -120,6 +133,8 @@ class KPalette {
   ]) {
     final seed = sourceColor ?? colorway.seed;
     final key = (brightness, contrast, seed);
+    // Hot reload can retain a palette created before a new role was added.
+    if (_cache[key]?.values.length != KColorRole.values.length) _cache.remove(key);
     // Keep arbitrary preview colors from accumulating without bound.
     if (_cache.length >= 32 && !_cache.containsKey(key)) _cache.clear();
     return _cache.putIfAbsent(key, () => _create(brightness, contrast, seed));

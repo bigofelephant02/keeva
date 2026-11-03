@@ -1,6 +1,6 @@
 # Keeplune UI 与交互设计指南
 
-版本：2.0 · 2026-11-03。本文是项目唯一 UI 规范，整体替代旧版及其追加条款。产品范围以 V1 specification 为准，架构与操作简化分别遵循 architecture-boundaries.md、interaction-simplification.md。用户后续明确决定优先。
+版本：2.1 · 2026-11-03。本文是项目唯一 UI 规范，整体替代旧版及其追加条款。产品范围以 V1 specification 为准，架构与操作简化分别遵循 architecture-boundaries.md、interaction-simplification.md。用户后续明确决定优先。
 
 本文描述目标设计，不证明现有代码已经符合。当前主窗口截图未达到目标：导航过松、选中色块过重、图标内距不足、搜索与操作比例失衡。实现与验收状态只记入 progress.md，不把失败尝试写成规范。
 
@@ -28,15 +28,16 @@
 | separator | 浅色 #E3E3E3，深色 #383838 |
 | actionFill / onAction | primary / onPrimary，仅主要动作 |
 | focus | primary，用于独立焦点边界 |
-| navigationSelection / onNavigationSelection | 中性导航表面上的低强调靛蓝色调，配可读深色或浅色文字 |
-| listSelection / onListSelection | 中性列表表面上的低强调靛蓝色调，与导航选中独立定义 |
+| navigationSelection / onNavigationSelection | 中性导航表面上的有明确靛蓝辨识度的色调，配可读深色或浅色文字 |
+| listSelection / onListSelection | 中性列表表面上的有明确靛蓝辨识度的色调，与导航选中独立定义 |
 | inactiveSelection | 中性低强调填充，保留选中识别 |
 | tonalAction / onTonalAction | secondaryContainer 配对前景，仅局部次要动作 |
 | danger | error 角色组；仅真实错误或破坏性动作 |
 | warning / success | 稳定语义角色；成功通常无需额外提示 |
 
-导航选中不能直接绑定 primaryContainer：Fidelity 的容器可能接近饱和实色。导航和列表需要各自的产品语义色，禁止复用主按钮实色。选择填充应明显弱于主要动作，保留文字阅读优先级；不默认白字，不只靠颜色表达选择。具体色值由共享调色板集中定义，浅深主题分别处理并与前景成对，不在页面临时混色。
+保留MD动态色层次：主要动作与tonal动作使用Fidelity生成的配对角色；导航、列表选中使用同一靛蓝源色的HCT色调阶，而非透明度叠色。浅色导航背景tone90、列表tone94，前景tone20；深色分别tone30、25，前景tone95。增强对比时浅色背景85/88、深色40/35。此组为待评审产品值，不声称已通过视觉验收。
 
+“背景朴素”只约束大面积表面，不要求交互颜色褪灰，也不禁止动态容器色。各角色依据用途选择，不因某次组件尺寸失误推翻Fidelity或品牌方向。保留语义角色完整前景/背景对，不把同一primaryContainer机械用于全部选中。
 背景、侧栏、详情和浮层保持中性。不是为了展示动态色而使用全部角色。选中、悬停和键盘焦点可以同时存在，互不替代。
 
 ## 3. 排版与图标
@@ -106,7 +107,7 @@ Flutter控制外框及布局，macOS安全输入只提供无边框编辑、密�
 | --- | --- |
 | 悬停 / 按下 | 共享状态层，不改变布局 |
 | 焦点 | 独立边框，与选中并存 |
-| 选中 | 组件专用低强调填充，文本保持可读 |
+| 选中 | 组件专用分层色调填充，文本保持可读 |
 | 禁用 | 不可执行但可辨认，不冒充正在保存 |
 | 忙碌 | 等尺寸反馈，禁止重复提交 |
 | 错误 | 局部说明和错误边界，不清空用户输入 |

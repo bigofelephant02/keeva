@@ -9627,6 +9627,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                               ),
                                             ListTile(
                                               minTileHeight: 34,
+                                              selectedTileColor: KDesign.of(
+                                                context,
+                                              ).navigationSelection,
+                                              selectedColor: KDesign.of(context)
+                                                  .onNavigationSelection,
                                               minVerticalPadding: 0,
                                               visualDensity:
                                                   VisualDensity.standard,
@@ -9647,6 +9652,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                             ),
                                             ListTile(
                                               minTileHeight: 34,
+                                              selectedTileColor: KDesign.of(
+                                                context,
+                                              ).navigationSelection,
+                                              selectedColor: KDesign.of(context)
+                                                  .onNavigationSelection,
                                               minVerticalPadding: 0,
                                               visualDensity:
                                                   VisualDensity.standard,
@@ -9688,6 +9698,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                             ),
                                             ListTile(
                                               minTileHeight: 34,
+                                              selectedTileColor: KDesign.of(
+                                                context,
+                                              ).navigationSelection,
+                                              selectedColor: KDesign.of(context)
+                                                  .onNavigationSelection,
                                               minVerticalPadding: 0,
                                               visualDensity:
                                                   VisualDensity.standard,
@@ -9727,6 +9742,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                             ),
                                             ListTile(
                                               minTileHeight: 34,
+                                              selectedTileColor: KDesign.of(
+                                                context,
+                                              ).navigationSelection,
+                                              selectedColor: KDesign.of(context)
+                                                  .onNavigationSelection,
                                               minVerticalPadding: 0,
                                               visualDensity:
                                                   VisualDensity.standard,
@@ -9758,6 +9778,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                       group,
                                                       ListTile(
                                                         minTileHeight: 34,
+                                                        selectedTileColor:
+                                                            KDesign.of(
+                                                              context,
+                                                            ).navigationSelection,
+                                                        selectedColor: KDesign.of(
+                                                          context,
+                                                        ).onNavigationSelection,
                                                         minVerticalPadding: 0,
                                                         visualDensity:
                                                             VisualDensity
@@ -9771,9 +9798,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                             group['id'],
                                                         contentPadding:
                                                             EdgeInsets.only(
-                                                              left: groupIndent(
-                                                                group,
-                                                              ),
+                                                              right: 12,
+                                                              left:
+                                                                  12 +
+                                                                  groupIndent(
+                                                                    group,
+                                                                  ),
                                                             ),
                                                         leading:
                                                             groupHasChildren(
