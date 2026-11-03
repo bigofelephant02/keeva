@@ -1,3 +1,4 @@
+import 'package:keeplune_ui/keeplune_ui.dart';
 import 'package:flutter/material.dart';
 
 import 'keelune_theme.dart';
@@ -73,7 +74,7 @@ class _BridgeBootstrapState extends State<BridgeBootstrap> {
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 20),
-                    FilledButton(onPressed: start, child: const Text('重试')),
+                    KPrimaryAction(onPressed: start, child: const Text('重试')),
                   ],
                 ],
               ),

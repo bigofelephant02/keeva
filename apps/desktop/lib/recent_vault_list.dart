@@ -33,7 +33,7 @@ class RecentVaultList extends StatelessWidget {
                   style: d.typography.body.copyWith(color: d.secondary),
                 ),
               ),
-              IconButton(
+              KIconButton(
                 tooltip: '刷新记录',
                 onPressed: onRetry,
                 icon: const Icon(Icons.refresh),
@@ -44,7 +44,7 @@ class RecentVaultList extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: TextButton(
+                child: KTextAction(
                   onPressed: onOpen == null ? null : () => onOpen!(item.id),
                   style: TextButton.styleFrom(
                     alignment: Alignment.centerLeft,
@@ -68,7 +68,7 @@ class RecentVaultList extends StatelessWidget {
                   ),
                 ),
               ),
-              IconButton(
+              KIconButton(
                 tooltip: '移除记录',
                 onPressed: onForget == null ? null : () => onForget!(item.id),
                 icon: Icon(

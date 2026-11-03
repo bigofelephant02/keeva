@@ -1,3 +1,4 @@
+import 'package:keeplune_ui/keeplune_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -68,7 +69,7 @@ class _RecoveryPickerState extends State<RecoveryPicker> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => KAlertDialog(
     title: const Text('恢复未保存的修改'),
     content: SizedBox(
       width: 480,
@@ -95,7 +96,7 @@ class _RecoveryPickerState extends State<RecoveryPicker> {
                     itemCount: items.length,
                     itemBuilder: (context, index) {
                       final item = items[index];
-                      return ListTile(
+                      return KItem(
                         key: Key('recovery-item-$index'),
                         leading: const Icon(Icons.restore_outlined),
                         title: Text(
@@ -117,7 +118,7 @@ class _RecoveryPickerState extends State<RecoveryPicker> {
           if (!loading && error == null && (next != null || previous.isNotEmpty))
             Row(
               children: [
-                TextButton(
+                KTextAction(
                   onPressed: previous.isEmpty
                       ? null
                       : () {
@@ -129,7 +130,7 @@ class _RecoveryPickerState extends State<RecoveryPicker> {
                   child: const Text('上一页'),
                 ),
                 const Spacer(),
-                TextButton(
+                KTextAction(
                   onPressed: next == null
                       ? null
                       : () {
@@ -144,11 +145,11 @@ class _RecoveryPickerState extends State<RecoveryPicker> {
     ),
     actions: [
       if (error != null)
-        TextButton(
+        KTextAction(
           onPressed: () => fetch(lastRequested, history: pendingHistory),
           child: const Text('重试'),
         ),
-      TextButton(
+      KTextAction(
         onPressed: () => Navigator.pop(context),
         child: const Text('取消'),
       ),

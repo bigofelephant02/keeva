@@ -1,3 +1,4 @@
+import 'package:keeplune_ui/keeplune_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -209,7 +210,7 @@ class PreferencesForm extends StatelessWidget {
     children: [
       Text('通用', style: Theme.of(context).textTheme.titleSmall),
       const SizedBox(height: 8),
-      SwitchListTile(
+      KSwitchRow(
         key: const Key('restore-recent-preference'),
         focusNode: focusNodes?['restore-recent-preference'],
         contentPadding: EdgeInsets.zero,
@@ -223,7 +224,7 @@ class PreferencesForm extends StatelessWidget {
                 'restore-recent-preference',
               ),
       ),
-      SwitchListTile(
+      KSwitchRow(
         key: const Key('restore-navigation-preference'),
         focusNode: focusNodes?['restore-navigation-preference'],
         contentPadding: EdgeInsets.zero,
@@ -360,7 +361,7 @@ class PreferencesForm extends StatelessWidget {
           spacing: 12,
           runSpacing: 8,
           children: [
-            TextButton(
+            KTextAction(
               key: const Key('choose-backup-location'),
               onPressed: enabled && location.canChange
                   ? onChooseBackupLocation
@@ -368,7 +369,7 @@ class PreferencesForm extends StatelessWidget {
               child: const Text('更改…'),
             ),
             if (!location.isDefault)
-              TextButton(
+              KTextAction(
                 key: const Key('default-backup-location'),
                 onPressed: enabled && location.canChange
                     ? onUseDefaultBackupLocation
@@ -378,7 +379,7 @@ class PreferencesForm extends StatelessWidget {
           ],
         ),
       ],
-      SwitchListTile(
+      KSwitchRow(
         key: const Key('backup-enabled'),
         focusNode: focusNodes?['backup-enabled'],
         contentPadding: EdgeInsets.zero,
@@ -417,13 +418,13 @@ class PreferencesForm extends StatelessWidget {
           runSpacing: 8,
           children: [
             if (onManualBackup != null)
-              TextButton(
+              KTextAction(
                 key: const Key('settings-manual-backup'),
                 onPressed: enabled && canManualBackup ? onManualBackup : null,
                 child: const Text('手动备份…'),
               ),
             if (onBrowseBackups != null)
-              TextButton(
+              KTextAction(
                 key: const Key('settings-browse-backups'),
                 onPressed: enabled && canBrowseBackups ? onBrowseBackups : null,
                 child: const Text('浏览备份…'),
@@ -435,7 +436,7 @@ class PreferencesForm extends StatelessWidget {
         const Divider(height: 32),
         Text('快速解锁', style: Theme.of(context).textTheme.titleSmall),
         const SizedBox(height: 8),
-        SwitchListTile(
+        KSwitchRow(
           key: const Key('quick-unlock-preference'),
           contentPadding: EdgeInsets.zero,
           title: const Text('使用 Touch ID 解锁当前密码库'),
@@ -515,7 +516,7 @@ class _PreferencesDialogState extends State<PreferencesDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => KAlertDialog(
     title: const Text('设置'),
     content: SizedBox(
       width: 420,
@@ -546,11 +547,11 @@ class _PreferencesDialogState extends State<PreferencesDialog> {
       ),
     ),
     actions: [
-      TextButton(
+      KTextAction(
         onPressed: saving ? null : () => Navigator.pop(context),
         child: const Text('取消'),
       ),
-      FilledButton(
+      KPrimaryAction(
         key: const Key('save-preferences'),
         onPressed: saving ? null : apply,
         child: Text(saving ? '正在保存…' : '保存设置'),

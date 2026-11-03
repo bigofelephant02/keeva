@@ -1,3 +1,4 @@
+import 'package:keeplune_ui/keeplune_ui.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -228,7 +229,7 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
       child: Semantics(
         container: true,
         explicitChildNodes: true,
-        child: IconButton(
+        child: KIconButton(
           key: const Key('open-password-generator'),
           focusNode: triggerFocus,
           tooltip: '生成密码',
@@ -249,7 +250,7 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
         children: [
           Text('生成密码', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 12),
-          SegmentedButton<bool>(
+          KSegmentedChoice<bool>(
             key: const Key('generator-mode'),
             segments: const [
               ButtonSegment(value: false, label: Text('随机密码')),
@@ -271,7 +272,7 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 const Text('单词数量'),
-                DropdownButton<int>(
+                KChoice<int>(
                   key: const Key('generator-words'),
                   value: words,
                   items: [
@@ -293,7 +294,7 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 const Text('长度'),
-                DropdownButton<int>(
+                KChoice<int>(
                   key: const Key('generator-length'),
                   value: length,
                   items: [
@@ -334,7 +335,7 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
                   ),
               ],
             ),
-            CheckboxListTile(
+            KCheckRow(
               contentPadding: EdgeInsets.zero,
               dense: true,
               title: const Text('排除易混淆字符'),
@@ -347,7 +348,7 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
                     }),
             ),
             const Text('排除指定字符'),
-            TextField(
+            KTextInput(
               key: const Key('generator-excluded'),
               controller: excludedController,
               maxLength: 96,
@@ -404,12 +405,12 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
             alignment: WrapAlignment.end,
             spacing: 8,
             children: [
-              TextButton(
+              KTextAction(
                 key: const Key('cancel-generated-password'),
                 onPressed: closePreview,
                 child: const Text('取消'),
               ),
-              TextButton.icon(
+              KTextAction.icon(
                 key: const Key('generate-password'),
                 onPressed:
                     busy ||
@@ -421,13 +422,13 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
                 label: Text(preview == null ? '生成' : '重新生成'),
               ),
               if (preview != null)
-                IconButton(
+                KIconButton(
                   key: const Key('copy-generated-password'),
                   tooltip: '复制候选密码',
                   onPressed: () => protectedClipboard.copy(preview!.value),
                   icon: const Icon(Icons.copy_outlined),
                 ),
-              FilledButton(
+              KPrimaryAction(
                 key: const Key('use-generated-password'),
                 onPressed: preview == null || busy || !widget.enabled
                     ? null

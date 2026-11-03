@@ -1157,7 +1157,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             barrierDismissible: false,
             builder: (dialog) {
               editorContext = dialog;
-              return AlertDialog(
+              return KAlertDialog(
                 title: Text(redo ? '重做尚未保存' : '撤销尚未保存'),
                 content: Text(
                   ['backup', 'core_16'].contains(failure.code)
@@ -1165,11 +1165,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                       : '修改已保留，尚未写入密码库。请检查空间与权限后重试保存。',
                 ),
                 actions: [
-                  TextButton(
+                  KTextAction(
                     onPressed: () => Navigator.pop(dialog, false),
                     child: const Text('保留并关闭'),
                   ),
-                  FilledButton(
+                  KPrimaryAction(
                     onPressed: () => Navigator.pop(dialog, true),
                     child: const Text('重试保存'),
                   ),
@@ -1509,7 +1509,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       if (mounted)
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('未能复制内容。若使用了剪切，可撤销后重试。')));
+        ).showSnackBar(const KToast(content: Text('未能复制内容。若使用了剪切，可撤销后重试。')));
     };
     coreChannel.setMethodCallHandler((call) async {
       if (call.method == 'quickUnlockRequested' && mounted) {
@@ -2080,18 +2080,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             if (!isCurrent()) return;
             final retry = await showBackupDialog<bool>(
               context: context,
-              builder: (dialog) => AlertDialog(
+              builder: (dialog) => KAlertDialog(
                 key: const Key('backup-browse-preparation-error'),
                 title: const Text('暂时无法打开备份列表'),
                 content: Text(
                   '${e.message ?? '无法保存当前修改，请稍后重试。'}\n当前修改仍保留，请修复保存问题后重试。',
                 ),
                 actions: [
-                  TextButton(
+                  KTextAction(
                     onPressed: () => Navigator.pop(dialog, false),
                     child: const Text('取消'),
                   ),
-                  FilledButton(
+                  KPrimaryAction(
                     key: const Key('backup-browse-preparation-retry'),
                     onPressed: () => Navigator.pop(dialog, true),
                     child: const Text('重试'),
@@ -2198,11 +2198,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     final controller = TextEditingController();
     final password = await showBackupDialog<String>(
       context: context,
-      builder: (dialog) => AlertDialog(
+      builder: (dialog) => KAlertDialog(
         key: const Key('backup-password-dialog'),
         title: const Text('校验备份'),
         content: protectedTextField(
-          TextField(
+          KTextInput(
             key: const Key('backup-password'),
             controller: controller,
             obscureText: true,
@@ -2222,11 +2222,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           semanticLabel: '该备份的主密码',
         ),
         actions: [
-          TextButton(
+          KTextAction(
             onPressed: () => Navigator.pop(dialog),
             child: const Text('取消'),
           ),
-          FilledButton(
+          KPrimaryAction(
             key: const Key('backup-verify'),
             onPressed: () => Navigator.pop(dialog, controller.text),
             child: const Text('校验'),
@@ -2251,7 +2251,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         return;
       final restore = await showBackupDialog<bool>(
         context: context,
-        builder: (dialog) => AlertDialog(
+        builder: (dialog) => KAlertDialog(
           key: const Key('backup-verify-result'),
           title: const Text('备份可用'),
           content: Text(
@@ -2260,12 +2260,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             '${token == null ? '\n解锁当前密码库后，可重新浏览并恢复备份。' : ''}',
           ),
           actions: [
-            TextButton(
+            KTextAction(
               onPressed: () => Navigator.pop(dialog, false),
               child: const Text('关闭'),
             ),
             if (token != null)
-              FilledButton(
+              KPrimaryAction(
                 key: const Key('backup-restore'),
                 onPressed: () => Navigator.pop(dialog, true),
                 child: const Text('恢复此备份…'),
@@ -2283,11 +2283,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         return;
       await showBackupDialog<void>(
         context: context,
-        builder: (dialog) => AlertDialog(
+        builder: (dialog) => KAlertDialog(
           title: const Text('无法校验备份'),
           content: Text(e.message ?? '密码不正确或备份已损坏'),
           actions: [
-            TextButton(
+            KTextAction(
               onPressed: () => Navigator.pop(dialog),
               child: const Text('关闭'),
             ),
@@ -2332,16 +2332,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
     final confirmed = await showBackupDialog<bool>(
       context: context,
-      builder: (dialog) => AlertDialog(
+      builder: (dialog) => KAlertDialog(
         key: const Key('backup-restore-confirm-dialog'),
         title: const Text('恢复此备份？'),
         content: const Text('当前版本会先备份，再替换为所选备份。完成后请使用该备份的主密码解锁。'),
         actions: [
-          TextButton(
+          KTextAction(
             onPressed: () => Navigator.pop(dialog, false),
             child: const Text('取消'),
           ),
-          FilledButton(
+          KPrimaryAction(
             key: const Key('backup-restore-confirm'),
             onPressed: () => Navigator.pop(dialog, true),
             child: const Text('恢复'),
@@ -2426,7 +2426,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         busy = false;
       });
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('备份已恢复，请使用该备份密码解锁')));
+          .showSnackBar(const KToast(content: Text('备份已恢复，请使用该备份密码解锁')));
     } on PlatformException catch (e) {
       if (!mounted || request != operation) return;
       final uncertain = restored || e.code == 'core_15';
@@ -2453,7 +2453,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       final changed = e.code == 'core_10';
       await showBackupDialog<void>(
         context: context,
-        builder: (dialog) => AlertDialog(
+        builder: (dialog) => KAlertDialog(
           key: const Key('backup-restore-error'),
           title: Text(
             uncertain
@@ -2470,7 +2470,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 : e.message ?? '无法完成恢复，请检查备份位置与文件权限后重试',
           ),
           actions: [
-            TextButton(
+            KTextAction(
               onPressed: () => Navigator.pop(dialog),
               child: const Text('关闭'),
             ),
@@ -2699,7 +2699,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     }
   }
 
-  Widget recentMenu() => PopupMenuButton<String>(
+  Widget recentMenu() => KMenu<String>(
     key: const Key('recent-vaults'),
     tooltip: '最近打开',
     enabled: !busy && !editing && !leaving,
@@ -2715,13 +2715,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     },
     itemBuilder: (_) => [
       if (recentError != null) ...[
-        PopupMenuItem(enabled: false, child: Text(recentError!)),
-        const PopupMenuItem(value: 'retry-recent', child: Text('重试…')),
+        KMenuItem(enabled: false, child: Text(recentError!)),
+        const KMenuItem(value: 'retry-recent', child: Text('重试…')),
       ],
       if (recentVaults.isEmpty && recentError == null)
-        const PopupMenuItem(enabled: false, child: Text('尚无最近打开的密码库')),
+        const KMenuItem(enabled: false, child: Text('尚无最近打开的密码库')),
       for (final vault in recentVaults)
-        PopupMenuItem(
+        KMenuItem(
           value: vault['id'] as String,
           child: Text(
             vault['name'] as String,
@@ -2730,8 +2730,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           ),
         ),
       if (recentVaults.isNotEmpty && recentError == null) ...[
-        const PopupMenuDivider(),
-        const PopupMenuItem(value: 'clear', child: Text('清除最近记录')),
+        const KMenuDivider(),
+        const KMenuItem(value: 'clear', child: Text('清除最近记录')),
       ],
     ],
   );
@@ -2865,23 +2865,23 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           context: context,
           builder: (dialog) {
             editorContext = dialog;
-            return AlertDialog(
+            return KAlertDialog(
               title: const Text('密码库文件已改变'),
               content: const Text(
                 '文件已被其他应用更新。可以将本次修改另存为副本，保留两边的内容；重新载入会放弃本次修改，打开磁盘上的文件。',
               ),
               actions: [
-                TextButton(
+                KTextAction(
                   onPressed: () => Navigator.pop(dialog, 'cancel'),
                   child: const Text('取消'),
                 ),
-                TextButton(
+                KTextAction(
                   onPressed: discardConfirmation == null
                       ? null
                       : () => Navigator.pop(dialog, 'reload'),
                   child: const Text('重新载入'),
                 ),
-                FilledButton(
+                KPrimaryAction(
                   onPressed: () => Navigator.pop(dialog, 'copy'),
                   child: const Text('保留修改另存'),
                 ),
@@ -2918,7 +2918,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               sourceNotice = reopened['readOnlyNotice'] as String?;
             });
             ScaffoldMessenger.of(context)
-                .showSnackBar(const SnackBar(content: Text('已重新载入，请解锁后继续。')));
+                .showSnackBar(const KToast(content: Text('已重新载入，请解锁后继续。')));
           } on PlatformException catch (error) {
             if (openedCurrent()) setState(() => failure(error));
           }
@@ -3197,35 +3197,35 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       items: retainedBatch
           ? [
               if (!recycledGroup)
-                PopupMenuItem<String>(
+                KMenuItem<String>(
                   value: 'batch-move',
                   enabled: entryMenuEnabled('batch-move'),
                   child: Text('移动所选条目…'),
                 ),
               if (!recycledGroup)
-                PopupMenuItem<String>(
+                KMenuItem<String>(
                   value: 'batch-copy',
                   enabled: entryMenuEnabled('batch-copy'),
                   child: Text('复制所选条目'),
                 ),
-              PopupMenuItem<String>(
+              KMenuItem<String>(
                 value: 'batch-tags',
                 enabled: entryMenuEnabled('batch-tags'),
                 child: Text('为所选条目添加标签…'),
               ),
               if (!recycledGroup) ...[
-                PopupMenuItem<String>(
+                KMenuItem<String>(
                   value: 'batch-favorite',
                   enabled: entryMenuEnabled('batch-favorite'),
                   child: Text('收藏所选条目'),
                 ),
-                PopupMenuItem<String>(
+                KMenuItem<String>(
                   value: 'batch-unfavorite',
                   enabled: entryMenuEnabled('batch-unfavorite'),
                   child: Text('取消收藏所选条目'),
                 ),
               ],
-              PopupMenuItem<String>(
+              KMenuItem<String>(
                 value: 'batch-recycle',
                 enabled: entryMenuEnabled('batch-recycle'),
                 child: Text(recycledGroup ? '恢复所选条目' : '移入回收站'),
@@ -3233,24 +3233,24 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             ]
           : [
               if (token?['editable'] == true && !selectedRecycled)
-                PopupMenuItem<String>(
+                KMenuItem<String>(
                   value: 'edit',
                   enabled: entryMenuEnabled('edit'),
                   child: Text('编辑条目…'),
                 ),
-              PopupMenuItem<String>(
+              KMenuItem<String>(
                 value: 'favorite',
                 enabled: entryMenuEnabled('favorite'),
                 child: Text(favoriteIDs.contains(id) ? '取消收藏' : '收藏'),
               ),
               if (token?['editable'] == true) ...[
                 if (!selectedRecycled)
-                  PopupMenuItem<String>(
+                  KMenuItem<String>(
                     value: 'move',
                     enabled: entryMenuEnabled('move'),
                     child: Text('移动到…'),
                   ),
-                PopupMenuItem<String>(
+                KMenuItem<String>(
                   value: 'recycle',
                   enabled: entryMenuEnabled('recycle'),
                   child: Text(selectedRecycled ? '恢复条目' : '移入回收站'),
@@ -3340,15 +3340,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         builder: (dialog) {
           retryContext = dialog;
           editorContext = dialog;
-          return AlertDialog(
+          return KAlertDialog(
             title: const Text('尚未保存'),
             content: Text(problem!),
             actions: [
-              TextButton(
+              KTextAction(
                 onPressed: () => Navigator.pop(dialog, false),
                 child: const Text('保留并关闭'),
               ),
-              FilledButton(
+              KPrimaryAction(
                 onPressed: () => Navigator.pop(dialog, true),
                 child: const Text('重试保存'),
               ),
@@ -3411,7 +3411,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       await page(offset);
       if (!mounted || started != operation) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
+          .showSnackBar(KToast(content: Text(message)));
     } on PlatformException catch (e) {
       if (mounted && started == operation) setState(() => failure(e));
     } finally {
@@ -3447,7 +3447,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     final chosen = await showDialog<String>(
       context: context,
       builder: (dialog) => StatefulBuilder(
-        builder: (dialog, update) => AlertDialog(
+        builder: (dialog, update) => KAlertDialog(
           key: const Key('batch-move-dialog'),
           title: Text('移动 ${batchIDs.length} 个条目'),
           content: SizedBox(
@@ -3470,11 +3470,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             ),
           ),
           actions: [
-            TextButton(
+            KTextAction(
               onPressed: () => Navigator.pop(dialog),
               child: const Text('取消'),
             ),
-            FilledButton(
+            KPrimaryAction(
               key: const Key('batch-move-confirm'),
               onPressed: destination == null
                   ? null
@@ -3543,7 +3543,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     final choice = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (dialog) => StatefulBuilder(
-        builder: (dialog, update) => AlertDialog(
+        builder: (dialog, update) => KAlertDialog(
           key: const Key('batch-tags-dialog'),
           title: Text('管理 ${ids.length} 个条目的标签'),
           content: SizedBox(
@@ -3553,7 +3553,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   for (final tag in sortedTags)
-                    CheckboxListTile(
+                    KCheckRow(
                       key: Key('batch-tag-$tag'),
                       contentPadding: EdgeInsets.zero,
                       tristate: true,
@@ -3572,14 +3572,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                       }),
                       secondary: counts[tag] == ids.length
                           ? null
-                          : PopupMenuButton<String>(
+                          : KMenu<String>(
                               tooltip: '更多标签操作',
                               onSelected: (action) => Navigator.pop(dialog, {
                                 'kind': action,
                                 'tags': [tag],
                               }),
                               itemBuilder: (_) => const [
-                                PopupMenuItem(
+                                KMenuItem(
                                   value: 'remove_tags',
                                   child: Text('从所选全部移除'),
                                 ),
@@ -3587,7 +3587,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                             ),
                     ),
                   if (sortedTags.isNotEmpty) const Divider(height: 24),
-                  TextField(
+                  KTextInput(
                     key: const Key('batch-tags'),
                     controller: controller,
                     autofocus: sortedTags.isEmpty,
@@ -3610,11 +3610,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             ),
           ),
           actions: [
-            TextButton(
+            KTextAction(
               onPressed: () => Navigator.pop(dialog),
               child: const Text('取消'),
             ),
-            FilledButton(
+            KPrimaryAction(
               key: const Key('batch-tags-confirm'),
               onPressed: () {
                 final values = controller.text
@@ -3758,10 +3758,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
     final controller = TextEditingController(text: tagFilter ?? '');
     final tag = await showDialog<String>(
       context: context,
-      builder: (dialog) => AlertDialog(
+      builder: (dialog) => KAlertDialog(
         key: const Key('tag-filter-dialog'),
         title: const Text('按标签筛选'),
-        content: TextField(
+        content: KTextInput(
           key: const Key('tag-filter-input'),
           controller: controller,
           autofocus: true,
@@ -3774,11 +3774,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
           onSubmitted: (value) => Navigator.pop(dialog, value.trim()),
         ),
         actions: [
-          TextButton(
+          KTextAction(
             onPressed: () => Navigator.pop(dialog),
             child: const Text('取消'),
           ),
-          FilledButton(
+          KPrimaryAction(
             key: const Key('tag-filter-apply'),
             onPressed: () => Navigator.pop(dialog, controller.text.trim()),
             child: const Text('筛选'),
@@ -3886,7 +3886,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       if (favoritesOnly) await page(0);
       if (!mounted || started != operation) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+        KToast(
           content: Text(
             favorited ? '已收藏 ${ids.length} 个条目' : '已取消收藏 ${ids.length} 个条目',
           ),
@@ -4355,7 +4355,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       }
       if (copied)
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          const KToast(
             content: Text('已复制验证码，将自动清除'),
             duration: Duration(seconds: 2),
           ),
@@ -4470,7 +4470,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         final copied = await protectedClipboard.copy(value);
         if (valid() && clipboardCurrent() && copied)
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
+            const KToast(
               content: Text('已复制，将自动清除'),
               duration: Duration(seconds: 2),
             ),
@@ -4838,15 +4838,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         barrierDismissible: false,
         builder: (dialog) {
           editorContext = dialog;
-          return AlertDialog(
+          return KAlertDialog(
             title: const Text('切换模板？'),
             content: const Text('当前草稿中的输入会被丢弃。'),
             actions: [
-              TextButton(
+              KTextAction(
                 onPressed: () => Navigator.pop(dialog, false),
                 child: const Text('继续编辑'),
               ),
-              FilledButton(
+              KPrimaryAction(
                 onPressed: () => Navigator.pop(dialog, true),
                 child: const Text('切换模板'),
               ),
@@ -4896,7 +4896,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       builder: (dialog) {
         editorContext = dialog;
         return StatefulBuilder(
-          builder: (dialog, update) => AlertDialog(
+          builder: (dialog, update) => KAlertDialog(
             title: const Text('选择分组'),
             content: SizedBox(
               width: 440,
@@ -4906,7 +4906,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                   Expanded(
                     child: ListView(
                       children: [
-                        ListTile(
+                        KItem(
                           key: const Key('workspace-group-root'),
                           title: const Text('密码库根目录'),
                           leading: const Icon(Icons.folder_outlined),
@@ -4920,9 +4920,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                           if (group['parent'] != null &&
                               group['recycled'] != true &&
                               group['recycle_bin'] != true)
-                            Tooltip(
+                            KTooltip(
                               message: pathFor(group),
-                              child: ListTile(
+                              child: KItem(
                                 key: Key('workspace-group-${group['id']}'),
                                 title: Text(
                                   group['name'] as String,
@@ -4944,7 +4944,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                               ),
                             ),
                         if (groups.length < groupTotal)
-                          TextButton(
+                          KTextAction(
                             onPressed: () async {
                               final before = groups.length;
                               await loadGroups(more: true);
@@ -4974,11 +4974,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               ),
             ),
             actions: [
-              TextButton(
+              KTextAction(
                 onPressed: () => Navigator.pop(dialog, false),
                 child: const Text('取消'),
               ),
-              FilledButton(
+              KPrimaryAction(
                 key: const Key('workspace-group-apply'),
                 onPressed: () => Navigator.pop(dialog, true),
                 child: const Text('选择'),
@@ -5195,15 +5195,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         context: context,
         builder: (dialog) {
           editorContext = dialog;
-          return AlertDialog(
+          return KAlertDialog(
             title: const Text('放弃未保存的草稿？'),
             content: const Text('输入的修改尚未写入密码库。'),
             actions: [
-              TextButton(
+              KTextAction(
                 onPressed: () => Navigator.pop(dialog, false),
                 child: const Text('继续编辑'),
               ),
-              FilledButton(
+              KPrimaryAction(
                 onPressed: () => Navigator.pop(dialog, true),
                 child: const Text('放弃草稿'),
               ),
@@ -5749,7 +5749,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             if (outcome == BridgeManualBackupOutcome.created) {
               ScaffoldMessenger.of(
                 context,
-              ).showSnackBar(const SnackBar(content: Text('备份已保存，当前密码库保持打开。')));
+              ).showSnackBar(const KToast(content: Text('备份已保存，当前密码库保持打开。')));
               return;
             }
             message = '尚未生成备份。可以在刚才选择的位置重试保存。';
@@ -5762,15 +5762,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         }
         final choice = await showSettingsSubdialog<String>((prompt) {
           editorContext = prompt;
-          return AlertDialog(
+          return KAlertDialog(
             title: const Text('保存未完成'),
             content: Text('$message\n结束备份不会删除已经保存的文件。'),
             actions: [
-              TextButton(
+              KTextAction(
                 onPressed: () => Navigator.pop(prompt, 'end'),
                 child: const Text('稍后'),
               ),
-              FilledButton(
+              KPrimaryAction(
                 onPressed: () => Navigator.pop(prompt, 'retry'),
                 child: const Text('重试保存'),
               ),
@@ -5849,7 +5849,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       });
       onCopied?.call(selection);
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('副本已保存，请解锁后继续使用。')));
+          .showSnackBar(const KToast(content: Text('副本已保存，请解锁后继续使用。')));
     }
 
     try {
@@ -5927,15 +5927,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         execute = false;
         final choice = await showSettingsSubdialog<String>((context) {
           editorContext = context;
-          return AlertDialog(
+          return KAlertDialog(
             title: Text(created ? '副本已保存但暂时无法打开' : '保存未完成'),
             content: Text('$message\n取消不会删除已经保存的文件。'),
             actions: [
-              TextButton(
+              KTextAction(
                 onPressed: () => Navigator.pop(context, 'cancel'),
                 child: Text(created ? '稍后' : '取消另存'),
               ),
-              FilledButton(
+              KPrimaryAction(
                 onPressed: () => Navigator.pop(
                   context,
                   request!.copyAvailable ? 'open' : 'retry',
@@ -6013,7 +6013,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         sourceNotice = result['readOnlyNotice'] as String?;
       });
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('副本已保存，请解锁后继续使用。')));
+          .showSnackBar(const KToast(content: Text('副本已保存，请解锁后继续使用。')));
     }
 
     try {
@@ -6080,15 +6080,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         execute = false;
         final choice = await showSettingsSubdialog<String>((context) {
           editorContext = context;
-          return AlertDialog(
+          return KAlertDialog(
             title: Text(created ? '副本已保存但暂时无法打开' : '保存未完成'),
             content: Text('$message\n取消不会删除已经保存的文件。'),
             actions: [
-              TextButton(
+              KTextAction(
                 onPressed: () => Navigator.pop(context, 'cancel'),
                 child: Text(created ? '稍后' : '取消另存'),
               ),
-              FilledButton(
+              KPrimaryAction(
                 onPressed: () => Navigator.pop(
                   context,
                   request.copyAvailable ? 'open' : 'retry',
@@ -6397,7 +6397,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             }
 
             return EntryTheme(
-              child: AlertDialog(
+              child: KAlertDialog(
                 shape: RoundedSuperellipseBorder(
                   borderRadius: BorderRadius.circular(KRadius.dialog),
                 ),
@@ -6425,7 +6425,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                         const EntryFieldLabel('密码库名称'),
                         Semantics(
                           label: '密码库名称',
-                          child: TextField(
+                          child: KTextInput(
                             style: entryDesign(dialog).typography.body,
                             textAlignVertical: TextAlignVertical.center,
                             autofillHints: null,
@@ -6448,7 +6448,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                         Semantics(
                           label: '主密码',
                           child: protectedTextField(
-                            TextField(
+                            KTextInput(
                               style: entryDesign(dialog).typography.body,
                               textAlignVertical: TextAlignVertical.center,
                               autofillHints: null,
@@ -6472,7 +6472,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                     ),
                               ),
                             ),
-                            visibilityControl: IconButton(
+                            visibilityControl: KIconButton(
                               tooltip: hidden ? '显示密码' : '隐藏密码',
                               onPressed: saving || creation != null
                                   ? null
@@ -6491,7 +6491,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                         Semantics(
                           label: '确认主密码',
                           child: protectedTextField(
-                            TextField(
+                            KTextInput(
                               style: entryDesign(dialog).typography.body,
                               textAlignVertical: TextAlignVertical.center,
                               autofillHints: null,
@@ -7046,7 +7046,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       builder: (dialog) {
         editorContext = dialog;
         return StatefulBuilder(
-          builder: (dialog, update) => AlertDialog(
+          builder: (dialog, update) => KAlertDialog(
             title: Text(group == null ? '移动条目' : '移动分组'),
             content: SizedBox(
               width: 440,
@@ -7059,7 +7059,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                     child: ListView(
                       children: [
                         for (final candidate in groups.where(allowed))
-                          ListTile(
+                          KItem(
                             key: ValueKey('move-target-${candidate['id']}'),
                             selected: destination == candidate['id'],
                             leading: const Icon(Icons.folder_outlined),
@@ -7078,7 +7078,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                   ),
                           ),
                         if (groups.length < groupTotal)
-                          TextButton(
+                          KTextAction(
                             onPressed: saving || staged
                                 ? null
                                 : () async {
@@ -7102,11 +7102,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               ),
             ),
             actions: [
-              TextButton(
+              KTextAction(
                 onPressed: saving ? null : () => Navigator.pop(dialog, false),
                 child: Text(staged ? '保留并关闭' : '取消'),
               ),
-              FilledButton(
+              KPrimaryAction(
                 key: const Key('apply-move'),
                 onPressed:
                     saving || coordinator.retryBlocked || destination == null
@@ -7311,7 +7311,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
         builder: (dialog) {
           editorContext = dialog;
           return StatefulBuilder(
-            builder: (dialog, update) => AlertDialog(
+            builder: (dialog, update) => KAlertDialog(
               title: Text('$label$target？'),
               content: SizedBox(
                 width: 400,
@@ -7365,11 +7365,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 ),
               ),
               actions: [
-                TextButton(
+                KTextAction(
                   onPressed: saving ? null : () => Navigator.pop(dialog, false),
                   child: Text(staged ? '保留修改并关闭' : '取消'),
                 ),
-                FilledButton(
+                KPrimaryAction(
                   key: const Key('confirm-recycle'),
                   style: permanent
                       ? FilledButton.styleFrom(
@@ -7626,22 +7626,22 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                       !staged &&
                       e.code == 'core_10') {
                     final choice = await showSettingsSubdialog<String>(
-                      (prompt) => AlertDialog(
+                      (prompt) => KAlertDialog(
                         key: const Key('settings-preaccept-conflict'),
                         title: const Text('密码库文件已改变'),
                         content: const Text(
                           '这些设置尚未应用。取消会保留表单输入；重新载入会放弃本次输入。另存只复制当前已加载内容，解锁副本后可继续编辑这些设置并明确保存。',
                         ),
                         actions: [
-                          TextButton(
+                          KTextAction(
                             onPressed: () => Navigator.pop(prompt, 'cancel'),
                             child: const Text('取消'),
                           ),
-                          TextButton(
+                          KTextAction(
                             onPressed: () => Navigator.pop(prompt, 'reload'),
                             child: const Text('重新载入'),
                           ),
-                          FilledButton(
+                          KPrimaryAction(
                             onPressed: () => Navigator.pop(prompt, 'copy'),
                             child: const Text('另存副本后继续'),
                           ),
@@ -7655,16 +7655,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                       );
                     if (choice == 'reload') {
                       final discard = await showSettingsSubdialog<bool>(
-                        (prompt) => AlertDialog(
+                        (prompt) => KAlertDialog(
                           key: const Key('settings-reload-confirm'),
                           title: const Text('放弃这些设置输入？'),
                           content: const Text('尚未应用的设置输入将被丢弃，然后重新载入磁盘上的密码库。'),
                           actions: [
-                            TextButton(
+                            KTextAction(
                               onPressed: () => Navigator.pop(prompt, false),
                               child: const Text('继续编辑'),
                             ),
-                            FilledButton(
+                            KPrimaryAction(
                               onPressed: () => Navigator.pop(prompt, true),
                               child: const Text('放弃并重新载入'),
                             ),
@@ -8144,7 +8144,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             builder: (dialog) {
               retryContext = dialog;
               editorContext = dialog;
-              return AlertDialog(
+              return KAlertDialog(
                 title: Text(
                   uncertain
                       ? '尚未确认保存结果'
@@ -8160,11 +8160,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                       : '无法保留附件修改，请检查密码库与存储空间后重试。',
                 ),
                 actions: [
-                  TextButton(
+                  KTextAction(
                     onPressed: () => Navigator.pop(dialog, false),
                     child: Text(staged ? '保留并关闭' : '取消'),
                   ),
-                  FilledButton(
+                  KPrimaryAction(
                     onPressed: () => Navigator.pop(dialog, true),
                     child: Text(staged ? '重试保存' : '重试添加'),
                   ),
@@ -8616,21 +8616,21 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                   alignment: WrapAlignment.center,
                   spacing: 8,
                   children: [
-                    TextButton.icon(
+                    KTextAction.icon(
                       key: const Key('batch-copy'),
                       onPressed: commandHandler(AppCommand.batchCopy),
                       icon: const Icon(Icons.copy_outlined),
                       label: const Text('复制所选'),
                     ),
                     if (batchIDs.any((id) => !favoriteIDs.contains(id)))
-                      TextButton.icon(
+                      KTextAction.icon(
                         key: const Key('batch-favorite'),
                         onPressed: commandHandler(AppCommand.batchFavorite),
                         icon: const Icon(Icons.star_border),
                         label: const Text('收藏所选'),
                       ),
                     if (batchIDs.any(favoriteIDs.contains))
-                      TextButton.icon(
+                      KTextAction.icon(
                         key: const Key('batch-unfavorite'),
                         onPressed: commandHandler(AppCommand.batchUnfavorite),
                         icon: const Icon(Icons.star_outline),
@@ -8657,7 +8657,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               children: [
                 Text(detailError!, textAlign: TextAlign.center),
                 const SizedBox(height: 8),
-                TextButton(
+                KTextAction(
                   onPressed: busy || editing || leaving || selected == null
                       ? null
                       : () => selectEntry({
@@ -8695,7 +8695,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 alignment: WrapAlignment.end,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  IconButton(
+                  KIconButton(
                     key: const Key('favorite-entry'),
                     tooltip: favoriteIDs.contains(selected) ? '取消收藏' : '收藏',
                     onPressed: commandHandler(AppCommand.favoriteEntry),
@@ -8710,7 +8710,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                   ),
                   if (defaultTargetPlatform == TargetPlatform.macOS) ...[
                     if (!selectedRecycled)
-                      Tooltip(
+                      KTooltip(
                         message: token?['editable'] == true
                             ? '编辑条目'
                             : (sourceNotice ?? '当前密码库为只读，无法编辑条目'),
@@ -8722,7 +8722,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                           icon: Icons.edit_outlined,
                         ),
                       ),
-                    PopupMenuButton<String>(
+                    KMenu<String>(
                       key: const Key('entry-more-actions'),
                       tooltip: '更多条目操作',
                       enabled: [
@@ -8743,31 +8743,31 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                           unawaited(commands.invoke(command));
                       },
                       itemBuilder: (_) => [
-                        PopupMenuItem<String>(
+                        KMenuItem<String>(
                           value: 'attachments',
                           enabled: entryMenuEnabled('attachments'),
                           child: Text('附件…'),
                         ),
-                        PopupMenuItem<String>(
+                        KMenuItem<String>(
                           value: 'history',
                           enabled: entryMenuEnabled('history'),
                           child: Text('历史记录…'),
                         ),
                         if (token?['editable'] == true) ...[
-                          const PopupMenuDivider(),
+                          const KMenuDivider(),
                           if (!selectedRecycled)
-                            PopupMenuItem<String>(
+                            KMenuItem<String>(
                               value: 'move',
                               enabled: entryMenuEnabled('move'),
                               child: Text('移动到…'),
                             ),
                           if (selectedRecycled)
-                            PopupMenuItem<String>(
+                            KMenuItem<String>(
                               value: 'restore',
                               enabled: entryMenuEnabled('restore'),
                               child: Text('恢复条目'),
                             ),
-                          PopupMenuItem(
+                          KMenuItem(
                             value: selectedRecycled ? 'delete' : 'trash',
                             enabled: commands.isEnabled(
                               selectedRecycled
@@ -8780,18 +8780,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                       ],
                     ),
                   ] else ...[
-                    IconButton(
+                    KIconButton(
                       tooltip: '附件',
                       onPressed: commandHandler(AppCommand.attachments),
                       icon: const Icon(Icons.attach_file, semanticLabel: '附件'),
                     ),
-                    IconButton(
+                    KIconButton(
                       tooltip: '历史记录',
                       onPressed: commandHandler(AppCommand.history),
                       icon: const Icon(Icons.history, semanticLabel: '历史记录'),
                     ),
                     if (token?['editable'] == true && selectedRecycled)
-                      IconButton(
+                      KIconButton(
                         tooltip: '恢复条目',
                         onPressed: commandHandler(AppCommand.restoreEntry),
                         icon: const Icon(
@@ -8800,7 +8800,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                         ),
                       ),
                     if (token?['editable'] == true)
-                      IconButton(
+                      KIconButton(
                         tooltip: selectedRecycled ? '永久删除条目' : '移入回收站',
                         onPressed: commandHandler(
                           selectedRecycled
@@ -8813,7 +8813,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                         ),
                       ),
                     if (token?['editable'] == true)
-                      IconButton(
+                      KIconButton(
                         tooltip: '移动条目',
                         onPressed: commandHandler(AppCommand.moveEntry),
                         icon: const Icon(
@@ -8821,11 +8821,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                           semanticLabel: '移动条目',
                         ),
                       ),
-                    Tooltip(
+                    KTooltip(
                       message: token?['editable'] == true
                           ? '编辑条目'
                           : (sourceNotice ?? '当前密码库为只读，无法编辑条目'),
-                      child: TextButton.icon(
+                      child: KTextAction.icon(
                         key: const Key('edit-entry-workspace'),
                         onPressed: commandHandler(AppCommand.editEntry),
                         icon: const Icon(Icons.edit_note_outlined),
@@ -8839,7 +8839,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
             if (selectedEntryGroupLabel case final groupLabel?) ...[
               const SizedBox(height: 16),
               Row(children: [
-                Tooltip(message: entryTypeInfo(entries.where((entry) => entry['id'] == selected).firstOrNull?['entryType'] as String?).$1, child: Icon(entryTypeInfo(entries.where((entry) => entry['id'] == selected).firstOrNull?['entryType'] as String?).$2, size: 14, color: entryDesign(context).secondary)),
+                KTooltip(message: entryTypeInfo(entries.where((entry) => entry['id'] == selected).firstOrNull?['entryType'] as String?).$1, child: Icon(entryTypeInfo(entries.where((entry) => entry['id'] == selected).firstOrNull?['entryType'] as String?).$2, size: 14, color: entryDesign(context).secondary)),
                 const SizedBox(width: 8),
                 Expanded(child: Text(
                 groupLabel,
@@ -8859,13 +8859,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 runSpacing: 4,
                 children: [
                   for (final tag in selectedTags)
-                    Chip(
+                    KTag(
                       key: Key('tag-$tag'),
                       label: Text(tag),
                       visualDensity: VisualDensity.compact,
                     ),
                   for (final tag in selectedInheritedTags)
-                    Chip(
+                    KTag(
                       key: Key('inherited-tag-$tag'),
                       avatar: const Icon(
                         Icons.subdirectory_arrow_right,
@@ -8891,7 +8891,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 child: Row(
                   children: [
                     Expanded(child: Text(totpError!)),
-                    TextButton(
+                    KTextAction(
                       onPressed: busy || editing || copyingTotp
                           ? null
                           : totpCopyFailed && totp?.validAt(totpUnixNow) == true
@@ -8920,7 +8920,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                           style: Theme.of(context).textTheme.labelLarge,
                         ),
                         const Spacer(),
-                        IconButton(
+                        KIconButton(
                           key: const Key('copy-totp'),
                           tooltip: '复制验证码',
                           onPressed:
@@ -8981,7 +8981,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
               ),
             ),
             if (field['name'] == 'URL')
-              IconButton(
+              KIconButton(
                 key: const Key('open-entry-url'),
                 tooltip: '打开网址',
                 onPressed: busy || editing || leaving || openingURL
@@ -8993,7 +8993,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                 (field['name'] != 'URL' &&
                     (defaultTargetPlatform != TargetPlatform.macOS ||
                         field['name'] != 'UserName')))
-              IconButton(
+              KIconButton(
                 tooltip: revealed.containsKey(field['name']) ? '隐藏' : '查看',
                 onPressed: () => fieldAction(field['name'] as String),
                 icon: Icon(
@@ -9004,7 +9004,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                       '${revealed.containsKey(field['name']) ? '隐藏' : '查看'}${fieldLabel(field['name'] as String)}',
                 ),
               ),
-            IconButton(
+            KIconButton(
               tooltip: '复制',
               onPressed: () => fieldAction(field['name'] as String, copy: true),
               icon: Icon(
@@ -9273,7 +9273,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                           ),
                     actions: [
                       if (compactWindow)
-                        PopupMenuButton<String>(
+                        KMenu<String>(
                           key: const Key('compact-actions'),
                           tooltip: '更多操作',
                           onSelected: (action) {
@@ -9282,46 +9282,46 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                               unawaited(commands.invoke(command));
                           },
                           itemBuilder: (_) => [
-                            PopupMenuItem(
+                            KMenuItem(
                               value: 'preferences',
                               enabled: compactMenuEnabled('preferences'),
                               child: const Text('设置…'),
                             ),
-                            PopupMenuItem(
+                            KMenuItem(
                               value: 'new-vault',
                               enabled: compactMenuEnabled('new-vault'),
                               child: const Text('新建密码库…'),
                             ),
-                            PopupMenuItem(
+                            KMenuItem(
                               value: 'open',
                               enabled: compactMenuEnabled('open'),
                               child: const Text('打开密码库…'),
                             ),
                             if (unlocked && token?['editable'] == true) ...[
-                              PopupMenuItem(
+                              KMenuItem(
                                 value: 'save',
                                 enabled: compactMenuEnabled('save'),
                                 child: const Text('保存'),
                               ),
-                              PopupMenuItem(
+                              KMenuItem(
                                 value: 'save-as',
                                 enabled: compactMenuEnabled('save-as'),
                                 child: const Text('另存为…'),
                               ),
-                              PopupMenuItem(
+                              KMenuItem(
                                 value: 'vault-settings',
                                 enabled: compactMenuEnabled('vault-settings'),
                                 child: const Text('当前密码库设置…'),
                               ),
                             ],
                             if (name != null || unlocked || busy)
-                              PopupMenuItem(
+                              KMenuItem(
                                 value: 'lock',
                                 enabled: compactMenuEnabled('lock'),
                                 child: Text('锁定'),
                               ),
                             if (sourceSelection != null)
-                              PopupMenuItem(
+                              KMenuItem(
                                 value: 'close-vault',
                                 enabled: compactMenuEnabled('close-vault'),
                                 child: const Text('关闭密码库'),
@@ -9330,7 +9330,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                         ),
                       if (compactWindow) recentMenu(),
                       if (!compactWindow) ...[
-                        IconButton(
+                        KIconButton(
                           key: const Key('preferences'),
                           tooltip: '设置',
                           onPressed: commands.isEnabled(AppCommand.settings)
@@ -9341,7 +9341,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                             semanticLabel: '设置',
                           ),
                         ),
-                        IconButton(
+                        KIconButton(
                           key: const Key('new-vault'),
                           tooltip: '新建密码库',
                           onPressed: commands.isEnabled(AppCommand.newVault)
@@ -9353,7 +9353,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                           ),
                         ),
                         if (unlocked && token?['editable'] == true)
-                          PopupMenuButton<String>(
+                          KMenu<String>(
                             tooltip: '密码库操作',
                             icon: const Icon(
                               Icons.more_vert,
@@ -9371,12 +9371,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                 );
                             },
                             itemBuilder: (_) => [
-                              PopupMenuItem(
+                              KMenuItem(
                                 value: 'save-as',
                                 enabled: commands.isEnabled(AppCommand.saveAs),
                                 child: Text('另存为…'),
                               ),
-                              PopupMenuItem(
+                              KMenuItem(
                                 value: 'vault-settings',
                                 enabled: commands.isEnabled(
                                   AppCommand.vaultSettings,
@@ -9386,7 +9386,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                             ],
                           ),
                         if (unlocked && token?['editable'] == true)
-                          TextButton.icon(
+                          KTextAction.icon(
                             key: const Key('new-entry'),
                             onPressed: commands.isEnabled(AppCommand.newEntry)
                                 ? () => commands.invoke(AppCommand.newEntry)
@@ -9395,7 +9395,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                             label: const Text('新建条目'),
                           ),
                         if (unlocked && token?['editable'] == true)
-                          TextButton.icon(
+                          KTextAction.icon(
                             key: const Key('save'),
                             onPressed: commands.isEnabled(AppCommand.save)
                                 ? () => commands.invoke(AppCommand.save)
@@ -9404,13 +9404,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                             label: const Text('保存'),
                           ),
                         if (name != null || unlocked || busy)
-                          TextButton.icon(
+                          KTextAction.icon(
                             key: const Key('lock'),
                             onPressed: commandHandler(AppCommand.lock),
                             icon: const Icon(Icons.lock_outline),
                             label: const Text('锁定'),
                           ),
-                        TextButton.icon(
+                        KTextAction.icon(
                           key: const Key('open'),
                           onPressed: commands.isEnabled(AppCommand.open)
                               ? () => commands.invoke(AppCommand.open)
@@ -9430,7 +9430,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                     key: const Key('read-only-notice'),
                     content: Text(sourceNotice!),
                     actions: [
-                      TextButton(
+                      KTextAction(
                         onPressed: commands.isEnabled(AppCommand.open)
                             ? () => commands.invoke(AppCommand.open)
                             : null,
@@ -9444,7 +9444,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                     content: Semantics(liveRegion: true, child: Text(error!)),
                     actions: [
                       if (vaultReselectionAvailable)
-                        TextButton(
+                        KTextAction(
                           onPressed: commands.isEnabled(AppCommand.open)
                               ? () =>
                                     unawaited(commands.invoke(AppCommand.open))
@@ -9452,13 +9452,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                           child: const Text('重新选择密码库'),
                         ),
                       if (savedContentReloadAvailable)
-                        TextButton(
+                        KTextAction(
                           onPressed: busy || editing || token == null
                               ? null
                               : () => unawaited(reloadSavedContent()),
                           child: const Text('重新加载'),
                         ),
-                      TextButton(
+                      KTextAction(
                         onPressed: () => setState(() {
                           error = null;
                           vaultReselectionAvailable = false;
@@ -9524,7 +9524,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                 Align(
                                                   alignment:
                                                       Alignment.centerLeft,
-                                                  child: TextButton.icon(
+                                                  child: KTextAction.icon(
                                                     key: const Key(
                                                       'groups-to-list',
                                                     ),
@@ -9540,7 +9540,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                     label: const Text('条目'),
                                                   ),
                                                 ),
-                                              ListTile(
+                                              KItem(
                                                 minTileHeight: 38,
                                                 selectedTileColor: KDesign.of(
                                                   context,
@@ -9566,7 +9566,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                 title: const Text('全部条目'),
                                                 onTap: () => chooseGroup(null),
                                               ),
-                                              ListTile(
+                                              KItem(
                                                 minTileHeight: 38,
                                                 selectedTileColor: KDesign.of(
                                                   context,
@@ -9613,7 +9613,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                         await page(0);
                                                       },
                                               ),
-                                              ListTile(
+                                              KItem(
                                                 minTileHeight: 38,
                                                 selectedTileColor: KDesign.of(
                                                   context,
@@ -9658,7 +9658,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                         await page(0);
                                                       },
                                               ),
-                                              ListTile(
+                                              KItem(
                                                 minTileHeight: 38,
                                                 selectedTileColor: KDesign.of(
                                                   context,
@@ -9696,7 +9696,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                         in visibleGroups())
                                                       groupDragSurface(
                                                         group,
-                                                        ListTile(
+                                                        KItem(
                                                           minTileHeight: 38,
                                                           selectedTileColor:
                                                               KDesign.of(
@@ -9729,7 +9729,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                               groupHasChildren(
                                                                 group,
                                                               )
-                                                              ? IconButton(
+                                                              ? KIconButton(
                                                                   key: Key(
                                                                     'group-disclosure-${group['id']}',
                                                                   ),
@@ -9774,7 +9774,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                                             .folder_outlined,
                                                                   size: 18,
                                                                 ),
-                                                          title: Tooltip(
+                                                          title: KTooltip(
                                                             message:
                                                                 '${group['path'] ?? group['name']} · 第 ${group['depth']} 层',
                                                             child: Text(
@@ -9823,7 +9823,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                                             true &&
                                                                         group['recycled'] !=
                                                                             true)
-                                                                      PopupMenuItem(
+                                                                      KMenuItem(
                                                                         value: 'new-child',
                                                                         enabled:
                                                                             groupMenuEnabled(
@@ -9835,7 +9835,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                                               '新建子分组…',
                                                                             ),
                                                                       ),
-                                                                    PopupMenuItem(
+                                                                    KMenuItem(
                                                                       value: 'rename',
                                                                       enabled:
                                                                           groupMenuEnabled(
@@ -9851,7 +9851,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                                             null &&
                                                                         group['recycle_bin'] !=
                                                                             true)
-                                                                      PopupMenuItem(
+                                                                      KMenuItem(
                                                                         value: 'move',
                                                                         enabled:
                                                                             groupMenuEnabled(
@@ -9865,7 +9865,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                                       ),
                                                                     if (group['recycle_bin'] ==
                                                                         true)
-                                                                      PopupMenuItem(
+                                                                      KMenuItem(
                                                                         value: 'empty_recycle_bin',
                                                                         enabled:
                                                                             groupMenuEnabled(
@@ -9881,7 +9881,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                                             null &&
                                                                         group['recycled'] ==
                                                                             true) ...[
-                                                                      PopupMenuItem(
+                                                                      KMenuItem(
                                                                         value: 'restore_group',
                                                                         enabled:
                                                                             groupMenuEnabled(
@@ -9893,7 +9893,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                                               '恢复分组',
                                                                             ),
                                                                       ),
-                                                                      PopupMenuItem(
+                                                                      KMenuItem(
                                                                         value: 'delete_group',
                                                                         enabled:
                                                                             groupMenuEnabled(
@@ -9907,7 +9907,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                                       ),
                                                                     ] else if (group['parent'] !=
                                                                         null)
-                                                                      PopupMenuItem(
+                                                                      KMenuItem(
                                                                         value: 'trash_group',
                                                                         enabled:
                                                                             groupMenuEnabled(
@@ -9959,7 +9959,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                       ),
                                                     if (groups.length <
                                                         groupTotal)
-                                                      TextButton(
+                                                      KTextAction(
                                                         onPressed: () =>
                                                             loadGroups(
                                                               more: true,
@@ -9974,7 +9974,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                               if (token?['editable'] == true &&
                                                   defaultTargetPlatform !=
                                                       TargetPlatform.macOS)
-                                                TextButton.icon(
+                                                KTextAction.icon(
                                                   key: const Key('new-group'),
                                                   onPressed:
                                                       commands.isArgumentEnabled(
@@ -10038,7 +10038,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                             if (narrow)
                                               Align(
                                                 alignment: Alignment.centerLeft,
-                                                child: TextButton.icon(
+                                                child: KTextAction.icon(
                                                   key: const Key(
                                                     'list-to-groups',
                                                   ),
@@ -10070,7 +10070,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                 children: [
                                                   Expanded(
                                                     child: platformSearchField(
-                                                      TextField(
+                                                      KTextInput(
                                                         autofillHints: null,
                                                         enableIMEPersonalizedLearning:
                                                             false,
@@ -10107,7 +10107,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                     ),
                                                   ),
                                                   const SizedBox(width: 8),
-                                                  PopupMenuButton<String>(
+                                                  KMenu<String>(
                                                     tooltip: '排序：${entryOrder.label}',
                                                     style: ButtonStyle(
                                                       fixedSize: const WidgetStatePropertyAll(Size(36, 36)),
@@ -10131,7 +10131,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                     },
                                                     itemBuilder: (_) => [
                                                       for (final order in EntryOrder.values)
-                                                        CheckedPopupMenuItem(
+                                                        KCheckedMenuItem(
                                                           value: order.name,
                                                           checked: entryOrder == order,
                                                           child: Row(children: [
@@ -10162,7 +10162,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                     const Spacer(),
                                                     if (batchIDs.isNotEmpty &&
                                                         !recycledGroup)
-                                                      IconButton(
+                                                      KIconButton(
                                                         key: const Key(
                                                           'batch-move',
                                                         ),
@@ -10180,7 +10180,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                         ),
                                                       ),
                                                     if (batchIDs.isNotEmpty)
-                                                      IconButton(
+                                                      KIconButton(
                                                         key: const Key(
                                                           'batch-tags',
                                                         ),
@@ -10197,7 +10197,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                         ),
                                                       ),
                                                     if (batchIDs.isNotEmpty)
-                                                      IconButton(
+                                                      KIconButton(
                                                         key: const Key(
                                                           'batch-recycle',
                                                         ),
@@ -10223,7 +10223,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                               : '移入回收站',
                                                         ),
                                                       ),
-                                                    TextButton(
+                                                    KTextAction(
                                                       key: const Key(
                                                         'batch-cancel',
                                                       ),
@@ -10295,7 +10295,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                               const SizedBox(
                                                                 height: 8,
                                                               ),
-                                                              TextButton(
+                                                              KTextAction(
                                                                 onPressed:
                                                                     busy ||
                                                                         editing ||
@@ -10376,7 +10376,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                                             null,
                                                                       );
                                                             },
-                                                            child: ListTile(
+                                                            child: KItem(
                                                               key: Key(
                                                                 'entry-$index',
                                                               ),
@@ -10394,7 +10394,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                                   entry['id'],
                                                               leading:
                                                                   batchSelecting
-                                                                  ? Checkbox(
+                                                                  ? KCheckbox(
                                                                       key: Key(
                                                                         'batch-check-${entry['id']}',
                                                                       ),
@@ -10469,7 +10469,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                 if (offset > 0 ||
                                                     offset + entries.length <
                                                         total)
-                                                  IconButton(
+                                                  KIconButton(
                                                     onPressed: offset > 0
                                                         ? () =>
                                                               page(offset - 100)
@@ -10499,7 +10499,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                 if (offset > 0 ||
                                                     offset + entries.length <
                                                         total)
-                                                  IconButton(
+                                                  KIconButton(
                                                     onPressed:
                                                         offset +
                                                                 entries.length <
@@ -10551,7 +10551,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                           if (narrow && !workspaceOpen)
                                             Align(
                                               alignment: Alignment.centerLeft,
-                                              child: TextButton.icon(
+                                              child: KTextAction.icon(
                                                 key: const Key(
                                                   'detail-to-list',
                                                 ),
@@ -10666,7 +10666,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                           passwordField: Semantics(
                                           label: '主密码',
                                           child: protectedTextField(
-                                            TextField(
+                                            KTextInput(
                                               autofillHints: null,
                                               enableIMEPersonalizedLearning:
                                                   false,

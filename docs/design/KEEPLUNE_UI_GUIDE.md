@@ -1,6 +1,6 @@
 # Keeplune UI、交互与文案设计指南
 
-版本：3.1 · 2026-11-03。
+版本：3.2 · 2026-11-03。
 
 本文是项目唯一有效的 UI、交互与文案指南，整体替代此前版本。产品范围以 V1 specification 与用户最新决定为准；业务边界和流程简化分别见 [architecture-boundaries.md](../specification/architecture-boundaries.md)、[interaction-simplification.md](../specification/interaction-simplification.md)。本文定义设计目标，不证明产品已经实现或通过验收。实现差异、任务和运行证据只记入 [progress.md](../specification/progress.md)。
 
@@ -64,6 +64,8 @@
 当前 HCT 选中色候选：浅色导航 tone95、列表 tone90、前景 tone20；深色分别 tone25、30、前景 tone95。增强对比时浅色背景90/85、深色35/40。保留同源色调层次，不机械地把 primaryContainer 铺到所有选中项，也不将所有交互褪成灰色。
 
 ### 三层按钮语言
+
+外形、排版、密度和反馈遵循Apple式的克制与秩序，色彩使用MD Fidelity及配对语义角色。按钮按下通过前景强度变化表达，不铺默认Material灰块、不使用水波纹或按钮投影；保留真实键盘导航时的焦点边界。浮层阴影只表达层级，不混同按钮按压反馈。
 
 | 形式 | 表达 | 典型用途 |
 | --- | --- | --- |
@@ -270,6 +272,29 @@ V1 新建类型必填，目前只支持**登录信息**，默认选中，不增�
 ## 8. 实现、评审与交付
 
 共享角色与组件放在 packages/keeplune_ui，页面消费语义 Token；不在页面临时另造字号、颜色或形状。导航、内容行、搜索、输入分别拥有完整指标，不靠全局 ListTileTheme 决定全部布局。
+
+### 当前组件目录与使用边界
+
+| 组件族 | 共享入口 | 负责的视觉与交互 |
+| --- | --- | --- |
+| 语义按钮 | KButton | 实色、tonal、文字、危险、忙碌与图标 |
+| 动作按钮 | KTextAction、KPrimaryAction、KSecondaryAction | 现有表单兼容入口；统一按压、禁用、焦点、形状，无投影水波纹 |
+| 图标操作 | KIconAction、KIconButton | 命中区域、提示、选中、轻状态反馈，无大圆形光晕 |
+| 中性选择触发器 | KSelectionTrigger | 身份/库选择入口的命中与中性前景，不显式画出整个点击区域 |
+| 文本输入 | KField、KInputSurface、KTextInput | 字体、边界、错误、行高、密码及原有输入回调；原生安全输入仍走窄适配器 |
+| 下拉与菜单 | KChoice、KMenu、KMenuItem、KCheckedMenuItem、KMenuDivider | 浮层色、边界、形状、当前值和选择回调 |
+| 列表 | KListRow、KItem | 密度、主次文字、选择、悬停、焦点和行点击 |
+| 标签 | KTag | 低强调语义色调、文字与删除动作，无装饰投影 |
+| 选择与开关 | KCheckbox、KCheckRow、KSwitchRow、KSegmentedChoice | 勾选、滑动开关、分段选择；状态源与回调不进视觉组件 |
+| 折叠区 | KDisclosure | 展开、收起、内容保持及共享表面 |
+| 提示与空态 | KNotice、KContentState、KToast、KTooltip | 信息层级、语义色、短反馈、无影浮动通知和悬停说明 |
+| 弹窗与底部面板 | KConfirmDialog、KAlertDialog、KDialog、showKSheet | 宽度、对齐、表面、圆角与内容容纳，具体流程由调用方提供 |
+
+product_controls.dart是共享入口，controls目录按actions、input、selection、overlays、content拆分。兼容入口保留旧控件参数和输入/选择回调，以便替换现有页面而不重写业务；新页面优先选择语义组件，不能回到原始Material控件逐页修样式。Material只作为共享层内部渲染原语，CupertinoSwitch作为受控开关原语；二者都不意味着产品整体换主题。
+
+页面可使用Row、Column、Text、Scaffold等布局和承载原语；路由API和类型合同可保留Flutter类型。具体的控件构造与状态反馈集中在共享层，原生窗口、系统菜单、文件面板保持系统实现，不仿绘。局部业务组件如密码库选择菜单、条目头像、品牌外壳继续组合共享组件，不能另建一套按压规则。
+
+构造调用迁移不等于所有页面已获得视觉验收。长文、已有局部样式、大字、键盘和原生输入仍按具体任务评审，发现冲突修共享角色，不恢复页面补丁。
 
 唯一指南维护稳定规则和当前基线；progress.md 记录实现差异和证据。重整规范时替换所属章节并删除冲突内容，不向末尾不断追加补丁，不将失败尝试固化成规则。
 

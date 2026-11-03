@@ -1,3 +1,4 @@
+import 'package:keeplune_ui/keeplune_ui.dart';
 import 'package:flutter/material.dart';
 
 class RecentVaultChoice {
@@ -23,7 +24,7 @@ class RecentVaultPicker extends StatelessWidget {
   final VoidCallback? onRetry;
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => KAlertDialog(
     title: const Text('最近打开的密码库'),
     content: SizedBox(
       width: 400,
@@ -40,7 +41,7 @@ class RecentVaultPicker extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     for (final vault in vaults)
-                      ListTile(
+                      KItem(
                         autofocus: vault.id == vaults.first.id,
                         leading: const Icon(Icons.lock_outline),
                         title: Text(
@@ -60,18 +61,18 @@ class RecentVaultPicker extends StatelessWidget {
     ),
     actions: [
       if (failed)
-        TextButton(
+        KTextAction(
           onPressed: loading ? null : () => Navigator.pop(
             context, const RecentVaultChoice.chooseFile(),
           ),
           child: const Text('打开密码库…'),
         ),
-      TextButton(
+      KTextAction(
         onPressed: () => Navigator.pop(context),
         child: const Text('取消'),
       ),
       if (failed)
-        FilledButton(
+        KPrimaryAction(
           onPressed: loading ? null : onRetry ?? () =>
               Navigator.pop(context, const RecentVaultChoice.retry()),
           child: const Text('重试'),

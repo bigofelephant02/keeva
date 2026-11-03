@@ -1,3 +1,11 @@
+## 2026-11-03：现有产品交互控件收敛到共享组件
+
+- 在packages/keeplune_ui新增product_controls入口，按controls/actions、input、selection、overlays、content拆分。现有页面构造调用迁移至共享组件：动作/主要/次要按钮、图标操作、文本输入、下拉、菜单及菜单项、列表项、标签、勾选与勾选行、开关行、分段选择、折叠、通知、Tooltip、弹窗与底部面板。
+- 保留KButton、KIconAction、KField/KInputSurface、KNotice、KListRow、KContentState、KConfirmDialog等语义组件；按钮共用kActionStyle状态规则，不允许两套按压行为。中性KSelectionTrigger替换移动库名临时TextButton样式。移除默认Material按压灰块、水波纹和按钮投影，按压前景减弱、传统键盘模式保留焦点边界；输入/列表圆角统一跨平台角色。
+- 共享层内部仍可使用Material渲染原语和CupertinoSwitch；页面保留布局原语、路由及类型合同。兼容组件保留现有输入控制器、回调、文案、状态与局部布局参数，未重写Rust业务或原生安全输入。旧局部尺寸仍需逐页评审，不把构造迁移视为全部界面已符合Apple设计或已验收。
+- 保留Fidelity靛蓝及实色/tonal/文字层级，标签和分段选择使用柔和容器色；背景保持中性。系统标题栏、原生文件面板不仿绘、不剥夺系统样式。唯一指南3.2补充组件目录，AGENTS补共享组件使用边界。
+- Android APK构建通过、模拟器正常入口已启动并热重启至最新共享样式。桌面最终本地Release构建成功并已启动；不安装Applications、不运行自动测试或代做密码库验收。构建不替代视觉确认，后续逐页由用户评审。V1仍30/37、7项未验收。
+
 ## 2026-11-03：移动对齐修复已运行到API37模拟器
 
 按用户要求改用既有Android17/API37模拟器，正常入口构建安装启动，保留原模拟器记录。截图/tmp/keeplune-emulator-current.png确认当前为test123456解锁页，库名与箭头组成的可见区域位于页面中轴，未解锁、未读取条目内容；长名称与真实设备表现仍待用户评审。桌面保持此前表现。

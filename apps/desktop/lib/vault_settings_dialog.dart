@@ -1,3 +1,4 @@
+import 'package:keeplune_ui/keeplune_ui.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -254,7 +255,7 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
           runSpacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            DropdownButton<VaultSettingsLimitMode>(
+            KChoice<VaultSettingsLimitMode>(
               key: Key('$keyName-mode'),
               value: value,
               items: [
@@ -283,7 +284,7 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
                 width: 150,
                 child: Semantics(
                   label: bytes ? '每个条目的历史累计大小' : '每个条目的历史版本上限',
-                  child: TextField(
+                  child: KTextInput(
                     key: Key(keyName),
                     controller: controller,
                     enabled: editable,
@@ -299,7 +300,7 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
                 ),
               ),
               if (bytes)
-                DropdownButton<int>(
+                KChoice<int>(
                   key: const Key('history-size-unit'),
                   value: sizeUnit,
                   items: const [
@@ -342,7 +343,7 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
     onPopInvokedWithResult: (popped, _) {
       if (!popped && !working) setState(() => discarding = true);
     },
-    child: AlertDialog(
+    child: KAlertDialog(
       title: const Text('当前密码库设置'),
       content: confirmed && historyChanged && !staged && !discarding
           ? const SizedBox(
@@ -363,7 +364,7 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
                 ),
               Semantics(
                 label: '密码库名称',
-                child: TextField(
+                child: KTextInput(
                   key: const Key('vault-settings-name'),
                   controller: widget.name,
                   enabled: editable,
@@ -377,7 +378,7 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
               const SizedBox(height: 16),
               Align(
                 alignment: Alignment.centerLeft,
-                child: TextButton(
+                child: KTextAction(
                   onPressed: editable && !changed
                       ? () => Navigator.pop(
                           context,
@@ -454,11 +455,11 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
       ),
       actions: discarding
           ? [
-              TextButton(
+              KTextAction(
                 onPressed: () => setState(() => discarding = false),
                 child: const Text('继续编辑'),
               ),
-              TextButton(
+              KTextAction(
                 onPressed: () =>
                     Navigator.of(context).pop(VaultSettingsExit.close),
                 child: const Text('放弃更改'),
@@ -466,17 +467,17 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
             ]
           : confirmed && historyChanged && !staged
           ? [
-              TextButton(
+              KTextAction(
                 onPressed: working ? null : () => setState(() => confirmed = false),
                 child: const Text('继续编辑'),
               ),
-              FilledButton(
+              KPrimaryAction(
                 onPressed: working ? null : save,
                 child: Text(working ? '正在保存…' : '确认更改并保存'),
               ),
             ]
           : [
-              TextButton(
+              KTextAction(
                 onPressed: working
                     ? null
                     : () {
@@ -495,7 +496,7 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
                 ),
               ),
               if (!widget.readOnly)
-                FilledButton(
+                KPrimaryAction(
                   onPressed: !working && (changed || staged) ? save : null,
                   child: Text(
                     working

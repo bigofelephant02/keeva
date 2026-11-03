@@ -202,7 +202,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
       context: context,
       barrierDismissible: false,
       builder: (dialog) => StatefulBuilder(
-        builder: (dialog, update) => AlertDialog(
+        builder: (dialog, update) => KAlertDialog(
           title: const Text('标签'),
           content: SizedBox(
             width: 420,
@@ -229,7 +229,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                 Row(
                   children: [
                     Expanded(
-                      child: TextField(
+                      child: KTextInput(
                         key: const Key('workspace-tag-input'),
                         controller: controller,
                         autofillHints: null,
@@ -243,7 +243,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    IconButton(
+                    KIconButton(
                       key: const Key('workspace-add-tag'),
                       tooltip: '添加标签',
                       onPressed: () {
@@ -283,11 +283,11 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
             ),
           ),
           actions: [
-            TextButton(
+            KTextAction(
               onPressed: () => Navigator.pop(dialog),
               child: const Text('取消'),
             ),
-            FilledButton(
+            KPrimaryAction(
               key: const Key('workspace-tags-apply'),
               onPressed: () {
                 widget.onTagsChanged(tags);
@@ -314,7 +314,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
         child: Row(
           children: [
             Expanded(child: Text('${label(field.name)} · 已移除')),
-            TextButton(
+            KTextAction(
               key: Key('workspace-restore-${field.name}'),
               onPressed: canChange
                   ? () {
@@ -331,7 +331,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
     final orderAction = Semantics(
       container: true,
       explicitChildNodes: true,
-      child: PopupMenuButton<String>(
+      child: KMenu<String>(
         key: Key('workspace-order-${field.name}'),
         tooltip: '${label(field.name)}操作',
         icon: Icon(
@@ -368,17 +368,17 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
         },
         itemBuilder: (_) => [
           if (custom && field.name != 'otp')
-            const PopupMenuItem(value: 'rename', child: Text('重命名字段…')),
+            const KMenuItem(value: 'rename', child: Text('重命名字段…')),
           if (custom && field.name != 'otp')
-            PopupMenuItem(
+            KMenuItem(
               value: 'protection',
               child: Text(field.protected ? '取消字段保护' : '保护字段'),
             ),
           if (custom) ...[
-            const PopupMenuItem(value: 'up', child: Text('上移')),
-            const PopupMenuItem(value: 'down', child: Text('下移')),
+            const KMenuItem(value: 'up', child: Text('上移')),
+            const KMenuItem(value: 'down', child: Text('下移')),
           ],
-          PopupMenuItem(
+          KMenuItem(
             key: Key('workspace-remove-${field.name}'),
             value: 'remove',
             child: const Text('移除字段'),
@@ -409,7 +409,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
       container: sensitive,
       explicitChildNodes: sensitive,
       child: protectedTextField(
-        TextField(
+        KTextInput(
           key: Key('workspace-${field.name}'),
           style: KDesign.of(context).typography.body,
           textAlignVertical: TextAlignVertical.center,
@@ -445,7 +445,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
             ? Semantics(
                 container: true,
                 explicitChildNodes: true,
-                child: IconButton(
+                child: KIconButton(
                   tooltip: hidden
                       ? '显示${label(field.name)}'
                       : '隐藏${label(field.name)}',
@@ -511,7 +511,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
     return Row(mainAxisSize: MainAxisSize.min, children: [
       Text(label, style: Theme.of(context).textTheme.bodySmall),
       const SizedBox(width: 12),
-      DropdownButton<String>(
+      KChoice<String>(
         value: current,
         hint: const Text('类型'),
         underline: const SizedBox.shrink(),
@@ -563,16 +563,16 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                 EntryTemplate.server => '服务器信息',
                 _ => '自定义字段',
               };
-        final groupButton = Tooltip(
+        final groupButton = KTooltip(
           message: widget.groupName,
-          child: OutlinedButton.icon(
+          child: KSecondaryAction.icon(
             key: const Key('workspace-group'),
             onPressed: inputBlocked ? null : widget.onChooseGroup,
             icon: const Icon(Icons.folder_outlined),
             label: Text(widget.groupName, overflow: TextOverflow.ellipsis),
           ),
         );
-        final tagsButton = OutlinedButton.icon(
+        final tagsButton = KSecondaryAction.icon(
           key: const Key('workspace-tags'),
           onPressed: inputBlocked ? null : editTags,
           icon: const Icon(Icons.label_outline),
@@ -588,19 +588,19 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
           spacing: 4,
           runSpacing: 4,
           children: [
-            IconButton(
+            KIconButton(
               key: const Key('workspace-undo'),
               tooltip: '撤销草稿修改',
               onPressed: widget.canUndo && !inputBlocked ? widget.onUndo : null,
               icon: const Icon(Icons.undo, semanticLabel: '撤销草稿修改'),
             ),
-            IconButton(
+            KIconButton(
               key: const Key('workspace-redo'),
               tooltip: '重做草稿修改',
               onPressed: widget.canRedo && !inputBlocked ? widget.onRedo : null,
               icon: const Icon(Icons.redo, semanticLabel: '重做草稿修改'),
             ),
-            TextButton(
+            KTextAction(
               key: const Key('workspace-cancel'),
               onPressed: widget.saving ? null : widget.onCancel,
               child: Text(
@@ -742,7 +742,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                           fieldRow(field, wide),
                         const SizedBox(height: 8),
                         const Divider(),
-                        ExpansionTile(
+                        KDisclosure(
                           key: const PageStorageKey('entry-extra-section'),
                           maintainState: true,
                           initiallyExpanded: hasExtras,
@@ -770,7 +770,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                                   (field) =>
                                       field.name == 'otp' && !field.removed,
                                 ))
-                                  TextButton.icon(
+                                  KTextAction.icon(
                                     key: const Key('workspace-add-totp'),
                                     onPressed: inputBlocked
                                         ? null
@@ -783,7 +783,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                             const SizedBox(height: 16),
                             for (final field in custom) fieldRow(field, wide),
                             if (addingField) ...[
-                              TextField(
+                              KTextInput(
                                 key: const Key('workspace-new-field-name'),
                                 controller: newFieldName,
                                 autofocus: true,
@@ -801,7 +801,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                                   border: OutlineInputBorder(),
                                 ),
                               ),
-                              CheckboxListTile(
+                              KCheckRow(
                                 contentPadding: EdgeInsets.zero,
                                 title: const Text('保护此字段'),
                                 value: protectNewField,
@@ -820,7 +820,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                                 ),
                               Row(
                                 children: [
-                                  TextButton(
+                                  KTextAction(
                                     onPressed: () => setState(() {
                                       newFieldName.clear();
                                       addingField = false;
@@ -831,7 +831,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                                       renamingField == null ? '取消添加' : '取消重命名',
                                     ),
                                   ),
-                                  FilledButton(
+                                  KPrimaryAction(
                                     key: const Key('workspace-confirm-field'),
                                     onPressed: inputBlocked ? null : addField,
                                     child: Text(
@@ -843,7 +843,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                             ] else
                               Align(
                                 alignment: Alignment.centerLeft,
-                                child: TextButton.icon(
+                                child: KTextAction.icon(
                                   key: const Key('workspace-add-field'),
                                   onPressed: inputBlocked
                                       ? null
@@ -861,7 +861,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                             if (notes.isNotEmpty && !showNotes && !hasNotes)
                               Align(
                                 alignment: Alignment.centerLeft,
-                                child: TextButton.icon(
+                                child: KTextAction.icon(
                                   onPressed: inputBlocked
                                       ? null
                                       : () => setState(() => showNotes = true),
@@ -908,7 +908,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                               const SizedBox(height: 4),
                               if (widget.attachments.length <
                                   widget.attachmentTotal)
-                                TextButton(
+                                KTextAction(
                                   key: const Key(
                                     'workspace-load-more-attachments',
                                   ),

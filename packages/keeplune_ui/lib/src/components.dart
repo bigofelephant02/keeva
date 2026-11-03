@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'tokens.dart';
+import 'product_controls.dart' show kActionStyle;
 
 enum KButtonKind { primary, secondary, tonal, quiet, danger }
 
@@ -30,7 +31,7 @@ class KButton extends StatelessWidget {
         ? d.disabled
         : filled
         ? d.onAccent
-        : kind == KButtonKind.tonal
+        : (kind == KButtonKind.tonal || kind == KButtonKind.secondary)
         ? d.onSecondaryContainer
         : kind == KButtonKind.danger
         ? d.danger
@@ -67,7 +68,7 @@ class KButton extends StatelessWidget {
       onPressed: busy ? null : onPressed,
       clipBehavior: Clip.antiAlias,
       autofocus: autofocus,
-      style: ButtonStyle(
+      style: kActionStyle(context, kind == KButtonKind.primary ? 'KPrimaryAction' : (kind == KButtonKind.tonal || kind == KButtonKind.secondary) ? 'KSecondaryAction' : 'KTextAction', ButtonStyle(
         // Own the geometry: Material's adaptive density must not shrink this box.
         visualDensity: VisualDensity.standard,
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -77,31 +78,28 @@ class KButton extends StatelessWidget {
           Size(metrics.buttonMinWidth, metrics.target),
         ),
         padding: WidgetStatePropertyAll(metrics.buttonPadding),
+        elevation: const WidgetStatePropertyAll(0),
+        shadowColor: const WidgetStatePropertyAll(Colors.transparent),
+        splashFactory: NoSplash.splashFactory,
         foregroundColor: WidgetStatePropertyAll(foreground),
         backgroundColor: WidgetStatePropertyAll(
           filled
               ? (disabled ? d.navigation : d.actionFill)
-              : kind == KButtonKind.tonal
+              : (kind == KButtonKind.tonal || kind == KButtonKind.secondary)
               ? (disabled ? d.navigation : d.secondaryContainer)
               : kind == KButtonKind.secondary
               ? d.surface
               : Colors.transparent,
         ),
-        overlayColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.pressed)
-              ? d.pressedOverlay(foreground)
-              : s.contains(WidgetState.hovered)
-              ? d.hoverOverlay(foreground)
-              : Colors.transparent,
-        ),
+        overlayColor: const WidgetStatePropertyAll(Colors.transparent),
         side: WidgetStateProperty.resolveWith(
           (s) => BorderSide(
-            color: s.contains(WidgetState.focused)
+            color: s.contains(WidgetState.focused) && FocusManager.instance.highlightMode == FocusHighlightMode.traditional
                 ? d.focus
                 : kind == KButtonKind.secondary
                 ? d.separator
                 : Colors.transparent,
-            width: s.contains(WidgetState.focused)
+            width: s.contains(WidgetState.focused) && FocusManager.instance.highlightMode == FocusHighlightMode.traditional
                 ? KStroke.focus
                 : KStroke.border,
           ),
@@ -112,7 +110,7 @@ class KButton extends StatelessWidget {
           ),
         ),
         textStyle: WidgetStatePropertyAll(type.control),
-      ),
+      )),
       child: Semantics(
         label: busy ? '$label，正在处理' : null,
         child: Stack(
@@ -172,39 +170,36 @@ class KIconAction extends StatelessWidget {
         dimension: d.metrics.target,
         child: TextButton(
           onPressed: onPressed,
-          style: ButtonStyle(
+          style: kActionStyle(context, 'KIconButton', ButtonStyle(
             visualDensity: VisualDensity.standard,
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             minimumSize: WidgetStatePropertyAll(Size.square(d.metrics.target)),
             padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-            foregroundColor: WidgetStatePropertyAll(foreground),
+            elevation: const WidgetStatePropertyAll(0),
+        shadowColor: const WidgetStatePropertyAll(Colors.transparent),
+        splashFactory: NoSplash.splashFactory,
+        foregroundColor: WidgetStatePropertyAll(foreground),
             backgroundColor: WidgetStatePropertyAll(
               selected ? d.selection : Colors.transparent,
             ),
-            overlayColor: WidgetStateProperty.resolveWith(
-              (states) => states.contains(WidgetState.pressed)
-                  ? d.pressedOverlay(foreground)
-                  : states.contains(WidgetState.hovered)
-                  ? d.hoverOverlay(foreground)
-                  : Colors.transparent,
-            ),
+            overlayColor: const WidgetStatePropertyAll(Colors.transparent),
             side: WidgetStateProperty.resolveWith(
               (states) => BorderSide(
-                color: states.contains(WidgetState.focused)
+                color: states.contains(WidgetState.focused) && FocusManager.instance.highlightMode == FocusHighlightMode.traditional && FocusManager.instance.highlightMode == FocusHighlightMode.traditional
                     ? d.focus
                     : Colors.transparent,
                 width: KStroke.focus,
               ),
             ),
             shape: WidgetStatePropertyAll(
-              RoundedSuperellipseBorder(
+              RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(
                   KRadius.controlFor(d.profile),
                 ),
               ),
             ),
             animationDuration: KMotion.resolve(context, KMotion.feedback),
-          ),
+          )),
           child: Icon(icon, size: d.metrics.icon, semanticLabel: label),
         ),
       ),
@@ -398,7 +393,7 @@ class KListRow extends StatelessWidget {
     final d = KDesign.of(context);
     return Material(
       color: selected ? d.selection : Colors.transparent,
-      shape: RoundedSuperellipseBorder(
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(KRadius.rowFor(d.profile)),
       ),
       clipBehavior: Clip.antiAlias,
@@ -407,7 +402,7 @@ class KListRow extends StatelessWidget {
         hoverColor: d.hoverOverlay(d.text),
         highlightColor: d.pressedOverlay(d.text),
         focusColor: d.selection,
-        customBorder: RoundedSuperellipseBorder(
+        customBorder: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(KRadius.rowFor(d.profile)),
         ),
         child: ConstrainedBox(
@@ -516,7 +511,7 @@ class KConfirmDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Dialog(
     backgroundColor: KDesign.of(context).elevated,
-    shape: RoundedSuperellipseBorder(
+    shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(KRadius.dialog),
     ),
     insetPadding: const EdgeInsets.all(24),
@@ -583,7 +578,7 @@ class KInputSurface extends StatelessWidget {
           height: height,
           decoration: ShapeDecoration(
             color: enabled ? d.input : d.navigation,
-            shape: RoundedSuperellipseBorder(
+            shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(KRadius.controlFor(d.profile)),
               side: BorderSide(
                 color: error != null ? d.danger : focused ? d.focus : enabled ? d.border : d.separator,

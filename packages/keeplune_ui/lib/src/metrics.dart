@@ -38,8 +38,8 @@ abstract final class KRadius {
       notice = 12.0,
       popover = 12.0,
       dialog = 16.0;
-  static double controlFor(KProfile profile) => profile.touch ? 12 : control;
-  static double rowFor(KProfile profile) => profile.touch ? 10 : row;
+  static double controlFor(KProfile profile) => control;
+  static double rowFor(KProfile profile) => row;
 }
 
 abstract final class KLayout {

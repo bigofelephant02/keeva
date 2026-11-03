@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
@@ -33,8 +34,8 @@ class AppEntry extends ConsumerWidget {
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       supportedLocales: const [Locale('zh', 'CN'), Locale('en')],
       locale: const Locale('zh', 'CN'),
-      theme: ThemeData(brightness: Brightness.light),
-      darkTheme: ThemeData(brightness: Brightness.dark),
+      theme: KDesign.forPlatform(platform: defaultTargetPlatform, brightness: Brightness.light).theme(),
+      darkTheme: KDesign.forPlatform(platform: defaultTargetPlatform, brightness: Brightness.dark).theme(),
       home: Builder(
         builder: (context) => services.documentFiles != null
             ? VaultEntryPage(
@@ -66,7 +67,7 @@ class AppEntry extends ConsumerWidget {
     );
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
+      KToast(
         content: Text(
           '此版本暂不支持密码库操作。',
           style: d.typography.body.copyWith(color: d.surface),

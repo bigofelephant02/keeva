@@ -1,9 +1,10 @@
+import 'package:keeplune_ui/keeplune_ui.dart';
 import 'package:flutter/material.dart';
 
 class HelpDialog extends StatelessWidget {
   const HelpDialog({super.key});
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => KAlertDialog(
     title: const Text('使用 Keeplune'),
     content: const SizedBox(
       width: 540,
@@ -44,7 +45,7 @@ class HelpDialog extends StatelessWidget {
       ),
     ),
     actions: [
-      FilledButton(
+      KPrimaryAction(
         onPressed: () => Navigator.pop(context),
         child: const Text('完成'),
       ),

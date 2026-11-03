@@ -1,3 +1,4 @@
+import 'package:keeplune_ui/keeplune_ui.dart';
 import 'package:flutter/material.dart';
 
 import 'src/rust/api.dart' as frb;
@@ -83,7 +84,7 @@ class _BackupBrowserDialogState extends State<BackupBrowserDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => KAlertDialog(
     key: const Key('backup-list-dialog'),
     title: const Text('密码库备份'),
     content: SizedBox(
@@ -94,7 +95,7 @@ class _BackupBrowserDialogState extends State<BackupBrowserDialog> {
           : ListView(
               children: [
                 for (final item in items)
-                  ListTile(
+                  KItem(
                     key: ValueKey('backup-${item.name}'),
                     leading: const Icon(Icons.inventory_2_outlined),
                     title: Text(timestamp(item.unixSeconds)),
@@ -110,7 +111,7 @@ class _BackupBrowserDialogState extends State<BackupBrowserDialog> {
                 if (error != null)
                   Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
                 if (BigInt.from(items.length) < total || error != null)
-                  TextButton(
+                  KTextAction(
                     key: const Key('backup-load-more'),
                     onPressed: loading ? null : more,
                     child: loading
@@ -125,7 +126,7 @@ class _BackupBrowserDialogState extends State<BackupBrowserDialog> {
             ),
     ),
     actions: [
-      TextButton(
+      KTextAction(
         onPressed: () => Navigator.pop(context),
         child: const Text('关闭'),
       ),

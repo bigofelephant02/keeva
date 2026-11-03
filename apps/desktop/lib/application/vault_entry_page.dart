@@ -108,7 +108,7 @@ class _VaultEntryPageState extends State<VaultEntryPage>
   Future<void> switchVault() async {
     if (model.busy) return;
     final d = entryDesign(context);
-    final choice = await showModalBottomSheet<String>(
+    final choice = await showKSheet<String>(
       context: context,
       useSafeArea: true,
       backgroundColor: d.elevated,
@@ -122,17 +122,17 @@ class _VaultEntryPageState extends State<VaultEntryPage>
             Text('密码库', style: d.typography.section),
             const SizedBox(height: 16),
             for (final record in model.recent)
-              ListTile(
+              KItem(
                 leading: Icon(record.name == model.name ? Icons.check : Icons.folder_outlined),
                 title: Text(vaultDisplayName(record.name), maxLines: 1, overflow: TextOverflow.ellipsis, style: d.typography.body),
                 onTap: () => Navigator.pop(sheet, 'recent:${record.id}'),
-                trailing: IconButton(tooltip: '移除记录', icon: const Icon(Icons.close, size: 18),
+                trailing: KIconButton(tooltip: '移除记录', icon: const Icon(Icons.close, size: 18),
                   onPressed: () => Navigator.pop(sheet, 'forget:${record.id}')),
               ),
             const Divider(),
-            ListTile(leading: const Icon(Icons.folder_open), title: Text('打开其他密码库…', style: d.typography.body),
+            KItem(leading: const Icon(Icons.folder_open), title: Text('打开其他密码库…', style: d.typography.body),
               onTap: () => Navigator.pop(sheet, 'open')),
-            ListTile(leading: const Icon(Icons.add), title: Text('新建密码库…', style: d.typography.body),
+            KItem(leading: const Icon(Icons.add), title: Text('新建密码库…', style: d.typography.body),
               onTap: () => Navigator.pop(sheet, 'create')),
           ],
         )),
@@ -162,22 +162,11 @@ class _VaultEntryPageState extends State<VaultEntryPage>
     onRetry: model.busy ? null : model.loadRecent,
     onUnlock: model.busy ? null : submit,
     feedback: (validation ?? model.error) == null ? null : Text(validation ?? model.error!, style: TextStyle(color: entryDesign(context).danger)),
-    selector: Center(child: ConstrainedBox(
-                                        constraints: const BoxConstraints(maxWidth: 256),
-                                        child: TextButton(
-                                          onPressed: model.busy ? null : switchVault,
-                                          style: TextButton.styleFrom(
-                                            foregroundColor: entryDesign(context).secondary,
-                                            disabledForegroundColor: entryDesign(context).disabled,
-                                            textStyle: entryDesign(context).typography.control,
-                                            alignment: Alignment.center,
-                                            minimumSize: Size(64, entryDesign(context).metrics.target),
-                                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                          ),
-                                          child: VaultNameLabel(model.name ?? '密码库', enabled: !model.busy, measureContent: true),
-                                        ),
-                                      )),
-    passwordField: TextField(
+    selector: KSelectionTrigger(
+      onPressed: model.busy ? null : switchVault,
+      child: VaultNameLabel(model.name ?? '密码库', enabled: !model.busy, measureContent: true),
+    ),
+    passwordField: KTextInput(
                                       style: entryDesign(context).typography.body,
                                       textAlignVertical:
                                           TextAlignVertical.center,
@@ -191,7 +180,7 @@ class _VaultEntryPageState extends State<VaultEntryPage>
                                         if (!creating && !model.busy) submit();
                                       },
                                       decoration: InputDecoration(
-                                        suffixIcon: IconButton(
+                                        suffixIcon: KIconButton(
                                           tooltip: obscure ? '显示主密码' : '隐藏主密码',
                                           onPressed: () => setState(
                                             () => obscure = !obscure,
@@ -231,14 +220,14 @@ class _VaultEntryPageState extends State<VaultEntryPage>
               if (!welcome && (creating || model.unlocked))
                 Row(
                   children: [
-                    IconButton(
+                    KIconButton(
                       tooltip: creating ? '取消' : '切换密码库',
                       onPressed: model.busy ? null : creating ? back : switchVault,
                       icon: Icon(creating ? Icons.arrow_back : Icons.folder_open),
                     ),
                     const Spacer(),
                     if (model.unlocked)
-                      IconButton(
+                      KIconButton(
                         tooltip: '锁定',
                         onPressed: model.lock,
                         icon: const Icon(Icons.lock_outline),
@@ -276,7 +265,7 @@ class _VaultEntryPageState extends State<VaultEntryPage>
                                   )
                                 : ListView.builder(
                                     itemCount: model.entries.length,
-                                    itemBuilder: (_, i) => ListTile(
+                                    itemBuilder: (_, i) => KItem(
                                       leading: const Icon(Icons.key_outlined),
                                       title: Text(
                                         model.entries[i].title,
@@ -324,7 +313,7 @@ class _VaultEntryPageState extends State<VaultEntryPage>
                                     const SizedBox(height: 24),
                                     if (creating) ...[
                                       const EntryFieldLabel('密码库名称'),
-                                      TextField(
+                                      KTextInput(
                                         style: d.typography.body,
                                         textAlignVertical:
                                             TextAlignVertical.center,
@@ -335,7 +324,7 @@ class _VaultEntryPageState extends State<VaultEntryPage>
                                       const SizedBox(height: 16),
                                     ],
                                     const EntryFieldLabel('主密码'),
-                                    TextField(
+                                    KTextInput(
                                       style: d.typography.body,
                                       textAlignVertical:
                                           TextAlignVertical.center,
@@ -349,7 +338,7 @@ class _VaultEntryPageState extends State<VaultEntryPage>
                                         if (!creating && !model.busy) submit();
                                       },
                                       decoration: InputDecoration(
-                                        suffixIcon: IconButton(
+                                        suffixIcon: KIconButton(
                                           tooltip: obscure ? '显示主密码' : '隐藏主密码',
                                           onPressed: () => setState(
                                             () => obscure = !obscure,
@@ -365,7 +354,7 @@ class _VaultEntryPageState extends State<VaultEntryPage>
                                     if (creating) ...[
                                       const SizedBox(height: 16),
                                       const EntryFieldLabel('确认主密码'),
-                                      TextField(
+                                      KTextInput(
                                         style: d.typography.body,
                                         textAlignVertical:
                                             TextAlignVertical.center,

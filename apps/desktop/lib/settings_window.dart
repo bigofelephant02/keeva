@@ -1,3 +1,4 @@
+import 'package:keeplune_ui/keeplune_ui.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -550,7 +551,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
                         children: [
                           Text(loadError!),
                           const SizedBox(height: 12),
-                          TextButton(onPressed: load, child: const Text('重试')),
+                          KTextAction(onPressed: load, child: const Text('重试')),
                         ],
                       ),
               )
@@ -619,7 +620,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp>
                                 ),
                                 Align(
                                   alignment: Alignment.centerRight,
-                                  child: TextButton(
+                                  child: KTextAction(
                                     onPressed: saving || changingLocation
                                         ? null
                                         : saveError != null

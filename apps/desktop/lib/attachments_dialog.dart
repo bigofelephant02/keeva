@@ -1,3 +1,4 @@
+import 'package:keeplune_ui/keeplune_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -154,7 +155,7 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
       ? '${(bytes / 1024).toStringAsFixed(1)} KB'
       : '$bytes 字节';
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => KAlertDialog(
     title: Text(previewName ?? '附件'),
     content: SizedBox(
       width: 600,
@@ -163,7 +164,7 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
         children: [
           Expanded(
             child: previewName != null
-                ? TextField(
+                ? KTextInput(
                     controller: previewText,
                     readOnly: true,
                     expands: true,
@@ -185,7 +186,7 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
                 : ListView(
                     children: [
                       for (final item in items)
-                        ListTile(
+                        KItem(
                           key: ValueKey('attachment-${item.name}'),
                           leading: const Icon(Icons.insert_drive_file_outlined),
                           title: Text(
@@ -198,12 +199,12 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               if (canPreview(item))
-                                IconButton(
+                                KIconButton(
                                   tooltip: '预览附件',
                                   onPressed: working ? null : () => openPreview(item),
                                   icon: const Icon(Icons.preview_outlined),
                                 ),
-                              IconButton(
+                              KIconButton(
                                 tooltip: '导出附件',
                                 onPressed: working
                                     ? null
@@ -217,7 +218,7 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
                                 ),
                               ),
                               if (widget.editable)
-                                IconButton(
+                                KIconButton(
                                   tooltip: '删除附件',
                                   onPressed: working || submissionBlocked
                                       ? null
@@ -252,13 +253,13 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    TextButton(
+                    KTextAction(
                       onPressed: working
                           ? null
                           : () => setState(() => removing = null),
                       child: const Text('取消'),
                     ),
-                    TextButton(
+                    KTextAction(
                       onPressed: working
                           ? null
                           : () => perform('removeAttachment', removing),
@@ -278,7 +279,7 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
           if (previewName == null && !loading && !readFailed && total > 100)
             Row(
             children: [
-              IconButton(
+              KIconButton(
                 tooltip: '上一页附件',
                 onPressed: offset > 0 && !working && !loading
                     ? () => load(offset - 100)
@@ -286,7 +287,7 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
                 icon: const Icon(Icons.chevron_left, semanticLabel: '上一页附件'),
               ),
               Expanded(child: Text('$total 个附件', textAlign: TextAlign.center)),
-              IconButton(
+              KIconButton(
                 tooltip: '下一页附件',
                 onPressed: offset + items.length < total && !working && !loading
                     ? () => load(offset + 100)
@@ -300,7 +301,7 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
     ),
     actions: [
       if (previewName != null)
-        TextButton.icon(
+        KTextAction.icon(
           onPressed: () => setState(() {
             previewText.clear();
             previewName = null;
@@ -309,7 +310,7 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
           label: const Text('返回附件'),
         ),
       if (widget.editable && previewName == null)
-        TextButton.icon(
+        KTextAction.icon(
           key: const Key('add-attachment'),
           onPressed: working || loading || readFailed || submissionBlocked
               ? null
@@ -318,13 +319,13 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
           label: const Text('添加附件…'),
         ),
       if (readFailed)
-        TextButton(
+        KTextAction(
           onPressed: working || loading || submissionBlocked
               ? null
               : () => load(0, refresh: true),
           child: const Text('重试加载'),
         ),
-      TextButton(
+      KTextAction(
         onPressed: working ? null : () => Navigator.pop(context),
         child: const Text('关闭'),
       ),

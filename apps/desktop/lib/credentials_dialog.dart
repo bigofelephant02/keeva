@@ -1,3 +1,4 @@
+import 'package:keeplune_ui/keeplune_ui.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -126,7 +127,7 @@ class _CredentialsDialogState extends State<CredentialsDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => KAlertDialog(
     title: const Text('修改主密码'),
     content: SizedBox(
       width: 520,
@@ -143,7 +144,7 @@ class _CredentialsDialogState extends State<CredentialsDialog> {
               Semantics(
                 label: '新的主密码',
                 child: protectedTextField(
-                  TextField(
+                  KTextInput(
                     autofillHints: null,
                     enableIMEPersonalizedLearning: false,
                     enableSuggestions: false,
@@ -162,7 +163,7 @@ class _CredentialsDialogState extends State<CredentialsDialog> {
                       suffixIcon: SizedBox(width: 48),
                     ),
                   ),
-                  visibilityControl: IconButton(
+                  visibilityControl: KIconButton(
                     tooltip: hidden ? '显示主密码' : '隐藏主密码',
                     onPressed: working || retryBlocked
                         ? null
@@ -180,7 +181,7 @@ class _CredentialsDialogState extends State<CredentialsDialog> {
               Semantics(
                 label: '再次输入新的主密码',
                 child: protectedTextField(
-                  TextField(
+                  KTextInput(
                     autofillHints: null,
                     enableIMEPersonalizedLearning: false,
                     enableSuggestions: false,
@@ -219,11 +220,11 @@ class _CredentialsDialogState extends State<CredentialsDialog> {
       ),
     ),
     actions: [
-      TextButton(
+      KTextAction(
         onPressed: working ? null : () => Navigator.pop(context, false),
         child: Text(staged || retryBlocked ? '关闭' : '取消'),
       ),
-      FilledButton(
+      KPrimaryAction(
         key: const Key('apply-credentials'),
         onPressed: working || retryBlocked ? null : apply,
         child: Text(

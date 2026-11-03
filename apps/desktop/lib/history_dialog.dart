@@ -1,3 +1,4 @@
+import 'package:keeplune_ui/keeplune_ui.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -268,7 +269,7 @@ class _HistoryDialogState extends State<HistoryDialog> {
       final copied = await protectedClipboard.copy(value);
       if (current(request) && copied)
         ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('已复制历史字段，将自动清除')));
+            .showSnackBar(const KToast(content: Text('已复制历史字段，将自动清除')));
     } catch (e) {
       if (current(request)) setState(() => error = message(e));
     }
@@ -352,7 +353,7 @@ class _HistoryDialogState extends State<HistoryDialog> {
                       : ListView(
                           children: [
                             for (final item in history)
-                              ListTile(
+                              KItem(
                                 key: ValueKey('history-${item.index.toInt()}'),
                                 selected: selected == item.index.toInt(),
                                 title: Text(stamp(item.modified)),
@@ -392,7 +393,7 @@ class _HistoryDialogState extends State<HistoryDialog> {
                                                 fields[i].name,
                                           ),
                                         ),
-                                        IconButton(
+                                        KIconButton(
                                           key: ValueKey(
                                             'copy-history-field-$i',
                                           ),
@@ -409,7 +410,7 @@ class _HistoryDialogState extends State<HistoryDialog> {
                                           ),
                                         ),
                                         if (sensitive(i))
-                                          IconButton(
+                                          KIconButton(
                                           key: ValueKey('history-field-$i'),
                                           tooltip: shown.contains(i)
                                               ? '隐藏历史字段'
@@ -434,7 +435,7 @@ class _HistoryDialogState extends State<HistoryDialog> {
                                     if (shown.contains(i))
                                       Semantics(
                                         label: '历史字段内容',
-                                        child: TextField(
+                                        child: KTextInput(
                                           autofillHints: null,
                                           enableIMEPersonalizedLearning: false,
                                           enableSuggestions: false,
@@ -466,7 +467,7 @@ class _HistoryDialogState extends State<HistoryDialog> {
                         );
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => KAlertDialog(
     title: const Text('历史记录'),
     content: SizedBox(
       width: 760,
@@ -483,7 +484,7 @@ class _HistoryDialogState extends State<HistoryDialog> {
                     children: [
                       Align(
                         alignment: Alignment.centerLeft,
-                        child: TextButton.icon(
+                        child: KTextAction.icon(
                           onPressed: restoring || staged || retryBlocked
                               ? null : showVersions,
                           icon: const Icon(Icons.arrow_back),
@@ -529,7 +530,7 @@ class _HistoryDialogState extends State<HistoryDialog> {
           if (!loading && !readFailed && total > 100)
             Row(
             children: [
-              IconButton(
+              KIconButton(
                 tooltip: '上一页历史',
                 onPressed:
                     offset > 0 &&
@@ -544,7 +545,7 @@ class _HistoryDialogState extends State<HistoryDialog> {
               Expanded(
                 child: Text('$total 个历史版本', textAlign: TextAlign.center),
               ),
-              IconButton(
+              KIconButton(
                 tooltip: '下一页历史',
                 onPressed:
                     offset + history.length < total &&
@@ -563,23 +564,23 @@ class _HistoryDialogState extends State<HistoryDialog> {
     ),
     actions: [
       if (readFailed || (error != null && !staged && !retryBlocked))
-        TextButton(
+        KTextAction(
           onPressed: loading || restoring || staged || retryBlocked
               ? null
               : () => load(0, refresh: true),
           child: const Text('重试加载'),
         ),
       if (confirm && !staged)
-        TextButton(
+        KTextAction(
           onPressed: restoring ? null : () => setState(() => confirm = false),
           child: const Text('取消操作'),
         ),
-      TextButton(
+      KTextAction(
         onPressed: restoring ? null : () => Navigator.pop(context, false),
         child: const Text('关闭'),
       ),
       if (widget.editable && widget.remove != null)
-        TextButton(
+        KTextAction(
           key: const Key('delete-history'),
           style: TextButton.styleFrom(
             foregroundColor: Theme.of(context).colorScheme.error,
@@ -603,7 +604,7 @@ class _HistoryDialogState extends State<HistoryDialog> {
           ),
         ),
       if (widget.editable)
-        FilledButton(
+        KPrimaryAction(
           key: const Key('restore-history'),
           onPressed:
               selected == null ||

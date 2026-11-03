@@ -1,3 +1,4 @@
+import 'package:keeplune_ui/keeplune_ui.dart';
 import 'package:flutter/material.dart';
 
 /// Form presentation only. The host owns controllers and save/session lifetime.
@@ -20,7 +21,7 @@ class GroupEditorDialog extends StatelessWidget {
   final VoidCallback? onSave, onCancel;
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => KAlertDialog(
     title: Text(creating ? '新建分组' : '重命名分组'),
     content: SizedBox(
       width: 440,
@@ -29,7 +30,7 @@ class GroupEditorDialog extends StatelessWidget {
         children: [
           Semantics(
             label: '分组名称',
-            child: TextField(
+            child: KTextInput(
               key: const Key('new-name'),
               controller: name,
               enabled: !saving && !staged,
@@ -49,7 +50,7 @@ class GroupEditorDialog extends StatelessWidget {
           ),
           if (!creating) ...[
             const SizedBox(height: 12),
-            TextField(
+            KTextInput(
               key: const Key('group-tags'),
               controller: tags,
               enabled: !saving && !staged,
@@ -76,11 +77,11 @@ class GroupEditorDialog extends StatelessWidget {
       ),
     ),
     actions: [
-      TextButton(
+      KTextAction(
         onPressed: saving ? null : onCancel,
         child: Text(staged ? '保留修改并关闭' : '取消'),
       ),
-      FilledButton(
+      KPrimaryAction(
         key: const Key('apply-create'),
         onPressed: saving ? null : onSave,
         child: Text(

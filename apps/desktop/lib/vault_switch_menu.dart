@@ -38,7 +38,7 @@ class VaultSwitchMenu extends StatelessWidget {
     final menu = KMenuMetrics(profile);
     return Theme(
       data: d.theme(),
-      child: PopupMenuButton<Object>(
+      child: KMenu<Object>(
         tooltip: '切换密码库',
         enabled: enabled,
         position: PopupMenuPosition.under,
@@ -65,7 +65,7 @@ class VaultSwitchMenu extends StatelessWidget {
         },
         itemBuilder: (menuContext) => [
           for (final location in recent)
-            PopupMenuItem<Object>(
+            KMenuItem<Object>(
               value: location.id,
               height: menu.rowHeight,
               child: Row(
@@ -87,7 +87,7 @@ class VaultSwitchMenu extends StatelessWidget {
                       style: d.typography.control,
                     ),
                   ),
-                  IconButton(
+                  KIconButton(
                     tooltip: '移除记录',
                     icon: Icon(Icons.close, size: menu.icon),
                     onPressed: onForgetRecent == null
@@ -100,7 +100,7 @@ class VaultSwitchMenu extends StatelessWidget {
                 ],
               ),
             ),
-          if (recent.isNotEmpty) const PopupMenuDivider(),
+          if (recent.isNotEmpty) const KMenuDivider(),
 
           item(
             d,
@@ -137,7 +137,7 @@ class VaultSwitchMenu extends StatelessWidget {
     IconData icon,
     String label,
     bool enabled,
-  ) => PopupMenuItem(
+  ) => KMenuItem(
     value: action,
     enabled: enabled,
     height: menu.rowHeight,

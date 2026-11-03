@@ -10,6 +10,13 @@ export 'palette.dart';
 /// Product semantics, independent of Material component defaults and vault data.
 @immutable
 class KDesign extends ThemeExtension<KDesign> {
+  factory KDesign.forPlatform({required TargetPlatform platform, required Brightness brightness}) => KDesign(
+    profile: switch (platform) {
+      TargetPlatform.iOS => KProfile.ios,
+      TargetPlatform.android => KProfile.android,
+      _ => KProfile.desktop,
+    }, typographyPlatform: platform, brightness: brightness);
+
   const KDesign({
     required this.profile,
     required this.brightness,
@@ -182,7 +189,6 @@ class KDesign extends ThemeExtension<KDesign> {
       extensions: [this],
       dividerColor: separator,
       dividerTheme: DividerThemeData(color: separator, thickness: 1, space: 1),
-      splashFactory: NoSplash.splashFactory,
       disabledColor: disabled,
       iconTheme: IconThemeData(color: secondary, size: metrics.icon),
       textSelectionTheme: TextSelectionThemeData(
@@ -208,7 +214,16 @@ class KDesign extends ThemeExtension<KDesign> {
         shadowColor: shadow,
         barrierColor: scrim,
       ),
-      focusColor: selection,
+      splashFactory: NoSplash.splashFactory,
+      splashColor: Colors.transparent,
+      highlightColor: Colors.transparent,
+      focusColor: Colors.transparent,
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: elevated,
+        modalBackgroundColor: elevated,
+        surfaceTintColor: Colors.transparent,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+      ),
       hoverColor: hoverOverlay(text),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -238,6 +253,13 @@ class KDesign extends ThemeExtension<KDesign> {
           borderRadius: BorderRadius.circular(KRadius.controlFor(profile)),
           borderSide: BorderSide(color: separator),
         ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: text,
+        contentTextStyle: typography.body.copyWith(color: surface),
+        elevation: 0,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(KRadius.notice)),
       ),
       tooltipTheme: TooltipThemeData(
         waitDuration: KMotion.tooltip,

@@ -1,3 +1,4 @@
+import 'package:keeplune_ui/keeplune_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -118,7 +119,7 @@ class _TotpSetupDialogState extends State<TotpSetupDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => KAlertDialog(
     title: const Text('添加验证码'),
     content: SizedBox(
       width: 420,
@@ -130,7 +131,7 @@ class _TotpSetupDialogState extends State<TotpSetupDialog> {
           const Text('粘贴网站提供的设置密钥或 otpauth:// 地址。'),
           const SizedBox(height: 12),
           protectedTextField(
-            TextField(
+            KTextInput(
             key: const Key('totp-setup-input'),
             focusNode: inputFocus,
             controller: input,
@@ -154,7 +155,7 @@ class _TotpSetupDialogState extends State<TotpSetupDialog> {
             onSubmitted: (_) => add(),
             ),
             semanticLabel: '设置密钥或地址',
-            visibilityControl: IconButton(
+            visibilityControl: KIconButton(
               tooltip: visible ? '隐藏密钥' : '显示密钥',
               onPressed: checking ? null : toggleVisibility,
               icon: Icon(visible ? Icons.visibility_off_outlined : Icons.visibility_outlined),
@@ -185,13 +186,13 @@ class _TotpSetupDialogState extends State<TotpSetupDialog> {
               ),
             ),
           if (widget.readQrImage != null)
-            TextButton.icon(
+            KTextAction.icon(
               onPressed: checking ? null : () => readImage(widget.readQrImage),
               icon: const Icon(Icons.qr_code),
               label: const Text('从二维码图片读取…'),
             ),
           if (widget.pasteQrImage != null)
-            TextButton.icon(
+            KTextAction.icon(
               onPressed: checking ? null : () => readImage(widget.pasteQrImage),
               icon: const Icon(Icons.content_paste),
               label: const Text('粘贴二维码图片'),
@@ -204,8 +205,8 @@ class _TotpSetupDialogState extends State<TotpSetupDialog> {
       ),
     ),
     actions: [
-      TextButton(onPressed: () => Navigator.pop(context), child: const Text('取消')),
-      FilledButton(
+      KTextAction(onPressed: () => Navigator.pop(context), child: const Text('取消')),
+      KPrimaryAction(
         onPressed: checking || input.text.trim().isEmpty ? null : add,
         child: Text(checking ? '正在检查…' : '添加'),
       ),

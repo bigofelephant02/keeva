@@ -10,7 +10,7 @@ class SaveConflictDialog extends StatelessWidget {
   Widget build(BuildContext context) => EntryTheme(
     child: Builder(builder: (context) {
       final d = KDesign.of(context);
-      return Dialog(
+      return KDialog(
         backgroundColor: d.elevated,
         clipBehavior: Clip.antiAlias,
         insetPadding: const EdgeInsets.all(24),

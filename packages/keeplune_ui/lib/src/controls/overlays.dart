@@ -1,0 +1,151 @@
+part of '../product_controls.dart';
+
+class KMenu<T> extends PopupMenuButton<T> {
+  const KMenu({super.key, required super.itemBuilder, super.initialValue, super.onOpened, super.onSelected, super.onCanceled, super.tooltip, super.elevation, super.shadowColor, super.surfaceTintColor, super.padding, super.menuPadding, super.child, super.borderRadius, super.splashRadius, super.icon, super.iconSize, super.offset, super.enabled, super.shape, super.color, super.iconColor, super.enableFeedback, super.constraints, super.position, super.clipBehavior, super.useRootNavigator, super.popUpAnimationStyle, super.routeSettings, super.style, super.requestFocus});
+  @override PopupMenuButtonState<T> createState() => _KMenuState<T>();
+}
+class _KMenuState<T> extends PopupMenuButtonState<T> {
+  @override Widget build(BuildContext context) => _surface(context, PopupMenuButton<T>(
+    itemBuilder: widget.itemBuilder,
+    initialValue: widget.initialValue,
+    onOpened: widget.onOpened,
+    onSelected: widget.onSelected,
+    onCanceled: widget.onCanceled,
+    tooltip: widget.tooltip,
+    elevation: 4,
+    shadowColor: _design(context).shadow,
+    surfaceTintColor: Colors.transparent,
+    padding: widget.padding,
+    menuPadding: widget.menuPadding,
+    child: widget.child,
+    borderRadius: widget.borderRadius,
+    splashRadius: 18,
+    icon: widget.icon,
+    iconSize: widget.iconSize,
+    offset: widget.offset,
+    enabled: widget.enabled,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(KRadius.popover), side: BorderSide(color: _design(context).separator)),
+    color: _design(context).elevated,
+    iconColor: widget.iconColor,
+    enableFeedback: widget.enableFeedback,
+    constraints: widget.constraints,
+    position: widget.position,
+    clipBehavior: widget.clipBehavior,
+    useRootNavigator: widget.useRootNavigator,
+    popUpAnimationStyle: widget.popUpAnimationStyle,
+    routeSettings: widget.routeSettings,
+    style: kActionStyle(context, 'KIconButton', widget.style),
+    requestFocus: widget.requestFocus,
+  ));
+}
+
+class KAlertDialog extends AlertDialog {
+  const KAlertDialog({super.key, super.icon, super.iconPadding, super.iconColor, super.title, super.titlePadding, super.titleTextStyle, super.content, super.contentPadding, super.contentTextStyle, super.actions, super.actionsPadding, super.actionsAlignment, super.actionsOverflowAlignment, super.actionsOverflowDirection, super.actionsOverflowButtonSpacing, super.buttonPadding, super.backgroundColor, super.elevation, super.shadowColor, super.surfaceTintColor, super.semanticLabel, super.insetPadding, super.clipBehavior, super.shape, super.alignment, super.constraints, super.scrollable});
+  @override Widget build(BuildContext context) => _surface(context, AlertDialog(
+    icon: icon,
+    iconPadding: iconPadding,
+    iconColor: iconColor,
+    title: title,
+    titlePadding: titlePadding,
+    titleTextStyle: titleTextStyle ?? _design(context).typography.dialogTitle.copyWith(color: _design(context).text),
+    content: content,
+    contentPadding: contentPadding,
+    contentTextStyle: contentTextStyle ?? _design(context).typography.body.copyWith(color: _design(context).secondary),
+    actions: actions,
+    actionsPadding: actionsPadding,
+    actionsAlignment: actionsAlignment,
+    actionsOverflowAlignment: actionsOverflowAlignment,
+    actionsOverflowDirection: actionsOverflowDirection,
+    actionsOverflowButtonSpacing: actionsOverflowButtonSpacing,
+    buttonPadding: buttonPadding,
+    backgroundColor: _design(context).elevated,
+    elevation: elevation,
+    shadowColor: shadowColor,
+    surfaceTintColor: Colors.transparent,
+    semanticLabel: semanticLabel,
+    insetPadding: insetPadding,
+    clipBehavior: Clip.antiAlias,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(KRadius.dialog)),
+    alignment: alignment,
+    constraints: constraints ?? const BoxConstraints(maxWidth: KLayout.dialogMax),
+    scrollable: scrollable,
+  ));
+}
+
+class KToast extends SnackBar {
+  const KToast({super.key, required super.content, super.backgroundColor, super.elevation, super.margin, super.padding, super.width, super.shape, super.hitTestBehavior, super.behavior, super.action, super.actionOverflowThreshold, super.showCloseIcon, super.closeIconColor, super.duration, super.animation, super.onVisible, super.dismissDirection, super.clipBehavior});
+  @override State<SnackBar> createState() => _KToastState();
+}
+class _KToastState extends State<SnackBar> {
+  @override Widget build(BuildContext context) => _surface(context, SnackBar(
+    content: widget.content,
+    backgroundColor: widget.backgroundColor ?? _design(context).text,
+    elevation: 0,
+    margin: widget.margin,
+    padding: widget.padding,
+    width: widget.width,
+    shape: widget.shape ?? RoundedRectangleBorder(borderRadius: BorderRadius.circular(KRadius.notice)),
+    hitTestBehavior: widget.hitTestBehavior,
+    behavior: widget.behavior ?? SnackBarBehavior.floating,
+    action: widget.action,
+    actionOverflowThreshold: widget.actionOverflowThreshold,
+    showCloseIcon: widget.showCloseIcon,
+    closeIconColor: widget.closeIconColor,
+    duration: widget.duration,
+    animation: widget.animation,
+    onVisible: widget.onVisible,
+    dismissDirection: widget.dismissDirection,
+    clipBehavior: widget.clipBehavior,
+  ));
+}
+
+class KDialog extends Dialog {
+  const KDialog({super.key, super.backgroundColor, super.elevation, super.shadowColor, super.surfaceTintColor, super.insetAnimationDuration, super.insetAnimationCurve, super.insetPadding, super.clipBehavior, super.shape, super.alignment, super.child, super.semanticsRole, super.constraints});
+  @override Widget build(BuildContext context) => _surface(context, Dialog(
+    backgroundColor: backgroundColor ?? _design(context).elevated,
+    elevation: elevation,
+    shadowColor: shadowColor,
+    surfaceTintColor: Colors.transparent,
+    insetAnimationDuration: insetAnimationDuration,
+    insetAnimationCurve: insetAnimationCurve,
+    insetPadding: insetPadding,
+    clipBehavior: Clip.antiAlias,
+    shape: shape ?? RoundedRectangleBorder(borderRadius: BorderRadius.circular(KRadius.dialog)),
+    alignment: alignment,
+    child: child,
+    semanticsRole: semanticsRole,
+    constraints: constraints ?? const BoxConstraints(maxWidth: KLayout.dialogMax),
+  ));
+}
+
+Future<T?> showKSheet<T>({required BuildContext context, required WidgetBuilder builder,
+  bool useSafeArea = true, bool isScrollControlled = true, Color? backgroundColor, ShapeBorder? shape}) {
+  final d = _design(context);
+  return showModalBottomSheet<T>(context: context, useSafeArea: useSafeArea,
+    isScrollControlled: isScrollControlled, backgroundColor: backgroundColor ?? d.elevated,
+    shape: shape ?? const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+    builder: (context) => _surface(context, builder(context)));
+}
+class KTooltip extends StatelessWidget {
+  const KTooltip({super.key, required this.message, required this.child});
+  final String message;
+  final Widget child;
+  @override Widget build(BuildContext context) {
+    final d = _design(context);
+    return Tooltip(message: message, waitDuration: KMotion.tooltip,
+      textStyle: d.typography.caption.copyWith(color: d.surface),
+      decoration: BoxDecoration(color: d.text, borderRadius: BorderRadius.circular(6)), child: child);
+  }
+}
+
+class KMenuItem<T> extends PopupMenuItem<T> {
+  const KMenuItem({super.key, super.value, super.onTap, super.enabled,
+    super.height, super.padding, super.textStyle, super.labelTextStyle, super.mouseCursor, required super.child});
+}
+class KCheckedMenuItem<T> extends CheckedPopupMenuItem<T> {
+  const KCheckedMenuItem({super.key, super.value, super.checked, super.enabled,
+    super.height, super.padding, super.mouseCursor, required super.child});
+}
+class KMenuDivider extends PopupMenuDivider {
+  const KMenuDivider({super.key, super.height});
+}
