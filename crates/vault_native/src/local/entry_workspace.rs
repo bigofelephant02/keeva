@@ -36,6 +36,14 @@ pub(crate) fn commit_entry_workspace_typed(
     let mut fields = Vec::with_capacity(input.fields.len());
     let mut total = 0usize;
     let creating = input.id.is_none();
+    // Product creation requires an explicit supported type. Legacy entries can
+    // remain unclassified and are never rewritten merely by being opened.
+    if creating && !input.fields.iter().any(|field|
+        field.name == "Keeplune.Type" && field.value == "login"
+            && field.protected != Some(true) && !field.remove)
+    {
+        return Err(Status::InvalidArgument);
+    }
     for field in &mut input.fields {
         if field.name.is_empty()
             || field.name.len() > 4096

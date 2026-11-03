@@ -4,22 +4,21 @@ import 'package:keeplune_ui/keeplune_ui.dart';
 
 /// A local, stable identity mark. No network requests or persisted UI state.
 class EntryAvatar extends StatelessWidget {
-  const EntryAvatar({super.key, required this.title, this.bytes, this.symbol, this.size = 36});
+  const EntryAvatar({super.key, required this.title, this.bytes, this.size = 36});
   final String title;
   final Uint8List? bytes;
-  final IconData? symbol;
   final double size;
 
   @override
   Widget build(BuildContext context) {
     final design = KDesign.of(context);
     final text = title.trim();
-    final initial = text.isEmpty ? null : text.characters.first.toUpperCase();
+    final initial = text.isEmpty ? null : text.characters.take(2).toString().toUpperCase();
     final fallback = Center(
-      child: symbol != null || initial == null
-          ? Icon(symbol ?? Icons.key_rounded, size: size * .48, color: design.onSecondaryContainer)
+      child: initial == null
+          ? Icon(Icons.inventory_2_outlined, size: size * .48, color: design.onSecondaryContainer)
           : Text(initial, style: design.typography.section.copyWith(
-              fontSize: size * .44, height: 1, color: design.onSecondaryContainer)),
+              fontSize: size * .36, height: 1, color: design.onSecondaryContainer)),
     );
     return ExcludeSemantics(
       child: Container(

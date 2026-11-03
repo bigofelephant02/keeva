@@ -49,7 +49,6 @@ class EntryWorkspace extends StatefulWidget {
   const EntryWorkspace({
     super.key,
     required this.fields,
-    this.iconIndex,
     this.onPresentationChanged,
     required this.creating,
     required this.saving,
@@ -85,7 +84,6 @@ class EntryWorkspace extends StatefulWidget {
   });
 
   final List<EntryDraftField> fields;
-  final int? iconIndex;
   final void Function(String, String)? onPresentationChanged;
   final bool creating;
   final bool saving;
@@ -505,25 +503,24 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
     for (final field in widget.fields) {
       if (field.name == name && !field.removed) current = field.controller.text;
     }
-    final isIcon = name == entryIconField;
-    final choices = isIcon
-        ? {for (final item in entryIconChoices.entries) item.key.toString(): item.value}
+    final choices = widget.creating
+        ? {'login': entryTypeChoices['login']!}
         : entryTypeChoices;
-    current ??= isIcon ? widget.iconIndex?.toString() : 'generic';
-    if (!choices.containsKey(current)) current = null;
+    current ??= widget.creating ? 'login' : 'generic';
+    if (!choices.containsKey(current)) current = widget.creating ? 'login' : 'generic';
     return Row(mainAxisSize: MainAxisSize.min, children: [
       Text(label, style: Theme.of(context).textTheme.bodySmall),
       const SizedBox(width: 12),
       DropdownButton<String>(
         value: current,
-        hint: Text(isIcon ? '保留当前图标' : '通用条目'),
+        hint: const Text('类型'),
         underline: const SizedBox.shrink(),
         items: [for (final item in choices.entries)
           DropdownMenuItem(value: item.key, child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(item.value.$2, size: 18), const SizedBox(width: 8), Text(item.value.$1),
           ])),
         ],
-        onChanged: widget.saving || widget.staged || widget.submissionBlocked ? null : (value) {
+        onChanged: widget.creating || widget.saving || widget.staged || widget.submissionBlocked ? null : (value) {
           if (value != null) widget.onPresentationChanged?.call(name, value);
         },
       ),
@@ -580,19 +577,6 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
           onPressed: inputBlocked ? null : editTags,
           icon: const Icon(Icons.label_outline),
           label: Text(widget.tags.isEmpty ? '标签' : '标签 ${widget.tags.length}'),
-        );
-        final templatePicker = DropdownButton<EntryTemplate>(
-          key: const Key('workspace-template'),
-          value: widget.template,
-          onChanged: inputBlocked
-              ? null
-              : (choice) {
-                  if (choice != null) widget.onTemplateSelected(choice);
-                },
-          items: [
-            for (final choice in EntryTemplate.values)
-              DropdownMenuItem(value: choice, child: Text(choice.label)),
-          ],
         );
         final workspaceTitle = Text(
           widget.creating ? '新建条目' : '编辑条目',
@@ -689,7 +673,6 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                       padding: const EdgeInsets.all(24),
                       children: [
                         Wrap(spacing: 16, runSpacing: 12, children: [
-                          _presentationPicker(entryIconField, '图标'),
                           _presentationPicker(entryTypeField, '类型'),
                         ]),
                         const SizedBox(height: 24),
@@ -701,12 +684,6 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                               Expanded(child: groupButton),
                               const SizedBox(width: 8),
                               tagsButton,
-                              if (widget.creating) ...[
-                                const SizedBox(width: 16),
-                                const Text('模板'),
-                                const SizedBox(width: 8),
-                                templatePicker,
-                              ],
                             ],
                           )
                         else ...[
@@ -715,16 +692,6 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                           groupButton,
                           const SizedBox(height: 8),
                           tagsButton,
-                          if (widget.creating) ...[
-                            const SizedBox(height: 16),
-                            Row(
-                              children: [
-                                const Text('模板'),
-                                const SizedBox(width: 24),
-                                templatePicker,
-                              ],
-                            ),
-                          ],
                         ],
                         const SizedBox(height: 24),
                         const Divider(),

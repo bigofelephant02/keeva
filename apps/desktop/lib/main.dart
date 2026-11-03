@@ -8632,7 +8632,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
   Widget entryIcon() => EntryAvatar(
     title: selectedTitle ?? '',
     bytes: selectedIconBytes,
-    symbol: entryIdentitySymbol(selectedIcon?['index'] as int?),
     size: 48,
   );
 
@@ -8645,7 +8644,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
       ? const Center(child: CircularProgressIndicator())
       : EntryWorkspace(
           fields: workspaceFields,
-          iconIndex: workspaceCreating ? 0 : selectedIcon?['index'] as int?,
           onPresentationChanged: (name, value) {
             _pushWorkspaceDraft();
             setState(() {
@@ -10494,7 +10492,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody>
                                                                     )
                                                                   : EntryAvatar(
                                                                       title: entry['title'] as String? ?? '',
-                                                                      symbol: entryIdentitySymbol(entry['iconIndex'] as int?),
                                                                     ),
                                                               title: Text(
                                                                 entry['title']

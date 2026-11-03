@@ -1,7 +1,7 @@
 typedef TemplateField = ({String name, bool protected});
 
 enum EntryTemplate {
-  login('登录账号'),
+  login('登录信息'),
   secureNote('安全笔记'),
   bankCard('银行卡'),
   identity('身份信息'),
