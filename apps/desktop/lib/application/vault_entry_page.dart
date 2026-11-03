@@ -329,6 +329,7 @@ class _VaultEntryPageState extends State<VaultEntryPage>
                                           child: Row(mainAxisSize: MainAxisSize.min,
                                             mainAxisAlignment: MainAxisAlignment.center,
                                             children: [
+                                              const SizedBox(width: 24),
                                               Flexible(child: Text(vaultDisplayName(model.name!),
                                                 maxLines: 1, softWrap: false,
                                                 textWidthBasis: TextWidthBasis.longestLine,

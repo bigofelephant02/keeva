@@ -125,6 +125,7 @@ class VaultSwitchMenu extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                const SizedBox(width: 22),
                 Flexible(
                   child: Text(
                     name,

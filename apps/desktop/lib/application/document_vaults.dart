@@ -40,6 +40,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   BigInt? _host, _source;
   core.BridgeVaultUnlock? _session;
   SelectedDocument? _document;
+  String? _activeRecentId;
   int _generation = 0;
   List<RecentLocation> recent = const [];
   String? recentError;
@@ -65,12 +66,13 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   Future<bool> openRecent(String id) => _run((generation) async {
     final selected = await files.reopen(id);
     await _adopt(selected, generation);
+    if (generation == _generation) _activeRecentId = id;
   });
   Future<void> forgetRecent(String id) async {
     if (busy) return;
     try {
       await files.forget(id);
-      if (_document?.id == id) await close();
+      if (_activeRecentId == id) await close();
       await loadRecent();
     } catch (_) {
       if (!_disposed) {
@@ -146,6 +148,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       try {
         await files.remember(selected.id);
         await loadRecent();
+        if (generation == _generation && recent.isNotEmpty) {
+          _activeRecentId = recent.first.id;
+        }
       } catch (_) {
         if (!_disposed) {
           recentError = '未能保存最近记录';
@@ -258,6 +263,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     _session = null;
     final old = _document;
     _document = null;
+    _activeRecentId = null;
     entries = const [];
     busy = false;
     error = null;
