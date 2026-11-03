@@ -1,3 +1,8 @@
+## 2026-11-03：保存版本修复已启动供用户验证
+
+- 按用户最新交付要求正常退出旧本地应用，重新构建 Rust 与 Keeplune Release，已启动项目本地 Release。未覆盖 Applications，未运行测试或代做密码库验收。
+- 文件观测版本修复已包含在本次运行产物，等待用户用原库验证锁定、解锁、编辑保存。构建日志 /tmp/keeplune-latest-build.log，运行日志 /tmp/keeplune.stdout.log 与 /tmp/keeplune.stderr.log 不提交。V1 验收计数不变。
+
 ## 2026-11-03：使用本次已核对的文件观测版本保存
 
 - 修正 local save_scoped 在重新读取并校验加密内容后，仍将旧业务绑定版本 plan.expected 传给存储事务的问题；改为使用本次 observed.version。此路径不依赖 KDBX 字段或格式，不要求创建新库。
