@@ -23,7 +23,7 @@ abstract final class KeepluneTheme {
     );
     final base = d.theme();
     final shape = RoundedSuperellipseBorder(
-      borderRadius: BorderRadius.circular(KRadius.control),
+      borderRadius: BorderRadius.circular(KRadius.controlFor(d.profile)),
     );
     final button = ButtonStyle(
       minimumSize: WidgetStatePropertyAll(Size(64, d.metrics.target)),
@@ -49,7 +49,9 @@ abstract final class KeepluneTheme {
         iconColor: d.secondary,
         selectedColor: d.onSelection,
         selectedTileColor: d.selection,
-        shape: shape,
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(KRadius.rowFor(d.profile)),
+        ),
       ),
       iconButtonTheme: IconButtonThemeData(
         style: ButtonStyle(

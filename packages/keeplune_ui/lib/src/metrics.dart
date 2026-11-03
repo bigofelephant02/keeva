@@ -33,8 +33,8 @@ abstract final class KSpace {
 }
 
 abstract final class KRadius {
-  static const control = 8.0,
-      row = 8.0,
+  static const control = 10.0,
+      row = 12.0,
       notice = 12.0,
       popover = 12.0,
       dialog = 16.0;
