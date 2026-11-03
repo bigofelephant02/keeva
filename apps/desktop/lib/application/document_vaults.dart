@@ -57,6 +57,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       recentError = '暂时无法读取最近记录';
     }
     notifyListeners();
+    if (!_disposed && _document == null && recent.isNotEmpty && !busy) {
+      await openRecent(recent.first.id);
+    }
   }
 
   Future<bool> openRecent(String id) => _run((generation) async {
@@ -67,6 +70,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     if (busy) return;
     try {
       await files.forget(id);
+      if (_document?.id == id) await close();
       await loadRecent();
     } catch (_) {
       if (!_disposed) {
@@ -78,7 +82,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
 
   bool busy = false;
   String? error;
-  String? get name => _document?.name;
+  String? get name => _document?.name ?? (recent.isNotEmpty ? recent.first.name : null);
   bool get unlocked => _session != null;
   List<DocumentEntry> entries = const [];
   Future<void> _initialize() => _initializing ??= runtime.initialize();

@@ -7,6 +7,11 @@ import '../adaptive_page_surface.dart';
 import '../welcome_page.dart';
 import 'document_vaults.dart';
 
+String vaultDisplayName(String value) {
+  final label = value.replaceFirst(RegExp(r'\.kdbx$', caseSensitive: false), '');
+  return label.isEmpty ? '密码库' : label;
+}
+
 /// Shared entry presentation. The injected use case owns all work and state.
 class VaultEntryPage extends StatefulWidget {
   const VaultEntryPage({super.key, required this.createUseCase});
@@ -22,12 +27,15 @@ class _VaultEntryPageState extends State<VaultEntryPage>
   final password = TextEditingController();
   final confirmation = TextEditingController();
   bool creating = false, obscure = true, authenticating = false;
+  bool restoring = true;
   String? validation;
   @override
   void initState() {
     super.initState();
     model.addListener(changed);
-    model.loadRecent();
+    model.loadRecent().whenComplete(() {
+      if (mounted) setState(() => restoring = false);
+    });
     WidgetsBinding.instance.addObserver(this);
   }
 
@@ -93,8 +101,50 @@ class _VaultEntryPageState extends State<VaultEntryPage>
     validation = null;
     if (creating) {
       setState(() => creating = false);
-    } else {
-      model.close();
+    }
+  }
+
+  Future<void> switchVault() async {
+    if (model.busy) return;
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (sheet) => EntryTheme(child: SingleChildScrollView(
+        child: Padding(padding: const EdgeInsets.all(20), child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('切换密码库', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 16),
+            for (final record in model.recent)
+              ListTile(
+                leading: Icon(record.name == model.name ? Icons.check : Icons.folder_outlined),
+                title: Text(vaultDisplayName(record.name)),
+                onTap: () => Navigator.pop(sheet, 'recent:${record.id}'),
+                trailing: IconButton(tooltip: '移除记录', icon: const Icon(Icons.close, size: 18),
+                  onPressed: () => Navigator.pop(sheet, 'forget:${record.id}')),
+              ),
+            const Divider(),
+            ListTile(leading: const Icon(Icons.folder_open), title: const Text('打开其他密码库…'),
+              onTap: () => Navigator.pop(sheet, 'open')),
+            ListTile(leading: const Icon(Icons.add), title: const Text('新建密码库…'),
+              onTap: () => Navigator.pop(sheet, 'create')),
+          ],
+        )),
+      )),
+    );
+    if (!mounted || choice == null) return;
+    password.clear(); confirmation.clear();
+    setState(() => validation = null);
+    if (choice == 'create') {
+      setState(() => creating = true);
+    } else if (choice == 'open') {
+      await model.open();
+    } else if (choice.startsWith('recent:')) {
+      await model.openRecent(choice.substring(7));
+    } else if (choice.startsWith('forget:')) {
+      await model.forgetRecent(choice.substring(7));
     }
   }
 
@@ -112,7 +162,7 @@ class _VaultEntryPageState extends State<VaultEntryPage>
     return Theme(
       data: d.theme(),
       child: PopScope(
-        canPop: welcome && !model.busy,
+        canPop: !creating && !model.busy,
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) back();
         },
@@ -120,13 +170,13 @@ class _VaultEntryPageState extends State<VaultEntryPage>
           color: d.surface,
           child: Column(
             children: [
-              if (!welcome)
+              if (!welcome && (creating || model.unlocked))
                 Row(
                   children: [
                     IconButton(
-                      tooltip: creating ? '取消' : '关闭密码库',
-                      onPressed: model.busy ? null : back,
-                      icon: const Icon(Icons.arrow_back),
+                      tooltip: creating ? '取消' : '切换密码库',
+                      onPressed: model.busy ? null : creating ? back : switchVault,
+                      icon: Icon(creating ? Icons.arrow_back : Icons.folder_open),
                     ),
                     const Spacer(),
                     if (model.unlocked)
@@ -138,7 +188,18 @@ class _VaultEntryPageState extends State<VaultEntryPage>
                   ],
                 ),
               Expanded(
-                child: welcome
+                child: restoring
+                    ? const Center(child: CircularProgressIndicator())
+                    : model.name == null && model.recentError != null
+                    ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('无法读取密码库记录，请重试。', style: d.typography.body),
+                          const SizedBox(height: 16),
+                          KButton('重试', onPressed: model.busy ? null : model.loadRecent),
+                        ],
+                      )))
+                    : welcome
                     ? Stack(
                         children: [
                           WelcomePage(
@@ -182,7 +243,7 @@ class _VaultEntryPageState extends State<VaultEntryPage>
                           Padding(
                             padding: const EdgeInsets.all(24),
                             child: Text(
-                              model.name!,
+                              vaultDisplayName(model.name!),
                               style: d.typography.pageTitle,
                             ),
                           ),
@@ -250,13 +311,13 @@ class _VaultEntryPageState extends State<VaultEntryPage>
                                     ),
                                     const SizedBox(height: 12),
                                     if (!creating)
-                                      Text(
-                                        model.name!,
-                                        textAlign: TextAlign.center,
-                                        style: d.typography.body.copyWith(
-                                          color: d.secondary,
-                                        ),
-                                      ),
+                                      Center(child: TextButton(
+                                        onPressed: model.busy ? null : switchVault,
+                                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                          Flexible(child: Text(vaultDisplayName(model.name!), overflow: TextOverflow.ellipsis)),
+                                          const SizedBox(width: 6), const Icon(Icons.expand_more, size: 18),
+                                        ]),
+                                      )),
                                     const SizedBox(height: 24),
                                     if (creating) ...[
                                       const EntryFieldLabel('密码库名称'),
